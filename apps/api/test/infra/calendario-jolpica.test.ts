@@ -252,3 +252,77 @@ describe('FonteCampeonatoJolpica · participações', () => {
     expect(participacoes.filter((p) => p.tipo === 'sprint')).toHaveLength(1);
   });
 });
+
+describe('FonteCampeonatoJolpica · próxima temporada', () => {
+  const temporada2027 = {
+    MRData: {
+      RaceTable: {
+        season: '2027',
+        Races: [etapa(1, 'GP da Austrália', '2027-03-07'), etapa(2, 'GP da China', '2027-03-14')],
+      },
+    },
+  };
+
+  function simularCom(extras: Record<string, unknown>) {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+      const caminho = new URL(String(entrada)).pathname;
+      const todas = { ...respostas, ...extras };
+      const chave = Object.keys(todas).find((final) => caminho.endsWith(final));
+
+      return chave ? Response.json(todas[chave]) : new Response(null, { status: 404 });
+    });
+  }
+
+  it('passa para o calendário seguinte quando a temporada acaba e ele já existe', async () => {
+    simularCom({ '/2027.json': temporada2027 });
+
+    const etapas = await new FonteCampeonatoJolpica().buscarCalendario(
+      new Date('2026-12-01T12:00:00Z'),
+    );
+
+    expect(etapas.map((e) => [e.nome, e.inicio.getUTCFullYear(), e.vencedor])).toEqual([
+      ['GP da Austrália', 2027, null],
+      ['GP da China', 2027, null],
+    ]);
+  });
+
+  it('continua na temporada atual enquanto o calendário seguinte não sai', async () => {
+    simularJolpica();
+
+    const etapas = await new FonteCampeonatoJolpica().buscarCalendario(
+      new Date('2026-12-01T12:00:00Z'),
+    );
+
+    expect(etapas.map((e) => e.rodada)).toEqual([1, 2, 3]);
+  });
+
+  it('não troca de temporada antes do fim da última corrida', async () => {
+    simularCom({ '/2027.json': temporada2027 });
+
+    const etapas = await new FonteCampeonatoJolpica().buscarCalendario(
+      new Date('2026-11-21T20:00:00Z'),
+    );
+
+    expect(etapas.map((e) => e.inicio.getUTCFullYear())).toEqual([2026, 2026, 2026]);
+  });
+
+  it('com um ano fixo, usa só aquela temporada', async () => {
+    const pedidos: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+      pedidos.push(new URL(String(entrada)).pathname);
+
+      return Response.json(
+        pedidos.at(-1)?.endsWith('/2027.json')
+          ? temporada2027
+          : { MRData: { RaceTable: { Races: [] } } },
+      );
+    });
+
+    const etapas = await new FonteCampeonatoJolpica('2027').buscarCalendario(
+      new Date('2026-12-01T12:00:00Z'),
+    );
+
+    expect(etapas).toHaveLength(2);
+    expect(pedidos).toEqual(['/ergast/f1/2027.json', '/ergast/f1/2027/results/1.json']);
+  });
+});

@@ -12,7 +12,7 @@ import { EnciclopediaWikimedia } from './infra/wiki/enciclopedia-wikimedia.js';
 
 const env = loadEnv();
 const MINUTO = 60_000;
-const campeonato = new FonteCampeonatoJolpica();
+const campeonato = new FonteCampeonatoJolpica(env.TEMPORADA);
 const noticias = new FonteRssMotorsport();
 const campeonatoEmCache = comCache(() => campeonato.buscarCampeonato(new Date()), 30 * MINUTO);
 const noticiasEmCache = comCache(() => noticias.buscarNoticias(), 15 * MINUTO);

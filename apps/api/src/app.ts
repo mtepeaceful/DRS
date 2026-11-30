@@ -17,6 +17,7 @@ import {
   CampeoesDaHistoria,
   temporadasEncerradas,
 } from './application/historia/campeoes-da-historia.js';
+import { CampeoesComTemporadaDecidida } from './application/historia/campeoes-com-temporada-decidida.js';
 import { ConsultarHistoria } from './application/historia/consultar-historia.js';
 import { ConsultarPilotosDaHistoria } from './application/historia/consultar-pilotos-da-historia.js';
 import { MontarPainel } from './application/painel/montar-painel.js';
@@ -128,6 +129,9 @@ export async function buildApp(
   });
   exigirSessaoNasEscritas(app, autenticacao);
 
+  /** Para leitura: os campeões guardados mais o do ano, quando o título já está decidido. */
+  const campeoesComODoAno = new CampeoesComTemporadaDecidida(campeoes, campeonato, historia);
+
   app.get('/health', () => ({ status: 'ok' }));
 
   await app.register(rotasDeSessao, autenticacao);
@@ -139,7 +143,7 @@ export async function buildApp(
     cadastrar: new CadastrarPiloto(pilotos, equipes),
     atualizar: new AtualizarPiloto(pilotos, equipes),
     excluir: new ExcluirPiloto(pilotos),
-    carreira: new ConsultarCarreira(pilotos, campeoes, historia),
+    carreira: new ConsultarCarreira(pilotos, campeoesComODoAno, historia),
   });
 
   await app.register(rotasEquipes, {
@@ -177,7 +181,7 @@ export async function buildApp(
     prefix: '/historia/pilotos',
     pilotos: new ConsultarPilotosDaHistoria(
       reserva ? historiaComReserva(historia, reserva) : historia,
-      campeoes,
+      campeoesComODoAno,
       enciclopedia,
     ),
   });
@@ -186,13 +190,13 @@ export async function buildApp(
     dicionario: new ConsultarDicionario(
       reserva ? equipesComReserva(equipesDaHistoria, reserva) : equipesDaHistoria,
       enciclopedia,
-      campeoes,
+      campeoesComODoAno,
       campeonato,
     ),
   });
   await app.register(rotasHistoria, {
     prefix: '/historia',
-    historia: new ConsultarHistoria(campeoes, historia),
+    historia: new ConsultarHistoria(campeoesComODoAno, historia),
   });
 
   if (tarefasEmSegundoPlano) {

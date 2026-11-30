@@ -19,6 +19,18 @@ export const painelSchema = z.object({
       proximaCorrida: corridaSchema.nullable(),
       pilotos: z.array(posicaoSchema.extend({ equipe: z.string() })),
       construtores: z.array(posicaoSchema),
+      /**
+       * Os campeões do ano, quando o título já está decidido (a temporada acabou
+       * ou o líder não pode mais ser alcançado). Vazio enquanto há disputa.
+       */
+      campeoes: z
+        .object({
+          piloto: z
+            .object({ id: z.string().optional(), nome: z.string(), equipe: z.string() })
+            .nullable(),
+          construtor: z.object({ id: z.string().optional(), nome: z.string() }).nullable(),
+        })
+        .default({ piloto: null, construtor: null }),
       ultimaCorrida: z
         .object({
           rodada: z.number().int(),

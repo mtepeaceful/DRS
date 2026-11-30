@@ -43,7 +43,8 @@ const TEXTOS = {
     confira: 'Confira o endereço ou procure a equipe na lista.',
     historia: 'História',
     foto: (nome: string) => `Foto ligada a ${nome}`,
-    textoDa: 'Texto da',
+    textoDa: (_emIngles: boolean): string => 'Texto da',
+    wikipedia: (emIngles: boolean): string => (emIngles ? 'Wikipédia em inglês' : 'Wikipédia'),
     licenca: ', sob a licença CC BY-SA.',
     temporada: (ano: number) => `Temporada ${ano}`,
     posicao: (posicao: number, pontos: number) =>
@@ -83,7 +84,8 @@ const TEXTOS = {
     confira: 'Check the address or look for the team in the list.',
     historia: 'History',
     foto: (nome: string) => `Photo related to ${nome}`,
-    textoDa: 'Text from the Portuguese',
+    textoDa: (emIngles: boolean): string => (emIngles ? 'Text from' : 'Text from the Portuguese'),
+    wikipedia: (_emIngles: boolean): string => 'Wikipedia',
     licenca: ', under the CC BY-SA licence.',
     temporada: (ano: number) => `${ano} season`,
     posicao: (posicao: number, pontos: number) => `P${posicao} among constructors · ${pontos} pts`,
@@ -98,6 +100,11 @@ const TEXTOS = {
     fontePerfil: 'Data from the team’s official profile on',
   },
 };
+
+/** O resumo pode vir da Wikipédia em inglês (pedida em inglês ou de reserva). */
+function emIngles(fonte: string) {
+  return fonte.startsWith('https://en.');
+}
 
 type Textos = (typeof TEXTOS)['pt'];
 
@@ -338,9 +345,9 @@ export function FichaDaEquipePage() {
               )}
               <p className={styles.texto}>{dados.verbete.resumo}</p>
               <p className={styles.fonte}>
-                {t.textoDa}{' '}
+                {t.textoDa(emIngles(dados.verbete.fonte))}{' '}
                 <a href={dados.verbete.fonte} target="_blank" rel="noopener noreferrer">
-                  Wikipédia
+                  {t.wikipedia(emIngles(dados.verbete.fonte))}
                   <span className="apenas-leitor">{comuns.novaAba}</span>
                 </a>
                 {t.licenca}

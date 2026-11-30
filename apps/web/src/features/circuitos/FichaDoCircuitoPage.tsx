@@ -40,7 +40,8 @@ const TEXTOS = {
     seuHorario: (quando: string) => `${quando}, no seu horário`,
     historia: 'História',
     foto: (nome: string) => `Foto de ${nome}`,
-    textoDa: 'Texto da',
+    textoDa: (_emIngles: boolean): string => 'Texto da',
+    wikipedia: (emIngles: boolean): string => (emIngles ? 'Wikipédia em inglês' : 'Wikipédia'),
     licenca: ', sob a licença CC BY-SA.',
     vencedores: 'Vencedores ano a ano',
     ano: 'Ano',
@@ -66,7 +67,8 @@ const TEXTOS = {
     seuHorario: (quando: string) => `${quando}, your local time`,
     historia: 'History',
     foto: (nome: string) => `Photo of ${nome}`,
-    textoDa: 'Text from the Portuguese',
+    textoDa: (emIngles: boolean): string => (emIngles ? 'Text from' : 'Text from the Portuguese'),
+    wikipedia: (_emIngles: boolean): string => 'Wikipedia',
     licenca: ', under the CC BY-SA licence.',
     vencedores: 'Winners year by year',
     ano: 'Year',
@@ -76,6 +78,11 @@ const TEXTOS = {
     equipesMais: 'Teams with most wins',
   },
 };
+
+/** O resumo pode vir da Wikipédia em inglês (pedida em inglês ou de reserva). */
+function emIngles(fonte: string) {
+  return fonte.startsWith('https://en.');
+}
 
 function Maiores({
   titulo,
@@ -215,9 +222,9 @@ export function FichaDoCircuitoPage() {
               )}
               <p className={styles.texto}>{dados.verbete.resumo}</p>
               <p className={styles.fonte}>
-                {t.textoDa}{' '}
+                {t.textoDa(emIngles(dados.verbete.fonte))}{' '}
                 <a href={dados.verbete.fonte} target="_blank" rel="noopener noreferrer">
-                  Wikipédia
+                  {t.wikipedia(emIngles(dados.verbete.fonte))}
                   <span className="apenas-leitor">{comuns.novaAba}</span>
                 </a>
                 {t.licenca}

@@ -187,7 +187,7 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--cor-roxo) 22%, transparent);
   color: var(--cor-roxo);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   vertical-align: 2px;
@@ -278,4 +278,24 @@
   font-weight: 700;
   text-decoration-color: var(--cor-linha-forte);
   text-underline-offset: 3px;
+}
+
+/* No celular, o link ganha 44 px de área de toque sem mudar o desenho. */
+@media (pointer: coarse) {
+  .circuito {
+    position: relative;
+  }
+
+  .circuito::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+}
+
+.acoesDoErro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }

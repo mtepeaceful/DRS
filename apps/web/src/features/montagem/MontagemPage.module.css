@@ -105,6 +105,8 @@
   position: sticky;
   top: 16px;
   display: grid;
+  /* Sem isso, a tela do 3D (300 px antes de medir) alarga a coluna no celular. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: clamp(12px, 3vw, 20px);
   border: 1px solid var(--cor-linha);
@@ -124,6 +126,11 @@
   border-radius: var(--raio);
   cursor: grab;
   touch-action: none;
+}
+
+.palco > canvas {
+  display: block;
+  max-width: 100%;
 }
 
 .palco:active {
@@ -345,8 +352,39 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /*
+   * No celular, o carro fica preso no alto enquanto a pessoa rola as peças:
+   * cada troca aparece na hora. A vitrine some como caixa e o palco vira
+   * filho direto da grade, que vai até o fim da lista de peças.
+   */
   .vitrine {
-    position: static;
+    display: contents;
+  }
+
+  .palco {
+    position: sticky;
+    top: var(--altura-do-cabecalho, 69px);
+    z-index: 2;
+    height: clamp(180px, 32vh, 280px);
+    border: 1px solid var(--cor-linha);
+    background:
+      radial-gradient(
+        500px 260px at 50% 0%,
+        color-mix(in srgb, var(--acento-da-pintura, #ff2a14) 16%, transparent),
+        transparent 70%
+      ),
+      var(--cor-superficie);
+    /* A faixa de fundo acima cobre o que rola entre o cabeçalho e o carro. */
+    box-shadow:
+      0 -10px 0 2px var(--cor-fundo),
+      0 12px 24px -12px rgb(0 0 0 / 0.9);
+    /* Rolar a página na vertical continua funcionando com o dedo no carro;
+       arrastar de lado gira o carro. */
+    touch-action: pan-y;
+  }
+
+  .layout {
+    gap: 14px;
   }
 }
 

@@ -65,3 +65,16 @@ a.nome:focus-visible {
 .parabens {
   color: var(--cor-texto);
 }
+
+/* No celular, o nome do campeão ganha área de toque maior. */
+@media (pointer: coarse) {
+  a.nome {
+    position: relative;
+  }
+
+  a.nome::before {
+    content: '';
+    position: absolute;
+    inset: -9px -4px;
+  }
+}

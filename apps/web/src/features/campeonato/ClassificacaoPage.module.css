@@ -58,7 +58,7 @@
 .tabela thead th {
   border-top: 0;
   color: var(--cor-texto-suave);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -179,4 +179,17 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+}
+
+/* No celular, o link ganha 44 px de área de toque sem mudar o desenho. */
+@media (pointer: coarse) {
+  .link {
+    position: relative;
+  }
+
+  .link::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
 }

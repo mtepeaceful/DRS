@@ -209,5 +209,35 @@
   .detalhe {
     order: -1;
     min-height: 0;
+    /* Para cair logo abaixo do carro, que fica preso no alto. */
+    scroll-margin-top: calc(var(--altura-do-cabecalho, 69px) + clamp(200px, 36vh, 300px) + 16px);
+  }
+
+  /* O carro fica preso no alto enquanto a pessoa percorre as peças. */
+  .palco {
+    position: sticky;
+    top: var(--altura-do-cabecalho, 69px);
+    z-index: 2;
+    /* A faixa de fundo acima cobre o que rola entre o cabeçalho e o carro. */
+    box-shadow:
+      0 -10px 0 2px var(--cor-fundo),
+      0 12px 24px -12px rgb(0 0 0 / 0.9);
+  }
+
+  .cena {
+    height: clamp(200px, 36vh, 300px);
+    /* Rolar na vertical com o dedo no carro continua funcionando. */
+    touch-action: pan-y;
+  }
+}
+
+/*
+ * No celular, os 16 números não cabem no carro sem se amontoar: aparece só o
+ * da peça escolhida, e a escolha é feita na lista.
+ */
+@media (max-width: 560px) {
+  .marcador,
+  .alternarNumeros {
+    display: none;
   }
 }

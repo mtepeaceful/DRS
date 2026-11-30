@@ -7,8 +7,10 @@ import { useIdioma, useTextos } from '../i18n/idioma';
 import { AsaTraseira } from './AsaTraseira';
 import { useAsaAbertaPorPagina } from './modoDrs';
 import { AvisoDeEspera } from './AvisoDeEspera';
+import { MenuDoCelular } from './MenuDoCelular';
 import { BarraDoDicionario, BotaoDoDicionario } from './MenuDoDicionario';
 import { SeletorDeIdioma } from './SeletorDeIdioma';
+import { VoltarAoTopo } from './VoltarAoTopo';
 import botao from './botao.module.css';
 import styles from './Layout.module.css';
 
@@ -110,6 +112,10 @@ export function Layout() {
 
           <SeletorDeIdioma />
 
+          <div className={styles.menuDoCelular}>
+            <MenuDoCelular />
+          </div>
+
           {logado ? (
             <div className={styles.sessao}>
               <Link to="/pilotos/novo" className={`${botao.primario} ${styles.acao}`}>
@@ -133,7 +139,7 @@ export function Layout() {
             <BarraDoDicionario />
           </aside>
         )}
-        <main id="conteudo" className={styles.conteudo}>
+        <main id="conteudo" className={styles.conteudo} tabIndex={-1}>
           <Outlet key={idioma} />
         </main>
       </div>
@@ -142,6 +148,7 @@ export function Layout() {
         <p>{t.nome}</p>
         <p className={styles.aviso}>{t.aviso}</p>
       </footer>
+      <VoltarAoTopo />
       <AvisoDeEspera ativo={buscando} />
       <ScrollRestoration />
     </>

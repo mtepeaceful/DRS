@@ -1,0 +1,38 @@
+.botao {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: rgb(17 17 20 / 0.94);
+  color: var(--cor-texto);
+  font-size: 0.88rem;
+  font-weight: 700;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.9);
+  cursor: pointer;
+}
+
+.botao:hover,
+.botao:focus-visible {
+  border-color: var(--cor-texto);
+}
+
+/* No celular, só a seta: o botão redondo cobre menos da página. */
+@media (max-width: 560px) {
+  .botao {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+
+  .texto {
+    display: none;
+  }
+}

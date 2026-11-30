@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import { temWebgl } from '../garagem/suporte';
@@ -17,7 +17,7 @@ const TEXTOS = {
     pecas: 'Peças do carro',
     explicacao: 'Explicação da peça',
     noGlossario: 'No glossário:',
-    toque: 'Toque num número no carro ou numa peça da lista para ver a explicação.',
+    toque: 'Toque numa peça da lista ou num número no carro para ver a explicação.',
     historia: 'Como os carros mudaram desde 1950 →',
   },
   en: {
@@ -29,7 +29,7 @@ const TEXTOS = {
     pecas: 'Car parts',
     explicacao: 'What the part does',
     noGlossario: 'In the glossary:',
-    toque: 'Tap a number on the car or a part in the list to see what it does.',
+    toque: 'Tap a part in the list or a number on the car to see what it does.',
     historia: 'How the cars changed since 1950 →',
   },
 };
@@ -42,8 +42,23 @@ export function CarroExplicadoPage() {
   const idDaPeca = parametros.get('peca');
   const peca = pecas.find((candidata) => candidata.id === idDaPeca) ?? null;
 
+  const detalhe = useRef<HTMLElement>(null);
+
   function selecionar(id: string) {
     setParametros(id === peca?.id ? {} : { peca: id }, { replace: true, preventScrollReset: true });
+  }
+
+  /**
+   * No celular, a lista fica abaixo do carro: escolher uma peça nela leva de
+   * volta ao carro (preso no alto) com a explicação logo embaixo.
+   */
+  function selecionarNaLista(id: string) {
+    selecionar(id);
+
+    if (id !== peca?.id && window.matchMedia?.('(max-width: 900px)').matches) {
+      const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      detalhe.current?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
+    }
   }
 
   return (
@@ -70,7 +85,7 @@ export function CarroExplicadoPage() {
                   type="button"
                   className={item.id === peca?.id ? styles.pecaAtiva : styles.peca}
                   aria-pressed={item.id === peca?.id}
-                  onClick={() => selecionar(item.id)}
+                  onClick={() => selecionarNaLista(item.id)}
                 >
                   <span className={styles.numero}>{indice + 1}</span>
                   {item.nome}
@@ -79,7 +94,12 @@ export function CarroExplicadoPage() {
             ))}
           </ol>
 
-          <section className={styles.detalhe} aria-live="polite" aria-label={t.explicacao}>
+          <section
+            ref={detalhe}
+            className={styles.detalhe}
+            aria-live="polite"
+            aria-label={t.explicacao}
+          >
             {peca ? (
               <>
                 <h2 className={styles.nomeDaPeca}>{peca.nome}</h2>

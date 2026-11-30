@@ -1,5 +1,5 @@
 import type { FichaDaEquipeDTO } from '@drs/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
@@ -12,7 +12,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { CORES_NEUTRAS } from '../calendario/cores';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { COMUNS } from '../../shared/i18n/comuns';
-import { useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { fichaDaEquipe } from './api';
 import { NomeDoPiloto } from '../pilotos-da-historia/NomeDoPiloto';
 import styles from './FichaDaEquipePage.module.css';
@@ -43,7 +43,8 @@ const TEXTOS = {
     confira: 'Confira o endereço ou procure a equipe na lista.',
     historia: 'História',
     foto: (nome: string) => `Foto ligada a ${nome}`,
-    textoDa: 'Texto da',
+    textoDa: (_emIngles: boolean): string => 'Texto da',
+    wikipedia: (emIngles: boolean): string => (emIngles ? 'Wikipédia em inglês' : 'Wikipédia'),
     licenca: ', sob a licença CC BY-SA.',
     temporada: (ano: number) => `Temporada ${ano}`,
     posicao: (posicao: number, pontos: number) =>
@@ -83,7 +84,8 @@ const TEXTOS = {
     confira: 'Check the address or look for the team in the list.',
     historia: 'History',
     foto: (nome: string) => `Photo related to ${nome}`,
-    textoDa: 'Text from the Portuguese',
+    textoDa: (emIngles: boolean): string => (emIngles ? 'Text from' : 'Text from the Portuguese'),
+    wikipedia: (_emIngles: boolean): string => 'Wikipedia',
     licenca: ', under the CC BY-SA licence.',
     temporada: (ano: number) => `${ano} season`,
     posicao: (posicao: number, pontos: number) => `P${posicao} among constructors · ${pontos} pts`,
@@ -98,6 +100,11 @@ const TEXTOS = {
     fontePerfil: 'Data from the team’s official profile on',
   },
 };
+
+/** O resumo pode vir da Wikipédia em inglês (pedida em inglês ou de reserva). */
+function emIngles(fonte: string) {
+  return fonte.startsWith('https://en.');
+}
 
 type Textos = (typeof TEXTOS)['pt'];
 
@@ -252,7 +259,14 @@ function Titulos({ ficha }: { ficha: FichaDaEquipeDTO }) {
 
 export function FichaDaEquipePage() {
   const { id = '' } = useParams();
-  const ficha = useQuery(fichaDaEquipe(id));
+  const idioma = useIdioma();
+  const cliente = useQueryClient();
+  const ficha = useQuery({
+    ...fichaDaEquipe(id, idioma),
+    // Ao trocar de idioma, a ficha já carregada no outro idioma fica na tela enquanto a nova chega.
+    placeholderData: () =>
+      cliente.getQueryData(fichaDaEquipe(id, idioma === 'en' ? 'pt' : 'en').queryKey),
+  });
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
 
@@ -331,9 +345,9 @@ export function FichaDaEquipePage() {
               )}
               <p className={styles.texto}>{dados.verbete.resumo}</p>
               <p className={styles.fonte}>
-                {t.textoDa}{' '}
+                {t.textoDa(emIngles(dados.verbete.fonte))}{' '}
                 <a href={dados.verbete.fonte} target="_blank" rel="noopener noreferrer">
-                  Wikipédia
+                  {t.wikipedia(emIngles(dados.verbete.fonte))}
                   <span className="apenas-leitor">{comuns.novaAba}</span>
                 </a>
                 {t.licenca}

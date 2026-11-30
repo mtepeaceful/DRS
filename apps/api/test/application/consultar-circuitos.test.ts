@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConsultarCircuitos } from '../../src/application/circuitos/consultar-circuitos.js';
+import type { Enciclopedia } from '../../src/application/ports/fonte-das-equipes.js';
 import type {
   Circuito,
   VitoriaNoCircuito,
@@ -36,7 +37,7 @@ function etapa(
   };
 }
 
-function criar(verbete = async () => null) {
+function criar(verbete: Enciclopedia['verbete'] = async () => null) {
   const campeonato: FonteDoCampeonato = {
     buscarCampeonato: () => Promise.reject(new Error('não usado')),
     buscarCalendario: async () => [
@@ -100,6 +101,18 @@ describe('ConsultarCircuitos', () => {
     expect(ficha.verbete).toBeNull();
     expect(ficha.noCalendarioAtual).toBe(false);
     expect(ficha.proximaCorrida).toBeNull();
+  });
+
+  it('pede o verbete no idioma da página', async () => {
+    const pedidos: unknown[] = [];
+
+    await criar(async (artigo, idioma) => {
+      pedidos.push([artigo, idioma]);
+
+      return null;
+    }).detalhar('monza', AGORA, 'en');
+
+    expect(pedidos).toEqual([['Monza', 'en']]);
   });
 
   it('avisa quando o circuito não existe', async () => {

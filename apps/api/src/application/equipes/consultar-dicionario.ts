@@ -5,6 +5,7 @@ import type {
   Enciclopedia,
   EquipeDaHistoria,
   FonteDasEquipes,
+  Idioma,
   NumerosDaEquipe,
   Verbete,
 } from '../ports/fonte-das-equipes.js';
@@ -54,7 +55,7 @@ export class ConsultarDicionario {
       .toSorted((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
-  async detalhar(id: string, agora: Date): Promise<FichaDaEquipe> {
+  async detalhar(id: string, agora: Date, idioma: Idioma = 'pt'): Promise<FichaDaEquipe> {
     const equipe = (await this.todasAsEquipes(agora)).find((candidata) => candidata.id === id);
 
     if (!equipe) {
@@ -64,7 +65,7 @@ export class ConsultarDicionario {
     const [numeros, verbete, campeoes, campeonato] = await Promise.all([
       this.equipes.numeros(id),
       equipe.wikipedia
-        ? this.enciclopedia.verbete(equipe.wikipedia).catch(() => null)
+        ? this.enciclopedia.verbete(equipe.wikipedia, idioma).catch(() => null)
         : Promise.resolve(null),
       this.campeoes.listar(),
       this.campeonato.buscarCampeonato(agora).catch(() => null),

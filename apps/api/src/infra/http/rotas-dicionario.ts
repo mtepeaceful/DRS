@@ -24,11 +24,12 @@ export const rotasDicionario: FastifyPluginAsyncZod<{ dicionario: ConsultarDicio
     {
       schema: {
         params: z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,60}$/) }),
+        querystring: z.object({ lang: z.enum(['pt', 'en']).default('pt') }),
         response: { 200: fichaDaEquipeSchema, 404: erroSchema },
       },
     },
     async (request, reply) => {
-      const ficha = await dicionario.detalhar(request.params.id, new Date());
+      const ficha = await dicionario.detalhar(request.params.id, new Date(), request.query.lang);
       reply.header('cache-control', UMA_HORA);
 
       return ficha;

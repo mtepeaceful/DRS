@@ -20,6 +20,11 @@ const base = z.object({
   }),
   SEGREDO_DA_SESSAO: z.string().min(32, { error: 'Use um segredo com pelo menos 32 caracteres.' }),
   TAREFAS_EM_SEGUNDO_PLANO: z.stringbool().default(true),
+  /** Temporada do calendário: `current` (segue a Jolpica) ou um ano fixo, como 2027. */
+  TEMPORADA: z
+    .string()
+    .regex(/^(current|\d{4})$/, { error: 'Use "current" ou um ano, como 2027.' })
+    .default('current'),
 });
 
 const armazenamento = z.discriminatedUnion('ARMAZENAMENTO', [

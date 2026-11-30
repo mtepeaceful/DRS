@@ -130,3 +130,46 @@ describe('FonteCampeonatoJolpica', () => {
     ]);
   });
 });
+
+describe('FonteCampeonatoJolpica · fim de temporada', () => {
+  it('aponta a primeira corrida da temporada seguinte como a próxima', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+      const caminho = String(entrada).split('?')[0] ?? '';
+
+      if (caminho.endsWith('/2027.json')) {
+        return Response.json({
+          MRData: {
+            RaceTable: {
+              season: '2027',
+              Races: [
+                {
+                  round: '1',
+                  raceName: 'GP da Austrália',
+                  date: '2027-03-07',
+                  time: '04:00:00Z',
+                  Circuit: {
+                    circuitId: 'albert_park',
+                    circuitName: 'Albert Park',
+                    Location: { locality: 'Melbourne', country: 'Australia' },
+                  },
+                },
+              ],
+            },
+          },
+        });
+      }
+
+      const chave = Object.keys(respostas).find((nome) => caminho.endsWith(nome));
+
+      return Response.json(chave ? respostas[chave] : {});
+    });
+
+    const campeonato = await new FonteCampeonatoJolpica().buscarCampeonato(
+      new Date('2026-12-01T00:00:00Z'),
+    );
+
+    expect(campeonato.ano).toBe(2026);
+    expect(campeonato.proximaCorrida).toMatchObject({ nome: 'GP da Austrália', rodada: 1 });
+    expect(campeonato.proximaCorrida?.inicio).toEqual(new Date('2027-03-07T04:00:00Z'));
+  });
+});

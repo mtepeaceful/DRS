@@ -12,7 +12,10 @@ import type {
 } from '../../application/ports/fonte-do-campeonato.js';
 import { buscarJson } from '../http-externo.js';
 
-const JOLPICA = 'https://api.jolpi.ca/ergast/f1/current';
+const RAIZ = 'https://api.jolpi.ca/ergast/f1';
+
+/** Depois da largada da última corrida, a temporada conta como encerrada no dia seguinte. */
+const FIM_DA_TEMPORADA_EM_MS = 24 * 60 * 60_000;
 
 const momento = z.object({ date: z.iso.date(), time: z.string().optional() });
 
@@ -190,13 +193,13 @@ const paginaDeResultados = z.object({
   }),
 });
 
-async function todasAsPaginas(recurso: 'results' | 'sprint') {
+async function todasAsPaginas(base: string, recurso: 'results' | 'sprint') {
   const corridas: z.infer<typeof paginaDeResultados>['MRData']['RaceTable']['Races'] = [];
   let total = Number.POSITIVE_INFINITY;
 
   for (let offset = 0; offset < total; offset += POR_PAGINA) {
     const pagina = await buscarJson(
-      `${JOLPICA}/${recurso}.json?limit=${POR_PAGINA}&offset=${offset}`,
+      `${base}/${recurso}.json?limit=${POR_PAGINA}&offset=${offset}`,
       paginaDeResultados,
     );
     total = pagina.MRData.total;
@@ -287,15 +290,53 @@ function paraCorrida(corrida: z.infer<typeof corridaJolpica>): Corrida {
   };
 }
 
+function encerrada(corridas: Corrida[], agora: Date) {
+  const ultima = corridas.at(-1);
+
+  return ultima !== undefined && ultima.inicio.getTime() + FIM_DA_TEMPORADA_EM_MS < agora.getTime();
+}
+
 export class FonteCampeonatoJolpica implements FonteDoCampeonato {
-  async buscarCalendario(): Promise<Etapa[]> {
+  private readonly jolpica: string;
+
+  /**
+   * `temporada` é `current` (a da Jolpica) ou um ano fixo. Com `current`,
+   * quando a temporada acaba e a Jolpica já publicou a seguinte, o calendário
+   * e a próxima corrida passam para ela.
+   */
+  constructor(private readonly temporada = 'current') {
+    this.jolpica = `${RAIZ}/${temporada}`;
+  }
+
+  /** As corridas da temporada seguinte, ou nada se a Jolpica ainda não as tem. */
+  private async corridasDaSeguinte(ano: number, agora: Date): Promise<Corrida[]> {
+    if (this.temporada !== 'current') {
+      return [];
+    }
+
+    const agenda = await buscarJson(`${RAIZ}/${ano + 1}.json`, calendario).catch(() => null);
+    const corridas = (agenda?.MRData.RaceTable.Races ?? []).map(paraCorrida);
+
+    return corridas.some((corrida) => corrida.inicio > agora) ? corridas : [];
+  }
+
+  async buscarCalendario(agora: Date = new Date()): Promise<Etapa[]> {
     const [agenda, vencedores] = await Promise.all([
-      buscarJson(`${JOLPICA}.json`, calendario),
-      buscarJson(`${JOLPICA}/results/1.json?limit=100`, resultadosDaTemporada),
+      buscarJson(`${this.jolpica}.json`, calendario),
+      buscarJson(`${this.jolpica}/results/1.json?limit=100`, resultadosDaTemporada),
     ]);
     const vencedorPorRodada = new Map(
       vencedores.MRData.RaceTable.Races.map((corrida) => [corrida.round, corrida.Results[0]]),
     );
+    const atual = agenda.MRData.RaceTable.Races.map(paraCorrida);
+
+    if (encerrada(atual, agora)) {
+      const seguinte = await this.corridasDaSeguinte(agenda.MRData.RaceTable.season, agora);
+
+      if (seguinte.length > 0) {
+        return seguinte.map((corrida) => ({ ...corrida, vencedor: null }));
+      }
+    }
 
     return agenda.MRData.RaceTable.Races.map((corrida) => {
       const vencedor = vencedorPorRodada.get(corrida.round);
@@ -310,7 +351,7 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
   }
 
   async buscarResultado(rodada: number): Promise<ResultadoDaEtapa | null> {
-    const agenda = await buscarJson(`${JOLPICA}.json`, calendario);
+    const agenda = await buscarJson(`${this.jolpica}.json`, calendario);
     const corrida = agenda.MRData.RaceTable.Races.find((etapa) => etapa.round === rodada);
 
     if (!corrida) {
@@ -318,9 +359,9 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
     }
 
     const [resultado, sprint, qualificacao] = await Promise.all([
-      buscarJson(`${JOLPICA}/${rodada}/results.json?limit=40`, resultadosDaTemporada),
-      buscarJson(`${JOLPICA}/${rodada}/sprint.json?limit=40`, sprintDaEtapa),
-      buscarJson(`${JOLPICA}/${rodada}/qualifying.json?limit=40`, qualificacaoDaEtapa),
+      buscarJson(`${this.jolpica}/${rodada}/results.json?limit=40`, resultadosDaTemporada),
+      buscarJson(`${this.jolpica}/${rodada}/sprint.json?limit=40`, sprintDaEtapa),
+      buscarJson(`${this.jolpica}/${rodada}/qualifying.json?limit=40`, qualificacaoDaEtapa),
     ]);
 
     return {
@@ -342,29 +383,34 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
   }
 
   async buscarParticipacoes(): Promise<Participacao[]> {
-    const corridas = await todasAsPaginas('results');
-    const sprints = await todasAsPaginas('sprint');
+    const corridas = await todasAsPaginas(this.jolpica, 'results');
+    const sprints = await todasAsPaginas(this.jolpica, 'sprint');
 
     return [...corridas, ...sprints];
   }
 
   async buscarCampeonato(agora: Date): Promise<Campeonato> {
     const [agenda, pilotos, construtores, ultima] = await Promise.all([
-      buscarJson(`${JOLPICA}.json`, calendario),
-      buscarJson(`${JOLPICA}/driverStandings.json?limit=30`, classificacaoDePilotos),
-      buscarJson(`${JOLPICA}/constructorStandings.json?limit=30`, classificacaoDeConstrutores),
-      buscarJson(`${JOLPICA}/last/results.json?limit=3`, ultimoResultado),
+      buscarJson(`${this.jolpica}.json`, calendario),
+      buscarJson(`${this.jolpica}/driverStandings.json?limit=30`, classificacaoDePilotos),
+      buscarJson(`${this.jolpica}/constructorStandings.json?limit=30`, classificacaoDeConstrutores),
+      buscarJson(`${this.jolpica}/last/results.json?limit=3`, ultimoResultado),
     ]);
     const corridas = agenda.MRData.RaceTable.Races.map(paraCorrida);
     const tabelaDePilotos = pilotos.MRData.StandingsTable.StandingsLists[0];
     const tabelaDeConstrutores = construtores.MRData.StandingsTable.StandingsLists[0];
     const corridaAnterior = ultima.MRData.RaceTable.Races[0];
+    const proximaCorrida =
+      corridas.find((corrida) => corrida.inicio > agora) ??
+      (encerrada(corridas, agora)
+        ? ((await this.corridasDaSeguinte(agenda.MRData.RaceTable.season, agora))[0] ?? null)
+        : null);
 
     return {
       ano: agenda.MRData.RaceTable.season,
       totalDeRodadas: corridas.length,
       rodadasDisputadas: tabelaDePilotos?.round ?? 0,
-      proximaCorrida: corridas.find((corrida) => corrida.inicio > agora) ?? null,
+      proximaCorrida,
       pilotos: (tabelaDePilotos?.DriverStandings ?? []).map((linha, indice) => ({
         id: linha.Driver.driverId,
         posicao: linha.position ?? indice + 1,

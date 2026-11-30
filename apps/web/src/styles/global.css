@@ -120,3 +120,14 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+/* A foto de lado do carro fica no palco 3D até o carro ser desenhado por cima. */
+[data-foto-do-carro] {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: min(92%, 760px) auto;
+}
+
+[data-foto-do-carro][data-carro-na-tela] {
+  background-image: none !important;
+}

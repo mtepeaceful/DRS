@@ -1,6 +1,8 @@
 import { useIsFetching } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useMatch, useNavigation } from 'react-router';
 import { encerrarSessao, useSessaoAtiva } from '../api/sessao';
+import { adiantarO3d } from '../../features/garagem/adiantar';
 import { useIdioma, useTextos } from '../i18n/idioma';
 import { AsaTraseira } from './AsaTraseira';
 import { useAsaAbertaPorPagina } from './modoDrs';
@@ -63,6 +65,12 @@ export function Layout() {
   const naEntrada = useMatch('/entrar') !== null;
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
+
+  // Os carros que abrem primeiro na garagem (McLaren) e no explicador
+  // (Ferrari) descem em segundo plano, em qualquer página.
+  useEffect(() => {
+    adiantarO3d(['mcl40', 'sf26']);
+  }, []);
 
   return (
     <>

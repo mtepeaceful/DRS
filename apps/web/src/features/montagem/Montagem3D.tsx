@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Garagem, Pintura } from '../garagem/cena';
 import styles from './MontagemPage.module.css';
 import { quandoO3dPuderComecar } from '../garagem/suporte';
+import { adiantarCarroDoPalco, lerCarro, useFotoNoPalco } from '../garagem/adiantar';
 
 interface Props {
   pintura: Pintura;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function Montagem3D({ pintura, girando, descricao, aoFicarParado }: Props) {
+  const foto = useFotoNoPalco(pintura.modelo);
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
   const atual = useRef({ pintura, girando, aoFicarParado });
@@ -22,9 +24,14 @@ export function Montagem3D({ pintura, girando, descricao, aoFicarParado }: Props
 
   useEffect(() => {
     let cancelado = false;
+    // O carro desce junto com o motor 3D, e não depois dele.
+    adiantarCarroDoPalco(atual.current.pintura.modelo);
 
     void quandoO3dPuderComecar()
-      .then(() => import('../garagem/cena'))
+      .then(() => {
+        lerCarro(atual.current.pintura.modelo);
+        return import('../garagem/cena');
+      })
       .then(({ montarGaragem }) => {
         if (cancelado || !recipiente.current) {
           return;
@@ -54,5 +61,14 @@ export function Montagem3D({ pintura, girando, descricao, aoFicarParado }: Props
     garagem.current?.girar(girando);
   }, [girando]);
 
-  return <div ref={recipiente} className={styles.palco} role="img" aria-label={descricao} />;
+  return (
+    <div
+      ref={recipiente}
+      className={styles.palco}
+      data-foto-do-carro=""
+      style={foto}
+      role="img"
+      aria-label={descricao}
+    />
+  );
 }

@@ -16,7 +16,60 @@ export function enderecoDoModelo(modelo: ModeloDoSite, detalhe: Detalhe) {
   return `/modelos/${modelo}/${ARQUIVOS[modelo][detalhe]}`;
 }
 
-/** A foto de lado do carro, para quem não tem 3D. */
+/** A foto de lado do carro, para quem não tem 3D e enquanto o 3D chega. */
 export function enderecoDoLado(modelo: ModeloDoSite) {
   return `/modelos/${modelo}/${ARQUIVOS[modelo].lado}`;
+}
+
+const leves = new Map<ModeloDoSite, Promise<ArrayBuffer>>();
+
+/**
+ * Baixa a versão leve (um .glb de ~300 KB) sem esperar o three.js: as duas
+ * coisas descem ao mesmo tempo. Pedir de novo devolve o mesmo download.
+ */
+export function baixarLeve(modelo: ModeloDoSite): Promise<ArrayBuffer> {
+  let pedido = leves.get(modelo);
+
+  if (!pedido) {
+    pedido = fetch(enderecoDoModelo(modelo, 'leve')).then((resposta) => {
+      if (!resposta.ok) {
+        throw new Error(`Não deu para baixar o carro (${resposta.status}).`);
+      }
+
+      return resposta.arrayBuffer();
+    });
+    leves.set(modelo, pedido);
+    // Se a rede falhar, o próximo pedido tenta de novo.
+    pedido.catch(() => leves.delete(modelo));
+  }
+
+  return pedido;
+}
+
+interface ConexaoDoNavegador {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+/**
+ * Só adianta downloads quando a conexão é boa e a pessoa não pediu para
+ * economizar dados.
+ */
+export function conexaoBoa() {
+  const conexao = (navigator as Navigator & { connection?: ConexaoDoNavegador }).connection;
+
+  if (!conexao) {
+    return true;
+  }
+
+  return !conexao.saveData && (conexao.effectiveType ?? '4g') === '4g';
+}
+
+/** Roda quando o navegador estiver parado, sem disputar com a página. */
+export function quandoParado(tarefa: () => void) {
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(tarefa, { timeout: 4000 });
+  } else {
+    setTimeout(tarefa, 1500);
+  }
 }

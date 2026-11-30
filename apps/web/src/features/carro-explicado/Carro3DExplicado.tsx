@@ -4,6 +4,7 @@ import styles from './CarroExplicadoPage.module.css';
 import { useTextos } from '../../shared/i18n/idioma';
 import { PECAS, pecasNoIdioma } from './pecas';
 import { quandoO3dPuderComecar } from '../garagem/suporte';
+import { adiantarCarroDoPalco, lerCarro, useFotoNoPalco } from '../garagem/adiantar';
 
 const TEXTOS = {
   pt: {
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function Carro3DExplicado({ selecionada, aoSelecionar }: Props) {
+  const foto = useFotoNoPalco(PINTURA.modelo);
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
   const marcadores = useRef(new Map<string, HTMLButtonElement>());
@@ -58,8 +60,14 @@ export function Carro3DExplicado({ selecionada, aoSelecionar }: Props) {
       }
     }
 
+    // O carro desce junto com o motor 3D, e não depois dele.
+    adiantarCarroDoPalco(PINTURA.modelo);
+
     void quandoO3dPuderComecar()
-      .then(() => import('../garagem/cena'))
+      .then(() => {
+        lerCarro(PINTURA.modelo);
+        return import('../garagem/cena');
+      })
       .then(({ montarGaragem }) => {
         if (cancelado || !recipiente.current) {
           return;
@@ -88,7 +96,14 @@ export function Carro3DExplicado({ selecionada, aoSelecionar }: Props) {
 
   return (
     <div className={styles.palco}>
-      <div ref={recipiente} className={styles.cena} role="img" aria-label={t.rotulo} />
+      <div
+        ref={recipiente}
+        className={styles.cena}
+        data-foto-do-carro=""
+        style={foto}
+        role="img"
+        aria-label={t.rotulo}
+      />
       <button
         type="button"
         className={styles.alternarNumeros}

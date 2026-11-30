@@ -49,7 +49,10 @@ export function EscolhaDaPintura({ equipe, tinta, equipes, aoEscolher }: Props) 
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
   const especiais = tintasDaEquipe(equipe.id);
-  const deOutras = TINTAS.filter((item) => item.equipe !== equipe.id);
+  // Sem especial própria: as quatro mais recentes das outras equipes.
+  const deOutras = TINTAS.filter((item) => item.equipe !== equipe.id)
+    .sort((a, b) => b.data.localeCompare(a.data))
+    .slice(0, 4);
 
   const opcao = (item: Tinta | null) => {
     const escolhida = (item?.id ?? null) === tinta;

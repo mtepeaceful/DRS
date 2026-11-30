@@ -33,7 +33,10 @@ describe('Menu do celular', () => {
     await usuario.click(painel.getByRole('link', { name: 'História' }));
 
     await expect.poll(() => router.state.location.pathname).toBe('/historia');
-    expect(screen.queryByRole('navigation', { name: 'Todas as páginas' })).not.toBeInTheDocument();
+    // O menu fecha quando a página nova termina de carregar.
+    await expect
+      .poll(() => screen.queryByRole('navigation', { name: 'Todas as páginas' }))
+      .toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial, type Object3D, TorusGeometry } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { enderecoDoModelo } from './arquivos';
+import { baixarLeve, type Detalhe, enderecoDoModelo } from './arquivos';
 import type { ModeloDoSite } from './modelos';
 
 /**
@@ -9,64 +9,89 @@ import type { ModeloDoSite } from './modelos';
  * o crédito de cada um fica em public/modelos/<carro>/CREDITOS.txt). Cada
  * arquivo foi preparado antes de entrar no site: frente para +x, rodas no
  * mesmo lugar das do carro desenhado em código, peças separadas (asas, flap,
- * rodas, carroceria), malha simplificada e texturas em WebP. O eixo de cada
- * peça que se mexe vem nos extras do nó. A malha vem comprimida em meshopt
- * (scripts/preparar-modelos.mjs): o .bin cai de ~4,5 para ~2 MB, com a mesma
- * forma.
+ * rodas, carroceria) e texturas em WebP. O eixo de cada peça que se mexe vem
+ * nos extras do nó.
+ *
+ * Cada carro tem duas versões (scripts/preparar-modelos.mjs): a leve, um .glb
+ * de ~300 KB com ~9 mil triângulos e texturas de 256 px, que aparece primeiro;
+ * e a completa, com a malha e as texturas originais, que entra no lugar dela.
+ * As duas vêm com a malha comprimida em meshopt.
  */
-const prontos = new Map<ModeloDoSite, Group>();
-const pedidos = new Map<ModeloDoSite, Promise<Group>>();
+const prontos = new Map<string, Group>();
+const pedidos = new Map<string, Promise<Group>>();
 
-/** Carrega o modelo uma vez só; as garagens usam cópias dele. */
-export function carregarModelo(modelo: ModeloDoSite): Promise<Group> {
-  const pedido =
-    pedidos.get(modelo) ??
-    new GLTFLoader()
-      .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(enderecoDoModelo(modelo, 'completo'))
-      .then((gltf) => {
-        const raiz = gltf.scene;
-        raiz.updateMatrixWorld(true);
+let carregador: GLTFLoader | undefined;
 
-        // Cada peça que gira ganha um grupo no eixo dela, sem sair do lugar.
-        const comEixo: { nome: string; peca: Object3D; eixo: [number, number, number] }[] = [];
-        raiz.traverse((peca) => {
-          const eixo = peca.userData.eixo as [number, number, number] | undefined;
-          if (eixo) {
-            comEixo.push({ nome: peca.name, peca, eixo });
-          }
-        });
+function oCarregador() {
+  carregador ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return carregador;
+}
 
-        for (const { nome, peca, eixo } of comEixo) {
-          // O grupo fica direto na raiz, que já está nas medidas do site.
-          const pivo = new Group();
-          pivo.name = `${nome}-eixo`;
-          pivo.position.set(...eixo);
-          raiz.add(pivo);
-          pivo.updateMatrixWorld(true);
-          pivo.attach(peca);
-        }
+function preparar(raiz: Group) {
+  raiz.updateMatrixWorld(true);
 
-        raiz.traverse((objeto) => {
-          if (objeto instanceof Mesh) {
-            objeto.castShadow = true;
-            objeto.receiveShadow = true;
-            objeto.userData.compartilhado = true;
-          }
-        });
+  // Cada peça que gira ganha um grupo no eixo dela, sem sair do lugar.
+  const comEixo: { nome: string; peca: Object3D; eixo: [number, number, number] }[] = [];
+  raiz.traverse((peca) => {
+    const eixo = peca.userData.eixo as [number, number, number] | undefined;
+    if (eixo) {
+      comEixo.push({ nome: peca.name, peca, eixo });
+    }
+  });
 
-        prontos.set(modelo, raiz);
-        return raiz;
-      });
+  for (const { nome, peca, eixo } of comEixo) {
+    // O grupo fica direto na raiz, que já está nas medidas do site.
+    const pivo = new Group();
+    pivo.name = `${nome}-eixo`;
+    pivo.position.set(...eixo);
+    raiz.add(pivo);
+    pivo.updateMatrixWorld(true);
+    pivo.attach(peca);
+  }
 
-  pedidos.set(modelo, pedido);
-  // Se a rede falhar, a próxima troca de equipe tenta de novo.
-  pedido.catch(() => pedidos.delete(modelo));
+  raiz.traverse((objeto) => {
+    if (objeto instanceof Mesh) {
+      objeto.castShadow = true;
+      objeto.receiveShadow = true;
+      objeto.userData.compartilhado = true;
+    }
+  });
+
+  return raiz;
+}
+
+/** Carrega uma versão do modelo uma vez só; as garagens usam cópias dela. */
+export function carregarModelo(modelo: ModeloDoSite, detalhe: Detalhe): Promise<Group> {
+  const chave = `${modelo}:${detalhe}`;
+  let pedido = pedidos.get(chave);
+
+  if (!pedido) {
+    const endereco = enderecoDoModelo(modelo, detalhe);
+    const gltf =
+      detalhe === 'leve'
+        ? baixarLeve(modelo).then((dados) =>
+            oCarregador().parseAsync(dados, endereco.slice(0, endereco.lastIndexOf('/') + 1)),
+          )
+        : oCarregador().loadAsync(endereco);
+
+    pedido = gltf.then(({ scene }) => {
+      const raiz = preparar(scene);
+      raiz.userData.detalhe = detalhe;
+      prontos.set(chave, raiz);
+      performance.mark(`drs:carro:${detalhe}:${modelo}`);
+      return raiz;
+    });
+    pedidos.set(chave, pedido);
+    // Se a rede falhar, a próxima troca de equipe tenta de novo.
+    pedido.catch(() => pedidos.delete(chave));
+  }
+
   return pedido;
 }
 
-export function modeloPronto(modelo: ModeloDoSite) {
-  return prontos.get(modelo) ?? null;
+/** Uma versão do modelo que já chegou, ou null. */
+export function versaoPronta(modelo: ModeloDoSite, detalhe: Detalhe) {
+  return prontos.get(`${modelo}:${detalhe}`) ?? null;
 }
 
 export interface CarroDoModelo {

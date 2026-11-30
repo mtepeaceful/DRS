@@ -26,7 +26,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Efeitos } from './efeitos';
 import { aparelhoForte, desenhoPorSoftware } from './suporte';
-import { carregarModelo, carroDoModelo, modeloPronto } from './modelo';
+import { carregarModelo, carroDoModelo, versaoPronta } from './modelo';
 import type { ModeloDoSite } from './modelos';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 
@@ -102,9 +102,8 @@ const COR_DO_COMPOSTO: Record<Composto, string> = {
  * O carro baixado com as peças da montagem. Enquanto o modelo não chega, o
  * conjunto fica vazio: o palco mostra o aviso de carregamento.
  */
-function carro({ visual: pedido, modelo }: Pintura) {
+function carro({ visual: pedido }: Pintura, baixado: Group | null) {
   const visual = { ...VISUAL_PADRAO, ...pedido };
-  const baixado = modeloPronto(modelo);
 
   if (!baixado) {
     return { conjunto: new Group(), dobradica: new Group() };
@@ -210,6 +209,7 @@ export function montarGaragem(
   pintura: Pintura,
   { girando, aoDesenhar }: OpcoesDaGaragem,
 ): Garagem {
+  performance.mark('drs:3d:montando');
   const renderizador = new WebGLRenderer({ antialias: true, alpha: true });
   const leve = desenhoPorSoftware();
   let resolucao = leve ? 1 : Math.min(window.devicePixelRatio, 2);
@@ -268,7 +268,7 @@ export function montarGaragem(
     pedido = true;
   };
 
-  let atual = carro(pintura);
+  let atual = carro(pintura, null);
   let pinturaAtual = pintura;
   const paraLiberar: Object3D[] = [];
   cena.add(chao(), atual.conjunto);
@@ -443,20 +443,25 @@ export function montarGaragem(
       }
     });
 
-  function pintar(nova: Pintura) {
+  /** Monta de novo o carro no palco com a melhor versão do modelo que já chegou. */
+  function trocar(nova: Pintura) {
     pinturaAtual = nova;
     const angulo = atual.dobradica.rotation.z;
     cena.remove(atual.conjunto);
     paraLiberar.push(atual.conjunto);
-    atual = carro(nova);
+    atual = carro(nova, melhorNaPlaca(nova.modelo));
     atual.dobradica.rotation.z = angulo;
     cena.add(atual.conjunto);
     refazerSombra();
+  }
+
+  function pintar(nova: Pintura) {
+    trocar(nova);
     baixarModelo(nova.modelo);
   }
 
-  // O modelo chega depois. Até lá o palco mostra um aviso de carregamento,
-  // também na troca de equipe. Se o download falhar, o aviso vira um botão
+  // Até o carro chegar, o palco mostra a foto de lado dele (posta pela página)
+  // e o aviso de carregamento. Se o download falhar, o aviso vira um botão
   // para tentar de novo.
   const aviso = avisoDeCarregamento(recipiente, () => baixarModelo(pinturaAtual.modelo));
   let esperando = false;
@@ -464,28 +469,107 @@ export function montarGaragem(
   function esperar(estado: 'pronto' | 'carregando' | 'falhou') {
     esperando = estado !== 'pronto';
     atual.conjunto.visible = !esperando;
+    if (esperando) {
+      delete recipiente.dataset.carroNaTela;
+    } else {
+      recipiente.dataset.carroNaTela = '';
+    }
     aviso.mostrar(estado);
     pedirQuadro();
   }
 
+  // Texturas e shaders vão para a placa de vídeo antes de o carro entrar no
+  // palco, aos poucos. Mandar tudo de uma vez no primeiro desenho congelava a
+  // página por quase um segundo na troca de equipe.
+  const naPlaca = new WeakSet<Object3D>();
+
+  /** A melhor versão do modelo que já está na placa de vídeo. */
+  function melhorNaPlaca(modelo: ModeloDoSite) {
+    for (const detalhe of ['completo', 'leve'] as const) {
+      const raiz = versaoPronta(modelo, detalhe);
+      if (raiz && naPlaca.has(raiz)) {
+        return raiz;
+      }
+    }
+    return null;
+  }
+
+  async function prepararNaPlaca(raiz: Object3D) {
+    if (naPlaca.has(raiz)) {
+      return;
+    }
+
+    const texturas = new Set<Texture>();
+    raiz.traverse((objeto) => {
+      if (objeto instanceof Mesh) {
+        for (const material of [objeto.material].flat()) {
+          for (const valor of Object.values(material)) {
+            if (valor instanceof Texture) {
+              texturas.add(valor);
+            }
+          }
+        }
+      }
+    });
+
+    // Até ~8 ms de envio por quadro: as texturas pequenas da versão leve vão
+    // todas de uma vez; as de 2048 px da completa, uma ou duas por quadro.
+    let inicio = performance.now();
+    for (const textura of texturas) {
+      if (performance.now() - inicio > 8) {
+        await new Promise((proximo) => requestAnimationFrame(proximo));
+        if (destruida) {
+          return;
+        }
+        inicio = performance.now();
+      }
+      renderizador.initTexture(textura);
+    }
+
+    await renderizador.compileAsync(raiz, camera, cena).catch(() => undefined);
+    naPlaca.add(raiz);
+  }
+
+  function entrar(modelo: ModeloDoSite, raiz: Object3D) {
+    return prepararNaPlaca(raiz).then(() => {
+      // A leve não volta para o lugar da completa.
+      if (destruida || pinturaAtual.modelo !== modelo || melhorNaPlaca(modelo) !== raiz) {
+        return;
+      }
+      trocar(pinturaAtual);
+      esperar('pronto');
+      // Marcas para medir o tempo até o carro aparecer (testes de desempenho).
+      performance.mark(`drs:carro-na-tela:${String(raiz.userData.detalhe)}:${modelo}`);
+    });
+  }
+
   function baixarModelo(modelo: ModeloDoSite) {
-    if (modeloPronto(modelo)) {
+    const pronto = melhorNaPlaca(modelo);
+
+    if (pronto?.userData.detalhe === 'completo') {
       esperar('pronto');
       return;
     }
-    esperar('carregando');
-    carregarModelo(modelo).then(
-      () => {
-        if (!destruida && pinturaAtual.modelo === modelo) {
-          pintar(pinturaAtual);
-        }
-      },
-      () => {
-        if (!destruida && pinturaAtual.modelo === modelo) {
-          esperar('falhou');
-        }
-      },
-    );
+
+    // A versão leve aparece primeiro; a completa entra no lugar dela quando
+    // chegar e estiver na placa de vídeo.
+    esperar(pronto ? 'pronto' : 'carregando');
+    const leve = pronto
+      ? Promise.resolve(undefined)
+      : carregarModelo(modelo, 'leve').then((raiz) => entrar(modelo, raiz));
+    const completo = carregarModelo(modelo, 'completo').then((raiz) => entrar(modelo, raiz));
+
+    // Só falha se as duas versões falharem.
+    void Promise.allSettled([leve, completo]).then(([deLeve, deCompleto]) => {
+      if (
+        !destruida &&
+        pinturaAtual.modelo === modelo &&
+        deLeve.status === 'rejected' &&
+        deCompleto.status === 'rejected'
+      ) {
+        esperar('falhou');
+      }
+    });
   }
 
   baixarModelo(pintura.modelo);
@@ -546,7 +630,9 @@ function avisoDeCarregamento(recipiente: HTMLElement, tentarDeNovo: () => void) 
     display: 'none',
     flexDirection: 'column',
     alignItems: 'center',
-    justifyContent: 'center',
+    // Embaixo, para não cobrir a foto do carro que fica no palco.
+    justifyContent: 'flex-end',
+    paddingBottom: '18px',
     gap: '12px',
     color: '#a5a7b0',
     fontSize: '0.9rem',

@@ -58,8 +58,8 @@ services:
           style-src 'self';
           style-src-attr 'unsafe-inline';
           font-src 'self';
-          img-src 'self' data: https://thumb.wikimedia.org https://upload.wikimedia.org;
-          connect-src 'self' https://drs-api-s9e1.onrender.com;
+          img-src 'self' data: blob: https://thumb.wikimedia.org https://upload.wikimedia.org;
+          connect-src 'self' blob: https://drs-api-s9e1.onrender.com;
           frame-ancestors 'none';
           base-uri 'self';
           form-action 'self';

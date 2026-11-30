@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 // O 3D não roda no jsdom: a cena nunca começa e só os botões são testados.
 vi.mock('../src/features/garagem/suporte', () => ({
   quandoO3dPuderComecar: () => new Promise(() => {}),
+  desenhoPorSoftware: () => true,
+  temWebgl: () => false,
 }));
 
 const { Carro3DExplicado } = await import('../src/features/carro-explicado/Carro3DExplicado');

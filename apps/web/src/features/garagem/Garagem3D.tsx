@@ -3,6 +3,7 @@ import type { Garagem, Pintura } from './cena';
 import styles from './GaragemPage.module.css';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 import { quandoO3dPuderComecar } from './suporte';
+import { adiantarCarroDoPalco, lerCarro, useFotoNoPalco } from './adiantar';
 
 interface Props extends Pintura {
   numero: number;
@@ -13,6 +14,7 @@ interface Props extends Pintura {
 }
 
 export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }: Props) {
+  const foto = useFotoNoPalco(modelo);
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
   const estado = useRef({ asaAberta, girando, aoFicarParado });
@@ -23,9 +25,14 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
 
   useEffect(() => {
     let cancelado = false;
+    // O carro desce junto com o motor 3D, e não depois dele.
+    adiantarCarroDoPalco(modelo);
 
     void quandoO3dPuderComecar()
-      .then(() => import('./cena'))
+      .then(() => {
+        lerCarro(modelo);
+        return import('./cena');
+      })
       .then(({ montarGaragem }) => {
         if (cancelado || !recipiente.current) {
           return;
@@ -62,6 +69,8 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
     <div
       ref={recipiente}
       className={styles.palco}
+      data-foto-do-carro=""
+      style={foto}
       role="img"
       aria-label={
         idiomaAtual() === 'en'

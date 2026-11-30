@@ -7,6 +7,7 @@ import { FotoDoCarro } from '../garagem/FotoDoCarro';
 import type { Composto, Pintura, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
 import { carroDaEquipe } from '../garagem/modelos';
+import { adiantarEquipe, adiantarSeParar, adiantarVarios } from '../garagem/adiantar';
 import {
   ATRIBUTOS,
   atributos,
@@ -161,6 +162,12 @@ export function MontagemPage() {
 
   const listaDeEquipes = useRef<HTMLDivElement>(null);
 
+  // Com a página parada, as versões leves de todas as equipes descem em
+  // segundo plano (só com conexão boa): a troca de equipe fica instantânea.
+  useEffect(() => {
+    adiantarVarios(EQUIPES.map((item) => carroDaEquipe(item.id)));
+  }, []);
+
   useEffect(() => {
     const lista = listaDeEquipes.current;
     const marcada = lista?.querySelector<HTMLElement>(`[value="${equipe.id}"]`)?.parentElement;
@@ -218,6 +225,13 @@ export function MontagemPage() {
             <label
               key={item.id}
               className={item.id === equipe.id ? styles.equipeAtiva : styles.equipe}
+              // O carro começa a descer quando a pessoa aponta para a equipe.
+              onPointerEnter={(evento) => {
+                const cancelar = adiantarSeParar(carroDaEquipe(item.id));
+                evento.currentTarget.addEventListener('pointerleave', cancelar, { once: true });
+              }}
+              onTouchStart={() => adiantarEquipe(carroDaEquipe(item.id))}
+              onFocus={() => adiantarEquipe(carroDaEquipe(item.id))}
             >
               <input
                 type="radio"

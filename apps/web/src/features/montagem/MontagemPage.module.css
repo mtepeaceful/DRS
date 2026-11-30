@@ -110,7 +110,11 @@
   border: 1px solid var(--cor-linha);
   border-radius: calc(var(--raio) * 1.5);
   background:
-    radial-gradient(700px 320px at 50% 0%, rgb(255 42 20 / 0.14), transparent 70%),
+    radial-gradient(
+      700px 320px at 50% 0%,
+      color-mix(in srgb, var(--acento-da-pintura, #ff2a14) 16%, transparent),
+      transparent 70%
+    ),
     var(--cor-superficie);
 }
 
@@ -183,7 +187,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--cor-corrida);
+  background: var(--acento-da-pintura, var(--cor-corrida));
   transition: width 300ms ease;
 }
 
@@ -234,7 +238,7 @@
 .pecaAtiva input,
 .pecaTravada input {
   margin-top: 4px;
-  accent-color: var(--cor-corrida);
+  accent-color: var(--acento-da-pintura, var(--cor-corrida));
 }
 
 .peca:hover {
@@ -242,7 +246,7 @@
 }
 
 .pecaAtiva {
-  border-color: var(--cor-corrida);
+  border-color: var(--acento-da-pintura, var(--cor-corrida));
   background: var(--cor-superficie-alta);
 }
 

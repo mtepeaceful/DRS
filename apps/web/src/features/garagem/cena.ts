@@ -25,9 +25,9 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Efeitos } from './efeitos';
-import { aparelhoForte, desenhoPorSoftware } from './suporte';
+import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
 import { carregarModelo, carroDoModelo, versaoPronta } from './modelo';
-import { aplicarTinta } from './tinta';
+import { aplicarTinta, revelado } from './tinta';
 import { type Tinta, tintaPorId } from './tintas';
 import type { ModeloDoSite } from './modelos';
 import { idiomaAtual } from '../../shared/i18n/idioma';
@@ -57,6 +57,9 @@ function tintaDa(pintura: Pintura): Tinta | undefined {
   const tinta = tintaPorId(pintura.tinta);
   return tinta?.modelo === pintura.modelo ? tinta : undefined;
 }
+
+/** Quanto tempo a pintura nova leva para escorrer do bico à asa traseira. */
+const TEMPO_DA_TINTA = 900;
 
 export type Ponto = readonly [number, number, number];
 
@@ -378,6 +381,7 @@ export function montarGaragem(
   }
 
   function quadro(agora: number) {
+    escorrer(agora);
     const angulo = atual.dobradica.rotation.z;
 
     if (Math.abs(anguloDesejado - angulo) > 0.0005) {
@@ -470,9 +474,97 @@ export function montarGaragem(
     refazerSombra();
   }
 
+  // A pintura especial escorre do bico para a asa traseira (e volta, quando
+  // sai). Quem prefere menos movimento vê a troca direta.
+  let escorrendo: {
+    tinta: Tinta;
+    de: number;
+    para: number;
+    inicio: number;
+    aoAcabar?: () => void;
+  } | null = null;
+
+  function escorrer(agora: number) {
+    if (!escorrendo) {
+      return;
+    }
+    const { tinta, de, para, aoAcabar } = escorrendo;
+    escorrendo.inicio ||= agora;
+    const andou = Math.min(1, (agora - escorrendo.inicio) / TEMPO_DA_TINTA);
+    const suave = andou * andou * (3 - 2 * andou);
+    revelado(tinta).value = de + (para - de) * suave;
+    pedido = true;
+    if (andou >= 1) {
+      escorrendo = null;
+      aoAcabar?.();
+    }
+  }
+
+  let trocaDeTinta = 0;
+
   function pintar(nova: Pintura) {
-    trocar(nova);
-    baixarModelo(nova.modelo);
+    const antiga = tintaDa(pinturaAtual);
+    const tinta = tintaDa(nova);
+    const mesmoCarro = nova.modelo === pinturaAtual.modelo;
+    const semAnimacao = !mesmoCarro || leve || preferePoucoMovimento() || esperando;
+
+    if (escorrendo) {
+      revelado(escorrendo.tinta).value = escorrendo.para;
+      escorrendo = null;
+    }
+
+    if (antiga?.id === tinta?.id || semAnimacao) {
+      if (tinta) {
+        revelado(tinta).value = 1;
+      }
+      trocar(nova);
+      baixarModelo(nova.modelo);
+      return;
+    }
+
+    const vez = ++trocaDeTinta;
+    pinturaAtual = nova;
+
+    const entrarComTinta = () => {
+      if (!tinta) {
+        trocar(nova);
+        return;
+      }
+      revelado(tinta).value = 0;
+      const proximo = carro(nova, melhorNaPlaca(nova.modelo));
+      // O shader da pintura é compilado antes de o carro entrar no palco.
+      void renderizador
+        .compileAsync(proximo.conjunto, camera, cena)
+        .catch(() => undefined)
+        .then(() => {
+          liberar(proximo.conjunto);
+          if (destruida || vez !== trocaDeTinta) {
+            return;
+          }
+          trocar(nova);
+          escorrendo = { tinta, de: 0, para: 1, inicio: 0 };
+          pedirQuadro();
+        });
+    };
+
+    if (antiga) {
+      // A especial escorre para fora antes de a nova entrar.
+      escorrendo = {
+        tinta: antiga,
+        de: revelado(antiga).value,
+        para: 0,
+        inicio: 0,
+        aoAcabar: () => {
+          revelado(antiga).value = 1;
+          if (vez === trocaDeTinta) {
+            entrarComTinta();
+          }
+        },
+      };
+      pedirQuadro();
+    } else {
+      entrarComTinta();
+    }
   }
 
   // Até o carro chegar, o palco mostra a foto de lado dele (posta pela página)

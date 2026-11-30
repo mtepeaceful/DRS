@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
@@ -187,6 +187,8 @@ export function MontagemPage() {
   }, [equipe.id]);
 
   const pintura = useMemo(() => pinturaDe(equipe, montagem, tinta), [equipe, montagem, tinta]);
+  // A página toda ganha a cor de destaque da pintura especial.
+  const acento = tintaPorId(tinta)?.acento;
   const valores = atributos(equipe, montagem);
   const referencia = atributos(equipe, montagemPadrao());
   const { teto, gasto, sobra } = orcamento(montagem);
@@ -268,7 +270,10 @@ export function MontagemPage() {
         </div>
       </fieldset>
 
-      <div className={styles.layout}>
+      <div
+        className={styles.layout}
+        style={acento ? ({ '--acento-da-pintura': acento } as CSSProperties) : undefined}
+      >
         <section className={styles.vitrine} aria-label={t.carroMontado}>
           {modo === '3d' ? (
             <Montagem3D

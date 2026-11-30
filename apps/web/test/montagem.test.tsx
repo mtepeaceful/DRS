@@ -199,7 +199,7 @@ describe('Garagem com peças', () => {
   });
 
   it('equipe sem especial oferece a de outra equipe', async () => {
-    const { usuario, router } = renderizar('/garagem?equipe=ferrari');
+    const { usuario, router } = renderizar('/garagem?equipe=red-bull-racing');
 
     const pintura = await screen.findByRole('group', { name: 'Pintura' });
     await usuario.click(

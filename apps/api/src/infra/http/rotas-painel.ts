@@ -16,6 +16,17 @@ function apresentarPainel({ campeonato, noticias }: Painel): PainelDTO {
           inicio: sessao.inicio.toISOString(),
         })),
       },
+      campeoes: {
+        piloto: campeonato.campeoes.piloto && {
+          id: campeonato.campeoes.piloto.id,
+          nome: campeonato.campeoes.piloto.nome,
+          equipe: campeonato.campeoes.piloto.equipe,
+        },
+        construtor: campeonato.campeoes.construtor && {
+          id: campeonato.campeoes.construtor.id,
+          nome: campeonato.campeoes.construtor.nome,
+        },
+      },
       ultimaCorrida: campeonato.ultimaCorrida && {
         ...campeonato.ultimaCorrida,
         data: campeonato.ultimaCorrida.data.toISOString(),

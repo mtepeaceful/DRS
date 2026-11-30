@@ -94,3 +94,49 @@ describe('GET /painel', () => {
     expect(resposta.json()).toEqual({ campeonato: null, noticias: [] });
   });
 });
+
+describe('GET /painel com o título decidido', () => {
+  it('traz os campeões quando ninguém mais alcança o líder', async () => {
+    await criarApp({
+      campeonato: {
+        buscarCampeonato: async () => ({
+          ...campeonato,
+          rodadasDisputadas: 22,
+          totalDeRodadas: 24,
+          proximaCorrida: campeonato.proximaCorrida && { ...campeonato.proximaCorrida, rodada: 23 },
+          pilotos: [
+            {
+              id: 'antonelli',
+              posicao: 1,
+              nome: 'Kimi Antonelli',
+              equipe: 'Mercedes',
+              pontos: 400,
+              vitorias: 10,
+            },
+            {
+              id: 'russell',
+              posicao: 2,
+              nome: 'George Russell',
+              equipe: 'Mercedes',
+              pontos: 300,
+              vitorias: 3,
+            },
+          ],
+          construtores: [
+            { id: 'mercedes', posicao: 1, nome: 'Mercedes', pontos: 700, vitorias: 13 },
+            { id: 'ferrari', posicao: 2, nome: 'Ferrari', pontos: 500, vitorias: 4 },
+          ],
+        }),
+        ...semCalendario,
+      },
+      noticias: { buscarNoticias: async () => [] },
+    });
+
+    const resposta = await app.inject({ method: 'GET', url: '/painel' });
+
+    expect(resposta.json().campeonato.campeoes).toEqual({
+      piloto: { id: 'antonelli', nome: 'Kimi Antonelli', equipe: 'Mercedes' },
+      construtor: { id: 'mercedes', nome: 'Mercedes' },
+    });
+  });
+});

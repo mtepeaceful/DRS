@@ -1,8 +1,12 @@
+import {
+  type CampeoesDaTemporada,
+  campeoesDaTemporada,
+} from '../campeonato/campeoes-da-temporada.js';
 import type { Campeonato, FonteDoCampeonato } from '../ports/fonte-do-campeonato.js';
 import type { FonteDeNoticias, Noticia } from '../ports/fonte-de-noticias.js';
 
 export interface Painel {
-  campeonato: Campeonato | null;
+  campeonato: (Campeonato & { campeoes: CampeoesDaTemporada }) | null;
   noticias: Noticia[];
 }
 
@@ -21,7 +25,10 @@ export class MontarPainel {
     ]);
 
     return {
-      campeonato: campeonato.status === 'fulfilled' ? campeonato.value : null,
+      campeonato:
+        campeonato.status === 'fulfilled'
+          ? { ...campeonato.value, campeoes: campeoesDaTemporada(campeonato.value) }
+          : null,
       noticias:
         noticias.status === 'fulfilled'
           ? noticias.value

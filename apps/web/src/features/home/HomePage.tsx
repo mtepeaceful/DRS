@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { PainelDTO } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -8,7 +9,10 @@ import { CORES_NEUTRAS } from '../calendario/cores';
 import { BotaoDeLembrete } from '../calendario/BotaoDeLembrete';
 import { compromissosDoFimDeSemana } from '../calendario/lembrete';
 import { Podio } from '../calendario/Podio';
+import { type Campeoes, ehACampea, ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { useLinksDaClassificacao } from '../campeonato/links';
+import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { FaixaDosCampeoes } from './FaixaDosCampeoes';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { painel } from './api';
 import { ContagemRegressiva } from './ContagemRegressiva';
@@ -173,7 +177,25 @@ function NomeComLink({ texto, para }: { texto: string; para: string | null }) {
   );
 }
 
-function Classificacao({ campeonato }: { campeonato: Campeonato }) {
+/** Põe o selo de campeão ao lado do nome, quando há selo. */
+function ComSelo({ selo, children }: { selo: ReactNode; children: ReactNode }) {
+  return selo ? (
+    <span className={styles.nomeComSelo}>
+      {children}
+      {selo}
+    </span>
+  ) : (
+    children
+  );
+}
+
+function Classificacao({
+  campeonato,
+  campeoes,
+}: {
+  campeonato: Campeonato;
+  campeoes: Campeoes | null;
+}) {
   const t = useTextos(TEXTOS);
   const links = useLinksDaClassificacao();
   const lider = campeonato.pilotos[0]?.pontos || 1;
@@ -194,7 +216,15 @@ function Classificacao({ campeonato }: { campeonato: Campeonato }) {
             <span className={styles.posicao}>{piloto.posicao}</span>
             <SimboloDaEquipe nome={piloto.equipe} {...CORES_NEUTRAS} />
             <span className={styles.nome}>
-              <NomeComLink texto={piloto.nome} para={links.piloto(piloto.nome, piloto.id)} />
+              <ComSelo
+                selo={
+                  ehOCampeao(campeoes, piloto.nome, piloto.id) && (
+                    <SeloDeCampeao ano={campeonato.ano} tipo="piloto" />
+                  )
+                }
+              >
+                <NomeComLink texto={piloto.nome} para={links.piloto(piloto.nome, piloto.id)} />
+              </ComSelo>
               <span className={styles.barra} aria-hidden="true">
                 <span style={{ width: `${(piloto.pontos / lider) * 100}%` }} />
               </span>
@@ -213,7 +243,13 @@ function Classificacao({ campeonato }: { campeonato: Campeonato }) {
   );
 }
 
-function Construtores({ campeonato }: { campeonato: Campeonato }) {
+function Construtores({
+  campeonato,
+  campeoes,
+}: {
+  campeonato: Campeonato;
+  campeoes: Campeoes | null;
+}) {
   const t = useTextos(TEXTOS);
   const links = useLinksDaClassificacao();
 
@@ -230,10 +266,18 @@ function Construtores({ campeonato }: { campeonato: Campeonato }) {
             <span className={styles.posicao}>{equipe.posicao}</span>
             <SimboloDaEquipe nome={equipe.nome} {...CORES_NEUTRAS} />
             <span className={styles.nome}>
-              <NomeComLink
-                texto={nomeDaEquipe(equipe.nome)}
-                para={links.equipe(equipe.nome, equipe.id)}
-              />
+              <ComSelo
+                selo={
+                  ehACampea(campeoes, equipe.nome, equipe.id) && (
+                    <SeloDeCampeao ano={campeonato.ano} tipo="equipe" />
+                  )
+                }
+              >
+                <NomeComLink
+                  texto={nomeDaEquipe(equipe.nome)}
+                  para={links.equipe(equipe.nome, equipe.id)}
+                />
+              </ComSelo>
             </span>
             <span className={styles.pontos}>
               {equipe.pontos}
@@ -345,6 +389,7 @@ function Noticias({ noticias }: { noticias: PainelDTO['noticias'] }) {
 export function HomePage() {
   const dados = useQuery(painel);
   const t = useTextos(TEXTOS);
+  const campeoes = useCampeoes();
 
   if (dados.isPending) {
     return (
@@ -396,11 +441,13 @@ export function HomePage() {
         </section>
       )}
 
+      {campeoes && <FaixaDosCampeoes campeoes={campeoes} />}
+
       {campeonato && (
         <div className={styles.colunas}>
-          <Classificacao campeonato={campeonato} />
+          <Classificacao campeonato={campeonato} campeoes={campeoes} />
           <div className={styles.pilha}>
-            <Construtores campeonato={campeonato} />
+            <Construtores campeonato={campeonato} campeoes={campeoes} />
             {campeonato.ultimaCorrida && <UltimaCorrida corrida={campeonato.ultimaCorrida} />}
           </div>
         </div>

@@ -1,5 +1,8 @@
 import type { PainelDTO } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { type Campeoes, ehACampea, ehOCampeao, useCampeoes } from './campeoes';
 import { Link } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
 import { nomeDaEquipe } from '../../shared/lib/traducoes';
@@ -48,6 +51,8 @@ type Campeonato = NonNullable<PainelDTO['campeonato']>;
 
 interface Linha {
   posicao: number;
+  /** O selo de campeão, quando esta linha venceu o campeonato. */
+  selo?: ReactNode;
   nome: string;
   equipe: string;
   detalhe?: string;
@@ -89,13 +94,16 @@ function Tabela({ titulo, linhas, rotulo }: { titulo: string; linhas: Linha[]; r
                 <span className={styles.identidade}>
                   <SimboloDaEquipe nome={linha.equipe} {...CORES_NEUTRAS} />
                   <span className={styles.textos}>
-                    {linha.link ? (
-                      <Link to={linha.link} className={styles.link}>
-                        {linha.nome}
-                      </Link>
-                    ) : (
-                      linha.nome
-                    )}
+                    <span className={styles.nomeComSelo}>
+                      {linha.link ? (
+                        <Link to={linha.link} className={styles.link}>
+                          {linha.nome}
+                        </Link>
+                      ) : (
+                        linha.nome
+                      )}
+                      {linha.selo}
+                    </span>
                     {linha.detalhe && <span className={styles.detalhe}>{linha.detalhe}</span>}
                     <span className={styles.barra} aria-hidden="true">
                       <span style={{ width: `${(linha.pontos / lider) * 100}%` }} />
@@ -115,17 +123,23 @@ function Tabela({ titulo, linhas, rotulo }: { titulo: string; linhas: Linha[]; r
 
 type Links = ReturnType<typeof useLinksDaClassificacao>;
 
-function linhasDePilotos({ pilotos }: Campeonato, links: Links): Linha[] {
-  return pilotos.map((piloto) => ({
+function linhasDePilotos({ pilotos, ano }: Campeonato, links: Links, campeoes: Campeoes | null) {
+  return pilotos.map<Linha>((piloto) => ({
     ...piloto,
+    selo: ehOCampeao(campeoes, piloto.nome, piloto.id) && <SeloDeCampeao ano={ano} tipo="piloto" />,
     detalhe: nomeDaEquipe(piloto.equipe),
     link: links.piloto(piloto.nome, piloto.id),
   }));
 }
 
-function linhasDeConstrutores({ construtores }: Campeonato, links: Links): Linha[] {
-  return construtores.map((equipe) => ({
+function linhasDeConstrutores(
+  { construtores, ano }: Campeonato,
+  links: Links,
+  campeoes: Campeoes | null,
+) {
+  return construtores.map<Linha>((equipe) => ({
     ...equipe,
+    selo: ehACampea(campeoes, equipe.nome, equipe.id) && <SeloDeCampeao ano={ano} tipo="equipe" />,
     nome: nomeDaEquipe(equipe.nome),
     equipe: equipe.nome,
     link: links.equipe(equipe.nome, equipe.id),
@@ -137,6 +151,7 @@ export function ClassificacaoPage() {
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
   const links = useLinksDaClassificacao();
+  const campeoes = useCampeoes();
 
   if (dados.isPending) {
     return (
@@ -177,11 +192,15 @@ export function ClassificacaoPage() {
         </p>
       </header>
       <div className={styles.colunas}>
-        <Tabela titulo={t.pilotos} rotulo={t.piloto} linhas={linhasDePilotos(campeonato, links)} />
+        <Tabela
+          titulo={t.pilotos}
+          rotulo={t.piloto}
+          linhas={linhasDePilotos(campeonato, links, campeoes)}
+        />
         <Tabela
           titulo={t.construtores}
           rotulo={t.equipe}
-          linhas={linhasDeConstrutores(campeonato, links)}
+          linhas={linhasDeConstrutores(campeonato, links, campeoes)}
         />
       </div>
     </>

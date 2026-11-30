@@ -1,0 +1,67 @@
+.faixa {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 18px clamp(18px, 3vw, 28px);
+  overflow: hidden;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+/* Linha fina dourada no topo, que some para a direita. */
+.faixa::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, var(--cor-ouro), rgb(197 163 90 / 0.25) 45%, transparent);
+  content: '';
+}
+
+.sobretitulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--cor-ouro);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.estrela {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+.texto {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.nome {
+  color: var(--cor-texto);
+  font-weight: 700;
+}
+
+a.nome {
+  text-decoration: underline;
+  text-decoration-color: rgb(197 163 90 / 0.45);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--transicao);
+}
+
+a.nome:hover,
+a.nome:focus-visible {
+  text-decoration-color: var(--cor-ouro);
+}
+
+.parabens {
+  color: var(--cor-texto);
+}

@@ -2,6 +2,8 @@ import type { FichaDaEquipeDTO } from '@drs/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
+import { LinhaDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { ehACampea, useCampeoes } from '../campeonato/campeoes';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import { nomeDoPais } from '../../shared/lib/paises';
 import { nomeDaEquipe } from '../../shared/lib/traducoes';
@@ -259,6 +261,7 @@ function Titulos({ ficha }: { ficha: FichaDaEquipeDTO }) {
 
 export function FichaDaEquipePage() {
   const { id = '' } = useParams();
+  const campeoes = useCampeoes();
   const idioma = useIdioma();
   const cliente = useQueryClient();
   const ficha = useQuery({
@@ -320,6 +323,9 @@ export function FichaDaEquipePage() {
         <div className={styles.cabecalho}>
           <p className={styles.sobretitulo}>{periodo(dados, t)}</p>
           <h1 className={styles.titulo}>{nome}</h1>
+          {campeoes && ehACampea(campeoes, dados.nome, id) && (
+            <LinhaDeCampeao ano={campeoes.ano} tipo="equipe" />
+          )}
           {dados.pais && (
             <p className={styles.pais}>
               <Bandeira pais={dados.pais} />

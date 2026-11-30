@@ -6,6 +6,7 @@ import { nomeDoPais } from '../../shared/lib/paises';
 import { Bandeira } from '../../shared/ui/Bandeira';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import styles from './CartaoDoPiloto.module.css';
+import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
 import { rotuloDeTitulos } from './titulos';
 import { useTextos } from '../../shared/i18n/idioma';
 
@@ -34,9 +35,20 @@ interface Props {
   equipe: EquipeDTO | undefined;
   para?: string;
   foto?: FotoDTO | undefined;
+  /** O ano do título, quando o piloto é o campeão da temporada atual. */
+  campeaoDe?: number | undefined;
 }
 
-export function CartaoDoPiloto({ nome, numero, pais, titulos, equipe, para, foto }: Props) {
+export function CartaoDoPiloto({
+  nome,
+  numero,
+  pais,
+  titulos,
+  equipe,
+  para,
+  foto,
+  campeaoDe,
+}: Props) {
   const numeroValido = numero !== undefined && Number.isInteger(numero);
   const [quebrada, setQuebrada] = useState<string | null>(null);
   const t = useTextos(TEXTOS);
@@ -92,7 +104,11 @@ export function CartaoDoPiloto({ nome, numero, pais, titulos, equipe, para, foto
           <Bandeira pais={pais} />
           {pais ? nomeDoPais(pais) : t.pais}
         </span>
-        {titulos > 0 && <span className={styles.campeao}>{rotuloDeTitulos(titulos)}</span>}
+        {campeaoDe ? (
+          <SeloDeCampeao ano={campeaoDe} tipo="piloto" />
+        ) : (
+          titulos > 0 && <span className={styles.campeao}>{rotuloDeTitulos(titulos)}</span>
+        )}
       </div>
     </article>
   );

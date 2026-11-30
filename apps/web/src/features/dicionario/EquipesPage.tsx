@@ -10,6 +10,7 @@ import { Aviso } from '../../shared/ui/Aviso';
 import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
 import { CartaoDaEquipe } from '../equipes/CartaoDaEquipe';
+import { ehACampea, useCampeoes } from '../campeonato/campeoes';
 import { useGridDeEquipes } from '../equipes/grid';
 import { COMUNS } from '../../shared/i18n/comuns';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -79,6 +80,7 @@ export function EquipesPage() {
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
   const grid = useGridDeEquipes(equipes.data);
+  const campeoes = useCampeoes();
   const cartoes = grid.carregando ? null : grid.equipes;
 
   if (equipes.isPending) {
@@ -142,7 +144,14 @@ export function EquipesPage() {
             <ul className={styles.grid}>
               {cartoes.map((equipe) => (
                 <li key={equipe.id ?? equipe.nome}>
-                  <CartaoDaEquipe equipe={equipe} />
+                  <CartaoDaEquipe
+                    equipe={{
+                      ...equipe,
+                      campeaDe: ehACampea(campeoes, equipe.nome, equipe.id ?? undefined)
+                        ? campeoes?.ano
+                        : undefined,
+                    }}
+                  />
                 </li>
               ))}
             </ul>

@@ -10,6 +10,8 @@ import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
 import { Confirmacao } from '../../shared/ui/Confirmacao';
 import { FotoDoCommons } from '../../shared/ui/FotoDoCommons';
+import { LinhaDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { detalheDoPiloto, useExcluirPiloto } from './api';
 import styles from './PilotoDetalhesPage.module.css';
@@ -68,6 +70,7 @@ export function PilotoDetalhesPage() {
   const [confirmando, setConfirmando] = useState(false);
   const logado = useSessaoAtiva();
   const t = useTextos(TEXTOS);
+  const campeoes = useCampeoes();
 
   if (piloto.isPending) {
     return (
@@ -96,7 +99,10 @@ export function PilotoDetalhesPage() {
     );
   }
 
-  const { nome, numero, pais, titulos, equipe, foto, atualizadoEm } = piloto.data;
+  const { nome, numero, pais, equipe, foto, atualizadoEm } = piloto.data;
+  const campeaoDoAno = ehOCampeao(campeoes, nome) ? campeoes?.ano : undefined;
+  // Os títulos guardados contam só as temporadas passadas; o do ano entra aqui.
+  const titulos = piloto.data.titulos + (campeaoDoAno ? 1 : 0);
 
   function fecharConfirmacao() {
     setConfirmando(false);
@@ -135,6 +141,7 @@ export function PilotoDetalhesPage() {
               {equipe.nome}
             </Link>
             <h1 className={styles.nome}>{nome}</h1>
+            {campeaoDoAno && <LinhaDeCampeao ano={campeaoDoAno} tipo="piloto" />}
           </header>
           {foto && (
             <FotoDoCommons

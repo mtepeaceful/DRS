@@ -10,6 +10,7 @@ import { ImportarTemporada } from '../importacao/ImportarTemporada';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { listaDePilotos, PILOTOS_POR_PAGINA } from './api';
 import { CartaoDoPiloto } from './CartaoDoPiloto';
+import { ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { COMUNS } from '../../shared/i18n/comuns';
 import { useTextos } from '../../shared/i18n/idioma';
 import styles from './PilotosPage.module.css';
@@ -131,6 +132,7 @@ export function PilotosPage() {
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
   const pilotos = useQuery(listaDePilotos(busca, pagina));
+  const campeoes = useCampeoes();
   const equipes = useQuery(listaDeEquipes);
 
   const total = pilotos.data?.total ?? 0;
@@ -262,6 +264,7 @@ export function PilotosPage() {
                   equipe={piloto.equipe}
                   para={`/pilotos/${piloto.id}`}
                   foto={piloto.foto ?? undefined}
+                  campeaoDe={ehOCampeao(campeoes, piloto.nome) ? campeoes?.ano : undefined}
                 />
               </li>
             ))}

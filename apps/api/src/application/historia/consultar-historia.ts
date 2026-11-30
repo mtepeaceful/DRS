@@ -50,13 +50,14 @@ export class ConsultarHistoria {
 
   async listarCampeoes(agora: Date): Promise<HistoriaDosCampeoes> {
     const anos = new Set(temporadasEncerradas(agora));
+    // A temporada do ano entra assim que o título está decidido, antes de acabar.
     const temporadas = (await this.campeoes.listar())
-      .filter((campeao) => anos.has(campeao.ano))
+      .filter((campeao) => anos.has(campeao.ano) || campeao.ano === agora.getUTCFullYear())
       .toSorted((a, b) => b.ano - a.ano);
 
     return {
       temporadas,
-      faltando: anos.size - temporadas.length,
+      faltando: anos.size - temporadas.filter((campeao) => anos.has(campeao.ano)).length,
       maioresPilotos: ranking(temporadas, ({ piloto, pais }) => ({ nome: piloto, pais })),
       maioresConstrutores: ranking(temporadas, ({ construtor }) =>
         construtor ? { nome: construtor.nome, pais: null } : null,
@@ -64,11 +65,20 @@ export class ConsultarHistoria {
     };
   }
 
-  temporada(ano: number, agora: Date): Promise<TemporadaHistorica> {
-    if (!temporadasEncerradas(agora).includes(ano)) {
+  async temporada(ano: number, agora: Date): Promise<TemporadaHistorica> {
+    if (!temporadasEncerradas(agora).includes(ano) && !(await this.decidida(ano, agora))) {
       throw new TemporadaNaoEncontrada();
     }
 
     return this.fonte.buscarTemporada(ano);
+  }
+
+  /** A temporada do ano abre na história quando o campeão já está decidido. */
+  private async decidida(ano: number, agora: Date) {
+    if (ano !== agora.getUTCFullYear()) {
+      return false;
+    }
+
+    return (await this.campeoes.listar()).some((campeao) => campeao.ano === ano);
   }
 }

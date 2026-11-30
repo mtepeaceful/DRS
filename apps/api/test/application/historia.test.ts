@@ -3,12 +3,45 @@ import {
   CampeoesDaHistoria,
   temporadasEncerradas,
 } from '../../src/application/historia/campeoes-da-historia.js';
+import { CampeoesComTemporadaDecidida } from '../../src/application/historia/campeoes-com-temporada-decidida.js';
 import { ConsultarHistoria } from '../../src/application/historia/consultar-historia.js';
+import type { Campeonato } from '../../src/application/ports/fonte-do-campeonato.js';
 import type { Campeao, FonteDaHistoria } from '../../src/application/ports/fonte-da-historia.js';
 import { TemporadaNaoEncontrada } from '../../src/domain/erros.js';
 import { CampeoesRepositoryEmMemoria } from '../../src/infra/memoria/repositorios-em-memoria.js';
 
 const AGORA = new Date('2026-11-12T12:00:00Z');
+
+/** Faltam 2 etapas e o líder tem mais de 66 pontos de vantagem. */
+const campeonatoDecidido: Campeonato = {
+  ano: 2026,
+  totalDeRodadas: 24,
+  rodadasDisputadas: 22,
+  proximaCorrida: null,
+  pilotos: [
+    {
+      id: 'antonelli',
+      posicao: 1,
+      nome: 'Andrea Kimi Antonelli',
+      equipe: 'Mercedes',
+      pontos: 400,
+      vitorias: 10,
+    },
+    {
+      id: 'russell',
+      posicao: 2,
+      nome: 'George Russell',
+      equipe: 'Mercedes',
+      pontos: 300,
+      vitorias: 3,
+    },
+  ],
+  construtores: [
+    { id: 'mercedes', posicao: 1, nome: 'Mercedes', pontos: 700, vitorias: 13 },
+    { id: 'ferrari', posicao: 2, nome: 'Ferrari', pontos: 500, vitorias: 4 },
+  ],
+  ultimaCorrida: null,
+};
 
 function campeao(ano: number, piloto: string, construtor: string | null): Campeao {
   return {
@@ -135,11 +168,63 @@ describe('ConsultarHistoria', () => {
     ]);
   });
 
-  it('só abre temporadas já encerradas', async () => {
+  it('só abre temporadas já encerradas ou com o campeão decidido', async () => {
     const historia = await consultar([]);
 
     await expect(historia.temporada(1988, AGORA)).resolves.toMatchObject({ ano: 1988 });
-    expect(() => historia.temporada(2026, AGORA)).toThrow(TemporadaNaoEncontrada);
-    expect(() => historia.temporada(1949, AGORA)).toThrow(TemporadaNaoEncontrada);
+    await expect(historia.temporada(2026, AGORA)).rejects.toThrow(TemporadaNaoEncontrada);
+    await expect(historia.temporada(1949, AGORA)).rejects.toThrow(TemporadaNaoEncontrada);
+  });
+
+  it('com o título decidido, a temporada do ano entra na história', async () => {
+    const repositorio = new CampeoesRepositoryEmMemoria();
+    await repositorio.guardar([campeao(2025, 'Lando Norris', 'McLaren')]);
+    const comODoAno = new CampeoesComTemporadaDecidida(
+      repositorio,
+      { buscarCampeonato: async () => campeonatoDecidido },
+      {
+        buscarCampeoes: async (anos) =>
+          anos.map((ano) => ({
+            ...campeao(ano, 'Andrea Kimi Antonelli', 'Mercedes'),
+            sigla: 'ANT',
+            pais: 'IT',
+          })),
+      },
+      () => AGORA,
+    );
+    const historia = new ConsultarHistoria(comODoAno, fonte([]).historia);
+
+    const { temporadas, faltando } = await historia.listarCampeoes(AGORA);
+
+    expect(temporadas[0]).toEqual({
+      ano: 2026,
+      sigla: 'ANT',
+      piloto: 'Andrea Kimi Antonelli',
+      pais: 'IT',
+      equipe: 'Mercedes',
+      pontos: 400,
+      vitorias: 10,
+      construtor: { nome: 'Mercedes', pontos: 700, vitorias: 13 },
+    });
+    expect(faltando).toBe(75);
+    await expect(historia.temporada(2026, AGORA)).resolves.toMatchObject({ ano: 2026 });
+    // O banco segue só com temporadas encerradas.
+    expect((await repositorio.listar()).map((c) => c.ano)).toEqual([2025]);
+  });
+
+  it('enquanto há disputa, a temporada do ano fica fora', async () => {
+    const comODoAno = new CampeoesComTemporadaDecidida(
+      new CampeoesRepositoryEmMemoria(),
+      {
+        buscarCampeonato: async () => ({
+          ...campeonatoDecidido,
+          pilotos: campeonatoDecidido.pilotos.map((p, i) => (i === 1 ? { ...p, pontos: 390 } : p)),
+        }),
+      },
+      { buscarCampeoes: async () => [] },
+      () => AGORA,
+    );
+
+    expect((await comODoAno.listar()).filter((c) => c.ano === 2026)).toEqual([]);
   });
 });

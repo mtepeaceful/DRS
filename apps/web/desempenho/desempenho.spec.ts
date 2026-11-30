@@ -8,9 +8,17 @@ import { NAVEGADOR } from '../playwright.desempenho.config';
  * verdade. Eles pegam regressões grandes, como o carro voltar a congelar a
  * página por quase um segundo na troca de equipe.
  */
-const NOTA_MINIMA = 85;
+const NO_CI = Boolean(process.env.CI);
+// A máquina do GitHub tem 2 núcleos e desenha o 3D uns três vezes mais devagar
+// que um computador comum sem placa de vídeo: lá a troca congela ~830 ms (aqui,
+// ~240 ms; com o código antigo, ~750 ms aqui). E a mesma página tira de 84 a 91
+// lá, contra 92 aqui. Os limites do CI ainda pegam o código antigo, que lá
+// deve congelar uns 2,5 s (pela mesma proporção), e a queda para 70 que
+// este vigia já pegou.
+const NOTA_MINIMA = NO_CI ? 80 : 85;
 const CARRO_LEVE_NA_TELA_MS = 8000;
-const MAIOR_TRAVADA_NA_TROCA_MS = 600;
+const MAIOR_TRAVADA_NA_TROCA_MS = NO_CI ? 1200 : 600;
+const MEDICOES_DO_LIGHTHOUSE = 5;
 
 async function vigiarPagina(page: Page) {
   const violacoes: string[] = [];
@@ -90,9 +98,9 @@ for (const caminho of ['/', '/calendario', '/garagem', '/carro']) {
     });
 
     try {
-      // A mediana de três medições: uma só varia uns 3 pontos para cada lado.
+      // A mediana de cinco medições: uma só varia até 7 pontos na máquina do GitHub.
       const notas: number[] = [];
-      for (let vez = 0; vez < 3; vez += 1) {
+      for (let vez = 0; vez < MEDICOES_DO_LIGHTHOUSE; vez += 1) {
         const resultado = await lighthouse(`${baseURL}${caminho}`, {
           port: porta,
           onlyCategories: ['performance'],
@@ -100,7 +108,7 @@ for (const caminho of ['/', '/calendario', '/garagem', '/carro']) {
         });
         notas.push(Math.round((resultado?.lhr.categories.performance?.score ?? 0) * 100));
       }
-      const mediana = notas.sort((a, b) => a - b)[1] ?? 0;
+      const mediana = notas.sort((a, b) => a - b)[Math.floor(notas.length / 2)] ?? 0;
       test.info().annotations.push({ type: 'notas', description: notas.join(', ') });
       expect(mediana, `notas: ${notas.join(', ')}`).toBeGreaterThanOrEqual(NOTA_MINIMA);
     } finally {

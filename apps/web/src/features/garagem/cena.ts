@@ -27,6 +27,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Efeitos } from './efeitos';
 import { aparelhoForte, desenhoPorSoftware } from './suporte';
 import { carregarModelo, carroDoModelo, versaoPronta } from './modelo';
+import { aplicarTinta } from './tinta';
+import { type Tinta, tintaPorId } from './tintas';
 import type { ModeloDoSite } from './modelos';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 
@@ -46,6 +48,14 @@ export interface Pintura {
   /** O carro baixado do Sketchfab (ou pintado pelo site) que vai para o palco. */
   modelo: ModeloDoSite;
   visual?: Partial<Visual> | undefined;
+  /** Uma pintura especial do carro (tintas.ts); sem ela, a oficial. */
+  tinta?: string | null | undefined;
+}
+
+/** A pintura especial pedida, se for deste carro. */
+function tintaDa(pintura: Pintura): Tinta | undefined {
+  const tinta = tintaPorId(pintura.tinta);
+  return tinta?.modelo === pintura.modelo ? tinta : undefined;
 }
 
 export type Ponto = readonly [number, number, number];
@@ -102,14 +112,14 @@ const COR_DO_COMPOSTO: Record<Composto, string> = {
  * O carro baixado com as peças da montagem. Enquanto o modelo não chega, o
  * conjunto fica vazio: o palco mostra o aviso de carregamento.
  */
-function carro({ visual: pedido }: Pintura, baixado: Group | null) {
-  const visual = { ...VISUAL_PADRAO, ...pedido };
+function carro(pintura: Pintura, baixado: Group | null) {
+  const visual = { ...VISUAL_PADRAO, ...pintura.visual };
 
   if (!baixado) {
     return { conjunto: new Group(), dobradica: new Group() };
   }
 
-  return carroDoModelo(
+  const montado = carroDoModelo(
     baixado,
     {
       asaDianteira: visual.asaDianteira,
@@ -118,6 +128,11 @@ function carro({ visual: pedido }: Pintura, baixado: Group | null) {
     },
     FLAP_FECHADO,
   );
+  const tinta = tintaDa(pintura);
+  if (tinta) {
+    aplicarTinta(montado.conjunto, tinta);
+  }
+  return montado;
 }
 
 function chao() {

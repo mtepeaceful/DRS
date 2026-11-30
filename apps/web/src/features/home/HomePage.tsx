@@ -27,6 +27,7 @@ type Campeonato = NonNullable<PainelDTO['campeonato']>;
 const TEXTOS = {
   pt: {
     proxima: (rodada: number, total: number) => `Próxima corrida · Etapa ${rodada} de ${total}`,
+    abertura: (ano: number) => `Próxima corrida · Abertura da temporada ${ano}`,
     lembrar: 'Lembrar no meu calendário',
     verCalendario: 'Ver o calendário completo →',
     programacao: 'Programação no seu horário',
@@ -53,6 +54,7 @@ const TEXTOS = {
   },
   en: {
     proxima: (rodada: number, total: number) => `Next race · Round ${rodada} of ${total}`,
+    abertura: (ano: number) => `Next race · ${ano} season opener`,
     lembrar: 'Add to my calendar',
     verCalendario: 'See the full calendar →',
     programacao: 'Schedule in your time zone',
@@ -107,13 +109,17 @@ function haQuantoTempo(data: string) {
   return tempoRelativo().format(Math.round(minutos / (60 * 24)), 'day');
 }
 
-function ProximaCorrida({ corrida, total }: { corrida: Corrida; total: number }) {
+function ProximaCorrida({ corrida, total, ano }: { corrida: Corrida; total: number; ano: number }) {
   const t = useTextos(TEXTOS);
+  // Com a temporada encerrada, a próxima corrida é a abertura da seguinte.
+  const anoDaCorrida = new Date(corrida.inicio).getUTCFullYear();
 
   return (
     <section className={styles.destaque} aria-labelledby="proxima-corrida">
       <div className={styles.destaqueTexto}>
-        <p className={styles.sobretitulo}>{t.proxima(corrida.rodada, total)}</p>
+        <p className={styles.sobretitulo}>
+          {anoDaCorrida > ano ? t.abertura(anoDaCorrida) : t.proxima(corrida.rodada, total)}
+        </p>
         <h1 id="proxima-corrida" className={styles.nomeDoGp}>
           {nomeDoGp(corrida.nome)}
         </h1>
@@ -371,7 +377,11 @@ export function HomePage() {
       <title>DRS · Data Retrieval System</title>
 
       {campeonato?.proximaCorrida ? (
-        <ProximaCorrida corrida={campeonato.proximaCorrida} total={campeonato.totalDeRodadas} />
+        <ProximaCorrida
+          corrida={campeonato.proximaCorrida}
+          total={campeonato.totalDeRodadas}
+          ano={campeonato.ano}
+        />
       ) : (
         <section className={styles.destaque}>
           <div className={styles.destaqueTexto}>

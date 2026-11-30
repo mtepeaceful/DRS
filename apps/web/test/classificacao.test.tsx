@@ -213,3 +213,38 @@ describe('Classificação na página inicial', () => {
     );
   });
 });
+
+describe('Próxima corrida na página inicial', () => {
+  it('com a temporada encerrada, mostra a abertura da seguinte', async () => {
+    servidor.use(
+      http.get('*/api/painel', () =>
+        HttpResponse.json({
+          campeonato: {
+            ano: 2026,
+            totalDeRodadas: 24,
+            rodadasDisputadas: 24,
+            proximaCorrida: {
+              rodada: 1,
+              nome: 'Australian Grand Prix',
+              circuito: 'Albert Park',
+              circuitoId: 'albert_park',
+              cidade: 'Melbourne',
+              pais: 'Australia',
+              inicio: '2027-03-07T04:00:00.000Z',
+              sessoes: [{ nome: 'Corrida', inicio: '2027-03-07T04:00:00.000Z' }],
+            },
+            ultimaCorrida: null,
+            pilotos: [],
+            construtores: [],
+          },
+          noticias: [],
+        }),
+      ),
+    );
+    renderizar('/');
+
+    expect(
+      await screen.findByText('Próxima corrida · Abertura da temporada 2027'),
+    ).toBeInTheDocument();
+  });
+});

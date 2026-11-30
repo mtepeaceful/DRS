@@ -1,5 +1,5 @@
 import { CircuitoNaoEncontrado } from '../../domain/erros.js';
-import type { Enciclopedia, Verbete } from '../ports/fonte-das-equipes.js';
+import type { Enciclopedia, Idioma, Verbete } from '../ports/fonte-das-equipes.js';
 import type {
   Circuito,
   FonteDosCircuitos,
@@ -58,7 +58,7 @@ export class ConsultarCircuitos {
       .toSorted((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
-  async detalhar(id: string, agora: Date): Promise<FichaDoCircuito> {
+  async detalhar(id: string, agora: Date, idioma: Idioma = 'pt'): Promise<FichaDoCircuito> {
     const circuito = (await this.circuitos.listar()).find((candidato) => candidato.id === id);
 
     if (!circuito) {
@@ -68,7 +68,7 @@ export class ConsultarCircuitos {
     const [vitorias, verbete, calendario] = await Promise.all([
       this.circuitos.vencedores(id),
       circuito.wikipedia
-        ? this.enciclopedia.verbete(circuito.wikipedia).catch(() => null)
+        ? this.enciclopedia.verbete(circuito.wikipedia, idioma).catch(() => null)
         : Promise.resolve(null),
       this.campeonato.buscarCalendario().catch(() => []),
     ]);

@@ -152,6 +152,21 @@ describe('ConsultarDicionario', () => {
     expect(consultas).toBe(0);
   });
 
+  it('pede o verbete no idioma da página', async () => {
+    const pedidos: unknown[] = [];
+    const dicionario = await criar({
+      verbete: async (artigo, idioma) => {
+        pedidos.push([artigo, idioma]);
+
+        return null;
+      },
+    });
+
+    await dicionario.detalhar('ferrari', AGORA, 'en');
+
+    expect(pedidos).toEqual([['Scuderia Ferrari', 'en']]);
+  });
+
   it('avisa quando a equipe não existe', async () => {
     await expect((await criar()).detalhar('inventada', AGORA)).rejects.toThrow(EquipeNaoEncontrada);
   });

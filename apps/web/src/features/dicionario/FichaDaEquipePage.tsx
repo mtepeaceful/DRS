@@ -1,5 +1,5 @@
 import type { FichaDaEquipeDTO } from '@drs/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
@@ -12,7 +12,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { CORES_NEUTRAS } from '../calendario/cores';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { COMUNS } from '../../shared/i18n/comuns';
-import { useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { fichaDaEquipe } from './api';
 import { NomeDoPiloto } from '../pilotos-da-historia/NomeDoPiloto';
 import styles from './FichaDaEquipePage.module.css';
@@ -252,7 +252,14 @@ function Titulos({ ficha }: { ficha: FichaDaEquipeDTO }) {
 
 export function FichaDaEquipePage() {
   const { id = '' } = useParams();
-  const ficha = useQuery(fichaDaEquipe(id));
+  const idioma = useIdioma();
+  const cliente = useQueryClient();
+  const ficha = useQuery({
+    ...fichaDaEquipe(id, idioma),
+    // Ao trocar de idioma, a ficha já carregada no outro idioma fica na tela enquanto a nova chega.
+    placeholderData: () =>
+      cliente.getQueryData(fichaDaEquipe(id, idioma === 'en' ? 'pt' : 'en').queryKey),
+  });
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
 

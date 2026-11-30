@@ -2,6 +2,7 @@ import { fichaDoCircuitoSchema, resumoDoCircuitoSchema } from '@drs/contracts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { buscar } from '../../shared/api/http';
+import type { Idioma } from '../../shared/i18n/idioma';
 
 const UMA_HORA = 60 * 60_000;
 
@@ -11,11 +12,13 @@ export const listaDeCircuitos = queryOptions({
   staleTime: UMA_HORA,
 });
 
-export function fichaDoCircuito(id: string) {
+export function fichaDoCircuito(id: string, idioma: Idioma) {
   return queryOptions({
-    queryKey: ['circuitos', id],
+    queryKey: ['circuitos', id, idioma],
     queryFn: ({ signal }) =>
-      buscar(`/circuitos/${encodeURIComponent(id)}`, fichaDoCircuitoSchema, { signal }),
+      buscar(`/circuitos/${encodeURIComponent(id)}?lang=${idioma}`, fichaDoCircuitoSchema, {
+        signal,
+      }),
     staleTime: UMA_HORA,
   });
 }

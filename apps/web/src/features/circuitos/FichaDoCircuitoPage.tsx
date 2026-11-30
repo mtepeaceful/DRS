@@ -1,5 +1,5 @@
 import type { FichaDoCircuitoDTO } from '@drs/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import {
@@ -15,7 +15,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { fichaDoCircuito } from './api';
 import { NomeDoPiloto } from '../pilotos-da-historia/NomeDoPiloto';
 import styles from './FichaDoCircuitoPage.module.css';
-import { porIdioma, useTextos } from '../../shared/i18n/idioma';
+import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { COMUNS } from '../../shared/i18n/comuns';
 
 const dataEHora = porIdioma(
@@ -111,7 +111,14 @@ function Maiores({
 
 export function FichaDoCircuitoPage() {
   const { id = '' } = useParams();
-  const ficha = useQuery(fichaDoCircuito(id));
+  const idioma = useIdioma();
+  const cliente = useQueryClient();
+  const ficha = useQuery({
+    ...fichaDoCircuito(id, idioma),
+    // Ao trocar de idioma, a ficha já carregada no outro idioma fica na tela enquanto a nova chega.
+    placeholderData: () =>
+      cliente.getQueryData(fichaDoCircuito(id, idioma === 'en' ? 'pt' : 'en').queryKey),
+  });
   const anoAtual = new Date().getFullYear();
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);

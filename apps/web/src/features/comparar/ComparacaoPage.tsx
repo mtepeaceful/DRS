@@ -268,7 +268,7 @@ export function ComparacaoPage() {
     );
   }
 
-  if (desempenho.isError) {
+  if (desempenho.isError && desempenho.data === undefined) {
     return (
       <Aviso
         tipo="erro"

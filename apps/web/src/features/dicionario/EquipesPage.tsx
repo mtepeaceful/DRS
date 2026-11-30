@@ -91,7 +91,7 @@ export function EquipesPage() {
     );
   }
 
-  if (equipes.isError) {
+  if (equipes.isError && equipes.data === undefined) {
     return (
       <Aviso
         tipo="erro"

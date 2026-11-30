@@ -82,7 +82,7 @@ export function CarreiraDoPiloto({ id }: { id: string }) {
     return <div className={styles.esqueleto} role="status" aria-label={t.carregando} />;
   }
 
-  if (carreira.isError || !carreira.data) {
+  if (!carreira.data) {
     return null;
   }
 

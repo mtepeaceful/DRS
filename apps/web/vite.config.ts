@@ -64,6 +64,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tagsDePrevia(env.VITE_SITE_URL || undefined)],
+    define: {
+      // Muda a cada deploy (o Render informa o commit): os dados guardados no
+      // navegador por uma versão do site não passam para a seguinte.
+      __VERSAO_DO_SITE__: JSON.stringify(process.env.RENDER_GIT_COMMIT ?? String(Date.now())),
+    },
     test: {
       environment: 'jsdom',
       setupFiles: ['./test/preparar.ts'],

@@ -161,7 +161,7 @@ export function ClassificacaoPage() {
     );
   }
 
-  if (dados.isError || !dados.data.campeonato) {
+  if ((dados.isError && dados.data === undefined) || !dados.data.campeonato) {
     return (
       <Aviso
         tipo="erro"

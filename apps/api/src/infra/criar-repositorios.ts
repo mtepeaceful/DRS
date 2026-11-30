@@ -5,11 +5,13 @@ import { CampeoesRepositoryDrizzle } from './database/campeoes-repository-drizzl
 import { EquipeRepositoryDrizzle } from './database/equipe-repository-drizzle.js';
 import { ImportacaoRepositoryDrizzle } from './database/importacao-repository-drizzle.js';
 import { PilotoRepositoryDrizzle } from './database/piloto-repository-drizzle.js';
+import { ReservaRepositoryDrizzle } from './database/reserva-repository-drizzle.js';
 import {
   CampeoesRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
   PilotoRepositoryEmMemoria,
+  ReservaRepositoryEmMemoria,
 } from './memoria/repositorios-em-memoria.js';
 
 export interface Armazenamento {
@@ -28,6 +30,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           equipes: new EquipeRepositoryDrizzle(db),
           importacoes: new ImportacaoRepositoryDrizzle(db),
           campeoes: new CampeoesRepositoryDrizzle(db),
+          reserva: new ReservaRepositoryDrizzle(db),
         },
         fechar,
       };
@@ -42,6 +45,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           equipes,
           importacoes: new ImportacaoRepositoryEmMemoria(),
           campeoes: new CampeoesRepositoryEmMemoria(),
+          reserva: new ReservaRepositoryEmMemoria(),
         },
         fechar: async () => {},
       };

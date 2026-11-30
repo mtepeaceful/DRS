@@ -50,6 +50,13 @@
       "when": 1794860116367,
       "tag": "0006_guarda_foto_dos_pilotos",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796046372436,
+      "tag": "0007_guarda_reservas",
+      "breakpoints": true
     }
   ]
 }

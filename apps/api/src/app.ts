@@ -29,6 +29,7 @@ import { ExcluirPiloto } from './application/pilotos/excluir-piloto.js';
 import { ListarPilotos } from './application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from './application/pilotos/obter-piloto.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
+import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
 import type { FonteDaHistoria } from './application/ports/fonte-da-historia.js';
 import type {
@@ -59,12 +60,15 @@ import { rotasPainel } from './infra/http/rotas-painel.js';
 import { rotasPilotosDaHistoria } from './infra/http/rotas-pilotos-da-historia.js';
 import { rotasPilotos } from './infra/http/rotas-pilotos.js';
 import { tratarErros } from './infra/http/tratar-erros.js';
+import { equipesComReserva, historiaComReserva } from './infra/reserva/listas-em-reserva.js';
 
 export interface Repositorios {
   pilotos: PilotoRepository;
   equipes: EquipeRepository;
   importacoes: ImportacaoRepository;
   campeoes: CampeoesRepository;
+  /** Cópias das listas da Jolpica para quando ela falha. Sem ele, não há reserva. */
+  reserva?: ReservaRepository;
 }
 
 export interface ConfiguracaoDoApp {
@@ -84,7 +88,7 @@ export interface ConfiguracaoDoApp {
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
 
 export async function buildApp(
-  { pilotos, equipes, importacoes, campeoes }: Repositorios,
+  { pilotos, equipes, importacoes, campeoes, reserva }: Repositorios,
   {
     autenticacao,
     fonteDeDados,
@@ -171,11 +175,20 @@ export async function buildApp(
   });
   await app.register(rotasPilotosDaHistoria, {
     prefix: '/historia/pilotos',
-    pilotos: new ConsultarPilotosDaHistoria(historia, campeoes, enciclopedia),
+    pilotos: new ConsultarPilotosDaHistoria(
+      reserva ? historiaComReserva(historia, reserva) : historia,
+      campeoes,
+      enciclopedia,
+    ),
   });
   await app.register(rotasDicionario, {
     prefix: '/historia/equipes',
-    dicionario: new ConsultarDicionario(equipesDaHistoria, enciclopedia, campeoes, campeonato),
+    dicionario: new ConsultarDicionario(
+      reserva ? equipesComReserva(equipesDaHistoria, reserva) : equipesDaHistoria,
+      enciclopedia,
+      campeoes,
+      campeonato,
+    ),
   });
   await app.register(rotasHistoria, {
     prefix: '/historia',

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
+import type { ReservaRepository } from '../../application/ports/reserva-repository.js';
 import type { Campeao } from '../../application/ports/fonte-da-historia.js';
 import type { ImportacaoRepository } from '../../application/ports/importacao-repository.js';
 import type {
@@ -161,5 +162,17 @@ export class CampeoesRepositoryEmMemoria implements CampeoesRepository {
         this.porAno.set(campeao.ano, campeao);
       }
     }
+  }
+}
+
+export class ReservaRepositoryEmMemoria implements ReservaRepository {
+  private readonly porChave = new Map<string, unknown>();
+
+  async ler(chave: string): Promise<unknown> {
+    return structuredClone(this.porChave.get(chave) ?? null);
+  }
+
+  async guardar(chave: string, dados: unknown): Promise<void> {
+    this.porChave.set(chave, structuredClone(dados));
   }
 }

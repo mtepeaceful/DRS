@@ -118,6 +118,24 @@ describe('Catálogo da garagem', () => {
     expect(deParametros(new URLSearchParams('equipe=inexistente'))).toBeNull();
   });
 
+  it('o link guarda a pintura especial só quando ela é da equipe', () => {
+    const audi = equipe('audi');
+
+    expect(paraParametros(audi, montagemPadrao(), 'audi-sao-paulo-2026').toString()).toBe(
+      'equipe=audi&pintura=audi-sao-paulo-2026',
+    );
+    expect(
+      paraParametros(equipe('ferrari'), montagemPadrao(), 'audi-sao-paulo-2026').toString(),
+    ).toBe('equipe=ferrari');
+    expect(
+      deParametros(new URLSearchParams('equipe=audi&pintura=audi-sao-paulo-2026'))?.tinta,
+    ).toBe('audi-sao-paulo-2026');
+    expect(
+      deParametros(new URLSearchParams('equipe=mclaren&pintura=audi-sao-paulo-2026'))?.tinta,
+    ).toBeNull();
+    expect(deParametros(new URLSearchParams('equipe=audi&pintura=inventada'))?.tinta).toBeNull();
+  });
+
   it('uma montagem acima do teto vinda do link perde as peças que não cabem', () => {
     const montagem = montagemValida(equipe('ferrari'), {
       'asa-dianteira': 'evolucao',
@@ -165,6 +183,29 @@ describe('Garagem com peças', () => {
     await usuario.click(within(equipes).getByRole('radio', { name: /McLaren/ }));
 
     expect(router.state.location.search).toBe('?equipe=mclaren&pneus=duro');
+  });
+
+  it('escolhe a pintura especial e a leva no endereço', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=audi&pneus=macio');
+
+    const pintura = await screen.findByRole('group', { name: 'Pintura' });
+    await usuario.click(within(pintura).getByRole('radio', { name: /Piso Paulista/ }));
+    expect(router.state.location.search).toBe(
+      '?equipe=audi&pintura=audi-sao-paulo-2026&pneus=macio',
+    );
+
+    await usuario.click(within(pintura).getByRole('radio', { name: /Oficial 2026/ }));
+    expect(router.state.location.search).toBe('?equipe=audi&pneus=macio');
+  });
+
+  it('equipe sem especial oferece a de outra equipe', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=ferrari');
+
+    const pintura = await screen.findByRole('group', { name: 'Pintura' });
+    await usuario.click(
+      within(pintura).getByRole('button', { name: 'Ver a Audi com a pintura Piso Paulista' }),
+    );
+    expect(router.state.location.search).toBe('?equipe=audi&pintura=audi-sao-paulo-2026');
   });
 
   it('abre a última montagem salva quando o endereço não traz uma', async () => {

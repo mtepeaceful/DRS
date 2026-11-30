@@ -2,6 +2,7 @@ import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cen
 import type { Idioma } from '../../shared/i18n/idioma';
 import { PINTURAS } from '../garagem/pinturas';
 import { FABRICANTES_EN } from './catalogo.en';
+import { tintaPorId } from '../garagem/tintas';
 
 export type Nivel = 1 | 2 | 3;
 
@@ -547,9 +548,17 @@ export function montagemValida(equipe: EquipeDaGaragem, pedida: Partial<Montagem
   return montagem;
 }
 
-export function paraParametros(equipe: EquipeDaGaragem, montagem: Montagem) {
+export function paraParametros(
+  equipe: EquipeDaGaragem,
+  montagem: Montagem,
+  tinta: string | null = null,
+) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
+
+  if (tintaDaEquipe(equipe, tinta)) {
+    parametros.set('pintura', tinta ?? '');
+  }
 
   for (const { id } of CATEGORIAS) {
     if (montagem[id] !== padrao[id]) {
@@ -577,5 +586,16 @@ export function deParametros(parametros: URLSearchParams) {
     }
   }
 
-  return { equipe, montagem: montagemValida(equipe, pedida) };
+  const tinta = parametros.get('pintura');
+
+  return {
+    equipe,
+    montagem: montagemValida(equipe, pedida),
+    tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
+  };
+}
+
+/** Verdadeiro quando a pintura especial existe e é desta equipe. */
+export function tintaDaEquipe(equipe: EquipeDaGaragem, tinta: string | null) {
+  return tintaPorId(tinta)?.equipe === equipe.id;
 }

@@ -26,7 +26,9 @@ import {
   pecaDaMontagem,
 } from './catalogo';
 import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
+import { EscolhaDaPintura } from './EscolhaDaPintura';
 import { Montagem3D } from './Montagem3D';
+import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
 
 const CHAVE_SALVA = 'drs:montagem';
@@ -58,6 +60,7 @@ const TEXTOS = {
     cadaPeca: 'o que cada peça faz',
     noTeto: (verba: number) => `+US$ ${verba} mi no teto`,
     custo: (custo: number) => `US$ ${custo} mi`,
+    comPintura: (nome: string, corrida: string) => `Pintura especial ${nome}, do ${corrida}.`,
   },
   en: {
     garagem: 'Garage with parts',
@@ -85,6 +88,7 @@ const TEXTOS = {
     cadaPeca: 'what each part does',
     noTeto: (verba: number) => `+US$ ${verba}M on the cap`,
     custo: (custo: number) => `US$ ${custo}M`,
+    comPintura: (nome: string, corrida: string) => `Special ${nome} livery from the ${corrida}.`,
   },
 };
 
@@ -129,11 +133,12 @@ function sinal(valor: number) {
   return valor > 0 ? `+${valor}` : String(valor);
 }
 
-function pinturaDe(equipe: EquipeDaGaragem, montagem: Montagem): Pintura {
+function pinturaDe(equipe: EquipeDaGaragem, montagem: Montagem, tinta: string | null): Pintura {
   const patrocinio = pecaDaMontagem(montagem, 'patrocinio');
 
   return {
     modelo: carroDaEquipe(equipe.id),
+    tinta,
     visual: {
       asaDianteira: pecaDaMontagem(montagem, 'asa-dianteira').visual as VariacaoDeAsa,
       asaTraseira: pecaDaMontagem(montagem, 'asa-traseira').visual as VariacaoDeAsa,
@@ -153,10 +158,14 @@ export function MontagemPage() {
   const t = useTextos(TEXTOS);
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem } = useMemo(
+  const { equipe, montagem, tinta } = useMemo(
     () =>
       deParametros(new URLSearchParams(textoDosParametros)) ??
-      lerSalva() ?? { equipe: EQUIPES[0] as EquipeDaGaragem, montagem: montagemPadrao() },
+      lerSalva() ?? {
+        equipe: EQUIPES[0] as EquipeDaGaragem,
+        montagem: montagemPadrao(),
+        tinta: null,
+      },
     [textoDosParametros],
   );
 
@@ -177,13 +186,17 @@ export function MontagemPage() {
     }
   }, [equipe.id]);
 
-  const pintura = useMemo(() => pinturaDe(equipe, montagem), [equipe, montagem]);
+  const pintura = useMemo(() => pinturaDe(equipe, montagem, tinta), [equipe, montagem, tinta]);
   const valores = atributos(equipe, montagem);
   const referencia = atributos(equipe, montagemPadrao());
   const { teto, gasto, sobra } = orcamento(montagem);
 
-  function aplicar(novaEquipe: EquipeDaGaragem, novaMontagem: Montagem) {
-    const novos = paraParametros(novaEquipe, montagemValida(novaEquipe, novaMontagem));
+  function aplicar(
+    novaEquipe: EquipeDaGaragem,
+    novaMontagem: Montagem,
+    novaTinta: string | null = novaEquipe.id === equipe.id ? tinta : null,
+  ) {
+    const novos = paraParametros(novaEquipe, montagemValida(novaEquipe, novaMontagem), novaTinta);
     setParametros(novos, { replace: true, preventScrollReset: true });
     salvar(novos);
     setCopiado(null);
@@ -191,7 +204,7 @@ export function MontagemPage() {
 
   async function copiarLink() {
     const endereco = new URL(window.location.href);
-    endereco.search = paraParametros(equipe, montagem).toString();
+    endereco.search = paraParametros(equipe, montagem, tinta).toString();
 
     try {
       await navigator.clipboard.writeText(endereco.href);
@@ -207,6 +220,10 @@ export function MontagemPage() {
       textoDaPeca(id, pecaDaMontagem(montagem, id), idioma).nome.toLowerCase(),
     ).join(', '),
   );
+  const especial = tintaPorId(tinta);
+  const descricaoCompleta = especial
+    ? `${descricao} ${t.comPintura(especial.nome[idioma], especial.corrida[idioma])}`
+    : descricao;
 
   return (
     <>
@@ -257,7 +274,7 @@ export function MontagemPage() {
             <Montagem3D
               pintura={pintura}
               girando={girando}
-              descricao={descricao}
+              descricao={descricaoCompleta}
               aoFicarParado={() => setGirando(false)}
             />
           ) : (
@@ -281,7 +298,7 @@ export function MontagemPage() {
             <button
               type="button"
               className={botao.secundario}
-              onClick={() => aplicar(equipe, montagemPadrao())}
+              onClick={() => aplicar(equipe, montagemPadrao(), null)}
             >
               {t.padrao}
             </button>
@@ -346,6 +363,18 @@ export function MontagemPage() {
         </section>
 
         <div className={styles.pecas}>
+          <EscolhaDaPintura
+            equipe={equipe}
+            tinta={tinta}
+            equipes={EQUIPES}
+            aoEscolher={(novaEquipe, novaTinta) =>
+              aplicar(
+                novaEquipe,
+                novaEquipe.id === equipe.id ? montagem : montagemPadrao(),
+                novaTinta,
+              )
+            }
+          />
           {CATEGORIAS.map((item) => (
             <Categoria
               key={item.id}

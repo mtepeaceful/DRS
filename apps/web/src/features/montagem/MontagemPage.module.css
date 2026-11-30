@@ -246,6 +246,44 @@
   background: var(--cor-superficie-alta);
 }
 
+.amostra {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+
+.outrasPinturas {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 4px 2px 0;
+}
+
+.outraPintura {
+  padding: 6px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.outraPintura:hover {
+  border-color: var(--cor-linha-forte);
+}
+
+.outraPintura:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
 .pecaTravada {
   border-style: dashed;
   cursor: not-allowed;

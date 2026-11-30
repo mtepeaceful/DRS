@@ -58,3 +58,48 @@ describe('A história do DRS', () => {
     expect(regua).toHaveAttribute('aria-valuetext', '1,0 segundo');
   });
 });
+
+describe('A história do DRS em inglês', () => {
+  it('traduz a página inteira, com os capítulos e os termos do glossário', async () => {
+    const { usuario } = renderizar('/historia/drs');
+    await screen.findByRole('heading', { name: 'A história do DRS', level: 1 });
+
+    await usuario.click(screen.getByRole('button', { name: 'Read in English' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'The story of DRS', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Chapters' })).toBeInTheDocument();
+    const nasce = screen.getByRole('heading', { name: 'DRS is born' }).closest('li');
+    expect(within(nasce as HTMLElement).getByText('In the glossary:')).toBeInTheDocument();
+    expect(within(nasce as HTMLElement).getByRole('link', { name: 'Slipstream' })).toHaveAttribute(
+      'href',
+      '/glossario#vacuo',
+    );
+
+    const zona = within(screen.getByRole('region', { name: 'Try the rule' }));
+    const regua = zona.getByRole('slider', { name: 'Gap to the car ahead at the detection point' });
+    fireEvent.change(regua, { target: { value: '0.8' } });
+    expect(zona.getByRole('status')).toHaveTextContent('DRS enabled');
+    expect(regua).toHaveAttribute('aria-valuetext', '0.8 seconds');
+
+    await usuario.click(screen.getByRole('button', { name: 'Ler em português' }));
+  });
+});
+
+describe('Asa da história ligada ao Modo DRS', () => {
+  it('abre a asa do logo e acende a linha do topo quando o DRS é liberado', async () => {
+    renderizar('/historia/drs');
+
+    const zona = within(await screen.findByRole('region', { name: 'Teste a regra' }));
+    const linha = () =>
+      screen.getAllByRole('banner')[0]?.querySelector(':scope > span[aria-hidden="true"]');
+    await expect.poll(() => linha()?.hasAttribute('data-aberta')).toBe(false);
+
+    fireEvent.change(zona.getByRole('slider'), { target: { value: '0.5' } });
+    await expect.poll(() => linha()?.hasAttribute('data-aberta')).toBe(true);
+
+    fireEvent.change(zona.getByRole('slider'), { target: { value: '1.8' } });
+    await expect.poll(() => linha()?.hasAttribute('data-aberta')).toBe(false);
+  });
+});

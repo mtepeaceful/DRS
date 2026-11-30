@@ -127,7 +127,7 @@ pnpm test:e2e
 
 O que ainda não funciona tão bem quanto deveria, e por onde seguir.
 
-- **Servidor gratuito que dorme.** A API e o site rodam no plano gratuito do Render, que desliga depois de um tempo parado. A primeira visita espera o servidor acordar, e o cache em memória se perde a cada vez. _Próximo passo:_ guardar no banco os dados que mudam pouco ou passar para um plano que não dorme.
+- **Servidor gratuito que dorme.** A API roda no plano gratuito do Render, que a desliga depois de 15 minutos parada. O workflow `API acordada` chama a API a cada 5 minutos para ela não dormir, mas o GitHub pode atrasar essas chamadas em horários cheios, e aí a primeira visita espera de 30 a 60 segundos. O cache em memória também se perde a cada reinício. _Próximo passo:_ guardar no banco os dados que mudam pouco ou passar para um plano que não dorme.
 - **Jolpica instável.** As listas completas de equipes e de pilotos da história são paginadas e ficam só no cache em memória. Quando a Jolpica falha, `/equipes` mostra apenas o grid atual e as páginas da história ficam sem dados. _Próximo passo:_ guardar essas listas no banco, como já acontece com os campeões e as fotos dos pilotos.
 - **Dependência de fontes externas.** OpenF1, Jolpica, Wikipédia, Wikidata e o RSS de notícias são de terceiros. Se uma delas mudar o formato, a validação recusa a resposta e a página fica sem aquele dado, e hoje não há registro de erros em produção para avisar. _Próximo passo:_ registrar os erros da API e do site num serviço de monitoramento.
 - **Inglês incompleto.** As telas de administração (entrar, cadastrar e editar pilotos e equipes) ainda estão só em português. _Próximo passo:_ traduzir essas telas com o mesmo `useTextos` do resto do site.

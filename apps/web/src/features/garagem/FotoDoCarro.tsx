@@ -1,4 +1,5 @@
 import { idiomaAtual } from '../../shared/i18n/idioma';
+import { enderecoDoLado } from './arquivos';
 import styles from './GaragemPage.module.css';
 import type { ModeloDoSite } from './modelos';
 
@@ -20,7 +21,7 @@ export function FotoDoCarro({ modelo, numero }: { modelo: ModeloDoSite; numero?:
   return (
     <img
       className={styles.ilustracao}
-      src={`/modelos/${modelo}/lado.webp`}
+      src={enderecoDoLado(modelo)}
       width={1200}
       height={360}
       alt={alt}

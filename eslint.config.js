@@ -73,4 +73,11 @@ export default tseslint.config(
       'react-refresh/only-export-components': 'error',
     },
   },
+  {
+    // Scripts de linha de comando (como o que prepara os carros 3D) rodam no Node.
+    files: ['**/scripts/**/*.mjs'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 );

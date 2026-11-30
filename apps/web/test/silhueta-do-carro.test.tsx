@@ -7,7 +7,10 @@ describe('Silhueta do carro', () => {
     const { container } = render(<SilhuetaDoCarro nome="McLaren" />);
     const carro = container.querySelector('img');
 
-    expect(carro).toHaveAttribute('src', '/modelos/mcl40/lado.webp');
+    expect(carro).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^\/modelos\/mcl40\/lado\.[0-9a-f]{8}\.webp$/),
+    );
     expect(carro).toHaveAttribute('alt', '');
     expect(carro).toHaveAttribute('loading', 'lazy');
     expect(carro).not.toHaveAttribute('data-acesa');
@@ -17,7 +20,10 @@ describe('Silhueta do carro', () => {
   it('dá o carro de reserva a uma equipe sem carro, nunca o desenho antigo', () => {
     const { container } = render(<SilhuetaDoCarro nome="Equipe Nova" />);
 
-    expect(container.querySelector('img')).toHaveAttribute('src', '/modelos/fw48/lado.webp');
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^\/modelos\/fw48\/lado\.[0-9a-f]{8}\.webp$/),
+    );
     expect(container.querySelector('svg')).toBeNull();
   });
 

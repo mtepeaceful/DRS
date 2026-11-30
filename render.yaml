@@ -54,7 +54,7 @@ services:
         name: Content-Security-Policy
         value: >-
           default-src 'self';
-          script-src 'self';
+          script-src 'self' 'wasm-unsafe-eval';
           style-src 'self';
           style-src-attr 'unsafe-inline';
           font-src 'self';
@@ -65,6 +65,11 @@ services:
           form-action 'self';
           object-src 'none'
       - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      # Os arquivos dos carros 3D levam o hash do conteúdo no nome
+      # (apps/web/scripts/preparar-modelos.mjs): podem ficar guardados para sempre.
+      - path: /modelos/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
       - path: /manifest.webmanifest

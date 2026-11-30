@@ -3154,7 +3154,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.20000000298023224
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "sidewall.008",
@@ -3451,7 +3453,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.30000001192092896
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "kers_red.005",

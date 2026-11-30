@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useMatch, useNavigation } fro
 import { encerrarSessao, useSessaoAtiva } from '../api/sessao';
 import { useIdioma, useTextos } from '../i18n/idioma';
 import { AsaTraseira } from './AsaTraseira';
+import { useAsaAbertaPorPagina } from './modoDrs';
 import { AvisoDeEspera } from './AvisoDeEspera';
 import { BarraDoDicionario, BotaoDoDicionario } from './MenuDoDicionario';
 import { SeletorDeIdioma } from './SeletorDeIdioma';
@@ -55,7 +56,9 @@ function classeDoInicio(estado: { isActive: boolean }) {
 export function Layout() {
   const buscandoDados = useIsFetching() > 0;
   const trocandoDePagina = useNavigation().state !== 'idle';
+  const abertaPelaPagina = useAsaAbertaPorPagina();
   const buscando = buscandoDados || trocandoDePagina;
+  const asaAberta = buscando || abertaPelaPagina;
   const logado = useSessaoAtiva();
   const naEntrada = useMatch('/entrar') !== null;
   const t = useTextos(TEXTOS);
@@ -68,10 +71,10 @@ export function Layout() {
       </a>
 
       <header className={styles.cabecalho}>
-        <span className={styles.zonaDrs} data-aberta={buscando || undefined} aria-hidden="true" />
+        <span className={styles.zonaDrs} data-aberta={asaAberta || undefined} aria-hidden="true" />
         <div className={styles.barra}>
           <Link to="/" className={styles.marca} aria-label={t.inicioDoSite}>
-            <AsaTraseira aberta={buscando} />
+            <AsaTraseira aberta={asaAberta} />
             DRS
           </Link>
 

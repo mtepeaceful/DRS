@@ -13,6 +13,7 @@ import {
   paraParametros,
   TETO_DE_GASTOS,
 } from '../src/features/montagem/catalogo';
+import { CATEGORIAS_EN, PECAS_EN } from '../src/features/montagem/catalogo.en';
 import { renderizar } from './renderizar';
 
 function equipe(id: string) {
@@ -175,5 +176,30 @@ describe('Garagem com peças', () => {
     expect(
       within(screen.getByRole('group', { name: 'Pneus' })).getByRole('radio', { name: /Macio/ }),
     ).toBeChecked();
+  });
+});
+
+describe('Garagem com peças em inglês', () => {
+  it('tem nome e descrição em inglês para todas as peças e categorias', () => {
+    for (const { id, pecas } of CATEGORIAS) {
+      expect(CATEGORIAS_EN[id], id).toBeTruthy();
+      for (const peca of pecas) {
+        expect(PECAS_EN[`${id}:${peca.id}`], `${id}:${peca.id}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('traduz a página, as peças e o motivo da peça travada', async () => {
+    const { usuario } = renderizar('/garagem?equipe=cadillac');
+    await screen.findByRole('heading', { name: 'Monte o carro da equipe' });
+
+    await usuario.click(screen.getByRole('button', { name: 'Read in English' }));
+
+    expect(await screen.findByRole('heading', { name: 'Build the team’s car' })).toBeVisible();
+    const asa = screen.getByRole('group', { name: 'Front wing' });
+    const evolucao = within(asa).getByRole('radio', { name: /Three-element upgrade/ });
+    expect(evolucao).toHaveAccessibleDescription('Beyond Cadillac’s technology (needs level 3).');
+    expect(screen.getByText('Cost cap')).toBeVisible();
+    expect(screen.getByText('Ferrari engine, bought from a supplier.')).toBeVisible();
   });
 });

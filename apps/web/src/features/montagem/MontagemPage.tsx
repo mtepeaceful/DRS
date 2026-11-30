@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
@@ -16,16 +17,89 @@ import {
   type EquipeDaGaragem,
   type IdDaCategoria,
   type Montagem,
+  type Peca,
   montagemPadrao,
   montagemValida,
   orcamento,
   paraParametros,
   pecaDaMontagem,
 } from './catalogo';
+import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
 import { Montagem3D } from './Montagem3D';
 import styles from './MontagemPage.module.css';
 
 const CHAVE_SALVA = 'drs:montagem';
+
+const TEXTOS = {
+  pt: {
+    garagem: 'Garagem com peças',
+    titulo: 'Monte o carro da equipe',
+    resumo:
+      'Escolha uma equipe e troque asas, assoalho, motor, suspensão, pneus e patrocinador. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços, níveis e patrocinadores são fictícios.',
+    equipe: 'Equipe',
+    nivel: (nivel: number, proprio: boolean) =>
+      `Nível ${nivel} · ${proprio ? 'motor próprio' : 'motor cliente'}`,
+    carroMontado: 'Carro montado',
+    descricao: (equipe: string, pecas: string) => `Carro da ${equipe} montado com ${pecas}.`,
+    girar: (girando: boolean): string => (girando ? 'Parar de girar' : 'Girar sozinho'),
+    copiar: 'Copiar link da montagem',
+    padrao: 'Voltar ao padrão',
+    copiado: 'Link copiado. Quem abrir vê este mesmo carro.',
+    naoCopiado: 'Não deu para copiar. O endereço desta página já é o link da montagem.',
+    motor: (fabricante: string, proprio: boolean) =>
+      `Motor ${fabricante}${proprio ? ', feito pela própria equipe.' : ', comprado de fornecedor.'}`,
+    desempenho: 'Desempenho',
+    teto: 'Teto de gastos',
+    gasto: (gasto: number, teto: number) => `US$ ${gasto} de ${teto} mi`,
+    sobram: (sobra: number) => `Sobram US$ ${sobra} mi. Patrocinadores aumentam o teto. Veja `,
+    oQueETeto: 'o que é o teto de gastos',
+    e: ' e ',
+    cadaPeca: 'o que cada peça faz',
+    noTeto: (verba: number) => `+US$ ${verba} mi no teto`,
+    custo: (custo: number) => `US$ ${custo} mi`,
+  },
+  en: {
+    garagem: 'Garage with parts',
+    titulo: 'Build the team’s car',
+    resumo:
+      'Pick a team and swap the wings, floor, engine, suspension, tyres and sponsor. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices, levels and sponsors are fictional.',
+    equipe: 'Team',
+    nivel: (nivel: number, proprio: boolean) =>
+      `Level ${nivel} · ${proprio ? 'works engine' : 'customer engine'}`,
+    carroMontado: 'Built car',
+    descricao: (equipe: string, pecas: string) => `${equipe} car built with ${pecas}.`,
+    girar: (girando: boolean): string => (girando ? 'Stop spinning' : 'Spin on its own'),
+    copiar: 'Copy build link',
+    padrao: 'Reset to standard',
+    copiado: 'Link copied. Anyone who opens it sees this same car.',
+    naoCopiado: 'Could not copy. The address of this page is already the build link.',
+    motor: (fabricante: string, proprio: boolean) =>
+      `${fabricante} engine${proprio ? ', built by the team itself.' : ', bought from a supplier.'}`,
+    desempenho: 'Performance',
+    teto: 'Cost cap',
+    gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
+    sobram: (sobra: number) => `US$ ${sobra}M left. Sponsors raise the cap. See `,
+    oQueETeto: 'what the cost cap is',
+    e: ' and ',
+    cadaPeca: 'what each part does',
+    noTeto: (verba: number) => `+US$ ${verba}M on the cap`,
+    custo: (custo: number) => `US$ ${custo}M`,
+  },
+};
+
+function nomeDaCategoria(id: IdDaCategoria, nome: string, idioma: Idioma) {
+  return idioma === 'en' ? CATEGORIAS_EN[id] : nome;
+}
+
+function textoDaPeca(categoria: IdDaCategoria, peca: Peca, idioma: Idioma) {
+  const traduzida = idioma === 'en' ? PECAS_EN[`${categoria}:${peca.id}`] : undefined;
+
+  return traduzida ?? { nome: peca.nome, descricao: peca.descricao };
+}
+
+function fabricanteNo(idioma: Idioma, fabricante: string) {
+  return idioma === 'en' ? (FABRICANTES_EN[fabricante] ?? fabricante) : fabricante;
+}
 
 function lerSalva() {
   try {
@@ -74,6 +148,8 @@ export function MontagemPage() {
   const [modo] = useState(modoInicial);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const [copiado, setCopiado] = useState<'sim' | 'erro' | null>(null);
+  const idioma = useIdioma();
+  const t = useTextos(TEXTOS);
 
   const textoDosParametros = parametros.toString();
   const { equipe, montagem } = useMemo(
@@ -118,26 +194,25 @@ export function MontagemPage() {
     }
   }
 
-  const descricao = `Carro da ${equipe.nome} montado com ${CATEGORIAS.map(({ id }) =>
-    pecaDaMontagem(montagem, id).nome.toLowerCase(),
-  ).join(', ')}.`;
+  const descricao = t.descricao(
+    equipe.nome,
+    CATEGORIAS.map(({ id }) =>
+      textoDaPeca(id, pecaDaMontagem(montagem, id), idioma).nome.toLowerCase(),
+    ).join(', '),
+  );
 
   return (
     <>
-      <title>Garagem com peças · DRS</title>
+      <title>{`${t.garagem} · DRS`}</title>
 
       <header className={styles.topo}>
-        <p className={styles.sobretitulo}>Garagem com peças</p>
-        <h1 className={styles.titulo}>Monte o carro da equipe</h1>
-        <p className={styles.resumo}>
-          Escolha uma equipe e troque asas, assoalho, motor, suspensão, pneus e patrocinador. Cada
-          equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças,
-          preços, níveis e patrocinadores são fictícios.
-        </p>
+        <p className={styles.sobretitulo}>{t.garagem}</p>
+        <h1 className={styles.titulo}>{t.titulo}</h1>
+        <p className={styles.resumo}>{t.resumo}</p>
       </header>
 
       <fieldset className={styles.equipes}>
-        <legend className={styles.legenda}>Equipe</legend>
+        <legend className={styles.legenda}>{t.equipe}</legend>
         <div ref={listaDeEquipes} className={styles.listaDeEquipes}>
           {EQUIPES.map((item) => (
             <label
@@ -155,9 +230,7 @@ export function MontagemPage() {
               <SimboloDaEquipe nome={item.nome} cor={item.cor} corSecundaria={item.corSecundaria} />
               <span>
                 <span className={styles.nomeDaEquipe}>{item.nome}</span>
-                <span className={styles.nivel}>
-                  Nível {item.tecnologia} · {item.motor.proprio ? 'motor próprio' : 'motor cliente'}
-                </span>
+                <span className={styles.nivel}>{t.nivel(item.tecnologia, item.motor.proprio)}</span>
               </span>
             </label>
           ))}
@@ -165,7 +238,7 @@ export function MontagemPage() {
       </fieldset>
 
       <div className={styles.layout}>
-        <section className={styles.vitrine} aria-label="Carro montado">
+        <section className={styles.vitrine} aria-label={t.carroMontado}>
           {modo === '3d' ? (
             <Montagem3D
               pintura={pintura}
@@ -185,38 +258,36 @@ export function MontagemPage() {
                 aria-pressed={girando}
                 onClick={() => setGirando((ativo) => !ativo)}
               >
-                {girando ? 'Parar de girar' : 'Girar sozinho'}
+                {t.girar(girando)}
               </button>
             )}
             <button type="button" className={botao.primario} onClick={() => void copiarLink()}>
-              Copiar link da montagem
+              {t.copiar}
             </button>
             <button
               type="button"
               className={botao.secundario}
               onClick={() => aplicar(equipe, montagemPadrao())}
             >
-              Voltar ao padrão
+              {t.padrao}
             </button>
           </div>
           <p className={styles.dica} role="status">
-            {copiado === 'sim' && 'Link copiado. Quem abrir vê este mesmo carro.'}
-            {copiado === 'erro' &&
-              'Não deu para copiar. O endereço desta página já é o link da montagem.'}
+            {copiado === 'sim' && t.copiado}
+            {copiado === 'erro' && t.naoCopiado}
           </p>
 
           <p className={styles.motor}>
-            Motor {equipe.motor.fabricante}
-            {equipe.motor.proprio ? ', feito pela própria equipe.' : ', comprado de fornecedor.'}
+            {t.motor(fabricanteNo(idioma, equipe.motor.fabricante), equipe.motor.proprio)}
           </p>
 
-          <dl className={styles.atributos} aria-label="Desempenho">
+          <dl className={styles.atributos} aria-label={t.desempenho}>
             {ATRIBUTOS.map(({ id, nome }) => {
               const diferenca = valores[id] - referencia[id];
 
               return (
                 <div key={id} className={styles.atributo}>
-                  <dt>{nome}</dt>
+                  <dt>{idioma === 'en' ? ATRIBUTOS_EN[id] : nome}</dt>
                   <dd>
                     <span className={styles.barra} aria-hidden="true">
                       <span style={{ width: `${valores[id]}%` }} />
@@ -235,7 +306,7 @@ export function MontagemPage() {
               );
             })}
             <div className={styles.atributo}>
-              <dt>Teto de gastos</dt>
+              <dt>{t.teto}</dt>
               <dd>
                 <span className={styles.barra} aria-hidden="true">
                   <span
@@ -243,20 +314,18 @@ export function MontagemPage() {
                     style={{ width: `${Math.min(100, (gasto / teto) * 100)}%` }}
                   />
                 </span>
-                <span className={styles.valor}>
-                  US$ {gasto} de {teto} mi
-                </span>
+                <span className={styles.valor}>{t.gasto(gasto, teto)}</span>
               </dd>
             </div>
           </dl>
           <p className={styles.dica}>
-            Sobram US$ {sobra} mi. Patrocinadores aumentam o teto. Veja{' '}
+            {t.sobram(sobra)}
             <Link to="/glossario#teto-de-gastos" className={styles.saibaMais}>
-              o que é o teto de gastos
-            </Link>{' '}
-            e{' '}
+              {t.oQueETeto}
+            </Link>
+            {t.e}
             <Link to="/carro" className={styles.saibaMais}>
-              o que cada peça faz
+              {t.cadaPeca}
             </Link>
             .
           </p>
@@ -287,20 +356,23 @@ interface PropsDaCategoria {
 
 function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
   const { nome, pecas } = CATEGORIAS.find((item) => item.id === id) ?? { nome: id, pecas: [] };
+  const idioma = useIdioma();
+  const t = useTextos(TEXTOS);
 
   return (
     <fieldset className={styles.categoria}>
-      <legend className={styles.legenda}>{nome}</legend>
+      <legend className={styles.legenda}>{nomeDaCategoria(id, nome, idioma)}</legend>
       {pecas.map((peca) => {
         const escolhida = montagem[id] === peca.id;
         const situacao = escolhida
           ? ({ liberada: true } as const)
-          : disponibilidade(equipe, montagem, id, peca);
+          : disponibilidade(equipe, montagem, id, peca, idioma);
+        const texto = textoDaPeca(id, peca, idioma);
         const idDoMotivo = `motivo-${id}-${peca.id}`;
         const preco = peca.verba
-          ? `+US$ ${peca.verba} mi no teto`
+          ? t.noTeto(peca.verba)
           : peca.custo > 0
-            ? `US$ ${peca.custo} mi`
+            ? t.custo(peca.custo)
             : null;
 
         return (
@@ -322,10 +394,10 @@ function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
             <span className={styles.textoDaPeca}>
               <span className={styles.nomeDaPeca}>
                 {!situacao.liberada && <span aria-hidden="true">🔒 </span>}
-                {peca.nome}
+                {texto.nome}
                 {preco && <span className={styles.preco}> · {preco}</span>}
               </span>
-              <span className={styles.descricao}>{peca.descricao}</span>
+              <span className={styles.descricao}>{texto.descricao}</span>
               {!situacao.liberada && (
                 <span id={idDoMotivo} className={styles.motivo}>
                   {situacao.motivo}

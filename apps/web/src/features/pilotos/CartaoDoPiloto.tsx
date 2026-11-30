@@ -9,6 +9,10 @@ import styles from './CartaoDoPiloto.module.css';
 import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
 import { rotuloDeTitulos } from './titulos';
 import { useTextos } from '../../shared/i18n/idioma';
+import { enquadrar, focoDaFoto } from '../../shared/ui/enquadramento';
+
+// No círculo pequeno, a cabeça ocupa quase todo o diâmetro.
+const CABECA_NO_CIRCULO = 0.7;
 
 const TEXTOS = {
   pt: {
@@ -52,6 +56,7 @@ export function CartaoDoPiloto({
   const numeroValido = numero !== undefined && Number.isInteger(numero);
   const [quebrada, setQuebrada] = useState<string | null>(null);
   const t = useTextos(TEXTOS);
+  const foco = foto ? focoDaFoto(foto.pagina) : undefined;
 
   return (
     <article className={styles.cartao} style={estiloDaEquipe(equipe)}>
@@ -66,16 +71,18 @@ export function CartaoDoPiloto({
       )}
 
       {foto && quebrada !== foto.url && (
-        <img
-          src={foto.url}
-          alt=""
-          title={[t.foto, foto.autor, foto.licenca].filter(Boolean).join(' · ')}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setQuebrada(foto.url)}
-          className={styles.retrato}
-        />
+        <span className={styles.retrato}>
+          <img
+            src={foto.url}
+            alt=""
+            title={[t.foto, foto.autor, foto.licenca].filter(Boolean).join(' · ')}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setQuebrada(foto.url)}
+            style={foco && enquadrar(foco, 1, CABECA_NO_CIRCULO)}
+          />
+        </span>
       )}
 
       <div className={styles.corpo}>

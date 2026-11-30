@@ -62,11 +62,16 @@
   position: relative;
 }
 
+/* Sem o ponto do rosto medido, mantém o alto da foto, onde fica a cabeça. */
+.foto img {
+  object-position: 50% 20%;
+}
+
 .semFoto {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   border: 1px solid color-mix(in srgb, var(--cor-equipe) 45%, var(--cor-linha));
   border-radius: var(--raio-pequeno);
   background: color-mix(in srgb, var(--cor-equipe) 16%, var(--cor-superficie-alta));
@@ -209,6 +214,6 @@
 
   .foto,
   .semFoto {
-    max-width: 280px;
+    max-width: 220px;
   }
 }

@@ -382,6 +382,22 @@ describe('EnciclopediaWikimedia · fotos', () => {
     ]);
   });
 
+  it('usa a foto escolhida à mão no lugar da do artigo, no grid e na história', async () => {
+    const pedidos = simular(
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Hamilton_antiga.jpg/330px-Hamilton_antiga.jpg',
+    );
+    const enciclopedia = new EnciclopediaWikimedia();
+
+    const foto = await enciclopedia.foto('Lewis_Hamilton');
+    const verbete = await enciclopedia.verbete('Lewis Hamilton');
+
+    expect(foto?.pagina).toBe(
+      'https://commons.wikimedia.org/wiki/File:2025_Japan_GP_-_Ferrari_-_Lewis_Hamilton_-_Fanzone_Stage_(cropped).jpg',
+    );
+    expect(verbete?.foto).toEqual(foto);
+    expect(pedidos.filter((url) => url.hostname === 'en.wikipedia.org')).toHaveLength(1);
+  });
+
   it('usa a mesma foto do artigo em inglês nos dois idiomas', async () => {
     responder((url) => {
       if (url.hostname === 'www.wikidata.org') {

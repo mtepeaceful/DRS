@@ -84,18 +84,44 @@ describe('Preencher as fotos dos pilotos', () => {
     expect((await pilotos.buscarPorId(prost.id))?.foto?.url).toContain('Prost.jpg');
   });
 
-  it('não consulta nada quando todos já têm foto', async () => {
+  it('não consulta nada quando todas as fotos foram conferidas há menos de um dia', async () => {
     const { pilotos, senna, prost, piquet, inventado } = await preparar();
+    const ontem = new Date('2026-11-30T12:00:00Z');
     for (const piloto of [senna, prost, piquet, inventado]) {
-      await pilotos.guardarFoto(piloto.id, foto('x.jpg'));
+      await pilotos.guardarFoto(piloto.id, foto('x.jpg'), ontem);
     }
 
     const resultado = await new PreencherFotosDosPilotos(
       pilotos,
       { ...fonte, listarPilotos: () => Promise.reject(new Error('não deveria consultar')) },
       { foto: () => Promise.reject(new Error('não deveria consultar')) },
-    ).executar();
+    ).executar(new Date('2026-12-01T11:00:00Z'));
 
     expect(resultado).toEqual({ guardadas: 0, semFoto: 0 });
+  });
+
+  it('confere de novo depois de um dia e troca a foto que mudou na Wikipédia', async () => {
+    const { pilotos, senna, prost, piquet, inventado } = await preparar();
+    const anteontem = new Date('2026-11-29T12:00:00Z');
+    for (const piloto of [senna, prost, piquet, inventado]) {
+      await pilotos.guardarFoto(piloto.id, foto(`${piloto.nome.split(' ')[1]}.jpg`), anteontem);
+    }
+    const pedidos: string[] = [];
+
+    const resultado = await new PreencherFotosDosPilotos(pilotos, fonte, {
+      foto: async (artigo) => {
+        pedidos.push(artigo);
+
+        return artigo === 'Senna' ? foto('Senna 2026.jpg') : foto(`${artigo}.jpg`);
+      },
+    }).executar(new Date('2026-11-30T13:00:00Z'));
+
+    expect(resultado).toEqual({ guardadas: 1, semFoto: 0 });
+    expect(pedidos.toSorted()).toEqual(['Piquet', 'Prost', 'Senna']);
+    expect((await pilotos.buscarPorId(senna.id))?.foto?.url).toContain('Senna 2026.jpg');
+    expect((await pilotos.buscarPorId(inventado.id))?.foto?.url).toContain('Inventado.jpg');
+    expect(await pilotos.listarFotosParaConferir(new Date('2026-11-30T12:30:00Z'))).toEqual([
+      expect.objectContaining({ nome: 'Piloto Inventado' }),
+    ]);
   });
 });

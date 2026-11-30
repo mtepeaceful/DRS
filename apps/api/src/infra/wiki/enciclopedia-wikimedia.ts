@@ -131,6 +131,19 @@ async function fotoDoCommons(miniatura: string | undefined): Promise<Foto | null
 
 type Resumo = z.infer<typeof resumo>;
 
+// Fotos escolhidas à mão quando a do artigo está ultrapassada (outra equipe) ou não mostra o rosto.
+// Vale para o grid e para a ficha da história, que usam o mesmo artigo em inglês.
+const FOTOS_ESCOLHIDAS: Record<string, string> = {
+  'Lewis Hamilton':
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/2025_Japan_GP_-_Ferrari_-_Lewis_Hamilton_-_Fanzone_Stage_%28cropped%29.jpg/500px-2025_Japan_GP_-_Ferrari_-_Lewis_Hamilton_-_Fanzone_Stage_%28cropped%29.jpg',
+  'Nico Hülkenberg':
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/2026_Chinese_GP_-_Nico_Hulkenberg_%28cropped%29.jpg/500px-2026_Chinese_GP_-_Nico_Hulkenberg_%28cropped%29.jpg',
+};
+
+function fotoEscolhida(artigoEmIngles: string) {
+  return FOTOS_ESCOLHIDAS[artigoEmIngles.replaceAll('_', ' ')];
+}
+
 // A foto vem sempre do artigo em inglês, para não mudar quando o site troca de idioma.
 // Se o outro idioma usa o mesmo arquivo (como um mapa com rótulos traduzidos), fica a versão dele.
 function miniaturaEstavel(texto: Resumo, emIngles: Resumo | null) {
@@ -179,6 +192,12 @@ function resumoDaWikipedia(idioma: Idioma, titulo: string) {
 
 export class EnciclopediaWikimedia implements Enciclopedia, GaleriaDeFotos {
   async foto(artigoEmIngles: string): Promise<Foto | null> {
+    const escolhida = fotoEscolhida(artigoEmIngles);
+
+    if (escolhida) {
+      return fotoDoCommons(escolhida);
+    }
+
     const texto = await resumoDaWikipedia('en', artigoEmIngles);
 
     return fotoDoCommons(texto?.thumbnail?.source);
@@ -216,7 +235,9 @@ export class EnciclopediaWikimedia implements Enciclopedia, GaleriaDeFotos {
     return {
       resumo: texto.extract,
       fonte: texto.content_urls.desktop.page,
-      foto: await fotoDoCommons(miniaturaEstavel(texto, await fotoEmIngles)),
+      foto: await fotoDoCommons(
+        fotoEscolhida(artigoEmIngles) ?? miniaturaEstavel(texto, await fotoEmIngles),
+      ),
       fundacao: ano(equipe),
       fundadores: fundadores.flatMap((id) => nomes.get(id) ?? []),
       sede: (sede && nomes.get(sede)) ?? null,

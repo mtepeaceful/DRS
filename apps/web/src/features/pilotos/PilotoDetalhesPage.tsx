@@ -18,6 +18,9 @@ import styles from './PilotoDetalhesPage.module.css';
 import { CarreiraDoPiloto, TemporadaDoPiloto } from './RaioXDoPiloto';
 import { porIdioma, useTextos } from '../../shared/i18n/idioma';
 
+// Quadro em pé, como os retratos; a cabeça ocupa metade da altura.
+const RETRATO = { quadro: 4 / 5, cabeca: 0.5 };
+
 const TEXTOS = {
   pt: {
     carregando: 'Carregando piloto…',
@@ -148,6 +151,7 @@ export function PilotoDetalhesPage() {
               foto={foto}
               descricao={t.fotoDe(nome)}
               className={styles.foto}
+              retrato={RETRATO}
               substituto={
                 <div className={styles.semFoto} aria-hidden="true">
                   {numero}

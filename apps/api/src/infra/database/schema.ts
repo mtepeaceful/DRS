@@ -3,6 +3,7 @@ import {
   char,
   check,
   index,
+  jsonb,
   pgTable,
   real,
   smallint,
@@ -84,3 +85,9 @@ export const importacoes = pgTable(
   },
   (tabela) => [index('importacoes_executada_em_idx').on(tabela.executadaEm)],
 );
+
+export const reservas = pgTable('reservas', {
+  chave: varchar({ length: 60 }).primaryKey(),
+  dados: jsonb().notNull(),
+  atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+});

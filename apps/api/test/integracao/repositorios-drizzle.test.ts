@@ -9,6 +9,7 @@ import { CampeoesRepositoryDrizzle } from '../../src/infra/database/campeoes-rep
 import { EquipeRepositoryDrizzle } from '../../src/infra/database/equipe-repository-drizzle.js';
 import { ImportacaoRepositoryDrizzle } from '../../src/infra/database/importacao-repository-drizzle.js';
 import { PilotoRepositoryDrizzle } from '../../src/infra/database/piloto-repository-drizzle.js';
+import { ReservaRepositoryDrizzle } from '../../src/infra/database/reserva-repository-drizzle.js';
 import { dadosDaEquipe } from '../support/dados.js';
 
 const { db, fechar } = conectar(inject('databaseUrl'));
@@ -16,6 +17,7 @@ const equipes = new EquipeRepositoryDrizzle(db);
 const pilotos = new PilotoRepositoryDrizzle(db);
 const importacoes = new ImportacaoRepositoryDrizzle(db);
 const campeoes = new CampeoesRepositoryDrizzle(db);
+const reserva = new ReservaRepositoryDrizzle(db);
 let mclaren: Equipe;
 
 function dados(sobrescrita: Partial<DadosPiloto> = {}): DadosPiloto {
@@ -30,7 +32,7 @@ function dados(sobrescrita: Partial<DadosPiloto> = {}): DadosPiloto {
 }
 
 beforeEach(async () => {
-  await db.execute(sql`truncate table pilotos, equipes, campeoes, importacoes`);
+  await db.execute(sql`truncate table pilotos, equipes, campeoes, importacoes, reservas`);
   mclaren = await equipes.criar(dadosDaEquipe('McLaren'));
 });
 
@@ -158,5 +160,18 @@ describe('CampeoesRepositoryDrizzle', () => {
 
   it('recusa sigla fora do padrão', async () => {
     await expect(campeoes.guardar([{ ...senna, ano: 1989, sigla: 'pro' }])).rejects.toThrow();
+  });
+});
+
+describe('ReservaRepositoryDrizzle', () => {
+  it('guarda a lista e troca pela mais nova na mesma chave', async () => {
+    await expect(reserva.ler('equipes-da-historia')).resolves.toBeNull();
+
+    await reserva.guardar('equipes-da-historia', [{ id: 'ferrari', nome: 'Ferrari' }]);
+    await reserva.guardar('equipes-da-historia', [{ id: 'mclaren', nome: 'McLaren' }]);
+
+    await expect(reserva.ler('equipes-da-historia')).resolves.toEqual([
+      { id: 'mclaren', nome: 'McLaren' },
+    ]);
   });
 });

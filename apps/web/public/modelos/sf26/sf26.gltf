@@ -3502,7 +3502,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.20000000298023224
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "discs.008",
@@ -3772,7 +3774,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.20000000298023224
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "numbers",
@@ -3832,7 +3836,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.20000000298023224
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "rear_light.001",

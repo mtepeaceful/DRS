@@ -3374,7 +3374,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.4000000059604645
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "chrome.012",
@@ -3591,7 +3593,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.30000001192092896
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "gp21_cinture.008",

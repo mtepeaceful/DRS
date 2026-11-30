@@ -3279,7 +3279,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.20000000298023224
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "discs.011",
@@ -3458,7 +3460,9 @@
         "KHR_materials_specular": {
           "specularFactor": 0.4000000059604645
         }
-      }
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.35
     },
     {
       "name": "kers_white",

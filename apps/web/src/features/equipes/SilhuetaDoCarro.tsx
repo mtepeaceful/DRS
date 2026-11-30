@@ -1,3 +1,4 @@
+import { enderecoDoLado } from '../garagem/arquivos';
 import { carroDaEquipe } from '../garagem/modelos';
 import styles from './SilhuetaDoCarro.module.css';
 
@@ -18,7 +19,7 @@ export function SilhuetaDoCarro({ nome, acesa = false, className }: Props) {
   return (
     <img
       className={classe}
-      src={`/modelos/${carroDaEquipe(nome)}/lado.webp`}
+      src={enderecoDoLado(carroDaEquipe(nome))}
       width={1000}
       height={300}
       alt=""

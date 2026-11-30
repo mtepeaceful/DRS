@@ -26,7 +26,10 @@ describe('Garagem 3D', () => {
     const carro = await screen.findByRole('img', { name: 'Carro número 16 visto de lado' });
 
     expect(carro).toBeVisible();
-    expect(carro).toHaveAttribute('src', '/modelos/sf26/lado.webp');
+    expect(carro).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^\/modelos\/sf26\/lado\.[0-9a-f]{8}\.webp$/),
+    );
     expect(screen.getByText(/não consegue mostrar 3D/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /DRS/ })).not.toBeInTheDocument();
   });

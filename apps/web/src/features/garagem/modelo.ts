@@ -1,5 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial, type Object3D, TorusGeometry } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { enderecoDoModelo } from './arquivos';
 import type { ModeloDoSite } from './modelos';
 
 /**
@@ -8,9 +10,9 @@ import type { ModeloDoSite } from './modelos';
  * arquivo foi preparado antes de entrar no site: frente para +x, rodas no
  * mesmo lugar das do carro desenhado em código, peças separadas (asas, flap,
  * rodas, carroceria), malha simplificada e texturas em WebP. O eixo de cada
- * peça que se mexe vem nos extras do nó. Ficam como .gltf com arquivos à
- * parte, porque um .glb com texturas embutidas obriga o carregador a usar
- * endereços blob:, que a CSP do site bloqueia.
+ * peça que se mexe vem nos extras do nó. A malha vem comprimida em meshopt
+ * (scripts/preparar-modelos.mjs): o .bin cai de ~4,5 para ~2 MB, com a mesma
+ * forma.
  */
 const prontos = new Map<ModeloDoSite, Group>();
 const pedidos = new Map<ModeloDoSite, Promise<Group>>();
@@ -19,40 +21,43 @@ const pedidos = new Map<ModeloDoSite, Promise<Group>>();
 export function carregarModelo(modelo: ModeloDoSite): Promise<Group> {
   const pedido =
     pedidos.get(modelo) ??
-    new GLTFLoader().loadAsync(`/modelos/${modelo}/${modelo}.gltf`).then((gltf) => {
-      const raiz = gltf.scene;
-      raiz.updateMatrixWorld(true);
+    new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync(enderecoDoModelo(modelo, 'completo'))
+      .then((gltf) => {
+        const raiz = gltf.scene;
+        raiz.updateMatrixWorld(true);
 
-      // Cada peça que gira ganha um grupo no eixo dela, sem sair do lugar.
-      const comEixo: { nome: string; peca: Object3D; eixo: [number, number, number] }[] = [];
-      raiz.traverse((peca) => {
-        const eixo = peca.userData.eixo as [number, number, number] | undefined;
-        if (eixo) {
-          comEixo.push({ nome: peca.name, peca, eixo });
+        // Cada peça que gira ganha um grupo no eixo dela, sem sair do lugar.
+        const comEixo: { nome: string; peca: Object3D; eixo: [number, number, number] }[] = [];
+        raiz.traverse((peca) => {
+          const eixo = peca.userData.eixo as [number, number, number] | undefined;
+          if (eixo) {
+            comEixo.push({ nome: peca.name, peca, eixo });
+          }
+        });
+
+        for (const { nome, peca, eixo } of comEixo) {
+          // O grupo fica direto na raiz, que já está nas medidas do site.
+          const pivo = new Group();
+          pivo.name = `${nome}-eixo`;
+          pivo.position.set(...eixo);
+          raiz.add(pivo);
+          pivo.updateMatrixWorld(true);
+          pivo.attach(peca);
         }
+
+        raiz.traverse((objeto) => {
+          if (objeto instanceof Mesh) {
+            objeto.castShadow = true;
+            objeto.receiveShadow = true;
+            objeto.userData.compartilhado = true;
+          }
+        });
+
+        prontos.set(modelo, raiz);
+        return raiz;
       });
-
-      for (const { nome, peca, eixo } of comEixo) {
-        // O grupo fica direto na raiz, que já está nas medidas do site.
-        const pivo = new Group();
-        pivo.name = `${nome}-eixo`;
-        pivo.position.set(...eixo);
-        raiz.add(pivo);
-        pivo.updateMatrixWorld(true);
-        pivo.attach(peca);
-      }
-
-      raiz.traverse((objeto) => {
-        if (objeto instanceof Mesh) {
-          objeto.castShadow = true;
-          objeto.receiveShadow = true;
-          objeto.userData.compartilhado = true;
-        }
-      });
-
-      prontos.set(modelo, raiz);
-      return raiz;
-    });
 
   pedidos.set(modelo, pedido);
   // Se a rede falhar, a próxima troca de equipe tenta de novo.

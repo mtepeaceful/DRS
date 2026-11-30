@@ -31,6 +31,7 @@ const TEXTOS = {
     dicaSem3d: 'Este navegador não consegue mostrar 3D, então mostramos o carro de lado.',
     oQueEDrs: 'O que é o DRS e por que ele saiu em 2026',
     pecas: 'O que cada peça do carro faz',
+    montar: 'Monte o carro de uma equipe com outras peças',
   },
   en: {
     piloto: '← Driver',
@@ -49,6 +50,7 @@ const TEXTOS = {
     dicaSem3d: 'This browser cannot show 3D, so we show the car from the side.',
     oQueEDrs: 'What DRS is and why it left in 2026',
     pecas: 'What each part of the car does',
+    montar: 'Build a team’s car with other parts',
   },
 };
 
@@ -170,7 +172,7 @@ export function GaragemPage() {
           </Link>
           {' · '}
           <Link to="/garagem" className={styles.saibaMais}>
-            Monte o carro de uma equipe com outras peças
+            {t.montar}
           </Link>
         </p>
       </section>

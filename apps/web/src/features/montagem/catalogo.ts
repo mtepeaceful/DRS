@@ -1,5 +1,7 @@
 import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
+import type { Idioma } from '../../shared/i18n/idioma';
 import { PINTURAS } from '../garagem/pinturas';
+import { FABRICANTES_EN } from './catalogo.en';
 
 export type Nivel = 1 | 2 | 3;
 
@@ -450,17 +452,34 @@ export function orcamento(montagem: Montagem) {
 
 export type Disponibilidade = { liberada: true } | { liberada: false; motivo: string };
 
+function motivos(idioma: Idioma, equipe: EquipeDaGaragem) {
+  return idioma === 'en'
+    ? {
+        motorProprio: `Only for engine builders. ${equipe.nome} uses a ${FABRICANTES_EN[equipe.motor.fabricante] ?? equipe.motor.fabricante} engine.`,
+        patrocinio: (nivel: number) => `Only signs with level ${nivel} teams.`,
+        tecnologia: (nivel: number) => `Beyond ${equipe.nome}’s technology (needs level ${nivel}).`,
+        teto: (valor: number) => `Breaks the cost cap by US$ ${valor}M.`,
+      }
+    : {
+        motorProprio: `Só para quem fabrica o motor. A ${equipe.nome} usa motor ${equipe.motor.fabricante}.`,
+        patrocinio: (nivel: number) => `Só assina com equipes de nível ${nivel}.`,
+        tecnologia: (nivel: number) =>
+          `Fora da tecnologia da ${equipe.nome} (pede nível ${nivel}).`,
+        teto: (valor: number) => `Estoura o teto de gastos em US$ ${valor} mi.`,
+      };
+}
+
 export function disponibilidade(
   equipe: EquipeDaGaragem,
   montagem: Montagem,
   idDaCategoria: IdDaCategoria,
   peca: Peca,
+  idioma: Idioma = 'pt',
 ): Disponibilidade {
+  const motivo = motivos(idioma, equipe);
+
   if (peca.apenasMotorProprio && !equipe.motor.proprio) {
-    return {
-      liberada: false,
-      motivo: `Só para quem fabrica o motor. A ${equipe.nome} usa motor ${equipe.motor.fabricante}.`,
-    };
+    return { liberada: false, motivo: motivo.motorProprio };
   }
 
   if (peca.nivel > equipe.tecnologia) {
@@ -468,18 +487,15 @@ export function disponibilidade(
       liberada: false,
       motivo:
         idDaCategoria === 'patrocinio'
-          ? `Só assina com equipes de nível ${peca.nivel}.`
-          : `Fora da tecnologia da ${equipe.nome} (pede nível ${peca.nivel}).`,
+          ? motivo.patrocinio(peca.nivel)
+          : motivo.tecnologia(peca.nivel),
     };
   }
 
   const comEstaPeca = orcamento({ ...montagem, [idDaCategoria]: peca.id });
 
   if (comEstaPeca.sobra < 0) {
-    return {
-      liberada: false,
-      motivo: `Estoura o teto de gastos em US$ ${-comEstaPeca.sobra} mi.`,
-    };
+    return { liberada: false, motivo: motivo.teto(-comEstaPeca.sobra) };
   }
 
   return { liberada: true };

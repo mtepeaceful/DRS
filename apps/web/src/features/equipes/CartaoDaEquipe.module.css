@@ -174,3 +174,9 @@
     transform: none;
   }
 }
+
+.titulo {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}

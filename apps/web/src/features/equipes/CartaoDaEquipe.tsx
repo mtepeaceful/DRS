@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { type CoresDaEquipe, estiloDaEquipe } from '../../shared/lib/equipe';
 import { nomeDaEquipe } from '../../shared/lib/traducoes';
 import { useTextos } from '../../shared/i18n/idioma';
+import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
 import styles from './CartaoDaEquipe.module.css';
 import { SilhuetaDoCarro } from './SilhuetaDoCarro';
 import { SimboloDaEquipe } from './SimboloDaEquipe';
@@ -19,6 +20,8 @@ export interface EquipeDoCartao {
   nome: string;
   cores: CoresDaEquipe;
   pilotos: PilotoDoCartao[];
+  /** O ano do título de construtores, quando a equipe é a campeã da temporada. */
+  campeaDe?: number | undefined;
 }
 
 const TEXTOS = {
@@ -45,7 +48,10 @@ export function CartaoDaEquipe({ equipe }: { equipe: EquipeDoCartao }) {
   const conteudo = (
     <>
       <div className={styles.topo}>
-        <h3 className={styles.nome}>{nome}</h3>
+        <div className={styles.titulo}>
+          <h3 className={styles.nome}>{nome}</h3>
+          {equipe.campeaDe && <SeloDeCampeao ano={equipe.campeaDe} tipo="equipe" />}
+        </div>
         <div className={styles.logo}>
           <SimboloDaEquipe nome={equipe.nome} {...equipe.cores} />
         </div>

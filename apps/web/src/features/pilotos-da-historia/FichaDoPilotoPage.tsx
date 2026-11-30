@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { LinhaDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import { nomeDoPais } from '../../shared/lib/paises';
 import { nomeDaEquipe } from '../../shared/lib/traducoes';
@@ -131,6 +133,7 @@ function TextoDaHistoria({ texto }: { texto: string }) {
 
 export function FichaDoPilotoPage() {
   const { id = '' } = useParams();
+  const campeoes = useCampeoes();
   const idioma = useIdioma();
   const cliente = useQueryClient();
   const ficha = useQuery({
@@ -205,6 +208,9 @@ export function FichaDoPilotoPage() {
                 : t.correuDe(primeira, ultima)}
           </p>
           <h1 className={styles.titulo}>{dados.nome}</h1>
+          {campeoes && ehOCampeao(campeoes, dados.nome, id) && (
+            <LinhaDeCampeao ano={campeoes.ano} tipo="piloto" />
+          )}
           {dados.pais && (
             <p className={styles.pais}>
               <Bandeira pais={dados.pais} />

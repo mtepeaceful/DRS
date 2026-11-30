@@ -38,3 +38,23 @@ export function SeloDeCampeao({ ano, tipo }: { ano: number; tipo: 'piloto' | 'eq
     </span>
   );
 }
+
+/** Linha dourada abaixo do nome, nas páginas de perfil de quem venceu o campeonato. */
+export function LinhaDeCampeao({
+  ano,
+  tipo,
+  className,
+}: {
+  ano: number;
+  tipo: 'piloto' | 'equipe';
+  className?: string | undefined;
+}) {
+  const t = useTextos(TEXTOS);
+
+  return (
+    <p className={[styles.linha, className].filter(Boolean).join(' ')}>
+      <EstrelaDeCampeao className={styles.estrela} />
+      {tipo === 'piloto' ? t.descricaoDoPiloto(ano) : t.descricaoDaEquipe(ano)}
+    </p>
+  );
+}

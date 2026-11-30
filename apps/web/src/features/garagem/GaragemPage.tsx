@@ -86,7 +86,7 @@ export function GaragemPage() {
     );
   }
 
-  if (piloto.isError) {
+  if (piloto.isError && piloto.data === undefined) {
     const inexistente =
       piloto.error instanceof ErroDaApi && [400, 404].includes(piloto.error.status);
 

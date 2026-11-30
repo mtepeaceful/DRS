@@ -399,7 +399,7 @@ export function HomePage() {
     );
   }
 
-  if (dados.isError) {
+  if (dados.isError && dados.data === undefined) {
     return (
       <Aviso
         tipo="erro"

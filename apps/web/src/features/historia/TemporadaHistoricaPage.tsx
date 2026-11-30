@@ -249,7 +249,7 @@ export function TemporadaHistoricaPage() {
     );
   }
 
-  if (temporada.isError) {
+  if (temporada.isError && temporada.data === undefined) {
     const inexistente =
       temporada.error instanceof ErroDaApi && [400, 404].includes(temporada.error.status);
 

@@ -55,7 +55,7 @@ export function CircuitosPage() {
     );
   }
 
-  if (circuitos.isError) {
+  if (circuitos.isError && circuitos.data === undefined) {
     return (
       <Aviso
         tipo="erro"

@@ -290,7 +290,7 @@ export function FichaDaEquipePage() {
     );
   }
 
-  if (ficha.isError) {
+  if (ficha.isError && ficha.data === undefined) {
     const inexistente = ficha.error instanceof ErroDaApi && [400, 404].includes(ficha.error.status);
 
     return (

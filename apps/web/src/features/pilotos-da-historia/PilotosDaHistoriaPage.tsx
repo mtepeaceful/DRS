@@ -73,7 +73,7 @@ export function PilotosDaHistoriaPage() {
     );
   }
 
-  if (pilotos.isError) {
+  if (pilotos.isError && pilotos.data === undefined) {
     return (
       <Aviso
         tipo="erro"

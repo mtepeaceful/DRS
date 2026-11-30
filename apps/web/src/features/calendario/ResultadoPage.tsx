@@ -300,7 +300,7 @@ export function ResultadoPage() {
     );
   }
 
-  if (resultado.isError) {
+  if (resultado.isError && resultado.data === undefined) {
     const inexistente =
       resultado.error instanceof ErroDaApi && [400, 404].includes(resultado.error.status);
 

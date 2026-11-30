@@ -147,7 +147,7 @@ export function HistoriaPage() {
     );
   }
 
-  if (historia.isError) {
+  if (historia.isError && historia.data === undefined) {
     return (
       <Aviso
         tipo="erro"

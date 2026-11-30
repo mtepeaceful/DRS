@@ -145,7 +145,7 @@ export function CalendarioPage() {
     );
   }
 
-  if (etapas.isError) {
+  if (etapas.isError && etapas.data === undefined) {
     return (
       <Aviso
         tipo="erro"

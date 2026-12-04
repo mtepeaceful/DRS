@@ -54,6 +54,13 @@ function preparar(raiz: Group) {
       objeto.castShadow = true;
       objeto.receiveShadow = true;
       objeto.userData.compartilhado = true;
+      // O número vem sem alphaMode no .gltf: sem o corte, o fundo
+      // transparente da textura aparece como uma caixa preta em volta dele.
+      for (const material of Array.isArray(objeto.material) ? objeto.material : [objeto.material]) {
+        if (/_number|^numbers/.test(material.name) && material.alphaTest === 0) {
+          material.alphaTest = 0.35;
+        }
+      }
     }
   });
 

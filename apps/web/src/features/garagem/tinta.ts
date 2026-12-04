@@ -3,35 +3,45 @@ import {
   Color,
   type Material,
   Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
   type Object3D,
   SRGBColorSpace,
   type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import type { Tinta } from './tintas';
+import { desenharCamadas, sementeDe } from './desenhos';
+import type { ModeloDoSite } from './modelos';
+import type { Acabamento, Tinta } from './tintas';
 
 /**
  * Pinta o carro baixado com uma pintura especial (tintas.ts) sem baixar nada:
- * os materiais de pintura, logos e número ganham uma cópia com um trecho de
- * shader que troca as cores, recolore os logos e projeta um desenho na
- * carroceria. As cópias ficam guardadas: voltar a uma pintura não refaz nada.
+ * os materiais de pintura, logos, número e rodas ganham uma cópia com um
+ * trecho de shader que troca as cores, recolore os logos, muda o acabamento e
+ * projeta um desenho na carroceria. As cópias ficam guardadas: voltar a uma
+ * pintura não refaz nada.
  *
  * A troca "escorre" do bico para a asa traseira: o shader mostra a pintura
  * nova só à frente de um ponto que anda com `revelar`.
  */
 
-type Papel = 'corpo' | 'logos' | 'numero';
+type Papel = 'corpo' | 'logos' | 'numero' | 'rodas';
 
 function papelDo(material: Material): Papel | null {
   const nome = material.name;
-  if (/_paints?\b|_paints?\./.test(nome)) {
+  // Carros do Sketchfab: <equipe>_paint. Carros feitos a partir do FW48
+  // (Williams, Alpine, Racing Bulls e Haas): chasis e chassis2.
+  if (/_paints?\b|_paints?\.|^chasis(\.|$)|^chassis2(\.|$)/.test(nome)) {
     return 'corpo';
   }
-  if (/_decals?\d*(\.|$)/.test(nome) && !/(^|_)sw_/.test(nome)) {
+  if (/_decals?\d*(\.|$)|^decal(\.|$)/.test(nome) && !/(^|_)sw_/.test(nome)) {
     return 'logos';
   }
   if (/_number|^numbers/.test(nome)) {
     return 'numero';
+  }
+  if (/_wheel_hub/.test(nome)) {
+    return 'rodas';
   }
   return null;
 }
@@ -58,87 +68,152 @@ export function revelado(tinta: Tinta): Revelado {
 
 // ---------- desenho projetado ----------
 
-function sorteio(semente: number) {
-  let valor = semente;
-  return () => {
-    valor = (valor * 16807) % 2147483647;
-    return valor / 2147483647;
-  };
+interface Desenho {
+  lado: Texture;
+  /** O lado esquerdo, com o texto espelhado para ler direito. */
+  ladoOutro: Texture;
+  cima: Texture;
 }
 
-function sementeDe(texto: string) {
-  let valor = 7;
-  for (const letra of texto) {
-    valor = (valor * 31 + letra.charCodeAt(0)) % 2147483647;
+function textura(tela: HTMLCanvasElement) {
+  const nova = new CanvasTexture(tela);
+  nova.colorSpace = SRGBColorSpace;
+  nova.anisotropy = 4;
+  return nova;
+}
+
+const desenhos = new Map<string, Desenho>();
+
+function desenhoDa(tinta: Tinta): Desenho | null {
+  if (!tinta.desenho?.length) {
+    return null;
   }
-  return valor || 7;
-}
-
-/**
- * Estilhaços angulosos (o Piso Paulista no carro real) num retângulo que
- * cobre o carro: `metros` de largura, de -2,8 m a +2,8 m.
- */
-function estilhacos(tinta: Tinta, largura: number, altura: number, semente: number) {
-  const desenho = tinta.desenho;
-  const tela = document.createElement('canvas');
-  tela.width = largura;
-  tela.height = altura;
-  const contexto = tela.getContext('2d');
-
-  if (desenho && contexto) {
-    const sortear = sorteio(semente);
-    const pixelsPorMetro = largura / 5.6;
-    const [menor, maior] = desenho.tamanho;
-    const quantidade = Math.round((desenho.quantidade * (largura * altura)) / (1536 * 384));
-
-    for (let i = 0; i < quantidade; i++) {
-      const x = sortear() * largura;
-      const y = sortear() * altura;
-      const tamanho = (menor + sortear() * (maior - menor)) * pixelsPorMetro;
-      const giro = sortear() * Math.PI;
-      const pontas = sortear() < 0.55 ? 3 : 4;
-      contexto.beginPath();
-      for (let k = 0; k < pontas; k++) {
-        const angulo = giro + (k / pontas) * Math.PI * 2 + (sortear() - 0.5) * 0.9;
-        const raio = tamanho * (0.5 + sortear() * 0.7) * (k % 2 ? 0.45 : 1);
-        const px = x + Math.cos(angulo) * raio;
-        const py = y + Math.sin(angulo) * raio;
-        if (k === 0) {
-          contexto.moveTo(px, py);
-        } else {
-          contexto.lineTo(px, py);
-        }
-      }
-      contexto.closePath();
-      contexto.globalAlpha = 0.55 + sortear() * 0.45;
-      contexto.fillStyle = desenho.cores[Math.floor(sortear() * desenho.cores.length)] ?? '#ffffff';
-      contexto.fill();
-    }
-  }
-
-  const textura = new CanvasTexture(tela);
-  textura.colorSpace = SRGBColorSpace;
-  return textura;
-}
-
-const desenhos = new Map<string, { lado: Texture; cima: Texture }>();
-
-function desenhoDa(tinta: Tinta) {
   let atual = desenhos.get(tinta.id);
   if (!atual) {
     const semente = sementeDe(tinta.id);
     atual = {
-      lado: estilhacos(tinta, 1536, 384, semente),
-      cima: estilhacos(tinta, 1536, 600, semente + 1),
+      lado: textura(desenharCamadas(tinta.desenho, 'lado', false, semente)),
+      ladoOutro: textura(desenharCamadas(tinta.desenho, 'lado', true, semente)),
+      cima: textura(desenharCamadas(tinta.desenho, 'cima', false, semente + 1)),
     };
     desenhos.set(tinta.id, atual);
   }
   return atual;
 }
 
+// ---------- número do piloto ----------
+
+/**
+ * Onde ficam o número e o nome na textura de número de cada carro, em
+ * frações da textura: [esquerda, topo, direita, base]. Só os carros medidos
+ * entram; nos outros, o número só muda de cor.
+ */
+const MOLDES: Partial<
+  Record<
+    ModeloDoSite,
+    {
+      numeroPequeno: readonly [number, number, number, number];
+      nomePequeno: readonly [number, number, number, number];
+      sobrenomePequeno: readonly [number, number, number, number];
+      sobrenome: readonly [number, number, number, number];
+      numero: readonly [number, number, number, number];
+      corDoSobrenome: string;
+      corDoNumero: string;
+    }
+  >
+> = {
+  r26: {
+    numeroPequeno: [80, 25, 110, 55],
+    nomePequeno: [118, 25, 200, 55],
+    sobrenomePequeno: [326, 25, 500, 55],
+    sobrenome: [40, 132, 472, 180],
+    numero: [86, 214, 426, 445],
+    corDoSobrenome: '#181818',
+    corDoNumero: '#e74501',
+  },
+};
+
+const numeros = new Map<string, Texture>();
+
+function escrever(
+  contexto: CanvasRenderingContext2D,
+  texto: string,
+  caixa: readonly [number, number, number, number],
+  escala: number,
+  cor: string,
+  italico: boolean,
+) {
+  const [x0, y0, x1, y1] = caixa.map((valor) => valor * escala) as [number, number, number, number];
+  contexto.clearRect(x0, y0, x1 - x0, y1 - y0);
+  let tamanho = (y1 - y0) * 1.05;
+  const fonte = () =>
+    `${italico ? 'italic ' : ''}900 ${tamanho}px "Arial Black", "Helvetica Neue", Arial, sans-serif`;
+  contexto.font = fonte();
+  const largura = contexto.measureText(texto).width;
+  if (largura > x1 - x0) {
+    tamanho *= (x1 - x0) / largura;
+    contexto.font = fonte();
+  }
+  contexto.fillStyle = cor;
+  contexto.textAlign = 'center';
+  contexto.textBaseline = 'middle';
+  contexto.fillText(texto, (x0 + x1) / 2, (y0 + y1) / 2 + tamanho * 0.04);
+}
+
+function numeroDoPiloto(tinta: Tinta, original: Texture | null): Texture | null {
+  const molde = MOLDES[tinta.modelo];
+  const piloto = tinta.piloto;
+  const imagem = original?.image as CanvasImageSource & { width: number; height: number };
+  if (!molde || !piloto || !original || !imagem?.width) {
+    return null;
+  }
+  const chave = `${tinta.id}:${imagem.width}`;
+  let pronta = numeros.get(chave);
+  if (!pronta) {
+    const tela = document.createElement('canvas');
+    tela.width = imagem.width;
+    tela.height = imagem.height;
+    const contexto = tela.getContext('2d');
+    if (!contexto) {
+      return null;
+    }
+    contexto.drawImage(imagem, 0, 0);
+    // Os moldes foram medidos na textura de 512 px.
+    const escala = imagem.width / 512;
+    escrever(contexto, piloto.numero, molde.numeroPequeno, escala, '#ffffff', false);
+    escrever(contexto, piloto.nome, molde.nomePequeno, escala, '#ffffff', false);
+    escrever(contexto, piloto.sobrenome, molde.sobrenomePequeno, escala, '#ffffff', false);
+    escrever(contexto, piloto.sobrenome, molde.sobrenome, escala, molde.corDoSobrenome, false);
+    escrever(
+      contexto,
+      piloto.numero,
+      molde.numero,
+      escala,
+      tinta.numero ?? molde.corDoNumero,
+      true,
+    );
+    pronta = new CanvasTexture(tela);
+    pronta.colorSpace = original.colorSpace;
+    pronta.flipY = original.flipY;
+    pronta.wrapS = original.wrapS;
+    pronta.wrapT = original.wrapT;
+    pronta.channel = original.channel;
+    numeros.set(chave, pronta);
+  }
+  return pronta;
+}
+
 // ---------- shaders ----------
 
-const MAXIMO_DE_CORES = 4;
+const MAXIMO_DE_CORES = 6;
+
+const ACABAMENTOS: Record<Acabamento, { metal: number; aspereza: number }> = {
+  metalico: { metal: 0.55, aspereza: 0.28 },
+  acetinado: { metal: 0.25, aspereza: 0.5 },
+  fosco: { metal: 0, aspereza: 0.85 },
+  cromado: { metal: 1, aspereza: 0.1 },
+  iridescente: { metal: 0.6, aspereza: 0.22 },
+};
 
 const VERTICE = /* glsl */ `
 varying vec3 vTintaMundo;
@@ -156,10 +231,20 @@ uniform vec3 uDe[${MAXIMO_DE_CORES}];
 uniform vec3 uPara[${MAXIMO_DE_CORES}];
 uniform int uCores;
 uniform vec3 uCor;
-uniform float uAsasPretas;
+uniform vec3 uAsas;
+uniform float uTemAsas;
 uniform float uTemDesenho;
 uniform sampler2D uLado;
+uniform sampler2D uLadoOutro;
 uniform sampler2D uCima;
+uniform float uTemAcabamento;
+uniform float uMetal;
+uniform float uAspereza;
+uniform float uAlvo;
+uniform float uTemCinzas;
+uniform vec3 uCinzaEscuro;
+uniform vec3 uCinzaClaro;
+float tintaMascara = 0.0;
 
 float tintaRevelada() {
   float ponto = ${FRENTE.toFixed(2)} - uRevelado * ${(FRENTE - TRAS).toFixed(2)};
@@ -170,37 +255,59 @@ const CORPO = /* glsl */ `
 {
   vec3 original = diffuseColor.rgb;
   vec3 nova = original;
+  float trocado = 0.0;
   for (int i = 0; i < ${MAXIMO_DE_CORES}; i++) {
     if (i >= uCores) break;
     float igual = 1.0 - smoothstep(0.03, 0.08, distance(original, uDe[i]));
     nova = mix(nova, uPara[i], igual);
+    trocado = max(trocado, igual);
   }
-  // O desenho só entra no corpo (a primeira cor nova), e não nas asas.
-  float corpo = 1.0 - smoothstep(0.03, 0.08, distance(nova, uPara[0]));
-  float asa = uAsasPretas * max(
+  if (uTemCinzas > 0.5) {
+    float maior = max(max(original.r, original.g), original.b);
+    float menor = min(min(original.r, original.g), original.b);
+    float cinza = 1.0 - smoothstep(0.12, 0.25, (maior - menor) / (maior + 0.02));
+    float luz = smoothstep(0.0, 0.7, dot(original, vec3(0.2126, 0.7152, 0.0722)));
+    nova = mix(nova, mix(uCinzaEscuro, uCinzaClaro, luz), cinza);
+    trocado = max(trocado, cinza);
+  }
+  float asa = uTemAsas * max(
     step(1.62, vTintaMundo.x) * step(0.24, abs(vTintaMundo.z)),
     step(vTintaMundo.x, -2.0)
   );
   if (uTemDesenho > 0.5) {
     vec3 n = abs(normalize(vTintaNormal));
-    vec4 deLado = texture2D(uLado, vec2((vTintaMundo.x + 2.8) / 5.6, vTintaMundo.y / 1.4));
+    vec2 uvLado = vec2((vTintaMundo.x + 2.8) / 5.6, vTintaMundo.y / 1.4);
+    vec4 deLado = vTintaMundo.z >= 0.0 ? texture2D(uLado, uvLado) : texture2D(uLadoOutro, uvLado);
     vec4 deCima = texture2D(uCima, vec2((vTintaMundo.x + 2.8) / 5.6, (vTintaMundo.z + 1.1) / 2.2));
     float pesoLado = pow(n.z, 3.0);
     float pesoCima = pow(n.y, 3.0);
     float total = pesoLado + pesoCima + 1e-4;
     vec4 desenho = (deLado * pesoLado + deCima * pesoCima) / total;
-    nova = mix(nova, desenho.rgb, desenho.a * corpo * (1.0 - asa) * clamp(total * 1.6, 0.0, 1.0));
+    nova = mix(nova, desenho.rgb, desenho.a * trocado * (1.0 - asa) * clamp(total * 1.6, 0.0, 1.0));
   }
-  nova = mix(nova, vec3(0.018), corpo * asa);
-  diffuseColor.rgb = mix(original, nova, tintaRevelada());
+  nova = mix(nova, uAsas, trocado * asa);
+  float revelada = tintaRevelada();
+  tintaMascara = trocado * (1.0 - asa) * revelada;
+  diffuseColor.rgb = mix(original, nova, revelada);
 }`;
+
+const ACABAMENTO = /* glsl */ `
+metalnessFactor = mix(metalnessFactor, uMetal, tintaMascara * uTemAcabamento);
+roughnessFactor = mix(roughnessFactor, uAspereza, tintaMascara * uTemAcabamento);`;
+
+const IRIDESCENCIA = /* glsl */ `
+#ifdef USE_IRIDESCENCE
+  material.iridescence *= tintaMascara;
+#endif`;
 
 const LOGOS = /* glsl */ `
 {
   vec3 c = diffuseColor.rgb;
   float escuro = 1.0 - smoothstep(0.07, 0.12, dot(c, vec3(0.2126, 0.7152, 0.0722)));
   float vermelho = step(0.3, c.r) * step(c.g, 0.17);
-  diffuseColor.rgb = mix(c, uCor, max(escuro, vermelho) * tintaRevelada());
+  // uAlvo: 0 os dois, 1 só os escuros, 2 só os vermelhos.
+  float alvo = uAlvo < 0.5 ? max(escuro, vermelho) : uAlvo < 1.5 ? escuro : vermelho;
+  diffuseColor.rgb = mix(c, uCor, alvo * tintaRevelada());
 }`;
 
 const NUMERO = /* glsl */ `
@@ -214,14 +321,50 @@ function cor(hex: string) {
   return new Color(hex);
 }
 
+/** Uma cópia física do material, para a iridescência. */
+function fisico(material: Material) {
+  if (!(material instanceof MeshStandardMaterial) || material instanceof MeshPhysicalMaterial) {
+    return material.clone();
+  }
+  const copia = new MeshPhysicalMaterial();
+  MeshStandardMaterial.prototype.copy.call(copia, material);
+  copia.defines = { STANDARD: '', PHYSICAL: '' };
+  copia.iridescence = 1;
+  copia.iridescenceIOR = 1.8;
+  copia.iridescenceThicknessRange = [180, 720];
+  return copia;
+}
+
 function preparar(material: Material, tinta: Tinta, papel: Papel) {
-  const copia = material.clone();
+  if (papel === 'rodas') {
+    const copia = material.clone();
+    if (copia instanceof MeshStandardMaterial && tinta.rodas) {
+      copia.color.set(tinta.rodas);
+      copia.metalness = 0.9;
+      copia.roughness = 0.3;
+    }
+    copia.userData.tinta = tinta.id;
+    return copia;
+  }
+
+  const iridescente = papel === 'corpo' && tinta.acabamento === 'iridescente';
+  const copia = iridescente ? fisico(material) : material.clone();
   const cores = tinta.cores.slice(0, MAXIMO_DE_CORES);
   const vazio = Array.from({ length: MAXIMO_DE_CORES }, () => new Color());
-  const desenho = papel === 'corpo' && tinta.desenho ? desenhoDa(tinta) : null;
+  const desenho = papel === 'corpo' ? desenhoDa(tinta) : null;
+  const acabamento = papel === 'corpo' && tinta.acabamento ? ACABAMENTOS[tinta.acabamento] : null;
   const corDoPapel =
     papel === 'logos' ? tinta.logos : papel === 'numero' ? tinta.numero : undefined;
-  const trecho = papel === 'corpo' ? CORPO : papel === 'logos' ? LOGOS : NUMERO;
+
+  // O número redesenhado já sai nas cores certas; ele só escorre junto.
+  let trecho = papel === 'corpo' ? CORPO : papel === 'logos' ? LOGOS : NUMERO;
+  if (papel === 'numero' && copia instanceof MeshStandardMaterial) {
+    const redesenhado = numeroDoPiloto(tinta, copia.map);
+    if (redesenhado) {
+      copia.map = redesenhado;
+      trecho = '';
+    }
+  }
 
   copia.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.uniforms.uRevelado = revelado(tinta);
@@ -233,19 +376,42 @@ function preparar(material: Material, tinta: Tinta, papel: Papel) {
     };
     shader.uniforms.uCores = { value: cores.length };
     shader.uniforms.uCor = { value: cor(corDoPapel ?? '#ffffff') };
-    shader.uniforms.uAsasPretas = { value: tinta.asasPretas ? 1 : 0 };
+    shader.uniforms.uAsas = { value: cor(tinta.asas ?? '#000000') };
+    shader.uniforms.uTemAsas = { value: tinta.asas ? 1 : 0 };
     shader.uniforms.uTemDesenho = { value: desenho ? 1 : 0 };
     shader.uniforms.uLado = { value: desenho?.lado ?? null };
+    shader.uniforms.uLadoOutro = { value: desenho?.ladoOutro ?? null };
     shader.uniforms.uCima = { value: desenho?.cima ?? null };
+    shader.uniforms.uTemAcabamento = { value: acabamento ? 1 : 0 };
+    shader.uniforms.uMetal = { value: acabamento?.metal ?? 0 };
+    shader.uniforms.uAspereza = { value: acabamento?.aspereza ?? 1 };
+    shader.uniforms.uTemCinzas = { value: tinta.cinzas ? 1 : 0 };
+    shader.uniforms.uCinzaEscuro = { value: cor(tinta.cinzas?.[0] ?? '#000000') };
+    shader.uniforms.uCinzaClaro = { value: cor(tinta.cinzas?.[1] ?? '#ffffff') };
+    shader.uniforms.uAlvo = {
+      value: tinta.logosAlvo === 'escuros' ? 1 : tinta.logosAlvo === 'vermelhos' ? 2 : 0,
+    };
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${VERTICE}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>${POSICAO}`);
-    shader.fragmentShader = shader.fragmentShader
+    let fragmento = shader.fragmentShader
       .replace('#include <common>', `#include <common>${CABECALHO}`)
       .replace('#include <map_fragment>', `#include <map_fragment>${trecho}`);
+    if (papel === 'corpo') {
+      fragmento = fragmento
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `#include <metalnessmap_fragment>${ACABAMENTO}`,
+        )
+        .replace(
+          '#include <lights_physical_fragment>',
+          `#include <lights_physical_fragment>${IRIDESCENCIA}`,
+        );
+    }
+    shader.fragmentShader = fragmento;
   };
-  copia.customProgramCacheKey = () => `drs-tinta-${papel}`;
+  copia.customProgramCacheKey = () => `drs-tinta-${papel}${trecho ? '' : '-pronto'}`;
   copia.userData.tinta = tinta.id;
   return copia;
 }
@@ -254,7 +420,12 @@ const pintados = new WeakMap<Material, Map<string, Material>>();
 
 function pintado(material: Material, tinta: Tinta): Material {
   const papel = papelDo(material);
-  if (!papel || (papel === 'logos' && !tinta.logos) || (papel === 'numero' && !tinta.numero)) {
+  if (
+    !papel ||
+    (papel === 'logos' && !tinta.logos) ||
+    (papel === 'numero' && !tinta.numero && !tinta.piloto) ||
+    (papel === 'rodas' && !tinta.rodas)
+  ) {
     return material;
   }
 

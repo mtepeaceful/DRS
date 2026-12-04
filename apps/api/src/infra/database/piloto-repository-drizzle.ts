@@ -1,4 +1,4 @@
-import { asc, count, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { asc, count, eq, ilike, isNull, lt, or, sql } from 'drizzle-orm';
 import type {
   FiltroDePilotos,
   PilotoRepository,
@@ -121,15 +121,21 @@ export class PilotoRepositoryDrizzle implements PilotoRepository {
     return excluidos.length > 0;
   }
 
-  async listarSemFoto() {
+  async listarFotosParaConferir(conferidasAntesDe: Date) {
     return this.db
-      .select({ id: pilotos.id, nome: pilotos.nome })
+      .select({ id: pilotos.id, nome: pilotos.nome, fotoUrl: pilotos.fotoUrl })
       .from(pilotos)
-      .where(isNull(pilotos.fotoUrl))
+      .where(
+        or(
+          isNull(pilotos.fotoUrl),
+          isNull(pilotos.fotoAtualizadaEm),
+          lt(pilotos.fotoAtualizadaEm, conferidasAntesDe),
+        ),
+      )
       .orderBy(asc(pilotos.nome));
   }
 
-  async guardarFoto(id: string, foto: Foto) {
+  async guardarFoto(id: string, foto: Foto, conferidaEm = new Date()) {
     await this.db
       .update(pilotos)
       .set({
@@ -137,7 +143,7 @@ export class PilotoRepositoryDrizzle implements PilotoRepository {
         fotoPagina: foto.pagina,
         fotoAutor: foto.autor,
         fotoLicenca: foto.licenca,
-        fotoAtualizadaEm: new Date(),
+        fotoAtualizadaEm: conferidaEm,
       })
       .where(eq(pilotos.id, id));
   }

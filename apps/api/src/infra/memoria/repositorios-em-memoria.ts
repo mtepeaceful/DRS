@@ -50,6 +50,7 @@ export class EquipeRepositoryEmMemoria implements EquipeRepository {
 
 export class PilotoRepositoryEmMemoria implements PilotoRepository {
   private readonly pilotos = new Map<string, Piloto>();
+  private readonly fotosConferidas = new Map<string, Date>();
 
   constructor(private readonly equipes: EquipeRepositoryEmMemoria) {}
 
@@ -107,18 +108,23 @@ export class PilotoRepositoryEmMemoria implements PilotoRepository {
     return this.pilotos.delete(id);
   }
 
-  async listarSemFoto() {
+  async listarFotosParaConferir(conferidasAntesDe: Date) {
     return [...this.pilotos.values()]
-      .filter((piloto) => !piloto.foto)
+      .filter((piloto) => {
+        const conferida = this.fotosConferidas.get(piloto.id);
+
+        return !piloto.foto || !conferida || conferida < conferidasAntesDe;
+      })
       .sort((a, b) => a.nome.localeCompare(b.nome))
-      .map(({ id, nome }) => ({ id, nome }));
+      .map(({ id, nome, foto }) => ({ id, nome, fotoUrl: foto?.url ?? null }));
   }
 
-  async guardarFoto(id: string, foto: Foto) {
+  async guardarFoto(id: string, foto: Foto, conferidaEm = new Date()) {
     const atual = this.pilotos.get(id);
 
     if (atual) {
       this.pilotos.set(id, { ...atual, foto });
+      this.fotosConferidas.set(id, conferidaEm);
     }
   }
 

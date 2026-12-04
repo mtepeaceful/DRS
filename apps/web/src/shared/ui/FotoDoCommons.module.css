@@ -15,6 +15,20 @@
   background: var(--cor-superficie-alta);
 }
 
+.moldura {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+}
+
+.recortada {
+  display: block;
+}
+
 .desenho {
   padding: 16px;
   object-fit: contain;

@@ -7,6 +7,12 @@ export interface FiltroDePilotos {
   porPagina: number;
 }
 
+export interface FotoParaConferir {
+  id: string;
+  nome: string;
+  fotoUrl: string | null;
+}
+
 export interface PilotoRepository {
   listar(filtro: FiltroDePilotos): Promise<{ itens: Piloto[]; total: number }>;
   buscarPorId(id: string): Promise<Piloto | null>;
@@ -15,6 +21,7 @@ export interface PilotoRepository {
   criar(dados: DadosPiloto): Promise<Piloto>;
   atualizar(id: string, dados: DadosPiloto): Promise<Piloto | null>;
   excluir(id: string): Promise<boolean>;
-  listarSemFoto(): Promise<Pick<Piloto, 'id' | 'nome'>[]>;
-  guardarFoto(id: string, foto: Foto): Promise<void>;
+  /** Pilotos sem foto ou com a foto conferida pela última vez antes da data. */
+  listarFotosParaConferir(conferidasAntesDe: Date): Promise<FotoParaConferir[]>;
+  guardarFoto(id: string, foto: Foto, conferidaEm?: Date): Promise<void>;
 }

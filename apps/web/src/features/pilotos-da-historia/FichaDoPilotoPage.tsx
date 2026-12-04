@@ -23,6 +23,8 @@ const dataCurta = porIdioma(
     }),
 );
 
+const RETRATO = { quadro: 4 / 3, cabeca: 0.55 };
+
 const TEXTOS = {
   pt: {
     voltar: '← Pilotos da história',
@@ -223,6 +225,7 @@ export function FichaDoPilotoPage() {
             foto={dados.verbete.foto}
             descricao={t.foto(dados.nome)}
             className={styles.foto}
+            retrato={RETRATO}
           />
         )}
       </header>

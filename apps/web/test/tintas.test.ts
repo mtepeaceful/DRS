@@ -6,7 +6,8 @@ import { EQUIPES } from '../src/features/montagem/catalogo';
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
 
 describe('pinturas especiais de 2026', () => {
-  it('cada pintura tem id único', () => {
+  it('tem as 24 pinturas, cada uma com id único', () => {
+    expect(TINTAS).toHaveLength(24);
     expect(new Set(TINTAS.map((tinta) => tinta.id)).size).toBe(TINTAS.length);
   });
 
@@ -50,7 +51,13 @@ describe('pinturas especiais de 2026', () => {
     }
   });
 
-  it('acha as pinturas pela equipe e pelo id', () => {
+  it('lista as pinturas de uma equipe da mais nova para a mais antiga', () => {
+    expect(tintasDaEquipe('cadillac').map((tinta) => tinta.id)).toEqual([
+      'cadillac-las-vegas-2026',
+      'cadillac-austin-2026',
+      'cadillac-silverstone-2026',
+      'cadillac-miami-2026',
+    ]);
     expect(tintasDaEquipe('red-bull-racing')).toEqual([]);
     expect(tintaPorId('audi-sao-paulo-2026')?.piloto?.numero).toBe('5');
   });

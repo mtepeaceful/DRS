@@ -1,11 +1,31 @@
 import type { HistoriaDosCampeoesDTO } from '@drs/contracts';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
+import { useTextos } from '../../shared/i18n/idioma';
 import { nomeDaEquipe } from '../../shared/lib/traducoes';
 import { corDoTitulo, equipeDoTitulo } from './coresDasEquipes';
 import styles from './LinhaDoTempo.module.css';
 
 type Temporada = HistoriaDosCampeoesDTO['temporadas'][number];
+
+const TEXTOS = {
+  pt: {
+    titulo: 'Linha do tempo',
+    resumo: (primeiro: number, ultimo: number) =>
+      `Cada faixa é um título de pilotos, de ${primeiro} a ${ultimo}, na cor da equipe do campeão.`,
+    buscando: 'buscando',
+    porEquipe: 'Títulos por equipe',
+    titulos: (n: number): string => (n === 1 ? ' título' : ' títulos'),
+  },
+  en: {
+    titulo: 'Timeline',
+    resumo: (primeiro: number, ultimo: number) =>
+      `Each stripe is a drivers' title, from ${primeiro} to ${ultimo}, in the colour of the champion's team.`,
+    buscando: 'loading',
+    porEquipe: 'Titles by team',
+    titulos: (n: number): string => (n === 1 ? ' title' : ' titles'),
+  },
+};
 
 function anosEntre(primeiro: number, ultimo: number) {
   return Array.from({ length: ultimo - primeiro + 1 }, (_, indice) => primeiro + indice);
@@ -36,18 +56,17 @@ export function LinhaDoTempo({ temporadas }: { temporadas: Temporada[] }) {
   const ultimo = Math.max(...anos);
   const [anoEmDestaque, destacar] = useState(ultimo);
   const destaque = porAno.get(anoEmDestaque);
+  const t = useTextos(TEXTOS);
 
   return (
     <section aria-labelledby="linha-do-tempo" className={styles.linhaDoTempo}>
       <h2 id="linha-do-tempo" className={styles.titulo}>
-        Linha do tempo
+        {t.titulo}
       </h2>
-      <p className={styles.resumo}>
-        Cada faixa é um título de pilotos, de {primeiro} a {ultimo}, na cor da equipe do campeão.
-      </p>
+      <p className={styles.resumo}>{t.resumo(primeiro, ultimo)}</p>
 
       <div className={styles.trilho}>
-        <ol className={styles.faixas}>
+        <ol className={styles.faixas} style={{ '--anos': ultimo - primeiro + 1 } as CSSProperties}>
           {anosEntre(primeiro, ultimo).map((ano) => {
             const temporada = porAno.get(ano);
             const marca = ano % 10 === 0 && (
@@ -59,7 +78,10 @@ export function LinhaDoTempo({ temporadas }: { temporadas: Temporada[] }) {
             if (!temporada) {
               return (
                 <li key={ano} className={styles.ano}>
-                  <span className={`${styles.faixa} ${styles.vazia}`} title={`${ano}: buscando`} />
+                  <span
+                    className={`${styles.faixa} ${styles.vazia}`}
+                    title={`${ano}: ${t.buscando}`}
+                  />
                   {marca}
                 </li>
               );
@@ -91,7 +113,7 @@ export function LinhaDoTempo({ temporadas }: { temporadas: Temporada[] }) {
         </p>
       )}
 
-      <ul className={styles.legenda} aria-label="Títulos por equipe">
+      <ul className={styles.legenda} aria-label={t.porEquipe}>
         {equipesPorTitulos(temporadas).map(({ equipe, titulos, cor: corDaEquipe }) => (
           <li key={equipe} className={styles.equipe}>
             <span
@@ -101,7 +123,7 @@ export function LinhaDoTempo({ temporadas }: { temporadas: Temporada[] }) {
             {equipe}
             <span className={styles.titulos}>
               {titulos}
-              <span className="apenas-leitor">{titulos === 1 ? ' título' : ' títulos'}</span>
+              <span className="apenas-leitor">{t.titulos(titulos)}</span>
             </span>
           </li>
         ))}

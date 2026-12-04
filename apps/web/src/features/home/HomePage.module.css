@@ -293,7 +293,7 @@
 }
 
 .tipo {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -383,4 +383,27 @@
   align-items: center;
   gap: 6px 10px;
   justify-self: start;
+}
+
+/* No celular, o link ganha 44 px de área de toque sem mudar o desenho. */
+@media (pointer: coarse) {
+  .linkDoCartao {
+    position: relative;
+  }
+
+  .linkDoCartao::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+
+  .linkDoNome {
+    position: relative;
+  }
+
+  .linkDoNome::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
 }

@@ -89,7 +89,7 @@
 .tabela thead th {
   border-top: 0;
   color: var(--cor-texto-suave);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -222,4 +222,17 @@
 .circuito {
   color: inherit;
   text-underline-offset: 3px;
+}
+
+/* No celular, o link ganha 44 px de área de toque sem mudar o desenho. */
+@media (pointer: coarse) {
+  .circuito {
+    position: relative;
+  }
+
+  .circuito::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
 }

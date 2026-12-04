@@ -23,8 +23,16 @@
   --raio-pequeno: 8px;
   --largura-maxima: 1120px;
   --transicao: 160ms ease;
+  /* Altura do cabeçalho fixo (Layout.module.css), para o que fica preso abaixo dele. */
+  --altura-do-cabecalho: 73px;
 
   color-scheme: dark;
+}
+
+@media (max-width: 560px) {
+  :root {
+    --altura-do-cabecalho: 69px;
+  }
 }
 
 *,

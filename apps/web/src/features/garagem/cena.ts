@@ -222,6 +222,26 @@ function liberar(raiz: Object3D) {
 const QUADRO_LENTO_MS = 25;
 const QUADROS_PARA_AVALIAR = 45;
 
+/** Campo de visão vertical do palco largo do computador. */
+const CAMPO_DE_VISAO = 35;
+/** Proporção a partir da qual o carro inteiro cabe na largura com esse campo. */
+const PROPORCAO_DE_REFERENCIA = 1.6;
+
+/**
+ * Num palco estreito (celular), abre o campo de visão para que a largura
+ * mostrada continue a mesma do computador: o carro não sai pelas laterais.
+ */
+export function campoDeVisao(proporcao: number) {
+  if (proporcao >= PROPORCAO_DE_REFERENCIA) {
+    return CAMPO_DE_VISAO;
+  }
+
+  const meio = (CAMPO_DE_VISAO * Math.PI) / 360;
+  const aberto = Math.atan((Math.tan(meio) * PROPORCAO_DE_REFERENCIA) / proporcao);
+
+  return (aberto * 360) / Math.PI;
+}
+
 export function montarGaragem(
   recipiente: HTMLElement,
   pintura: Pintura,
@@ -245,7 +265,7 @@ export function montarGaragem(
   recipiente.append(renderizador.domElement);
 
   const cena = new Scene();
-  const camera = new PerspectiveCamera(35, 1, 0.1, 100);
+  const camera = new PerspectiveCamera(CAMPO_DE_VISAO, 1, 0.1, 100);
   camera.position.set(6.4, 3.2, 6.4);
 
   // Reflexos de um estúdio fotográfico gerado no próprio navegador: nada de
@@ -316,6 +336,7 @@ export function montarGaragem(
     renderizador.setSize(largura, altura);
     efeitos?.ajustar(largura, altura);
     camera.aspect = largura / altura;
+    camera.fov = campoDeVisao(camera.aspect);
     camera.updateProjectionMatrix();
     pedido = true;
   }

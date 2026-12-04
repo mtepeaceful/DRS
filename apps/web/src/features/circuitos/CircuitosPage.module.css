@@ -110,7 +110,7 @@
   border: 1px solid color-mix(in srgb, var(--cor-corrida) 60%, transparent);
   border-radius: 999px;
   color: var(--cor-corrida);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   white-space: nowrap;
 }

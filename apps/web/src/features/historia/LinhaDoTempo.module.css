@@ -133,3 +133,13 @@ a.faixa:focus-visible {
     transform: none;
   }
 }
+
+/*
+ * No celular, cada faixa ganha uns 22 px de largura para o dedo acertar o ano;
+ * o trilho já rola de lado.
+ */
+@media (pointer: coarse) {
+  .faixas {
+    min-width: calc(24px * var(--anos, 77));
+  }
+}

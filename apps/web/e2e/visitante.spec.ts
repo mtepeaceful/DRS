@@ -5,9 +5,18 @@ test('navega pelo menu até o grid e as equipes', async ({ page }) => {
 
   await expect(page.getByRole('heading', { level: 1, name: 'Grid de pilotos' })).toBeVisible();
 
+  // No celular, as páginas ficam no botão Menu.
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) {
+    await menu.click();
+  }
   await page.getByRole('navigation').getByRole('link', { name: 'Equipes' }).click();
 
   await expect(page).toHaveURL(/\/equipes$/);
+  // O menu do celular fecha ao trocar de página; abre de novo para conferir.
+  if (await menu.isVisible()) {
+    await menu.click();
+  }
   await expect(page.getByRole('link', { name: 'Equipes', exact: true })).toHaveAttribute(
     'aria-current',
     'page',

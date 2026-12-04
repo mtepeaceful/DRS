@@ -42,7 +42,7 @@
 
 .numero dt {
   color: var(--cor-texto-suave);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -101,7 +101,7 @@
 .tabela thead th {
   border-top: 0;
   color: var(--cor-texto-suave);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -161,7 +161,7 @@
   }
 
   .tabela thead th {
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     letter-spacing: 0.02em;
   }
 
@@ -169,5 +169,18 @@
   .tabela .vitoria,
   .tabela .pontos {
     width: 4.5ch;
+  }
+}
+
+/* No celular, o nome do GP ganha área de toque maior sem mudar a tabela. */
+@media (pointer: coarse) {
+  .corrida a {
+    position: relative;
+  }
+
+  .corrida a::before {
+    content: '';
+    position: absolute;
+    inset: -9px -6px;
   }
 }

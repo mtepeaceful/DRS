@@ -8,6 +8,7 @@ import {
   nomeDoGp,
   nomeDoPaisEmPortugues,
 } from '../../shared/lib/traducoes';
+import { useDemorou } from '../../shared/lib/useDemorou';
 import { Aviso } from '../../shared/ui/Aviso';
 import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
@@ -46,6 +47,10 @@ const TEXTOS = {
     melhorVolta: 'Melhor volta',
     calendario: '← Calendário',
     carregando: 'Carregando resultado…',
+    demorando: 'O resultado está demorando mais que o normal',
+    demorandoTexto:
+      'A fonte dos resultados às vezes fica lenta. Dá para tentar de novo agora ou voltar ao calendário.',
+    tentarDeNovo: 'Tentar de novo',
     naoEncontrada: 'Etapa não encontrada',
     erro: 'Não foi possível carregar o resultado',
     voltarAoCalendario: 'Voltar ao calendário',
@@ -82,6 +87,10 @@ const TEXTOS = {
     melhorVolta: 'Best lap',
     calendario: '← Calendar',
     carregando: 'Loading the result…',
+    demorando: 'The result is taking longer than usual',
+    demorandoTexto:
+      'The results source is sometimes slow. You can try again now or go back to the calendar.',
+    tentarDeNovo: 'Try again',
     naoEncontrada: 'Round not found',
     erro: 'Could not load the result',
     voltarAoCalendario: 'Back to the calendar',
@@ -282,12 +291,30 @@ export function ResultadoPage() {
   const [parametros] = useSearchParams();
   const resultado = useQuery(resultadoDaEtapa(rodada));
   const t = useTextos(TEXTOS);
+  const demorou = useDemorou(resultado.isPending);
 
   const voltar = (
     <Link to="/calendario" className={styles.voltar} viewTransition>
       {t.calendario}
     </Link>
   );
+
+  const tentarDeNovo = (
+    <button type="button" className={botao.primario} onClick={() => void resultado.refetch()}>
+      {t.tentarDeNovo}
+    </button>
+  );
+
+  if (resultado.isPending && demorou) {
+    return (
+      <>
+        {voltar}
+        <Aviso tipo="erro" titulo={t.demorando} acao={tentarDeNovo}>
+          {t.demorandoTexto}
+        </Aviso>
+      </>
+    );
+  }
 
   if (resultado.isPending) {
     return (
@@ -309,9 +336,18 @@ export function ResultadoPage() {
         tipo="erro"
         titulo={inexistente ? t.naoEncontrada : t.erro}
         acao={
-          <Link to="/calendario" className={botao.secundario}>
-            {t.voltarAoCalendario}
-          </Link>
+          inexistente ? (
+            <Link to="/calendario" className={botao.secundario}>
+              {t.voltarAoCalendario}
+            </Link>
+          ) : (
+            <span className={styles.acoesDoErro}>
+              {tentarDeNovo}
+              <Link to="/calendario" className={botao.secundario}>
+                {t.voltarAoCalendario}
+              </Link>
+            </span>
+          )
         }
       >
         {inexistente ? t.foraDoCalendario : mensagemDoErro(resultado.error)}

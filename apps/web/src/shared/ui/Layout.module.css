@@ -210,15 +210,23 @@
   font-size: 0.85rem;
 }
 
+.menuDoCelular {
+  display: none;
+}
+
+/*
+ * No celular, o menu de cima não cabe: tudo vai para o botão Menu, e o
+ * cabeçalho fica numa linha só (logo, idioma e Menu).
+ */
 @media (max-width: 560px) {
   .barra {
-    flex-wrap: wrap;
-    gap: 10px 12px;
+    gap: 8px;
     padding: 12px 16px;
   }
 
   .marca {
     gap: 8px;
+    margin-right: auto;
     font-size: 1.4rem;
   }
 
@@ -227,31 +235,15 @@
     height: 36px;
   }
 
-  .atalhoDoDicionario {
-    margin-left: auto;
-  }
-
-  .acao {
-    min-height: 40px;
-    padding: 0 14px;
-  }
-
-  .nav {
-    order: 3;
-    flex: 1 1 60%;
-    min-width: 0;
-    margin: 0 0 0 -12px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
+  .nav,
+  .atalhoDoDicionario,
   .acao,
   .sessao {
-    order: 4;
+    display: none;
   }
 
-  .inicio {
-    display: none;
+  .menuDoCelular {
+    display: block;
   }
 
   .conteudo {
@@ -278,10 +270,6 @@
     width: 50px;
     height: 30px;
   }
-
-  .acao {
-    padding: 0 12px;
-  }
 }
 
 @media (min-width: 1180px) {
@@ -289,4 +277,9 @@
   .rodape {
     max-width: calc(var(--largura-maxima) + 222px);
   }
+}
+
+/* O foco vai para o conteúdo ao voltar ao topo; a página inteira não ganha contorno. */
+.conteudo:focus {
+  outline: none;
 }

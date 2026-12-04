@@ -203,3 +203,16 @@
 .comparar:focus-visible {
   color: var(--cor-texto);
 }
+
+/* No celular, o link ganha 44 px de área de toque sem mudar o desenho. */
+@media (pointer: coarse) {
+  .comparar {
+    position: relative;
+  }
+
+  .comparar::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+}

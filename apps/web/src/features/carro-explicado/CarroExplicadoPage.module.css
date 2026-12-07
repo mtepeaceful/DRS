@@ -5,9 +5,8 @@
 }
 
 .titulo {
-  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-size: clamp(2.6rem, 7vw, 5rem);
   font-weight: 800;
-  letter-spacing: 0.01em;
 }
 
 .resumo {

@@ -20,8 +20,7 @@
   border: 1px solid var(--cor-linha);
   border-radius: calc(var(--raio) * 1.5);
   background:
-    radial-gradient(600px 260px at 0% 0%, rgb(197 163 90 / 0.18), transparent 70%),
-    var(--cor-superficie);
+    linear-gradient(120deg, rgb(197 163 90 / 0.1), transparent 55%), var(--cor-superficie);
 }
 
 .sobretitulo {
@@ -33,7 +32,7 @@
 }
 
 .titulo {
-  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-size: clamp(2.4rem, 6vw, 4.4rem);
   font-weight: 800;
   overflow-wrap: anywhere;
 }

@@ -12,49 +12,85 @@ import { EnciclopediaWikimedia } from './infra/wiki/enciclopedia-wikimedia.js';
 
 const env = loadEnv();
 const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
+// Depois de vencer, o valor guardado ainda sai na hora por este tempo enquanto
+// a Jolpica (ou a Wikipédia) é consultada por trás: a visita não espera a fonte.
+const AO_VIVO = { servirVencidoPorMs: 6 * HORA };
+const DURAVEL = { servirVencidoPorMs: 7 * 24 * HORA };
 const campeonato = new FonteCampeonatoJolpica(env.TEMPORADA);
 const noticias = new FonteRssMotorsport();
-const campeonatoEmCache = comCache(() => campeonato.buscarCampeonato(new Date()), 30 * MINUTO);
-const noticiasEmCache = comCache(() => noticias.buscarNoticias(), 15 * MINUTO);
-const calendarioEmCache = comCache(() => campeonato.buscarCalendario(), 30 * MINUTO);
-const participacoesEmCache = comCache(() => campeonato.buscarParticipacoes(), 30 * MINUTO);
+const campeonatoEmCache = comCache(
+  () => campeonato.buscarCampeonato(new Date()),
+  30 * MINUTO,
+  undefined,
+  AO_VIVO,
+);
+const noticiasEmCache = comCache(() => noticias.buscarNoticias(), 15 * MINUTO, undefined, AO_VIVO);
+const calendarioEmCache = comCache(
+  () => campeonato.buscarCalendario(),
+  30 * MINUTO,
+  undefined,
+  AO_VIVO,
+);
+const participacoesEmCache = comCache(
+  () => campeonato.buscarParticipacoes(),
+  30 * MINUTO,
+  undefined,
+  AO_VIVO,
+);
 const resultadoEmCache = comCachePorChave(
   (rodada: number) => campeonato.buscarResultado(rodada),
   30 * MINUTO,
+  undefined,
+  AO_VIVO,
 );
 const historia = new FonteHistoriaJolpica();
 const temporadaHistoricaEmCache = comCachePorChave(
   (ano: number) => historia.buscarTemporada(ano),
   24 * 60 * MINUTO,
+  undefined,
+  DURAVEL,
 );
 const carreiraEmCache = comCachePorChave(
   (id: string) => historia.buscarCarreira(id),
   24 * 60 * MINUTO,
+  undefined,
+  DURAVEL,
 );
 const equipesDaHistoria = new FonteEquipesJolpica();
 const numerosDaEquipeEmCache = comCachePorChave(
   (id: string) => equipesDaHistoria.numeros(id),
   24 * 60 * MINUTO,
+  undefined,
+  DURAVEL,
 );
 const circuitos = new FonteCircuitosJolpica();
 const vencedoresNoCircuitoEmCache = comCachePorChave(
   (id: string) => circuitos.vencedores(id),
   24 * 60 * MINUTO,
+  undefined,
+  DURAVEL,
 );
 const enciclopedia = new EnciclopediaWikimedia();
 const verbeteEmCache = {
   pt: comCachePorChave(
     (artigo: string) => enciclopedia.verbete(artigo, 'pt'),
     7 * 24 * 60 * MINUTO,
+    undefined,
+    DURAVEL,
   ),
   en: comCachePorChave(
     (artigo: string) => enciclopedia.verbete(artigo, 'en'),
     7 * 24 * 60 * MINUTO,
+    undefined,
+    DURAVEL,
   ),
 };
 const fotoEmCache = comCachePorChave(
   (artigo: string) => enciclopedia.foto(artigo),
   7 * 24 * 60 * MINUTO,
+  undefined,
+  DURAVEL,
 );
 const { repositorios, fechar } = criarRepositorios(env);
 const app = await buildApp(
@@ -110,3 +146,12 @@ try {
   await fechar();
   process.exit(1);
 }
+
+// Assim que a API liga, já busca o que a página inicial e o calendário pedem:
+// a primeira visita depois de acordar encontra tudo pronto.
+void Promise.allSettled([
+  campeonatoEmCache(),
+  calendarioEmCache(),
+  participacoesEmCache(),
+  noticiasEmCache(),
+]);

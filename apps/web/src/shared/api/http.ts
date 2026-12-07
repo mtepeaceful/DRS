@@ -14,6 +14,16 @@ export class ErroDaApi extends Error {
   }
 }
 
+/**
+ * Usa a chamada ao /health que o index.html já adiantou (sem ela o navegador
+ * avisa que baixou algo à toa). Erros não importam: é só para acordar a API.
+ */
+export function acordarApi() {
+  if (BASE.startsWith('http')) {
+    fetch(`${BASE.replace(/\/$/, '')}/health`).catch(() => undefined);
+  }
+}
+
 interface Opcoes {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;

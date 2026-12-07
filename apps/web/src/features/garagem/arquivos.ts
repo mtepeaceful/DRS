@@ -8,7 +8,10 @@ import type { ModeloDoSite } from './modelos';
  *
  * Fica fora de modelo.ts para as páginas usarem sem carregar o three.js.
  */
-const ARQUIVOS: Record<ModeloDoSite, { completo: string; leve: string; lado: string }> = lista;
+const ARQUIVOS: Record<
+  ModeloDoSite,
+  { completo: string; leve: string; lado: string; volante: string }
+> = lista;
 
 export type Detalhe = 'leve' | 'completo';
 
@@ -19,6 +22,11 @@ export function enderecoDoModelo(modelo: ModeloDoSite, detalhe: Detalhe) {
 /** A foto de lado do carro, para quem não tem 3D e enquanto o 3D chega. */
 export function enderecoDoLado(modelo: ModeloDoSite) {
   return `/modelos/${modelo}/${ARQUIVOS[modelo].lado}`;
+}
+
+/** O volante do carro sozinho (um .glb de ~0,5–0,9 MB), centrado na origem. */
+export function enderecoDoVolante(modelo: ModeloDoSite) {
+  return `/modelos/${modelo}/${ARQUIVOS[modelo].volante}`;
 }
 
 const leves = new Map<ModeloDoSite, Promise<ArrayBuffer>>();

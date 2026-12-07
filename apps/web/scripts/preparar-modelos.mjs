@@ -6,7 +6,10 @@
  *   meshopt. A forma e as texturas não mudam: só o arquivo fica menor;
  * - a versão leve (um .glb de ~100–200 KB), com a malha simplificada e as
  *   texturas em 256 px. É ela que aparece primeiro, enquanto a completa chega;
- * - a foto de lado (lado.webp), para quem não tem 3D.
+ * - a foto de lado (lado.webp), para quem não tem 3D;
+ * - o volante sozinho (volante.glb), para a página do volante e a montagem.
+ *   No carro, o volante vira um nó próprio (volante, dentro da carroceria),
+ *   que a montagem esconde para pôr o volante de outra equipe no lugar.
  *
  * Todo arquivo leva no nome um pedaço do hash do conteúdo (rb22.3f9a1c2e.bin).
  * Assim o navegador pode guardar /modelos para sempre: um arquivo que muda
@@ -24,7 +27,17 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { join, resolve } from 'node:path';
 import { Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { compactPrimitive, meshopt, textureCompress, weld } from '@gltf-transform/functions';
+import {
+    clearNodeParent,
+    cloneDocument,
+    compactPrimitive,
+    getBounds,
+    meshopt,
+    prune,
+    reorder,
+    textureCompress,
+    weld,
+} from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
@@ -68,6 +81,130 @@ function triangulos(documento) {
 /** Nome sem hash: rb22.3f9a1c2e.bin → rb22.bin. */
 const semHash = (nome) => nome.replace(/\.[0-9a-f]{8}(\.[a-z0-9]+)$/, '$1');
 
+// Os materiais do volante em cada carro: audi_steeringwheel, mcl39_sw,
+// sw_decals, rtt_sw_buttons... (o resto do cockpit não passa nesse teste).
+const MATERIAL_DO_VOLANTE = /steer|(^|_)sw($|[._])|^sw_/i;
+// Folga em volta da caixa do volante, na escala da carroceria (0,001 ≈ 3 mm
+// de verdade): pega a tela, as luzes e os botões, que usam materiais
+// genéricos. Atrás (+x) não tem folga: ali começa a borda do cockpit.
+const FOLGA_DO_VOLANTE = { min: [0.006, 0.004, 0.002], max: [0, 0.004, 0.002] };
+
+/**
+ * Tira o volante da malha da carroceria e põe num nó próprio (volante),
+ * filho dela. Vai triângulo por triângulo: entra o que cabe inteiro na caixa
+ * dos materiais do volante. Um carro que já tem o nó fica como está.
+ */
+function separarVolante(documento, carro) {
+    const carroceria = documento
+        .getRoot()
+        .listNodes()
+        .find((no) => no.getName() === 'carroceria');
+    if (!carroceria || carroceria.listChildren().some((no) => no.getName() === 'volante')) {
+        return false;
+    }
+
+    const minimo = [Infinity, Infinity, Infinity];
+    const maximo = [-Infinity, -Infinity, -Infinity];
+    const ponto = [0, 0, 0];
+    const partes = carroceria.getMesh().listPrimitives();
+    for (const parte of partes) {
+        if (!MATERIAL_DO_VOLANTE.test(parte.getMaterial()?.getName() ?? '')) continue;
+        const posicao = parte.getAttribute('POSITION');
+        for (let i = 0; i < posicao.getCount(); i++) {
+            posicao.getElement(i, ponto);
+            for (let eixo = 0; eixo < 3; eixo++) {
+                minimo[eixo] = Math.min(minimo[eixo], ponto[eixo] - FOLGA_DO_VOLANTE.min[eixo]);
+                maximo[eixo] = Math.max(maximo[eixo], ponto[eixo] + FOLGA_DO_VOLANTE.max[eixo]);
+            }
+        }
+    }
+    if (minimo[0] === Infinity) throw new Error(`Não achei o volante de ${carro}.`);
+
+    const malha = documento.createMesh('volante');
+    for (const parte of partes) {
+        const indices = parte.getIndices();
+        const posicao = parte.getAttribute('POSITION');
+        const dentro = new Array(posicao.getCount());
+        for (let i = 0; i < posicao.getCount(); i++) {
+            posicao.getElement(i, ponto);
+            dentro[i] = ponto.every(
+                (valor, eixo) => valor >= minimo[eixo] && valor <= maximo[eixo],
+            );
+        }
+
+        const doVolante = [];
+        const resto = [];
+        const lista = indices.getArray();
+        for (let i = 0; i < lista.length; i += 3) {
+            const alvo =
+                dentro[lista[i]] && dentro[lista[i + 1]] && dentro[lista[i + 2]]
+                    ? doVolante
+                    : resto;
+            alvo.push(lista[i], lista[i + 1], lista[i + 2]);
+        }
+        if (doVolante.length === 0) continue;
+
+        const Tipo = lista.constructor;
+        const copia = parte.clone();
+        copia.setIndices(
+            documento.createAccessor().setType('SCALAR').setArray(new Tipo(doVolante)),
+        );
+        malha.addPrimitive(compactPrimitive(copia));
+
+        if (resto.length === 0) {
+            carroceria.getMesh().removePrimitive(parte);
+            parte.dispose();
+        } else {
+            parte.setIndices(
+                documento.createAccessor().setType('SCALAR').setArray(new Tipo(resto)),
+            );
+            compactPrimitive(parte);
+        }
+    }
+
+    carroceria.addChild(documento.createNode('volante').setMesh(malha));
+    return true;
+}
+
+/**
+ * O volante sozinho, num .glb: centrado na origem, nas medidas do site
+ * (1 unidade = 1 metro), com a frente do carro para +x e texturas de até 1024 px.
+ */
+async function volante(documento, arquivos) {
+    const copia = cloneDocument(documento);
+    const cena = copia.getRoot().listScenes()[0];
+    const no = copia
+        .getRoot()
+        .listNodes()
+        .find((candidato) => candidato.getName() === 'volante');
+
+    clearNodeParent(no);
+    for (const filho of cena.listChildren()) {
+        if (filho !== no) cena.removeChild(filho);
+    }
+    cena.addChild(no);
+
+    const { min, max } = getBounds(cena);
+    const centro = min.map((valor, eixo) => (valor + max[eixo]) / 2);
+    const posicao = no.getTranslation();
+    no.setTranslation(posicao.map((valor, eixo) => valor - centro[eixo]));
+
+    await copia.transform(
+        prune(),
+        textureCompress({
+            encoder: sharp,
+            targetFormat: 'webp',
+            resize: [1024, 1024],
+            quality: 80,
+        }),
+    );
+
+    const bytes = Buffer.from(await io.writeBinary(copia));
+    const nome = comHash('volante.glb', bytes);
+    arquivos.set(nome, bytes);
+    return nome;
+}
+
 async function ler(carro) {
     const original = join(PASTA, carro, `${carro}.gltf`);
     const atual = antes[carro]?.completo && join(PASTA, carro, antes[carro].completo);
@@ -108,7 +245,13 @@ const QUANTIZACAO_DA_COMPLETA = {
 const malhas = new Map();
 
 async function completa(carro, arquivos) {
-    const { documento, preparado } = await ler(carro);
+    const { documento, preparado } = lidos.get(carro);
+    const separado = separarVolante(documento, carro);
+    if (separado && preparado) {
+        // Os triângulos que saíram do lugar voltam para a ordem que o meshopt
+        // comprime melhor.
+        await documento.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
+    }
     if (!preparado) {
         await documento.transform(
             meshopt({ encoder: MeshoptEncoder, level: 'medium', ...QUANTIZACAO_DA_COMPLETA }),
@@ -140,7 +283,7 @@ async function completa(carro, arquivos) {
     const texto = Buffer.from(JSON.stringify(json));
     const nome = comHash(`${carro}.gltf`, texto);
     arquivos.set(nome, texto);
-    return { nome, fonte };
+    return { nome, fonte, volante: await volante(documento, arquivos) };
 }
 
 /**
@@ -210,10 +353,17 @@ const carros = readdirSync(PASTA, { withFileTypes: true })
     .map((item) => item.name)
     .sort();
 
+// Todos os carros são lidos antes de qualquer arquivo sair: carros com a malha
+// compartilhada leem o .bin da pasta de outro carro.
+const lidos = new Map();
+for (const carro of carros) {
+    lidos.set(carro, await ler(carro));
+}
+
 for (const carro of carros) {
     const pasta = join(PASTA, carro);
     const arquivos = new Map();
-    const { nome: nomeCompleta, fonte } = await completa(carro, arquivos);
+    const { nome: nomeCompleta, fonte, volante: nomeVolante } = await completa(carro, arquivos);
     const { nome: nomeLeve, triangulos: tri, de } = await leve(carro, fonte, arquivos);
 
     const ladoAtual = existsSync(join(pasta, 'lado.webp')) ? 'lado.webp' : antes[carro]?.lado;
@@ -231,11 +381,11 @@ for (const carro of carros) {
         writeFileSync(join(pasta, nome), bytes);
     }
 
-    lista[carro] = { completo: nomeCompleta, leve: nomeLeve, lado: nomeLado };
+    lista[carro] = { completo: nomeCompleta, leve: nomeLeve, lado: nomeLado, volante: nomeVolante };
     const kb = (nome) => Math.round(arquivos.get(nome).length / 1024);
     const binario = [...arquivos.keys()].find((nome) => nome.endsWith('.bin'));
     console.log(
-        `${carro}: malha ${binario ? `${kb(binario)} KB` : 'compartilhada'}; leve ${kb(nomeLeve)} KB (${tri} de ${de} triângulos)`,
+        `${carro}: malha ${binario ? `${kb(binario)} KB` : 'compartilhada'}; leve ${kb(nomeLeve)} KB (${tri} de ${de} triângulos); volante ${kb(nomeVolante)} KB`,
     );
 }
 

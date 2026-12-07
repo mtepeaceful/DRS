@@ -7,10 +7,11 @@ services:
       corepack enable &&
       pnpm install --frozen-lockfile &&
       pnpm --filter @drs/contracts build &&
-      pnpm --filter @drs/api build
-    startCommand: >-
-      pnpm --filter @drs/api db:migrate:prod &&
-      pnpm --filter @drs/api start
+      pnpm --filter @drs/api build &&
+      pnpm --filter @drs/api db:migrate:prod
+    # A migração roda no build (uma vez por deploy) e não a cada vez que a API
+    # acorda: a partida fica só com o node, sem pnpm nem conexão extra ao banco.
+    startCommand: node --env-file-if-exists=.env apps/api/dist/server.js
     healthCheckPath: /health
     envVars:
       - key: ARMAZENAMENTO

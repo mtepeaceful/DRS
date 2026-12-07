@@ -19,6 +19,7 @@ const TEXTOS = {
     noGlossario: 'No glossário:',
     toque: 'Toque numa peça da lista ou num número no carro para ver a explicação.',
     historia: 'Como os carros mudaram desde 1950 →',
+    volante: 'Ver o volante em 3D, botão por botão →',
   },
   en: {
     titulo: 'The F1 car explained',
@@ -31,6 +32,7 @@ const TEXTOS = {
     noGlossario: 'In the glossary:',
     toque: 'Tap a part in the list or a number on the car to see what it does.',
     historia: 'How the cars changed since 1950 →',
+    volante: 'See the wheel in 3D, button by button →',
   },
 };
 
@@ -104,6 +106,11 @@ export function CarroExplicadoPage() {
               <>
                 <h2 className={styles.nomeDaPeca}>{peca.nome}</h2>
                 <p className={styles.texto}>{peca.texto}</p>
+                {peca.id === 'volante' && (
+                  <Link to="/volante" className={styles.atalho}>
+                    {t.volante}
+                  </Link>
+                )}
                 {peca.termos.length > 0 && (
                   <p className={styles.termos}>
                     {t.noGlossario}{' '}

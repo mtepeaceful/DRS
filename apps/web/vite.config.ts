@@ -39,6 +39,40 @@ function tagsDePrevia(urlDoSite: string | undefined): Plugin {
   };
 }
 
+/**
+ * O HTML já pede o /health da API antes de baixar o JavaScript: se a API
+ * estiver dormindo, ela começa a acordar uns segundos mais cedo.
+ */
+function acordarApi(urlDaApi: string | undefined): Plugin {
+  return {
+    name: 'acordar-api',
+    transformIndexHtml: () =>
+      urlDaApi
+        ? [
+            {
+              tag: 'link',
+              attrs: {
+                rel: 'preconnect',
+                href: new URL(urlDaApi).origin,
+                crossorigin: 'anonymous',
+              },
+              injectTo: 'head' as const,
+            },
+            {
+              tag: 'link',
+              attrs: {
+                rel: 'preload',
+                href: `${urlDaApi.replace(/\/$/, '')}/health`,
+                as: 'fetch',
+                crossorigin: 'anonymous',
+              },
+              injectTo: 'head' as const,
+            },
+          ]
+        : [],
+  };
+}
+
 function validarUrl(nome: string, valor: string | undefined) {
   if (valor === undefined || valor === '') {
     return;
@@ -63,7 +97,11 @@ export default defineConfig(({ mode }) => {
   validarUrl('VITE_SITE_URL', env.VITE_SITE_URL);
 
   return {
-    plugins: [react(), tagsDePrevia(env.VITE_SITE_URL || undefined)],
+    plugins: [
+      react(),
+      tagsDePrevia(env.VITE_SITE_URL || undefined),
+      acordarApi(env.VITE_API_URL || undefined),
+    ],
     define: {
       // Muda a cada deploy (o Render informa o commit): os dados guardados no
       // navegador por uma versão do site não passam para a seguinte.

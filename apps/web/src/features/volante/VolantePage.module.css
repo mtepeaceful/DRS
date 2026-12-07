@@ -1,0 +1,312 @@
+.topo {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.titulo {
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.resumo {
+  max-width: 62ch;
+  color: var(--cor-texto-suave);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 20px;
+}
+
+.palco {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: radial-gradient(circle at 50% 45%, #24242c, var(--cor-superficie) 72%);
+}
+
+.cena {
+  height: clamp(340px, 52vw, 560px);
+  touch-action: none;
+}
+
+.marcadores[hidden],
+.marcador[hidden],
+.marcadorAtivo[hidden] {
+  display: none;
+}
+
+.botoes {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.aviso {
+  position: absolute;
+  inset: auto 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.aviso button {
+  pointer-events: auto;
+}
+
+.equipes {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.equipe,
+.equipeAtiva {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--transicao);
+}
+
+.equipe::before,
+.equipeAtiva::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cor-da-equipe);
+}
+
+.equipe:hover,
+.equipe:focus-visible {
+  border-color: var(--cor-texto);
+}
+
+.equipeAtiva {
+  border-color: var(--cor-da-equipe);
+  background: color-mix(in srgb, var(--cor-da-equipe) 16%, transparent);
+}
+
+.alternar {
+  padding: 6px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.7);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.alternar:hover,
+.alternar:focus-visible {
+  border-color: var(--cor-corrida);
+}
+
+.marcador,
+.marcadorAtivo {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgb(8 8 10 / 0.75);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  will-change: transform;
+  transition:
+    background-color var(--transicao),
+    border-color var(--transicao);
+}
+
+.marcador:hover,
+.marcador:focus-visible {
+  border-color: var(--cor-corrida);
+}
+
+.marcadorAtivo {
+  border-color: var(--cor-corrida);
+  background: var(--cor-corrida-fundo);
+}
+
+.sem3d {
+  padding: 24px;
+  border: 1px dashed var(--cor-linha-forte);
+  border-radius: var(--raio);
+  color: var(--cor-texto-suave);
+}
+
+.lateral {
+  display: grid;
+  gap: 16px;
+}
+
+.pontos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ponto,
+.pontoAtivo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transicao);
+}
+
+.ponto:hover,
+.ponto:focus-visible {
+  border-color: var(--cor-texto);
+}
+
+.pontoAtivo {
+  border-color: var(--cor-corrida);
+  background: color-mix(in srgb, var(--cor-corrida) 14%, transparent);
+}
+
+.numero {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--cor-superficie-alta);
+  font-size: 0.8rem;
+}
+
+.pontoAtivo .numero {
+  background: var(--cor-corrida-fundo);
+}
+
+.detalhe {
+  display: grid;
+  gap: 10px;
+  min-height: 160px;
+  padding: 20px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.nome {
+  font-size: 1.3rem;
+}
+
+.texto {
+  line-height: 1.65;
+}
+
+.termos {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.termos a {
+  color: var(--cor-texto);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.atalho {
+  justify-self: start;
+  color: var(--cor-corrida);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.atalho:hover,
+.atalho:focus-visible {
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detalhe {
+    order: -1;
+    min-height: 0;
+    /* Para cair logo abaixo do volante, que fica preso no alto. */
+    scroll-margin-top: calc(var(--altura-do-cabecalho, 69px) + clamp(200px, 36vh, 300px) + 16px);
+  }
+
+  /* O volante fica preso no alto enquanto a pessoa percorre a lista. */
+  .palco {
+    position: sticky;
+    top: var(--altura-do-cabecalho, 69px);
+    z-index: 2;
+    /* A faixa de fundo acima cobre o que rola entre o cabeçalho e o volante. */
+    box-shadow:
+      0 -10px 0 2px var(--cor-fundo),
+      0 12px 24px -12px rgb(0 0 0 / 0.9);
+  }
+
+  .cena {
+    height: clamp(200px, 36vh, 300px);
+    /* Rolar na vertical com o dedo no volante continua funcionando. */
+    touch-action: pan-y;
+  }
+}
+
+/*
+ * No celular, os 13 números não cabem no volante sem se amontoar: aparece só o
+ * da peça escolhida, e a escolha é feita na lista.
+ */
+@media (max-width: 560px) {
+  .marcador {
+    display: none;
+  }
+}

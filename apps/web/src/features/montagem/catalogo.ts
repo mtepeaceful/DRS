@@ -552,9 +552,14 @@ export function paraParametros(
   equipe: EquipeDaGaragem,
   montagem: Montagem,
   tinta: string | null = null,
+  volante: string | null = null,
 ) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
+
+  if (volante && volante !== equipe.id && equipePorId(volante)) {
+    parametros.set('volante', volante);
+  }
 
   if (tintaDaEquipe(equipe, tinta)) {
     parametros.set('pintura', tinta ?? '');
@@ -592,7 +597,16 @@ export function deParametros(parametros: URLSearchParams) {
     equipe,
     montagem: montagemValida(equipe, pedida),
     tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
+    volante: volanteDaEquipe(equipe, parametros.get('volante')),
   };
+}
+
+/**
+ * O volante de outra equipe posto no carro (?volante=ferrari), ou null para o
+ * da própria equipe. É só visual: não mexe no desempenho nem no teto.
+ */
+export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null) {
+  return volante && volante !== equipe.id && equipePorId(volante) ? volante : null;
 }
 
 /** Verdadeiro quando a pintura especial existe e é desta equipe. */

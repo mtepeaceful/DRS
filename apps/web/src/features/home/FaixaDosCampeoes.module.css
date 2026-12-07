@@ -2,12 +2,12 @@
   position: relative;
   display: grid;
   gap: 8px;
-  margin-top: 20px;
-  padding: 18px clamp(18px, 3vw, 28px);
+  margin-top: 40px;
+  padding: 22px clamp(18px, 3vw, 32px);
   overflow: hidden;
-  border: 1px solid var(--cor-linha);
+  border: 1px solid rgb(197 163 90 / 0.28);
   border-radius: var(--raio);
-  background: var(--cor-superficie);
+  background: linear-gradient(90deg, rgb(197 163 90 / 0.12), transparent 65%);
 }
 
 /* Linha fina dourada no topo, que some para a direita. */
@@ -40,7 +40,7 @@
 .texto {
   margin: 0;
   color: var(--cor-texto-suave);
-  font-size: 1rem;
+  font-size: 1.1rem;
   line-height: 1.55;
 }
 

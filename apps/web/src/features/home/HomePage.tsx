@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
 import { Aviso } from '../../shared/ui/Aviso';
+import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
 import { CORES_NEUTRAS } from '../calendario/cores';
 import { BotaoDeLembrete } from '../calendario/BotaoDeLembrete';
@@ -12,6 +13,7 @@ import { Podio } from '../calendario/Podio';
 import { type Campeoes, ehACampea, ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { useLinksDaClassificacao } from '../campeonato/links';
 import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { ExploreODrs } from './ExploreODrs';
 import { FaixaDosCampeoes } from './FaixaDosCampeoes';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { painel } from './api';
@@ -19,6 +21,7 @@ import { ContagemRegressiva } from './ContagemRegressiva';
 import styles from './HomePage.module.css';
 import { ondeAssistir, TEMPORADA_DO_GUIA } from './onde-assistir';
 import {
+  codigoDoPais,
   nomeDaEquipe,
   nomeDaSessao,
   nomeDoGp,
@@ -125,7 +128,10 @@ function ProximaCorrida({ corrida, total, ano }: { corrida: Corrida; total: numb
           {anoDaCorrida > ano ? t.abertura(anoDaCorrida) : t.proxima(corrida.rodada, total)}
         </p>
         <h1 id="proxima-corrida" className={styles.nomeDoGp}>
-          {nomeDoGp(corrida.nome)}
+          <span className={styles.bandeira}>
+            <Bandeira pais={codigoDoPais(corrida.pais)} />
+          </span>
+          <span>{nomeDoGp(corrida.nome)}</span>
         </h1>
         <p className={styles.local}>
           {corrida.circuito} · {corrida.cidade}, {nomeDoPaisEmPortugues(corrida.pais)}
@@ -442,6 +448,8 @@ export function HomePage() {
       )}
 
       {campeoes && <FaixaDosCampeoes campeoes={campeoes} />}
+
+      <ExploreODrs />
 
       {campeonato && (
         <div className={styles.colunas}>

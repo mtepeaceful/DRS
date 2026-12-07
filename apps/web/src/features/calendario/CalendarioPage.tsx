@@ -2,7 +2,7 @@ import type { EtapaDTO } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
-import { codigoDoPais, nomeDaEquipe, nomeDoGp } from '../../shared/lib/traducoes';
+import { codigoDoPais, nomeDaEquipe, nomeDaSessao, nomeDoGp } from '../../shared/lib/traducoes';
 import { Aviso } from '../../shared/ui/Aviso';
 import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
@@ -10,7 +10,7 @@ import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { calendario } from './api';
 import { BotaoDeLembrete } from './BotaoDeLembrete';
 import styles from './CalendarioPage.module.css';
-import { compromissosDaTemporada } from './lembrete';
+import { compromissosDaTemporada, compromissosDoFimDeSemana } from './lembrete';
 import { CORES_NEUTRAS } from './cores';
 import { COMUNS } from '../../shared/i18n/comuns';
 import { porIdioma, useTextos } from '../../shared/i18n/idioma';
@@ -18,6 +18,13 @@ import { porIdioma, useTextos } from '../../shared/i18n/idioma';
 const diaDoMes = porIdioma((locale) => new Intl.DateTimeFormat(locale, { day: '2-digit' }));
 const mes = porIdioma((locale) => new Intl.DateTimeFormat(locale, { month: 'short' }));
 const diaDaSemana = porIdioma((locale) => new Intl.DateTimeFormat(locale, { weekday: 'short' }));
+const diaDaSessao = porIdioma(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit' }),
+);
+const horaDaSessao = porIdioma(
+  (locale) => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }),
+);
 
 const TEXTOS = {
   pt: {
@@ -35,6 +42,10 @@ const TEXTOS = {
     circuitos: 'Todos os circuitos →',
     irParaProxima: 'Ir para a próxima corrida ↓',
     lembrar: 'Lembrar das próximas corridas',
+    programacao: 'Programação no seu horário',
+    etapas: 'Etapas da temporada',
+    lembrarDesta: 'Lembrar desta corrida',
+    fichaDoCircuito: 'Ficha do circuito →',
   },
   en: {
     vencedor: 'Winner: ',
@@ -51,6 +62,10 @@ const TEXTOS = {
     circuitos: 'All circuits →',
     irParaProxima: 'Jump to the next race ↓',
     lembrar: 'Remind me of the next races',
+    programacao: 'Schedule in your time zone',
+    etapas: 'Season rounds',
+    lembrarDesta: 'Remind me of this race',
+    fichaDoCircuito: 'Circuit profile →',
   },
 };
 
@@ -109,15 +124,47 @@ function Etapa({ etapa, proxima }: { etapa: EtapaDTO; proxima: boolean }) {
     </>
   );
 
-  if (!etapa.vencedor) {
+  if (proxima) {
     return (
-      <li
-        id={proxima ? 'proxima-corrida' : undefined}
-        className={proxima ? styles.etapaProxima : styles.etapa}
-      >
-        {conteudo}
+      <li id="proxima-corrida" className={styles.proxima}>
+        <div className={styles.etapaProxima}>{conteudo}</div>
+        <div className={styles.detalhesDaProxima}>
+          <div>
+            <p className={styles.rotulo}>{t.programacao}</p>
+            <ol className={styles.sessoes}>
+              {etapa.sessoes.map((sessao) => (
+                <li
+                  key={sessao.nome}
+                  className={sessao.nome === 'Corrida' ? styles.sessaoDaCorrida : styles.sessao}
+                >
+                  <span>{nomeDaSessao(sessao.nome)}</span>
+                  <time dateTime={sessao.inicio}>
+                    <span>{diaDaSessao().format(new Date(sessao.inicio))}</span>
+                    <span className={styles.hora}>
+                      {horaDaSessao().format(new Date(sessao.inicio))}
+                    </span>
+                  </time>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className={styles.acoesDaProxima}>
+            <BotaoDeLembrete
+              rotulo={t.lembrarDesta}
+              nomeDoArquivo={`drs-etapa-${etapa.rodada}.ics`}
+              compromissos={compromissosDoFimDeSemana(etapa)}
+            />
+            <Link to={`/circuitos/${etapa.circuitoId}`} className={styles.linkDaProxima}>
+              {t.fichaDoCircuito}
+            </Link>
+          </div>
+        </div>
       </li>
     );
+  }
+
+  if (!etapa.vencedor) {
+    return <li className={styles.etapa}>{conteudo}</li>;
   }
 
   return (
@@ -187,7 +234,7 @@ export function CalendarioPage() {
         />
       </header>
 
-      <ol className={styles.etapas}>
+      <ol className={styles.etapas} aria-label={t.etapas}>
         {lista.map((etapa) => (
           <Etapa key={etapa.rodada} etapa={etapa} proxima={etapa.rodada === proxima} />
         ))}

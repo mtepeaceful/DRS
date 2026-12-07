@@ -4,7 +4,7 @@ import { campoDeVisao } from '../src/features/garagem/cena';
 import { renderizar } from './renderizar';
 
 describe('Menu do celular', () => {
-  it('reúne todas as páginas, com a garagem e o carro em destaque, e fecha ao navegar', async () => {
+  it('reúne todas as páginas nos três grupos, com ícone e descrição, e fecha ao navegar', async () => {
     const { router, usuario } = renderizar('/glossario');
 
     const botao = await screen.findByRole('button', { name: 'Menu' });
@@ -13,24 +13,29 @@ describe('Menu do celular', () => {
     await usuario.click(botao);
     const painel = within(screen.getByRole('navigation', { name: 'Todas as páginas' }));
 
-    for (const nome of ['Início', 'Calendário', 'Pilotos', 'Equipes', 'História']) {
-      expect(painel.getByRole('link', { name: nome })).toBeInTheDocument();
+    for (const grupo of ['Temporada', 'Aprenda F1', 'História']) {
+      expect(painel.getByRole('heading', { name: new RegExp(grupo) })).toBeInTheDocument();
     }
-    expect(painel.getByRole('link', { name: 'Garagem com peças' })).toHaveAttribute(
+    expect(painel.getByRole('link', { name: /^Início/ })).toHaveAttribute('href', '/');
+    expect(painel.getByRole('link', { name: /^Garagem com peças/ })).toHaveAttribute(
       'href',
       '/garagem',
     );
-    expect(painel.getByRole('link', { name: 'O carro por dentro' })).toHaveAttribute(
+    expect(painel.getByRole('link', { name: /^O carro por dentro/ })).toHaveAttribute(
       'href',
       '/carro',
     );
-    expect(painel.getByRole('link', { name: 'Glossário' })).toHaveAttribute('aria-current', 'page');
+    expect(painel.getByRole('link', { name: /Cada peça do carro, em 3D/ })).toBeInTheDocument();
+    expect(painel.getByRole('link', { name: /^Glossário/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(painel.getByRole('link', { name: 'Área do administrador' })).toHaveAttribute(
       'href',
       '/entrar',
     );
 
-    await usuario.click(painel.getByRole('link', { name: 'História' }));
+    await usuario.click(painel.getByRole('link', { name: /^Campeões/ }));
 
     await expect.poll(() => router.state.location.pathname).toBe('/historia');
     // O menu fecha quando a página nova termina de carregar.

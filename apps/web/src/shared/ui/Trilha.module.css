@@ -1,0 +1,33 @@
+.trilha {
+  padding: 28px 20px 18px;
+  font-size: 0.85rem;
+}
+
+.trilha ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cor-texto-suave);
+}
+
+.trilha li + li::before {
+  content: '/';
+  margin: 0 8px;
+  opacity: 0.5;
+}
+
+.trilha a {
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+}
+
+.trilha a:hover {
+  color: var(--cor-texto);
+}
+
+.trilha [aria-current] {
+  color: var(--cor-texto);
+  font-weight: 700;
+}

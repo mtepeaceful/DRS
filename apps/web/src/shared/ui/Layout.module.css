@@ -100,7 +100,7 @@
 .barra {
   display: flex;
   align-items: center;
-  gap: 12px 28px;
+  gap: 12px;
   max-width: var(--largura-maxima);
   margin: 0 auto;
   padding: 14px 20px;
@@ -110,17 +110,20 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  margin-right: 20px;
   font-family: var(--fonte-display);
   font-weight: 800;
   font-size: 1.8rem;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-decoration: none;
 }
 
 .nav {
-  display: flex;
-  gap: 4px;
   margin-right: auto;
+}
+
+.busca {
+  display: flex;
 }
 
 .sessao {
@@ -129,8 +132,7 @@
   gap: 4px;
 }
 
-.link {
-  position: relative;
+.sair {
   border: 0;
   background: none;
   cursor: pointer;
@@ -138,76 +140,37 @@
   color: var(--cor-texto-suave);
   font-weight: 700;
   font-size: 0.95rem;
-  text-decoration: none;
-  transition: color var(--transicao);
 }
 
-.link:hover {
+.sair:hover {
   color: var(--cor-texto);
 }
 
-.linkAtivo {
-  color: var(--cor-texto);
-}
-
-.linkAtivo::after {
-  content: '';
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 2px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--cor-corrida);
-}
-
-.corpo,
-.corpoSemLateral {
+.corpo {
   max-width: var(--largura-maxima);
   margin: 0 auto;
-}
-
-.lateral {
-  display: none;
 }
 
 .conteudo {
   min-width: 0;
   min-height: 100vh;
-  padding: 40px 20px 72px;
+  padding: 32px 20px 72px;
 }
 
-@media (min-width: 1180px) {
-  .corpo {
-    display: grid;
-    grid-template-columns: 210px minmax(0, 1fr);
-    gap: 12px;
-    max-width: calc(var(--largura-maxima) + 222px);
-  }
-
-  .lateral {
-    display: block;
-    padding: 40px 0 72px 20px;
-  }
-
-  .conteudo {
-    padding-left: 0;
-  }
-
-  .atalhoDoDicionario {
-    display: none;
-  }
+.corpo > nav + .conteudo {
+  padding-top: 0;
 }
 
-.rodape {
-  display: grid;
-  gap: 6px;
-  max-width: var(--largura-maxima);
-  margin: 0 auto;
-  padding: 24px 20px 40px;
-  border-top: 1px solid var(--cor-linha);
-  color: var(--cor-texto-suave);
-  font-size: 0.85rem;
+/* Cada página nova entra com um leve deslize, sem atrasar a leitura. */
+.conteudo > * {
+  animation: entrar 260ms ease-out both;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .menuDoCelular {
@@ -215,9 +178,23 @@
 }
 
 /*
- * No celular, o menu de cima não cabe: tudo vai para o botão Menu, e o
- * cabeçalho fica numa linha só (logo, idioma e Menu).
+ * Sem espaço para os três grupos, o menu de cima vai para o botão de menu, e
+ * o cabeçalho fica numa linha só (logo, busca, idioma e menu).
  */
+@media (max-width: 900px) {
+  .nav {
+    display: none;
+  }
+
+  .marca {
+    margin-right: auto;
+  }
+
+  .menuDoCelular {
+    display: block;
+  }
+}
+
 @media (max-width: 560px) {
   .barra {
     gap: 8px;
@@ -235,8 +212,6 @@
     height: 36px;
   }
 
-  .nav,
-  .atalhoDoDicionario,
   .acao,
   .sessao {
     display: none;
@@ -251,12 +226,6 @@
   }
 }
 
-.aviso {
-  max-width: 70ch;
-  font-size: 0.78rem;
-  opacity: 0.8;
-}
-
 @media (max-width: 400px) {
   .barra {
     gap: 10px 8px;
@@ -269,13 +238,6 @@
   .marca > svg {
     width: 50px;
     height: 30px;
-  }
-}
-
-@media (min-width: 1180px) {
-  .barra,
-  .rodape {
-    max-width: calc(var(--largura-maxima) + 222px);
   }
 }
 

@@ -2,11 +2,14 @@ name: API acordada
 
 # O plano gratuito do Render desliga a API depois de 15 minutos sem visitas, e
 # a primeira visita seguinte espera de 30 a 60 segundos ela acordar. Este
-# workflow chama a API a cada 5 minutos para ela não dormir. Uma API ligada o
+# workflow chama a API para ela não dormir. Uma API ligada o
 # mês inteiro usa ~744 das 750 horas gratuitas do Render.
 #
-# O GitHub pode atrasar execuções agendadas em horários cheios e desliga
-# workflows agendados depois de 60 dias sem commits no repositório.
+# Na prática o GitHub roda este agendamento a cada 6 a 8 horas, não a cada 5
+# minutos (em dezembro de 2026 foram 14 execuções em 6 dias), e desliga
+# workflows agendados depois de 60 dias sem commits. Por isso quem mantém a API
+# acordada é o cron-job.org, chamando o mesmo /health a cada 5 minutos. Este
+# workflow fica de reserva e pode ser disparado à mão.
 
 on:
   schedule:

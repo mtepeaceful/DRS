@@ -1,11 +1,11 @@
 :root {
-  --cor-fundo: #08080a;
-  --cor-superficie: #111114;
-  --cor-superficie-alta: #19191e;
-  --cor-linha: rgb(255 255 255 / 0.09);
-  --cor-linha-forte: rgb(255 255 255 / 0.2);
-  --cor-texto: #f4f4f5;
-  --cor-texto-suave: #a5a7b0;
+  --cor-fundo: #0a0a0b;
+  --cor-superficie: #131315;
+  --cor-superficie-alta: #1c1c1f;
+  --cor-linha: rgb(255 255 255 / 0.08);
+  --cor-linha-forte: rgb(255 255 255 / 0.18);
+  --cor-texto: #f2f2ee;
+  --cor-texto-suave: #9a9aa1;
   --cor-corrida: #ff2a14;
   --cor-corrida-fundo: #d81500;
   --cor-corrida-fundo-ativo: #b81200;
@@ -16,12 +16,13 @@
   --cor-piloto-b: #3a9be8;
   --cor-ouro: #c5a35a;
 
-  --fonte-display: 'Orbitron Variable', 'Orbitron', 'Segoe UI', system-ui, sans-serif;
+  /* Archivo estreita (font-stretch no body): títulos e números grandes. */
+  --fonte-display: 'Archivo Variable', 'Archivo', 'Arial Narrow', system-ui, sans-serif;
   --fonte-corpo: 'Manrope Variable', 'Manrope', 'Segoe UI', system-ui, sans-serif;
 
-  --raio: 14px;
-  --raio-pequeno: 8px;
-  --largura-maxima: 1120px;
+  --raio: 16px;
+  --raio-pequeno: 10px;
+  --largura-maxima: 1280px;
   --transicao: 160ms ease;
   /* Altura do cabeçalho fixo (Layout.module.css), para o que fica preso abaixo dele. */
   --altura-do-cabecalho: 73px;
@@ -53,22 +54,9 @@ body {
   font-family: var(--fonte-corpo);
   font-size: 1rem;
   line-height: 1.55;
+  /* Só a Archivo tem larguras; a Manrope do texto corrido não muda. */
+  font-stretch: 72%;
   -webkit-font-smoothing: antialiased;
-}
-
-/*
- * O brilho do fundo fica numa camada fixa própria. Com background-attachment:
- * fixed no body, o navegador repintava a tela inteira a cada passo da rolagem.
- */
-body::before {
-  position: fixed;
-  z-index: -1;
-  inset: 0;
-  background:
-    radial-gradient(900px 420px at 85% -10%, rgb(255 42 20 / 0.13), transparent 70%),
-    radial-gradient(700px 380px at 0% 0%, rgb(180 107 214 / 0.1), transparent 70%);
-  content: '';
-  pointer-events: none;
 }
 
 h1,
@@ -84,8 +72,21 @@ h1,
 h2,
 h3 {
   font-family: var(--fonte-display);
-  line-height: 1.15;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
   text-wrap: balance;
+}
+
+h1,
+h2 {
+  text-transform: uppercase;
+}
+
+/* Números de placar: Archivo estreita com algarismos de mesma largura. */
+.numeros {
+  font-family: var(--fonte-display);
+  font-variant-numeric: tabular-nums;
 }
 
 a {

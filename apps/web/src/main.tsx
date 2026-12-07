@@ -6,8 +6,8 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { rotas } from './app/rotas';
 import { guardarDados, restaurarDados } from './shared/api/cache-salvo';
 import { queryClient } from './shared/api/query-client';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/manrope';
-import '@fontsource-variable/orbitron';
 import './styles/global.css';
 
 usarMensagensEmPortugues();

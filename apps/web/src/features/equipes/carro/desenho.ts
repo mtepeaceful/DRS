@@ -9,7 +9,7 @@ import type { Aro, Marca, Pintura } from './tipos';
 export const VIEWBOX = '0 0 1000 300';
 
 const FONTE_MARCAS = "'Manrope Variable', 'Manrope', system-ui, sans-serif";
-const FONTE_NUMERO = "'Orbitron Variable', 'Orbitron', system-ui, sans-serif";
+const FONTE_NUMERO = "'Archivo Variable', 'Archivo', system-ui, sans-serif";
 
 /*
  * Medidas tiradas de um F1 de 2026 de lado: entre-eixos de 3,4 m em 5,4 m de
@@ -178,7 +178,7 @@ function numeroEm(
 ) {
   const { cor, contorno } = pintura.numero;
 
-  return `<text x="${x}" y="${y}" font-family="${FONTE_NUMERO}" font-weight="900" font-size="${tamanho}" fill="${cor}" stroke="${contorno}" stroke-width="3" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" transform="rotate(${giro} ${x} ${y})">${numero}</text>`;
+  return `<text x="${x}" y="${y}" font-family="${FONTE_NUMERO}" font-stretch="75%" font-weight="900" font-size="${tamanho}" fill="${cor}" stroke="${contorno}" stroke-width="3" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" transform="rotate(${giro} ${x} ${y})">${numero}</text>`;
 }
 
 /**

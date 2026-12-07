@@ -7,6 +7,7 @@ import { rotas } from './app/rotas';
 import { guardarDados, restaurarDados } from './shared/api/cache-salvo';
 import { acordarApi } from './shared/api/http';
 import { queryClient } from './shared/api/query-client';
+import { carregarDadosIniciais } from './shared/api/dados-iniciais';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/orbitron';
 import './styles/global.css';
@@ -16,6 +17,8 @@ acordarApi();
 // As páginas abrem na hora com os dados da última visita e atualizam depois.
 restaurarDados(queryClient);
 guardarDados(queryClient);
+// Primeira visita: as páginas principais abrem com a cópia feita no build.
+void carregarDadosIniciais(queryClient);
 
 const router = createBrowserRouter(rotas);
 const raiz = document.getElementById('root');

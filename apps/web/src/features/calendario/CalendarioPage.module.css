@@ -5,9 +5,8 @@
 }
 
 .titulo {
-  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-size: clamp(2.8rem, 8vw, 5.6rem);
   font-weight: 800;
-  letter-spacing: 0.01em;
 }
 
 .atalhos {
@@ -59,11 +58,96 @@
 
 .etapaProxima {
   composes: etapa;
-  border-color: var(--cor-corrida);
-  background:
-    radial-gradient(420px 120px at 0% 0%, rgb(255 42 20 / 0.16), transparent 70%),
-    var(--cor-superficie);
+  border: 0;
+  background: none;
+  padding-inline: 0;
+}
+
+/* A próxima corrida abre em destaque, com a programação do fim de semana. */
+.proxima {
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px 24px;
+  border: 1px solid var(--cor-corrida);
+  border-radius: var(--raio);
+  background: linear-gradient(120deg, rgb(255 42 20 / 0.1), transparent 55%), var(--cor-superficie);
   scroll-margin-top: 150px;
+}
+
+.detalhesDaProxima {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 24px 48px;
+  padding-left: calc(3ch + 4.5rem + 40px);
+}
+
+.rotulo {
+  margin-bottom: 8px;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sessoes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessao,
+.sessaoDaCorrida {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  border-top: 1px solid var(--cor-linha);
+  font-weight: 700;
+}
+
+.sessaoDaCorrida > span {
+  color: var(--cor-corrida);
+}
+
+.sessao time,
+.sessaoDaCorrida time {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  color: var(--cor-texto-suave);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.hora {
+  min-width: 3.2em;
+  color: var(--cor-texto);
+  font-family: var(--fonte-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.acoesDaProxima {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.linkDaProxima {
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.linkDaProxima:hover {
+  color: var(--cor-texto);
 }
 
 .link {
@@ -84,7 +168,8 @@
 
 .rodada {
   font-family: var(--fonte-display);
-  font-weight: 800;
+  font-size: 1.6rem;
+  font-weight: 700;
   color: var(--cor-texto-suave);
   font-variant-numeric: tabular-nums;
 }
@@ -99,10 +184,11 @@
 }
 
 .dia {
-  font-weight: 800;
+  font-family: var(--fonte-display);
+  font-size: 1.3rem;
+  font-weight: 700;
   white-space: nowrap;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .semana {
@@ -120,9 +206,27 @@
 .nomeDoGp {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-weight: 800;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
+}
+
+.nomeDoGp img {
+  width: 30px;
+  height: 20px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.etapaProxima .nomeDoGp {
+  font-family: var(--fonte-display);
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  text-transform: uppercase;
+}
+
+.etapaProxima .nomeDoGp img {
+  width: 48px;
+  height: 32px;
 }
 
 .local {
@@ -199,7 +303,22 @@
   background: var(--cor-superficie);
 }
 
+@media (max-width: 900px) {
+  .detalhesDaProxima {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 0;
+  }
+}
+
 @media (max-width: 720px) {
+  .proxima {
+    padding: 4px 16px 20px;
+  }
+
+  .etapaProxima {
+    padding-inline: 0;
+  }
+
   .etapa,
   .link {
     grid-template-columns: auto minmax(0, 1fr) auto;

@@ -32,9 +32,10 @@ describe('Calendário', () => {
     );
     renderizar('/calendario');
 
-    const [disputada, proxima, futura] = within(
-      await within(await screen.findByRole('main')).findByRole('list'),
-    ).getAllByRole('listitem');
+    const lista = await within(await screen.findByRole('main')).findByRole('list', {
+      name: 'Etapas da temporada',
+    });
+    const [disputada, proxima, futura] = Array.from(lista.children);
 
     expect(screen.getByText('1 de 3 etapas disputadas.', { exact: false })).toBeInTheDocument();
     expect(within(disputada as HTMLElement).getByRole('link')).toHaveAttribute(
@@ -43,8 +44,12 @@ describe('Calendário', () => {
     );
     expect(disputada).toHaveTextContent('GP de São Paulo');
     expect(disputada).toHaveTextContent('Lando Norris');
-    expect(within(proxima as HTMLElement).queryByRole('link')).not.toBeInTheDocument();
     expect(proxima).toHaveTextContent('Próxima corrida');
+    // A próxima abre com a programação do fim de semana e o link da pista.
+    expect(proxima).toHaveTextContent('Programação no seu horário');
+    expect(
+      within(proxima as HTMLElement).getByRole('link', { name: 'Ficha do circuito →' }),
+    ).toHaveAttribute('href', expect.stringMatching(/^\/circuitos\//));
     expect(proxima).toHaveAttribute('id', 'proxima-corrida');
     expect(screen.getByRole('link', { name: /Ir para a próxima corrida/ })).toHaveAttribute(
       'href',

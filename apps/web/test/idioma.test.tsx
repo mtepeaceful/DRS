@@ -7,14 +7,14 @@ describe('Idioma do site', () => {
     const { usuario } = renderizar('/calendario');
     const navegacao = await screen.findByRole('navigation', { name: 'Principal' });
 
-    expect(within(navegacao).getByRole('link', { name: 'Calendário' })).toBeInTheDocument();
+    expect(within(navegacao).getByRole('button', { name: 'Temporada' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('lang', 'pt-BR');
 
     await usuario.click(screen.getByRole('button', { name: 'Read in English' }));
 
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByRole('link', { name: 'Calendar' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Drivers' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Season' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Learn F1' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('lang', 'en');
     expect(window.localStorage.getItem('drs-idioma')).toBe('en');
 

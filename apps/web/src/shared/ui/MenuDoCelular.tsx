@@ -2,7 +2,9 @@ import { useEffect, useId, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { encerrarSessao, useSessaoAtiva } from '../api/sessao';
 import { useTextos } from '../i18n/idioma';
-import { usePaginasDoDicionario } from './paginasDoDicionario';
+import { Icone } from './Icone';
+import { LinkDoMenu } from './MenuPrincipal';
+import { useGrupos } from './navegacao';
 import styles from './MenuDoCelular.module.css';
 
 const TEXTOS = {
@@ -10,16 +12,8 @@ const TEXTOS = {
     menu: 'Menu',
     fechar: 'Fechar o menu',
     titulo: 'Todas as páginas',
-    principal: 'Principal',
-    em3d: 'Em 3D',
-    dicionario: 'Dicionário da F1',
-    paginas: [
-      { para: '/', nome: 'Início' },
-      { para: '/calendario', nome: 'Calendário' },
-      { para: '/pilotos', nome: 'Pilotos' },
-      { para: '/equipes', nome: 'Equipes' },
-      { para: '/historia', nome: 'História' },
-    ],
+    inicio: 'Início',
+    inicioDescricao: 'Próxima corrida, campeonato e onde assistir',
     novoPiloto: 'Novo piloto',
     sair: 'Sair',
     entrar: 'Área do administrador',
@@ -28,36 +22,17 @@ const TEXTOS = {
     menu: 'Menu',
     fechar: 'Close the menu',
     titulo: 'All pages',
-    principal: 'Main',
-    em3d: 'In 3D',
-    dicionario: 'F1 dictionary',
-    paginas: [
-      { para: '/', nome: 'Home' },
-      { para: '/calendario', nome: 'Calendar' },
-      { para: '/pilotos', nome: 'Drivers' },
-      { para: '/equipes', nome: 'Teams' },
-      { para: '/historia', nome: 'History' },
-    ],
+    inicio: 'Home',
+    inicioDescricao: 'Next race, championship and where to watch',
     novoPiloto: 'New driver',
     sair: 'Sign out',
     entrar: 'Admin area',
   },
 };
 
-/** As duas páginas do carro em 3D, a identidade do site, ficam em destaque. */
-const EM_3D = new Set(['/garagem', '/carro']);
-
-function classeDoLink({ isActive }: { isActive: boolean }) {
-  return isActive ? styles.linkAtivo : styles.link;
-}
-
-function classeDoDestaque({ isActive }: { isActive: boolean }) {
-  return isActive ? `${styles.destaque} ${styles.destaqueAtivo}` : styles.destaque;
-}
-
 /**
- * No celular, um botão abre todas as páginas numa lista só: o menu de cima
- * não cabe na largura e escondia a História atrás do botão de entrar.
+ * No celular, um botão abre todas as páginas, nos mesmos três grupos do menu
+ * do topo, cada uma com o seu ícone e uma frase sobre o que tem nela.
  */
 export function MenuDoCelular() {
   const { pathname } = useLocation();
@@ -65,7 +40,7 @@ export function MenuDoCelular() {
   const aberto = abertoEm === pathname;
   const painel = useId();
   const t = useTextos(TEXTOS);
-  const dicionario = usePaginasDoDicionario();
+  const grupos = useGrupos();
   const logado = useSessaoAtiva();
 
   useEffect(() => {
@@ -75,8 +50,13 @@ export function MenuDoCelular() {
       if (evento.key === 'Escape') setAbertoEm(null);
     };
     window.addEventListener('keydown', aoTeclar);
+    // A página de baixo não rola com o menu aberto.
+    document.documentElement.style.overflow = 'hidden';
 
-    return () => window.removeEventListener('keydown', aoTeclar);
+    return () => {
+      window.removeEventListener('keydown', aoTeclar);
+      document.documentElement.style.overflow = '';
+    };
   }, [aberto]);
 
   return (
@@ -86,7 +66,7 @@ export function MenuDoCelular() {
         className={styles.botao}
         aria-expanded={aberto}
         aria-controls={painel}
-        aria-label={aberto ? t.fechar : undefined}
+        aria-label={aberto ? t.fechar : t.menu}
         onClick={() => setAbertoEm(aberto ? null : pathname)}
       >
         <span className={styles.icone} aria-hidden="true">
@@ -94,46 +74,34 @@ export function MenuDoCelular() {
           <span />
           <span />
         </span>
-        {t.menu}
       </button>
 
       <nav id={painel} aria-label={t.titulo} className={styles.painel} hidden={!aberto}>
-        <p className={styles.grupo}>{t.principal}</p>
-        <ul className={styles.lista}>
-          {t.paginas.map((pagina) => (
-            <li key={pagina.para}>
-              <NavLink to={pagina.para} end={pagina.para === '/'} className={classeDoLink}>
-                {pagina.nome}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        <NavLink to="/" end className={() => styles.inicio}>
+          <span className={styles.iconeDoInicio}>
+            <Icone nome="inicio" />
+          </span>
+          <span>
+            <span className={styles.nomeDoInicio}>{t.inicio}</span>
+            <span className={styles.descricaoDoInicio}>{t.inicioDescricao}</span>
+          </span>
+        </NavLink>
 
-        <p className={styles.grupo}>{t.em3d}</p>
-        <ul className={styles.destaques}>
-          {dicionario
-            .filter((pagina) => EM_3D.has(pagina.para))
-            .map((pagina) => (
-              <li key={pagina.para}>
-                <NavLink to={pagina.para} end className={classeDoDestaque}>
-                  {pagina.nome}
-                </NavLink>
-              </li>
-            ))}
-        </ul>
-
-        <p className={styles.grupo}>{t.dicionario}</p>
-        <ul className={styles.lista}>
-          {dicionario
-            .filter((pagina) => !EM_3D.has(pagina.para))
-            .map((pagina) => (
-              <li key={pagina.para}>
-                <NavLink to={pagina.para} end className={classeDoLink}>
-                  {pagina.nome}
-                </NavLink>
-              </li>
-            ))}
-        </ul>
+        {grupos.map((grupo) => (
+          <section key={grupo.id} className={styles.grupo}>
+            <h2 className={styles.tituloDoGrupo}>
+              {grupo.nome}
+              <span className={styles.resumo}>{grupo.resumo}</span>
+            </h2>
+            <ul className={styles.lista}>
+              {grupo.paginas.map((pagina) => (
+                <li key={pagina.para}>
+                  <LinkDoMenu {...pagina} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
         <div className={styles.sessao}>
           {logado ? (

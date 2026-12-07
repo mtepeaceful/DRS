@@ -1,0 +1,247 @@
+import { useTextos } from '../i18n/idioma';
+import type { NomeDoIcone } from './Icone';
+
+export interface PaginaDoMenu {
+  para: string;
+  nome: string;
+  descricao: string;
+  icone: NomeDoIcone;
+}
+
+export interface GrupoDoMenu {
+  id: 'temporada' | 'aprenda' | 'historia';
+  nome: string;
+  resumo: string;
+  paginas: PaginaDoMenu[];
+}
+
+/**
+ * Todas as páginas do site em três grupos, com uma frase sobre cada uma.
+ * O mesmo mapa monta o menu do topo, o menu do celular, a busca, a trilha
+ * no alto das páginas, a seção "Explore o DRS" do início e o rodapé.
+ */
+export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
+  pt: [
+    {
+      id: 'temporada',
+      nome: 'Temporada',
+      resumo: 'O que está acontecendo agora',
+      paginas: [
+        {
+          para: '/calendario',
+          nome: 'Calendário',
+          descricao: 'Todas as corridas, horários e resultados',
+          icone: 'calendario',
+        },
+        {
+          para: '/classificacao',
+          nome: 'Classificação',
+          descricao: 'Pontos de pilotos e equipes',
+          icone: 'classificacao',
+        },
+        {
+          para: '/pilotos',
+          nome: 'Pilotos',
+          descricao: 'O grid, com o perfil de cada um',
+          icone: 'pilotos',
+        },
+        {
+          para: '/equipes',
+          nome: 'Equipes',
+          descricao: 'Carros, pinturas e números das equipes',
+          icone: 'equipes',
+        },
+        {
+          para: '/comparar',
+          nome: 'Comparar pilotos',
+          descricao: 'Dois pilotos lado a lado',
+          icone: 'comparar',
+        },
+      ],
+    },
+    {
+      id: 'aprenda',
+      nome: 'Aprenda F1',
+      resumo: 'Para quem está começando',
+      paginas: [
+        {
+          para: '/glossario',
+          nome: 'Glossário',
+          descricao: 'Os termos da F1 explicados em poucas palavras',
+          icone: 'glossario',
+        },
+        {
+          para: '/carro',
+          nome: 'O carro por dentro',
+          descricao: 'Cada peça do carro, em 3D',
+          icone: 'carroPorDentro',
+        },
+        {
+          para: '/garagem',
+          nome: 'Garagem com peças',
+          descricao: 'Troque as peças e a pintura do carro',
+          icone: 'garagem',
+        },
+        {
+          para: '/circuitos',
+          nome: 'Circuitos',
+          descricao: 'As pistas do campeonato e quem venceu nelas',
+          icone: 'circuitos',
+        },
+      ],
+    },
+    {
+      id: 'historia',
+      nome: 'História',
+      resumo: 'Mais de 75 anos de F1',
+      paginas: [
+        {
+          para: '/historia',
+          nome: 'Campeões',
+          descricao: 'Todos os campeões, ano a ano',
+          icone: 'campeoes',
+        },
+        {
+          para: '/historia/pilotos',
+          nome: 'Pilotos da história',
+          descricao: 'As lendas e os números de cada uma',
+          icone: 'pilotosDaHistoria',
+        },
+        {
+          para: '/historia/carros',
+          nome: 'Evolução dos carros',
+          descricao: 'Dos anos 1950 até hoje',
+          icone: 'evolucao',
+        },
+        {
+          para: '/historia/drs',
+          nome: 'A história do DRS',
+          descricao: 'Como surgiu a asa que abre',
+          icone: 'drs',
+        },
+      ],
+    },
+  ],
+  en: [
+    {
+      id: 'temporada',
+      nome: 'Season',
+      resumo: 'What is happening now',
+      paginas: [
+        {
+          para: '/calendario',
+          nome: 'Calendar',
+          descricao: 'Every race, schedule and result',
+          icone: 'calendario',
+        },
+        {
+          para: '/classificacao',
+          nome: 'Standings',
+          descricao: 'Driver and team points',
+          icone: 'classificacao',
+        },
+        {
+          para: '/pilotos',
+          nome: 'Drivers',
+          descricao: 'The grid, with a profile for each driver',
+          icone: 'pilotos',
+        },
+        {
+          para: '/equipes',
+          nome: 'Teams',
+          descricao: 'Cars, liveries and team numbers',
+          icone: 'equipes',
+        },
+        {
+          para: '/comparar',
+          nome: 'Compare drivers',
+          descricao: 'Two drivers side by side',
+          icone: 'comparar',
+        },
+      ],
+    },
+    {
+      id: 'aprenda',
+      nome: 'Learn F1',
+      resumo: 'For newcomers',
+      paginas: [
+        {
+          para: '/glossario',
+          nome: 'Glossary',
+          descricao: 'F1 terms explained in a few words',
+          icone: 'glossario',
+        },
+        {
+          para: '/carro',
+          nome: 'Inside the car',
+          descricao: 'Every part of the car, in 3D',
+          icone: 'carroPorDentro',
+        },
+        {
+          para: '/garagem',
+          nome: 'Garage with parts',
+          descricao: "Swap the car's parts and livery",
+          icone: 'garagem',
+        },
+        {
+          para: '/circuitos',
+          nome: 'Circuits',
+          descricao: 'The championship tracks and who won there',
+          icone: 'circuitos',
+        },
+      ],
+    },
+    {
+      id: 'historia',
+      nome: 'History',
+      resumo: 'Over 75 years of F1',
+      paginas: [
+        {
+          para: '/historia',
+          nome: 'Champions',
+          descricao: 'Every champion, year by year',
+          icone: 'campeoes',
+        },
+        {
+          para: '/historia/pilotos',
+          nome: 'Drivers in history',
+          descricao: 'The legends and their numbers',
+          icone: 'pilotosDaHistoria',
+        },
+        {
+          para: '/historia/carros',
+          nome: 'How the cars evolved',
+          descricao: 'From the 1950s to today',
+          icone: 'evolucao',
+        },
+        {
+          para: '/historia/drs',
+          nome: 'The story of DRS',
+          descricao: 'How the opening wing came about',
+          icone: 'drs',
+        },
+      ],
+    },
+  ],
+};
+
+export function useGrupos() {
+  return useTextos(GRUPOS);
+}
+
+/** O grupo e a página do menu que contêm o endereço, do mais específico ao mais geral. */
+export function ondeEsta(grupos: GrupoDoMenu[], caminho: string) {
+  let achado: { grupo: GrupoDoMenu; pagina: PaginaDoMenu } | null = null;
+
+  for (const grupo of grupos) {
+    for (const pagina of grupo.paginas) {
+      const dentro = caminho === pagina.para || caminho.startsWith(`${pagina.para}/`);
+
+      if (dentro && (!achado || pagina.para.length > achado.pagina.para.length)) {
+        achado = { grupo, pagina };
+      }
+    }
+  }
+
+  return achado;
+}

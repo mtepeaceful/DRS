@@ -1,0 +1,88 @@
+.rodape {
+  max-width: var(--largura-maxima);
+  margin: 0 auto;
+  padding: 56px 20px 40px;
+  border-top: 1px solid var(--cor-linha);
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fonte-display);
+  font-weight: 800;
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.logo > svg {
+  width: 56px;
+  height: 34px;
+}
+
+.nome {
+  max-width: 300px;
+  margin-top: 14px;
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+}
+
+.titulo {
+  margin-bottom: 12px;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.coluna ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coluna a {
+  color: var(--cor-texto);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.coluna a:hover {
+  color: var(--cor-corrida);
+}
+
+.aviso {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cor-linha);
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 860px) {
+  .grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .marca {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 20px;
+  }
+}

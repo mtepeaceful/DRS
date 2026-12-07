@@ -8,8 +8,8 @@ import { guardarDados, restaurarDados } from './shared/api/cache-salvo';
 import { acordarApi } from './shared/api/http';
 import { queryClient } from './shared/api/query-client';
 import { carregarDadosIniciais } from './shared/api/dados-iniciais';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/manrope';
-import '@fontsource-variable/orbitron';
 import './styles/global.css';
 
 usarMensagensEmPortugues();

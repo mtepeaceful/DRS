@@ -136,6 +136,23 @@ describe('Catálogo da garagem', () => {
     expect(deParametros(new URLSearchParams('equipe=audi&pintura=inventada'))?.tinta).toBeNull();
   });
 
+  it('o link guarda o volante só quando é de outra equipe', () => {
+    const mclaren = equipe('mclaren');
+
+    expect(paraParametros(mclaren, montagemPadrao(), null, 'ferrari').toString()).toBe(
+      'equipe=mclaren&volante=ferrari',
+    );
+    expect(paraParametros(mclaren, montagemPadrao(), null, 'mclaren').toString()).toBe(
+      'equipe=mclaren',
+    );
+    expect(deParametros(new URLSearchParams('equipe=mclaren&volante=ferrari'))?.volante).toBe(
+      'ferrari',
+    );
+    expect(
+      deParametros(new URLSearchParams('equipe=mclaren&volante=inventada'))?.volante,
+    ).toBeNull();
+  });
+
   it('uma montagem acima do teto vinda do link perde as peças que não cabem', () => {
     const montagem = montagemValida(equipe('ferrari'), {
       'asa-dianteira': 'evolucao',
@@ -196,6 +213,26 @@ describe('Garagem com peças', () => {
 
     await usuario.click(within(pintura).getByRole('radio', { name: /Oficial 2026/ }));
     expect(router.state.location.search).toBe('?equipe=audi&pneus=macio');
+  });
+
+  it('põe o volante de outra equipe no carro e o leva no endereço', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=mclaren');
+
+    const volante = await screen.findByRole('group', { name: 'Volante' });
+    await usuario.click(within(volante).getByRole('radio', { name: /Ferrari/ }));
+    expect(router.state.location.search).toBe('?equipe=mclaren&volante=ferrari');
+
+    await usuario.click(within(volante).getByRole('radio', { name: /Original da equipe/ }));
+    expect(router.state.location.search).toBe('?equipe=mclaren');
+  });
+
+  it('o volante vindo da página do volante entra no carro salvo', async () => {
+    localStorage.setItem('drs:montagem', 'equipe=audi&pneus=macio');
+    renderizar('/garagem?volante=ferrari');
+
+    const volante = await screen.findByRole('group', { name: 'Volante' });
+    expect(within(volante).getByRole('radio', { name: /Ferrari/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Audi/, checked: true })).toBeInTheDocument();
   });
 
   it('equipe sem especial oferece a de outra equipe', async () => {

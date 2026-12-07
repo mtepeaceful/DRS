@@ -44,8 +44,8 @@ const TEXTOS = {
   },
 };
 
-/** As duas páginas do carro em 3D, a identidade do site, ficam em destaque. */
-const EM_3D = new Set(['/garagem', '/carro']);
+/** As páginas em 3D, a identidade do site, ficam em destaque. */
+const EM_3D = new Set(['/garagem', '/carro', '/volante']);
 
 function classeDoLink({ isActive }: { isActive: boolean }) {
   return isActive ? styles.linkAtivo : styles.link;

@@ -70,3 +70,52 @@ describe('comCachePorChave', () => {
     expect(buscar).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('comCache servindo o valor vencido', () => {
+  it('entrega o valor vencido na hora e atualiza em segundo plano', async () => {
+    let agora = 0;
+    let versao = 1;
+    const buscar = vi.fn(async () => `versão ${versao}`);
+    const emCache = comCache(buscar, 1000, () => agora, { servirVencidoPorMs: 5000 });
+
+    await emCache();
+    agora = 2000;
+    versao = 2;
+
+    await expect(emCache()).resolves.toBe('versão 1');
+    expect(buscar).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(emCache()).resolves.toBe('versão 2'));
+  });
+
+  it('espera a busca nova quando o valor venceu há tempo demais', async () => {
+    let agora = 0;
+    let versao = 1;
+    const emCache = comCache(
+      async () => `versão ${versao}`,
+      1000,
+      () => agora,
+      { servirVencidoPorMs: 5000 },
+    );
+
+    await emCache();
+    agora = 7000;
+    versao = 2;
+
+    await expect(emCache()).resolves.toBe('versão 2');
+  });
+
+  it('não derruba nada quando a atualização em segundo plano falha', async () => {
+    let agora = 0;
+    const buscar = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce('dados')
+      .mockRejectedValue(new Error('fora do ar'));
+    const emCache = comCache(buscar, 1000, () => agora, { servirVencidoPorMs: 5000 });
+
+    await emCache();
+    agora = 2000;
+
+    await expect(emCache()).resolves.toBe('dados');
+    await expect(emCache()).resolves.toBe('dados');
+  });
+});

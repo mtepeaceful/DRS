@@ -1,7 +1,15 @@
-import { Group, Mesh, MeshStandardMaterial, type Object3D, TorusGeometry } from 'three';
+import {
+  Box3,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  TorusGeometry,
+  Vector3,
+} from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { baixarLeve, type Detalhe, enderecoDoModelo } from './arquivos';
+import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
 import type { ModeloDoSite } from './modelos';
 
 /**
@@ -101,6 +109,60 @@ export function versaoPronta(modelo: ModeloDoSite, detalhe: Detalhe) {
   return prontos.get(`${modelo}:${detalhe}`) ?? null;
 }
 
+const volantes = new Map<ModeloDoSite, Promise<Group>>();
+const volantesProntos = new Map<ModeloDoSite, Group>();
+
+/**
+ * O volante de um carro sozinho (scripts/preparar-modelos.mjs), centrado na
+ * origem e nas medidas do carro. Baixa uma vez só; quem usa faz cópias.
+ */
+export function carregarVolante(modelo: ModeloDoSite): Promise<Group> {
+  let pedido = volantes.get(modelo);
+
+  if (!pedido) {
+    pedido = oCarregador()
+      .loadAsync(enderecoDoVolante(modelo))
+      .then(({ scene }) => {
+        scene.traverse((objeto) => {
+          objeto.userData.compartilhado = true;
+        });
+        volantesProntos.set(modelo, scene);
+        return scene;
+      });
+    volantes.set(modelo, pedido);
+    // Se a rede falhar, o próximo pedido tenta de novo.
+    pedido.catch(() => volantes.delete(modelo));
+  }
+
+  return pedido;
+}
+
+/** O volante de um carro, se já chegou. */
+export function volantePronto(modelo: ModeloDoSite) {
+  return volantesProntos.get(modelo) ?? null;
+}
+
+/**
+ * Troca o volante do carro pelo de outro: o original (o nó volante, dentro da
+ * carroceria) some e o outro entra no centro dele.
+ */
+export function trocarVolante(copia: Object3D, outro: Group) {
+  const original = copia.getObjectByName('volante');
+  if (!original) {
+    return;
+  }
+
+  copia.updateMatrixWorld(true);
+  const centro = new Box3().setFromObject(original).getCenter(new Vector3());
+  copia.worldToLocal(centro);
+  original.visible = false;
+
+  const novo = outro.clone(true);
+  novo.name = 'volante-trocado';
+  novo.position.copy(centro);
+  copia.add(novo);
+}
+
 export interface CarroDoModelo {
   conjunto: Group;
   /** O flap da asa traseira: gira no mesmo ângulo do carro desenhado em código. */
@@ -111,6 +173,8 @@ export interface PecasDoModelo {
   asaDianteira: 'padrao' | 'carga' | 'arrasto' | 'evolucao';
   asaTraseira: 'padrao' | 'carga' | 'arrasto' | 'evolucao';
   corDoComposto: string | null;
+  /** O volante de outro carro, já baixado, no lugar do original. */
+  volante?: Group | null;
 }
 
 /**
@@ -147,6 +211,10 @@ export function carroDoModelo(
     dentro.add(flap);
     dobradica.add(dentro);
     copia.add(dobradica);
+  }
+
+  if (pecas.volante) {
+    trocarVolante(copia, pecas.volante);
   }
 
   // Pneus: a faixa do composto pintada no flanco de cada roda.

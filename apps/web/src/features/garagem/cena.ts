@@ -1,4 +1,5 @@
 import {
+  Box3,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -26,7 +27,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Efeitos } from './efeitos';
 import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
-import { carregarModelo, carroDoModelo, versaoPronta } from './modelo';
+import {
+  carregarModelo,
+  carregarVolante,
+  carroDoModelo,
+  versaoPronta,
+  volantePronto,
+} from './modelo';
 import { aplicarTinta, revelado } from './tinta';
 import { type Tinta, tintaPorId } from './tintas';
 import type { ModeloDoSite } from './modelos';
@@ -50,6 +57,13 @@ export interface Pintura {
   visual?: Partial<Visual> | undefined;
   /** Uma pintura especial do carro (tintas.ts); sem ela, a oficial. */
   tinta?: string | null | undefined;
+  /** O carro de onde vem o volante (montagem); sem ele, o do próprio carro. */
+  volante?: ModeloDoSite | null | undefined;
+}
+
+/** O volante de outro carro pedido pela montagem, ou null. */
+function volanteDe(pintura: Pintura) {
+  return pintura.volante && pintura.volante !== pintura.modelo ? pintura.volante : null;
 }
 
 /** A pintura especial pedida, se for deste carro. */
@@ -74,6 +88,8 @@ export interface Garagem {
   abrirAsa: (aberta: boolean) => void;
   girar: (girando: boolean) => void;
   focar: (ponto: Ponto | null) => void;
+  /** Leva a câmera para perto do volante, no cockpit (ou de volta ao carro inteiro). */
+  aproximarDoVolante: (perto: boolean) => void;
   projetar: (ponto: Ponto) => PontoNaTela;
   /** Verdadeiro enquanto o carro ainda não chegou (o palco fica vazio). */
   carregando: () => boolean;
@@ -128,6 +144,7 @@ function carro(pintura: Pintura, baixado: Group | null) {
       asaDianteira: visual.asaDianteira,
       asaTraseira: visual.asaTraseira,
       corDoComposto: visual.pneus ? COR_DO_COMPOSTO[visual.pneus] : null,
+      volante: volanteDe(pintura) ? volantePronto(volanteDe(pintura) ?? pintura.modelo) : null,
     },
     FLAP_FECHADO,
   );
@@ -265,7 +282,7 @@ export function montarGaragem(
   recipiente.append(renderizador.domElement);
 
   const cena = new Scene();
-  const camera = new PerspectiveCamera(CAMPO_DE_VISAO, 1, 0.1, 100);
+  const camera = new PerspectiveCamera(CAMPO_DE_VISAO, 1, 0.05, 100);
   camera.position.set(6.4, 3.2, 6.4);
 
   // Reflexos de um estúdio fotográfico gerado no próprio navegador: nada de
@@ -414,6 +431,18 @@ export function montarGaragem(
       controles.target.lerp(alvoDesejado, 0.08);
     }
 
+    if (distanciaDesejada !== null) {
+      const distancia = camera.position.distanceTo(controles.target);
+      const nova = distancia + (distanciaDesejada - distancia) * 0.1;
+      camera.position.sub(controles.target).setLength(nova).add(controles.target);
+      if (Math.abs(distanciaDesejada - nova) < 0.01) {
+        if (!pertoDoVolante) {
+          controles.minDistance = 5;
+        }
+        distanciaDesejada = null;
+      }
+    }
+
     // Dispara 'change' (e pede um quadro) quando a câmera se mexe.
     controles.update();
 
@@ -493,6 +522,64 @@ export function montarGaragem(
     atual.dobradica.rotation.z = angulo;
     cena.add(atual.conjunto);
     refazerSombra();
+    // O carro que acabou de chegar (ou mudou) pode ter o volante em outro lugar.
+    if (pertoDoVolante) {
+      mirarNoVolante();
+    }
+
+    // O volante de outra equipe entra quando chegar.
+    const outro = volanteDe(nova);
+    if (outro && !volantePronto(outro)) {
+      void carregarVolante(outro)
+        .then(() => {
+          if (!destruida && volanteDe(pinturaAtual) === outro) {
+            trocar(pinturaAtual);
+          }
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  // Perto do volante: a câmera fica atrás do cockpit, olhando por cima do
+  // ombro do piloto, e o carro para de girar.
+  let pertoDoVolante = false;
+  const ACIMA_DO_OMBRO = new Vector3(-0.62, 1, 0.12).normalize();
+  let distanciaDesejada: number | null = null;
+  let girandoAntes = false;
+
+  function mirarNoVolante() {
+    const volante =
+      atual.conjunto.getObjectByName('volante-trocado') ??
+      atual.conjunto.getObjectByName('volante');
+    if (!volante) {
+      return;
+    }
+    atual.conjunto.updateMatrixWorld(true);
+    new Box3().setFromObject(volante).getCenter(alvoDesejado);
+    // Por cima do ombro do piloto, olhando por dentro do halo.
+    const distancia = camera.position.distanceTo(controles.target);
+    controles.target.copy(alvoDesejado);
+    camera.position.copy(alvoDesejado).addScaledVector(ACIMA_DO_OMBRO, distancia);
+    distanciaDesejada = 0.85;
+    pedido = true;
+  }
+
+  function aproximarDoVolante(perto: boolean) {
+    if (perto === pertoDoVolante) {
+      return;
+    }
+    pertoDoVolante = perto;
+    if (perto) {
+      girandoAntes = controles.autoRotate;
+      controles.autoRotate = false;
+      controles.minDistance = 0.5;
+      mirarNoVolante();
+    } else {
+      controles.autoRotate = girandoAntes;
+      alvoDesejado.set(...CENTRO_DO_CARRO);
+      distanciaDesejada = 9;
+    }
+    pedido = true;
   }
 
   // A pintura especial escorre do bico para a asa traseira (e volta, quando
@@ -709,12 +796,14 @@ export function montarGaragem(
       anguloDesejado = aberta ? FLAP_ABERTO : FLAP_FECHADO;
     },
     girar: (ativo) => {
-      controles.autoRotate = ativo;
+      controles.autoRotate = ativo && !pertoDoVolante;
+      girandoAntes = ativo;
       pedido = true;
     },
     focar: (ponto) => {
       alvoDesejado.set(...(ponto ?? CENTRO_DO_CARRO));
     },
+    aproximarDoVolante,
     projetar: (ponto) => {
       projetado.set(...ponto).project(camera);
 

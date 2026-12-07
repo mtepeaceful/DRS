@@ -77,6 +77,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'carroPorDentro',
         },
         {
+          para: '/volante',
+          nome: 'O volante por dentro',
+          descricao: 'Cada botão do volante, em 3D',
+          icone: 'volante',
+        },
+        {
           para: '/garagem',
           nome: 'Garagem com peças',
           descricao: 'Troque as peças e a pintura do carro',
@@ -176,6 +182,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Inside the car',
           descricao: 'Every part of the car, in 3D',
           icone: 'carroPorDentro',
+        },
+        {
+          para: '/volante',
+          nome: 'Inside the steering wheel',
+          descricao: 'Every button on the wheel, in 3D',
+          icone: 'volante',
         },
         {
           para: '/garagem',

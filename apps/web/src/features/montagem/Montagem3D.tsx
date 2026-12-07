@@ -8,18 +8,26 @@ interface Props {
   pintura: Pintura;
   girando: boolean;
   descricao: string;
+  /** Câmera no cockpit, perto do volante. */
+  pertoDoVolante?: boolean;
   /** Chamada quando o aparelho não aguenta o carro girando sozinho. */
   aoFicarParado?: () => void;
 }
 
-export function Montagem3D({ pintura, girando, descricao, aoFicarParado }: Props) {
+export function Montagem3D({
+  pintura,
+  girando,
+  descricao,
+  pertoDoVolante = false,
+  aoFicarParado,
+}: Props) {
   const foto = useFotoNoPalco(pintura.modelo);
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
-  const atual = useRef({ pintura, girando, aoFicarParado });
+  const atual = useRef({ pintura, girando, pertoDoVolante, aoFicarParado });
 
   useEffect(() => {
-    atual.current = { pintura, girando, aoFicarParado };
+    atual.current = { pintura, girando, pertoDoVolante, aoFicarParado };
   });
 
   useEffect(() => {
@@ -41,6 +49,8 @@ export function Montagem3D({ pintura, girando, descricao, aoFicarParado }: Props
           girando: atual.current.girando,
         });
 
+        garagem.current.aproximarDoVolante(atual.current.pertoDoVolante);
+
         if (garagem.current.leve) {
           atual.current.aoFicarParado?.();
         }
@@ -60,6 +70,10 @@ export function Montagem3D({ pintura, girando, descricao, aoFicarParado }: Props
   useEffect(() => {
     garagem.current?.girar(girando);
   }, [girando]);
+
+  useEffect(() => {
+    garagem.current?.aproximarDoVolante(pertoDoVolante);
+  }, [pertoDoVolante]);
 
   return (
     <div

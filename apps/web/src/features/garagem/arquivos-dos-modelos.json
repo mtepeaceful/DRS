@@ -1,57 +1,68 @@
 {
   "a526": {
-    "completo": "a526.32629acc.gltf",
-    "leve": "a526-leve.f449481b.glb",
-    "lado": "lado.34fdcbbe.webp"
+    "completo": "a526.cd3511ac.gltf",
+    "leve": "a526-leve.1825272e.glb",
+    "lado": "lado.34fdcbbe.webp",
+    "volante": "volante.d86c6e2e.glb"
   },
   "amr26": {
-    "completo": "amr26.515bef6a.gltf",
-    "leve": "amr26-leve.9db96c26.glb",
-    "lado": "lado.e0aa1ee7.webp"
+    "completo": "amr26.ae165936.gltf",
+    "leve": "amr26-leve.397eb845.glb",
+    "lado": "lado.e0aa1ee7.webp",
+    "volante": "volante.56d0d80e.glb"
   },
   "fw48": {
-    "completo": "fw48.2c521281.gltf",
-    "leve": "fw48-leve.472043a5.glb",
-    "lado": "lado.a7ff7d89.webp"
+    "completo": "fw48.f964b232.gltf",
+    "leve": "fw48-leve.05d1582f.glb",
+    "lado": "lado.a7ff7d89.webp",
+    "volante": "volante.d86c6e2e.glb"
   },
   "mac26": {
-    "completo": "mac26.d65110c2.gltf",
-    "leve": "mac26-leve.cadd9f86.glb",
-    "lado": "lado.8adb33d1.webp"
+    "completo": "mac26.cf50ac3e.gltf",
+    "leve": "mac26-leve.cc80b89c.glb",
+    "lado": "lado.8adb33d1.webp",
+    "volante": "volante.4cf5d1c6.glb"
   },
   "mcl40": {
-    "completo": "mcl40.1eda614f.gltf",
-    "leve": "mcl40-leve.b494cecc.glb",
-    "lado": "lado.36a6d784.webp"
+    "completo": "mcl40.2ed790f0.gltf",
+    "leve": "mcl40-leve.59edecc7.glb",
+    "lado": "lado.36a6d784.webp",
+    "volante": "volante.ab237ce9.glb"
   },
   "r26": {
-    "completo": "r26.2ad4435e.gltf",
-    "leve": "r26-leve.a7322d78.glb",
-    "lado": "lado.5c147b41.webp"
+    "completo": "r26.a4d13c19.gltf",
+    "leve": "r26-leve.0fdb29b5.glb",
+    "lado": "lado.5c147b41.webp",
+    "volante": "volante.9d3da38b.glb"
   },
   "rb22": {
-    "completo": "rb22.d355ad6b.gltf",
-    "leve": "rb22-leve.e09b76e8.glb",
-    "lado": "lado.747397f3.webp"
+    "completo": "rb22.af1c3ee9.gltf",
+    "leve": "rb22-leve.a12cf5a7.glb",
+    "lado": "lado.747397f3.webp",
+    "volante": "volante.a6bc98b6.glb"
   },
   "sf26": {
-    "completo": "sf26.4321f284.gltf",
-    "leve": "sf26-leve.38e4697e.glb",
-    "lado": "lado.56e994a7.webp"
+    "completo": "sf26.a978e98a.gltf",
+    "leve": "sf26-leve.b347695e.glb",
+    "lado": "lado.56e994a7.webp",
+    "volante": "volante.82f466c0.glb"
   },
   "vcarb03": {
-    "completo": "vcarb03.dc176179.gltf",
-    "leve": "vcarb03-leve.769ae26d.glb",
-    "lado": "lado.dcf0494d.webp"
+    "completo": "vcarb03.ad4a1917.gltf",
+    "leve": "vcarb03-leve.90233c6e.glb",
+    "lado": "lado.dcf0494d.webp",
+    "volante": "volante.d86c6e2e.glb"
   },
   "vf26": {
-    "completo": "vf26.804d133c.gltf",
-    "leve": "vf26-leve.4b2992ce.glb",
-    "lado": "lado.80b914e1.webp"
+    "completo": "vf26.9a029f8c.gltf",
+    "leve": "vf26-leve.c2e6a5cb.glb",
+    "lado": "lado.80b914e1.webp",
+    "volante": "volante.ecbeb578.glb"
   },
   "w17": {
-    "completo": "w17.60fa4c03.gltf",
-    "leve": "w17-leve.eaa9aad5.glb",
-    "lado": "lado.35027c80.webp"
+    "completo": "w17.bd5dc836.gltf",
+    "leve": "w17-leve.2fd7b007.glb",
+    "lado": "lado.35027c80.webp",
+    "volante": "volante.e691368c.glb"
   }
 }

@@ -76,7 +76,9 @@ test('o carro 3D aparece rápido, sem violar a CSP e sem congelar na troca de eq
   await esperarMarca(page, 'drs:carro-na-tela:completo:mcl40');
 
   // Troca para uma equipe cujo carro completo chegou com o mouse parado nela.
-  const mercedes = page.getByText('Mercedes', { exact: true });
+  const mercedes = page
+    .getByRole('group', { name: 'Equipe' })
+    .getByText('Mercedes', { exact: true });
   await mercedes.hover();
   await page.waitForFunction(() => performance.getEntriesByName('drs:carro:completo:w17').length);
   await maiorTravada(page);

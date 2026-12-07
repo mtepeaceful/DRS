@@ -40,6 +40,13 @@ export const rotas: RouteObject[] = [
           })),
       },
       {
+        path: 'volante',
+        lazy: () =>
+          import('../features/volante/VolantePage').then((m) => ({
+            Component: m.VolantePage,
+          })),
+      },
+      {
         path: 'circuitos',
         lazy: () =>
           import('../features/circuitos/CircuitosPage').then((m) => ({

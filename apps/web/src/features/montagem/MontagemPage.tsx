@@ -24,9 +24,11 @@ import {
   orcamento,
   paraParametros,
   pecaDaMontagem,
+  volanteDaEquipe,
 } from './catalogo';
 import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
 import { EscolhaDaPintura } from './EscolhaDaPintura';
+import { EscolhaDoVolante } from './EscolhaDoVolante';
 import { Montagem3D } from './Montagem3D';
 import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
@@ -61,6 +63,8 @@ const TEXTOS = {
     noTeto: (verba: number) => `+US$ ${verba} mi no teto`,
     custo: (custo: number) => `US$ ${custo} mi`,
     comPintura: (nome: string, corrida: string) => `Pintura especial ${nome}, do ${corrida}.`,
+    comVolante: (equipe: string) => `Volante da ${equipe}.`,
+    verVolante: (perto: boolean): string => (perto ? 'Ver o carro inteiro' : 'Ver o volante'),
   },
   en: {
     garagem: 'Garage with parts',
@@ -89,6 +93,8 @@ const TEXTOS = {
     noTeto: (verba: number) => `+US$ ${verba}M on the cap`,
     custo: (custo: number) => `US$ ${custo}M`,
     comPintura: (nome: string, corrida: string) => `Special ${nome} livery from the ${corrida}.`,
+    comVolante: (equipe: string) => `${equipe} steering wheel.`,
+    verVolante: (perto: boolean): string => (perto ? 'See the whole car' : 'See the wheel'),
   },
 };
 
@@ -133,12 +139,18 @@ function sinal(valor: number) {
   return valor > 0 ? `+${valor}` : String(valor);
 }
 
-function pinturaDe(equipe: EquipeDaGaragem, montagem: Montagem, tinta: string | null): Pintura {
+function pinturaDe(
+  equipe: EquipeDaGaragem,
+  montagem: Montagem,
+  tinta: string | null,
+  volante: string | null,
+): Pintura {
   const patrocinio = pecaDaMontagem(montagem, 'patrocinio');
 
   return {
     modelo: carroDaEquipe(equipe.id),
     tinta,
+    volante: volante ? carroDaEquipe(volante) : null,
     visual: {
       asaDianteira: pecaDaMontagem(montagem, 'asa-dianteira').visual as VariacaoDeAsa,
       asaTraseira: pecaDaMontagem(montagem, 'asa-traseira').visual as VariacaoDeAsa,
@@ -158,16 +170,21 @@ export function MontagemPage() {
   const t = useTextos(TEXTOS);
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem, tinta } = useMemo(
-    () =>
-      deParametros(new URLSearchParams(textoDosParametros)) ??
+  const { equipe, montagem, tinta, volante } = useMemo(() => {
+    const pedidos = new URLSearchParams(textoDosParametros);
+    const base = deParametros(pedidos) ??
       lerSalva() ?? {
         equipe: EQUIPES[0] as EquipeDaGaragem,
         montagem: montagemPadrao(),
         tinta: null,
-      },
-    [textoDosParametros],
-  );
+        volante: null,
+      };
+    // Da página do volante vem só ?volante=: ele entra no carro salvo.
+    const soVolante = !pedidos.has('equipe') && pedidos.get('volante');
+    return soVolante ? { ...base, volante: volanteDaEquipe(base.equipe, soVolante) } : base;
+  }, [textoDosParametros]);
+  // A câmera vai ao cockpit quando a pessoa escolhe um volante.
+  const [pertoDoVolante, setPertoDoVolante] = useState(() => parametros.has('volante'));
 
   const listaDeEquipes = useRef<HTMLDivElement>(null);
 
@@ -186,7 +203,10 @@ export function MontagemPage() {
     }
   }, [equipe.id]);
 
-  const pintura = useMemo(() => pinturaDe(equipe, montagem, tinta), [equipe, montagem, tinta]);
+  const pintura = useMemo(
+    () => pinturaDe(equipe, montagem, tinta, volante),
+    [equipe, montagem, tinta, volante],
+  );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaPorId(tinta)?.acento;
   const valores = atributos(equipe, montagem);
@@ -197,8 +217,14 @@ export function MontagemPage() {
     novaEquipe: EquipeDaGaragem,
     novaMontagem: Montagem,
     novaTinta: string | null = novaEquipe.id === equipe.id ? tinta : null,
+    novoVolante: string | null = volante,
   ) {
-    const novos = paraParametros(novaEquipe, montagemValida(novaEquipe, novaMontagem), novaTinta);
+    const novos = paraParametros(
+      novaEquipe,
+      montagemValida(novaEquipe, novaMontagem),
+      novaTinta,
+      novoVolante,
+    );
     setParametros(novos, { replace: true, preventScrollReset: true });
     salvar(novos);
     setCopiado(null);
@@ -206,7 +232,7 @@ export function MontagemPage() {
 
   async function copiarLink() {
     const endereco = new URL(window.location.href);
-    endereco.search = paraParametros(equipe, montagem, tinta).toString();
+    endereco.search = paraParametros(equipe, montagem, tinta, volante).toString();
 
     try {
       await navigator.clipboard.writeText(endereco.href);
@@ -223,9 +249,14 @@ export function MontagemPage() {
     ).join(', '),
   );
   const especial = tintaPorId(tinta);
-  const descricaoCompleta = especial
-    ? `${descricao} ${t.comPintura(especial.nome[idioma], especial.corrida[idioma])}`
-    : descricao;
+  const doVolante = EQUIPES.find((item) => item.id === volante);
+  const descricaoCompleta = [
+    descricao,
+    especial && t.comPintura(especial.nome[idioma], especial.corrida[idioma]),
+    doVolante && t.comVolante(doVolante.nome),
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <>
@@ -257,7 +288,10 @@ export function MontagemPage() {
                 name="equipe"
                 value={item.id}
                 checked={item.id === equipe.id}
-                onChange={() => aplicar(item, montagem)}
+                onChange={() => {
+                  setPertoDoVolante(false);
+                  aplicar(item, montagem);
+                }}
                 className="apenas-leitor"
               />
               <SimboloDaEquipe nome={item.nome} cor={item.cor} corSecundaria={item.corSecundaria} />
@@ -280,6 +314,7 @@ export function MontagemPage() {
               pintura={pintura}
               girando={girando}
               descricao={descricaoCompleta}
+              pertoDoVolante={pertoDoVolante}
               aoFicarParado={() => setGirando(false)}
             />
           ) : (
@@ -287,7 +322,7 @@ export function MontagemPage() {
           )}
 
           <div className={styles.controles}>
-            {modo === '3d' && (
+            {modo === '3d' && !pertoDoVolante && (
               <button
                 type="button"
                 className={botao.secundario}
@@ -297,13 +332,23 @@ export function MontagemPage() {
                 {t.girar(girando)}
               </button>
             )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                aria-pressed={pertoDoVolante}
+                onClick={() => setPertoDoVolante((perto) => !perto)}
+              >
+                {t.verVolante(pertoDoVolante)}
+              </button>
+            )}
             <button type="button" className={botao.primario} onClick={() => void copiarLink()}>
               {t.copiar}
             </button>
             <button
               type="button"
               className={botao.secundario}
-              onClick={() => aplicar(equipe, montagemPadrao(), null)}
+              onClick={() => aplicar(equipe, montagemPadrao(), null, null)}
             >
               {t.padrao}
             </button>
@@ -379,6 +424,15 @@ export function MontagemPage() {
                 novaTinta,
               )
             }
+          />
+          <EscolhaDoVolante
+            equipe={equipe}
+            volante={volante}
+            equipes={EQUIPES}
+            aoEscolher={(novo) => {
+              setPertoDoVolante(true);
+              aplicar(equipe, montagem, tinta, novo);
+            }}
           />
           {CATEGORIAS.map((item) => (
             <Categoria

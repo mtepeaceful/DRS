@@ -68,6 +68,16 @@ const DESENHOS = {
       <path d="M7 7h4M9 5v4" strokeWidth="1.4" />
     </>
   ),
+  volante: (
+    <>
+      <path d="M7 6.5h10l2.6 1.6c1.2.8 1.9 2.1 1.9 3.5v3.6c0 1.5-1.3 2.6-2.8 2.4l-2.4-.4-1.3 1.3H9l-1.3-1.3-2.4.4C3.8 17.8 2.5 16.7 2.5 15.2v-3.6c0-1.4.7-2.7 1.9-3.5z" />
+      <rect x="9" y="8.6" width="6" height="3.6" rx="0.6" />
+      <circle cx="6.4" cy="11" r="0.9" />
+      <circle cx="17.6" cy="11" r="0.9" />
+      <circle cx="10" cy="15" r="0.8" />
+      <circle cx="14" cy="15" r="0.8" />
+    </>
+  ),
   garagem: (
     <>
       <circle cx="8" cy="16" r="5.5" />

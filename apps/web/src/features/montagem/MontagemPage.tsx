@@ -65,6 +65,7 @@ const TEXTOS = {
     comPintura: (nome: string, corrida: string) => `Pintura especial ${nome}, do ${corrida}.`,
     comVolante: (equipe: string) => `Volante da ${equipe}.`,
     verVolante: (perto: boolean): string => (perto ? 'Ver o carro inteiro' : 'Ver o volante'),
+    entenderVolante: 'Entender os botões',
   },
   en: {
     garagem: 'Garage with parts',
@@ -95,6 +96,7 @@ const TEXTOS = {
     comPintura: (nome: string, corrida: string) => `Special ${nome} livery from the ${corrida}.`,
     comVolante: (equipe: string) => `${equipe} steering wheel.`,
     verVolante: (perto: boolean): string => (perto ? 'See the whole car' : 'See the wheel'),
+    entenderVolante: 'What the buttons do',
   },
 };
 
@@ -341,6 +343,11 @@ export function MontagemPage() {
               >
                 {t.verVolante(pertoDoVolante)}
               </button>
+            )}
+            {modo === '3d' && pertoDoVolante && (
+              <Link className={botao.secundario} to={`/volante?equipe=${volante ?? equipe.id}`}>
+                {t.entenderVolante}
+              </Link>
             )}
             <button type="button" className={botao.primario} onClick={() => void copiarLink()}>
               {t.copiar}

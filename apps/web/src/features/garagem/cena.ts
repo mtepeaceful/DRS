@@ -543,7 +543,7 @@ export function montarGaragem(
   // Perto do volante: a câmera fica atrás do cockpit, olhando por cima do
   // ombro do piloto, e o carro para de girar.
   let pertoDoVolante = false;
-  const ACIMA_DO_OMBRO = new Vector3(-0.62, 1, 0.12).normalize();
+  const ACIMA_DO_OMBRO = new Vector3(-1, 0.6, 0.08).normalize();
   let distanciaDesejada: number | null = null;
   let girandoAntes = false;
 
@@ -560,7 +560,7 @@ export function montarGaragem(
     const distancia = camera.position.distanceTo(controles.target);
     controles.target.copy(alvoDesejado);
     camera.position.copy(alvoDesejado).addScaledVector(ACIMA_DO_OMBRO, distancia);
-    distanciaDesejada = 0.85;
+    distanciaDesejada = 0.55;
     pedido = true;
   }
 
@@ -572,7 +572,7 @@ export function montarGaragem(
     if (perto) {
       girandoAntes = controles.autoRotate;
       controles.autoRotate = false;
-      controles.minDistance = 0.5;
+      controles.minDistance = 0.3;
       mirarNoVolante();
     } else {
       controles.autoRotate = girandoAntes;

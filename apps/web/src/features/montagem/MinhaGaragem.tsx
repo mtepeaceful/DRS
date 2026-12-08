@@ -56,10 +56,12 @@ interface Props {
   montagem: Montagem;
   tinta: string | null;
   volante: string | null;
+  /** Guarda o carro marcado como do god mode. */
+  godMode?: boolean;
 }
 
 /** As vagas da pessoa: guardar o carro montado, abrir um guardado e escolher o exposto. */
-export function MinhaGaragem({ equipe, montagem, tinta, volante }: Props) {
+export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false }: Props) {
   const t = useTextos(TEXTOS);
   const idDoNome = useId();
   const [nome, setNome] = useState('');
@@ -115,6 +117,7 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante }: Props) {
                     {carro.nome}
                     {ficha && <span className={styles.preco}> · {t.nota(ficha.nota)}</span>}
                     {exposto === indice && <span className={styles.selo}>{t.exposto}</span>}
+                    {carro.godMode && <span className={styles.seloGodMode}>God mode</span>}
                   </>
                 ) : (
                   <span className={styles.preco}>{t.livre}</span>
@@ -126,7 +129,7 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante }: Props) {
                   className={botao.secundario}
                   aria-label={`${carro ? t.trocar : t.guardar} · ${t.vaga(indice + 1)}`}
                   onClick={() => {
-                    const novo = carroDaMontagem(nome, equipe, montagem, tinta, volante);
+                    const novo = carroDaMontagem(nome, equipe, montagem, tinta, volante, godMode);
                     guardar(indice, novo);
                     setAviso(t.guardado(novo.nome, indice + 1));
                   }}

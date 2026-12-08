@@ -34,6 +34,9 @@ import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalog
 import { EscolhaDaPintura } from './EscolhaDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
 import { MinhaGaragem } from './MinhaGaragem';
+import { PainelDoGodMode } from './PainelDoGodMode';
+import { useGodMode } from '../conta/api';
+import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
 import { Montagem3D } from './Montagem3D';
 import { pinturaDe } from './pintura-do-carro';
 import { tintaPorId } from '../garagem/tintas';
@@ -62,7 +65,10 @@ const TEXTOS = {
     desempenho: 'Desempenho',
     teto: 'Teto de gastos',
     gasto: (gasto: number, teto: number) => `US$ ${gasto} de ${teto} mi`,
-    sobram: (sobra: number) => `Sobram US$ ${sobra} mi. Veja `,
+    sobram: (sobra: number) =>
+      sobra < 0
+        ? `Passa do teto em US$ ${-sobra} mi (god mode). Veja `
+        : `Sobram US$ ${sobra} mi. Veja `,
     oQueETeto: 'o que é o teto de gastos',
     e: ' e ',
     cadaPeca: 'o que cada peça faz',
@@ -113,7 +119,8 @@ const TEXTOS = {
     desempenho: 'Performance',
     teto: 'Cost cap',
     gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
-    sobram: (sobra: number) => `US$ ${sobra}M left. See `,
+    sobram: (sobra: number) =>
+      sobra < 0 ? `US$ ${-sobra}M over the cap (god mode). See ` : `US$ ${sobra}M left. See `,
     oQueETeto: 'what the cost cap is',
     e: ' and ',
     cadaPeca: 'what each part does',
@@ -160,9 +167,9 @@ function fabricanteNo(idioma: Idioma, fabricante: string) {
   return idioma === 'en' ? (FABRICANTES_EN[fabricante] ?? fabricante) : fabricante;
 }
 
-function lerSalva() {
+function lerSalva(livre: boolean) {
   try {
-    return deParametros(new URLSearchParams(localStorage.getItem(CHAVE_SALVA) ?? ''));
+    return deParametros(new URLSearchParams(localStorage.getItem(CHAVE_SALVA) ?? ''), livre);
   } catch {
     return null;
   }
@@ -194,12 +201,14 @@ export function MontagemPage() {
   const [copiado, setCopiado] = useState<'sim' | 'erro' | null>(null);
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
+  // God mode ligado: qualquer peça, sem teto nem nível.
+  const livre = useGodMode().ligado;
 
   const textoDosParametros = parametros.toString();
   const { equipe, montagem, tinta, volante } = useMemo(() => {
     const pedidos = new URLSearchParams(textoDosParametros);
-    const base = deParametros(pedidos) ??
-      lerSalva() ?? {
+    const base = deParametros(pedidos, livre) ??
+      lerSalva(livre) ?? {
         equipe: EQUIPES[0] as EquipeDaGaragem,
         montagem: montagemPadrao(),
         tinta: null,
@@ -208,7 +217,7 @@ export function MontagemPage() {
     // Da página do volante vem só ?volante=: ele entra no carro salvo.
     const soVolante = !pedidos.has('equipe') && pedidos.get('volante');
     return soVolante ? { ...base, volante: volanteDaEquipe(base.equipe, soVolante) } : base;
-  }, [textoDosParametros]);
+  }, [textoDosParametros, livre]);
   // A câmera vai ao cockpit quando a pessoa escolhe um volante.
   const [pertoDoVolante, setPertoDoVolante] = useState(() => parametros.has('volante'));
 
@@ -261,7 +270,7 @@ export function MontagemPage() {
   ) {
     const novos = paraParametros(
       novaEquipe,
-      montagemValida(novaEquipe, novaMontagem),
+      montagemValida(novaEquipe, novaMontagem, livre),
       novaTinta,
       novoVolante,
     );
@@ -306,6 +315,7 @@ export function MontagemPage() {
         <p className={styles.sobretitulo}>{t.garagem}</p>
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
+        <ChaveDoGodMode />
       </header>
 
       <div
@@ -431,7 +441,27 @@ export function MontagemPage() {
             </Link>
             .
           </p>
-          <MinhaGaragem equipe={equipe} montagem={montagem} tinta={tinta} volante={volante} />
+          {livre && (
+            <PainelDoGodMode
+              equipe={equipe}
+              montagem={montagem}
+              aoAplicar={(novaEquipe, novaMontagem) =>
+                aplicar(
+                  novaEquipe,
+                  novaMontagem,
+                  novaEquipe.id === equipe.id ? tinta : null,
+                  volante,
+                )
+              }
+            />
+          )}
+          <MinhaGaragem
+            equipe={equipe}
+            montagem={montagem}
+            tinta={tinta}
+            volante={volante}
+            godMode={livre}
+          />
         </section>
 
         <div className={styles.pecas}>
@@ -558,6 +588,7 @@ export function MontagemPage() {
                 id={id}
                 equipe={equipe}
                 montagem={montagem}
+                livre={livre}
                 aoEscolher={(peca) => aplicar(equipe, { ...montagem, [id]: peca })}
               />
             ))}
@@ -572,10 +603,12 @@ interface PropsDaCategoria {
   id: IdDaCategoria;
   equipe: EquipeDaGaragem;
   montagem: Montagem;
+  /** God mode: nenhuma peça fica travada. */
+  livre: boolean;
   aoEscolher: (peca: string) => void;
 }
 
-function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
+function Categoria({ id, equipe, montagem, livre, aoEscolher }: PropsDaCategoria) {
   const { nome, pecas } = CATEGORIAS.find((item) => item.id === id) ?? { nome: id, pecas: [] };
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
@@ -585,9 +618,10 @@ function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
       <legend className={styles.legenda}>{nomeDaCategoria(id, nome, idioma)}</legend>
       {pecas.map((peca) => {
         const escolhida = montagem[id] === peca.id;
-        const situacao = escolhida
-          ? ({ liberada: true } as const)
-          : disponibilidade(equipe, montagem, id, peca, idioma);
+        const situacao =
+          escolhida || livre
+            ? ({ liberada: true } as const)
+            : disponibilidade(equipe, montagem, id, peca, idioma);
         const texto = textoDaPeca(id, peca, idioma);
         const idDoMotivo = `motivo-${id}-${peca.id}`;
         const preco = peca.custo > 0 ? t.custo(peca.custo) : null;

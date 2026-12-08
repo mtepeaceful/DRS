@@ -10,6 +10,9 @@ import {
   fichaDoCarro,
   IDS_DAS_CATEGORIAS,
   LIMITE_DE_CARROS,
+  montagemAleatoria,
+  montagemLivre,
+  montagemMaxima,
   montagemPadrao,
   montagemValida,
   notaGeral,
@@ -199,5 +202,52 @@ describe('carroDentroDaRegra e garagemDoUsuarioSchema', () => {
     );
     expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro], exposto: 0 }).success).toBe(false);
     expect(garagemVazia()).toEqual({ vagas: [null, null], exposto: null });
+  });
+});
+
+describe('god mode', () => {
+  const haas = equipe('haas');
+
+  it('a montagem máxima passa do teto e da tecnologia e tem nota maior que a padrão', () => {
+    const maxima = montagemMaxima();
+
+    expect(orcamento(maxima).sobra).toBeLessThan(0);
+    expect(montagemValida(haas, maxima)).not.toEqual(maxima);
+    expect(notaGeral(atributosDoCarro(haas, maxima))).toBeGreaterThan(
+      notaGeral(atributosDoCarro(haas, montagemPadrao())),
+    );
+  });
+
+  it('a montagem livre aceita qualquer peça que existe e ignora as desconhecidas', () => {
+    const maxima = montagemMaxima();
+
+    expect(montagemLivre({ ...maxima, freios: 'inventado' })).toEqual({
+      ...maxima,
+      freios: montagemPadrao().freios,
+    });
+  });
+
+  it('a aleatória só usa peças que existem', () => {
+    const sorteada = montagemAleatoria(() => 0.999);
+
+    expect(montagemLivre(sorteada)).toEqual(sorteada);
+  });
+
+  it('o carro do god mode conta todas as peças na ficha, mas fica fora da regra', () => {
+    const carro = {
+      versao: 1 as const,
+      nome: 'Sem limite',
+      base: { ano: 2026 as const, equipe: 'haas' },
+      pecas: { ...montagemMaxima() },
+      pintura: null,
+      volante: null,
+      godMode: true as const,
+    };
+
+    expect(carroMontadoSchema.parse(carro)).toEqual(carro);
+    expect(fichaDoCarro(carro)?.montagem).toEqual(montagemMaxima());
+    expect(fichaDoCarro({ ...carro, godMode: undefined })?.montagem).not.toEqual(montagemMaxima());
+    expect(carroDentroDaRegra(carro)).toBe(false);
+    expect(carroDentroDaRegra({ ...carro, pecas: {}, godMode: true })).toBe(false);
   });
 });

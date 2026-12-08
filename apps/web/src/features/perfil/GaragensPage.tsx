@@ -181,9 +181,12 @@ export function GaragensPage() {
                   decoding="async"
                 />
                 <div className={styles.legenda}>
-                  <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
-                    {carro.nome}
-                  </Link>
+                  <span>
+                    <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
+                      {carro.nome}
+                    </Link>
+                    {carro.godMode && <span className={montagem.seloGodMode}>God mode</span>}
+                  </span>
                   <span className={styles.dono}>
                     {t.de(apelido)} · {lido.equipe.nome}
                   </span>

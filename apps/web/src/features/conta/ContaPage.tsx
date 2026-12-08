@@ -15,6 +15,7 @@ import {
   useUsuario,
   type Usuario,
 } from './api';
+import { ChaveDoGodMode } from './ChaveDoGodMode';
 import styles from './Conta.module.css';
 import { useMensagemDaConta } from './mensagens';
 
@@ -181,6 +182,8 @@ function PainelDaConta({ usuario }: { usuario: Usuario }) {
               </div>
             ))}
         </section>
+
+        <ChaveDoGodMode />
 
         <section className={styles.secao} aria-labelledby="conta-seguranca">
           <h2 id="conta-seguranca">{t.seguranca}</h2>

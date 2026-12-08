@@ -342,6 +342,71 @@ export function montagemValida(equipe: RegraDaEquipe, pedida: Partial<Record<str
 }
 
 /**
+ * O god mode: qualquer peça que existe entra, sem olhar motor, nível nem
+ * teto. Peça desconhecida volta para a padrão.
+ */
+export function montagemLivre(pedida: Partial<Record<string, string>>) {
+  const montagem = montagemPadrao();
+
+  for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
+    if (pecas.some((peca) => peca.id === pedida[id])) {
+      montagem[id] = pedida[id] as string;
+    }
+  }
+
+  return montagem;
+}
+
+/** O carro com a maior nota possível, peça por peça (god mode: sem teto nem nível). */
+export function montagemMaxima() {
+  const montagem = montagemPadrao();
+
+  for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
+    const pontos = (peca: RegraDaPeca) =>
+      Object.entries(peca.efeito).reduce(
+        (soma, [atributo, delta]) => soma + delta * PESOS_DA_NOTA[atributo as Atributo],
+        0,
+      );
+    const melhor = pecas.reduce((a, b) => (pontos(b) > pontos(a) ? b : a));
+    montagem[id] = melhor.id;
+  }
+
+  return montagem;
+}
+
+/** Uma peça qualquer em cada categoria (god mode). */
+export function montagemAleatoria(sortear: () => number = Math.random) {
+  const montagem = montagemPadrao();
+
+  for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
+    montagem[id] = (pecas[Math.floor(sortear() * pecas.length)] ?? pecas[0])?.id ?? montagem[id];
+  }
+
+  return montagem;
+}
+
+/** Os atributos sem o limite de 0 a 100: o que o god mode mostra nos números crus. */
+export function atributosCrus(equipe: RegraDaEquipe, montagem: Montagem) {
+  const base = BASE_POR_NIVEL[equipe.tecnologia];
+  const valores = Object.fromEntries(ATRIBUTOS_DO_CARRO.map((id) => [id, base])) as Record<
+    Atributo,
+    number
+  >;
+
+  if (equipe.motor.proprio) {
+    valores.confiabilidade += 3;
+  }
+
+  for (const { id } of REGRAS_DAS_CATEGORIAS) {
+    for (const [atributo, delta] of Object.entries(regraDaPeca(montagem, id).efeito)) {
+      valores[atributo as Atributo] += delta;
+    }
+  }
+
+  return valores;
+}
+
+/**
  * Peças de links antigos que mudaram de categoria: a suspensão virou
  * dianteira e traseira, e o mapa de energia foi do motor para a ECU.
  */
@@ -364,21 +429,7 @@ export function pecasDeLinksAntigos(pedida: Partial<Record<string, string>>) {
 }
 
 export function atributosDoCarro(equipe: RegraDaEquipe, montagem: Montagem) {
-  const base = BASE_POR_NIVEL[equipe.tecnologia];
-  const valores = Object.fromEntries(ATRIBUTOS_DO_CARRO.map((id) => [id, base])) as Record<
-    Atributo,
-    number
-  >;
-
-  if (equipe.motor.proprio) {
-    valores.confiabilidade += 3;
-  }
-
-  for (const { id } of REGRAS_DAS_CATEGORIAS) {
-    for (const [atributo, delta] of Object.entries(regraDaPeca(montagem, id).efeito)) {
-      valores[atributo as Atributo] += delta;
-    }
-  }
+  const valores = atributosCrus(equipe, montagem);
 
   for (const id of ATRIBUTOS_DO_CARRO) {
     valores[id] = Math.min(100, Math.max(0, valores[id]));
@@ -411,6 +462,8 @@ export const carroMontadoSchema = z.object({
     .refine((pecas) => Object.keys(pecas).length <= 40, { error: 'Peças demais.' }),
   pintura: z.string().max(60).nullable(),
   volante: z.string().max(40).nullable(),
+  /** Montado no god mode: qualquer peça, sem teto nem nível. Só o dono do god mode grava. */
+  godMode: z.literal(true).optional(),
 });
 
 export type CarroMontadoDTO = z.infer<typeof carroMontadoSchema>;
@@ -427,7 +480,7 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
     return null;
   }
 
-  const montagem = montagemValida(equipe, carro.pecas);
+  const montagem = carro.godMode ? montagemLivre(carro.pecas) : montagemValida(equipe, carro.pecas);
   const atributos = atributosDoCarro(equipe, montagem);
 
   return { equipe, montagem, atributos, nota: notaGeral(atributos) };
@@ -438,6 +491,10 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
  * precisou ser trocada pela padrão (bloqueada, desconhecida ou fora do teto).
  */
 export function carroDentroDaRegra(carro: CarroMontadoDTO) {
+  if (carro.godMode) {
+    return false;
+  }
+
   const ficha = fichaDoCarro(carro);
 
   return (

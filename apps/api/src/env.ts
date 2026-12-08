@@ -27,6 +27,17 @@ const base = z.object({
   BREVO_CHAVE: opcional(z.string().min(1)),
   EMAIL_REMETENTE: opcional(z.email()),
   BREVO_LISTA_DA_NEWSLETTER: opcional(z.coerce.number().int().positive()),
+  /** Emails (separados por vírgula) das contas que podem ligar o god mode. */
+  EMAILS_DO_GOD_MODE: z
+    .string()
+    .default('')
+    .transform((lista) =>
+      lista
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.email())),
   TAREFAS_EM_SEGUNDO_PLANO: z.stringbool().default(true),
   /** Temporada do calendário: `current` (segue a Jolpica) ou um ano fixo, como 2027. */
   TEMPORADA: z

@@ -122,6 +122,7 @@ function Perfil({ apelido }: { apelido: string }) {
               · {t.base(carro.base.ano, lido.equipe.nome)}
               {especial && ` · ${t.pintura(especial.nome[idioma])}`}
             </span>
+            {carro.godMode && <span className={montagem.seloGodMode}>God mode</span>}
           </h2>
           <CarroExposto
             carro={carro}

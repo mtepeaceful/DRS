@@ -136,3 +136,73 @@
     margin-top: 10px;
   }
 }
+
+/* God mode: só a conta da lista vê. */
+.godMode,
+.godModeLigado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie);
+}
+
+.godModeLigado {
+  border-color: #f5c542;
+  background: rgb(245 197 66 / 0.1);
+}
+
+.chave {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.trilho {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--cor-linha-forte);
+  transition: background-color var(--transicao);
+}
+
+.trilho span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--transicao);
+}
+
+.chave[aria-checked='true'] .trilho {
+  background: #f5c542;
+}
+
+.chave[aria-checked='true'] .trilho span {
+  transform: translateX(18px);
+}
+
+.chave:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 4px;
+}
+
+.textoDoGodMode {
+  flex: 1 1 260px;
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}

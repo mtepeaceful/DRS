@@ -21,7 +21,11 @@ let emails: EmailDaConta[];
 let lista: string[];
 let falhas: string[];
 
-async function criarApp({ limitarTentativas = false, carteiroQuebrado = false } = {}) {
+async function criarApp({
+  limitarTentativas = false,
+  carteiroQuebrado = false,
+  emailsDoGodMode = [] as string[],
+} = {}) {
   emails = [];
   lista = [];
   falhas = [];
@@ -39,6 +43,7 @@ async function criarApp({ limitarTentativas = false, carteiroQuebrado = false } 
       ...configuracaoDeTeste,
       conta: {
         urlDoSite: SITE,
+        emailsDoGodMode,
         autenticacao: criarAutenticacao({
           segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
           urlDoSite: SITE,
@@ -481,5 +486,99 @@ describe('perfil público e vitrine', () => {
     expect(daAudi.json().carros).toEqual([
       { apelido: 'Gabi', carro: audi, atualizadoEm: expect.any(String) },
     ]);
+  });
+});
+
+describe('god mode', () => {
+  const godMode = {
+    versao: 1,
+    nome: 'Sem limite',
+    base: { ano: 2026, equipe: 'haas' },
+    pecas: { 'asa-dianteira': 'evolucao', motor: 'atualizacao-de-fabrica' },
+    pintura: null,
+    volante: null,
+    godMode: true,
+  };
+
+  async function confirmar() {
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+  }
+
+  function chave(cookie: string, ligado: boolean) {
+    return app.inject({
+      method: 'PUT',
+      url: '/conta/god-mode',
+      payload: { ligado },
+      headers: { origin: SITE, cookie },
+    });
+  }
+
+  function guardar(cookie: string, garagem: object) {
+    return app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: garagem,
+      headers: { origin: SITE, cookie },
+    });
+  }
+
+  it('só a conta da lista, com email confirmado, liga o god mode', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const cookie = cookieDe(await cadastrar());
+
+    expect((await chave(cookie, true)).statusCode).toBe(403);
+    await confirmar();
+    const estado = await app.inject({ method: 'GET', url: '/conta/god-mode', headers: { cookie } });
+    expect(estado.json()).toEqual({ pode: true, ligado: false });
+
+    const ligado = await chave(cookie, true);
+    expect(ligado.json()).toEqual({ pode: true, ligado: true });
+    expect(
+      (await app.inject({ method: 'GET', url: '/conta/god-mode', headers: { cookie } })).json(),
+    ).toEqual({ pode: true, ligado: true });
+
+    const outro = cookieDe(
+      await cadastrar({ email: 'gabi@exemplo.com', username: 'Gabi', newsletter: false }),
+    );
+    await confirmar();
+    expect((await chave(outro, true)).statusCode).toBe(403);
+    expect((await chave(cookie, true)).statusCode).toBe(200);
+  });
+
+  it('ninguém liga o god mode pelo update-user da conta', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const cookie = cookieDe(await cadastrar({ email: 'gabi@exemplo.com', username: 'Gabi' }));
+    await confirmar();
+
+    await postar('/update-user', { godModeLigado: true }, cookie);
+
+    expect((await sessao(cookie)).json().user.godModeLigado).toBe(false);
+  });
+
+  it('guarda o carro do god mode só com a chave ligada, e ele fica depois de desligar', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const cookie = cookieDe(await cadastrar());
+    await confirmar();
+
+    const desligado = await guardar(cookie, { vagas: [godMode, null], exposto: 0 });
+    expect(desligado.statusCode).toBe(422);
+    expect(desligado.json()).toMatchObject({ codigo: 'GOD_MODE_DESLIGADO' });
+
+    await chave(cookie, true);
+    expect((await guardar(cookie, { vagas: [godMode, null], exposto: 0 })).statusCode).toBe(200);
+
+    await chave(cookie, false);
+    const outroCarro = { ...godMode, godMode: undefined, nome: 'Normal', pecas: {} };
+    expect((await guardar(cookie, { vagas: [godMode, outroCarro], exposto: 1 })).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await guardar(cookie, { vagas: [{ ...godMode, nome: 'Outro' }, outroCarro], exposto: 1 }))
+        .statusCode,
+    ).toBe(422);
+
+    const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
+    expect(perfil.statusCode).toBe(200);
   });
 });

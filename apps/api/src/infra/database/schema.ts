@@ -106,6 +106,8 @@ export const usuarios = pgTable('usuarios', {
   username: text('apelido').unique(),
   displayUsername: text('apelido_exibido'),
   newsletter: boolean().notNull().default(false),
+  /** A chave do god mode. Só vale para os emails de EMAILS_DO_GOD_MODE. */
+  godModeLigado: boolean('god_mode_ligado').notNull().default(false),
   createdAt: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 });

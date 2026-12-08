@@ -78,7 +78,7 @@ export interface ConfiguracaoDoApp {
   campeonato: FonteDoCampeonato;
   noticias: FonteDeNoticias;
   /** Cadastro e login dos usuários. Sem ela, a API não atende /conta. */
-  conta?: { autenticacao: Autenticacao; urlDoSite: string };
+  conta?: { autenticacao: Autenticacao; urlDoSite: string; emailsDoGodMode?: string[] };
   origensPermitidas?: string[];
   tarefasEmSegundoPlano?: boolean;
 }

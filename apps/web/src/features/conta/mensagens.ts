@@ -19,6 +19,9 @@ const TEXTOS = {
     CARRO_FORA_DA_REGRA:
       'Esse carro usa peças que a equipe não pode usar ou passa do teto de gastos.',
     NAO_AUTENTICADO: 'Entre de novo na sua conta para continuar.',
+    GOD_MODE_DESLIGADO:
+      'Esse carro foi montado no god mode, que está desligado. Ligue a chave para guardar.',
+    SEM_GOD_MODE: 'Esta conta não tem god mode.',
     MUITAS_TENTATIVAS: 'Muitas tentativas seguidas. Espere um minuto e tente de novo.',
     SEM_CONEXAO: 'Não deu para falar com o servidor. Confira a conexão e tente de novo.',
     ERRO_INESPERADO: 'Algo deu errado. Tente de novo em instantes.',
@@ -39,6 +42,8 @@ const TEXTOS = {
     INVALID_TOKEN: 'This link has expired or was already used. Ask for a new one.',
     CARRO_FORA_DA_REGRA: 'This car uses parts the team cannot use or goes over the cost cap.',
     NAO_AUTENTICADO: 'Sign in to your account again to continue.',
+    GOD_MODE_DESLIGADO: 'This car was built in god mode, which is off. Turn it on to keep it.',
+    SEM_GOD_MODE: 'This account has no god mode.',
     MUITAS_TENTATIVAS: 'Too many attempts in a row. Wait a minute and try again.',
     SEM_CONEXAO: 'Could not reach the server. Check your connection and try again.',
     ERRO_INESPERADO: 'Something went wrong. Try again in a moment.',

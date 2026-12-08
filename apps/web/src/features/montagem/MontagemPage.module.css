@@ -634,3 +634,46 @@
 .compartilhar:empty {
   display: none;
 }
+
+/* God mode: atalhos e números sem limite. */
+.godMode {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px dashed #f5c542;
+  border-radius: var(--raio-pequeno);
+  background: rgb(245 197 66 / 0.06);
+}
+
+.numerosCrus {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.numerosCrus div {
+  display: grid;
+  gap: 2px;
+}
+
+.numerosCrus dt {
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+}
+
+.numerosCrus dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.seloGodMode {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f5c542;
+  color: #1a1a1a;
+  font-size: 0.72rem;
+  font-weight: 800;
+}

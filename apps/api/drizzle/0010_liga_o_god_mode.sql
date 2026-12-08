@@ -1,0 +1,1 @@
+ALTER TABLE "usuarios" ADD COLUMN "god_mode_ligado" boolean DEFAULT false NOT NULL;

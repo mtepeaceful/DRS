@@ -123,6 +123,7 @@ function useAoDesconectar() {
     marcarConectado(false);
     queryClient.setQueryData(CHAVE, null);
     queryClient.removeQueries({ queryKey: CHAVE_DA_GARAGEM });
+    queryClient.removeQueries({ queryKey: ['conta', 'god-mode'] });
   };
 }
 
@@ -234,4 +235,35 @@ export function lerGaragemDaConta() {
 
 export function gravarGaragemNaConta(garagem: GaragemDoUsuarioDTO) {
   return pedir<GaragemDoUsuarioDTO>('/garagem', garagem, 'PUT');
+}
+
+const CHAVE_DO_GOD_MODE = ['conta', 'god-mode'] as const;
+
+export interface EstadoDoGodMode {
+  pode: boolean;
+  ligado: boolean;
+}
+
+const SEM_GOD_MODE: EstadoDoGodMode = { pode: false, ligado: false };
+
+/** O god mode da conta: se ela pode ligar e se está ligado. Sem conta, desligado. */
+export function useGodMode() {
+  const conectado = Boolean(useUsuario().data);
+  const queryClient = useQueryClient();
+  const estado = useQuery({
+    queryKey: CHAVE_DO_GOD_MODE,
+    queryFn: () => pedir<EstadoDoGodMode>('/god-mode'),
+    enabled: conectado,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const trocar = useMutation({
+    mutationFn: (ligado: boolean) => pedir<EstadoDoGodMode>('/god-mode', { ligado }, 'PUT'),
+    onSuccess: (novo) => queryClient.setQueryData(CHAVE_DO_GOD_MODE, novo),
+  });
+
+  return {
+    ...(conectado ? (estado.data ?? SEM_GOD_MODE) : SEM_GOD_MODE),
+    trocar,
+  };
 }

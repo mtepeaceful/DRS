@@ -5,6 +5,7 @@ import {
   type IdDaCategoria,
   type Montagem,
   montagemPadrao,
+  montagemLivre,
   montagemValida as montagemValidaNasRegras,
   pecasDeLinksAntigos,
   REGRAS_DAS_CATEGORIAS,
@@ -21,8 +22,12 @@ import { tintaPorId } from '../garagem/tintas';
 
 export {
   type Atributo,
+  atributosCrus,
   type IdDaCategoria,
   type Montagem,
+  montagemAleatoria,
+  montagemLivre,
+  montagemMaxima,
   montagemPadrao,
   type Nivel,
   notaGeral,
@@ -452,8 +457,9 @@ export function atributos(equipe: EquipeDaGaragem, montagem: Montagem) {
 export function montagemValida(
   equipe: EquipeDaGaragem,
   pedida: Partial<Record<string, string>>,
+  livre = false,
 ): Montagem {
-  return montagemValidaNasRegras(equipe, pedida);
+  return livre ? montagemLivre(pedida) : montagemValidaNasRegras(equipe, pedida);
 }
 
 export function paraParametros(
@@ -482,7 +488,8 @@ export function paraParametros(
   return parametros;
 }
 
-export function deParametros(parametros: URLSearchParams) {
+/** @param livre god mode: qualquer peça entra, sem teto nem nível. */
+export function deParametros(parametros: URLSearchParams, livre = false) {
   const equipe = equipePorId(parametros.get('equipe'));
 
   if (!equipe) {
@@ -503,7 +510,7 @@ export function deParametros(parametros: URLSearchParams) {
 
   return {
     equipe,
-    montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida)),
+    montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida), livre),
     tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
     volante: volanteDaEquipe(equipe, parametros.get('volante')),
   };

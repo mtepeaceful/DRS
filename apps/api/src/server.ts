@@ -145,7 +145,11 @@ const app = await buildApp(
       buscarParticipacoes: participacoesEmCache,
     },
     noticias: { buscarNoticias: noticiasEmCache },
-    conta: { autenticacao, urlDoSite: env.URL_DO_SITE },
+    conta: {
+      autenticacao,
+      urlDoSite: env.URL_DO_SITE,
+      emailsDoGodMode: env.EMAILS_DO_GOD_MODE,
+    },
     origensPermitidas: env.ORIGENS_PERMITIDAS,
     tarefasEmSegundoPlano: env.TAREFAS_EM_SEGUNDO_PLANO,
   },

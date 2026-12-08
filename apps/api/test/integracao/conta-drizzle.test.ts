@@ -76,6 +76,29 @@ describe('conta no PostgreSQL', () => {
   });
 });
 
+describe('god mode no PostgreSQL', () => {
+  it('guarda a chave na coluna e a sessão lê o valor', async () => {
+    const cadastro = await pedir('/sign-up/email', {
+      name: 'Mello',
+      username: 'mello',
+      email: 'mello@exemplo.com',
+      password: 'uma-senha-bem-comprida',
+      godModeLigado: true,
+    });
+    const cookie = cadastro.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+    const { user } = (await cadastro.json()) as { user: { id: string; godModeLigado: boolean } };
+
+    expect(user.godModeLigado).toBe(false);
+
+    await (await conta.$context).internalAdapter.updateUser(user.id, { godModeLigado: true });
+    const sessao = (await (await pedir('/get-session', undefined, cookie)).json()) as {
+      user: { godModeLigado: boolean };
+    };
+
+    expect(sessao.user.godModeLigado).toBe(true);
+  });
+});
+
 describe('GaragemRepositoryDrizzle', () => {
   it('guarda, troca e lê a garagem do usuário', async () => {
     const cadastro = await pedir('/sign-up/email', {

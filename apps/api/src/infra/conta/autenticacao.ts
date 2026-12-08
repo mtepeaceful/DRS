@@ -79,6 +79,8 @@ export function criarAutenticacao({
       modelName: 'usuarios',
       additionalFields: {
         newsletter: { type: 'boolean', defaultValue: false, input: true, required: false },
+        // Só muda por /conta/god-mode, que confere se a conta pode.
+        godModeLigado: { type: 'boolean', defaultValue: false, input: false, required: false },
       },
       deleteUser: {
         enabled: true,

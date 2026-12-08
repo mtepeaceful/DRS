@@ -31,6 +31,9 @@ services:
         sync: false
       - key: BREVO_LISTA_DA_NEWSLETTER
         sync: false
+      # Emails (separados por vírgula) das contas que podem ligar o god mode.
+      - key: EMAILS_DO_GOD_MODE
+        sync: false
 
   - type: web
     name: drs

@@ -67,6 +67,7 @@ export function carroDaMontagem(
   montagem: Montagem,
   tinta: string | null,
   volante: string | null,
+  godMode = false,
 ): CarroMontadoDTO {
   const parametros = paraParametros(equipe, montagem, tinta, volante);
   const pecas: Record<string, string> = {};
@@ -84,6 +85,7 @@ export function carroDaMontagem(
     pecas,
     pintura: parametros.get('pintura'),
     volante: parametros.get('volante'),
+    ...(godMode ? { godMode: true as const } : {}),
   };
 }
 
@@ -99,7 +101,7 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
 
 /** Equipe, peças, pintura e volante de um carro guardado, já conferidos. */
 export function montagemDoCarro(carro: CarroMontadoDTO) {
-  return deParametros(parametrosDoCarro(carro));
+  return deParametros(parametrosDoCarro(carro), carro.godMode === true);
 }
 
 /** Guarda o carro na vaga; o primeiro carro guardado já fica exposto. */

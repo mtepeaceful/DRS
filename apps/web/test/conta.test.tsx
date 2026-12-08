@@ -194,6 +194,16 @@ describe('conta', () => {
     expect(pedidos).toEqual([]);
   });
 
+  it('sem destino pedido, quem entra volta para a página inicial', async () => {
+    const { router, usuario: pessoa } = renderizar('/entrar');
+
+    await pessoa.type(await screen.findByLabelText('Email'), 'mello@exemplo.com');
+    await pessoa.type(screen.getByLabelText('Senha'), SENHA);
+    await pessoa.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await expect.poll(() => router.state.location.pathname).toBe('/');
+  });
+
   it('entra, recusa a senha errada com mensagem que não diz qual campo errou e sai', async () => {
     const { router, usuario: pessoa } = renderizar('/entrar?voltar=%2Fgaragem');
 

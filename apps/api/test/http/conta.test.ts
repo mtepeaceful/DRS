@@ -17,9 +17,13 @@ const SENHA = 'uma-senha-bem-comprida';
 
 let app: FastifyInstance;
 let emails: EmailDaConta[];
+let lista: string[];
+let falhas: string[];
 
-async function criarApp({ limitarTentativas = false } = {}) {
+async function criarApp({ limitarTentativas = false, carteiroQuebrado = false } = {}) {
   emails = [];
+  lista = [];
+  falhas = [];
   const equipes = new EquipeRepositoryEmMemoria();
   app = await buildApp(
     {
@@ -36,7 +40,18 @@ async function criarApp({ limitarTentativas = false } = {}) {
           segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
           urlDoSite: SITE,
           banco: bancoDaContaEmMemoria(),
-          carteiro: { enviar: async (email) => void emails.push(email) },
+          carteiro: {
+            enviar: async (email) => {
+              if (carteiroQuebrado) throw new Error('fora do ar');
+              emails.push(email);
+            },
+          },
+          newsletter: {
+            inscrever: async (email, apelido) => void lista.push(`+${email} ${apelido}`),
+            desinscrever: async (email) => void lista.push(`-${email}`),
+            esquecer: async (email) => void lista.push(`x${email}`),
+          },
+          registrarFalha: (_erro, contexto) => void falhas.push(contexto),
           limitarTentativas,
         }),
       },
@@ -264,6 +279,52 @@ describe('esqueci a senha', () => {
     expect(comAntiga.statusCode).toBe(401);
     expect(comNova.statusCode).toBe(200);
     expect((await sessao(antes)).json()).toBeNull();
+  });
+});
+
+describe('newsletter', () => {
+  async function confirmarEmail() {
+    const link = new URL(emails[0]?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+  }
+
+  it('só entra na lista depois de confirmar o email', async () => {
+    await criarApp();
+    await cadastrar();
+
+    expect(lista).toEqual([]);
+
+    await confirmarEmail();
+
+    expect(lista).toEqual(['+mello@exemplo.com Mello']);
+  });
+
+  it('não entra na lista quem não pediu', async () => {
+    await criarApp();
+    await cadastrar({ newsletter: false });
+    await confirmarEmail();
+
+    expect(lista.filter((item) => item.startsWith('+'))).toEqual([]);
+  });
+
+  it('sai da lista ao desmarcar e some do serviço ao excluir a conta', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    await confirmarEmail();
+
+    await postar('/update-user', { newsletter: false }, cookie);
+    await postar('/delete-user', { password: SENHA }, cookie);
+
+    expect(lista).toEqual(['+mello@exemplo.com Mello', '-mello@exemplo.com', 'xmello@exemplo.com']);
+  });
+
+  it('cria a conta mesmo com o serviço de email fora do ar', async () => {
+    await criarApp({ carteiroQuebrado: true });
+
+    const resposta = await cadastrar();
+
+    expect(resposta.statusCode).toBe(200);
+    expect(falhas).toEqual(['confirmar-email']);
   });
 });
 

@@ -24,6 +24,13 @@ services:
         generateValue: true
       - key: URL_DO_SITE
         value: https://drs-umcj.onrender.com
+      # Brevo: emails da conta e lista da newsletter. Sem a chave, os emails só vão para o registro.
+      - key: BREVO_CHAVE
+        sync: false
+      - key: EMAIL_REMETENTE
+        sync: false
+      - key: BREVO_LISTA_DA_NEWSLETTER
+        sync: false
 
   - type: web
     name: drs

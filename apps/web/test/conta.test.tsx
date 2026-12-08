@@ -75,6 +75,10 @@ beforeEach(() => {
         return HttpResponse.json({ token: 't', user: conectado });
       }
 
+      if (rota === '/update-user' && conectado) {
+        conectado = { ...conectado, ...corpo } as Usuario;
+      }
+
       if (rota === '/sign-out') {
         conectado = null;
       }
@@ -129,7 +133,7 @@ describe('conta', () => {
 
     await expect.poll(() => router.state.location.pathname).toBe('/conta');
     expect(await screen.findByRole('heading', { name: '@Mello' })).toBeInTheDocument();
-    expect(screen.getByText('Você recebe a newsletter.')).toBeInTheDocument();
+    expect(screen.getByText(/^Você recebe a newsletter./)).toBeInTheDocument();
     expect(
       within(screen.getAllByRole('banner')[0] as HTMLElement).getByRole('link', {
         name: 'Sua conta, @Mello',
@@ -144,6 +148,23 @@ describe('conta', () => {
         newsletter: true,
       }),
     });
+  });
+
+  it('liga e desliga a newsletter na página da conta', async () => {
+    conectado = usuario({ newsletter: true });
+    localStorage.setItem('drs:conectado', '1');
+    const { usuario: pessoa } = renderizar('/conta');
+
+    expect(
+      await screen.findByText(
+        'Você recebe a newsletter. Ela começa a chegar depois que você confirmar o email.',
+      ),
+    ).toBeInTheDocument();
+
+    await pessoa.click(screen.getByRole('button', { name: 'Parar de receber' }));
+
+    expect(await screen.findByText('Você não recebe a newsletter.')).toBeInTheDocument();
+    expect(pedidos.at(-1)).toEqual({ caminho: '/update-user', corpo: { newsletter: false } });
   });
 
   it('avisa quando o apelido já tem dono', async () => {

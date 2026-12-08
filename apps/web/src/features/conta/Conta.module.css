@@ -120,6 +120,12 @@
   gap: 10px;
 }
 
+.newsletter {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
 @media (max-width: 520px) {
   .dados {
     grid-template-columns: 1fr;

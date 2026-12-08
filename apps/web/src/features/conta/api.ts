@@ -205,3 +205,16 @@ export function useTrocarSenha() {
       }),
   });
 }
+
+export function useTrocarNewsletter() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (newsletter: boolean) =>
+      pedir<{ status: boolean }>('/update-user', { newsletter }).then(() => newsletter),
+    onSuccess: (newsletter) =>
+      queryClient.setQueryData<Usuario | null>(CHAVE, (atual) =>
+        atual ? { ...atual, newsletter } : atual,
+      ),
+  });
+}

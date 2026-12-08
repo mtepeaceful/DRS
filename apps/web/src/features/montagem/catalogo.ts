@@ -348,6 +348,21 @@ const TEXTOS_DAS_CATEGORIAS: Record<
   },
 };
 
+export type IdDoGrupo = 'base' | 'pintura' | 'aerodinamica' | 'mecanica' | 'potencia' | 'acerto';
+
+/** As abas da garagem e as categorias de peças de cada uma. */
+export const GRUPOS: readonly { id: IdDoGrupo; categorias: readonly IdDaCategoria[] }[] = [
+  { id: 'base', categorias: [] },
+  { id: 'pintura', categorias: [] },
+  { id: 'aerodinamica', categorias: ['asa-dianteira', 'asa-traseira', 'assoalho', 'laterais'] },
+  {
+    id: 'mecanica',
+    categorias: ['suspensao-dianteira', 'suspensao-traseira', 'freios', 'cambio', 'pneus'],
+  },
+  { id: 'potencia', categorias: ['motor', 'bateria', 'ecu'] },
+  { id: 'acerto', categorias: ['altura', 'balanco-de-freio', 'diferencial'] },
+];
+
 export const CATEGORIAS: readonly Categoria[] = REGRAS_DAS_CATEGORIAS.map(({ id, pecas }) => {
   const textos = TEXTOS_DAS_CATEGORIAS[id];
 

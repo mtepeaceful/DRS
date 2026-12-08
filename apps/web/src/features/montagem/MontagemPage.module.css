@@ -31,7 +31,7 @@
 }
 
 .equipes {
-  margin-bottom: 20px;
+  margin: 0;
 }
 
 .legenda {
@@ -243,12 +243,120 @@
 
 .pecas {
   display: grid;
-  gap: 18px;
+  gap: 14px;
 }
 
 .categoria {
   display: grid;
   gap: 6px;
+}
+
+.abas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.aba,
+.abaAtiva {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--transicao),
+    color var(--transicao);
+}
+
+.aba:hover {
+  border-color: var(--cor-linha-forte);
+  color: var(--cor-texto);
+}
+
+.abaAtiva {
+  border-color: var(--acento-da-pintura, var(--cor-corrida));
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+}
+
+.aba:focus-visible,
+.abaAtiva:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.trocas {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--acento-da-pintura, var(--cor-corrida));
+  color: #fff;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.painel {
+  display: grid;
+  gap: 18px;
+}
+
+.anos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.anoAtivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--acento-da-pintura, var(--cor-corrida));
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+  font-family: var(--fonte-display);
+  font-weight: 700;
+}
+
+.anoAtivo input {
+  accent-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.efeitos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.efeitoBom,
+.efeitoRuim {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--cor-superficie-alta);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.efeitoBom {
+  color: var(--cor-sucesso);
+}
+
+.efeitoRuim {
+  color: var(--cor-perigo);
 }
 
 .peca,

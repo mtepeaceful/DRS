@@ -98,7 +98,8 @@ export const usuarioConectado = queryOptions({
 
     return sessao?.user ?? null;
   },
-  staleTime: 5 * 60_000,
+  // Confere de novo ao voltar para a aba: o email pode ter sido confirmado em outra.
+  staleTime: 30_000,
   retry: false,
 });
 

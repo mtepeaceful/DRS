@@ -5,7 +5,6 @@ import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
-import type { Composto, Pintura, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
 import { carroDaEquipe } from '../garagem/modelos';
 import { adiantarEquipe, adiantarSeParar, adiantarVarios } from '../garagem/adiantar';
@@ -34,7 +33,9 @@ import {
 import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
 import { EscolhaDaPintura } from './EscolhaDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
+import { MinhaGaragem } from './MinhaGaragem';
 import { Montagem3D } from './Montagem3D';
+import { pinturaDe } from './pintura-do-carro';
 import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
 
@@ -184,25 +185,6 @@ function modoInicial() {
 
 function sinal(valor: number) {
   return valor > 0 ? `+${valor}` : String(valor);
-}
-
-function pinturaDe(
-  equipe: EquipeDaGaragem,
-  montagem: Montagem,
-  tinta: string | null,
-  volante: string | null,
-): Pintura {
-  return {
-    modelo: carroDaEquipe(equipe.id),
-    tinta,
-    volante: volante ? carroDaEquipe(volante) : null,
-    visual: {
-      asaDianteira: pecaDaMontagem(montagem, 'asa-dianteira').visual as VariacaoDeAsa,
-      asaTraseira: pecaDaMontagem(montagem, 'asa-traseira').visual as VariacaoDeAsa,
-      assoalho: pecaDaMontagem(montagem, 'assoalho').visual as VariacaoDeAssoalho,
-      pneus: pecaDaMontagem(montagem, 'pneus').visual as Composto,
-    },
-  };
 }
 
 export function MontagemPage() {
@@ -449,6 +431,7 @@ export function MontagemPage() {
             </Link>
             .
           </p>
+          <MinhaGaragem equipe={equipe} montagem={montagem} tinta={tinta} volante={volante} />
         </section>
 
         <div className={styles.pecas}>

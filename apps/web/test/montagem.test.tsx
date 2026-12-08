@@ -309,3 +309,74 @@ describe('Garagem com peças em inglês', () => {
     expect(screen.getByText('Ferrari engine, bought from a supplier.')).toBeVisible();
   });
 });
+
+describe('Minha garagem e meu carro', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('guarda até dois carros, expõe o primeiro e mostra o exposto no perfil', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=ferrari&pneus=macio');
+
+    await usuario.type(await screen.findByLabelText('Nome do carro'), 'Rossa veloz');
+    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 1' }));
+    expect(screen.getByText('Rossa veloz guardado na vaga 1.')).toBeVisible();
+    expect(screen.getByText('Exposto')).toBeVisible();
+
+    const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
+    expect(salvos.exposto).toBe(0);
+    expect(salvos.vagas[0]).toEqual({
+      versao: 1,
+      nome: 'Rossa veloz',
+      base: { ano: 2026, equipe: 'ferrari' },
+      pecas: { pneus: 'macio' },
+      pintura: null,
+      volante: null,
+    });
+    expect(salvos.vagas).toHaveLength(2);
+
+    await usuario.click(screen.getByRole('link', { name: /Ver meu carro exposto/ }));
+    expect(await screen.findByRole('heading', { name: 'Rossa veloz' })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/meu-carro');
+    expect(screen.getByText('2026 · Ferrari')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Editar na garagem' })).toHaveAttribute(
+      'href',
+      '/garagem?equipe=ferrari&pneus=macio',
+    );
+  });
+
+  it('troca o carro exposto e tira um carro da vaga', async () => {
+    const { usuario } = renderizar('/garagem?equipe=audi');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar aqui · Vaga 1' }));
+    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 2' }));
+    await usuario.click(screen.getByRole('button', { name: 'Expor Audi' }));
+
+    expect(JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').exposto).toBe(1);
+
+    await usuario.click(screen.getAllByRole('button', { name: 'Tirar Audi' })[1] as HTMLElement);
+    const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
+    expect(salvos.vagas[1]).toBeNull();
+    expect(salvos.exposto).toBe(0);
+  });
+
+  it('sem carro guardado, o perfil leva à garagem', async () => {
+    renderizar('/meu-carro');
+
+    expect(await screen.findByText('Você ainda não guardou nenhum carro')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Montar um carro' })).toHaveAttribute(
+      'href',
+      '/garagem',
+    );
+  });
+
+  it('ignora um carro salvo com formato inválido', async () => {
+    localStorage.setItem(
+      'drs:meus-carros',
+      JSON.stringify({ vagas: [{ versao: 9, nome: 'x' }, null], exposto: 0 }),
+    );
+    renderizar('/meu-carro');
+
+    expect(await screen.findByText('Você ainda não guardou nenhum carro')).toBeVisible();
+  });
+});

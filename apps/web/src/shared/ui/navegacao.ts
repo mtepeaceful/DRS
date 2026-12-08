@@ -89,6 +89,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'garagem',
         },
         {
+          para: '/meu-carro',
+          nome: 'Meu carro',
+          descricao: 'O carro que você montou e expõe no perfil',
+          icone: 'garagem',
+        },
+        {
           para: '/circuitos',
           nome: 'Circuitos',
           descricao: 'As pistas do campeonato e quem venceu nelas',
@@ -193,6 +199,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           para: '/garagem',
           nome: 'Garage with parts',
           descricao: "Swap the car's parts and livery",
+          icone: 'garagem',
+        },
+        {
+          para: '/meu-carro',
+          nome: 'My car',
+          descricao: 'The car you built and show on your profile',
           icone: 'garagem',
         },
         {

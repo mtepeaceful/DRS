@@ -10,6 +10,7 @@ import {
   useReenviarConfirmacao,
   useSair,
   useSairDosOutrosAparelhos,
+  useTrocarNewsletter,
   useTrocarSenha,
   useUsuario,
   type Usuario,
@@ -32,6 +33,9 @@ const TEXTOS = {
     newsletter: 'Newsletter',
     recebe: 'Você recebe a newsletter.',
     naoRecebe: 'Você não recebe a newsletter.',
+    receber: 'Quero receber',
+    pararDeReceber: 'Parar de receber',
+    depoisDeConfirmar: 'Ela começa a chegar depois que você confirmar o email.',
     desde: 'Na garagem desde',
     seguranca: 'Segurança',
     sair: 'Sair',
@@ -65,6 +69,9 @@ const TEXTOS = {
     newsletter: 'Newsletter',
     recebe: 'You get the newsletter.',
     naoRecebe: 'You do not get the newsletter.',
+    receber: 'I want it',
+    pararDeReceber: 'Stop getting it',
+    depoisDeConfirmar: 'It starts arriving after you confirm your email.',
     desde: 'In the garage since',
     seguranca: 'Security',
     sair: 'Sign out',
@@ -145,7 +152,9 @@ function PainelDaConta({ usuario }: { usuario: Usuario }) {
               </span>
             </dd>
             <dt>{t.newsletter}</dt>
-            <dd>{usuario.newsletter ? t.recebe : t.naoRecebe}</dd>
+            <dd>
+              <Newsletter usuario={usuario} />
+            </dd>
             <dt>{t.desde}</dt>
             <dd>{formatoDeData().format(new Date(usuario.createdAt))}</dd>
           </dl>
@@ -207,6 +216,34 @@ function PainelDaConta({ usuario }: { usuario: Usuario }) {
         <ExcluirConta />
       </div>
     </>
+  );
+}
+
+function Newsletter({ usuario }: { usuario: Usuario }) {
+  const t = useTextos(TEXTOS);
+  const trocar = useTrocarNewsletter();
+  const mensagem = useMensagemDaConta();
+
+  return (
+    <div className={styles.newsletter}>
+      <span>
+        {usuario.newsletter ? t.recebe : t.naoRecebe}
+        {usuario.newsletter && !usuario.emailVerified && ` ${t.depoisDeConfirmar}`}
+      </span>
+      <button
+        type="button"
+        className={botao.secundario}
+        disabled={trocar.isPending}
+        onClick={() => trocar.mutate(!usuario.newsletter)}
+      >
+        {usuario.newsletter ? t.pararDeReceber : t.receber}
+      </button>
+      {trocar.isError && (
+        <p className={styles.erro} role="alert">
+          {mensagem(trocar.error)}
+        </p>
+      )}
+    </div>
   );
 }
 

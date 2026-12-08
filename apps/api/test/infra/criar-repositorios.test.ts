@@ -45,6 +45,23 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...conta, ARMAZENAMENTO: 'mysql' })).toThrow();
   });
 
+  it('liga o Brevo só com chave e remetente, e ignora variáveis vazias', () => {
+    const memoria = { ...conta, ARMAZENAMENTO: 'memoria' };
+
+    expect(
+      loadEnv({ ...memoria, BREVO_CHAVE: '', EMAIL_REMETENTE: '' }).BREVO_CHAVE,
+    ).toBeUndefined();
+    expect(() => loadEnv({ ...memoria, BREVO_CHAVE: 'chave' })).toThrow(/EMAIL_REMETENTE/);
+    expect(
+      loadEnv({
+        ...memoria,
+        BREVO_CHAVE: 'chave',
+        EMAIL_REMETENTE: 'drs@exemplo.com',
+        BREVO_LISTA_DA_NEWSLETTER: '3',
+      }),
+    ).toMatchObject({ BREVO_LISTA_DA_NEWSLETTER: 3 });
+  });
+
   it('exige um segredo da conta comprido e usa o site local por padrão', () => {
     const memoria = { ARMAZENAMENTO: 'memoria' };
 

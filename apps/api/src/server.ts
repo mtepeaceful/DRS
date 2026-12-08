@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { loadEnv } from './env.js';
 import { criarRepositorios } from './infra/criar-repositorios.js';
 import { criarAutenticacao } from './infra/conta/autenticacao.js';
+import { Brevo } from './infra/conta/brevo.js';
 import { CarteiroNoRegistro } from './infra/conta/carteiro-no-registro.js';
 import { comCache, comCachePorChave } from './infra/cache/com-cache.js';
 import { FonteCampeonatoJolpica } from './infra/f1/fonte-campeonato-jolpica.js';
@@ -95,14 +96,27 @@ const fotoEmCache = comCachePorChave(
   DURAVEL,
 );
 const { repositorios, bancoDaConta, fechar } = criarRepositorios(env);
+const brevo =
+  env.BREVO_CHAVE && env.EMAIL_REMETENTE
+    ? new Brevo({
+        chave: env.BREVO_CHAVE,
+        remetente: env.EMAIL_REMETENTE,
+        lista: env.BREVO_LISTA_DA_NEWSLETTER,
+      })
+    : null;
 const autenticacao = criarAutenticacao({
   segredo: env.SEGREDO_DA_CONTA,
   urlDoSite: env.URL_DO_SITE,
   banco: bancoDaConta,
-  carteiro: new CarteiroNoRegistro(
-    (dados, mensagem) => app.log.info(dados, mensagem),
-    !env.URL_DO_SITE.startsWith('https://'),
-  ),
+  carteiro:
+    brevo ??
+    new CarteiroNoRegistro(
+      (dados, mensagem) => app.log.info(dados, mensagem),
+      !env.URL_DO_SITE.startsWith('https://'),
+    ),
+  newsletter: brevo ?? undefined,
+  registrarFalha: (erro, contexto) =>
+    app.log.error({ err: erro, contexto }, 'Falha no serviço de email da conta'),
 });
 const app = await buildApp(
   repositorios,

@@ -34,9 +34,18 @@ export const IDS_DAS_CATEGORIAS = [
   'asa-dianteira',
   'asa-traseira',
   'assoalho',
-  'motor',
-  'suspensao',
+  'laterais',
+  'suspensao-dianteira',
+  'suspensao-traseira',
+  'freios',
+  'cambio',
   'pneus',
+  'motor',
+  'bateria',
+  'ecu',
+  'altura',
+  'balanco-de-freio',
+  'diferencial',
 ] as const;
 
 export type IdDaCategoria = (typeof IDS_DAS_CATEGORIAS)[number];
@@ -67,7 +76,7 @@ export const ANOS_DE_BASE = [2026] as const;
 export type AnoDeBase = (typeof ANOS_DE_BASE)[number];
 export const ANO_PADRAO: AnoDeBase = 2026;
 
-export const TETO_DE_GASTOS = 10;
+export const TETO_DE_GASTOS = 15;
 
 export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 52, 2: 60, 3: 68 };
 
@@ -120,11 +129,71 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     ],
   },
   {
+    id: 'laterais',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'refrigeracao', nivel: 1, custo: 1, efeito: { confiabilidade: 6, reta: -3 } },
+      { id: 'rebaixo', nivel: 2, custo: 3, efeito: { reta: 4, curva: 2, confiabilidade: -3 } },
+    ],
+  },
+  {
+    id: 'suspensao-dianteira',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 4, curva: -2 } },
+      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { curva: 4, tracao: 1, confiabilidade: -2 } },
+      {
+        id: 'anti-mergulho',
+        nivel: 3,
+        custo: 4,
+        efeito: { curva: 3, frenagem: 4, confiabilidade: -2 },
+      },
+    ],
+  },
+  {
+    id: 'suspensao-traseira',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'dura', nivel: 1, custo: 1, efeito: { curva: 4, tracao: -3 } },
+      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { tracao: 6, curva: 2, confiabilidade: -2 } },
+    ],
+  },
+  {
+    id: 'freios',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'ventilados', nivel: 1, custo: 2, efeito: { confiabilidade: 6, reta: -1 } },
+      { id: 'pincas', nivel: 2, custo: 3, efeito: { frenagem: 6, confiabilidade: -2 } },
+      {
+        id: 'brake-by-wire',
+        nivel: 3,
+        custo: 4,
+        efeito: { frenagem: 5, energia: 3, confiabilidade: -2 },
+      },
+    ],
+  },
+  {
+    id: 'cambio',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'curtas', nivel: 1, custo: 1, efeito: { tracao: 5, reta: -4 } },
+      { id: 'longas', nivel: 1, custo: 1, efeito: { reta: 5, tracao: -4 } },
+      { id: 'carbono', nivel: 3, custo: 4, efeito: { curva: 3, tracao: 3, confiabilidade: -3 } },
+    ],
+  },
+  {
+    id: 'pneus',
+    pecas: [
+      { id: 'medio', nivel: 1, custo: 0, efeito: {} },
+      { id: 'macio', nivel: 1, custo: 0, efeito: { curva: 6, tracao: 6, confiabilidade: -8 } },
+      { id: 'duro', nivel: 1, custo: 0, efeito: { curva: -4, tracao: -3, confiabilidade: 7 } },
+    ],
+  },
+  {
     id: 'motor',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
       { id: 'durabilidade', nivel: 1, custo: 2, efeito: { confiabilidade: 8, reta: -2 } },
-      { id: 'mapa', nivel: 2, custo: 3, efeito: { reta: 6, confiabilidade: -6 } },
       {
         id: 'evolucao',
         nivel: 2,
@@ -135,20 +204,43 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     ],
   },
   {
-    id: 'suspensao',
+    id: 'bateria',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 4, curva: -2 } },
-      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { tracao: 6, curva: 2 } },
-      { id: 'anti-mergulho', nivel: 3, custo: 4, efeito: { curva: 4, tracao: 4 } },
+      { id: 'recarga', nivel: 1, custo: 2, efeito: { energia: 5, confiabilidade: -3 } },
+      { id: 'carga', nivel: 2, custo: 3, efeito: { energia: 7, curva: -2 } },
     ],
   },
   {
-    id: 'pneus',
+    id: 'ecu',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'economico', nivel: 1, custo: 0, efeito: { confiabilidade: 5, energia: 3, reta: -4 } },
+      { id: 'agressivo', nivel: 2, custo: 3, efeito: { reta: 6, confiabilidade: -6 } },
+    ],
+  },
+  {
+    id: 'altura',
+    pecas: [
+      { id: 'media', nivel: 1, custo: 0, efeito: {} },
+      { id: 'baixa', nivel: 1, custo: 0, efeito: { curva: 4, confiabilidade: -4 } },
+      { id: 'alta', nivel: 1, custo: 0, efeito: { confiabilidade: 4, curva: -3 } },
+    ],
+  },
+  {
+    id: 'balanco-de-freio',
+    pecas: [
+      { id: 'equilibrado', nivel: 1, custo: 0, efeito: {} },
+      { id: 'frente', nivel: 1, custo: 0, efeito: { frenagem: 3, curva: -2 } },
+      { id: 'tras', nivel: 1, custo: 0, efeito: { energia: 2, frenagem: -2 } },
+    ],
+  },
+  {
+    id: 'diferencial',
     pecas: [
       { id: 'medio', nivel: 1, custo: 0, efeito: {} },
-      { id: 'macio', nivel: 1, custo: 0, efeito: { curva: 6, tracao: 6, confiabilidade: -8 } },
-      { id: 'duro', nivel: 1, custo: 0, efeito: { curva: -4, tracao: -3, confiabilidade: 7 } },
+      { id: 'aberto', nivel: 1, custo: 0, efeito: { curva: 3, tracao: -3 } },
+      { id: 'travado', nivel: 1, custo: 0, efeito: { tracao: 4, curva: -3 } },
     ],
   },
 ];
@@ -247,6 +339,28 @@ export function montagemValida(equipe: RegraDaEquipe, pedida: Partial<Record<str
   }
 
   return montagem;
+}
+
+/**
+ * Peças de links antigos que mudaram de categoria: a suspensão virou
+ * dianteira e traseira, e o mapa de energia foi do motor para a ECU.
+ */
+export function pecasDeLinksAntigos(pedida: Partial<Record<string, string>>) {
+  const convertida: Partial<Record<string, string>> = { ...pedida };
+  const suspensao = pedida['suspensao'];
+
+  if (suspensao === 'pull-rod' && !convertida['suspensao-traseira']) {
+    convertida['suspensao-traseira'] = 'pull-rod';
+  } else if (suspensao && !convertida['suspensao-dianteira']) {
+    convertida['suspensao-dianteira'] = suspensao;
+  }
+
+  if (pedida['motor'] === 'mapa') {
+    delete convertida['motor'];
+    convertida['ecu'] ??= 'agressivo';
+  }
+
+  return convertida;
 }
 
 export function atributosDoCarro(equipe: RegraDaEquipe, montagem: Montagem) {

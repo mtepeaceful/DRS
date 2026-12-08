@@ -6,6 +6,7 @@ import {
   type Montagem,
   montagemPadrao,
   montagemValida as montagemValidaNasRegras,
+  pecasDeLinksAntigos,
   REGRAS_DAS_CATEGORIAS,
   REGRAS_DAS_EQUIPES,
   type RegraDaEquipe,
@@ -158,36 +159,89 @@ const TEXTOS_DAS_CATEGORIAS: Record<
       },
     },
   },
-  motor: {
-    nome: 'Unidade de potência',
+  laterais: {
+    nome: 'Laterais',
     pecas: {
-      padrao: { nome: 'Especificação base', descricao: 'O motor homologado no começo do ano.' },
-      durabilidade: {
-        nome: 'Pacote de durabilidade',
-        descricao: 'Menos potência, menos chance de quebrar.',
+      padrao: { nome: 'Desenho da equipe', descricao: 'As entradas de ar do começo do ano.' },
+      refrigeracao: {
+        nome: 'Entradas de ar maiores',
+        descricao: 'Motor e bateria mais frios nas pistas quentes, com um pouco mais de arrasto.',
       },
-      mapa: {
-        nome: 'Mapa de energia agressivo',
-        descricao: 'Usa mais a bateria nas retas, com mais desgaste.',
-      },
-      evolucao: {
-        nome: 'Atualização de fábrica',
-        descricao: 'Peças novas no motor, entregues primeiro à equipe que o fabrica.',
+      rebaixo: {
+        nome: 'Rebaixo largo',
+        descricao:
+          'Um canal fundo em cima da lateral leva ar limpo até a traseira, mas esquenta mais.',
       },
     },
   },
-  suspensao: {
-    nome: 'Suspensão',
+  'suspensao-dianteira': {
+    nome: 'Suspensão dianteira',
     pecas: {
       padrao: { nome: 'Push-rod padrão', descricao: 'Fácil de acertar e de consertar.' },
       macia: { nome: 'Acerto macio', descricao: 'Passa melhor pelas zebras e pelas ondulações.' },
       'pull-rod': {
-        nome: 'Pull-rod na traseira',
-        descricao: 'Peso mais baixo e mais espaço para o ar chegar ao difusor.',
+        nome: 'Pull-rod na frente',
+        descricao: 'Braços mais baixos limpam o ar que vai para as laterais.',
       },
       'anti-mergulho': {
         nome: 'Geometria anti-mergulho',
         descricao: 'O carro mantém a altura na frenagem e o assoalho trabalha melhor.',
+      },
+    },
+  },
+  'suspensao-traseira': {
+    nome: 'Suspensão traseira',
+    pecas: {
+      padrao: { nome: 'Push-rod padrão', descricao: 'O desenho de quase todo o grid.' },
+      dura: {
+        nome: 'Acerto duro',
+        descricao: 'A traseira mexe menos nas curvas rápidas, mas patina na saída.',
+      },
+      'pull-rod': {
+        nome: 'Pull-rod na traseira',
+        descricao: 'Peso mais baixo e mais espaço para o ar chegar ao difusor.',
+      },
+    },
+  },
+  freios: {
+    nome: 'Freios',
+    pecas: {
+      padrao: {
+        nome: 'Discos de carbono padrão',
+        descricao: 'Os freios homologados para a temporada.',
+      },
+      ventilados: {
+        nome: 'Discos com mais ventilação',
+        descricao: 'Mais furos e dutos maiores esfriam os freios, com um pouco mais de arrasto.',
+      },
+      pincas: {
+        nome: 'Pinças de seis pistões leves',
+        descricao: 'Freiam mais forte e mais tarde, mas gastam mais rápido.',
+      },
+      'brake-by-wire': {
+        nome: 'Freio traseiro eletrônico refinado',
+        descricao: 'Recupera mais energia para a bateria em cada frenagem.',
+      },
+    },
+  },
+  cambio: {
+    nome: 'Câmbio',
+    pecas: {
+      padrao: {
+        nome: 'Relações da temporada',
+        descricao: 'As oito marchas escolhidas no começo do ano.',
+      },
+      curtas: {
+        nome: 'Relações curtas',
+        descricao: 'Sai mais forte das curvas lentas e chega ao limite antes nas retas.',
+      },
+      longas: {
+        nome: 'Relações longas',
+        descricao: 'Mais velocidade final, saídas de curva mais lentas.',
+      },
+      carbono: {
+        nome: 'Carcaça de carbono',
+        descricao: 'Mais leve e rígida, segura melhor a suspensão traseira. Cara de consertar.',
       },
     },
   },
@@ -208,6 +262,87 @@ const TEXTOS_DAS_CATEGORIAS: Record<
         nome: 'Duro',
         descricao: 'Faixa branca. Dura a corrida toda, com menos aderência.',
         visual: 'duro',
+      },
+    },
+  },
+  motor: {
+    nome: 'Motor a combustão',
+    pecas: {
+      padrao: { nome: 'Especificação base', descricao: 'O motor homologado no começo do ano.' },
+      durabilidade: {
+        nome: 'Pacote de durabilidade',
+        descricao: 'Menos potência, menos chance de quebrar.',
+      },
+      evolucao: {
+        nome: 'Atualização de fábrica',
+        descricao: 'Peças novas no motor, entregues primeiro à equipe que o fabrica.',
+      },
+    },
+  },
+  bateria: {
+    nome: 'Bateria e ERS',
+    pecas: {
+      padrao: { nome: 'Bateria homologada', descricao: 'A metade elétrica da potência de 2026.' },
+      recarga: {
+        nome: 'Recarga rápida',
+        descricao: 'Enche de novo mais depressa nas frenagens, mas esquenta.',
+      },
+      carga: {
+        nome: 'Mais carga útil',
+        descricao: 'Mais energia para o modo de ultrapassagem, com um pouco mais de peso.',
+      },
+    },
+  },
+  ecu: {
+    nome: 'Módulo ECU',
+    pecas: {
+      padrao: { nome: 'Mapa equilibrado', descricao: 'O software do motor no meio-termo.' },
+      economico: {
+        nome: 'Mapa econômico',
+        descricao: 'Poupa motor e bateria, e perde velocidade nas retas.',
+      },
+      agressivo: {
+        nome: 'Mapa de energia agressivo',
+        descricao: 'Usa mais a bateria nas retas, com mais desgaste.',
+      },
+    },
+  },
+  altura: {
+    nome: 'Altura do carro',
+    pecas: {
+      media: { nome: 'Média', descricao: 'A altura que serve para quase todas as pistas.' },
+      baixa: {
+        nome: 'Baixa',
+        descricao: 'Mais efeito solo, mas o assoalho raspa e gasta a prancha.',
+      },
+      alta: { nome: 'Alta', descricao: 'Aguenta zebras e ondulações, com menos aderência.' },
+    },
+  },
+  'balanco-de-freio': {
+    nome: 'Balanço de freio',
+    pecas: {
+      equilibrado: { nome: 'Equilibrado', descricao: 'A força dividida como a equipe acerta.' },
+      frente: {
+        nome: 'Mais na frente',
+        descricao: 'Freia mais estável, mas o carro custa a virar na entrada da curva.',
+      },
+      tras: {
+        nome: 'Mais atrás',
+        descricao: 'Recupera mais energia, com risco de travar a traseira.',
+      },
+    },
+  },
+  diferencial: {
+    nome: 'Diferencial',
+    pecas: {
+      medio: { nome: 'Médio', descricao: 'O acerto de base.' },
+      aberto: {
+        nome: 'Mais aberto',
+        descricao: 'O carro vira melhor no meio da curva e patina mais na saída.',
+      },
+      travado: {
+        nome: 'Mais travado',
+        descricao: 'Mais tração na saída, e o carro fica preguiçoso para virar.',
       },
     },
   },
@@ -299,7 +434,10 @@ export function atributos(equipe: EquipeDaGaragem, montagem: Montagem) {
  * Lê a montagem do endereço e devolve só o que a equipe pode usar:
  * peça desconhecida ou bloqueada volta para a padrão.
  */
-export function montagemValida(equipe: EquipeDaGaragem, pedida: Partial<Montagem>): Montagem {
+export function montagemValida(
+  equipe: EquipeDaGaragem,
+  pedida: Partial<Record<string, string>>,
+): Montagem {
   return montagemValidaNasRegras(equipe, pedida);
 }
 
@@ -336,9 +474,9 @@ export function deParametros(parametros: URLSearchParams) {
     return null;
   }
 
-  const pedida: Partial<Montagem> = {};
+  const pedida: Partial<Record<string, string>> = {};
 
-  for (const { id } of CATEGORIAS) {
+  for (const id of [...CATEGORIAS.map((item) => item.id), 'suspensao']) {
     const valor = parametros.get(id);
 
     if (valor) {
@@ -350,7 +488,7 @@ export function deParametros(parametros: URLSearchParams) {
 
   return {
     equipe,
-    montagem: montagemValida(equipe, pedida),
+    montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida)),
     tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
     volante: volanteDaEquipe(equipe, parametros.get('volante')),
   };

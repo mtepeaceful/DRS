@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
-import { useSessaoAtiva } from '../../shared/api/sessao';
 import { nomeDaEquipe } from '../../shared/lib/traducoes';
 import { semAcento } from '../../shared/lib/texto';
 import { Aviso } from '../../shared/ui/Aviso';
@@ -26,7 +25,6 @@ const TEXTOS = {
     titulo: 'Equipes',
     resumo: (n: number) =>
       `As ${n} equipes que já correram na Fórmula 1 desde 1950, das que estão no grid às que viraram história.`,
-    gerenciar: 'Gerenciar as cores das equipes do grid →',
     noGrid: (ano: number) => `No grid em ${ano}`,
     todas: 'Todas as equipes',
     buscar: 'Buscar equipe',
@@ -42,7 +40,6 @@ const TEXTOS = {
     titulo: 'Teams',
     resumo: (n: number) =>
       `The ${n} teams that have raced in Formula 1 since 1950, from those on the grid to those now in the history books.`,
-    gerenciar: 'Manage the colours of the teams on the grid →',
     noGrid: (ano: number) => `On the ${ano} grid`,
     todas: 'All teams',
     buscar: 'Search for a team',
@@ -73,7 +70,6 @@ function Titulos({ equipe }: { equipe: ResumoDaEquipeDTO }) {
 
 export function EquipesPage() {
   const equipes = useQuery(equipesDaHistoria);
-  const logado = useSessaoAtiva();
   const [busca, setBusca] = useState('');
   const [soCampeas, setSoCampeas] = useState(false);
   const termo = semAcento(useDeferredValue(busca).trim());
@@ -121,11 +117,6 @@ export function EquipesPage() {
       <header className={styles.topo}>
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo(equipes.data.length)}</p>
-        {logado && (
-          <Link to="/equipes/gerenciar" className={styles.gerenciar}>
-            {t.gerenciar}
-          </Link>
-        )}
       </header>
 
       {(cartoes === null || cartoes.length > 0) && (

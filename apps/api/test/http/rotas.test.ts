@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
-import { cabecalhoDeSessao, configuracaoDeTeste } from '../support/autenticacao.js';
+import { configuracaoDeTeste } from '../support/configuracao.js';
 import type { Equipe } from '../../src/domain/equipe.js';
+import type { DadosPiloto } from '../../src/domain/piloto.js';
 import {
   CampeoesRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
@@ -14,8 +15,9 @@ import { dadosDaEquipe } from '../support/dados.js';
 
 let app: FastifyInstance;
 let mclaren: Equipe;
+let pilotos: PilotoRepositoryEmMemoria;
 
-function corpoDoPiloto(sobrescrita: Record<string, unknown> = {}) {
+function corpoDoPiloto(sobrescrita: Partial<DadosPiloto> = {}): DadosPiloto {
   return {
     nome: 'Ayrton Senna',
     numero: 12,
@@ -26,24 +28,18 @@ function corpoDoPiloto(sobrescrita: Record<string, unknown> = {}) {
   };
 }
 
-async function cadastrar(sobrescrita: Record<string, unknown> = {}) {
-  const resposta = await app.inject({
-    method: 'POST',
-    headers: cabecalhoDeSessao,
-    url: '/pilotos',
-    payload: corpoDoPiloto(sobrescrita),
-  });
-
-  return resposta.json<{ id: string }>();
+function cadastrar(sobrescrita: Partial<DadosPiloto> = {}) {
+  return pilotos.criar(corpoDoPiloto(sobrescrita));
 }
 
 beforeEach(async () => {
   const equipes = new EquipeRepositoryEmMemoria();
   mclaren = await equipes.criar(dadosDaEquipe('McLaren'));
+  pilotos = new PilotoRepositoryEmMemoria(equipes);
   app = await buildApp(
     {
       equipes,
-      pilotos: new PilotoRepositoryEmMemoria(equipes),
+      pilotos,
       importacoes: new ImportacaoRepositoryEmMemoria(),
       campeoes: new CampeoesRepositoryEmMemoria(),
     },
@@ -59,72 +55,6 @@ describe('GET /health', () => {
 
     expect(resposta.statusCode).toBe(200);
     expect(resposta.json()).toEqual({ status: 'ok' });
-  });
-});
-
-describe('POST /pilotos', () => {
-  it('cadastra e devolve o piloto com a equipe', async () => {
-    const resposta = await app.inject({
-      method: 'POST',
-      headers: cabecalhoDeSessao,
-      url: '/pilotos',
-      payload: corpoDoPiloto(),
-    });
-
-    expect(resposta.statusCode).toBe(201);
-    expect(resposta.json()).toMatchObject({ nome: 'Ayrton Senna', equipe: { nome: 'McLaren' } });
-  });
-
-  it('responde 400 com os campos inválidos', async () => {
-    const resposta = await app.inject({
-      method: 'POST',
-      headers: cabecalhoDeSessao,
-      url: '/pilotos',
-      payload: corpoDoPiloto({ nome: '', numero: 150 }),
-    });
-
-    expect(resposta.statusCode).toBe(400);
-    expect(resposta.json()).toMatchObject({
-      codigo: 'DADOS_INVALIDOS',
-      campos: { nome: expect.any(Array), numero: expect.any(Array) },
-    });
-  });
-
-  it('descreve os erros de validação em português', async () => {
-    const resposta = await app.inject({
-      method: 'POST',
-      headers: cabecalhoDeSessao,
-      url: '/pilotos',
-      payload: corpoDoPiloto({ numero: 150 }),
-    });
-
-    expect(resposta.json().campos.numero[0]).toMatch(/grande demais/i);
-  });
-
-  it('responde 409 quando o número já está em uso', async () => {
-    await cadastrar();
-
-    const resposta = await app.inject({
-      method: 'POST',
-      headers: cabecalhoDeSessao,
-      url: '/pilotos',
-      payload: corpoDoPiloto({ nome: 'Lando Norris' }),
-    });
-
-    expect(resposta.statusCode).toBe(409);
-    expect(resposta.json()).toMatchObject({ codigo: 'NUMERO_JA_EM_USO' });
-  });
-
-  it('responde 422 quando a equipe não existe', async () => {
-    const resposta = await app.inject({
-      method: 'POST',
-      headers: cabecalhoDeSessao,
-      url: '/pilotos',
-      payload: corpoDoPiloto({ equipeId: randomUUID() }),
-    });
-
-    expect(resposta.statusCode).toBe(422);
-    expect(resposta.json()).toMatchObject({ codigo: 'EQUIPE_INVALIDA' });
   });
 });
 
@@ -151,29 +81,27 @@ describe('GET /pilotos', () => {
   });
 });
 
-describe('GET, PUT e DELETE /pilotos/:id', () => {
-  it('obtém, atualiza e exclui um piloto', async () => {
+describe('GET /pilotos/:id', () => {
+  it('obtém um piloto e responde 404 quando ele não existe', async () => {
     const { id } = await cadastrar();
 
     const obtido = await app.inject({ method: 'GET', url: `/pilotos/${id}` });
-    const atualizado = await app.inject({
-      method: 'PUT',
-      headers: cabecalhoDeSessao,
-      url: `/pilotos/${id}`,
-      payload: corpoDoPiloto({ numero: 1 }),
-    });
-    const excluido = await app.inject({
-      method: 'DELETE',
-      headers: cabecalhoDeSessao,
-      url: `/pilotos/${id}`,
-    });
-    const depois = await app.inject({ method: 'GET', url: `/pilotos/${id}` });
+    const inexistente = await app.inject({ method: 'GET', url: `/pilotos/${randomUUID()}` });
 
     expect(obtido.statusCode).toBe(200);
-    expect(atualizado.json()).toMatchObject({ numero: 1 });
-    expect(excluido.statusCode).toBe(204);
-    expect(depois.statusCode).toBe(404);
-    expect(depois.json()).toMatchObject({ codigo: 'PILOTO_NAO_ENCONTRADO' });
+    expect(obtido.json()).toMatchObject({ nome: 'Ayrton Senna', numero: 12 });
+    expect(inexistente.statusCode).toBe(404);
+    expect(inexistente.json()).toMatchObject({ codigo: 'PILOTO_NAO_ENCONTRADO' });
+  });
+
+  it('não aceita mais escritas', async () => {
+    const { id } = await cadastrar();
+
+    const criar = await app.inject({ method: 'POST', url: '/pilotos', payload: corpoDoPiloto() });
+    const excluir = await app.inject({ method: 'DELETE', url: `/pilotos/${id}` });
+
+    expect(criar.statusCode).toBe(404);
+    expect(excluir.statusCode).toBe(404);
   });
 
   it('responde 400 para um id que não é uuid', async () => {
@@ -183,69 +111,19 @@ describe('GET, PUT e DELETE /pilotos/:id', () => {
   });
 });
 
-describe('/equipes', () => {
-  it('cadastra e lista equipes', async () => {
-    const criada = await app.inject({
+describe('GET /equipes', () => {
+  it('lista as equipes e não aceita mais escritas', async () => {
+    const lista = await app.inject({ method: 'GET', url: '/equipes' });
+    const criar = await app.inject({
       method: 'POST',
-      headers: cabecalhoDeSessao,
       url: '/equipes',
       payload: dadosDaEquipe('Ferrari'),
     });
-    const lista = await app.inject({ method: 'GET', url: '/equipes' });
+    const importar = await app.inject({ method: 'POST', url: '/importacoes/temporada-atual' });
 
-    expect(criada.statusCode).toBe(201);
-    expect(lista.json()).toEqual([
-      expect.objectContaining({ nome: 'Ferrari' }),
-      expect.objectContaining({ nome: 'McLaren' }),
-    ]);
-  });
-
-  it('responde 409 para equipe repetida', async () => {
-    const resposta = await app.inject({
-      method: 'POST',
-      headers: cabecalhoDeSessao,
-      url: '/equipes',
-      payload: dadosDaEquipe('mclaren'),
-    });
-
-    expect(resposta.statusCode).toBe(409);
-  });
-});
-
-describe('PUT /equipes/:id', () => {
-  it('atualiza as cores e normaliza para minúsculas', async () => {
-    const resposta = await app.inject({
-      method: 'PUT',
-      headers: cabecalhoDeSessao,
-      url: `/equipes/${mclaren.id}`,
-      payload: { nome: 'McLaren', cor: '#FF8000', corSecundaria: '#000000' },
-    });
-
-    expect(resposta.statusCode).toBe(200);
-    expect(resposta.json()).toMatchObject({ cor: '#ff8000', corSecundaria: '#000000' });
-  });
-
-  it('recusa uma cor fora do formato', async () => {
-    const resposta = await app.inject({
-      method: 'PUT',
-      headers: cabecalhoDeSessao,
-      url: `/equipes/${mclaren.id}`,
-      payload: { nome: 'McLaren', cor: 'laranja', corSecundaria: '#000000' },
-    });
-
-    expect(resposta.statusCode).toBe(400);
-    expect(resposta.json().campos).toHaveProperty('cor');
-  });
-
-  it('responde 404 para uma equipe que não existe', async () => {
-    const resposta = await app.inject({
-      method: 'PUT',
-      headers: cabecalhoDeSessao,
-      url: `/equipes/${randomUUID()}`,
-      payload: dadosDaEquipe('Lotus'),
-    });
-
-    expect(resposta.statusCode).toBe(404);
+    expect(lista.json()).toEqual([expect.objectContaining({ nome: 'McLaren' })]);
+    expect(criar.statusCode).toBe(404);
+    expect(importar.statusCode).toBe(404);
   });
 });
 

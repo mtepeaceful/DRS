@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
-import { configuracaoDeTeste } from '../support/autenticacao.js';
+import { configuracaoDeTeste } from '../support/configuracao.js';
 import {
   CampeoesRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,

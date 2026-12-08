@@ -30,10 +30,7 @@ describe('Menu do celular', () => {
       'aria-current',
       'page',
     );
-    expect(painel.getByRole('link', { name: 'Área do administrador' })).toHaveAttribute(
-      'href',
-      '/entrar',
-    );
+    expect(painel.queryByRole('link', { name: 'Área do administrador' })).not.toBeInTheDocument();
 
     await usuario.click(painel.getByRole('link', { name: /^Campeões/ }));
 

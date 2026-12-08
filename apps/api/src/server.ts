@@ -96,7 +96,6 @@ const { repositorios, fechar } = criarRepositorios(env);
 const app = await buildApp(
   repositorios,
   {
-    autenticacao: { hashDaSenha: env.ADMIN_SENHA_HASH, segredo: env.SEGREDO_DA_SESSAO },
     fonteDeDados: new FonteJolpicaOpenF1(),
     historia: {
       buscarCampeoes: (anos) => historia.buscarCampeoes(anos),

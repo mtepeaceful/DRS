@@ -1,6 +1,5 @@
 import type { RouteObject } from 'react-router';
 import { HomePage } from '../features/home/HomePage';
-import { ApenasAdministrador } from '../features/sessao/ApenasAdministrador';
 import { CarregandoPagina } from '../shared/ui/CarregandoPagina';
 import { Layout } from '../shared/ui/Layout';
 import { NaoEncontrada } from '../shared/ui/NaoEncontrada';
@@ -95,37 +94,6 @@ export const rotas: RouteObject[] = [
         path: 'pilotos/:id/garagem',
         lazy: () =>
           import('../features/garagem/GaragemPage').then((m) => ({ Component: m.GaragemPage })),
-      },
-      {
-        path: 'entrar',
-        lazy: () =>
-          import('../features/sessao/EntrarPage').then((m) => ({ Component: m.EntrarPage })),
-      },
-      {
-        Component: ApenasAdministrador,
-        children: [
-          {
-            path: 'pilotos/novo',
-            lazy: () =>
-              import('../features/pilotos/PilotoFormPage').then((m) => ({
-                Component: m.PilotoFormPage,
-              })),
-          },
-          {
-            path: 'equipes/gerenciar',
-            lazy: () =>
-              import('../features/equipes/GerenciarEquipesPage').then((m) => ({
-                Component: m.GerenciarEquipesPage,
-              })),
-          },
-          {
-            path: 'pilotos/:id/editar',
-            lazy: () =>
-              import('../features/pilotos/PilotoFormPage').then((m) => ({
-                Component: m.PilotoFormPage,
-              })),
-          },
-        ],
       },
       {
         path: 'equipes',

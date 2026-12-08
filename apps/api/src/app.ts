@@ -8,8 +8,6 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { ConsultarCalendario } from './application/calendario/consultar-calendario.js';
 import { ConsultarCircuitos } from './application/circuitos/consultar-circuitos.js';
 import { ConsultarDesempenho } from './application/desempenho/consultar-desempenho.js';
-import { AtualizarEquipe } from './application/equipes/atualizar-equipe.js';
-import { CadastrarEquipe } from './application/equipes/cadastrar-equipe.js';
 import { ConsultarDicionario } from './application/equipes/consultar-dicionario.js';
 import { ImportarTemporada } from './application/importacao/importar-temporada.js';
 import { ManterGridAtualizado } from './application/importacao/manter-grid-atualizado.js';
@@ -22,11 +20,8 @@ import { ConsultarHistoria } from './application/historia/consultar-historia.js'
 import { ConsultarPilotosDaHistoria } from './application/historia/consultar-pilotos-da-historia.js';
 import { MontarPainel } from './application/painel/montar-painel.js';
 import { ListarEquipes } from './application/equipes/listar-equipes.js';
-import { AtualizarPiloto } from './application/pilotos/atualizar-piloto.js';
-import { CadastrarPiloto } from './application/pilotos/cadastrar-piloto.js';
 import { ConsultarCarreira } from './application/pilotos/consultar-carreira.js';
 import { PreencherFotosDosPilotos } from './application/pilotos/preencher-fotos-dos-pilotos.js';
-import { ExcluirPiloto } from './application/pilotos/excluir-piloto.js';
 import { ListarPilotos } from './application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from './application/pilotos/obter-piloto.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
@@ -45,18 +40,12 @@ import type { FonteDoCampeonato } from './application/ports/fonte-do-campeonato.
 import type { ImportacaoRepository } from './application/ports/importacao-repository.js';
 import type { PilotoRepository } from './application/ports/piloto-repository.js';
 import { agendarTarefas } from './infra/agendar-tarefas.js';
-import {
-  type ConfiguracaoDeAutenticacao,
-  exigirSessaoNasEscritas,
-  rotasDeSessao,
-} from './infra/http/autenticacao.js';
 import { rotasCalendario } from './infra/http/rotas-calendario.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
 import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
 import { rotasEquipes } from './infra/http/rotas-equipes.js';
 import { rotasHistoria } from './infra/http/rotas-historia.js';
-import { rotasImportacao } from './infra/http/rotas-importacao.js';
 import { rotasPainel } from './infra/http/rotas-painel.js';
 import { rotasPilotosDaHistoria } from './infra/http/rotas-pilotos-da-historia.js';
 import { rotasPilotos } from './infra/http/rotas-pilotos.js';
@@ -73,7 +62,6 @@ export interface Repositorios {
 }
 
 export interface ConfiguracaoDoApp {
-  autenticacao: ConfiguracaoDeAutenticacao;
   fonteDeDados: FonteDeDadosDaF1;
   historia: FonteDaHistoria;
   equipesDaHistoria: FonteDasEquipes;
@@ -91,7 +79,6 @@ const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
 export async function buildApp(
   { pilotos, equipes, importacoes, campeoes, reserva }: Repositorios,
   {
-    autenticacao,
     fonteDeDados,
     historia,
     equipesDaHistoria,
@@ -127,30 +114,22 @@ export async function buildApp(
       message: 'Muitas requisições. Aguarde um pouco e tente de novo.',
     }),
   });
-  exigirSessaoNasEscritas(app, autenticacao);
 
   /** Para leitura: os campeões guardados mais o do ano, quando o título já está decidido. */
   const campeoesComODoAno = new CampeoesComTemporadaDecidida(campeoes, campeonato, historia);
 
   app.get('/health', () => ({ status: 'ok' }));
 
-  await app.register(rotasDeSessao, autenticacao);
-
   await app.register(rotasPilotos, {
     prefix: '/pilotos',
     listar: new ListarPilotos(pilotos),
     obter: new ObterPiloto(pilotos),
-    cadastrar: new CadastrarPiloto(pilotos, equipes),
-    atualizar: new AtualizarPiloto(pilotos, equipes),
-    excluir: new ExcluirPiloto(pilotos),
     carreira: new ConsultarCarreira(pilotos, campeoesComODoAno, historia),
   });
 
   await app.register(rotasEquipes, {
     prefix: '/equipes',
     listar: new ListarEquipes(equipes),
-    cadastrar: new CadastrarEquipe(equipes),
-    atualizar: new AtualizarEquipe(equipes),
   });
 
   await app.register(rotasPainel, { montar: new MontarPainel(campeonato, noticias) });
@@ -172,7 +151,6 @@ export async function buildApp(
     fonteDeDados,
   );
 
-  await app.register(rotasImportacao, { prefix: '/importacoes', importar });
   await app.register(rotasCircuitos, {
     prefix: '/circuitos',
     circuitos: new ConsultarCircuitos(circuitos, enciclopedia, campeonato),

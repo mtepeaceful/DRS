@@ -1,19 +1,16 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
-import { useSessaoAtiva } from '../../shared/api/sessao';
 import { estiloDaEquipe } from '../../shared/lib/equipe';
 import { nomeDoPais } from '../../shared/lib/paises';
 import { Aviso } from '../../shared/ui/Aviso';
 import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
-import { Confirmacao } from '../../shared/ui/Confirmacao';
 import { FotoDoCommons } from '../../shared/ui/FotoDoCommons';
 import { LinhaDeCampeao } from '../../shared/ui/SeloDeCampeao';
 import { ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
-import { detalheDoPiloto, useExcluirPiloto } from './api';
+import { detalheDoPiloto } from './api';
 import styles from './PilotoDetalhesPage.module.css';
 import { CarreiraDoPiloto, TemporadaDoPiloto } from './RaioXDoPiloto';
 import { porIdioma, useTextos } from '../../shared/i18n/idioma';
@@ -27,7 +24,7 @@ const TEXTOS = {
     naoEncontrado: 'Piloto não encontrado',
     erro: 'Não foi possível carregar o piloto',
     voltar: 'Voltar aos pilotos',
-    excluido: 'Ele pode ter sido excluído.',
+    excluido: 'Confira o endereço ou volte à lista.',
     grid: '← Grid',
     fotoDe: (nome: string) => `Foto de ${nome}`,
     pais: 'País',
@@ -35,18 +32,13 @@ const TEXTOS = {
     atualizado: (data: string) => `Atualizado em ${data}`,
     carro3d: 'Ver o carro em 3D →',
     comparar: 'Comparar com outro piloto →',
-    editar: 'Editar',
-    excluir: 'Excluir',
-    excluirNome: (nome: string) => `Excluir ${nome}?`,
-    descricaoExclusao: 'O piloto sai do grid e essa ação não pode ser desfeita.',
-    excluirPiloto: 'Excluir piloto',
   },
   en: {
     carregando: 'Loading driver…',
     naoEncontrado: 'Driver not found',
     erro: 'Could not load the driver',
     voltar: 'Back to the drivers',
-    excluido: 'They may have been deleted.',
+    excluido: 'Check the address or go back to the list.',
     grid: '← Grid',
     fotoDe: (nome: string) => `Photo of ${nome}`,
     pais: 'Country',
@@ -54,11 +46,6 @@ const TEXTOS = {
     atualizado: (data: string) => `Updated on ${data}`,
     carro3d: 'See the car in 3D →',
     comparar: 'Compare with another driver →',
-    editar: 'Edit',
-    excluir: 'Delete',
-    excluirNome: (nome: string) => `Delete ${nome}?`,
-    descricaoExclusao: 'The driver leaves the grid and this cannot be undone.',
-    excluirPiloto: 'Delete driver',
   },
 };
 
@@ -66,12 +53,7 @@ const formatoDeData = porIdioma((locale) => new Intl.DateTimeFormat(locale, { da
 
 export function PilotoDetalhesPage() {
   const { id = '' } = useParams();
-  const navegar = useNavigate();
-  const queryClient = useQueryClient();
   const piloto = useQuery(detalheDoPiloto(id));
-  const excluir = useExcluirPiloto();
-  const [confirmando, setConfirmando] = useState(false);
-  const logado = useSessaoAtiva();
   const t = useTextos(TEXTOS);
   const campeoes = useCampeoes();
 
@@ -106,20 +88,6 @@ export function PilotoDetalhesPage() {
   const campeaoDoAno = ehOCampeao(campeoes, nome) ? campeoes?.ano : undefined;
   // Os títulos guardados contam só as temporadas passadas; o do ano entra aqui.
   const titulos = piloto.data.titulos + (campeaoDoAno ? 1 : 0);
-
-  function fecharConfirmacao() {
-    setConfirmando(false);
-    excluir.reset();
-  }
-
-  function confirmarExclusao() {
-    excluir.mutate(id, {
-      onSuccess: async () => {
-        await navegar('/pilotos');
-        queryClient.removeQueries({ queryKey: detalheDoPiloto(id).queryKey });
-      },
-    });
-  }
 
   return (
     <>
@@ -187,32 +155,11 @@ export function PilotoDetalhesPage() {
               {t.comparar}
             </Link>
           </span>
-          {logado && (
-            <div className={styles.acoes}>
-              <Link to={`/pilotos/${id}/editar`} className={botao.primario}>
-                {t.editar}
-              </Link>
-              <button type="button" className={botao.perigo} onClick={() => setConfirmando(true)}>
-                {t.excluir}
-              </button>
-            </div>
-          )}
         </footer>
       </article>
 
       <TemporadaDoPiloto nome={nome} />
       <CarreiraDoPiloto id={id} />
-
-      <Confirmacao
-        aberta={confirmando}
-        titulo={t.excluirNome(nome)}
-        descricao={t.descricaoExclusao}
-        rotuloDeConfirmar={t.excluirPiloto}
-        ocupada={excluir.isPending}
-        erro={excluir.isError ? mensagemDoErro(excluir.error) : undefined}
-        aoCancelar={fecharConfirmacao}
-        aoConfirmar={confirmarExclusao}
-      />
     </>
   );
 }

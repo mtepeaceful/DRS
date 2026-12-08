@@ -1,11 +1,6 @@
-import {
-  carreiraSchema,
-  type DadosPilotoDTO,
-  paginaDePilotosSchema,
-  pilotoSchema,
-} from '@drs/contracts';
-import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { buscar, enviar } from '../../shared/api/http';
+import { carreiraSchema, paginaDePilotosSchema, pilotoSchema } from '@drs/contracts';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { buscar } from '../../shared/api/http';
 
 export const PILOTOS_POR_PAGINA = 12;
 
@@ -55,31 +50,5 @@ export function carreiraDoPiloto(id: string) {
     queryFn: ({ signal }) =>
       buscar(`/pilotos/${encodeURIComponent(id)}/carreira`, carreiraSchema, { signal }),
     staleTime: 60 * 60_000,
-  });
-}
-
-export function useSalvarPiloto(id?: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (dados: DadosPilotoDTO) =>
-      buscar(id ? `/pilotos/${id}` : '/pilotos', pilotoSchema, {
-        method: id ? 'PUT' : 'POST',
-        body: dados,
-      }),
-    onSuccess: (piloto) => {
-      queryClient.setQueryData(chaves.detalhe(piloto.id), piloto);
-
-      return queryClient.invalidateQueries({ queryKey: chaves.listas });
-    },
-  });
-}
-
-export function useExcluirPiloto() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => enviar(`/pilotos/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: chaves.listas }),
   });
 }

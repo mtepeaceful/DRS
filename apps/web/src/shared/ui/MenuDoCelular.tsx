@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
-import { encerrarSessao, useSessaoAtiva } from '../api/sessao';
+import { NavLink, useLocation } from 'react-router';
 import { useTextos } from '../i18n/idioma';
 import { Icone } from './Icone';
 import { LinkDoMenu } from './MenuPrincipal';
@@ -14,9 +13,6 @@ const TEXTOS = {
     titulo: 'Todas as páginas',
     inicio: 'Início',
     inicioDescricao: 'Próxima corrida, campeonato e onde assistir',
-    novoPiloto: 'Novo piloto',
-    sair: 'Sair',
-    entrar: 'Área do administrador',
   },
   en: {
     menu: 'Menu',
@@ -24,9 +20,6 @@ const TEXTOS = {
     titulo: 'All pages',
     inicio: 'Home',
     inicioDescricao: 'Next race, championship and where to watch',
-    novoPiloto: 'New driver',
-    sair: 'Sign out',
-    entrar: 'Admin area',
   },
 };
 
@@ -41,7 +34,6 @@ export function MenuDoCelular() {
   const painel = useId();
   const t = useTextos(TEXTOS);
   const grupos = useGrupos();
-  const logado = useSessaoAtiva();
 
   useEffect(() => {
     if (!aberto) return;
@@ -102,23 +94,6 @@ export function MenuDoCelular() {
             </ul>
           </section>
         ))}
-
-        <div className={styles.sessao}>
-          {logado ? (
-            <>
-              <Link to="/pilotos/novo" className={styles.link}>
-                + {t.novoPiloto}
-              </Link>
-              <button type="button" className={styles.link} onClick={encerrarSessao}>
-                {t.sair}
-              </button>
-            </>
-          ) : (
-            <Link to="/entrar" className={styles.link}>
-              {t.entrar}
-            </Link>
-          )}
-        </div>
       </nav>
     </div>
   );

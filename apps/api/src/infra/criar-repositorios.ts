@@ -1,6 +1,10 @@
+import type { DBAdapterInstance } from 'better-auth/types';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { memoryAdapter } from 'better-auth/adapters/memory';
 import type { Repositorios } from '../app.js';
 import type { ConfiguracaoDeArmazenamento } from '../env.js';
 import { conectar } from './database/client.js';
+import * as schema from './database/schema.js';
 import { CampeoesRepositoryDrizzle } from './database/campeoes-repository-drizzle.js';
 import { EquipeRepositoryDrizzle } from './database/equipe-repository-drizzle.js';
 import { ImportacaoRepositoryDrizzle } from './database/importacao-repository-drizzle.js';
@@ -16,6 +20,8 @@ import {
 
 export interface Armazenamento {
   repositorios: Repositorios;
+  /** Onde a biblioteca de login guarda usuários, sessões e links de verificação. */
+  bancoDaConta: DBAdapterInstance;
   fechar: () => Promise<void>;
 }
 
@@ -32,6 +38,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           campeoes: new CampeoesRepositoryDrizzle(db),
           reserva: new ReservaRepositoryDrizzle(db),
         },
+        bancoDaConta: drizzleAdapter(db, { provider: 'pg', schema }),
         fechar,
       };
     }
@@ -47,8 +54,13 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           campeoes: new CampeoesRepositoryEmMemoria(),
           reserva: new ReservaRepositoryEmMemoria(),
         },
+        bancoDaConta: bancoDaContaEmMemoria(),
         fechar: async () => {},
       };
     }
   }
+}
+
+export function bancoDaContaEmMemoria() {
+  return memoryAdapter({ usuarios: [], sessoes: [], acessos: [], verificacoes: [] });
 }

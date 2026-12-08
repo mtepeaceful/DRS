@@ -2,6 +2,7 @@ import './sem-eval.js';
 
 export * from './calendario.js';
 export * from './circuitos.js';
+export * from './conta.js';
 export * from './desempenho.js';
 export * from './dicionario.js';
 export * from './equipe.js';

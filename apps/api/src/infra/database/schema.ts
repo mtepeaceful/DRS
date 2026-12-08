@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   char,
   check,
   index,
@@ -91,3 +92,72 @@ export const reservas = pgTable('reservas', {
   dados: jsonb().notNull(),
   atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/*
+ * Contas do site (biblioteca Better Auth). As propriedades seguem os nomes que
+ * a biblioteca espera; as tabelas e colunas ficam em português.
+ */
+export const usuarios = pgTable('usuarios', {
+  id: text().primaryKey(),
+  name: text('nome').notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean('email_confirmado').notNull().default(false),
+  image: text('imagem'),
+  username: text('apelido').unique(),
+  displayUsername: text('apelido_exibido'),
+  newsletter: boolean().notNull().default(false),
+  createdAt: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessoes = pgTable(
+  'sessoes',
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique(),
+    expiresAt: timestamp('expira_em', { withTimezone: true }).notNull(),
+    ipAddress: text('ip'),
+    userAgent: text('navegador'),
+    userId: text('usuario_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [index('sessoes_usuario_id_idx').on(tabela.userId)],
+);
+
+export const acessos = pgTable(
+  'acessos',
+  {
+    id: text().primaryKey(),
+    accountId: text('conta_id').notNull(),
+    providerId: text('provedor').notNull(),
+    userId: text('usuario_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    accessToken: text('token_de_acesso'),
+    refreshToken: text('token_de_renovacao'),
+    idToken: text('token_de_identidade'),
+    accessTokenExpiresAt: timestamp('token_de_acesso_expira_em', { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp('token_de_renovacao_expira_em', { withTimezone: true }),
+    scope: text('escopo'),
+    password: text('senha_hash'),
+    createdAt: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [index('acessos_usuario_id_idx').on(tabela.userId)],
+);
+
+export const verificacoes = pgTable(
+  'verificacoes',
+  {
+    id: text().primaryKey(),
+    identifier: text('identificador').notNull(),
+    value: text('valor').notNull(),
+    expiresAt: timestamp('expira_em', { withTimezone: true }).notNull(),
+    createdAt: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [index('verificacoes_identificador_idx').on(tabela.identifier)],
+);

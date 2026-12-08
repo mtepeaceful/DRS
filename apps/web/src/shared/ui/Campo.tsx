@@ -1,4 +1,5 @@
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
+import { useTextos } from '../i18n/idioma';
 import styles from './Campo.module.css';
 
 interface PropsDoCampo {
@@ -83,6 +84,56 @@ export function CampoDeSelecao({
       >
         {children}
       </select>
+    </Moldura>
+  );
+}
+
+const TEXTOS_DA_SENHA = {
+  pt: { mostrar: 'Mostrar a senha', esconder: 'Esconder a senha' },
+  en: { mostrar: 'Show password', esconder: 'Hide password' },
+};
+
+/** Campo de senha com o botão de olho, para conferir o que foi digitado. */
+export function CampoDeSenha({
+  rotulo,
+  erro,
+  dica,
+  ...input
+}: PropsDoCampo & Omit<ComponentProps<'input'>, 'type'>) {
+  const id = useId();
+  const [visivel, setVisivel] = useState(false);
+  const t = useTextos(TEXTOS_DA_SENHA);
+
+  return (
+    <Moldura id={id} rotulo={rotulo} erro={erro} dica={dica}>
+      <div className={styles.comBotao}>
+        <input
+          {...input}
+          id={id}
+          type={visivel ? 'text' : 'password'}
+          className={styles.controle}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={descricao(id, erro, dica)}
+        />
+        <button
+          type="button"
+          className={styles.olho}
+          aria-label={visivel ? t.esconder : t.mostrar}
+          aria-pressed={visivel}
+          aria-controls={id}
+          title={visivel ? t.esconder : t.mostrar}
+          onClick={() => setVisivel((atual) => !atual)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+            {visivel && <path d="M4 4l16 16" />}
+          </svg>
+        </button>
+      </div>
     </Moldura>
   );
 }

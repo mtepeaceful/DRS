@@ -9,9 +9,12 @@ import {
 } from '../../src/infra/memoria/repositorios-em-memoria.js';
 import { dadosDaEquipe } from '../support/dados.js';
 
+const conta = { SEGREDO_DA_CONTA: 'segredo-de-teste-com-mais-de-32-caracteres' };
+
 describe('loadEnv', () => {
   it('usa o PostgreSQL quando o armazenamento não é informado', () => {
     const env = loadEnv({
+      ...conta,
       DATABASE_URL: 'postgres://drs:senha@localhost:5433/drs',
     });
 
@@ -19,17 +22,17 @@ describe('loadEnv', () => {
   });
 
   it('exige DATABASE_URL no PostgreSQL', () => {
-    expect(() => loadEnv({ ARMAZENAMENTO: 'postgres' })).toThrow();
+    expect(() => loadEnv({ ...conta, ARMAZENAMENTO: 'postgres' })).toThrow();
   });
 
   it('dispensa DATABASE_URL no modo memória', () => {
-    expect(loadEnv({ ARMAZENAMENTO: 'memoria' })).toMatchObject({
+    expect(loadEnv({ ...conta, ARMAZENAMENTO: 'memoria' })).toMatchObject({
       ARMAZENAMENTO: 'memoria',
     });
   });
 
   it('roda as tarefas em segundo plano a menos que sejam desligadas', () => {
-    const memoria = { ARMAZENAMENTO: 'memoria' };
+    const memoria = { ...conta, ARMAZENAMENTO: 'memoria' };
 
     expect(loadEnv(memoria).TAREFAS_EM_SEGUNDO_PLANO).toBe(true);
     expect(
@@ -39,7 +42,15 @@ describe('loadEnv', () => {
   });
 
   it('recusa um armazenamento desconhecido', () => {
-    expect(() => loadEnv({ ARMAZENAMENTO: 'mysql' })).toThrow();
+    expect(() => loadEnv({ ...conta, ARMAZENAMENTO: 'mysql' })).toThrow();
+  });
+
+  it('exige um segredo da conta comprido e usa o site local por padrão', () => {
+    const memoria = { ARMAZENAMENTO: 'memoria' };
+
+    expect(() => loadEnv(memoria)).toThrow();
+    expect(() => loadEnv({ ...memoria, SEGREDO_DA_CONTA: 'curto' })).toThrow();
+    expect(loadEnv({ ...memoria, ...conta }).URL_DO_SITE).toBe('http://localhost:5173');
   });
 });
 

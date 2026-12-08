@@ -1,6 +1,8 @@
 import { buildApp } from './app.js';
 import { loadEnv } from './env.js';
 import { criarRepositorios } from './infra/criar-repositorios.js';
+import { criarAutenticacao } from './infra/conta/autenticacao.js';
+import { CarteiroNoRegistro } from './infra/conta/carteiro-no-registro.js';
 import { comCache, comCachePorChave } from './infra/cache/com-cache.js';
 import { FonteCampeonatoJolpica } from './infra/f1/fonte-campeonato-jolpica.js';
 import { FonteCircuitosJolpica } from './infra/f1/fonte-circuitos-jolpica.js';
@@ -92,7 +94,16 @@ const fotoEmCache = comCachePorChave(
   undefined,
   DURAVEL,
 );
-const { repositorios, fechar } = criarRepositorios(env);
+const { repositorios, bancoDaConta, fechar } = criarRepositorios(env);
+const autenticacao = criarAutenticacao({
+  segredo: env.SEGREDO_DA_CONTA,
+  urlDoSite: env.URL_DO_SITE,
+  banco: bancoDaConta,
+  carteiro: new CarteiroNoRegistro(
+    (dados, mensagem) => app.log.info(dados, mensagem),
+    !env.URL_DO_SITE.startsWith('https://'),
+  ),
+});
 const app = await buildApp(
   repositorios,
   {
@@ -120,6 +131,7 @@ const app = await buildApp(
       buscarParticipacoes: participacoesEmCache,
     },
     noticias: { buscarNoticias: noticiasEmCache },
+    conta: { autenticacao, urlDoSite: env.URL_DO_SITE },
     origensPermitidas: env.ORIGENS_PERMITIDAS,
     tarefasEmSegundoPlano: env.TAREFAS_EM_SEGUNDO_PLANO,
   },

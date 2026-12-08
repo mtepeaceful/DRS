@@ -48,6 +48,8 @@ export default defineConfig({
         ARMAZENAMENTO: 'memoria',
         TAREFAS_EM_SEGUNDO_PLANO: 'false',
         ORIGENS_PERMITIDAS: SITE,
+        SEGREDO_DA_CONTA: 'segredo-da-conta-nos-testes-de-desempenho-com-folga',
+        URL_DO_SITE: SITE,
       },
     },
     {

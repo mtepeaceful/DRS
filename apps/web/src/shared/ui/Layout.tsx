@@ -1,9 +1,11 @@
 import { useIsFetching } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, Outlet, ScrollRestoration, useNavigation } from 'react-router';
+import { LinkDaConta } from '../../features/conta/LinkDaConta';
 import { adiantarO3d } from '../../features/garagem/adiantar';
 import { useIdioma, useTextos } from '../i18n/idioma';
 import { AsaTraseira } from './AsaTraseira';
+import botao from './botao.module.css';
 import { useAsaAbertaPorPagina } from './modoDrs';
 import { AvisoDeEspera } from './AvisoDeEspera';
 import { Busca } from './Busca';
@@ -68,6 +70,8 @@ export function Layout() {
           <div className={styles.menuDoCelular}>
             <MenuDoCelular />
           </div>
+
+          <LinkDaConta className={`${botao.secundario} ${styles.acao}`} />
         </div>
       </header>
 

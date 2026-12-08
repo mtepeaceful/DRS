@@ -122,6 +122,16 @@ export default defineConfig(({ mode }) => {
           ? false
           : undefined,
     },
+    // Nos testes de ponta a ponta o site compilado também fala com a conta pelo
+    // próprio domínio, como no Render.
+    preview: {
+      proxy: {
+        '/api/conta': {
+          target: process.env.API_DA_PREVIA ?? 'http://localhost:3333',
+          rewrite: (path) => path.replace(/^\/api/, ''),
+        },
+      },
+    },
     server: {
       port: 5173,
       proxy: {

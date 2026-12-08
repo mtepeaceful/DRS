@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
+import { LinkDaConta } from '../../features/conta/LinkDaConta';
 import { useTextos } from '../i18n/idioma';
 import { Icone } from './Icone';
 import { LinkDoMenu } from './MenuPrincipal';
@@ -94,6 +95,9 @@ export function MenuDoCelular() {
             </ul>
           </section>
         ))}
+        <div className={styles.sessao}>
+          <LinkDaConta className={styles.link} />
+        </div>
       </nav>
     </div>
   );

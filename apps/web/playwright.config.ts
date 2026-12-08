@@ -37,13 +37,15 @@ export default defineConfig({
         ARMAZENAMENTO: 'memoria',
         TAREFAS_EM_SEGUNDO_PLANO: 'false',
         ORIGENS_PERMITIDAS: SITE,
+        SEGREDO_DA_CONTA: 'segredo-da-conta-nos-testes-de-ponta-a-ponta',
+        URL_DO_SITE: SITE,
       },
     },
     {
       command: 'vite build && vite preview --host 127.0.0.1 --port 5174 --strictPort',
       url: SITE,
       reuseExistingServer: false,
-      env: { VITE_API_URL: API },
+      env: { VITE_API_URL: API, API_DA_PREVIA: API },
     },
   ],
 });

@@ -20,6 +20,10 @@ services:
         sync: false
       - key: ORIGENS_PERMITIDAS
         sync: false
+      - key: SEGREDO_DA_CONTA
+        generateValue: true
+      - key: URL_DO_SITE
+        value: https://drs-umcj.onrender.com
 
   - type: web
     name: drs
@@ -31,6 +35,11 @@ services:
       pnpm --filter @drs/web build
     staticPublishPath: apps/web/dist
     routes:
+      # A conta (cadastro e login) passa pelo próprio domínio do site: o cookie
+      # da sessão fica no site, e o navegador não o bloqueia como de terceiros.
+      - type: rewrite
+        source: /api/conta/*
+        destination: https://drs-api-s9e1.onrender.com/conta/*
       - type: rewrite
         source: /*
         destination: /index.html

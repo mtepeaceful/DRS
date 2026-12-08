@@ -4,6 +4,7 @@ import styles from './VolantePage.module.css';
 import { useTextos } from '../../shared/i18n/idioma';
 import { quandoO3dPuderComecar } from '../garagem/suporte';
 import type { ModeloDoSite } from '../garagem/modelos';
+import { ancorasDe, chaveDoPino } from './ancoras';
 import { PONTOS, pontosNoIdioma } from './pontos';
 
 const TEXTOS = {
@@ -65,19 +66,20 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
         return;
       }
       const carregando = atual.carregando();
-      for (const ponto of PONTOS) {
-        const marcador = marcadores.current.get(ponto.id);
-        const { x, y, visivel } = atual.projetar(ponto.id, ponto.ponto);
-        if (marcador) {
-          marcador.style.transform = `translate(${x}px, ${y}px)`;
-          // O número vai para o lado de fora do volante.
-          const lado = x < (recipiente.current?.clientWidth ?? 0) / 2 ? '-1' : '1';
-          if (marcador.dataset.lado !== lado) {
-            marcador.dataset.lado = lado;
-            marcador.style.setProperty('--lado', lado);
-          }
-          marcador.hidden = carregando || !visivel;
+      for (const [chave, marcador] of marcadores.current) {
+        const ponto = PONTOS.find((candidato) => candidato.id === chave.split('~')[0]);
+        if (!ponto) {
+          continue;
         }
+        const { x, y, visivel } = atual.projetar(chave, ponto.ponto);
+        marcador.style.transform = `translate(${x}px, ${y}px)`;
+        // O número vai para o lado de fora do volante.
+        const lado = x < (recipiente.current?.clientWidth ?? 0) / 2 ? '-1' : '1';
+        if (marcador.dataset.lado !== lado) {
+          marcador.dataset.lado = lado;
+          marcador.style.setProperty('--lado', lado);
+        }
+        marcador.hidden = carregando || !visivel;
       }
     }
 
@@ -163,31 +165,37 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
         </div>
       )}
       <div className={styles.marcadores} hidden={!comNumeros}>
-        {pontosNoIdioma().map((ponto, indice) => (
-          <button
-            key={ponto.id}
-            ref={(elemento) => {
-              if (elemento) {
-                marcadores.current.set(ponto.id, elemento);
-              } else {
-                marcadores.current.delete(ponto.id);
-              }
-            }}
-            type="button"
-            hidden
-            className={ponto.id === selecionado ? styles.marcadorAtivo : styles.marcador}
-            aria-label={ponto.nome}
-            aria-pressed={ponto.id === selecionado}
-            onClick={() => aoSelecionar(ponto.id)}
-          >
-            <span className={styles.pino} />
-            <span className={styles.traco} />
-            <span className={styles.etiqueta}>
-              {indice + 1}
-              <span className={styles.etiquetaNome}>{ponto.nome}</span>
-            </span>
-          </button>
-        ))}
+        {pontosNoIdioma(modelo).flatMap((ponto, indice) =>
+          // Um botão que aparece mais de uma vez ganha um pino em cada lugar.
+          Array.from({ length: Math.max(1, ancorasDe(modelo, ponto.id).length) }, (_, vez) => {
+            const chave = chaveDoPino(ponto.id, vez);
+            return (
+              <button
+                key={chave}
+                ref={(elemento) => {
+                  if (elemento) {
+                    marcadores.current.set(chave, elemento);
+                  } else {
+                    marcadores.current.delete(chave);
+                  }
+                }}
+                type="button"
+                hidden
+                className={ponto.id === selecionado ? styles.marcadorAtivo : styles.marcador}
+                aria-label={ponto.nome}
+                aria-pressed={ponto.id === selecionado}
+                onClick={() => aoSelecionar(ponto.id)}
+              >
+                <span className={styles.pino} />
+                <span className={styles.traco} />
+                <span className={styles.etiqueta}>
+                  {indice + 1}
+                  {vez === 0 && <span className={styles.etiquetaNome}>{ponto.nome}</span>}
+                </span>
+              </button>
+            );
+          }),
+        )}
       </div>
     </div>
   );

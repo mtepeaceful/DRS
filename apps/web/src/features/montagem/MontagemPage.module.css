@@ -101,6 +101,13 @@
   gap: 20px;
 }
 
+.perfil {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  align-items: start;
+  gap: 20px;
+}
+
 .vitrine {
   position: sticky;
   top: 16px;
@@ -463,6 +470,80 @@
   font-weight: 700;
 }
 
+.minhaGaragem {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--cor-linha);
+}
+
+.rotulo {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.campoDoNome {
+  padding: 9px 12px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.campoDoNome:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.vagas {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vaga {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+}
+
+.nomeDaVaga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.numeroDaVaga {
+  margin-right: 6px;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.selo {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--acento-da-pintura, var(--cor-corrida));
+  color: #fff;
+  font-size: 0.72rem;
+}
+
+.acoesDaVaga {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 @media (max-width: 620px) {
   .listaDeEquipes {
     grid-template-columns: none;
@@ -480,7 +561,8 @@
 }
 
 @media (max-width: 860px) {
-  .layout {
+  .layout,
+  .perfil {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -517,6 +599,15 @@
 
   .layout {
     gap: 14px;
+  }
+
+  /* No celular, as vagas ficam depois das peças. */
+  .pecas {
+    order: 1;
+  }
+
+  .minhaGaragem {
+    order: 2;
   }
 }
 

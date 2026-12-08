@@ -206,3 +206,18 @@
   color: var(--cor-texto-suave);
   font-size: 0.85rem;
 }
+
+.avisoDeConfirmar {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgb(245 197 66 / 0.5);
+  border-radius: var(--raio-pequeno);
+  background: rgb(245 197 66 / 0.08);
+  color: var(--cor-texto);
+  font-size: 0.88rem;
+}
+
+.avisoDeConfirmar p {
+  margin: 0;
+}

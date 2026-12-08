@@ -4,9 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
-import { useSessaoAtiva } from '../../shared/api/sessao';
 import { listaDeEquipes } from '../equipes/api';
-import { ImportarTemporada } from '../importacao/ImportarTemporada';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { listaDePilotos, PILOTOS_POR_PAGINA } from './api';
 import { CartaoDoPiloto } from './CartaoDoPiloto';
@@ -30,10 +28,9 @@ const TEXTOS = {
     nenhum: 'Nenhum piloto encontrado',
     vazio: 'O grid está vazio',
     limpar: 'Limpar busca',
-    cadastrar: 'Cadastrar o primeiro piloto',
     nada: (busca: string) =>
       `Nada corresponde a “${busca}”. Confira a grafia ou busque pelo nome da equipe.`,
-    cadastre: 'Cadastre um piloto para ele aparecer aqui.',
+    cadastre: 'Os pilotos aparecem aqui assim que a temporada for importada.',
     pilotos: 'Pilotos',
     creditos: 'Fotos do Wikimedia Commons, com autor e licença na página de cada piloto.',
     paginacao: 'Paginação',
@@ -55,10 +52,9 @@ const TEXTOS = {
     nenhum: 'No drivers found',
     vazio: 'The grid is empty',
     limpar: 'Clear search',
-    cadastrar: 'Add the first driver',
     nada: (busca: string) =>
       `Nothing matches “${busca}”. Check the spelling or search by team name.`,
-    cadastre: 'Add a driver for them to show up here.',
+    cadastre: 'Drivers show up here as soon as the season is imported.',
     pilotos: 'Drivers',
     creditos: 'Photos from Wikimedia Commons, with author and license on each driver’s page.',
     paginacao: 'Pagination',
@@ -128,7 +124,6 @@ export function PilotosPage() {
     return () => window.removeEventListener('keydown', focarBusca);
   }, []);
 
-  const logado = useSessaoAtiva();
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
   const pilotos = useQuery(listaDePilotos(busca, pagina));
@@ -157,8 +152,6 @@ export function PilotosPage() {
         <Link to="/comparar" className={styles.comparar}>
           {t.comparar}
         </Link>
-
-        {logado && <ImportarTemporada />}
 
         <form role="search" className={styles.busca} onSubmit={aplicarBusca}>
           <label htmlFor="busca" className="apenas-leitor">
@@ -236,11 +229,7 @@ export function PilotosPage() {
               <Link to="/pilotos" className={botao.secundario}>
                 {t.limpar}
               </Link>
-            ) : (
-              <Link to="/pilotos/novo" className={botao.primario}>
-                {t.cadastrar}
-              </Link>
-            )
+            ) : undefined
           }
         >
           {busca ? t.nada(busca) : t.cadastre}

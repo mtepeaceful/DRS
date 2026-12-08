@@ -1,6 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { gerarHashDaSenha } from '../api/src/infra/seguranca/senha.js';
-import { SENHA_DO_ADMINISTRADOR } from './e2e/credenciais.js';
 
 const API = 'http://127.0.0.1:3334';
 const SITE = 'http://127.0.0.1:5174';
@@ -39,8 +37,6 @@ export default defineConfig({
         ARMAZENAMENTO: 'memoria',
         TAREFAS_EM_SEGUNDO_PLANO: 'false',
         ORIGENS_PERMITIDAS: SITE,
-        ADMIN_SENHA_HASH: await gerarHashDaSenha(SENHA_DO_ADMINISTRADOR),
-        SEGREDO_DA_SESSAO: 'segredo-dos-testes-de-ponta-a-ponta-com-folga',
       },
     },
     {

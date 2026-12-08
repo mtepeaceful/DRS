@@ -82,15 +82,6 @@ describe('Grid de pilotos', () => {
     expect(await screen.findByRole('heading', { name: 'O grid está vazio' })).toBeInTheDocument();
   });
 
-  it('esconde as ações de administrador de quem não entrou', async () => {
-    renderizar('/pilotos');
-    await screen.findByText('4 pilotos no grid');
-
-    expect(screen.queryByRole('link', { name: /Novo piloto/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Importar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument();
-  });
-
   it('pagina quando há mais pilotos que cabem na tela', async () => {
     servidor.use(
       http.get('*/api/pilotos', ({ request }) => {

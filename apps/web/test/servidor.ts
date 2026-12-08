@@ -1,8 +1,6 @@
-import type { DadosPilotoDTO, EquipeDTO, PilotoDTO } from '@drs/contracts';
+import type { EquipeDTO, PilotoDTO } from '@drs/contracts';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-
-export const SENHA_CORRETA = 'senha-de-teste-bem-longa';
 
 export const ferrari: EquipeDTO = {
   id: '6f1b0a3e-1c1f-4b7e-9a51-5c2b8f0e0001',
@@ -48,16 +46,6 @@ export const banco = {
   },
 };
 
-function autenticado(request: Request) {
-  return request.headers.get('authorization') === 'Bearer token-de-teste';
-}
-
-const naoAutorizado = () =>
-  HttpResponse.json(
-    { codigo: 'NAO_AUTORIZADO', mensagem: 'Entre como administrador.' },
-    { status: 401 },
-  );
-
 export const servidor = setupServer(
   http.get('*/api/equipes', () => HttpResponse.json(banco.equipes)),
 
@@ -101,46 +89,5 @@ export const servidor = setupServer(
           { codigo: 'PILOTO_NAO_ENCONTRADO', mensagem: 'Piloto não encontrado.' },
           { status: 404 },
         );
-  }),
-
-  http.post('*/api/pilotos', async ({ request }) => {
-    if (!autenticado(request)) {
-      return naoAutorizado();
-    }
-
-    const dados = (await request.json()) as DadosPilotoDTO;
-    const dono = banco.pilotos.find((p) => p.numero === dados.numero);
-
-    if (dono) {
-      return HttpResponse.json(
-        {
-          codigo: 'NUMERO_JA_EM_USO',
-          mensagem: `O número ${dados.numero} já pertence a ${dono.nome}.`,
-        },
-        { status: 409 },
-      );
-    }
-
-    const equipe = banco.equipes.find((e) => e.id === dados.equipeId) ?? ferrari;
-    const novo = { ...piloto(dados.numero, dados.nome, equipe, dados.titulos), pais: dados.pais };
-    banco.pilotos.push(novo);
-
-    return HttpResponse.json(novo, { status: 201 });
-  }),
-
-  http.post('*/api/sessao', async ({ request }) => {
-    const { senha } = (await request.json()) as { senha: string };
-
-    if (senha !== SENHA_CORRETA) {
-      return HttpResponse.json(
-        { codigo: 'SENHA_INCORRETA', mensagem: 'Senha incorreta.' },
-        { status: 401 },
-      );
-    }
-
-    return HttpResponse.json({
-      token: 'token-de-teste',
-      expiraEm: new Date(Date.now() + 60 * 60_000).toISOString(),
-    });
   }),
 );

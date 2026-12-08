@@ -8,7 +8,7 @@ import {
   ImportacaoRepositoryEmMemoria,
   PilotoRepositoryEmMemoria,
 } from '../../src/infra/memoria/repositorios-em-memoria.js';
-import { configuracaoDeTeste, semCalendario } from '../support/autenticacao.js';
+import { configuracaoDeTeste, semCalendario } from '../support/configuracao.js';
 
 let app: FastifyInstance;
 

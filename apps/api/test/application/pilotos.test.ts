@@ -1,12 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AtualizarPiloto } from '../../src/application/pilotos/atualizar-piloto.js';
-import { CadastrarPiloto } from '../../src/application/pilotos/cadastrar-piloto.js';
-import { ExcluirPiloto } from '../../src/application/pilotos/excluir-piloto.js';
 import { ListarPilotos } from '../../src/application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from '../../src/application/pilotos/obter-piloto.js';
 import type { Equipe } from '../../src/domain/equipe.js';
-import { EquipeInvalida, NumeroJaEmUso, PilotoNaoEncontrado } from '../../src/domain/erros.js';
+import { PilotoNaoEncontrado } from '../../src/domain/erros.js';
 import type { DadosPiloto } from '../../src/domain/piloto.js';
 import {
   EquipeRepositoryEmMemoria,
@@ -35,58 +32,6 @@ beforeEach(async () => {
   pilotos = new PilotoRepositoryEmMemoria(equipes);
   mclaren = await equipes.criar(dadosDaEquipe('McLaren'));
   ferrari = await equipes.criar(dadosDaEquipe('Ferrari'));
-});
-
-describe('CadastrarPiloto', () => {
-  it('cadastra o piloto com a equipe informada', async () => {
-    const piloto = await new CadastrarPiloto(pilotos, equipes).executar(dados());
-
-    expect(piloto).toMatchObject({ nome: 'Ayrton Senna', numero: 12, equipe: mclaren });
-  });
-
-  it('recusa uma equipe que não existe', async () => {
-    const cadastrar = new CadastrarPiloto(pilotos, equipes);
-
-    await expect(cadastrar.executar(dados({ equipeId: randomUUID() }))).rejects.toThrow(
-      EquipeInvalida,
-    );
-  });
-
-  it('recusa um número que já pertence a outro piloto', async () => {
-    const cadastrar = new CadastrarPiloto(pilotos, equipes);
-    await cadastrar.executar(dados());
-
-    await expect(cadastrar.executar(dados({ nome: 'Lando Norris' }))).rejects.toThrow(
-      NumeroJaEmUso,
-    );
-  });
-});
-
-describe('AtualizarPiloto', () => {
-  it('permite manter o próprio número', async () => {
-    const criado = await pilotos.criar(dados());
-    const atualizar = new AtualizarPiloto(pilotos, equipes);
-
-    const piloto = await atualizar.executar(criado.id, dados({ equipeId: ferrari.id }));
-
-    expect(piloto).toMatchObject({ numero: 12, equipe: ferrari });
-  });
-
-  it('recusa o número de outro piloto', async () => {
-    await pilotos.criar(dados());
-    const prost = await pilotos.criar(dados({ nome: 'Alain Prost', numero: 2 }));
-    const atualizar = new AtualizarPiloto(pilotos, equipes);
-
-    await expect(atualizar.executar(prost.id, dados({ nome: 'Alain Prost' }))).rejects.toThrow(
-      NumeroJaEmUso,
-    );
-  });
-
-  it('falha quando o piloto não existe', async () => {
-    const atualizar = new AtualizarPiloto(pilotos, equipes);
-
-    await expect(atualizar.executar(randomUUID(), dados())).rejects.toThrow(PilotoNaoEncontrado);
-  });
 });
 
 describe('ListarPilotos', () => {
@@ -124,7 +69,7 @@ describe('ListarPilotos', () => {
   });
 });
 
-describe('ObterPiloto e ExcluirPiloto', () => {
+describe('ObterPiloto', () => {
   it('obtém um piloto pelo id', async () => {
     const criado = await pilotos.criar(dados());
 
@@ -133,20 +78,6 @@ describe('ObterPiloto e ExcluirPiloto', () => {
 
   it('falha ao obter um piloto que não existe', async () => {
     await expect(new ObterPiloto(pilotos).executar(randomUUID())).rejects.toThrow(
-      PilotoNaoEncontrado,
-    );
-  });
-
-  it('exclui o piloto', async () => {
-    const criado = await pilotos.criar(dados());
-
-    await new ExcluirPiloto(pilotos).executar(criado.id);
-
-    await expect(pilotos.buscarPorId(criado.id)).resolves.toBeNull();
-  });
-
-  it('falha ao excluir um piloto que não existe', async () => {
-    await expect(new ExcluirPiloto(pilotos).executar(randomUUID())).rejects.toThrow(
       PilotoNaoEncontrado,
     );
   });

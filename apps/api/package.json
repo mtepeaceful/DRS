@@ -11,8 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "test:integracao": "vitest run --project integracao",
     "db:migrate": "tsx --env-file-if-exists=.env src/scripts/migrar.ts",
-    "db:migrate:prod": "node --env-file-if-exists=.env dist/scripts/migrar.js",
-    "gerar-credenciais": "tsx src/scripts/gerar-credenciais.ts"
+    "db:migrate:prod": "node --env-file-if-exists=.env dist/scripts/migrar.js"
   },
   "dependencies": {
     "@drs/contracts": "workspace:*",

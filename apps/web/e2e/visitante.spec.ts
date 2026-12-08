@@ -26,13 +26,6 @@ test('navega pelo menu até o grid e as equipes', async ({ page }) => {
   await expect(trilha.locator('[aria-current="page"]')).toHaveText('Equipes');
 });
 
-test('pede login para cadastrar e lembra de onde a pessoa veio', async ({ page }) => {
-  await page.goto('/pilotos/novo');
-
-  await expect(page).toHaveURL(/\/entrar\?voltar=%2Fpilotos%2Fnovo$/);
-  await expect(page.getByRole('heading', { name: 'Área do administrador' })).toBeVisible();
-});
-
 test('mostra uma página própria para endereço inexistente', async ({ page }) => {
   await page.goto('/endereco-que-nao-existe');
 

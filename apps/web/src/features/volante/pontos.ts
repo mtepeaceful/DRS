@@ -1,4 +1,6 @@
 import { idiomaAtual } from '../../shared/i18n/idioma';
+import type { ModeloDoSite } from '../garagem/modelos';
+import { ANCORAS } from './ancoras';
 import type { PontoDoVolante } from './cena';
 
 export interface PontoExplicado {
@@ -9,7 +11,12 @@ export interface PontoExplicado {
   ponto: PontoDoVolante;
   /** Termos do glossário ligados ao ponto. */
   termos: readonly string[];
+  /** Só aparece nos volantes que têm esse botão (veja ancoras.ts). */
+  opcional?: boolean;
 }
+
+/** Os botões que só alguns volantes têm; ficam no meio da frente até serem medidos. */
+const NA_FRENTE: PontoDoVolante = [0, 0, -1];
 
 /**
  * O que tem num volante de F1 de 2026. Cada equipe arruma os botões do seu
@@ -120,6 +127,130 @@ export const PONTOS: readonly PontoExplicado[] = [
       'O volante sai inteiro da coluna de direção num puxão: sem isso, o piloto não consegue entrar nem sair do cockpit apertado. As regras pedem que ele saia do carro em 5 segundos.',
     termos: [],
   },
+  {
+    id: 'mais-menos',
+    nome: 'Mais e menos (+1, +10)',
+    ponto: NA_FRENTE,
+    texto:
+      'Os botões +1 e +10, e os de menos, mudam o valor do seletor escolhido de um em um ou de dez em dez. Assim o piloto acerta um ajuste sem girar o seletor várias vezes.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'curva',
+    nome: 'Ajustes por curva',
+    ponto: NA_FRENTE,
+    texto:
+      'As rodinhas com números na lateral mudam ajustes para cada fase da curva: entrada (ENTRY), meio (MID) e curvas rápidas (HI SPEED). O piloto gira com o polegar sem largar o volante.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'estrategia',
+    nome: 'Estratégia (STRAT, MODE)',
+    ponto: NA_FRENTE,
+    texto:
+      'Um seletor com combinações prontas de motor, bateria e consumo para cada momento da corrida: classificação, ataque, poupar combustível, safety car. O engenheiro diz o número pelo rádio e o piloto gira até ele.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'multifuncao',
+    nome: 'Multifunção (MFA)',
+    ponto: NA_FRENTE,
+    texto:
+      'Escolhe qual ajuste os botões de mais e menos vão mexer: pneus, freio motor, carga da bateria e dezenas de outros. É um menu dentro do volante.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'confirmar',
+    nome: 'Confirmar (OK, ACK)',
+    ponto: NA_FRENTE,
+    texto:
+      'Responde ao engenheiro que a mensagem chegou ou confirma uma mudança feita no volante, sem precisar falar no rádio.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'cancelar',
+    nome: 'Cancelar (X)',
+    ponto: NA_FRENTE,
+    texto:
+      'Desfaz o último ajuste ou apaga um aviso da tela. Serve para quando o piloto gira um seletor sem querer.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'parada',
+    nome: 'Confirmar parada (PC)',
+    ponto: NA_FRENTE,
+    texto:
+      'Avisa a equipe que o piloto entendeu a chamada e vai entrar no box nesta volta, para os mecânicos prepararem os pneus.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'marcar',
+    nome: 'Marcar nos dados (MARK, LM)',
+    ponto: NA_FRENTE,
+    texto:
+      'Deixa uma marca nos dados no ponto exato da pista. Depois da sessão, o engenheiro procura a marca para ver o que o piloto sentiu ali, como uma saída de traseira.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'pneus',
+    nome: 'Pneus (TYRE)',
+    ponto: NA_FRENTE,
+    texto:
+      'Diz ao carro qual pneu está montado: macio, médio, duro, intermediário ou de chuva. Os sistemas do carro se ajustam a cada tipo.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'pagina',
+    nome: 'Página da tela (DISP)',
+    ponto: NA_FRENTE,
+    texto: 'Troca a página da tela: tempos, temperatura dos pneus, energia da bateria, avisos.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 're',
+    nome: 'Marcha à ré (REV)',
+    ponto: NA_FRENTE,
+    texto:
+      'Engata a ré. Quase nunca é usada, mas a regra exige que o carro consiga andar para trás, por exemplo para sair de uma área de escape.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'falha',
+    nome: 'Modo de falha (FAIL)',
+    ponto: NA_FRENTE,
+    texto:
+      'Se um sensor quebra, este botão põe o carro num modo de reserva que ignora o sensor com defeito, para o piloto conseguir terminar a corrida.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'oleo',
+    nome: 'Óleo (OIL)',
+    ponto: NA_FRENTE,
+    texto: 'Passa óleo de um tanque auxiliar para o motor quando o nível cai durante a corrida.',
+    termos: [],
+    opcional: true,
+  },
+  {
+    id: 'configuraveis',
+    nome: 'Botões da equipe',
+    ponto: NA_FRENTE,
+    texto:
+      'Alguns botões têm siglas que só a equipe conhece (como ACS, SLM, S3 ou BW). A função deles muda de pista para pista e as equipes não divulgam: podem ligar um ajuste extra, um aviso ou um teste pedido pelo engenheiro.',
+    termos: [],
+    opcional: true,
+  },
 ];
 
 const EM_INGLES: Record<string, Pick<PontoExplicado, 'nome' | 'texto'>> = {
@@ -188,12 +319,87 @@ const EM_INGLES: Record<string, Pick<PontoExplicado, 'nome' | 'texto'>> = {
     texto:
       'The whole wheel comes off the steering column with one pull: without it the driver could not get in or out of the tight cockpit. The rules say they must be out of the car in 5 seconds.',
   },
+  'mais-menos': {
+    nome: 'Plus and minus (+1, +10)',
+    texto:
+      'The +1 and +10 buttons, and their minus partners, change the value of the chosen dial one step or ten steps at a time, so the driver can set something without turning a dial over and over.',
+  },
+  curva: {
+    nome: 'Corner settings',
+    texto:
+      'The numbered thumbwheels on the sides change settings for each part of a corner: entry (ENTRY), mid-corner (MID) and fast corners (HI SPEED). The driver rolls them with a thumb without letting go of the wheel.',
+  },
+  estrategia: {
+    nome: 'Strategy (STRAT, MODE)',
+    texto:
+      'A dial with ready-made mixes of engine, battery and fuel use for each moment of the race: qualifying, attack, fuel saving, safety car. The engineer reads out the number on the radio and the driver turns to it.',
+  },
+  multifuncao: {
+    nome: 'Multi-function (MFA)',
+    texto:
+      'Chooses which setting the plus and minus buttons change: tyres, engine braking, battery charge and dozens more. It is a menu inside the wheel.',
+  },
+  confirmar: {
+    nome: 'Confirm (OK, ACK)',
+    texto:
+      'Tells the engineer the message got through, or confirms a change made on the wheel, without having to talk on the radio.',
+  },
+  cancelar: {
+    nome: 'Cancel (X)',
+    texto:
+      'Undoes the last change or clears a warning from the screen. Handy when the driver turns a dial by mistake.',
+  },
+  parada: {
+    nome: 'Pit confirm (PC)',
+    texto:
+      'Tells the team the driver heard the call and will pit this lap, so the mechanics get the tyres ready.',
+  },
+  marcar: {
+    nome: 'Mark the data (MARK, LM)',
+    texto:
+      'Drops a marker in the data at that exact spot on track. After the session, the engineer looks it up to see what the driver felt there, such as the rear stepping out.',
+  },
+  pneus: {
+    nome: 'Tyres (TYRE)',
+    texto:
+      'Tells the car which tyre is fitted: soft, medium, hard, intermediate or wet. The car systems adapt to each one.',
+  },
+  pagina: {
+    nome: 'Display page (DISP)',
+    texto: 'Flips the screen page: lap times, tyre temperatures, battery energy, warnings.',
+  },
+  re: {
+    nome: 'Reverse (REV)',
+    texto:
+      'Engages reverse. Hardly ever used, but the rules say the car must be able to back up, for example out of a run-off area.',
+  },
+  falha: {
+    nome: 'Failure mode (FAIL)',
+    texto:
+      'If a sensor breaks, this button puts the car in a backup mode that ignores the faulty sensor, so the driver can finish the race.',
+  },
+  oleo: {
+    nome: 'Oil (OIL)',
+    texto: 'Pumps oil from a reserve tank into the engine when the level drops during the race.',
+  },
+  configuraveis: {
+    nome: 'Team buttons',
+    texto:
+      'Some buttons carry codes only the team knows (such as ACS, SLM, S3 or BW). What they do changes from track to track and teams keep it private: they can switch on an extra setting, a warning or a test the engineer asks for.',
+  },
 };
 
-export function pontosNoIdioma(): readonly PontoExplicado[] {
+/**
+ * Os pontos no idioma do site. Com um modelo, só os botões que o volante
+ * dele tem (os opcionais entram quando estão medidos em ancoras.ts).
+ */
+export function pontosNoIdioma(modelo?: ModeloDoSite): readonly PontoExplicado[] {
+  const doVolante = modelo
+    ? PONTOS.filter((ponto) => !ponto.opcional || ANCORAS[modelo][ponto.id])
+    : PONTOS;
   if (idiomaAtual() !== 'en') {
-    return PONTOS;
+    return doVolante;
   }
 
-  return PONTOS.map((ponto) => ({ ...ponto, ...EM_INGLES[ponto.id] }));
+  return doVolante.map((ponto) => ({ ...ponto, ...EM_INGLES[ponto.id] }));
 }

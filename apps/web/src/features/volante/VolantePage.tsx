@@ -44,11 +44,12 @@ export function VolantePage() {
   const [parametros, setParametros] = useSearchParams();
   const [com3d] = useState(temWebgl);
   const t = useTextos(TEXTOS);
-  const pontos = pontosNoIdioma();
-  const idDoPonto = parametros.get('parte');
-  const ponto = pontos.find((candidato) => candidato.id === idDoPonto) ?? null;
   const equipe =
     EQUIPES.find((item) => item.id === parametros.get('equipe')) ?? (EQUIPES[0] as EquipeDaGaragem);
+  // Cada volante mostra os botões que tem.
+  const pontos = pontosNoIdioma(carroDaEquipe(equipe.id));
+  const idDoPonto = parametros.get('parte');
+  const ponto = pontos.find((candidato) => candidato.id === idDoPonto) ?? null;
   const detalhe = useRef<HTMLElement>(null);
 
   function mudar(chave: string, valor: string | null) {

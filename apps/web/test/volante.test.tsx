@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PONTOS } from '../src/features/volante/pontos';
-import { ANCORAS } from '../src/features/volante/ancoras';
+import { ANCORAS, ancorasDe } from '../src/features/volante/ancoras';
 import { TERMOS } from '../src/features/glossario/termos';
 import { renderizar } from './renderizar';
 
@@ -22,12 +22,14 @@ describe('Partes do volante', () => {
 });
 
 describe('Botões em cada volante', () => {
-  it('marca os 13 pontos no volante de todas as equipes, dentro da caixa dele', () => {
-    for (const [modelo, ancoras] of Object.entries(ANCORAS)) {
+  it('marca os 13 pontos básicos em todas as equipes, e os extras dentro da caixa do volante', () => {
+    for (const modelo of Object.keys(ANCORAS) as (keyof typeof ANCORAS)[]) {
       for (const ponto of PONTOS) {
-        const ancora = ancoras[ponto.id];
-        expect(ancora, `${modelo} → ${ponto.id}`).toBeDefined();
-        for (const valor of ancora ?? []) {
+        const posicoes = ancorasDe(modelo, ponto.id);
+        if (!ponto.opcional) {
+          expect(posicoes.length, `${modelo} → ${ponto.id}`).toBeGreaterThan(0);
+        }
+        for (const valor of posicoes.flat()) {
           expect(Math.abs(valor), `${modelo} → ${ponto.id}`).toBeLessThanOrEqual(1);
         }
       }

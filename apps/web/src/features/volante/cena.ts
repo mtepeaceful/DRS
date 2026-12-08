@@ -17,7 +17,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { carregarVolante } from '../garagem/modelo';
 import type { ModeloDoSite } from '../garagem/modelos';
 import { desenhoPorSoftware, preferePoucoMovimento } from '../garagem/suporte';
-import { ANCORAS } from './ancoras';
+import { ancorasDe, chaveDoPino } from './ancoras';
 
 /**
  * Um ponto no volante, em medidas relativas à caixa dele, vista do piloto:
@@ -37,6 +37,7 @@ export interface CenaDoVolante {
   /** Vira o volante para mostrar as costas (borboletas e engate) ou a frente. */
   virar: (costas: boolean) => void;
   focar: (id: string | null, ponto?: PontoDoVolante) => void;
+  /** id é a chave do pino (veja chaveDoPino). */
   projetar: (id: string, ponto: PontoDoVolante) => PontoNaTela;
   carregando: () => boolean;
   destruir: () => void;
@@ -238,18 +239,21 @@ export function montarVolante(
     }
     const raio = new Raycaster();
     for (const { id, ponto } of opcoes.pontos ?? []) {
-      const [u, v] = ANCORAS[modelo]?.[id] ?? ponto;
+      const medidas = ancorasDe(modelo, id);
+      const posicoes = medidas.length ? medidas : [[ponto[0], ponto[1]] as const];
       const costas = ponto[2] > 0.3;
-      const origem = new Vector3(
-        centro.x + (costas ? 4 : -4) * metade.x,
-        centro.y + v * metade.y,
-        centro.z + u * metade.z,
-      );
-      raio.set(origem, new Vector3(costas ? -1 : 1, 0, 0));
-      const [toque] = raio.intersectObject(volante, true);
-      if (toque) {
-        naSuperficie.set(id, toque.point.clone());
-      }
+      posicoes.forEach(([u, v], indice) => {
+        const origem = new Vector3(
+          centro.x + (costas ? 4 : -4) * metade.x,
+          centro.y + v * metade.y,
+          centro.z + u * metade.z,
+        );
+        raio.set(origem, new Vector3(costas ? -1 : 1, 0, 0));
+        const [toque] = raio.intersectObject(volante as Object3D, true);
+        if (toque) {
+          naSuperficie.set(chaveDoPino(id, indice), toque.point.clone());
+        }
+      });
     }
   }
 

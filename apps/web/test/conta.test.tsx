@@ -150,6 +150,16 @@ describe('conta', () => {
     });
   });
 
+  it('explica quando o link de confirmação falha', async () => {
+    conectado = usuario();
+    localStorage.setItem('drs:conectado', '1');
+    renderizar('/conta?email=confirmado&error=INVALID_USER');
+
+    expect(
+      await screen.findByText(/O link de confirmação não funcionou\. Esse link é de outra conta/),
+    ).toBeVisible();
+  });
+
   it('liga e desliga a newsletter na página da conta', async () => {
     conectado = usuario({ newsletter: true });
     localStorage.setItem('drs:conectado', '1');

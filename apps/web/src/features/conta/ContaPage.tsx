@@ -6,6 +6,7 @@ import { porIdioma, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { CampoDeSenha } from '../../shared/ui/Campo';
 import {
+  ErroDaConta,
   useExcluirConta,
   useReenviarConfirmacao,
   useSair,
@@ -24,6 +25,7 @@ const TEXTOS = {
     titulo: 'Sua conta',
     carregando: 'Carregando a conta…',
     confirmado: 'Email confirmado. Obrigado!',
+    linkFalhou: 'O link de confirmação não funcionou.',
     dados: 'Dados',
     apelido: 'Apelido',
     email: 'Email',
@@ -60,6 +62,7 @@ const TEXTOS = {
     titulo: 'Your account',
     carregando: 'Loading the account…',
     confirmado: 'Email confirmed. Thanks!',
+    linkFalhou: 'The confirmation link did not work.',
     dados: 'Details',
     apelido: 'Username',
     email: 'Email',
@@ -134,6 +137,11 @@ function PainelDaConta({ usuario }: { usuario: Usuario }) {
           <p className={styles.texto}>{t.titulo}</p>
         </header>
 
+        {parametros.get('error') && !usuario.emailVerified && (
+          <p className={styles.erro} role="alert">
+            {t.linkFalhou} {mensagem(new ErroDaConta(400, parametros.get('error') ?? ''))}
+          </p>
+        )}
         {parametros.get('email') === 'confirmado' && usuario.emailVerified && (
           <p className={styles.sucesso} role="status">
             {t.confirmado}

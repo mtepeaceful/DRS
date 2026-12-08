@@ -16,6 +16,10 @@ const TEXTOS = {
     PASSWORD_TOO_LONG: `Use no máximo ${SENHA.maximo} caracteres na senha.`,
     INVALID_EMAIL: 'Digite um email válido.',
     INVALID_TOKEN: 'Esse link expirou ou já foi usado. Peça outro.',
+    TOKEN_EXPIRED: 'Esse link expirou. Peça outro.',
+    INVALID_USER:
+      'Esse link é de outra conta. Saia desta conta e abra o link de novo, ou peça um link para esta.',
+    USER_NOT_FOUND: 'A conta desse link não existe mais.',
     CARRO_FORA_DA_REGRA:
       'Esse carro usa peças que a equipe não pode usar ou passa do teto de gastos.',
     NAO_AUTENTICADO: 'Entre de novo na sua conta para continuar.',
@@ -40,6 +44,10 @@ const TEXTOS = {
     PASSWORD_TOO_LONG: `Use at most ${SENHA.maximo} characters in the password.`,
     INVALID_EMAIL: 'Enter a valid email.',
     INVALID_TOKEN: 'This link has expired or was already used. Ask for a new one.',
+    TOKEN_EXPIRED: 'This link has expired. Ask for a new one.',
+    INVALID_USER:
+      'This link belongs to another account. Sign out and open the link again, or ask for a link for this account.',
+    USER_NOT_FOUND: 'The account of this link no longer exists.',
     CARRO_FORA_DA_REGRA: 'This car uses parts the team cannot use or goes over the cost cap.',
     NAO_AUTENTICADO: 'Sign in to your account again to continue.',
     GOD_MODE_DESLIGADO: 'This car was built in god mode, which is off. Turn it on to keep it.',

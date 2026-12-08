@@ -161,3 +161,19 @@ export const verificacoes = pgTable(
   },
   (tabela) => [index('verificacoes_identificador_idx').on(tabela.identifier)],
 );
+
+/** Os carros guardados de cada usuário e qual fica exposto no perfil. */
+export const garagens = pgTable(
+  'garagens',
+  {
+    usuarioId: text('usuario_id')
+      .primaryKey()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    vagas: jsonb().notNull(),
+    exposto: smallint(),
+    atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    check('garagens_exposto_valido', sql`${tabela.exposto} is null or ${tabela.exposto} >= 0`),
+  ],
+);

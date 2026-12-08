@@ -7,6 +7,7 @@ import { bancoDaContaEmMemoria } from '../../src/infra/criar-repositorios.js';
 import {
   CampeoesRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
+  GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
   PilotoRepositoryEmMemoria,
 } from '../../src/infra/memoria/repositorios-em-memoria.js';
@@ -31,6 +32,7 @@ async function criarApp({ limitarTentativas = false, carteiroQuebrado = false } 
       pilotos: new PilotoRepositoryEmMemoria(equipes),
       importacoes: new ImportacaoRepositoryEmMemoria(),
       campeoes: new CampeoesRepositoryEmMemoria(),
+      garagens: new GaragemRepositoryEmMemoria(),
     },
     {
       ...configuracaoDeTeste,
@@ -335,5 +337,66 @@ describe('limites', () => {
     const resposta = await cadastrar({ name: 'x'.repeat(20 * 1024) });
 
     expect(resposta.statusCode).toBe(413);
+  });
+});
+
+describe('garagem na conta', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: { 'asa-dianteira': 'carga' },
+    pintura: null,
+    volante: null,
+  };
+
+  function guardar(garagem: object, cookie?: string, origin = SITE) {
+    return app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: garagem,
+      headers: { origin, ...(cookie ? { cookie } : {}) },
+    });
+  }
+
+  it('exige a conta', async () => {
+    await criarApp();
+
+    expect((await app.inject({ method: 'GET', url: '/conta/garagem' })).statusCode).toBe(401);
+    expect((await guardar({ vagas: [null, null], exposto: null })).statusCode).toBe(401);
+  });
+
+  it('começa vazia, guarda os carros e devolve o que guardou', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    const vazia = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
+    const guardada = await guardar({ vagas: [null, carro], exposto: 1 }, cookie);
+    const lida = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
+
+    expect(vazia.json()).toEqual({ vagas: [null, null], exposto: null });
+    expect(guardada.statusCode).toBe(200);
+    expect(lida.json()).toEqual({ vagas: [null, carro], exposto: 1 });
+  });
+
+  it('recusa carro fora da regra, mais de duas vagas e pedido de outro site', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    const foraDaRegra = await guardar(
+      { vagas: [{ ...carro, pecas: { 'asa-dianteira': 'foguete' } }, null], exposto: 0 },
+      cookie,
+    );
+    const tresVagas = await guardar({ vagas: [carro, carro, carro], exposto: 0 }, cookie);
+    const deFora = await guardar(
+      { vagas: [carro, null], exposto: 0 },
+      cookie,
+      'https://site-malicioso.example',
+    );
+
+    expect(foraDaRegra.statusCode).toBe(422);
+    expect(foraDaRegra.json()).toMatchObject({ codigo: 'CARRO_FORA_DA_REGRA' });
+    expect(tresVagas.statusCode).toBe(400);
+    expect(deFora.statusCode).toBe(403);
   });
 });

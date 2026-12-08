@@ -2,6 +2,7 @@ import { fichaDoCarro, LIMITE_DE_CARROS } from '@drs/contracts';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
+import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
 import { type EquipeDaGaragem, type Montagem, equipePorId } from './catalogo';
 import { carroDaMontagem, parametrosDoCarro, useMeusCarros } from './meus-carros';
@@ -10,7 +11,11 @@ import styles from './MontagemPage.module.css';
 const TEXTOS = {
   pt: {
     titulo: 'Minha garagem',
-    resumo: `Guarde até ${LIMITE_DE_CARROS} carros e escolha um para expor no seu perfil. Eles ficam salvos neste navegador.`,
+    resumo: `Guarde até ${LIMITE_DE_CARROS} carros e escolha um para expor no seu perfil.`,
+    naConta: 'Eles ficam salvos na sua conta.',
+    noNavegador: 'Por enquanto eles ficam só neste navegador.',
+    entrar: 'Entre para guardar na conta',
+    carregando: 'Carregando seus carros…',
     nome: 'Nome do carro',
     vaga: (numero: number) => `Vaga ${numero}`,
     livre: 'Livre',
@@ -26,7 +31,11 @@ const TEXTOS = {
   },
   en: {
     titulo: 'My garage',
-    resumo: `Keep up to ${LIMITE_DE_CARROS} cars and pick one to show on your profile. They are saved in this browser.`,
+    resumo: `Keep up to ${LIMITE_DE_CARROS} cars and pick one to show on your profile.`,
+    naConta: 'They are saved in your account.',
+    noNavegador: 'For now they are only saved in this browser.',
+    entrar: 'Sign in to keep them in your account',
+    carregando: 'Loading your cars…',
     nome: 'Car name',
     vaga: (numero: number) => `Slot ${numero}`,
     livre: 'Empty',
@@ -55,14 +64,28 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante }: Props) {
   const idDoNome = useId();
   const [nome, setNome] = useState('');
   const [aviso, setAviso] = useState('');
-  const { vagas, exposto, guardar, expor, tirar } = useMeusCarros();
+  const { vagas, exposto, naConta, carregando, erro, guardar, expor, tirar } = useMeusCarros();
+  const mensagem = useMensagemDaConta();
 
   return (
     <section className={styles.minhaGaragem} aria-labelledby={`${idDoNome}-titulo`}>
       <h2 id={`${idDoNome}-titulo`} className={styles.legenda}>
         {t.titulo}
       </h2>
-      <p className={styles.descricao}>{t.resumo}</p>
+      <p className={styles.descricao}>
+        {t.resumo} {naConta ? t.naConta : t.noNavegador}{' '}
+        {!naConta && (
+          <Link to="/entrar?voltar=/garagem" className={styles.saibaMais}>
+            {t.entrar} →
+          </Link>
+        )}
+      </p>
+      {carregando && <p className={styles.dica}>{t.carregando}</p>}
+      {erro && (
+        <p className={styles.dica} role="alert">
+          {mensagem(erro)}
+        </p>
+      )}
       <label htmlFor={idDoNome} className={styles.rotulo}>
         {t.nome}
       </label>

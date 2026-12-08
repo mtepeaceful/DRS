@@ -406,7 +406,9 @@ export const carroMontadoSchema = z.object({
     ano: z.literal(ANOS_DE_BASE),
     equipe: z.string().min(1).max(40),
   }),
-  pecas: z.record(z.string().max(40), z.string().max(40)),
+  pecas: z
+    .record(z.string().max(40), z.string().max(40))
+    .refine((pecas) => Object.keys(pecas).length <= 40, { error: 'Peças demais.' }),
   pintura: z.string().max(60).nullable(),
   volante: z.string().max(40).nullable(),
 });
@@ -429,4 +431,41 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
   const atributos = atributosDoCarro(equipe, montagem);
 
   return { equipe, montagem, atributos, nota: notaGeral(atributos) };
+}
+
+/**
+ * O carro respeita as regras como foi pedido: a base existe e nenhuma peça
+ * precisou ser trocada pela padrão (bloqueada, desconhecida ou fora do teto).
+ */
+export function carroDentroDaRegra(carro: CarroMontadoDTO) {
+  const ficha = fichaDoCarro(carro);
+
+  return (
+    ficha !== null &&
+    Object.entries(carro.pecas).every(
+      ([categoria, peca]) => (ficha.montagem as Record<string, string>)[categoria] === peca,
+    )
+  );
+}
+
+/** As vagas da pessoa e qual carro fica exposto no perfil. */
+export const garagemDoUsuarioSchema = z
+  .object({
+    vagas: z.array(carroMontadoSchema.nullable()).length(LIMITE_DE_CARROS),
+    exposto: z
+      .number()
+      .int()
+      .min(0)
+      .max(LIMITE_DE_CARROS - 1)
+      .nullable(),
+  })
+  .refine(({ vagas, exposto }) => exposto === null || vagas[exposto] !== null, {
+    error: 'O carro exposto precisa estar numa vaga.',
+    path: ['exposto'],
+  });
+
+export type GaragemDoUsuarioDTO = z.infer<typeof garagemDoUsuarioSchema>;
+
+export function garagemVazia(): GaragemDoUsuarioDTO {
+  return { vagas: Array.from({ length: LIMITE_DE_CARROS }, () => null), exposto: null };
 }

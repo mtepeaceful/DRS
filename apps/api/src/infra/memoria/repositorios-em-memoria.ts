@@ -1,6 +1,8 @@
+import type { GaragemDoUsuarioDTO } from '@drs/contracts';
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
+import type { GaragemRepository } from '../../application/ports/garagem-repository.js';
 import type { ReservaRepository } from '../../application/ports/reserva-repository.js';
 import type { Campeao } from '../../application/ports/fonte-da-historia.js';
 import type { ImportacaoRepository } from '../../application/ports/importacao-repository.js';
@@ -180,5 +182,17 @@ export class ReservaRepositoryEmMemoria implements ReservaRepository {
 
   async guardar(chave: string, dados: unknown): Promise<void> {
     this.porChave.set(chave, structuredClone(dados));
+  }
+}
+
+export class GaragemRepositoryEmMemoria implements GaragemRepository {
+  readonly garagens = new Map<string, GaragemDoUsuarioDTO>();
+
+  async buscar(usuarioId: string) {
+    return structuredClone(this.garagens.get(usuarioId) ?? null);
+  }
+
+  async guardar(usuarioId: string, garagem: GaragemDoUsuarioDTO) {
+    this.garagens.set(usuarioId, structuredClone(garagem));
   }
 }

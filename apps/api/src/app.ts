@@ -25,6 +25,7 @@ import { PreencherFotosDosPilotos } from './application/pilotos/preencher-fotos-
 import { ListarPilotos } from './application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from './application/pilotos/obter-piloto.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
+import type { GaragemRepository } from './application/ports/garagem-repository.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
 import type { FonteDaHistoria } from './application/ports/fonte-da-historia.js';
@@ -43,6 +44,7 @@ import { agendarTarefas } from './infra/agendar-tarefas.js';
 import type { Autenticacao } from './infra/conta/autenticacao.js';
 import { rotasCalendario } from './infra/http/rotas-calendario.js';
 import { rotasConta } from './infra/http/rotas-conta.js';
+import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
 import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
@@ -61,6 +63,8 @@ export interface Repositorios {
   campeoes: CampeoesRepository;
   /** Cópias das listas da Jolpica para quando ela falha. Sem ele, não há reserva. */
   reserva?: ReservaRepository;
+  /** Os carros guardados nas contas. Sem ele (ou sem a conta), não há garagem na conta. */
+  garagens?: GaragemRepository;
 }
 
 export interface ConfiguracaoDoApp {
@@ -81,7 +85,7 @@ export interface ConfiguracaoDoApp {
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
 
 export async function buildApp(
-  { pilotos, equipes, importacoes, campeoes, reserva }: Repositorios,
+  { pilotos, equipes, importacoes, campeoes, reserva, garagens }: Repositorios,
   {
     fonteDeDados,
     historia,
@@ -127,6 +131,10 @@ export async function buildApp(
 
   if (conta) {
     await app.register(rotasConta, conta);
+
+    if (garagens) {
+      await app.register(rotasGaragemDaConta, { ...conta, garagens });
+    }
   }
 
   await app.register(rotasPilotos, {

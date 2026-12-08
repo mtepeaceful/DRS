@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   atributos,
@@ -16,6 +17,7 @@ import {
 } from '../src/features/montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../src/features/montagem/catalogo.en';
 import { renderizar } from './renderizar';
+import { servidor } from './servidor';
 
 function equipe(id: string) {
   const encontrada = equipePorId(id);
@@ -378,5 +380,109 @@ describe('Minha garagem e meu carro', () => {
     renderizar('/meu-carro');
 
     expect(await screen.findByText('Você ainda não guardou nenhum carro')).toBeVisible();
+  });
+});
+
+describe('Minha garagem na conta', () => {
+  const carroDaAudi = {
+    versao: 1,
+    nome: 'Prata',
+    base: { ano: 2026, equipe: 'audi' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+  let naConta: { vagas: unknown[]; exposto: number | null };
+  let gravacoes: { vagas: unknown[]; exposto: number | null }[];
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('drs:conectado', '1');
+    naConta = { vagas: [carroDaAudi, null], exposto: 0 };
+    gravacoes = [];
+    servidor.use(
+      http.get('*/api/conta/get-session', () =>
+        HttpResponse.json({
+          user: {
+            id: 'u1',
+            email: 'mello@exemplo.com',
+            emailVerified: true,
+            username: 'mello',
+            displayUsername: 'Mello',
+            newsletter: false,
+            createdAt: '2026-12-08T12:00:00.000Z',
+          },
+          session: {},
+        }),
+      ),
+      http.get('*/api/conta/garagem', () => HttpResponse.json(naConta)),
+      http.put('*/api/conta/garagem', async ({ request }) => {
+        naConta = (await request.json()) as typeof naConta;
+        gravacoes.push(naConta);
+        return HttpResponse.json(naConta);
+      }),
+    );
+  });
+
+  it('mostra os carros da conta e guarda o novo no servidor', async () => {
+    const { usuario } = renderizar('/garagem?equipe=ferrari');
+
+    expect(await screen.findByText('Prata')).toBeVisible();
+    expect(screen.getByText(/Eles ficam salvos na sua conta\./)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Entre para guardar na conta/ })).toBeNull();
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 2' }));
+
+    await expect.poll(() => gravacoes.length).toBe(1);
+    expect(gravacoes[0]?.vagas[1]).toMatchObject({ base: { equipe: 'ferrari' } });
+    expect(gravacoes[0]?.exposto).toBe(0);
+    expect(localStorage.getItem('drs:meus-carros')).toBeNull();
+  });
+
+  it('ao entrar, sobe os carros do navegador para as vagas livres da conta', async () => {
+    localStorage.setItem(
+      'drs:meus-carros',
+      JSON.stringify({ vagas: [{ ...carroDaAudi, nome: 'Do navegador' }, null], exposto: 0 }),
+    );
+    renderizar('/garagem?equipe=audi');
+
+    await expect.poll(() => gravacoes.length).toBe(1);
+    expect(gravacoes[0]?.vagas.map((carro) => (carro as { nome: string } | null)?.nome)).toEqual([
+      'Prata',
+      'Do navegador',
+    ]);
+    expect(await screen.findByText('Do navegador')).toBeVisible();
+    await expect
+      .poll(() => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').vagas)
+      .toEqual([null, null]);
+  });
+
+  it('volta ao carro anterior e avisa quando o servidor recusa', async () => {
+    servidor.use(
+      http.put('*/api/conta/garagem', () =>
+        HttpResponse.json({ codigo: 'CARRO_FORA_DA_REGRA', mensagem: 'fora' }, { status: 422 }),
+      ),
+    );
+    const { usuario } = renderizar('/garagem?equipe=ferrari');
+
+    await screen.findByText('Prata');
+    await usuario.click(screen.getByRole('button', { name: 'Trocar por este · Vaga 1' }));
+
+    expect(
+      await screen.findByText(/Esse carro usa peças que a equipe não pode usar/),
+    ).toBeVisible();
+    expect(screen.getByText('Prata')).toBeVisible();
+  });
+});
+
+describe('Minha garagem sem conta', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('convida para entrar e guardar na conta', async () => {
+    renderizar('/garagem?equipe=ferrari');
+
+    expect(
+      await screen.findByRole('link', { name: /Entre para guardar na conta/ }),
+    ).toHaveAttribute('href', '/entrar?voltar=/garagem');
   });
 });

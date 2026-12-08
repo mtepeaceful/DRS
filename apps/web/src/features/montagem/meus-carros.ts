@@ -4,15 +4,21 @@ import {
   type CarroMontadoDTO,
   LIMITE_DE_CARROS,
 } from '@drs/contracts';
-import { useCallback, useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CHAVE_DA_GARAGEM,
+  gravarGaragemNaConta,
+  lerGaragemDaConta,
+  useUsuario,
+} from '../conta/api';
 import { deParametros, type EquipeDaGaragem, type Montagem, paraParametros } from './catalogo';
 
 const CHAVE = 'drs:meus-carros';
 
 /**
  * Os carros que a pessoa guardou, um por vaga (até LIMITE_DE_CARROS), e qual
- * deles fica exposto no perfil. Hoje ficam neste navegador; com a conta de
- * usuário, o mesmo formato sobe para o servidor.
+ * deles fica exposto no perfil. O mesmo formato vale no navegador e na conta.
  */
 export interface MeusCarros {
   vagas: (CarroMontadoDTO | null)[];
@@ -96,7 +102,44 @@ export function montagemDoCarro(carro: CarroMontadoDTO) {
   return deParametros(parametrosDoCarro(carro));
 }
 
-export function useMeusCarros() {
+/** Guarda o carro na vaga; o primeiro carro guardado já fica exposto. */
+function comCarro(atual: MeusCarros, vaga: number, carro: CarroMontadoDTO): MeusCarros {
+  const vagas = [...atual.vagas];
+  vagas[vaga] = carro;
+
+  return { vagas, exposto: atual.exposto ?? vaga };
+}
+
+function comExposto(atual: MeusCarros, vaga: number): MeusCarros {
+  return atual.vagas[vaga] ? { ...atual, exposto: vaga } : atual;
+}
+
+function semCarro(atual: MeusCarros, vaga: number): MeusCarros {
+  const vagas = [...atual.vagas];
+  vagas[vaga] = null;
+  const exposto = atual.exposto === vaga ? vagas.findIndex(Boolean) : atual.exposto;
+
+  return { vagas, exposto: exposto === -1 ? null : exposto };
+}
+
+/** Os carros deste navegador entram nas vagas livres da conta. */
+export function juntarNaConta(conta: MeusCarros, navegador: MeusCarros): MeusCarros {
+  const vagas = [...conta.vagas];
+
+  for (const carro of navegador.vagas) {
+    const livre = vagas.indexOf(null);
+
+    if (carro && livre !== -1) {
+      vagas[livre] = carro;
+    }
+  }
+
+  const primeiro = vagas.findIndex(Boolean);
+
+  return { vagas, exposto: conta.exposto ?? (primeiro === -1 ? null : primeiro) };
+}
+
+function useCarrosDoNavegador() {
   const [carros, setCarros] = useState(lerMeusCarros);
 
   useEffect(() => {
@@ -109,26 +152,79 @@ export function useMeusCarros() {
     };
   }, []);
 
-  const guardar = useCallback((vaga: number, carro: CarroMontadoDTO) => {
-    const atual = lerMeusCarros();
-    atual.vagas[vaga] = carro;
-    // O primeiro carro guardado já fica exposto.
-    gravar({ vagas: atual.vagas, exposto: atual.exposto ?? vaga });
-  }, []);
+  return carros;
+}
 
-  const expor = useCallback((vaga: number) => {
-    const atual = lerMeusCarros();
-    if (atual.vagas[vaga]) {
-      gravar({ ...atual, exposto: vaga });
+/**
+ * Os carros da pessoa: na conta, para quem entrou; neste navegador, para
+ * quem não entrou. Ao entrar, os carros do navegador sobem para as vagas
+ * livres da conta.
+ */
+export function useMeusCarros() {
+  const usuario = useUsuario();
+  const conectado = Boolean(usuario.data);
+  const queryClient = useQueryClient();
+  const doNavegador = useCarrosDoNavegador();
+  const daConta = useQuery({
+    queryKey: CHAVE_DA_GARAGEM,
+    queryFn: lerGaragemDaConta,
+    enabled: conectado,
+    staleTime: 60_000,
+  });
+  const salvar = useMutation({
+    mutationFn: gravarGaragemNaConta,
+    onMutate: async (nova) => {
+      await queryClient.cancelQueries({ queryKey: CHAVE_DA_GARAGEM });
+      const anterior = queryClient.getQueryData<MeusCarros>(CHAVE_DA_GARAGEM);
+      queryClient.setQueryData(CHAVE_DA_GARAGEM, nova);
+
+      return { anterior };
+    },
+    onError: (_erro, _nova, contexto) => {
+      queryClient.setQueryData(CHAVE_DA_GARAGEM, contexto?.anterior);
+    },
+  });
+  const migrou = useRef(false);
+  const { mutate } = salvar;
+
+  useEffect(() => {
+    if (!conectado) {
+      migrou.current = false;
+      return;
     }
-  }, []);
+    if (!daConta.data || migrou.current) return;
+    migrou.current = true;
 
-  const tirar = useCallback((vaga: number) => {
-    const atual = lerMeusCarros();
-    atual.vagas[vaga] = null;
-    const exposto = atual.exposto === vaga ? atual.vagas.findIndex(Boolean) : atual.exposto;
-    gravar({ vagas: atual.vagas, exposto: exposto === -1 ? null : exposto });
-  }, []);
+    if (doNavegador.vagas.some(Boolean)) {
+      mutate(juntarNaConta(daConta.data, doNavegador), {
+        onSuccess: () => gravar(vazia()),
+      });
+    }
+  }, [conectado, daConta.data, doNavegador, mutate]);
 
-  return { ...carros, guardar, expor, tirar };
+  const carros = conectado ? (daConta.data ?? vazia()) : doNavegador;
+  const mudar = useCallback(
+    (proxima: (atual: MeusCarros) => MeusCarros) => {
+      if (conectado) {
+        const atual = queryClient.getQueryData<MeusCarros>(CHAVE_DA_GARAGEM) ?? vazia();
+        mutate(proxima(atual));
+      } else {
+        gravar(proxima(lerMeusCarros()));
+      }
+    },
+    [conectado, mutate, queryClient],
+  );
+
+  return {
+    ...carros,
+    naConta: conectado,
+    carregando: conectado && daConta.isPending,
+    erro: salvar.error,
+    guardar: useCallback(
+      (vaga: number, carro: CarroMontadoDTO) => mudar((atual) => comCarro(atual, vaga, carro)),
+      [mudar],
+    ),
+    expor: useCallback((vaga: number) => mudar((atual) => comExposto(atual, vaga)), [mudar]),
+    tirar: useCallback((vaga: number) => mudar((atual) => semCarro(atual, vaga)), [mudar]),
+  };
 }

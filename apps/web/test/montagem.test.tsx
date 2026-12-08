@@ -77,17 +77,31 @@ describe('Catálogo da garagem', () => {
 
   it('não deixa estourar o teto', () => {
     const ferrari = equipe('ferrari');
-    const cheia = { ...montagemPadrao(), 'asa-dianteira': 'evolucao', 'asa-traseira': 'evolucao' };
-    const assoalho = CATEGORIAS.find((item) => item.id === 'assoalho')?.pecas.find(
-      (peca) => peca.id === 'borda',
+    const cheia = {
+      ...montagemPadrao(),
+      'asa-dianteira': 'evolucao',
+      'asa-traseira': 'evolucao',
+      assoalho: 'borda',
+    };
+    const freios = CATEGORIAS.find((item) => item.id === 'freios')?.pecas.find(
+      (peca) => peca.id === 'pincas',
     );
 
-    if (!assoalho) throw new Error('assoalho');
+    if (!freios) throw new Error('freios');
 
-    expect(disponibilidade(ferrari, cheia, 'assoalho', assoalho)).toEqual({
+    expect(orcamento(cheia).sobra).toBe(0);
+    expect(disponibilidade(ferrari, cheia, 'freios', freios)).toEqual({
       liberada: false,
-      motivo: 'Estoura o teto de gastos em US$ 5 mi.',
+      motivo: 'Estoura o teto de gastos em US$ 3 mi.',
     });
+  });
+
+  it('links antigos da suspensão e do mapa de energia continuam valendo', () => {
+    const lida = deParametros(new URLSearchParams('equipe=ferrari&suspensao=pull-rod&motor=mapa'));
+
+    expect(lida?.montagem['suspensao-traseira']).toBe('pull-rod');
+    expect(lida?.montagem.ecu).toBe('agressivo');
+    expect(lida?.montagem.motor).toBe('padrao');
   });
 
   it('as peças mudam os números do carro', () => {
@@ -104,7 +118,7 @@ describe('Catálogo da garagem', () => {
     const montagem = { ...montagemPadrao(), pneus: 'macio', motor: 'evolucao' };
 
     expect(paraParametros(ferrari, montagem).toString()).toBe(
-      'equipe=ferrari&motor=evolucao&pneus=macio',
+      'equipe=ferrari&pneus=macio&motor=evolucao',
     );
 
     const lida = deParametros(new URLSearchParams('equipe=haas&motor=evolucao&pneus=macio'));
@@ -155,10 +169,11 @@ describe('Catálogo da garagem', () => {
       'asa-dianteira': 'evolucao',
       'asa-traseira': 'evolucao',
       assoalho: 'borda',
+      freios: 'pincas',
     });
 
     expect(orcamento(montagem).sobra).toBeGreaterThanOrEqual(0);
-    expect(montagem.assoalho).toBe('padrao');
+    expect(montagem.freios).toBe('padrao');
   });
 });
 
@@ -191,7 +206,7 @@ describe('Garagem com peças', () => {
   });
 
   it('ao trocar de equipe, tira as peças que a nova equipe não pode usar', async () => {
-    const { usuario, router } = renderizar('/garagem?equipe=mercedes&motor=evolucao&pneus=duro');
+    const { usuario, router } = renderizar('/garagem?equipe=mercedes&pneus=duro&motor=evolucao');
 
     const equipes = await screen.findByRole('group', { name: 'Equipe' });
     await usuario.click(within(equipes).getByRole('radio', { name: /McLaren/ }));

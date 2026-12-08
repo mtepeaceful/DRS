@@ -13,9 +13,18 @@ export const CATEGORIAS_EN: Record<IdDaCategoria, string> = {
   'asa-dianteira': 'Front wing',
   'asa-traseira': 'Rear wing',
   assoalho: 'Floor',
-  motor: 'Power unit',
-  suspensao: 'Suspension',
+  laterais: 'Sidepods',
+  'suspensao-dianteira': 'Front suspension',
+  'suspensao-traseira': 'Rear suspension',
+  freios: 'Brakes',
+  cambio: 'Gearbox',
   pneus: 'Tyres',
+  motor: 'Combustion engine',
+  bateria: 'Battery and ERS',
+  ecu: 'ECU module',
+  altura: 'Ride height',
+  'balanco-de-freio': 'Brake bias',
+  diferencial: 'Differential',
 };
 
 export const FABRICANTES_EN: Record<string, string> = {
@@ -76,29 +85,81 @@ export const PECAS_EN: Record<string, { nome: string; descricao: string }> = {
     nome: 'Durability package',
     descricao: 'Less power, less chance of a failure.',
   },
-  'motor:mapa': {
-    nome: 'Aggressive energy map',
-    descricao: 'Uses more battery on the straights, with more wear.',
-  },
   'motor:evolucao': {
     nome: 'Factory upgrade',
     descricao: 'New engine parts, delivered first to the team that builds it.',
   },
-  'suspensao:padrao': {
+  'laterais:padrao': {
+    nome: 'Team design',
+    descricao: 'The air inlets from the start of the year.',
+  },
+  'laterais:refrigeracao': {
+    nome: 'Bigger air inlets',
+    descricao: 'A cooler engine and battery on hot tracks, with a little more drag.',
+  },
+  'laterais:rebaixo': {
+    nome: 'Wide undercut',
+    descricao: 'A deep channel on top of the sidepod sends clean air to the rear, but runs hotter.',
+  },
+  'suspensao-dianteira:padrao': {
     nome: 'Standard push-rod',
     descricao: 'Easy to set up and to repair.',
   },
-  'suspensao:macia': {
+  'suspensao-dianteira:macia': {
     nome: 'Soft setup',
     descricao: 'Rides kerbs and bumps better.',
   },
-  'suspensao:pull-rod': {
+  'suspensao-dianteira:pull-rod': {
+    nome: 'Front pull-rod',
+    descricao: 'Lower arms clean up the air that flows to the sidepods.',
+  },
+  'suspensao-dianteira:anti-mergulho': {
+    nome: 'Anti-dive geometry',
+    descricao: 'The car holds its ride height under braking and the floor works better.',
+  },
+  'suspensao-traseira:padrao': {
+    nome: 'Standard push-rod',
+    descricao: 'The layout used by almost the whole grid.',
+  },
+  'suspensao-traseira:dura': {
+    nome: 'Stiff setup',
+    descricao: 'The rear moves less in fast corners, but spins up on the exit.',
+  },
+  'suspensao-traseira:pull-rod': {
     nome: 'Rear pull-rod',
     descricao: 'Lower weight and more room for air to reach the diffuser.',
   },
-  'suspensao:anti-mergulho': {
-    nome: 'Anti-dive geometry',
-    descricao: 'The car holds its ride height under braking and the floor works better.',
+  'freios:padrao': {
+    nome: 'Standard carbon discs',
+    descricao: 'The brakes homologated for the season.',
+  },
+  'freios:ventilados': {
+    nome: 'Extra-ventilated discs',
+    descricao: 'More holes and bigger ducts keep the brakes cool, with a little more drag.',
+  },
+  'freios:pincas': {
+    nome: 'Light six-piston calipers',
+    descricao: 'Brake harder and later, but wear out faster.',
+  },
+  'freios:brake-by-wire': {
+    nome: 'Refined rear brake-by-wire',
+    descricao: 'Harvests more energy for the battery on every stop.',
+  },
+  'cambio:padrao': {
+    nome: 'Season ratios',
+    descricao: 'The eight gears chosen at the start of the year.',
+  },
+  'cambio:curtas': {
+    nome: 'Short ratios',
+    descricao: 'Stronger out of slow corners, hits the limiter sooner on the straights.',
+  },
+  'cambio:longas': {
+    nome: 'Long ratios',
+    descricao: 'More top speed, slower corner exits.',
+  },
+  'cambio:carbono': {
+    nome: 'Carbon casing',
+    descricao: 'Lighter and stiffer, holds the rear suspension better. Costly to repair.',
   },
   'pneus:medio': {
     nome: 'Medium',
@@ -111,5 +172,53 @@ export const PECAS_EN: Record<string, { nome: string; descricao: string }> = {
   'pneus:duro': {
     nome: 'Hard',
     descricao: 'White stripe. Lasts the whole race, with less grip.',
+  },
+  'bateria:padrao': {
+    nome: 'Homologated battery',
+    descricao: 'The electric half of the 2026 power.',
+  },
+  'bateria:recarga': {
+    nome: 'Fast recharge',
+    descricao: 'Refills faster under braking, but runs hotter.',
+  },
+  'bateria:carga': {
+    nome: 'More usable charge',
+    descricao: 'More energy for overtake mode, with a little more weight.',
+  },
+  'ecu:padrao': { nome: 'Balanced map', descricao: 'The engine software in the middle ground.' },
+  'ecu:economico': {
+    nome: 'Economy map',
+    descricao: 'Saves the engine and the battery, and loses speed on the straights.',
+  },
+  'ecu:agressivo': {
+    nome: 'Aggressive energy map',
+    descricao: 'Uses more battery on the straights, with more wear.',
+  },
+  'altura:media': { nome: 'Medium', descricao: 'The height that suits almost every track.' },
+  'altura:baixa': {
+    nome: 'Low',
+    descricao: 'More ground effect, but the floor scrapes and wears the plank.',
+  },
+  'altura:alta': { nome: 'High', descricao: 'Copes with kerbs and bumps, with less grip.' },
+  'balanco-de-freio:equilibrado': {
+    nome: 'Balanced',
+    descricao: 'The split the team runs by default.',
+  },
+  'balanco-de-freio:frente': {
+    nome: 'More to the front',
+    descricao: 'Stabler braking, but the car is reluctant to turn in.',
+  },
+  'balanco-de-freio:tras': {
+    nome: 'More to the rear',
+    descricao: 'Harvests more energy, with a risk of locking the rear.',
+  },
+  'diferencial:medio': { nome: 'Medium', descricao: 'The baseline setting.' },
+  'diferencial:aberto': {
+    nome: 'More open',
+    descricao: 'The car turns better mid-corner and spins up more on the exit.',
+  },
+  'diferencial:travado': {
+    nome: 'More locked',
+    descricao: 'More traction on the exit, and the car gets lazy to turn.',
   },
 };

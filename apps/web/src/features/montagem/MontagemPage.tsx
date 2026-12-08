@@ -65,7 +65,10 @@ const TEXTOS = {
     desempenho: 'Desempenho',
     teto: 'Teto de gastos',
     gasto: (gasto: number, teto: number) => `US$ ${gasto} de ${teto} mi`,
-    sobram: (sobra: number) => `Sobram US$ ${sobra} mi. Veja `,
+    sobram: (sobra: number) =>
+      sobra < 0
+        ? `Passa do teto em US$ ${-sobra} mi (god mode). Veja `
+        : `Sobram US$ ${sobra} mi. Veja `,
     oQueETeto: 'o que é o teto de gastos',
     e: ' e ',
     cadaPeca: 'o que cada peça faz',
@@ -116,7 +119,8 @@ const TEXTOS = {
     desempenho: 'Performance',
     teto: 'Cost cap',
     gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
-    sobram: (sobra: number) => `US$ ${sobra}M left. See `,
+    sobram: (sobra: number) =>
+      sobra < 0 ? `US$ ${-sobra}M over the cap (god mode). See ` : `US$ ${sobra}M left. See `,
     oQueETeto: 'what the cost cap is',
     e: ' and ',
     cadaPeca: 'what each part does',

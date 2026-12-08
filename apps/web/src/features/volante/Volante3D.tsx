@@ -9,8 +9,8 @@ import { PONTOS, pontosNoIdioma } from './pontos';
 const TEXTOS = {
   pt: {
     rotulo: 'Volante de F1 em 3D. Arraste para girar e escolha um número para ver a explicação.',
-    explodir: 'Desmontar',
-    montar: 'Montar',
+    costas: 'Ver as costas',
+    frente: 'Ver a frente',
     ocultar: 'Ocultar números',
     mostrar: 'Mostrar números',
     carregando: 'Carregando o volante…',
@@ -19,8 +19,8 @@ const TEXTOS = {
   },
   en: {
     rotulo: 'F1 steering wheel in 3D. Drag to rotate and pick a number to see what it does.',
-    explodir: 'Take apart',
-    montar: 'Put together',
+    costas: 'See the back',
+    frente: 'See the front',
     ocultar: 'Hide numbers',
     mostrar: 'Show numbers',
     carregando: 'Loading the wheel…',
@@ -43,7 +43,16 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
   const selecionadoAtual = useRef(selecionado);
   const t = useTextos(TEXTOS);
   const [comNumeros, setComNumeros] = useState(true);
-  const [explodido, setExplodido] = useState(false);
+  const [costas, setCostas] = useState(false);
+  // Borboletas, embreagem e engate ficam atrás: escolher um deles vira o volante.
+  const [selecionadoAntes, setSelecionadoAntes] = useState(selecionado);
+  if (selecionado !== selecionadoAntes) {
+    setSelecionadoAntes(selecionado);
+    const escolhido = PONTOS.find((ponto) => ponto.id === selecionado);
+    if (escolhido) {
+      setCostas(escolhido.ponto[2] > 0.3);
+    }
+  }
   const [estado, setEstado] = useState<'carregando' | 'pronto' | 'falhou'>('carregando');
 
   useEffect(() => {
@@ -58,9 +67,15 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
       const carregando = atual.carregando();
       for (const ponto of PONTOS) {
         const marcador = marcadores.current.get(ponto.id);
-        const { x, y, visivel } = atual.projetar(ponto.ponto);
+        const { x, y, visivel } = atual.projetar(ponto.id, ponto.ponto);
         if (marcador) {
           marcador.style.transform = `translate(${x}px, ${y}px)`;
+          // O número vai para o lado de fora do volante.
+          const lado = x < (recipiente.current?.clientWidth ?? 0) / 2 ? '-1' : '1';
+          if (marcador.dataset.lado !== lado) {
+            marcador.dataset.lado = lado;
+            marcador.style.setProperty('--lado', lado);
+          }
           marcador.hidden = carregando || !visivel;
         }
       }
@@ -75,11 +90,12 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
         cena.current = montarVolante(recipiente.current, modeloInicial.current, {
           aoDesenhar: posicionar,
           aoMudarDeEstado: setEstado,
+          pontos: PONTOS,
         });
         // Uma parte pedida pelo link (?parte=) já abre em foco.
         const pedido = PONTOS.find((ponto) => ponto.id === selecionadoAtual.current);
         if (pedido) {
-          cena.current.focar(pedido.ponto);
+          cena.current.focar(pedido.id, pedido.ponto);
         }
         posicionar();
       });
@@ -98,13 +114,13 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
   }, [modelo]);
 
   useEffect(() => {
-    cena.current?.explodir(explodido);
-  }, [explodido]);
+    cena.current?.virar(costas);
+  }, [costas]);
 
   useEffect(() => {
     selecionadoAtual.current = selecionado;
     const ponto = PONTOS.find((candidato) => candidato.id === selecionado);
-    cena.current?.focar(ponto?.ponto ?? null);
+    cena.current?.focar(ponto?.id ?? null, ponto?.ponto);
   }, [selecionado]);
 
   return (
@@ -114,10 +130,10 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
         <button
           type="button"
           className={styles.alternar}
-          aria-pressed={explodido}
-          onClick={() => setExplodido((atual) => !atual)}
+          aria-pressed={costas}
+          onClick={() => setCostas((atual) => !atual)}
         >
-          {explodido ? t.montar : t.explodir}
+          {costas ? t.frente : t.costas}
         </button>
         <button
           type="button"
@@ -164,7 +180,12 @@ export function Volante3D({ modelo, selecionado, aoSelecionar }: Props) {
             aria-pressed={ponto.id === selecionado}
             onClick={() => aoSelecionar(ponto.id)}
           >
-            {indice + 1}
+            <span className={styles.pino} />
+            <span className={styles.traco} />
+            <span className={styles.etiqueta}>
+              {indice + 1}
+              <span className={styles.etiquetaNome}>{ponto.nome}</span>
+            </span>
           </button>
         ))}
       </div>

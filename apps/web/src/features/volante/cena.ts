@@ -2,11 +2,11 @@ import {
   Box3,
   DirectionalLight,
   type Group,
-  Mesh,
   NeutralToneMapping,
   type Object3D,
   PerspectiveCamera,
   PMREMGenerator,
+  Raycaster,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -17,6 +17,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { carregarVolante } from '../garagem/modelo';
 import type { ModeloDoSite } from '../garagem/modelos';
 import { desenhoPorSoftware, preferePoucoMovimento } from '../garagem/suporte';
+import { ANCORAS } from './ancoras';
 
 /**
  * Um ponto no volante, em medidas relativas à caixa dele, vista do piloto:
@@ -33,27 +34,26 @@ export interface PontoNaTela {
 
 export interface CenaDoVolante {
   trocar: (modelo: ModeloDoSite) => void;
-  explodir: (explodido: boolean) => void;
-  focar: (ponto: PontoDoVolante | null) => void;
-  projetar: (ponto: PontoDoVolante) => PontoNaTela;
+  /** Vira o volante para mostrar as costas (borboletas e engate) ou a frente. */
+  virar: (costas: boolean) => void;
+  focar: (id: string | null, ponto?: PontoDoVolante) => void;
+  projetar: (id: string, ponto: PontoDoVolante) => PontoNaTela;
   carregando: () => boolean;
   destruir: () => void;
 }
 
 interface Opcoes {
+  /** Os botões explicados, para achar cada um na superfície do volante. */
+  pontos?: readonly { id: string; ponto: PontoDoVolante }[];
   aoDesenhar?: () => void;
   aoMudarDeEstado?: (estado: 'carregando' | 'pronto' | 'falhou') => void;
 }
 
-/** As peças pequenas da frente (tela, luzes, botões, adesivos) saem mais longe. */
-const PECA_DA_FRENTE = /decal|lcd|revs|kers|led|light|indicator|button|qr|chrome|glass/i;
-
-const TEMPO_DA_EXPLOSAO = 700;
 const TEMPO_DO_FOCO = 600;
 
-// A câmera de frente (vista do piloto) e a de três quartos (para a vista explodida).
+// A câmera de frente (vista do piloto) e a de costas (borboletas e engate).
 const DE_FRENTE = new Vector3(-1, 0.12, 0).normalize();
-const TRES_QUARTOS = new Vector3(-0.8, 0.3, 0.52).normalize();
+const DE_COSTAS = new Vector3(1, 0.12, 0).normalize();
 
 const suave = (t: number) => t * t * (3 - 2 * t);
 
@@ -69,7 +69,7 @@ export function montarVolante(
   renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 1.45;
   recipiente.append(renderer.domElement);
 
   const cena = new Scene();
@@ -85,6 +85,10 @@ export function montarVolante(
   const preenchimento = new DirectionalLight('#dfe8ff', 0.9);
   preenchimento.position.set(-3, 0.5, -2);
   cena.add(preenchimento);
+  // E uma por trás, para as borboletas não ficarem no escuro.
+  const contraluz = new DirectionalLight('#ffffff', 1.1);
+  contraluz.position.set(3, 1.5, 1);
+  cena.add(contraluz);
 
   const camera = new PerspectiveCamera(28, 1, 0.01, 20);
   const controles = new OrbitControls(camera, renderer.domElement);
@@ -98,12 +102,11 @@ export function montarVolante(
   const centro = new Vector3();
   const metade = new Vector3(1, 1, 1);
   let distanciaBase = 1;
-  const pecas: { peca: Object3D; base: Vector3; desvio: Vector3 }[] = [];
+  // Cada botão no volante desta equipe, já na superfície.
+  const naSuperficie = new Map<string, Vector3>();
 
-  let explodido = false;
-  let explosao = 0;
-  let explosaoInicio = 0;
-  let explosaoDe = 0;
+  let costas = false;
+  const vista = () => (costas ? DE_COSTAS : DE_FRENTE);
 
   let foco: {
     de: Vector3;
@@ -115,22 +118,17 @@ export function montarVolante(
   let direcaoDoFoco: Vector3 | null = null;
 
   // Um foco pedido antes de o volante chegar é aplicado quando ele entrar.
-  let focoPendente: PontoDoVolante | null = null;
+  let focoPendente: { id: string; ponto: PontoDoVolante } | null = null;
 
   let quadroPedido = 0;
   let destruido = false;
 
-  function noMundo(ponto: PontoDoVolante, comExplosao = true) {
+  function noMundo(ponto: PontoDoVolante, id?: string) {
     const [u, v, w] = ponto;
-    const alvo = new Vector3(
-      centro.x + w * metade.x,
-      centro.y + v * metade.y,
-      centro.z + u * metade.z,
-    );
-    // Na vista explodida, os pontos da frente acompanham as peças da frente.
-    if (comExplosao && w < 0) {
-      alvo.x -= explosao * 2.6 * metade.x;
-    }
+    const medido = id ? naSuperficie.get(id) : undefined;
+    const alvo = medido
+      ? medido.clone()
+      : new Vector3(centro.x + w * metade.x, centro.y + v * metade.y, centro.z + u * metade.z);
     return alvo;
   }
 
@@ -145,7 +143,7 @@ export function montarVolante(
     const largo = Math.max(metade.z, metade.y);
     const vertical = (camera.fov * Math.PI) / 360;
     const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-    distanciaBase = (largo * 1.35) / Math.tan(Math.min(vertical, horizontal));
+    distanciaBase = (largo * 0.95) / Math.tan(Math.min(vertical, horizontal));
     controles.minDistance = distanciaBase * 0.35;
     controles.maxDistance = distanciaBase * 2;
     camera.updateProjectionMatrix();
@@ -157,26 +155,9 @@ export function montarVolante(
     camera.lookAt(controles.target);
   }
 
-  function aplicarExplosao() {
-    for (const { peca, base, desvio } of pecas) {
-      peca.position.copy(base).addScaledVector(desvio, explosao);
-    }
-  }
-
   function quadro(agora: number) {
     quadroPedido = 0;
     let continuar = controles.update();
-
-    const alvoDaExplosao = explodido ? 1 : 0;
-    if (explosao !== alvoDaExplosao) {
-      const t = poucoMovimento ? 1 : Math.min(1, (agora - explosaoInicio) / TEMPO_DA_EXPLOSAO);
-      explosao = explosaoDe + (alvoDaExplosao - explosaoDe) * suave(t);
-      if (t >= 1) {
-        explosao = alvoDaExplosao;
-      }
-      aplicarExplosao();
-      continuar = true;
-    }
 
     if (foco) {
       const t = poucoMovimento ? 1 : Math.min(1, (agora - foco.inicio) / TEMPO_DO_FOCO);
@@ -235,45 +216,41 @@ export function montarVolante(
     caixa.getCenter(centro);
     caixa.getSize(metade).multiplyScalar(0.5);
 
-    // Cada peça sai na direção da profundidade dela: a frente vem para o
-    // piloto, as costas vão para trás e as manoplas se abrem para os lados.
-    pecas.length = 0;
-    volante.traverse((objeto) => {
-      if (!(objeto instanceof Mesh)) {
-        return;
-      }
-      const meio = new Box3().setFromObject(objeto).getCenter(new Vector3());
-      const profundidade = (meio.x - centro.x) / metade.x;
-      const lado = (meio.z - centro.z) / metade.z;
-      const nomes = (Array.isArray(objeto.material) ? objeto.material : [objeto.material])
-        .map((material) => material.name)
-        .join(' ');
-      const frente = PECA_DA_FRENTE.test(`${objeto.name} ${nomes}`);
-      // Três camadas: detalhes da frente (tela, botões, adesivos), corpo e
-      // costas; as manoplas se abrem para os lados.
-      const camada = frente ? -1 : profundidade > 0.35 ? 1 : 0;
-      const desvio = new Vector3(
-        camada * 2.6 * metade.x,
-        0,
-        camada === 0 && Math.abs(lado) > 0.75 ? Math.sign(lado) * 0.18 * metade.z : 0,
-      );
-      // O desvio é no mundo; a peça pode estar num nó escalado.
-      const escala = objeto.parent?.getWorldScale(new Vector3()) ?? new Vector3(1, 1, 1);
-      desvio.divide(escala);
-      pecas.push({ peca: objeto, base: objeto.position.clone(), desvio });
-    });
-    aplicarExplosao();
+    medirBotoes(modelo);
 
     controles.target.copy(centro);
     ajustar();
     if (!foco) {
-      posicionarCamera(explodido ? TRES_QUARTOS : DE_FRENTE, distanciaBase);
+      posicionarCamera(vista(), distanciaBase);
     }
     if (focoPendente) {
-      api.focar(focoPendente);
+      api.focar(focoPendente.id, focoPendente.ponto);
     }
     opcoes.aoMudarDeEstado?.('pronto');
     pedirQuadro();
+  }
+
+  // Um raio de frente (ou de trás) acha onde cada botão está na superfície.
+  function medirBotoes(modelo: ModeloDoSite) {
+    naSuperficie.clear();
+    if (!volante) {
+      return;
+    }
+    const raio = new Raycaster();
+    for (const { id, ponto } of opcoes.pontos ?? []) {
+      const [u, v] = ANCORAS[modelo]?.[id] ?? ponto;
+      const costas = ponto[2] > 0.3;
+      const origem = new Vector3(
+        centro.x + (costas ? 4 : -4) * metade.x,
+        centro.y + v * metade.y,
+        centro.z + u * metade.z,
+      );
+      raio.set(origem, new Vector3(costas ? -1 : 1, 0, 0));
+      const [toque] = raio.intersectObject(volante, true);
+      if (toque) {
+        naSuperficie.set(id, toque.point.clone());
+      }
+    }
   }
 
   function trocar(modelo: ModeloDoSite) {
@@ -297,36 +274,32 @@ export function montarVolante(
 
   const api: CenaDoVolante = {
     trocar,
-    explodir(novo) {
-      if (novo === explodido) {
+    virar(novo) {
+      if (novo === costas) {
         return;
       }
-      explodido = novo;
-      explosaoDe = explosao;
-      explosaoInicio = performance.now();
-      // Explodido, a câmera vai para três quartos, onde as camadas aparecem.
-      moverPara(centro.clone(), distanciaBase * (novo ? 1.25 : 1), novo ? TRES_QUARTOS : DE_FRENTE);
+      costas = novo;
+      moverPara(centro.clone(), distanciaBase, vista());
     },
-    focar(ponto) {
-      focoPendente = ponto;
+    focar(id, ponto) {
+      focoPendente = id && ponto ? { id, ponto } : null;
       if (!volante) {
         return;
       }
-      if (!ponto) {
-        moverPara(centro.clone(), distanciaBase, explodido ? TRES_QUARTOS : DE_FRENTE);
+      if (!id || !ponto) {
+        moverPara(centro.clone(), distanciaBase, vista());
         return;
       }
-      // Pontos das costas (borboletas, engate) são vistos por trás, de lado.
-      const direcao =
-        ponto[2] > 0.3
-          ? new Vector3(0.75, 0.2, Math.sign(ponto[0] || 1) * 0.65).normalize()
-          : explodido
-            ? TRES_QUARTOS
-            : new Vector3(-1, 0.12 + ponto[1] * 0.15, ponto[0] * 0.35).normalize();
-      moverPara(noMundo(ponto), distanciaBase * (ponto[2] > 0.3 ? 0.85 : 0.62), direcao);
+      // Um ponto das costas (borboletas, engate) vira o volante; a câmera
+      // chega perto de frente para o botão, um pouco de lado.
+      costas = ponto[2] > 0.3;
+      const alvo = noMundo(ponto, id);
+      const lado = (alvo.z - centro.z) / metade.z;
+      const direcao = new Vector3(costas ? 1 : -1, 0.12, lado * 0.25).normalize();
+      moverPara(alvo, distanciaBase * 0.7, direcao);
     },
-    projetar(ponto) {
-      const alvo = noMundo(ponto).project(camera);
+    projetar(id, ponto) {
+      const alvo = noMundo(ponto, id).project(camera);
       const { clientWidth: largura, clientHeight: altura } = recipiente;
       // De costas, o ponto fica escondido atrás do volante.
       const vista = camera.position.clone().sub(centro).normalize();

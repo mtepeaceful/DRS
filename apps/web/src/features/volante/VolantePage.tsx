@@ -14,7 +14,7 @@ const TEXTOS = {
     titulo: 'O volante de F1 explicado',
     cabecalho: 'O volante por dentro',
     resumo:
-      'Mais de 20 botões, seletores e borboletas num volante que custa o preço de um carro. Escolha um número para ver o que cada um faz, troque a equipe e desmonte o volante para ver as camadas.',
+      'Mais de 20 botões, seletores e borboletas num volante que custa o preço de um carro. Escolha um número para ver o que cada um faz, troque a equipe e vire o volante para ver as borboletas atrás. Cada equipe arruma os botões do seu jeito: os números marcam o botão equivalente no volante escolhido.',
     equipe: 'Volante da equipe',
     sem3d: 'Este navegador não consegue mostrar 3D, mas tudo está explicado na lista.',
     pontos: 'Partes do volante',
@@ -28,7 +28,7 @@ const TEXTOS = {
     titulo: 'The F1 steering wheel explained',
     cabecalho: 'Inside the steering wheel',
     resumo:
-      'More than 20 buttons, dials and paddles on a wheel that costs as much as a road car. Pick a number to see what each one does, switch teams and take the wheel apart to see its layers.',
+      'More than 20 buttons, dials and paddles on a wheel that costs as much as a road car. Pick a number to see what each one does, switch teams and turn the wheel around to see the paddles behind it. Every team lays out its buttons its own way: the numbers mark the matching button on the chosen wheel.',
     equipe: 'Team wheel',
     sem3d: 'This browser cannot show 3D, but everything is explained in the list.',
     pontos: 'Parts of the wheel',

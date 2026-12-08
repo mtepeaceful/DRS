@@ -91,6 +91,7 @@ const TEXTOS = {
       energia: 'energia',
       confiabilidade: 'confiab.',
     },
+    entenderVolante: 'Entender os botões',
   },
   en: {
     garagem: 'Garage with parts',
@@ -141,6 +142,7 @@ const TEXTOS = {
       energia: 'energy',
       confiabilidade: 'reliab.',
     },
+    entenderVolante: 'What the buttons do',
   },
 };
 
@@ -343,6 +345,11 @@ export function MontagemPage() {
               >
                 {t.verVolante(pertoDoVolante)}
               </button>
+            )}
+            {modo === '3d' && pertoDoVolante && (
+              <Link className={botao.secundario} to={`/volante?equipe=${volante ?? equipe.id}`}>
+                {t.entenderVolante}
+              </Link>
             )}
             <button type="button" className={botao.primario} onClick={() => void copiarLink()}>
               {t.copiar}

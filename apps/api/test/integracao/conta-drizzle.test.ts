@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
 import { conectar } from '../../src/infra/database/client.js';
+import { GaragemRepositoryDrizzle } from '../../src/infra/database/garagem-repository-drizzle.js';
 import * as schema from '../../src/infra/database/schema.js';
 
 const SITE = 'http://localhost:5173';
@@ -26,7 +27,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 }
 
 beforeEach(async () => {
-  await db.execute(sql`truncate table usuarios, sessoes, acessos, verificacoes`);
+  await db.execute(sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens`);
 });
 
 afterAll(() => fechar());
@@ -52,7 +53,7 @@ describe('conta no PostgreSQL', () => {
     expect(acesso?.password).not.toContain('uma-senha-bem-comprida');
   });
 
-  it('apaga as sessões junto com o usuário', async () => {
+  it('apaga as sessões e a garagem junto com o usuário', async () => {
     const cadastro = await pedir('/sign-up/email', {
       name: 'Mello',
       username: 'mello',
@@ -61,10 +62,44 @@ describe('conta no PostgreSQL', () => {
     });
     const cookie = cadastro.headers.getSetCookie()[0]?.split(';')[0] ?? '';
 
+    const { user } = (await (await pedir('/get-session', undefined, cookie)).json()) as {
+      user: { id: string };
+    };
+    await new GaragemRepositoryDrizzle(db).guardar(user.id, { vagas: [null, null], exposto: null });
+
     const exclusao = await pedir('/delete-user', { password: 'uma-senha-bem-comprida' }, cookie);
 
     expect(exclusao.status).toBe(200);
     expect(await db.select().from(schema.usuarios)).toEqual([]);
     expect(await db.select().from(schema.sessoes)).toEqual([]);
+    expect(await db.select().from(schema.garagens)).toEqual([]);
+  });
+});
+
+describe('GaragemRepositoryDrizzle', () => {
+  it('guarda, troca e lê a garagem do usuário', async () => {
+    const cadastro = await pedir('/sign-up/email', {
+      name: 'Mello',
+      username: 'mello',
+      email: 'mello@exemplo.com',
+      password: 'uma-senha-bem-comprida',
+    });
+    const { user } = (await cadastro.json()) as { user: { id: string } };
+    const garagens = new GaragemRepositoryDrizzle(db);
+    const carro = {
+      versao: 1 as const,
+      nome: 'Prateado',
+      base: { ano: 2026 as const, equipe: 'mercedes' },
+      pecas: {},
+      pintura: null,
+      volante: null,
+    };
+
+    expect(await garagens.buscar(user.id)).toBeNull();
+
+    await garagens.guardar(user.id, { vagas: [carro, null], exposto: 0 });
+    await garagens.guardar(user.id, { vagas: [carro, carro], exposto: 1 });
+
+    expect(await garagens.buscar(user.id)).toEqual({ vagas: [carro, carro], exposto: 1 });
   });
 });

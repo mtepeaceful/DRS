@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  carroDentroDaRegra,
+  garagemDoUsuarioSchema,
+  garagemVazia,
   ATRIBUTOS_DO_CARRO,
   atributosDoCarro,
   bloqueioDaPeca,
@@ -167,5 +170,34 @@ describe('Carro montado', () => {
 
     expect(ficha && orcamento(ficha.montagem).sobra).toBeGreaterThanOrEqual(0);
     expect(ficha?.montagem.freios).toBe('padrao');
+  });
+});
+
+describe('carroDentroDaRegra e garagemDoUsuarioSchema', () => {
+  const carro = {
+    versao: 1 as const,
+    nome: 'Meu carro',
+    base: { ano: 2026 as const, equipe: 'ferrari' },
+    pecas: { 'asa-dianteira': 'carga' },
+    pintura: null,
+    volante: null,
+  };
+
+  it('aceita um carro dentro da regra e recusa peça bloqueada ou inventada', () => {
+    expect(carroDentroDaRegra(carro)).toBe(true);
+    expect(carroDentroDaRegra({ ...carro, pecas: { 'asa-dianteira': 'foguete' } })).toBe(false);
+    expect(carroDentroDaRegra({ ...carro, pecas: { inventada: 'x' } })).toBe(false);
+    expect(carroDentroDaRegra({ ...carro, base: { ano: 2026, equipe: 'nenhuma' } })).toBe(false);
+  });
+
+  it('exige uma vaga ocupada para o carro exposto', () => {
+    expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro, null], exposto: 0 }).success).toBe(
+      true,
+    );
+    expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro, null], exposto: 1 }).success).toBe(
+      false,
+    );
+    expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro], exposto: 0 }).success).toBe(false);
+    expect(garagemVazia()).toEqual({ vagas: [null, null], exposto: null });
   });
 });

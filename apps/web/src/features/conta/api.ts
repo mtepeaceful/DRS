@@ -1,3 +1,4 @@
+import type { GaragemDoUsuarioDTO } from '@drs/contracts';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 /**
@@ -50,12 +51,12 @@ function talvezConectado() {
   }
 }
 
-async function pedir<T>(caminho: string, corpo?: object): Promise<T> {
+async function pedir<T>(caminho: string, corpo?: object, metodo?: 'PUT'): Promise<T> {
   let resposta: Response;
 
   try {
     resposta = await fetch(`${BASE}${caminho}`, {
-      method: corpo ? 'POST' : 'GET',
+      method: metodo ?? (corpo ? 'POST' : 'GET'),
       credentials: 'same-origin',
       headers: corpo ? { 'content-type': 'application/json' } : {},
       body: corpo ? JSON.stringify(corpo) : null,
@@ -64,12 +65,17 @@ async function pedir<T>(caminho: string, corpo?: object): Promise<T> {
     throw new ErroDaConta(0, 'SEM_CONEXAO');
   }
 
-  const dados = (await resposta.json().catch(() => null)) as { code?: string } | null;
+  const dados = (await resposta.json().catch(() => null)) as {
+    code?: string;
+    codigo?: string;
+  } | null;
 
   if (!resposta.ok) {
     throw new ErroDaConta(
       resposta.status,
-      resposta.status === 429 ? 'MUITAS_TENTATIVAS' : (dados?.code ?? 'ERRO_INESPERADO'),
+      resposta.status === 429
+        ? 'MUITAS_TENTATIVAS'
+        : (dados?.code ?? dados?.codigo ?? 'ERRO_INESPERADO'),
     );
   }
 
@@ -77,6 +83,7 @@ async function pedir<T>(caminho: string, corpo?: object): Promise<T> {
 }
 
 const CHAVE = ['conta', 'usuario'] as const;
+export const CHAVE_DA_GARAGEM = ['conta', 'garagem'] as const;
 
 export const usuarioConectado = queryOptions({
   queryKey: CHAVE,
@@ -115,6 +122,7 @@ function useAoDesconectar() {
   return () => {
     marcarConectado(false);
     queryClient.setQueryData(CHAVE, null);
+    queryClient.removeQueries({ queryKey: CHAVE_DA_GARAGEM });
   };
 }
 
@@ -217,4 +225,13 @@ export function useTrocarNewsletter() {
         atual ? { ...atual, newsletter } : atual,
       ),
   });
+}
+
+/** A garagem guardada na conta (vagas e carro exposto). */
+export function lerGaragemDaConta() {
+  return pedir<GaragemDoUsuarioDTO>('/garagem');
+}
+
+export function gravarGaragemNaConta(garagem: GaragemDoUsuarioDTO) {
+  return pedir<GaragemDoUsuarioDTO>('/garagem', garagem, 'PUT');
 }

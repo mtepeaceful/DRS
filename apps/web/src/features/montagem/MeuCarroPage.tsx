@@ -18,7 +18,7 @@ const TEXTOS = {
     titulo: 'Meu carro',
     sobretitulo: 'Perfil',
     resumo:
-      'O carro que você expõe. Por enquanto ele fica salvo neste navegador; com a conta de usuário, ele vai para o seu perfil e para as corridas contra outros usuários e amigos.',
+      'O carro que você expõe. Com a conta, ele fica guardado no servidor e vai para o seu perfil; sem a conta, fica só neste navegador.',
     vazio: 'Você ainda não guardou nenhum carro',
     vazioTexto: 'Monte um carro na garagem e guarde numa das suas duas vagas.',
     irParaGaragem: 'Montar um carro',
@@ -35,7 +35,7 @@ const TEXTOS = {
     titulo: 'My car',
     sobretitulo: 'Profile',
     resumo:
-      'The car you put on show. For now it is saved in this browser; with a user account it goes to your profile and to races against other users and friends.',
+      'The car you put on show. With an account it is kept on the server and goes to your profile; without one it stays in this browser.',
     vazio: 'You have not kept a car yet',
     vazioTexto: 'Build a car in the garage and keep it in one of your two slots.',
     irParaGaragem: 'Build a car',

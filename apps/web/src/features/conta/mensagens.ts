@@ -15,6 +15,9 @@ const TEXTOS = {
     PASSWORD_TOO_LONG: `Use no máximo ${SENHA.maximo} caracteres na senha.`,
     INVALID_EMAIL: 'Digite um email válido.',
     INVALID_TOKEN: 'Esse link expirou ou já foi usado. Peça outro.',
+    CARRO_FORA_DA_REGRA:
+      'Esse carro usa peças que a equipe não pode usar ou passa do teto de gastos.',
+    NAO_AUTENTICADO: 'Entre de novo na sua conta para continuar.',
     MUITAS_TENTATIVAS: 'Muitas tentativas seguidas. Espere um minuto e tente de novo.',
     SEM_CONEXAO: 'Não deu para falar com o servidor. Confira a conexão e tente de novo.',
     ERRO_INESPERADO: 'Algo deu errado. Tente de novo em instantes.',
@@ -32,6 +35,8 @@ const TEXTOS = {
     PASSWORD_TOO_LONG: `Use at most ${SENHA.maximo} characters in the password.`,
     INVALID_EMAIL: 'Enter a valid email.',
     INVALID_TOKEN: 'This link has expired or was already used. Ask for a new one.',
+    CARRO_FORA_DA_REGRA: 'This car uses parts the team cannot use or goes over the cost cap.',
+    NAO_AUTENTICADO: 'Sign in to your account again to continue.',
     MUITAS_TENTATIVAS: 'Too many attempts in a row. Wait a minute and try again.',
     SEM_CONEXAO: 'Could not reach the server. Check your connection and try again.',
     ERRO_INESPERADO: 'Something went wrong. Try again in a moment.',

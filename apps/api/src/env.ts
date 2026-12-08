@@ -14,6 +14,10 @@ const base = z.object({
         .filter(Boolean),
     )
     .pipe(z.array(z.url({ protocol: /^https?$/ }))),
+  /** Assina os cookies da conta e os links dos emails. */
+  SEGREDO_DA_CONTA: z.string().min(32, { error: 'Use um segredo com pelo menos 32 caracteres.' }),
+  /** Endereço do site: a conta é atendida em /api/conta do mesmo domínio. */
+  URL_DO_SITE: z.url({ protocol: /^https?$/ }).default('http://localhost:5173'),
   TAREFAS_EM_SEGUNDO_PLANO: z.stringbool().default(true),
   /** Temporada do calendário: `current` (segue a Jolpica) ou um ano fixo, como 2027. */
   TEMPORADA: z

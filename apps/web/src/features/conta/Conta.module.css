@@ -1,0 +1,132 @@
+.caixa {
+  display: grid;
+  gap: 12px;
+  max-width: 460px;
+  margin: 24px auto 0;
+  padding: clamp(24px, 5vw, 36px);
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.titulo {
+  font-size: 1.6rem;
+}
+
+.texto {
+  color: var(--cor-texto-suave);
+}
+
+.formulario {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.erro {
+  padding: 12px 14px;
+  border: 1px solid rgb(255 107 107 / 0.45);
+  border-radius: var(--raio-pequeno);
+  background: rgb(255 107 107 / 0.08);
+  color: var(--cor-perigo);
+  font-weight: 600;
+}
+
+.sucesso {
+  padding: 12px 14px;
+  border: 1px solid rgb(74 222 128 / 0.4);
+  border-radius: var(--raio-pequeno);
+  background: rgb(74 222 128 / 0.08);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 4px;
+  font-size: 0.95rem;
+}
+
+.links a {
+  color: var(--cor-texto-suave);
+}
+
+.links a:hover {
+  color: var(--cor-texto);
+}
+
+.seguranca {
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
+}
+
+.painel {
+  display: grid;
+  gap: 20px;
+  max-width: 640px;
+  margin: 24px auto 0;
+}
+
+.secao {
+  display: grid;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 28px);
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.secao h2 {
+  font-size: 1.1rem;
+}
+
+.dados {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.dados dt {
+  color: var(--cor-texto-suave);
+}
+
+.dados dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.selo {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--cor-texto-suave);
+}
+
+.seloOk {
+  composes: selo;
+  background: rgb(74 222 128 / 0.14);
+  color: rgb(134 239 172);
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .dados {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .dados dd + dt {
+    margin-top: 10px;
+  }
+}

@@ -96,6 +96,32 @@ export const rotas: RouteObject[] = [
           import('../features/garagem/GaragemPage').then((m) => ({ Component: m.GaragemPage })),
       },
       {
+        path: 'entrar',
+        lazy: () =>
+          import('../features/conta/EntrarPage').then((m) => ({ Component: m.EntrarPage })),
+      },
+      {
+        path: 'criar-conta',
+        lazy: () =>
+          import('../features/conta/CriarContaPage').then((m) => ({ Component: m.CriarContaPage })),
+      },
+      {
+        path: 'esqueci-a-senha',
+        lazy: () =>
+          import('../features/conta/EsqueciASenhaPage').then((m) => ({
+            Component: m.EsqueciASenhaPage,
+          })),
+      },
+      {
+        path: 'nova-senha',
+        lazy: () =>
+          import('../features/conta/NovaSenhaPage').then((m) => ({ Component: m.NovaSenhaPage })),
+      },
+      {
+        path: 'conta',
+        lazy: () => import('../features/conta/ContaPage').then((m) => ({ Component: m.ContaPage })),
+      },
+      {
         path: 'equipes',
         lazy: () =>
           import('../features/dicionario/EquipesPage').then((m) => ({ Component: m.EquipesPage })),

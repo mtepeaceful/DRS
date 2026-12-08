@@ -40,7 +40,9 @@ import type { FonteDoCampeonato } from './application/ports/fonte-do-campeonato.
 import type { ImportacaoRepository } from './application/ports/importacao-repository.js';
 import type { PilotoRepository } from './application/ports/piloto-repository.js';
 import { agendarTarefas } from './infra/agendar-tarefas.js';
+import type { Autenticacao } from './infra/conta/autenticacao.js';
 import { rotasCalendario } from './infra/http/rotas-calendario.js';
+import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
 import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
@@ -70,6 +72,8 @@ export interface ConfiguracaoDoApp {
   galeria: GaleriaDeFotos;
   campeonato: FonteDoCampeonato;
   noticias: FonteDeNoticias;
+  /** Cadastro e login dos usuários. Sem ela, a API não atende /conta. */
+  conta?: { autenticacao: Autenticacao; urlDoSite: string };
   origensPermitidas?: string[];
   tarefasEmSegundoPlano?: boolean;
 }
@@ -87,6 +91,7 @@ export async function buildApp(
     galeria,
     campeonato,
     noticias,
+    conta,
     origensPermitidas = [],
     tarefasEmSegundoPlano = false,
   }: ConfiguracaoDoApp,
@@ -119,6 +124,10 @@ export async function buildApp(
   const campeoesComODoAno = new CampeoesComTemporadaDecidida(campeoes, campeonato, historia);
 
   app.get('/health', () => ({ status: 'ok' }));
+
+  if (conta) {
+    await app.register(rotasConta, conta);
+  }
 
   await app.register(rotasPilotos, {
     prefix: '/pilotos',

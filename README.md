@@ -28,6 +28,7 @@ A sigla é um trocadilho com o DRS da F1, o Drag Reduction System, a asa traseir
 - **Grid de pilotos:** busca ao vivo por piloto ou equipe, filtro por equipe e paginação
 - **Garagem 3D:** o carro de 2026 da equipe de cada piloto em 3D, com o número dele, mostrado com three.js. Oito equipes usam modelos do Sketchfab com licença CC BY 4.0 (créditos em `apps/web/public/modelos/*/CREDITOS.txt`), e Alpine, Racing Bulls e Williams usam a mesma malha com pintura feita pelo site. Dá para girar, aproximar e abrir o DRS. Quem prefere menos movimento vê o carro parado, sem WebGL aparece uma foto do carro de lado, e a biblioteca 3D só é baixada nessa página
 - **Garagem com peças:** escolha a base do carro (2026 e uma das 11 equipes) e troque pintura, volante e peças em seis abas: aerodinâmica (asas, assoalho, laterais), mecânica (suspensões, freios, câmbio, pneus), potência (motor, bateria, módulo ECU) e acerto (altura, balanço de freio, diferencial). Cada equipe só usa as peças do nível de tecnologia dela, a atualização de motor fica para quem fabrica o próprio, e tudo cabe num teto de gastos. Os seis atributos (reta, curvas, tração, frenagem, energia e confiabilidade) e a nota geral mudam na hora, cada peça mostra o seu efeito, o carro 3D mostra as asas, o assoalho e os compostos, e o endereço vira um link que reproduz a montagem. As regras ficam em `packages/contracts` para a API poder conferir um carro. Peças, preços e níveis são fictícios
+- **Conta:** crie a conta com apelido, email e senha (com o botão de olho para conferir o que digitou), entre, troque a senha, peça uma senha nova por email, saia dos outros aparelhos ou exclua a conta em `/conta`
 - **Meu carro:** guarde até dois carros com nome e exponha um deles em `/meu-carro`, com o carro 3D, a nota e os atributos. Por enquanto ficam no navegador; o plano para conta, perfil e corridas está em [`docs/perfil-e-corridas.md`](docs/perfil-e-corridas.md)
 - **Página do piloto:** a temporada corrida a corrida e os números da carreira (estreia, corridas, vitórias, pódios, poles e anos de título)
 - **Grid sempre atualizado:** a API reimporta a temporada sozinha quando a última importação passa de 24 horas. Os campeões das temporadas passadas ficam guardados no banco, então só os anos que faltam são consultados
@@ -100,7 +101,10 @@ A escolha do armazenamento é feita por uma fábrica (`apps/api/src/infra/criar-
 
 ## Segurança
 
-- API só de leitura: os dados do grid vêm da importação automática, sem área de administrador
+- Dados do grid só de leitura: vêm da importação automática, sem área de administrador
+- Conta com email e senha (biblioteca Better Auth): a senha fica só como hash scrypt, a sessão vai num cookie `HttpOnly` e `SameSite=Lax` guardado no PostgreSQL, e o site fala com a conta pelo próprio domínio (`/api/conta`, repassado pelo Render), então o cookie nunca é de terceiros
+- Entrar limitado a 5 tentativas por minuto; a mesma resposta para senha errada e email sem conta, e para pedir senha nova com ou sem conta
+- Pedidos da conta vindos de outro site são recusados (checagem de origem)
 - Limite geral de 300 requisições por minuto por IP
 - Corpo das requisições limitado a 16 KB e validado pelos schemas compartilhados
 - CORS restrito ao domínio do site, headers de segurança na API (Helmet) e Content Security Policy no site

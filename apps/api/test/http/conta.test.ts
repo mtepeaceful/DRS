@@ -1,0 +1,278 @@
+import type { FastifyInstance } from 'fastify';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app.js';
+import type { EmailDaConta } from '../../src/application/ports/carteiro.js';
+import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
+import { bancoDaContaEmMemoria } from '../../src/infra/criar-repositorios.js';
+import {
+  CampeoesRepositoryEmMemoria,
+  EquipeRepositoryEmMemoria,
+  ImportacaoRepositoryEmMemoria,
+  PilotoRepositoryEmMemoria,
+} from '../../src/infra/memoria/repositorios-em-memoria.js';
+import { configuracaoDeTeste } from '../support/configuracao.js';
+
+const SITE = 'http://localhost:5173';
+const SENHA = 'uma-senha-bem-comprida';
+
+let app: FastifyInstance;
+let emails: EmailDaConta[];
+
+async function criarApp({ limitarTentativas = false } = {}) {
+  emails = [];
+  const equipes = new EquipeRepositoryEmMemoria();
+  app = await buildApp(
+    {
+      equipes,
+      pilotos: new PilotoRepositoryEmMemoria(equipes),
+      importacoes: new ImportacaoRepositoryEmMemoria(),
+      campeoes: new CampeoesRepositoryEmMemoria(),
+    },
+    {
+      ...configuracaoDeTeste,
+      conta: {
+        urlDoSite: SITE,
+        autenticacao: criarAutenticacao({
+          segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
+          urlDoSite: SITE,
+          banco: bancoDaContaEmMemoria(),
+          carteiro: { enviar: async (email) => void emails.push(email) },
+          limitarTentativas,
+        }),
+      },
+    },
+  );
+}
+
+afterEach(() => app.close());
+
+function postar(url: string, payload: object, cookie?: string) {
+  return app.inject({
+    method: 'POST',
+    url: `/conta${url}`,
+    payload,
+    headers: { origin: SITE, ...(cookie ? { cookie } : {}) },
+  });
+}
+
+function cookieDe(resposta: { headers: Record<string, unknown> }) {
+  const cabecalho = resposta.headers['set-cookie'];
+  const lista = Array.isArray(cabecalho) ? cabecalho : [String(cabecalho)];
+
+  return lista.map((cookie) => String(cookie).split(';')[0]).join('; ');
+}
+
+function cadastrar(dados: Record<string, unknown> = {}) {
+  return postar('/sign-up/email', {
+    name: 'Mello',
+    username: 'Mello',
+    email: 'mello@exemplo.com',
+    password: SENHA,
+    newsletter: true,
+    ...dados,
+  });
+}
+
+function sessao(cookie: string) {
+  return app.inject({ method: 'GET', url: '/conta/get-session', headers: { cookie } });
+}
+
+describe('cadastro', () => {
+  it('cria a conta, entra e guarda a sessão num cookie que o JavaScript não lê', async () => {
+    await criarApp();
+
+    const resposta = await cadastrar();
+    const cookie = String(resposta.headers['set-cookie']);
+
+    expect(resposta.statusCode).toBe(200);
+    expect(cookie).toMatch(/^drs\.session_token=/);
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(resposta.headers['cache-control']).toBe('no-store');
+
+    const atual = await sessao(cookieDe(resposta));
+
+    expect(atual.json()).toMatchObject({
+      user: {
+        email: 'mello@exemplo.com',
+        username: 'mello',
+        displayUsername: 'Mello',
+        emailVerified: false,
+        newsletter: true,
+      },
+    });
+    expect(JSON.stringify(atual.json())).not.toContain(SENHA);
+  });
+
+  it('manda o link de confirmação do email', async () => {
+    await criarApp();
+
+    await cadastrar();
+
+    expect(emails).toEqual([
+      expect.objectContaining({
+        tipo: 'confirmar-email',
+        para: 'mello@exemplo.com',
+        link: expect.stringContaining(`${SITE}/api/conta/verify-email?token=`),
+      }),
+    ]);
+  });
+
+  it('confirma o email pelo link', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    const link = new URL(emails[0]?.link ?? '');
+
+    const confirmacao = await app.inject({
+      method: 'GET',
+      url: link.pathname.replace(/^\/api/, '') + link.search,
+    });
+
+    expect(confirmacao.statusCode).toBeLessThan(400);
+    expect((await sessao(cookie)).json()).toMatchObject({ user: { emailVerified: true } });
+  });
+
+  it.each([
+    ['senha curta', { password: 'curta' }, 'PASSWORD_TOO_SHORT'],
+    ['apelido com espaço', { username: 'meu apelido' }, 'INVALID_USERNAME'],
+    ['apelido curto', { username: 'ab' }, 'USERNAME_TOO_SHORT'],
+  ])('recusa %s', async (_caso, dados, codigo) => {
+    await criarApp();
+
+    const resposta = await cadastrar(dados);
+
+    expect(resposta.statusCode).toBeGreaterThanOrEqual(400);
+    expect(resposta.json()).toMatchObject({ code: codigo });
+  });
+
+  it('recusa um apelido que já tem dono, sem diferenciar maiúsculas', async () => {
+    await criarApp();
+    await cadastrar();
+
+    const resposta = await cadastrar({ email: 'outro@exemplo.com', username: 'MELLO' });
+
+    expect(resposta.json()).toMatchObject({ code: 'USERNAME_IS_ALREADY_TAKEN' });
+  });
+});
+
+describe('entrar e sair', () => {
+  it('entra com a senha certa e sai', async () => {
+    await criarApp();
+    await cadastrar();
+
+    const entrada = await postar('/sign-in/email', {
+      email: 'mello@exemplo.com',
+      password: SENHA,
+    });
+    const cookie = cookieDe(entrada);
+
+    expect(entrada.statusCode).toBe(200);
+    expect((await sessao(cookie)).json()).toMatchObject({ user: { username: 'mello' } });
+
+    await postar('/sign-out', {}, cookie);
+
+    expect((await sessao(cookie)).json()).toBeNull();
+  });
+
+  it('responde igual para senha errada e para email que não existe', async () => {
+    await criarApp();
+    await cadastrar();
+
+    const senhaErrada = await postar('/sign-in/email', {
+      email: 'mello@exemplo.com',
+      password: 'senha-errada-de-proposito',
+    });
+    const semConta = await postar('/sign-in/email', {
+      email: 'ninguem@exemplo.com',
+      password: 'senha-errada-de-proposito',
+    });
+
+    expect(senhaErrada.statusCode).toBe(401);
+    expect(semConta.statusCode).toBe(401);
+    expect(senhaErrada.json()).toEqual(semConta.json());
+  });
+
+  it('limita as tentativas de entrar', async () => {
+    await criarApp({ limitarTentativas: true });
+    const tentativa = () =>
+      postar('/sign-in/email', { email: 'mello@exemplo.com', password: 'senha-errada-123' });
+
+    for (let i = 0; i < 5; i++) {
+      await tentativa();
+    }
+
+    expect((await tentativa()).statusCode).toBe(429);
+  });
+
+  it('recusa pedidos vindos de outro site', async () => {
+    await criarApp();
+    await cadastrar();
+
+    const resposta = await app.inject({
+      method: 'POST',
+      url: '/conta/sign-in/email',
+      payload: { email: 'mello@exemplo.com', password: SENHA },
+      headers: { origin: 'https://site-malicioso.example' },
+    });
+
+    expect(resposta.statusCode).toBe(403);
+  });
+});
+
+describe('esqueci a senha', () => {
+  it('responde igual para quem tem e quem não tem conta, e só manda email para quem tem', async () => {
+    await criarApp();
+    await cadastrar();
+    emails = [];
+
+    const comConta = await postar('/request-password-reset', {
+      email: 'mello@exemplo.com',
+      redirectTo: '/nova-senha',
+    });
+    const semConta = await postar('/request-password-reset', {
+      email: 'ninguem@exemplo.com',
+      redirectTo: '/nova-senha',
+    });
+
+    expect(comConta.json()).toEqual(semConta.json());
+    expect(emails).toEqual([expect.objectContaining({ tipo: 'trocar-senha' })]);
+  });
+
+  it('troca a senha pelo link e a antiga deixa de valer', async () => {
+    await criarApp();
+    const antes = cookieDe(await cadastrar());
+    await postar('/request-password-reset', {
+      email: 'mello@exemplo.com',
+      redirectTo: '/nova-senha',
+    });
+    const token = new URL(emails.at(-1)?.link ?? '').pathname.split('/').at(-1);
+
+    const troca = await postar('/reset-password', {
+      token,
+      newPassword: 'outra-senha-bem-comprida',
+    });
+    const comAntiga = await postar('/sign-in/email', {
+      email: 'mello@exemplo.com',
+      password: SENHA,
+    });
+    const comNova = await postar('/sign-in/email', {
+      email: 'mello@exemplo.com',
+      password: 'outra-senha-bem-comprida',
+    });
+
+    expect(troca.statusCode).toBe(200);
+    expect(comAntiga.statusCode).toBe(401);
+    expect(comNova.statusCode).toBe(200);
+    expect((await sessao(antes)).json()).toBeNull();
+  });
+});
+
+describe('limites', () => {
+  it('recusa corpo maior que 16 KB', async () => {
+    await criarApp();
+
+    const resposta = await cadastrar({ name: 'x'.repeat(20 * 1024) });
+
+    expect(resposta.statusCode).toBe(413);
+  });
+});

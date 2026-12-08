@@ -1,0 +1,53 @@
+import { APELIDO, SENHA } from '@drs/contracts';
+import { useTextos } from '../../shared/i18n/idioma';
+import { ErroDaConta } from './api';
+
+const TEXTOS = {
+  pt: {
+    INVALID_EMAIL_OR_PASSWORD: 'Email ou senha incorretos.',
+    INVALID_PASSWORD: 'Senha incorreta.',
+    USER_ALREADY_EXISTS: 'Já existe uma conta com esse email. Entre ou troque a senha.',
+    USERNAME_IS_ALREADY_TAKEN: 'Esse apelido já tem dono. Tente outro.',
+    INVALID_USERNAME: 'Use só letras, números e _ no apelido.',
+    USERNAME_TOO_SHORT: `O apelido precisa de pelo menos ${APELIDO.minimo} caracteres.`,
+    USERNAME_TOO_LONG: `Use no máximo ${APELIDO.maximo} caracteres no apelido.`,
+    PASSWORD_TOO_SHORT: `A senha precisa de pelo menos ${SENHA.minimo} caracteres.`,
+    PASSWORD_TOO_LONG: `Use no máximo ${SENHA.maximo} caracteres na senha.`,
+    INVALID_EMAIL: 'Digite um email válido.',
+    INVALID_TOKEN: 'Esse link expirou ou já foi usado. Peça outro.',
+    MUITAS_TENTATIVAS: 'Muitas tentativas seguidas. Espere um minuto e tente de novo.',
+    SEM_CONEXAO: 'Não deu para falar com o servidor. Confira a conexão e tente de novo.',
+    ERRO_INESPERADO: 'Algo deu errado. Tente de novo em instantes.',
+  },
+  en: {
+    INVALID_EMAIL_OR_PASSWORD: 'Wrong email or password.',
+    INVALID_PASSWORD: 'Wrong password.',
+    USER_ALREADY_EXISTS:
+      'There is already an account with this email. Sign in or reset the password.',
+    USERNAME_IS_ALREADY_TAKEN: 'That username is taken. Try another one.',
+    INVALID_USERNAME: 'Use only letters, numbers and _ in the username.',
+    USERNAME_TOO_SHORT: `The username needs at least ${APELIDO.minimo} characters.`,
+    USERNAME_TOO_LONG: `Use at most ${APELIDO.maximo} characters in the username.`,
+    PASSWORD_TOO_SHORT: `The password needs at least ${SENHA.minimo} characters.`,
+    PASSWORD_TOO_LONG: `Use at most ${SENHA.maximo} characters in the password.`,
+    INVALID_EMAIL: 'Enter a valid email.',
+    INVALID_TOKEN: 'This link has expired or was already used. Ask for a new one.',
+    MUITAS_TENTATIVAS: 'Too many attempts in a row. Wait a minute and try again.',
+    SEM_CONEXAO: 'Could not reach the server. Check your connection and try again.',
+    ERRO_INESPERADO: 'Something went wrong. Try again in a moment.',
+  },
+};
+
+type Codigo = keyof (typeof TEXTOS)['pt'];
+
+/** Mensagem da conta no idioma do site, a partir do código que a API devolve. */
+export function useMensagemDaConta() {
+  const t = useTextos(TEXTOS);
+
+  return (erro: unknown) => {
+    const codigo = erro instanceof ErroDaConta ? erro.codigo : 'ERRO_INESPERADO';
+    const normalizado = codigo.startsWith('USER_ALREADY_EXISTS') ? 'USER_ALREADY_EXISTS' : codigo;
+
+    return t[normalizado as Codigo] ?? t.ERRO_INESPERADO;
+  };
+}

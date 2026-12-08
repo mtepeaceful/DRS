@@ -45,6 +45,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem('drs:conectado');
   servidor.resetHandlers();
   trocarIdioma('pt');
 });

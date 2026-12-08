@@ -52,3 +52,63 @@
   font-weight: 600;
   color: var(--cor-perigo);
 }
+
+.comBotao {
+  position: relative;
+}
+
+.comBotao > .controle {
+  padding-right: 52px;
+}
+
+.olho {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--raio-pequeno);
+  background: none;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.olho:hover,
+.olho[aria-pressed='true'] {
+  color: var(--cor-texto);
+}
+
+.olho:focus-visible {
+  outline: 2px solid var(--cor-texto);
+  outline-offset: -2px;
+}
+
+.olho svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.caixinha {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.caixinha input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--cor-corrida-fundo);
+}

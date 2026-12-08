@@ -1,16 +1,13 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
-import { FotoDoCarro } from '../garagem/FotoDoCarro';
-import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
+import { useUsuario } from '../conta/api';
 import { tintaPorId } from '../garagem/tintas';
-import { ATRIBUTOS, atributos, notaGeral } from './catalogo';
-import { ATRIBUTOS_EN } from './catalogo.en';
+import { caminhoDoPerfil } from '../perfil/api';
+import { Compartilhar } from '../perfil/Compartilhar';
+import { CarroExposto } from './CarroExposto';
 import { montagemDoCarro, parametrosDoCarro, useMeusCarros } from './meus-carros';
-import { Montagem3D } from './Montagem3D';
-import { pinturaDe } from './pintura-do-carro';
 import styles from './MontagemPage.module.css';
 
 const TEXTOS = {
@@ -23,13 +20,14 @@ const TEXTOS = {
     vazioTexto: 'Monte um carro na garagem e guarde numa das suas duas vagas.',
     irParaGaragem: 'Montar um carro',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
-    nota: 'Nota geral',
-    desempenho: 'Desempenho',
     editar: 'Editar na garagem',
+    verPerfil: 'Ver meu perfil aberto',
+    confirmar: 'Confirme o seu email para o perfil aparecer para os outros.',
+    entrar: 'Entre para expor o carro para todo mundo',
+    vitrine: 'Ver as garagens da galera',
     outro: 'Seu outro carro',
     expor: 'Expor este',
     pintura: (nome: string) => `Pintura ${nome}`,
-    descricao: (nome: string, equipe: string) => `${nome}, carro montado sobre a ${equipe}.`,
   },
   en: {
     titulo: 'My car',
@@ -40,13 +38,14 @@ const TEXTOS = {
     vazioTexto: 'Build a car in the garage and keep it in one of your two slots.',
     irParaGaragem: 'Build a car',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
-    nota: 'Overall rating',
-    desempenho: 'Performance',
     editar: 'Edit in the garage',
+    verPerfil: 'See my public profile',
+    confirmar: 'Confirm your email so others can see your profile.',
+    entrar: 'Sign in to show your car to everyone',
+    vitrine: "See everyone's garages",
     outro: 'Your other car',
     expor: 'Show this one',
     pintura: (nome: string) => `${nome} livery`,
-    descricao: (nome: string, equipe: string) => `${nome}, a car built on the ${equipe}.`,
   },
 };
 
@@ -54,9 +53,8 @@ const TEXTOS = {
 export function MeuCarroPage() {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const [modo] = useState(() => (temWebgl() ? ('3d' as const) : ('sem-3d' as const)));
-  const [girando, setGirando] = useState(() => !preferePoucoMovimento());
-  const { vagas, exposto, expor } = useMeusCarros();
+  const { vagas, exposto, expor, naConta } = useMeusCarros();
+  const usuario = useUsuario().data;
   const carro = exposto === null ? null : vagas[exposto];
   const lido = carro ? montagemDoCarro(carro) : null;
 
@@ -78,10 +76,9 @@ export function MeuCarroPage() {
     );
   }
 
-  const { equipe, montagem, tinta, volante } = lido;
-  const valores = atributos(equipe, montagem);
+  const { equipe, tinta } = lido;
   const especial = tintaPorId(tinta);
-  const pintura = pinturaDe(equipe, montagem, tinta, volante);
+  const apelido = usuario ? (usuario.displayUsername ?? usuario.username) : null;
   const outro = vagas.findIndex((item, indice) => item && indice !== exposto);
   const outroCarro = outro === -1 ? null : vagas[outro];
 
@@ -96,56 +93,47 @@ export function MeuCarroPage() {
           {especial && ` · ${t.pintura(especial.nome[idioma])}`}
         </p>
       </header>
-      <div className={styles.perfil}>
-        <section className={styles.vitrine} aria-label={t.titulo}>
-          {modo === '3d' ? (
-            <Montagem3D
-              pintura={pintura}
-              girando={girando}
-              descricao={t.descricao(carro.nome, equipe.nome)}
-              aoFicarParado={() => setGirando(false)}
-            />
+      <CarroExposto
+        carro={carro}
+        lido={lido}
+        acoes={
+          <Link to={`/garagem?${parametrosDoCarro(carro).toString()}`} className={botao.primario}>
+            {t.editar}
+          </Link>
+        }
+      >
+        <p className={styles.descricao}>{t.resumo}</p>
+        <div className={styles.compartilhar}>
+          {naConta && apelido && usuario?.emailVerified ? (
+            <>
+              <Link to={caminhoDoPerfil(apelido)} className={botao.secundario}>
+                {t.verPerfil}
+              </Link>
+              <Compartilhar caminho={caminhoDoPerfil(apelido)} titulo={`${carro.nome} · DRS`} />
+            </>
+          ) : naConta ? (
+            <p className={styles.dica}>{t.confirmar}</p>
           ) : (
-            <FotoDoCarro modelo={pintura.modelo} />
-          )}
-          <div className={styles.controles}>
-            <Link to={`/garagem?${parametrosDoCarro(carro).toString()}`} className={botao.primario}>
-              {t.editar}
+            <Link to="/entrar?voltar=/meu-carro" className={styles.saibaMais}>
+              {t.entrar} →
             </Link>
-          </div>
-        </section>
-        <div className={styles.painel}>
-          <dl className={styles.atributos} aria-label={t.desempenho}>
-            <div className={styles.nota}>
-              <dt>{t.nota}</dt>
-              <dd>{notaGeral(valores)}</dd>
-            </div>
-            {ATRIBUTOS.map(({ id, nome }) => (
-              <div key={id} className={styles.atributo}>
-                <dt>{idioma === 'en' ? ATRIBUTOS_EN[id] : nome}</dt>
-                <dd>
-                  <span className={styles.barra} aria-hidden="true">
-                    <span style={{ width: `${valores[id]}%` }} />
-                  </span>
-                  <span className={styles.valor}>{valores[id]}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className={styles.descricao}>{t.resumo}</p>
-          {outroCarro && (
-            <div className={styles.vaga}>
-              <span className={styles.numeroDaVaga}>{t.outro}</span>
-              <span className={styles.nomeDaVaga}>{outroCarro.nome}</span>
-              <span className={styles.acoesDaVaga}>
-                <button type="button" className={botao.secundario} onClick={() => expor(outro)}>
-                  {t.expor}
-                </button>
-              </span>
-            </div>
           )}
         </div>
-      </div>
+        {outroCarro && (
+          <div className={styles.vaga}>
+            <span className={styles.numeroDaVaga}>{t.outro}</span>
+            <span className={styles.nomeDaVaga}>{outroCarro.nome}</span>
+            <span className={styles.acoesDaVaga}>
+              <button type="button" className={botao.secundario} onClick={() => expor(outro)}>
+                {t.expor}
+              </button>
+            </span>
+          </div>
+        )}
+        <Link to="/garagens" className={styles.saibaMais}>
+          {t.vitrine} →
+        </Link>
+      </CarroExposto>
     </>
   );
 }

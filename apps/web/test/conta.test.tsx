@@ -180,6 +180,20 @@ describe('conta', () => {
     );
   });
 
+  it('recusa apelido com palavrão antes de mandar para o servidor', async () => {
+    const { usuario: pessoa } = renderizar('/criar-conta');
+
+    await pessoa.type(await screen.findByLabelText('Apelido'), 'P0rr4_10');
+    await pessoa.type(screen.getByLabelText('Email'), 'outro@exemplo.com');
+    await pessoa.type(screen.getByLabelText('Senha'), SENHA);
+    await pessoa.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    expect(
+      await screen.findByText('Esse apelido não pode ser usado. Escolha outro.'),
+    ).toBeVisible();
+    expect(pedidos).toEqual([]);
+  });
+
   it('entra, recusa a senha errada com mensagem que não diz qual campo errou e sai', async () => {
     const { router, usuario: pessoa } = renderizar('/entrar?voltar=%2Fgaragem');
 

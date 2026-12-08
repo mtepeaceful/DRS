@@ -2,7 +2,10 @@ import type { GaragemDoUsuarioDTO } from '@drs/contracts';
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
-import type { GaragemRepository } from '../../application/ports/garagem-repository.js';
+import type {
+  FiltroDaVitrine,
+  GaragemRepository,
+} from '../../application/ports/garagem-repository.js';
 import type { ReservaRepository } from '../../application/ports/reserva-repository.js';
 import type { Campeao } from '../../application/ports/fonte-da-historia.js';
 import type { ImportacaoRepository } from '../../application/ports/importacao-repository.js';
@@ -185,14 +188,73 @@ export class ReservaRepositoryEmMemoria implements ReservaRepository {
   }
 }
 
+/** Os campos do usuário que a biblioteca de login guarda no banco em memória. */
+export interface UsuarioEmMemoria {
+  id: string;
+  username?: string | null;
+  displayUsername?: string | null;
+  emailVerified: boolean;
+  createdAt: Date;
+}
+
 export class GaragemRepositoryEmMemoria implements GaragemRepository {
-  readonly garagens = new Map<string, GaragemDoUsuarioDTO>();
+  readonly garagens = new Map<string, { garagem: GaragemDoUsuarioDTO; atualizadaEm: Date }>();
+
+  /** @param usuarios os usuários da conta, para perfil e vitrine (lista viva do banco em memória). */
+  constructor(private readonly usuarios: () => UsuarioEmMemoria[] = () => []) {}
 
   async buscar(usuarioId: string) {
-    return structuredClone(this.garagens.get(usuarioId) ?? null);
+    return structuredClone(this.garagens.get(usuarioId)?.garagem ?? null);
   }
 
   async guardar(usuarioId: string, garagem: GaragemDoUsuarioDTO) {
-    this.garagens.set(usuarioId, structuredClone(garagem));
+    this.garagens.set(usuarioId, { garagem: structuredClone(garagem), atualizadaEm: new Date() });
+  }
+
+  private exposto(usuarioId: string) {
+    const garagem = this.garagens.get(usuarioId)?.garagem;
+
+    return garagem && garagem.exposto !== null ? (garagem.vagas[garagem.exposto] ?? null) : null;
+  }
+
+  async perfil(apelido: string) {
+    const usuario = this.usuarios().find(
+      (item) => item.emailVerified && item.username === apelido.toLowerCase(),
+    );
+
+    if (!usuario) {
+      return null;
+    }
+
+    return {
+      apelido: usuario.displayUsername ?? usuario.username ?? apelido,
+      desde: new Date(usuario.createdAt).toISOString(),
+      carro: structuredClone(this.exposto(usuario.id)),
+    };
+  }
+
+  async vitrine({ equipe, limite }: FiltroDaVitrine) {
+    const verificados = new Map(
+      this.usuarios()
+        .filter((usuario) => usuario.emailVerified)
+        .map((usuario) => [usuario.id, usuario]),
+    );
+
+    return [...this.garagens.entries()]
+      .sort(([, a], [, b]) => b.atualizadaEm.getTime() - a.atualizadaEm.getTime())
+      .flatMap(([usuarioId, { atualizadaEm }]) => {
+        const usuario = verificados.get(usuarioId);
+        const carro = this.exposto(usuarioId);
+        const apelido = usuario?.displayUsername ?? usuario?.username;
+
+        if (!carro || !apelido || (equipe && carro.base.equipe !== equipe)) {
+          return [];
+        }
+
+        return [
+          { apelido, carro: structuredClone(carro), atualizadoEm: atualizadaEm.toISOString() },
+        ];
+      })
+      .slice(0, limite);
   }
 }

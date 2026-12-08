@@ -1,0 +1,199 @@
+import { fichaDoCarro } from '@drs/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { mensagemDoErro } from '../../shared/api/http';
+import { useTextos } from '../../shared/i18n/idioma';
+import { Aviso } from '../../shared/ui/Aviso';
+import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
+import botao from '../../shared/ui/botao.module.css';
+import chip from '../../shared/ui/chip.module.css';
+import { enderecoDoLado } from '../garagem/arquivos';
+import { EQUIPES, equipePorId } from '../montagem/catalogo';
+import { montagemDoCarro } from '../montagem/meus-carros';
+import { pinturaDe } from '../montagem/pintura-do-carro';
+import montagem from '../montagem/MontagemPage.module.css';
+import { caminhoDoPerfil, vitrine } from './api';
+import styles from './Perfil.module.css';
+
+const NOTAS = [0, 60, 70, 80] as const;
+
+const TEXTOS = {
+  pt: {
+    sobretitulo: 'Comunidade',
+    titulo: 'Garagens',
+    resumo:
+      'Os carros que a galera montou e expõe no perfil. Abra um para ver os números e montar um igual.',
+    equipe: 'Equipe',
+    todas: 'Todas',
+    nota: 'Nota mínima',
+    qualquer: 'Qualquer',
+    ordem: 'Ordem',
+    recentes: 'Mais recentes',
+    maiorNota: 'Maior nota',
+    notaDoCarro: (nota: number) => `Nota ${nota}`,
+    de: (apelido: string) => `de @${apelido}`,
+    vazio: 'Nenhum carro exposto com esses filtros',
+    vazioTexto: 'Monte o seu e seja o primeiro.',
+    montar: 'Montar um carro',
+    erro: 'Não deu para carregar as garagens',
+    foto: (nome: string, equipe: string) => `${nome}, montado sobre a ${equipe}, visto de lado`,
+  },
+  en: {
+    sobretitulo: 'Community',
+    titulo: 'Garages',
+    resumo:
+      'The cars people built and show on their profile. Open one to see the numbers and build one like it.',
+    equipe: 'Team',
+    todas: 'All',
+    nota: 'Minimum rating',
+    qualquer: 'Any',
+    ordem: 'Order',
+    recentes: 'Most recent',
+    maiorNota: 'Highest rating',
+    notaDoCarro: (nota: number) => `Rating ${nota}`,
+    de: (apelido: string) => `by @${apelido}`,
+    vazio: 'No car on show with these filters',
+    vazioTexto: 'Build yours and be the first.',
+    montar: 'Build a car',
+    erro: 'Could not load the garages',
+    foto: (nome: string, equipe: string) => `${nome}, built on the ${equipe}, seen from the side`,
+  },
+};
+
+/** A vitrine: os carros expostos de todo mundo, com filtro de equipe e nota. */
+export function GaragensPage() {
+  const t = useTextos(TEXTOS);
+  const [parametros, setParametros] = useSearchParams();
+  const equipe = equipePorId(parametros.get('equipe'))?.id ?? null;
+  const [notaMinima, setNotaMinima] = useState(0);
+  const [ordem, setOrdem] = useState<'recentes' | 'nota'>('recentes');
+  const lista = useQuery(vitrine(equipe));
+
+  const carros = (lista.data?.carros ?? [])
+    .flatMap((item) => {
+      const lido = montagemDoCarro(item.carro);
+      return lido ? [{ ...item, lido, nota: fichaDoCarro(item.carro)?.nota ?? 0 }] : [];
+    })
+    .filter((item) => item.nota >= notaMinima)
+    .sort((a, b) => (ordem === 'nota' ? b.nota - a.nota : 0));
+
+  function escolherEquipe(id: string | null) {
+    setParametros(id ? { equipe: id } : {}, { replace: true });
+  }
+
+  return (
+    <>
+      <title>{`${t.titulo} · DRS`}</title>
+      <header className={montagem.topo}>
+        <p className={montagem.sobretitulo}>{t.sobretitulo}</p>
+        <h1 className={montagem.titulo}>{t.titulo}</h1>
+        <p className={montagem.resumo}>{t.resumo}</p>
+      </header>
+
+      <div className={styles.filtros}>
+        <div role="group" aria-label={t.equipe} className={styles.chips}>
+          <button
+            type="button"
+            className={equipe === null ? chip.chipAtivo : chip.chip}
+            aria-pressed={equipe === null}
+            onClick={() => escolherEquipe(null)}
+          >
+            {t.todas}
+          </button>
+          {EQUIPES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={equipe === item.id ? chip.chipAtivo : chip.chip}
+              aria-pressed={equipe === item.id}
+              onClick={() => escolherEquipe(item.id)}
+            >
+              <span
+                className={montagem.amostra}
+                aria-hidden="true"
+                style={{ background: item.cor }}
+              />
+              {item.nome}
+            </button>
+          ))}
+        </div>
+        <label className={styles.escolha}>
+          {t.nota}
+          <select
+            value={notaMinima}
+            onChange={(evento) => setNotaMinima(Number(evento.target.value))}
+          >
+            {NOTAS.map((nota) => (
+              <option key={nota} value={nota}>
+                {nota === 0 ? t.qualquer : `${nota}+`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.escolha}>
+          {t.ordem}
+          <select
+            value={ordem}
+            onChange={(evento) => setOrdem(evento.target.value === 'nota' ? 'nota' : 'recentes')}
+          >
+            <option value="recentes">{t.recentes}</option>
+            <option value="nota">{t.maiorNota}</option>
+          </select>
+        </label>
+      </div>
+
+      {lista.isPending ? (
+        <AvisoDeEspera ativo />
+      ) : lista.isError ? (
+        <Aviso tipo="erro" titulo={t.erro}>
+          {mensagemDoErro(lista.error)}
+        </Aviso>
+      ) : carros.length === 0 ? (
+        <Aviso
+          titulo={t.vazio}
+          acao={
+            <Link to="/garagem" className={botao.primario}>
+              {t.montar}
+            </Link>
+          }
+        >
+          {t.vazioTexto}
+        </Aviso>
+      ) : (
+        <ul className={styles.vitrine}>
+          {carros.map(({ apelido, carro, lido, nota }) => {
+            const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
+
+            return (
+              <li
+                key={apelido}
+                className={styles.cartao}
+                style={{ borderTopColor: lido.equipe.cor }}
+              >
+                <img
+                  className={styles.foto}
+                  src={enderecoDoLado(modelo)}
+                  width={1200}
+                  height={360}
+                  alt={t.foto(carro.nome, lido.equipe.nome)}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div className={styles.legenda}>
+                  <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
+                    {carro.nome}
+                  </Link>
+                  <span className={styles.dono}>
+                    {t.de(apelido)} · {lido.equipe.nome}
+                  </span>
+                </div>
+                <span className={styles.nota}>{t.notaDoCarro(nota)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}

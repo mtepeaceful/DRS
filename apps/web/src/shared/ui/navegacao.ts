@@ -95,6 +95,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'garagem',
         },
         {
+          para: '/garagens',
+          nome: 'Garagens da galera',
+          descricao: 'Os carros que todo mundo montou',
+          icone: 'garagem',
+        },
+        {
           para: '/circuitos',
           nome: 'Circuitos',
           descricao: 'As pistas do campeonato e quem venceu nelas',
@@ -205,6 +211,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           para: '/meu-carro',
           nome: 'My car',
           descricao: 'The car you built and show on your profile',
+          icone: 'garagem',
+        },
+        {
+          para: '/garagens',
+          nome: "Everyone's garages",
+          descricao: 'The cars everyone built',
           icone: 'garagem',
         },
         {

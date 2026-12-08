@@ -91,6 +91,16 @@ export const rotas: RouteObject[] = [
           })),
       },
       {
+        path: 'garagens',
+        lazy: () =>
+          import('../features/perfil/GaragensPage').then((m) => ({ Component: m.GaragensPage })),
+      },
+      {
+        path: 'perfil/:apelido',
+        lazy: () =>
+          import('../features/perfil/PerfilPage').then((m) => ({ Component: m.PerfilPage })),
+      },
+      {
         path: 'pilotos/:id/garagem',
         lazy: () =>
           import('../features/garagem/GaragemPage').then((m) => ({ Component: m.GaragemPage })),

@@ -32,6 +32,35 @@
   color: var(--cor-texto-suave);
 }
 
+/* Cabeçalho das colunas, alinhado com as linhas da lista. */
+.cabecalho {
+  display: grid;
+  grid-template-columns: 3ch 4.5rem minmax(0, 1fr) minmax(0, 17rem) 1rem;
+  column-gap: 20px;
+  margin-bottom: 8px;
+  padding: 0 21px 10px;
+  border-bottom: 1px solid var(--cor-linha);
+}
+
+.cabecalho > span {
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Na coluna do vencedor o texto começa onde começa o nome, depois do símbolo da equipe. */
+.cabecalho > :nth-child(4) {
+  padding-left: calc(72px + 12px);
+}
+
+/* O rótulo por linha só aparece no celular, onde o cabeçalho some. */
+.rotuloDoVencedor {
+  display: none;
+}
+
 .etapas {
   display: grid;
   gap: 8px;
@@ -311,6 +340,19 @@
 }
 
 @media (max-width: 720px) {
+  .cabecalho {
+    display: none;
+  }
+
+  .rotuloDoVencedor {
+    display: block;
+    color: var(--cor-texto-suave);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
   .proxima {
     padding: 4px 16px 20px;
   }

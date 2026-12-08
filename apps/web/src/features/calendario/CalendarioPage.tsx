@@ -29,6 +29,7 @@ const horaDaSessao = porIdioma(
 const TEXTOS = {
   pt: {
     vencedor: 'Vencedor: ',
+    colunas: { etapa: '#', data: 'Data', gp: 'Grande Prêmio', vencedor: 'Vencedor' },
     proxima: 'Próxima corrida',
     emBreve: 'Em breve',
     etapa: 'Etapa ',
@@ -49,6 +50,7 @@ const TEXTOS = {
   },
   en: {
     vencedor: 'Winner: ',
+    colunas: { etapa: '#', data: 'Date', gp: 'Grand Prix', vencedor: 'Winner' },
     proxima: 'Next race',
     emBreve: 'Coming up',
     etapa: 'Round ',
@@ -82,6 +84,9 @@ function Resultado({ etapa, proxima }: { etapa: EtapaDTO; proxima: boolean }) {
         <SimboloDaEquipe nome={etapa.vencedor.equipe} {...CORES_NEUTRAS} />
         <span className={styles.nomeDoVencedor}>
           <span className="apenas-leitor">{t.vencedor}</span>
+          <span className={styles.rotuloDoVencedor} aria-hidden="true">
+            {t.colunas.vencedor}
+          </span>
           {etapa.vencedor.nome}
           <span className={styles.equipe}>{nomeDaEquipe(etapa.vencedor.equipe)}</span>
         </span>
@@ -233,6 +238,13 @@ export function CalendarioPage() {
           compromissos={compromissosDaTemporada(lista)}
         />
       </header>
+
+      <div className={styles.cabecalho} aria-hidden="true">
+        <span>{t.colunas.etapa}</span>
+        <span>{t.colunas.data}</span>
+        <span>{t.colunas.gp}</span>
+        <span>{t.colunas.vencedor}</span>
+      </div>
 
       <ol className={styles.etapas} aria-label={t.etapas}>
         {lista.map((etapa) => (

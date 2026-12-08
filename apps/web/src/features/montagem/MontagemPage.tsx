@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { ANOS_DE_BASE } from '@drs/contracts';
 import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
@@ -10,12 +11,15 @@ import { carroDaEquipe } from '../garagem/modelos';
 import { adiantarEquipe, adiantarSeParar, adiantarVarios } from '../garagem/adiantar';
 import {
   ATRIBUTOS,
+  type Atributo,
   atributos,
   CATEGORIAS,
   deParametros,
   disponibilidade,
   EQUIPES,
   type EquipeDaGaragem,
+  GRUPOS,
+  type IdDoGrupo,
   type IdDaCategoria,
   type Montagem,
   type Peca,
@@ -41,7 +45,7 @@ const TEXTOS = {
     garagem: 'Garagem com peças',
     titulo: 'Monte o carro da equipe',
     resumo:
-      'Escolha uma equipe e troque pintura, volante, asas, assoalho, motor, suspensão e pneus. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços e níveis são fictícios.',
+      'Escolha a base do carro e troque pintura, volante, aerodinâmica, mecânica, potência e acerto. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços e níveis são fictícios.',
     equipe: 'Equipe',
     nivel: (nivel: number, proprio: boolean) =>
       `Nível ${nivel} · ${proprio ? 'motor próprio' : 'motor cliente'}`,
@@ -66,13 +70,33 @@ const TEXTOS = {
     comPintura: (nome: string, corrida: string) => `Pintura especial ${nome}, do ${corrida}.`,
     comVolante: (equipe: string) => `Volante da ${equipe}.`,
     verVolante: (perto: boolean): string => (perto ? 'Ver o carro inteiro' : 'Ver o volante'),
+    partes: 'Partes do carro',
+    abas: {
+      base: 'Base',
+      pintura: 'Pintura',
+      aerodinamica: 'Aerodinâmica',
+      mecanica: 'Mecânica',
+      potencia: 'Potência',
+      acerto: 'Acerto',
+    },
+    trocas: (quantas: number) => (quantas === 1 ? '1 troca' : `${quantas} trocas`),
+    ano: 'Ano',
+    outrosAnos: 'Carros de outros anos chegam depois, um modelo 3D de cada vez.',
+    efeito: {
+      reta: 'reta',
+      curva: 'curvas',
+      tracao: 'tração',
+      frenagem: 'frenagem',
+      energia: 'energia',
+      confiabilidade: 'confiab.',
+    },
     entenderVolante: 'Entender os botões',
   },
   en: {
     garagem: 'Garage with parts',
     titulo: 'Build the team’s car',
     resumo:
-      'Pick a team and swap the livery, steering wheel, wings, floor, engine, suspension and tyres. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices and levels are fictional.',
+      'Pick the car’s base and swap the livery, steering wheel, aero, mechanical parts, power and setup. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices and levels are fictional.',
     equipe: 'Team',
     nivel: (nivel: number, proprio: boolean) =>
       `Level ${nivel} · ${proprio ? 'works engine' : 'customer engine'}`,
@@ -97,6 +121,26 @@ const TEXTOS = {
     comPintura: (nome: string, corrida: string) => `Special ${nome} livery from the ${corrida}.`,
     comVolante: (equipe: string) => `${equipe} steering wheel.`,
     verVolante: (perto: boolean): string => (perto ? 'See the whole car' : 'See the wheel'),
+    partes: 'Car parts',
+    abas: {
+      base: 'Base',
+      pintura: 'Livery',
+      aerodinamica: 'Aero',
+      mecanica: 'Mechanical',
+      potencia: 'Power',
+      acerto: 'Setup',
+    },
+    trocas: (quantas: number) => (quantas === 1 ? '1 change' : `${quantas} changes`),
+    ano: 'Year',
+    outrosAnos: 'Cars from other years come later, one 3D model at a time.',
+    efeito: {
+      reta: 'straight',
+      curva: 'corners',
+      tracao: 'traction',
+      frenagem: 'braking',
+      energia: 'energy',
+      confiabilidade: 'reliab.',
+    },
     entenderVolante: 'What the buttons do',
   },
 };
@@ -187,6 +231,8 @@ export function MontagemPage() {
   const [pertoDoVolante, setPertoDoVolante] = useState(() => parametros.has('volante'));
 
   const listaDeEquipes = useRef<HTMLDivElement>(null);
+  // Quem chega da página do volante cai direto na aba da pintura e do volante.
+  const [aba, setAba] = useState<IdDoGrupo>(() => (parametros.has('volante') ? 'pintura' : 'base'));
 
   // Com a página parada, as versões leves de todas as equipes descem em
   // segundo plano (só com conexão boa): a troca de equipe fica instantânea.
@@ -201,7 +247,7 @@ export function MontagemPage() {
     if (lista && marcada && lista.scrollWidth > lista.clientWidth) {
       lista.scrollLeft = marcada.offsetLeft - 8;
     }
-  }, [equipe.id]);
+  }, [equipe.id, aba]);
 
   const pintura = useMemo(
     () => pinturaDe(equipe, montagem, tinta, volante),
@@ -214,6 +260,16 @@ export function MontagemPage() {
   const nota = notaGeral(valores);
   const diferencaDaNota = nota - notaGeral(referencia);
   const { teto, gasto, sobra } = orcamento(montagem);
+  const padrao = montagemPadrao();
+
+  function trocasNoGrupo(grupo: IdDoGrupo) {
+    if (grupo === 'pintura') {
+      return (tinta ? 1 : 0) + (volante ? 1 : 0);
+    }
+    return (GRUPOS.find((item) => item.id === grupo)?.categorias ?? []).filter(
+      (id) => montagem[id] !== padrao[id],
+    ).length;
+  }
 
   function aplicar(
     novaEquipe: EquipeDaGaragem,
@@ -269,42 +325,6 @@ export function MontagemPage() {
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
       </header>
-
-      <fieldset className={styles.equipes}>
-        <legend className={styles.legenda}>{t.equipe}</legend>
-        <div ref={listaDeEquipes} className={styles.listaDeEquipes}>
-          {EQUIPES.map((item) => (
-            <label
-              key={item.id}
-              className={item.id === equipe.id ? styles.equipeAtiva : styles.equipe}
-              // O carro começa a descer quando a pessoa aponta para a equipe.
-              onPointerEnter={(evento) => {
-                const cancelar = adiantarSeParar(carroDaEquipe(item.id));
-                evento.currentTarget.addEventListener('pointerleave', cancelar, { once: true });
-              }}
-              onTouchStart={() => adiantarEquipe(carroDaEquipe(item.id))}
-              onFocus={() => adiantarEquipe(carroDaEquipe(item.id))}
-            >
-              <input
-                type="radio"
-                name="equipe"
-                value={item.id}
-                checked={item.id === equipe.id}
-                onChange={() => {
-                  setPertoDoVolante(false);
-                  aplicar(item, montagem);
-                }}
-                className="apenas-leitor"
-              />
-              <SimboloDaEquipe nome={item.nome} cor={item.cor} corSecundaria={item.corSecundaria} />
-              <span>
-                <span className={styles.nomeDaEquipe}>{item.nome}</span>
-                <span className={styles.nivel}>{t.nivel(item.tecnologia, item.motor.proprio)}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
 
       <div
         className={styles.layout}
@@ -432,36 +452,133 @@ export function MontagemPage() {
         </section>
 
         <div className={styles.pecas}>
-          <EscolhaDaPintura
-            equipe={equipe}
-            tinta={tinta}
-            equipes={EQUIPES}
-            aoEscolher={(novaEquipe, novaTinta) =>
-              aplicar(
-                novaEquipe,
-                novaEquipe.id === equipe.id ? montagem : montagemPadrao(),
-                novaTinta,
-              )
-            }
-          />
-          <EscolhaDoVolante
-            equipe={equipe}
-            volante={volante}
-            equipes={EQUIPES}
-            aoEscolher={(novo) => {
-              setPertoDoVolante(true);
-              aplicar(equipe, montagem, tinta, novo);
-            }}
-          />
-          {CATEGORIAS.map((item) => (
-            <Categoria
-              key={item.id}
-              id={item.id}
-              equipe={equipe}
-              montagem={montagem}
-              aoEscolher={(peca) => aplicar(equipe, { ...montagem, [item.id]: peca })}
-            />
-          ))}
+          <div className={styles.abas} role="tablist" aria-label={t.partes}>
+            {GRUPOS.map((grupo) => {
+              const trocas = trocasNoGrupo(grupo.id);
+              return (
+                <button
+                  key={grupo.id}
+                  type="button"
+                  role="tab"
+                  id={`aba-${grupo.id}`}
+                  aria-selected={aba === grupo.id}
+                  aria-controls={`painel-${grupo.id}`}
+                  className={aba === grupo.id ? styles.abaAtiva : styles.aba}
+                  onClick={() => setAba(grupo.id)}
+                >
+                  {t.abas[grupo.id]}
+                  {trocas > 0 && (
+                    <>
+                      <span className={styles.trocas} aria-hidden="true">
+                        {trocas}
+                      </span>
+                      <span className="apenas-leitor"> {t.trocas(trocas)}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            role="tabpanel"
+            id={`painel-${aba}`}
+            aria-labelledby={`aba-${aba}`}
+            className={styles.painel}
+          >
+            {aba === 'base' && (
+              <>
+                <fieldset className={styles.categoria}>
+                  <legend className={styles.legenda}>{t.ano}</legend>
+                  <div className={styles.anos}>
+                    {ANOS_DE_BASE.map((ano) => (
+                      <label key={ano} className={styles.anoAtivo}>
+                        <input type="radio" name="ano" value={ano} checked readOnly />
+                        {ano}
+                      </label>
+                    ))}
+                  </div>
+                  <p className={styles.descricao}>{t.outrosAnos}</p>
+                </fieldset>
+                <fieldset className={styles.equipes}>
+                  <legend className={styles.legenda}>{t.equipe}</legend>
+                  <div ref={listaDeEquipes} className={styles.listaDeEquipes}>
+                    {EQUIPES.map((item) => (
+                      <label
+                        key={item.id}
+                        className={item.id === equipe.id ? styles.equipeAtiva : styles.equipe}
+                        // O carro começa a descer quando a pessoa aponta para a equipe.
+                        onPointerEnter={(evento) => {
+                          const cancelar = adiantarSeParar(carroDaEquipe(item.id));
+                          evento.currentTarget.addEventListener('pointerleave', cancelar, {
+                            once: true,
+                          });
+                        }}
+                        onTouchStart={() => adiantarEquipe(carroDaEquipe(item.id))}
+                        onFocus={() => adiantarEquipe(carroDaEquipe(item.id))}
+                      >
+                        <input
+                          type="radio"
+                          name="equipe"
+                          value={item.id}
+                          checked={item.id === equipe.id}
+                          onChange={() => {
+                            setPertoDoVolante(false);
+                            aplicar(item, montagem);
+                          }}
+                          className="apenas-leitor"
+                        />
+                        <SimboloDaEquipe
+                          nome={item.nome}
+                          cor={item.cor}
+                          corSecundaria={item.corSecundaria}
+                        />
+                        <span>
+                          <span className={styles.nomeDaEquipe}>{item.nome}</span>
+                          <span className={styles.nivel}>
+                            {t.nivel(item.tecnologia, item.motor.proprio)}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </>
+            )}
+            {aba === 'pintura' && (
+              <>
+                <EscolhaDaPintura
+                  equipe={equipe}
+                  tinta={tinta}
+                  equipes={EQUIPES}
+                  aoEscolher={(novaEquipe, novaTinta) =>
+                    aplicar(
+                      novaEquipe,
+                      novaEquipe.id === equipe.id ? montagem : montagemPadrao(),
+                      novaTinta,
+                    )
+                  }
+                />
+                <EscolhaDoVolante
+                  equipe={equipe}
+                  volante={volante}
+                  equipes={EQUIPES}
+                  aoEscolher={(novo) => {
+                    setPertoDoVolante(true);
+                    aplicar(equipe, montagem, tinta, novo);
+                  }}
+                />
+              </>
+            )}
+            {GRUPOS.find((grupo) => grupo.id === aba)?.categorias.map((id) => (
+              <Categoria
+                key={id}
+                id={id}
+                equipe={equipe}
+                montagem={montagem}
+                aoEscolher={(peca) => aplicar(equipe, { ...montagem, [id]: peca })}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </>
@@ -491,6 +608,7 @@ function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
         const texto = textoDaPeca(id, peca, idioma);
         const idDoMotivo = `motivo-${id}-${peca.id}`;
         const preco = peca.custo > 0 ? t.custo(peca.custo) : null;
+        const efeitos = Object.entries(peca.efeito) as [Atributo, number][];
 
         return (
           <label
@@ -515,6 +633,18 @@ function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
                 {preco && <span className={styles.preco}> · {preco}</span>}
               </span>
               <span className={styles.descricao}>{texto.descricao}</span>
+              {efeitos.length > 0 && (
+                <span className={styles.efeitos}>
+                  {efeitos.map(([atributo, valor]) => (
+                    <span
+                      key={atributo}
+                      className={valor > 0 ? styles.efeitoBom : styles.efeitoRuim}
+                    >
+                      {sinal(valor)} {t.efeito[atributo]}
+                    </span>
+                  ))}
+                </span>
+              )}
               {!situacao.liberada && (
                 <span id={idDoMotivo} className={styles.motivo}>
                   {situacao.motivo}

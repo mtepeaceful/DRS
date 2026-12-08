@@ -7,6 +7,7 @@ import {
   disponibilidade,
   equipePorId,
   EQUIPES,
+  GRUPOS,
   montagemPadrao,
   montagemValida,
   orcamento,
@@ -113,6 +114,12 @@ describe('Catálogo da garagem', () => {
     expect(rapida.curva - padrao.curva).toBe(-5);
   });
 
+  it('cada categoria está em uma aba, e nenhuma fica de fora', () => {
+    const nasAbas = GRUPOS.flatMap((grupo) => grupo.categorias);
+
+    expect([...nasAbas].sort()).toEqual(CATEGORIAS.map((item) => item.id).sort());
+  });
+
   it('o link guarda só o que mudou e ignora peças que a equipe não pode usar', () => {
     const ferrari = equipe('ferrari');
     const montagem = { ...montagemPadrao(), pneus: 'macio', motor: 'evolucao' };
@@ -187,18 +194,21 @@ describe('Garagem com peças', () => {
 
     expect(await screen.findByRole('heading', { name: 'Monte o carro da equipe' })).toBeVisible();
 
+    await usuario.click(screen.getByRole('tab', { name: /Aerodinâmica/ }));
     const asaTraseira = screen.getByRole('group', { name: 'Asa traseira' });
     await usuario.click(within(asaTraseira).getByRole('radio', { name: /Baixa carga/ }));
 
     expect(router.state.location.search).toBe('?equipe=ferrari&asa-traseira=arrasto');
     expect(screen.getByText('+7')).toBeVisible();
     expect(localStorage.getItem('drs:montagem')).toBe('equipe=ferrari&asa-traseira=arrasto');
+    expect(screen.getByRole('tab', { name: /Aerodinâmica\s*1 troca/ })).toBeVisible();
   });
 
   it('mostra a peça travada com o motivo', async () => {
-    renderizar('/garagem?equipe=cadillac');
+    const { usuario } = renderizar('/garagem?equipe=cadillac');
 
-    const asa = await screen.findByRole('group', { name: 'Asa dianteira' });
+    await usuario.click(await screen.findByRole('tab', { name: /Aerodinâmica/ }));
+    const asa = screen.getByRole('group', { name: 'Asa dianteira' });
     const evolucao = within(asa).getByRole('radio', { name: /Evolução de três elementos/ });
 
     expect(evolucao).toBeDisabled();
@@ -217,7 +227,8 @@ describe('Garagem com peças', () => {
   it('escolhe a pintura especial e a leva no endereço', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=audi&pneus=macio');
 
-    const pintura = await screen.findByRole('group', { name: 'Pintura' });
+    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
+    const pintura = screen.getByRole('group', { name: 'Pintura' });
     await usuario.click(within(pintura).getByRole('radio', { name: /Piso Paulista/ }));
     expect(router.state.location.search).toBe(
       '?equipe=audi&pintura=audi-sao-paulo-2026&pneus=macio',
@@ -230,7 +241,8 @@ describe('Garagem com peças', () => {
   it('põe o volante de outra equipe no carro e o leva no endereço', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=mclaren');
 
-    const volante = await screen.findByRole('group', { name: 'Volante' });
+    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
+    const volante = screen.getByRole('group', { name: 'Volante' });
     await usuario.click(within(volante).getByRole('radio', { name: /Ferrari/ }));
     expect(router.state.location.search).toBe('?equipe=mclaren&volante=ferrari');
 
@@ -240,17 +252,19 @@ describe('Garagem com peças', () => {
 
   it('o volante vindo da página do volante entra no carro salvo', async () => {
     localStorage.setItem('drs:montagem', 'equipe=audi&pneus=macio');
-    renderizar('/garagem?volante=ferrari');
+    const { usuario } = renderizar('/garagem?volante=ferrari');
 
     const volante = await screen.findByRole('group', { name: 'Volante' });
     expect(within(volante).getByRole('radio', { name: /Ferrari/ })).toBeChecked();
+    await usuario.click(screen.getByRole('tab', { name: /Base/ }));
     expect(screen.getByRole('radio', { name: /Audi/, checked: true })).toBeInTheDocument();
   });
 
   it('equipe sem especial oferece a de outra equipe', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=red-bull-racing');
 
-    const pintura = await screen.findByRole('group', { name: 'Pintura' });
+    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
+    const pintura = screen.getByRole('group', { name: 'Pintura' });
     await usuario.click(
       within(pintura).getByRole('button', { name: 'Ver a Audi com a pintura Piso Paulista' }),
     );
@@ -259,10 +273,11 @@ describe('Garagem com peças', () => {
 
   it('abre a última montagem salva quando o endereço não traz uma', async () => {
     localStorage.setItem('drs:montagem', 'equipe=williams&pneus=macio');
-    renderizar('/garagem');
+    const { usuario } = renderizar('/garagem');
 
     const equipes = await screen.findByRole('group', { name: 'Equipe' });
     expect(within(equipes).getByRole('radio', { name: /Williams/ })).toBeChecked();
+    await usuario.click(screen.getByRole('tab', { name: /Mecânica/ }));
     expect(
       within(screen.getByRole('group', { name: 'Pneus' })).getByRole('radio', { name: /Macio/ }),
     ).toBeChecked();
@@ -286,6 +301,7 @@ describe('Garagem com peças em inglês', () => {
     await usuario.click(screen.getByRole('button', { name: 'Read in English' }));
 
     expect(await screen.findByRole('heading', { name: 'Build the team’s car' })).toBeVisible();
+    await usuario.click(screen.getByRole('tab', { name: /Aero/ }));
     const asa = screen.getByRole('group', { name: 'Front wing' });
     const evolucao = within(asa).getByRole('radio', { name: /Three-element upgrade/ });
     expect(evolucao).toHaveAccessibleDescription('Beyond Cadillac’s technology (needs level 3).');

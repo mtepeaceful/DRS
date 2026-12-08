@@ -4,6 +4,8 @@ export const ATRIBUTOS_EN: Record<Atributo, string> = {
   reta: 'Straight-line speed',
   curva: 'Cornering',
   tracao: 'Traction',
+  frenagem: 'Braking',
+  energia: 'Energy',
   confiabilidade: 'Reliability',
 };
 
@@ -14,7 +16,6 @@ export const CATEGORIAS_EN: Record<IdDaCategoria, string> = {
   motor: 'Power unit',
   suspensao: 'Suspension',
   pneus: 'Tyres',
-  patrocinio: 'Sponsor',
 };
 
 export const FABRICANTES_EN: Record<string, string> = {
@@ -110,21 +111,5 @@ export const PECAS_EN: Record<string, { nome: string; descricao: string }> = {
   'pneus:duro': {
     nome: 'Hard',
     descricao: 'White stripe. Lasts the whole race, with less grip.',
-  },
-  'patrocinio:nenhum': {
-    nome: 'No sponsor',
-    descricao: 'A clean car, in the team colours only.',
-  },
-  'patrocinio:box-box-cafe': {
-    nome: 'Box Box Café',
-    descricao: 'A neighbourhood coffee shop that will back any team.',
-  },
-  'patrocinio:zebra-telecom': {
-    nome: 'Zebra Telecom',
-    descricao: 'A growing carrier that wants to be seen in the midfield.',
-  },
-  'patrocinio:apice-bank': {
-    nome: 'Ápice Bank',
-    descricao: 'A big bank that only signs with teams fighting for wins.',
   },
 };

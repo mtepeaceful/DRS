@@ -21,6 +21,7 @@ import {
   type Peca,
   montagemPadrao,
   montagemValida,
+  notaGeral,
   orcamento,
   paraParametros,
   pecaDaMontagem,
@@ -40,7 +41,7 @@ const TEXTOS = {
     garagem: 'Garagem com peças',
     titulo: 'Monte o carro da equipe',
     resumo:
-      'Escolha uma equipe e troque asas, assoalho, motor, suspensão, pneus e patrocinador. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços, níveis e patrocinadores são fictícios.',
+      'Escolha uma equipe e troque pintura, volante, asas, assoalho, motor, suspensão e pneus. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços e níveis são fictícios.',
     equipe: 'Equipe',
     nivel: (nivel: number, proprio: boolean) =>
       `Nível ${nivel} · ${proprio ? 'motor próprio' : 'motor cliente'}`,
@@ -56,11 +57,11 @@ const TEXTOS = {
     desempenho: 'Desempenho',
     teto: 'Teto de gastos',
     gasto: (gasto: number, teto: number) => `US$ ${gasto} de ${teto} mi`,
-    sobram: (sobra: number) => `Sobram US$ ${sobra} mi. Patrocinadores aumentam o teto. Veja `,
+    sobram: (sobra: number) => `Sobram US$ ${sobra} mi. Veja `,
     oQueETeto: 'o que é o teto de gastos',
     e: ' e ',
     cadaPeca: 'o que cada peça faz',
-    noTeto: (verba: number) => `+US$ ${verba} mi no teto`,
+    nota: 'Nota geral',
     custo: (custo: number) => `US$ ${custo} mi`,
     comPintura: (nome: string, corrida: string) => `Pintura especial ${nome}, do ${corrida}.`,
     comVolante: (equipe: string) => `Volante da ${equipe}.`,
@@ -70,7 +71,7 @@ const TEXTOS = {
     garagem: 'Garage with parts',
     titulo: 'Build the team’s car',
     resumo:
-      'Pick a team and swap the wings, floor, engine, suspension, tyres and sponsor. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices, levels and sponsors are fictional.',
+      'Pick a team and swap the livery, steering wheel, wings, floor, engine, suspension and tyres. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices and levels are fictional.',
     equipe: 'Team',
     nivel: (nivel: number, proprio: boolean) =>
       `Level ${nivel} · ${proprio ? 'works engine' : 'customer engine'}`,
@@ -86,11 +87,11 @@ const TEXTOS = {
     desempenho: 'Performance',
     teto: 'Cost cap',
     gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
-    sobram: (sobra: number) => `US$ ${sobra}M left. Sponsors raise the cap. See `,
+    sobram: (sobra: number) => `US$ ${sobra}M left. See `,
     oQueETeto: 'what the cost cap is',
     e: ' and ',
     cadaPeca: 'what each part does',
-    noTeto: (verba: number) => `+US$ ${verba}M on the cap`,
+    nota: 'Overall rating',
     custo: (custo: number) => `US$ ${custo}M`,
     comPintura: (nome: string, corrida: string) => `Special ${nome} livery from the ${corrida}.`,
     comVolante: (equipe: string) => `${equipe} steering wheel.`,
@@ -145,8 +146,6 @@ function pinturaDe(
   tinta: string | null,
   volante: string | null,
 ): Pintura {
-  const patrocinio = pecaDaMontagem(montagem, 'patrocinio');
-
   return {
     modelo: carroDaEquipe(equipe.id),
     tinta,
@@ -156,7 +155,6 @@ function pinturaDe(
       asaTraseira: pecaDaMontagem(montagem, 'asa-traseira').visual as VariacaoDeAsa,
       assoalho: pecaDaMontagem(montagem, 'assoalho').visual as VariacaoDeAssoalho,
       pneus: pecaDaMontagem(montagem, 'pneus').visual as Composto,
-      patrocinio: patrocinio.id === 'nenhum' ? null : patrocinio.nome,
     },
   };
 }
@@ -211,6 +209,8 @@ export function MontagemPage() {
   const acento = tintaPorId(tinta)?.acento;
   const valores = atributos(equipe, montagem);
   const referencia = atributos(equipe, montagemPadrao());
+  const nota = notaGeral(valores);
+  const diferencaDaNota = nota - notaGeral(referencia);
   const { teto, gasto, sobra } = orcamento(montagem);
 
   function aplicar(
@@ -363,6 +363,18 @@ export function MontagemPage() {
           </p>
 
           <dl className={styles.atributos} aria-label={t.desempenho}>
+            <div className={styles.nota}>
+              <dt>{t.nota}</dt>
+              <dd>
+                {nota}
+                {diferencaDaNota !== 0 && (
+                  <span className={diferencaDaNota > 0 ? styles.ganho : styles.perda}>
+                    {' '}
+                    {sinal(diferencaDaNota)}
+                  </span>
+                )}
+              </dd>
+            </div>
             {ATRIBUTOS.map(({ id, nome }) => {
               const diferenca = valores[id] - referencia[id];
 
@@ -471,11 +483,7 @@ function Categoria({ id, equipe, montagem, aoEscolher }: PropsDaCategoria) {
           : disponibilidade(equipe, montagem, id, peca, idioma);
         const texto = textoDaPeca(id, peca, idioma);
         const idDoMotivo = `motivo-${id}-${peca.id}`;
-        const preco = peca.verba
-          ? t.noTeto(peca.verba)
-          : peca.custo > 0
-            ? t.custo(peca.custo)
-            : null;
+        const preco = peca.custo > 0 ? t.custo(peca.custo) : null;
 
         return (
           <label

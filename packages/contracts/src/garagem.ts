@@ -1,0 +1,318 @@
+import { z } from 'zod';
+
+/**
+ * Regras da garagem com peças, sem textos: o que cada peça custa, que nível
+ * de tecnologia pede e o que muda nos números do carro. O site usa estas
+ * regras para montar o carro, e a API vai usar as mesmas para conferir um
+ * carro salvo no perfil ou levado a uma corrida.
+ */
+
+export type Nivel = 1 | 2 | 3;
+
+export const ATRIBUTOS_DO_CARRO = [
+  'reta',
+  'curva',
+  'tracao',
+  'frenagem',
+  'energia',
+  'confiabilidade',
+] as const;
+
+export type Atributo = (typeof ATRIBUTOS_DO_CARRO)[number];
+
+/** Peso de cada atributo na nota geral do carro (somam 1). */
+export const PESOS_DA_NOTA: Record<Atributo, number> = {
+  reta: 0.2,
+  curva: 0.25,
+  tracao: 0.15,
+  frenagem: 0.15,
+  energia: 0.1,
+  confiabilidade: 0.15,
+};
+
+export const IDS_DAS_CATEGORIAS = [
+  'asa-dianteira',
+  'asa-traseira',
+  'assoalho',
+  'motor',
+  'suspensao',
+  'pneus',
+] as const;
+
+export type IdDaCategoria = (typeof IDS_DAS_CATEGORIAS)[number];
+
+export type Montagem = Record<IdDaCategoria, string>;
+
+export interface RegraDaEquipe {
+  id: string;
+  tecnologia: Nivel;
+  motor: { proprio: boolean; fabricante: string };
+}
+
+export interface RegraDaPeca {
+  id: string;
+  nivel: Nivel;
+  custo: number;
+  efeito: Partial<Record<Atributo, number>>;
+  apenasMotorProprio?: boolean;
+}
+
+export interface RegraDaCategoria {
+  id: IdDaCategoria;
+  pecas: readonly RegraDaPeca[];
+}
+
+/** Os anos que servem de base para um carro. Cada ano novo pede um modelo 3D por equipe. */
+export const ANOS_DE_BASE = [2026] as const;
+export type AnoDeBase = (typeof ANOS_DE_BASE)[number];
+export const ANO_PADRAO: AnoDeBase = 2026;
+
+export const TETO_DE_GASTOS = 10;
+
+export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 52, 2: 60, 3: 68 };
+
+/** Quantos carros cada pessoa pode guardar na garagem dela. */
+export const LIMITE_DE_CARROS = 2;
+
+export const REGRAS_DAS_EQUIPES: readonly RegraDaEquipe[] = [
+  { id: 'mclaren', tecnologia: 3, motor: { proprio: false, fabricante: 'Mercedes' } },
+  { id: 'mercedes', tecnologia: 3, motor: { proprio: true, fabricante: 'Mercedes' } },
+  { id: 'ferrari', tecnologia: 3, motor: { proprio: true, fabricante: 'Ferrari' } },
+  { id: 'red-bull-racing', tecnologia: 3, motor: { proprio: true, fabricante: 'Red Bull Ford' } },
+  { id: 'williams', tecnologia: 2, motor: { proprio: false, fabricante: 'Mercedes' } },
+  {
+    id: 'aston-martin',
+    tecnologia: 2,
+    motor: { proprio: true, fabricante: 'Honda, em parceria de fábrica' },
+  },
+  { id: 'racing-bulls', tecnologia: 2, motor: { proprio: false, fabricante: 'Red Bull Ford' } },
+  { id: 'alpine', tecnologia: 2, motor: { proprio: false, fabricante: 'Mercedes' } },
+  { id: 'haas', tecnologia: 2, motor: { proprio: false, fabricante: 'Ferrari' } },
+  { id: 'audi', tecnologia: 2, motor: { proprio: true, fabricante: 'Audi' } },
+  { id: 'cadillac', tecnologia: 1, motor: { proprio: false, fabricante: 'Ferrari' } },
+];
+
+export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
+  {
+    id: 'asa-dianteira',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 6, reta: -3 } },
+      { id: 'arrasto', nivel: 2, custo: 3, efeito: { reta: 5, curva: -2 } },
+      { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 8, reta: 1 } },
+    ],
+  },
+  {
+    id: 'asa-traseira',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'arrasto', nivel: 1, custo: 2, efeito: { reta: 7, curva: -5 } },
+      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 7, reta: -6 } },
+      { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 5, reta: 4 } },
+    ],
+  },
+  {
+    id: 'assoalho',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'canais', nivel: 2, custo: 3, efeito: { curva: 6, tracao: 2 } },
+      { id: 'borda', nivel: 3, custo: 5, efeito: { curva: 9, confiabilidade: -3 } },
+    ],
+  },
+  {
+    id: 'motor',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'durabilidade', nivel: 1, custo: 2, efeito: { confiabilidade: 8, reta: -2 } },
+      { id: 'mapa', nivel: 2, custo: 3, efeito: { reta: 6, confiabilidade: -6 } },
+      {
+        id: 'evolucao',
+        nivel: 2,
+        custo: 5,
+        efeito: { reta: 8, confiabilidade: 2 },
+        apenasMotorProprio: true,
+      },
+    ],
+  },
+  {
+    id: 'suspensao',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 4, curva: -2 } },
+      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { tracao: 6, curva: 2 } },
+      { id: 'anti-mergulho', nivel: 3, custo: 4, efeito: { curva: 4, tracao: 4 } },
+    ],
+  },
+  {
+    id: 'pneus',
+    pecas: [
+      { id: 'medio', nivel: 1, custo: 0, efeito: {} },
+      { id: 'macio', nivel: 1, custo: 0, efeito: { curva: 6, tracao: 6, confiabilidade: -8 } },
+      { id: 'duro', nivel: 1, custo: 0, efeito: { curva: -4, tracao: -3, confiabilidade: 7 } },
+    ],
+  },
+];
+
+const EQUIPE_POR_ID = new Map(REGRAS_DAS_EQUIPES.map((equipe) => [equipe.id, equipe]));
+const CATEGORIA_POR_ID = new Map(REGRAS_DAS_CATEGORIAS.map((item) => [item.id, item]));
+
+export function regraDaEquipe(id: string | null | undefined) {
+  return (id && EQUIPE_POR_ID.get(id)) || null;
+}
+
+export function regraDaCategoria(id: IdDaCategoria) {
+  const encontrada = CATEGORIA_POR_ID.get(id);
+
+  if (!encontrada) {
+    throw new Error(`Categoria desconhecida: ${id}`);
+  }
+
+  return encontrada;
+}
+
+function pecaPadrao({ id, pecas }: RegraDaCategoria) {
+  const [primeira] = pecas;
+
+  if (!primeira) {
+    throw new Error(`Categoria sem peças: ${id}`);
+  }
+
+  return primeira;
+}
+
+export function montagemPadrao(): Montagem {
+  return Object.fromEntries(
+    REGRAS_DAS_CATEGORIAS.map((item) => [item.id, pecaPadrao(item).id]),
+  ) as Montagem;
+}
+
+export function regraDaPeca(montagem: Montagem, id: IdDaCategoria) {
+  const categoria = regraDaCategoria(id);
+
+  return categoria.pecas.find((peca) => peca.id === montagem[id]) ?? pecaPadrao(categoria);
+}
+
+export function orcamento(montagem: Montagem) {
+  let gasto = 0;
+
+  for (const { id } of REGRAS_DAS_CATEGORIAS) {
+    gasto += regraDaPeca(montagem, id).custo;
+  }
+
+  return { teto: TETO_DE_GASTOS, gasto, sobra: TETO_DE_GASTOS - gasto };
+}
+
+/** Por que uma peça não entra no carro. O texto fica com quem mostra o motivo. */
+export type Bloqueio =
+  | { tipo: 'motor-proprio' }
+  | { tipo: 'tecnologia'; nivel: Nivel }
+  | { tipo: 'teto'; excesso: number };
+
+export function bloqueioDaPeca(
+  equipe: RegraDaEquipe,
+  montagem: Montagem,
+  idDaCategoria: IdDaCategoria,
+  peca: RegraDaPeca,
+): Bloqueio | null {
+  if (peca.apenasMotorProprio && !equipe.motor.proprio) {
+    return { tipo: 'motor-proprio' };
+  }
+
+  if (peca.nivel > equipe.tecnologia) {
+    return { tipo: 'tecnologia', nivel: peca.nivel };
+  }
+
+  const comEstaPeca = orcamento({ ...montagem, [idDaCategoria]: peca.id });
+
+  if (comEstaPeca.sobra < 0) {
+    return { tipo: 'teto', excesso: -comEstaPeca.sobra };
+  }
+
+  return null;
+}
+
+/**
+ * Devolve só o que a equipe pode usar: peça desconhecida, bloqueada ou que
+ * estoura o teto volta para a padrão.
+ */
+export function montagemValida(equipe: RegraDaEquipe, pedida: Partial<Record<string, string>>) {
+  const montagem = montagemPadrao();
+
+  for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
+    const peca = pecas.find((candidata) => candidata.id === pedida[id]);
+
+    if (peca && !bloqueioDaPeca(equipe, montagem, id, peca)) {
+      montagem[id] = peca.id;
+    }
+  }
+
+  return montagem;
+}
+
+export function atributosDoCarro(equipe: RegraDaEquipe, montagem: Montagem) {
+  const base = BASE_POR_NIVEL[equipe.tecnologia];
+  const valores = Object.fromEntries(ATRIBUTOS_DO_CARRO.map((id) => [id, base])) as Record<
+    Atributo,
+    number
+  >;
+
+  if (equipe.motor.proprio) {
+    valores.confiabilidade += 3;
+  }
+
+  for (const { id } of REGRAS_DAS_CATEGORIAS) {
+    for (const [atributo, delta] of Object.entries(regraDaPeca(montagem, id).efeito)) {
+      valores[atributo as Atributo] += delta;
+    }
+  }
+
+  for (const id of ATRIBUTOS_DO_CARRO) {
+    valores[id] = Math.min(100, Math.max(0, valores[id]));
+  }
+
+  return valores;
+}
+
+/** A nota geral do carro, de 0 a 100: a média dos atributos pelos pesos. */
+export function notaGeral(valores: Record<Atributo, number>) {
+  return Math.round(
+    ATRIBUTOS_DO_CARRO.reduce((soma, id) => soma + valores[id] * PESOS_DA_NOTA[id], 0),
+  );
+}
+
+/**
+ * O carro montado guardado pela pessoa (no navegador hoje, na conta dela
+ * depois). A versão muda quando o formato mudar, para os carros antigos
+ * poderem ser convertidos.
+ */
+export const carroMontadoSchema = z.object({
+  versao: z.literal(1),
+  nome: z.string().trim().min(1, { error: 'Dê um nome ao carro.' }).max(30),
+  base: z.object({
+    ano: z.literal(ANOS_DE_BASE),
+    equipe: z.string().min(1).max(40),
+  }),
+  pecas: z.record(z.string().max(40), z.string().max(40)),
+  pintura: z.string().max(60).nullable(),
+  volante: z.string().max(40).nullable(),
+});
+
+export type CarroMontadoDTO = z.infer<typeof carroMontadoSchema>;
+
+/**
+ * Confere um carro montado com as regras: equipe que existe, só peças que ela
+ * pode usar e dentro do teto. Devolve os números do carro, ou null quando a
+ * base não existe.
+ */
+export function fichaDoCarro(carro: CarroMontadoDTO) {
+  const equipe = regraDaEquipe(carro.base.equipe);
+
+  if (!equipe) {
+    return null;
+  }
+
+  const montagem = montagemValida(equipe, carro.pecas);
+  const atributos = atributosDoCarro(equipe, montagem);
+
+  return { equipe, montagem, atributos, nota: notaGeral(atributos) };
+}

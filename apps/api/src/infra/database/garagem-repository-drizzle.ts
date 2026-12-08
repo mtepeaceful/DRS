@@ -1,8 +1,22 @@
 import { type GaragemDoUsuarioDTO, garagemDoUsuarioSchema } from '@drs/contracts';
-import { eq, sql } from 'drizzle-orm';
-import type { GaragemRepository } from '../../application/ports/garagem-repository.js';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import type {
+  FiltroDaVitrine,
+  GaragemRepository,
+} from '../../application/ports/garagem-repository.js';
 import type { Database } from './client.js';
-import { garagens } from './schema.js';
+import { garagens, usuarios } from './schema.js';
+
+/** Uma garagem gravada num formato antigo volta vazia em vez de quebrar a página. */
+function lerGaragem(linha: unknown) {
+  const lida = garagemDoUsuarioSchema.safeParse(linha);
+
+  return lida.success ? lida.data : null;
+}
+
+function carroExposto(garagem: GaragemDoUsuarioDTO | null) {
+  return garagem && garagem.exposto !== null ? (garagem.vagas[garagem.exposto] ?? null) : null;
+}
 
 export class GaragemRepositoryDrizzle implements GaragemRepository {
   constructor(private readonly db: Database) {}
@@ -13,10 +27,7 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
       .from(garagens)
       .where(eq(garagens.usuarioId, usuarioId));
 
-    // Uma garagem gravada num formato antigo volta vazia em vez de quebrar a página.
-    const lida = garagemDoUsuarioSchema.safeParse(linha);
-
-    return lida.success ? lida.data : null;
+    return lerGaragem(linha);
   }
 
   async guardar(usuarioId: string, { vagas, exposto }: GaragemDoUsuarioDTO) {
@@ -27,5 +38,62 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
         target: garagens.usuarioId,
         set: { vagas, exposto, atualizadaEm: sql`now()` },
       });
+  }
+
+  async perfil(apelido: string) {
+    const [linha] = await this.db
+      .select({
+        apelido: usuarios.displayUsername,
+        nome: usuarios.username,
+        desde: usuarios.createdAt,
+        vagas: garagens.vagas,
+        exposto: garagens.exposto,
+      })
+      .from(usuarios)
+      .leftJoin(garagens, eq(garagens.usuarioId, usuarios.id))
+      .where(and(eq(usuarios.username, apelido.toLowerCase()), eq(usuarios.emailVerified, true)));
+
+    if (!linha) {
+      return null;
+    }
+
+    return {
+      apelido: linha.apelido ?? linha.nome ?? apelido,
+      desde: linha.desde.toISOString(),
+      carro: carroExposto(lerGaragem(linha)),
+    };
+  }
+
+  async vitrine({ equipe, limite }: FiltroDaVitrine) {
+    const linhas = await this.db
+      .select({
+        apelido: usuarios.displayUsername,
+        nome: usuarios.username,
+        vagas: garagens.vagas,
+        exposto: garagens.exposto,
+        atualizadaEm: garagens.atualizadaEm,
+      })
+      .from(garagens)
+      .innerJoin(usuarios, eq(garagens.usuarioId, usuarios.id))
+      .where(
+        and(
+          eq(usuarios.emailVerified, true),
+          isNotNull(garagens.exposto),
+          equipe
+            ? sql`${garagens.vagas} -> ${garagens.exposto}::int -> 'base' ->> 'equipe' = ${equipe}`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(garagens.atualizadaEm))
+      .limit(limite);
+
+    return linhas.flatMap((linha) => {
+      const carro = carroExposto(lerGaragem(linha));
+      const apelido = linha.apelido ?? linha.nome;
+
+      return carro && apelido
+        ? [{ apelido, carro, atualizadoEm: linha.atualizadaEm.toISOString() }]
+        : [];
+    });
   }
 }

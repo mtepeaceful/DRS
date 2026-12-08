@@ -18,6 +18,7 @@ import {
   ImportacaoRepositoryEmMemoria,
   PilotoRepositoryEmMemoria,
   ReservaRepositoryEmMemoria,
+  type UsuarioEmMemoria,
 } from './memoria/repositorios-em-memoria.js';
 
 export interface Armazenamento {
@@ -48,6 +49,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
 
     case 'memoria': {
       const equipes = new EquipeRepositoryEmMemoria();
+      const dadosDaConta = novoBancoDaConta();
 
       return {
         repositorios: {
@@ -56,15 +58,25 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           importacoes: new ImportacaoRepositoryEmMemoria(),
           campeoes: new CampeoesRepositoryEmMemoria(),
           reserva: new ReservaRepositoryEmMemoria(),
-          garagens: new GaragemRepositoryEmMemoria(),
+          garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
         },
-        bancoDaConta: bancoDaContaEmMemoria(),
+        bancoDaConta: bancoDaContaEmMemoria(dadosDaConta),
         fechar: async () => {},
       };
     }
   }
 }
 
-export function bancoDaContaEmMemoria() {
-  return memoryAdapter({ usuarios: [], sessoes: [], acessos: [], verificacoes: [] });
+/** As tabelas da conta quando tudo fica em memória (testes e desenvolvimento). */
+export function novoBancoDaConta() {
+  return {
+    usuarios: [] as UsuarioEmMemoria[],
+    sessoes: [] as unknown[],
+    acessos: [] as unknown[],
+    verificacoes: [] as unknown[],
+  };
+}
+
+export function bancoDaContaEmMemoria(dados = novoBancoDaConta()) {
+  return memoryAdapter(dados as unknown as Parameters<typeof memoryAdapter>[0]);
 }

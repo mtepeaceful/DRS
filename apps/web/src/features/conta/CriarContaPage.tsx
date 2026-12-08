@@ -1,4 +1,4 @@
-import { APELIDO, SENHA } from '@drs/contracts';
+import { APELIDO, apelidoPermitido, SENHA } from '@drs/contracts';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -29,6 +29,7 @@ const TEXTOS = {
     apelidoCurto: `O apelido precisa de pelo menos ${APELIDO.minimo} caracteres.`,
     apelidoLongo: `Use no máximo ${APELIDO.maximo} caracteres.`,
     apelidoInvalido: 'Use só letras, números e _ (sem espaço nem acento).',
+    apelidoProibido: 'Esse apelido não pode ser usado. Escolha outro.',
     emailInvalido: 'Digite um email válido.',
     senhaCurta: `A senha precisa de pelo menos ${SENHA.minimo} caracteres.`,
   },
@@ -50,6 +51,7 @@ const TEXTOS = {
     apelidoCurto: `The username needs at least ${APELIDO.minimo} characters.`,
     apelidoLongo: `Use at most ${APELIDO.maximo} characters.`,
     apelidoInvalido: 'Use only letters, numbers and _ (no spaces or accents).',
+    apelidoProibido: 'This username cannot be used. Pick another one.',
     emailInvalido: 'Enter a valid email.',
     senhaCurta: `The password needs at least ${SENHA.minimo} characters.`,
   },
@@ -113,6 +115,7 @@ export function CriarContaPage() {
               minLength: { value: APELIDO.minimo, message: t.apelidoCurto },
               maxLength: { value: APELIDO.maximo, message: t.apelidoLongo },
               pattern: { value: APELIDO.formato, message: t.apelidoInvalido },
+              validate: (apelido) => apelidoPermitido(apelido) || t.apelidoProibido,
             })}
           />
           <CampoDeTexto

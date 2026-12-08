@@ -51,6 +51,7 @@ import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
 import { rotasEquipes } from './infra/http/rotas-equipes.js';
 import { rotasHistoria } from './infra/http/rotas-historia.js';
 import { rotasPainel } from './infra/http/rotas-painel.js';
+import { rotasPerfis } from './infra/http/rotas-perfis.js';
 import { rotasPilotosDaHistoria } from './infra/http/rotas-pilotos-da-historia.js';
 import { rotasPilotos } from './infra/http/rotas-pilotos.js';
 import { tratarErros } from './infra/http/tratar-erros.js';
@@ -134,6 +135,7 @@ export async function buildApp(
 
     if (garagens) {
       await app.register(rotasGaragemDaConta, { ...conta, garagens });
+      await app.register(rotasPerfis, { garagens });
     }
   }
 

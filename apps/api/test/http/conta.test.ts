@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import type { EmailDaConta } from '../../src/application/ports/carteiro.js';
 import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
-import { bancoDaContaEmMemoria } from '../../src/infra/criar-repositorios.js';
+import { bancoDaContaEmMemoria, novoBancoDaConta } from '../../src/infra/criar-repositorios.js';
 import {
   CampeoesRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
@@ -26,13 +26,14 @@ async function criarApp({ limitarTentativas = false, carteiroQuebrado = false } 
   lista = [];
   falhas = [];
   const equipes = new EquipeRepositoryEmMemoria();
+  const dadosDaConta = novoBancoDaConta();
   app = await buildApp(
     {
       equipes,
       pilotos: new PilotoRepositoryEmMemoria(equipes),
       importacoes: new ImportacaoRepositoryEmMemoria(),
       campeoes: new CampeoesRepositoryEmMemoria(),
-      garagens: new GaragemRepositoryEmMemoria(),
+      garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
     },
     {
       ...configuracaoDeTeste,
@@ -41,7 +42,7 @@ async function criarApp({ limitarTentativas = false, carteiroQuebrado = false } 
         autenticacao: criarAutenticacao({
           segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
           urlDoSite: SITE,
-          banco: bancoDaContaEmMemoria(),
+          banco: bancoDaContaEmMemoria(dadosDaConta),
           carteiro: {
             enviar: async (email) => {
               if (carteiroQuebrado) throw new Error('fora do ar');
@@ -153,6 +154,8 @@ describe('cadastro', () => {
     ['senha curta', { password: 'curta' }, 'PASSWORD_TOO_SHORT'],
     ['apelido com espaço', { username: 'meu apelido' }, 'INVALID_USERNAME'],
     ['apelido curto', { username: 'ab' }, 'USERNAME_TOO_SHORT'],
+    ['apelido com palavrão', { username: 'p0rr4_10' }, 'INVALID_USERNAME'],
+    ['apelido que parece oficial', { username: 'Admin' }, 'INVALID_USERNAME'],
   ])('recusa %s', async (_caso, dados, codigo) => {
     await criarApp();
 
@@ -398,5 +401,85 @@ describe('garagem na conta', () => {
     expect(foraDaRegra.json()).toMatchObject({ codigo: 'CARRO_FORA_DA_REGRA' });
     expect(tresVagas.statusCode).toBe(400);
     expect(deFora.statusCode).toBe(403);
+  });
+});
+
+describe('perfil público e vitrine', () => {
+  const ferrari = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+  const audi = { ...ferrari, nome: 'Prata', base: { ano: 2026, equipe: 'audi' } };
+
+  async function confirmar() {
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+  }
+
+  async function guardar(cookie: string, garagem: object) {
+    const resposta = await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: garagem,
+      headers: { origin: SITE, cookie },
+    });
+    expect(resposta.statusCode).toBe(200);
+  }
+
+  it('só mostra o perfil de quem confirmou o email, com o carro exposto', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    await guardar(cookie, { vagas: [audi, ferrari], exposto: 1 });
+
+    const antes = await app.inject({ method: 'GET', url: '/perfis/mello' });
+    await confirmar();
+    const depois = await app.inject({ method: 'GET', url: '/perfis/MELLO' });
+
+    expect(antes.statusCode).toBe(404);
+    expect(depois.statusCode).toBe(200);
+    expect(depois.json()).toMatchObject({ apelido: 'Mello', carro: ferrari });
+    expect(depois.json()).not.toHaveProperty('email');
+    expect((await app.inject({ method: 'GET', url: '/perfis/ninguem' })).statusCode).toBe(404);
+  });
+
+  it('perfil sem carro exposto volta com o carro vazio', async () => {
+    await criarApp();
+    await cadastrar();
+    await confirmar();
+
+    const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
+
+    expect(perfil.json()).toMatchObject({ apelido: 'Mello', carro: null });
+  });
+
+  it('a vitrine lista os carros expostos de quem confirmou, filtrando por equipe', async () => {
+    await criarApp();
+    const mello = cookieDe(await cadastrar());
+    await confirmar();
+    await guardar(mello, { vagas: [ferrari, null], exposto: 0 });
+    const outro = cookieDe(
+      await cadastrar({ email: 'gabi@exemplo.com', username: 'Gabi', newsletter: false }),
+    );
+    await confirmar();
+    await guardar(outro, { vagas: [audi, null], exposto: 0 });
+    const semConfirmar = cookieDe(
+      await cadastrar({ email: 'novo@exemplo.com', username: 'Novato', newsletter: false }),
+    );
+    await guardar(semConfirmar, { vagas: [audi, null], exposto: 0 });
+
+    const todos = await app.inject({ method: 'GET', url: '/garagens' });
+    const daAudi = await app.inject({ method: 'GET', url: '/garagens?equipe=audi' });
+
+    expect(todos.json().carros.map((item: { apelido: string }) => item.apelido)).toEqual([
+      'Gabi',
+      'Mello',
+    ]);
+    expect(daAudi.json().carros).toEqual([
+      { apelido: 'Gabi', carro: audi, atualizadoEm: expect.any(String) },
+    ]);
   });
 });

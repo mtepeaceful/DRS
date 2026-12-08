@@ -8,7 +8,8 @@ const TEXTOS = {
     INVALID_PASSWORD: 'Senha incorreta.',
     USER_ALREADY_EXISTS: 'Já existe uma conta com esse email. Entre ou troque a senha.',
     USERNAME_IS_ALREADY_TAKEN: 'Esse apelido já tem dono. Tente outro.',
-    INVALID_USERNAME: 'Use só letras, números e _ no apelido.',
+    INVALID_USERNAME:
+      'Esse apelido não pode ser usado. Use só letras, números e _ e escolha outro.',
     USERNAME_TOO_SHORT: `O apelido precisa de pelo menos ${APELIDO.minimo} caracteres.`,
     USERNAME_TOO_LONG: `Use no máximo ${APELIDO.maximo} caracteres no apelido.`,
     PASSWORD_TOO_SHORT: `A senha precisa de pelo menos ${SENHA.minimo} caracteres.`,
@@ -28,7 +29,8 @@ const TEXTOS = {
     USER_ALREADY_EXISTS:
       'There is already an account with this email. Sign in or reset the password.',
     USERNAME_IS_ALREADY_TAKEN: 'That username is taken. Try another one.',
-    INVALID_USERNAME: 'Use only letters, numbers and _ in the username.',
+    INVALID_USERNAME:
+      'This username cannot be used. Use only letters, numbers and _ and pick another one.',
     USERNAME_TOO_SHORT: `The username needs at least ${APELIDO.minimo} characters.`,
     USERNAME_TOO_LONG: `Use at most ${APELIDO.maximo} characters in the username.`,
     PASSWORD_TOO_SHORT: `The password needs at least ${SENHA.minimo} characters.`,

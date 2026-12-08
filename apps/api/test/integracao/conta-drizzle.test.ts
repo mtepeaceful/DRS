@@ -102,4 +102,50 @@ describe('GaragemRepositoryDrizzle', () => {
 
     expect(await garagens.buscar(user.id)).toEqual({ vagas: [carro, carro], exposto: 1 });
   });
+
+  it('mostra perfil e vitrine só de quem confirmou o email, filtrando pela equipe exposta', async () => {
+    const garagens = new GaragemRepositoryDrizzle(db);
+    const carro = (equipe: string) => ({
+      versao: 1 as const,
+      nome: equipe,
+      base: { ano: 2026 as const, equipe },
+      pecas: {},
+      pintura: null,
+      volante: null,
+    });
+    const ids: string[] = [];
+
+    for (const apelido of ['Mello', 'Gabi', 'Novato']) {
+      const cadastro = await pedir('/sign-up/email', {
+        name: apelido,
+        username: apelido,
+        email: `${apelido.toLowerCase()}@exemplo.com`,
+        password: 'uma-senha-bem-comprida',
+      });
+      ids.push(((await cadastro.json()) as { user: { id: string } }).user.id);
+    }
+
+    await db
+      .update(schema.usuarios)
+      .set({ emailVerified: true })
+      .where(sql`${schema.usuarios.username} in ('mello', 'gabi')`);
+    await garagens.guardar(ids[0] ?? '', { vagas: [carro('audi'), carro('ferrari')], exposto: 1 });
+    await garagens.guardar(ids[1] ?? '', { vagas: [carro('audi'), null], exposto: 0 });
+    await garagens.guardar(ids[2] ?? '', { vagas: [carro('audi'), null], exposto: 0 });
+
+    expect(await garagens.perfil('MELLO')).toMatchObject({
+      apelido: 'Mello',
+      carro: carro('ferrari'),
+    });
+    expect(await garagens.perfil('novato')).toBeNull();
+    expect(
+      (await garagens.vitrine({ limite: 10 })).map(({ apelido, carro }) => [apelido, carro.nome]),
+    ).toEqual([
+      ['Gabi', 'audi'],
+      ['Mello', 'ferrari'],
+    ]);
+    expect((await garagens.vitrine({ equipe: 'audi', limite: 10 })).map((i) => i.apelido)).toEqual([
+      'Gabi',
+    ]);
+  });
 });

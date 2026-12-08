@@ -1,0 +1,160 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
+import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
+import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { Aviso } from '../../shared/ui/Aviso';
+import botao from '../../shared/ui/botao.module.css';
+import { tintaPorId } from '../garagem/tintas';
+import { CarroExposto } from '../montagem/CarroExposto';
+import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
+import montagem from '../montagem/MontagemPage.module.css';
+import { apelidoDoEndereco, caminhoDoPerfil, perfilPublico } from './api';
+import { Compartilhar } from './Compartilhar';
+
+const mesEAno = porIdioma(
+  (locale) => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }),
+);
+
+const TEXTOS = {
+  pt: {
+    sobretitulo: 'Perfil',
+    carregando: 'Carregando o perfil…',
+    desde: (data: string) => `Na garagem desde ${data}`,
+    naoEncontrado: 'Ninguém usa esse apelido',
+    naoEncontradoTexto: 'Confira o endereço. Perfis só aparecem depois que o email é confirmado.',
+    erro: 'Não deu para abrir o perfil',
+    garagens: 'Ver as garagens da galera',
+    semCarro: (apelido: string) => `@${apelido} ainda não expôs um carro`,
+    semCarroTexto: 'Quando expuser, ele aparece aqui.',
+    base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
+    pintura: (nome: string) => `Pintura ${nome}`,
+    montarIgual: 'Montar um igual',
+    titulo: (apelido: string) => `@${apelido}`,
+  },
+  en: {
+    sobretitulo: 'Profile',
+    carregando: 'Loading the profile…',
+    desde: (data: string) => `In the garage since ${data}`,
+    naoEncontrado: 'Nobody uses this username',
+    naoEncontradoTexto: 'Check the address. Profiles only show up after the email is confirmed.',
+    erro: 'Could not open the profile',
+    garagens: "See everyone's garages",
+    semCarro: (apelido: string) => `@${apelido} has not put a car on show yet`,
+    semCarroTexto: 'When they do, it shows up here.',
+    base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
+    pintura: (nome: string) => `${nome} livery`,
+    montarIgual: 'Build one like it',
+    titulo: (apelido: string) => `@${apelido}`,
+  },
+};
+
+/** O perfil aberto de um usuário: o apelido e o carro que ele expõe. */
+export function PerfilPage() {
+  const apelido = apelidoDoEndereco(useParams().apelido);
+
+  if (!apelido) {
+    return <PerfilNaoEncontrado />;
+  }
+
+  return <Perfil apelido={apelido} key={apelido.toLowerCase()} />;
+}
+
+function PerfilNaoEncontrado() {
+  const t = useTextos(TEXTOS);
+
+  return (
+    <Aviso
+      titulo={t.naoEncontrado}
+      acao={
+        <Link to="/garagens" className={botao.secundario}>
+          {t.garagens}
+        </Link>
+      }
+    >
+      {t.naoEncontradoTexto}
+    </Aviso>
+  );
+}
+
+function Perfil({ apelido }: { apelido: string }) {
+  const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  const perfil = useQuery(perfilPublico(apelido));
+
+  if (perfil.isPending) {
+    return (
+      <p className={montagem.dica} role="status">
+        {t.carregando}
+      </p>
+    );
+  }
+
+  if (perfil.isError) {
+    if (perfil.error instanceof ErroDaApi && [400, 404].includes(perfil.error.status)) {
+      return <PerfilNaoEncontrado />;
+    }
+
+    return (
+      <Aviso tipo="erro" titulo={t.erro}>
+        {mensagemDoErro(perfil.error)}
+      </Aviso>
+    );
+  }
+
+  const { carro, desde } = perfil.data;
+  const nome = perfil.data.apelido;
+  const lido = carro ? montagemDoCarro(carro) : null;
+  const especial = lido ? tintaPorId(lido.tinta) : null;
+
+  return (
+    <>
+      <title>{`${t.titulo(nome)} · DRS`}</title>
+      <header className={montagem.topo}>
+        <p className={montagem.sobretitulo}>{t.sobretitulo}</p>
+        <h1 className={montagem.titulo}>{t.titulo(nome)}</h1>
+        <p className={montagem.resumo}>{t.desde(mesEAno().format(new Date(desde)))}</p>
+      </header>
+      {carro && lido ? (
+        <>
+          <h2 className={montagem.legenda}>
+            {carro.nome}{' '}
+            <span className={montagem.preco}>
+              · {t.base(carro.base.ano, lido.equipe.nome)}
+              {especial && ` · ${t.pintura(especial.nome[idioma])}`}
+            </span>
+          </h2>
+          <CarroExposto
+            carro={carro}
+            lido={lido}
+            acoes={
+              <>
+                <Link
+                  to={`/garagem?${parametrosDoCarro(carro).toString()}`}
+                  className={botao.primario}
+                >
+                  {t.montarIgual}
+                </Link>
+                <Compartilhar caminho={caminhoDoPerfil(nome)} titulo={`${t.titulo(nome)} · DRS`} />
+              </>
+            }
+          >
+            <Link to="/garagens" className={montagem.saibaMais}>
+              {t.garagens} →
+            </Link>
+          </CarroExposto>
+        </>
+      ) : (
+        <Aviso
+          titulo={t.semCarro(nome)}
+          acao={
+            <Link to="/garagens" className={botao.secundario}>
+              {t.garagens}
+            </Link>
+          }
+        >
+          {t.semCarroTexto}
+        </Aviso>
+      )}
+    </>
+  );
+}

@@ -1,4 +1,4 @@
-import { APELIDO, SENHA } from '@drs/contracts';
+import { APELIDO, apelidoPermitido, SENHA } from '@drs/contracts';
 import { betterAuth } from 'better-auth';
 import type { DBAdapterInstance } from 'better-auth/types';
 import { username } from 'better-auth/plugins/username';
@@ -122,7 +122,7 @@ export function criarAutenticacao({
       username({
         minUsernameLength: APELIDO.minimo,
         maxUsernameLength: APELIDO.maximo,
-        usernameValidator: (apelido) => APELIDO.formato.test(apelido),
+        usernameValidator: (apelido) => APELIDO.formato.test(apelido) && apelidoPermitido(apelido),
       }),
     ],
     rateLimit: {

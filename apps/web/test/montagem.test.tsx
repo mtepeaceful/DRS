@@ -75,7 +75,7 @@ describe('Catálogo da garagem', () => {
     );
   });
 
-  it('não deixa estourar o teto, e o patrocinador aumenta o teto', () => {
+  it('não deixa estourar o teto', () => {
     const ferrari = equipe('ferrari');
     const cheia = { ...montagemPadrao(), 'asa-dianteira': 'evolucao', 'asa-traseira': 'evolucao' };
     const assoalho = CATEGORIAS.find((item) => item.id === 'assoalho')?.pecas.find(
@@ -88,9 +88,6 @@ describe('Catálogo da garagem', () => {
       liberada: false,
       motivo: 'Estoura o teto de gastos em US$ 5 mi.',
     });
-
-    const comBanco = { ...cheia, patrocinio: 'apice-bank' };
-    expect(orcamento(comBanco).teto).toBe(TETO_DE_GASTOS + 3);
   });
 
   it('as peças mudam os números do carro', () => {

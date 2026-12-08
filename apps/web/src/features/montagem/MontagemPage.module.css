@@ -167,6 +167,30 @@
   margin: 0;
 }
 
+.nota {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cor-linha);
+  font-family: var(--fonte-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nota dd {
+  margin: 0;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.nota dd span {
+  font-size: 1rem;
+}
+
 .atributo {
   display: grid;
   grid-template-columns: 130px minmax(0, 1fr);

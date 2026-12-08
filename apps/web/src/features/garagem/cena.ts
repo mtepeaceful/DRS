@@ -48,7 +48,6 @@ export interface Visual {
   asaTraseira: VariacaoDeAsa;
   assoalho: VariacaoDeAssoalho;
   pneus: Composto | null;
-  patrocinio: string | null;
 }
 
 export interface Pintura {
@@ -118,7 +117,6 @@ const VISUAL_PADRAO: Visual = {
   asaTraseira: 'padrao',
   assoalho: 'padrao',
   pneus: null,
-  patrocinio: null,
 };
 
 const COR_DO_COMPOSTO: Record<Composto, string> = {

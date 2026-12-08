@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ATRIBUTOS_DO_CARRO,
+  atributosDoCarro,
+  bloqueioDaPeca,
+  carroMontadoSchema,
+  fichaDoCarro,
+  IDS_DAS_CATEGORIAS,
+  LIMITE_DE_CARROS,
+  montagemPadrao,
+  montagemValida,
+  notaGeral,
+  orcamento,
+  PESOS_DA_NOTA,
+  pecasDeLinksAntigos,
+  REGRAS_DAS_CATEGORIAS,
+  regraDaEquipe,
+  TETO_DE_GASTOS,
+} from '../src/index.js';
+
+function equipe(id: string) {
+  const regra = regraDaEquipe(id);
+
+  if (!regra) {
+    throw new Error(id);
+  }
+
+  return regra;
+}
+
+const carroValido = {
+  versao: 1,
+  nome: 'Rossa veloz',
+  base: { ano: 2026, equipe: 'ferrari' },
+  pecas: { pneus: 'macio', freios: 'pincas' },
+  pintura: null,
+  volante: 'mclaren',
+};
+
+describe('Regras da garagem', () => {
+  it('cada categoria tem regras, ids únicos e começa por uma peça grátis de nível 1', () => {
+    expect(REGRAS_DAS_CATEGORIAS.map((item) => item.id)).toEqual([...IDS_DAS_CATEGORIAS]);
+
+    for (const { pecas } of REGRAS_DAS_CATEGORIAS) {
+      expect(new Set(pecas.map((peca) => peca.id)).size).toBe(pecas.length);
+      expect(pecas[0]).toMatchObject({ nivel: 1, custo: 0, efeito: {} });
+    }
+  });
+
+  it('toda peça que ganha em algo custa dinheiro ou perde em outro atributo', () => {
+    for (const { pecas } of REGRAS_DAS_CATEGORIAS) {
+      for (const peca of pecas.slice(1)) {
+        const valores = Object.values(peca.efeito);
+        const soGanha = valores.every((valor) => valor > 0);
+
+        expect(soGanha && peca.custo === 0, peca.id).toBe(false);
+      }
+    }
+  });
+
+  it('os pesos da nota somam 1 e cobrem os seis atributos', () => {
+    const soma = ATRIBUTOS_DO_CARRO.reduce((total, id) => total + PESOS_DA_NOTA[id], 0);
+
+    expect(ATRIBUTOS_DO_CARRO).toHaveLength(6);
+    expect(soma).toBeCloseTo(1);
+  });
+
+  it('a montagem padrão é grátis, e a nota sobe com o nível da equipe', () => {
+    expect(orcamento(montagemPadrao())).toEqual({
+      teto: TETO_DE_GASTOS,
+      gasto: 0,
+      sobra: TETO_DE_GASTOS,
+    });
+
+    const cadillac = notaGeral(atributosDoCarro(equipe('cadillac'), montagemPadrao()));
+    const williams = notaGeral(atributosDoCarro(equipe('williams'), montagemPadrao()));
+    const mclaren = notaGeral(atributosDoCarro(equipe('mclaren'), montagemPadrao()));
+
+    expect(cadillac).toBeLessThan(williams);
+    expect(williams).toBeLessThan(mclaren);
+  });
+
+  it('explica por que a peça não entra, sem texto', () => {
+    const motorDeFabrica = REGRAS_DAS_CATEGORIAS.find((item) => item.id === 'motor')?.pecas.find(
+      (peca) => peca.id === 'evolucao',
+    );
+    if (!motorDeFabrica) throw new Error('motor');
+
+    expect(bloqueioDaPeca(equipe('mclaren'), montagemPadrao(), 'motor', motorDeFabrica)).toEqual({
+      tipo: 'motor-proprio',
+    });
+    const asaDeTopo = REGRAS_DAS_CATEGORIAS[0]?.pecas.find((peca) => peca.id === 'evolucao');
+    if (!asaDeTopo) throw new Error('asa');
+    expect(
+      bloqueioDaPeca(equipe('cadillac'), montagemPadrao(), 'asa-dianteira', asaDeTopo),
+    ).toEqual({ tipo: 'tecnologia', nivel: 3 });
+    expect(bloqueioDaPeca(equipe('audi'), montagemPadrao(), 'motor', motorDeFabrica)).toBeNull();
+  });
+
+  it('peças desconhecidas, bloqueadas ou acima do teto voltam para a padrão', () => {
+    const montagem = montagemValida(equipe('cadillac'), {
+      'asa-dianteira': 'evolucao',
+      freios: 'inventado',
+      pneus: 'macio',
+      categoria: 'qualquer',
+    });
+
+    expect(montagem['asa-dianteira']).toBe('padrao');
+    expect(montagem.freios).toBe('padrao');
+    expect(montagem.pneus).toBe('macio');
+    expect(Object.keys(montagem)).toEqual([...IDS_DAS_CATEGORIAS]);
+  });
+
+  it('converte peças de links antigos', () => {
+    expect(pecasDeLinksAntigos({ suspensao: 'macia', motor: 'mapa' })).toMatchObject({
+      'suspensao-dianteira': 'macia',
+      ecu: 'agressivo',
+    });
+    expect(pecasDeLinksAntigos({ suspensao: 'pull-rod' })).toMatchObject({
+      'suspensao-traseira': 'pull-rod',
+    });
+  });
+});
+
+describe('Carro montado', () => {
+  it('aceita um carro no formato da versão 1', () => {
+    expect(carroMontadoSchema.parse(carroValido)).toEqual(carroValido);
+    expect(LIMITE_DE_CARROS).toBe(2);
+  });
+
+  it('recusa versão, ano ou nome fora do formato', () => {
+    expect(carroMontadoSchema.safeParse({ ...carroValido, versao: 2 }).success).toBe(false);
+    expect(
+      carroMontadoSchema.safeParse({ ...carroValido, base: { ano: 1988, equipe: 'mclaren' } })
+        .success,
+    ).toBe(false);
+    expect(carroMontadoSchema.safeParse({ ...carroValido, nome: '  ' }).success).toBe(false);
+    expect(carroMontadoSchema.safeParse({ ...carroValido, nome: 'x'.repeat(31) }).success).toBe(
+      false,
+    );
+  });
+
+  it('a ficha confere o carro com as regras e calcula a nota', () => {
+    const ficha = fichaDoCarro(carroMontadoSchema.parse(carroValido));
+
+    expect(ficha?.montagem.pneus).toBe('macio');
+    expect(ficha?.montagem.freios).toBe('pincas');
+    expect(ficha?.nota).toBe(
+      notaGeral(ficha?.atributos ?? atributosDoCarro(equipe('ferrari'), montagemPadrao())),
+    );
+
+    expect(
+      fichaDoCarro({ ...carroValido, base: { ano: 2026, equipe: 'inventada' } } as never),
+    ).toBeNull();
+  });
+
+  it('um carro que tenta passar do teto perde as peças que não cabem', () => {
+    const ficha = fichaDoCarro({
+      ...carroValido,
+      pecas: {
+        'asa-dianteira': 'evolucao',
+        'asa-traseira': 'evolucao',
+        assoalho: 'borda',
+        freios: 'pincas',
+      },
+    } as never);
+
+    expect(ficha && orcamento(ficha.montagem).sobra).toBeGreaterThanOrEqual(0);
+    expect(ficha?.montagem.freios).toBe('padrao');
+  });
+});

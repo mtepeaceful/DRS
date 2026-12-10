@@ -107,6 +107,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'circuitos',
         },
         {
+          para: '/ranking',
+          nome: 'Ranking',
+          descricao: 'Quem mais somou pontos nas corridas',
+          icone: 'classificacao',
+        },
+        {
           para: '/circuitos',
           nome: 'Circuitos',
           descricao: 'As pistas do campeonato e quem venceu nelas',
@@ -230,6 +236,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Race',
           descricao: 'Take your car to the track and earn credits',
           icone: 'circuitos',
+        },
+        {
+          para: '/ranking',
+          nome: 'Ranking',
+          descricao: 'Who scored the most points racing',
+          icone: 'classificacao',
         },
         {
           para: '/circuitos',

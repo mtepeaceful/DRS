@@ -7,6 +7,7 @@ import { bancoDaContaEmMemoria, novoBancoDaConta } from '../../src/infra/criar-r
 import {
   CampeoesRepositoryEmMemoria,
   CarteiraRepositoryEmMemoria,
+  CorridaRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
   GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
@@ -32,14 +33,17 @@ async function criarApp({
   falhas = [];
   const equipes = new EquipeRepositoryEmMemoria();
   const dadosDaConta = novoBancoDaConta();
+  const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
+  const carteiras = new CarteiraRepositoryEmMemoria();
   app = await buildApp(
     {
       equipes,
       pilotos: new PilotoRepositoryEmMemoria(equipes),
       importacoes: new ImportacaoRepositoryEmMemoria(),
       campeoes: new CampeoesRepositoryEmMemoria(),
-      garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
-      carteiras: new CarteiraRepositoryEmMemoria(),
+      garagens,
+      carteiras,
+      corridas: new CorridaRepositoryEmMemoria(() => dadosDaConta.usuarios, garagens, carteiras),
     },
     {
       ...configuracaoDeTeste,
@@ -616,6 +620,7 @@ describe('loja da garagem', () => {
     expect((await app.inject({ method: 'GET', url: '/conta/carteira' })).statusCode).toBe(401);
     expect((await carteira(cookie)).json()).toEqual({
       creditos: 1500,
+      pontos: 0,
       inventario: { pecas: {}, bases: [] },
       godMode: false,
     });
@@ -819,5 +824,89 @@ describe('corrida de treino', () => {
 
     expect(premios.slice(0, 10).every((premio) => premio === 30 || premio === 10)).toBe(true);
     expect([3, 1]).toContain(premios[10]);
+  });
+});
+
+describe('corridas valendo pontos', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+  const pedido = {
+    vaga: 0,
+    circuito: 'monza',
+    estrategia: { pneus: 'medio-duro', motor: 'normal' },
+  };
+
+  async function confirmar() {
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+  }
+
+  async function piloto(apelido: string, equipe = 'ferrari') {
+    const cookie = cookieDe(
+      await cadastrar({ email: `${apelido}@exemplo.com`, username: apelido, newsletter: false }),
+    );
+    await confirmar();
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: {
+        vagas: [{ ...carro, nome: `Carro de ${apelido}`, base: { ano: 2026, equipe } }, null],
+        exposto: 0,
+      },
+      headers: { origin: SITE, cookie },
+    });
+    return cookie;
+  }
+
+  it('sem outro carro exposto, avisa que não há adversário', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+
+    const corrida = await postar('/corridas/valendo', pedido, mello);
+
+    expect(corrida.statusCode).toBe(404);
+    expect(corrida.json()).toMatchObject({ codigo: 'SEM_ADVERSARIO' });
+  });
+
+  it('corre contra o carro exposto de outro usuário, soma pontos e guarda o replay', async () => {
+    await criarApp();
+    await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+
+    const feita = (await postar('/corridas/valendo', pedido, mello)).json();
+
+    expect(feita).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', voce: 0 });
+    expect(feita.pontosGanhos).toBe(feita.venceu ? 30 : 0);
+    expect(feita.creditosGanhos).toBe(feita.venceu ? 120 : 40);
+
+    const replay = await app.inject({ method: 'GET', url: `/corridas/${feita.id}` });
+    expect(replay.json()).toMatchObject({ piloto: 'Mello', adversario: 'Gabi', tipo: 'ranking' });
+    expect(replay.json().resultado).toEqual(feita.resultado);
+
+    const ranking = (await app.inject({ method: 'GET', url: '/ranking' })).json();
+    expect(ranking.pilotos).toEqual([
+      { apelido: 'Mello', pontos: feita.pontosGanhos, vitorias: feita.venceu ? 1 : 0, corridas: 1 },
+    ]);
+
+    const perfil = (await app.inject({ method: 'GET', url: '/perfis/gabi' })).json();
+    expect(perfil.corridas.historico).toEqual([
+      expect.objectContaining({ contra: 'Mello', largou: false, venceu: !feita.venceu }),
+    ]);
+  });
+
+  it('não acha corrida que não existe', async () => {
+    await criarApp();
+
+    expect(
+      (await app.inject({ method: 'GET', url: '/corridas/00000000-0000-4000-8000-000000000000' }))
+        .statusCode,
+    ).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/corridas/abc' })).statusCode).toBe(400);
   });
 });

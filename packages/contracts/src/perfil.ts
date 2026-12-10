@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { corridaNoHistoricoSchema } from './corrida-da-garagem.js';
 import { carroMontadoSchema } from './garagem.js';
 
 /** O perfil aberto de um usuário com email confirmado: o apelido e o carro exposto. */
@@ -7,6 +8,15 @@ export const perfilPublicoSchema = z.object({
   /** Quando a conta foi criada (ISO). */
   desde: z.string(),
   carro: carroMontadoSchema.nullable(),
+  /** Pontos, vitórias e as últimas corridas (quando há corridas no site). */
+  corridas: z
+    .object({
+      pontos: z.number().int(),
+      vitorias: z.number().int(),
+      corridas: z.number().int(),
+      historico: z.array(corridaNoHistoricoSchema),
+    })
+    .optional(),
 });
 
 export type PerfilPublicoDTO = z.infer<typeof perfilPublicoSchema>;

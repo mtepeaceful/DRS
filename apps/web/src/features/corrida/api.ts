@@ -1,4 +1,12 @@
-import type { CorridaFeitaDTO, PedidoDeTreinoDTO } from '@drs/contracts';
+import {
+  type CorridaFeitaDTO,
+  corridaGuardadaSchema,
+  type PedidoDeCorridaValendoDTO,
+  type PedidoDeTreinoDTO,
+  rankingSchema,
+} from '@drs/contracts';
+import { queryOptions } from '@tanstack/react-query';
+import { buscar } from '../../shared/api/http';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { pedir } from '../conta/api';
 import { CHAVE_DA_CARTEIRA } from '../montagem/loja';
@@ -10,12 +18,34 @@ export function useCorrer<Pedido extends object>(caminho: string) {
   return useMutation({
     mutationFn: (pedido: Pedido) => pedir<CorridaFeitaDTO>(caminho, pedido),
     onSuccess: ({ creditos }) =>
-      queryClient.setQueryData<{ creditos: number } | undefined>(CHAVE_DA_CARTEIRA, (atual) =>
-        atual ? { ...atual, creditos } : atual,
+      queryClient.setQueryData<{ creditos: number; pontos: number } | undefined>(
+        CHAVE_DA_CARTEIRA,
+        (atual) => (atual ? { ...atual, creditos } : atual),
       ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARTEIRA }),
   });
 }
 
 export function useTreino() {
   return useCorrer<PedidoDeTreinoDTO>('/corridas/treino');
 }
+
+export function useValendo() {
+  return useCorrer<PedidoDeCorridaValendoDTO>('/corridas/valendo');
+}
+
+/** Uma corrida guardada, para o replay em /corrida/:id. */
+export function corridaGuardada(id: string) {
+  return queryOptions({
+    queryKey: ['corridas', id],
+    queryFn: ({ signal }) =>
+      buscar(`/corridas/${encodeURIComponent(id)}`, corridaGuardadaSchema, { signal }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export const ranking = queryOptions({
+  queryKey: ['ranking'],
+  queryFn: ({ signal }) => buscar('/ranking', rankingSchema, { signal }),
+  staleTime: 30_000,
+});

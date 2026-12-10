@@ -9,6 +9,9 @@ interface Linha {
   inventario: unknown;
   dia: string | null;
   corridasHoje: number;
+  pontos: number;
+  vitorias: number;
+  corridasValendo: number;
 }
 
 const colunas = {
@@ -16,6 +19,9 @@ const colunas = {
   inventario: carteiras.inventario,
   dia: carteiras.dia,
   corridasHoje: carteiras.corridasHoje,
+  pontos: carteiras.pontos,
+  vitorias: carteiras.vitorias,
+  corridasValendo: carteiras.corridasValendo,
 };
 
 function lerCarteira(linha: Linha): Carteira {
@@ -26,6 +32,9 @@ function lerCarteira(linha: Linha): Carteira {
     inventario: inventario.success ? inventario.data : inventarioVazio(),
     dia: linha.dia,
     corridasHoje: linha.corridasHoje,
+    pontos: linha.pontos,
+    vitorias: linha.vitorias,
+    corridasValendo: linha.corridasValendo,
   };
 }
 
@@ -49,10 +58,9 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
     const existe = await this.buscar(usuarioId);
 
     if (!existe) {
-      const { creditos, inventario, dia, corridasHoje } = await inicial();
       await this.db
         .insert(carteiras)
-        .values({ usuarioId, creditos, inventario, dia, corridasHoje })
+        .values({ usuarioId, ...(await inicial()) })
         .onConflictDoNothing();
     }
 
@@ -77,6 +85,9 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
           inventario: carteira.inventario,
           dia: carteira.dia,
           corridasHoje: carteira.corridasHoje,
+          pontos: carteira.pontos,
+          vitorias: carteira.vitorias,
+          corridasValendo: carteira.corridasValendo,
           atualizadaEm: sql`now()`,
         })
         .where(eq(carteiras.usuarioId, usuarioId));

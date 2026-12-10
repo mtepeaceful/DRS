@@ -8,6 +8,7 @@ import * as schema from './database/schema.js';
 import { CampeoesRepositoryDrizzle } from './database/campeoes-repository-drizzle.js';
 import { EquipeRepositoryDrizzle } from './database/equipe-repository-drizzle.js';
 import { CarteiraRepositoryDrizzle } from './database/carteira-repository-drizzle.js';
+import { CorridaRepositoryDrizzle } from './database/corrida-repository-drizzle.js';
 import { GaragemRepositoryDrizzle } from './database/garagem-repository-drizzle.js';
 import { ImportacaoRepositoryDrizzle } from './database/importacao-repository-drizzle.js';
 import { PilotoRepositoryDrizzle } from './database/piloto-repository-drizzle.js';
@@ -15,6 +16,7 @@ import { ReservaRepositoryDrizzle } from './database/reserva-repository-drizzle.
 import {
   CampeoesRepositoryEmMemoria,
   CarteiraRepositoryEmMemoria,
+  CorridaRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
   GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
@@ -44,6 +46,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           reserva: new ReservaRepositoryDrizzle(db),
           garagens: new GaragemRepositoryDrizzle(db),
           carteiras: new CarteiraRepositoryDrizzle(db),
+          corridas: new CorridaRepositoryDrizzle(db),
         },
         bancoDaConta: drizzleAdapter(db, { provider: 'pg', schema }),
         fechar,
@@ -53,6 +56,8 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
     case 'memoria': {
       const equipes = new EquipeRepositoryEmMemoria();
       const dadosDaConta = novoBancoDaConta();
+      const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
+      const carteiras = new CarteiraRepositoryEmMemoria();
 
       return {
         repositorios: {
@@ -61,8 +66,13 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           importacoes: new ImportacaoRepositoryEmMemoria(),
           campeoes: new CampeoesRepositoryEmMemoria(),
           reserva: new ReservaRepositoryEmMemoria(),
-          garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
-          carteiras: new CarteiraRepositoryEmMemoria(),
+          garagens,
+          carteiras,
+          corridas: new CorridaRepositoryEmMemoria(
+            () => dadosDaConta.usuarios,
+            garagens,
+            carteiras,
+          ),
         },
         bancoDaConta: bancoDaContaEmMemoria(dadosDaConta),
         fechar: async () => {},

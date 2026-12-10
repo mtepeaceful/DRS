@@ -8,6 +8,7 @@ import { tintaPorId } from '../garagem/tintas';
 import { CarroExposto } from '../montagem/CarroExposto';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
+import { CorridasDoPerfil } from './CorridasDoPerfil';
 import { apelidoDoEndereco, caminhoDoPerfil, perfilPublico } from './api';
 import { Compartilhar } from './Compartilhar';
 
@@ -156,6 +157,7 @@ function Perfil({ apelido }: { apelido: string }) {
           {t.semCarroTexto}
         </Aviso>
       )}
+      {perfil.data.corridas && <CorridasDoPerfil corridas={perfil.data.corridas} />}
     </>
   );
 }

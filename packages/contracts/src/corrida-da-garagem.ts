@@ -110,6 +110,97 @@ export const corridaFeitaSchema = z.object({
   creditos: z.number().int(),
   /** Pontos de ranking que mudaram (só nas corridas valendo). */
   pontosGanhos: z.number().int().nullable(),
+  /** O apelido do dono do outro carro (null no treino). */
+  adversario: z.string().nullable(),
 });
 
 export type CorridaFeitaDTO = z.infer<typeof corridaFeitaSchema>;
+
+/** Pontos de ranking de quem desafia: ganha na vitória e perde na derrota (mínimo 0). */
+export const PONTOS_DA_VITORIA = 30;
+export const PONTOS_DA_DERROTA = 20;
+
+export function pontosDaCorrida(pontos: number, venceu: boolean) {
+  return venceu ? PONTOS_DA_VITORIA : -Math.min(pontos, PONTOS_DA_DERROTA);
+}
+
+/** O adversário é sorteado entre quem tem pontos e nota parecidos. */
+export const FAIXA_DE_PONTOS = 150;
+export const FAIXA_DE_NOTA = 8;
+
+export const DIVISOES = [
+  { id: 'kart', nome: 'Kart', minimo: 0 },
+  { id: 'f4', nome: 'F4', minimo: 300 },
+  { id: 'f3', nome: 'F3', minimo: 600 },
+  { id: 'f2', nome: 'F2', minimo: 1000 },
+  { id: 'f1', nome: 'F1', minimo: 1500 },
+] as const;
+
+export type Divisao = (typeof DIVISOES)[number];
+
+export function divisaoDosPontos(pontos: number): Divisao {
+  return [...DIVISOES].reverse().find((divisao) => pontos >= divisao.minimo) ?? DIVISOES[0];
+}
+
+/** Quanto falta para a próxima divisão (null na F1). */
+export function proximaDivisao(pontos: number) {
+  const proxima = DIVISOES.find((divisao) => divisao.minimo > pontos);
+
+  return proxima ? { divisao: proxima, faltam: proxima.minimo - pontos } : null;
+}
+
+export const pedidoDeCorridaValendoSchema = z.object({
+  vaga: z
+    .number()
+    .int()
+    .min(0)
+    .max(LIMITE_DE_CARROS - 1),
+  circuito: z.string().max(40),
+  estrategia: estrategiaSchema,
+});
+
+export type PedidoDeCorridaValendoDTO = z.infer<typeof pedidoDeCorridaValendoSchema>;
+
+/** Uma corrida guardada, aberta para qualquer um ver o replay. */
+export const corridaGuardadaSchema = z.object({
+  id: z.string(),
+  tipo: z.enum(['ranking', 'desafio']),
+  criadaEm: z.string(),
+  /** Apelido de quem largou a corrida (null se a conta foi excluída). */
+  piloto: z.string().nullable(),
+  adversario: z.string().nullable(),
+  resultado: resultadoDaCorridaSchema,
+  /** Pontos que o piloto ganhou ou perdeu (só no ranking). */
+  pontos: z.number().int().nullable(),
+});
+
+export type CorridaGuardadaDTO = z.infer<typeof corridaGuardadaSchema>;
+
+/** Uma linha do histórico de corridas do perfil, do ponto de vista do dono. */
+export const corridaNoHistoricoSchema = z.object({
+  id: z.string(),
+  tipo: z.enum(['ranking', 'desafio']),
+  criadaEm: z.string(),
+  circuito: z.string(),
+  /** O apelido do outro lado. */
+  contra: z.string().nullable(),
+  venceu: z.boolean(),
+  /** Quem largou foi o dono do perfil (no ranking, só ele ganha ou perde pontos). */
+  largou: z.boolean(),
+  pontos: z.number().int().nullable(),
+});
+
+export type CorridaNoHistoricoDTO = z.infer<typeof corridaNoHistoricoSchema>;
+
+export const pilotoNoRankingSchema = z.object({
+  apelido: z.string(),
+  pontos: z.number().int(),
+  vitorias: z.number().int(),
+  corridas: z.number().int(),
+});
+
+export type PilotoNoRankingDTO = z.infer<typeof pilotoNoRankingSchema>;
+
+export const rankingSchema = z.object({ pilotos: z.array(pilotoNoRankingSchema) });
+
+export const TAMANHO_DO_RANKING = 100;

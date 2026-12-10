@@ -8,6 +8,10 @@ export interface Carteira {
   dia: string | null;
   /** Corridas feitas nesse dia. */
   corridasHoje: number;
+  /** Pontos do ranking e as corridas valendo (vitórias e total). */
+  pontos: number;
+  vitorias: number;
+  corridasValendo: number;
 }
 
 /**

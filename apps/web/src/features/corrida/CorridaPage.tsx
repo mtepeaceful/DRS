@@ -1,5 +1,9 @@
 import {
   type CorridaFeitaDTO,
+  divisaoDosPontos,
+  PONTOS_DA_DERROTA,
+  PONTOS_DA_VITORIA,
+  proximaDivisao,
   carroOficial,
   carroParaCorrida,
   circuitoDaCorrida,
@@ -9,7 +13,7 @@ import {
   simularCorrida,
 } from '@drs/contracts';
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
@@ -17,7 +21,9 @@ import { useMensagemDaConta } from '../conta/mensagens';
 import { EQUIPES } from '../montagem/catalogo';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { SaldoDaGaragem } from '../montagem/SaldoDaGaragem';
-import { useTreino } from './api';
+import { useTreino, useValendo } from './api';
+import { useCarteira } from '../montagem/loja';
+import { caminhoDoPerfil } from '../perfil/api';
 import { coresDosCarros, nomeNoReplay } from './cores';
 import { Preparacao } from './Preparacao';
 import { Replay } from './Replay';
@@ -40,6 +46,19 @@ const TEXTOS = {
     entrar: 'Entre para ganhar créditos',
     deNovo: 'Correr de novo',
     garagem: 'Gastar os créditos na garagem',
+    modos: 'Tipo de corrida',
+    abaTreino: 'Treino',
+    abaValendo: 'Valendo pontos',
+    valendo: 'Valendo pontos contra outro usuário',
+    valendoResumo: `O adversário é o carro exposto de alguém com pontos e nota parecidos. Vitória: +${PONTOS_DA_VITORIA} pontos e 120 créditos. Derrota: −${PONTOS_DA_DERROTA} pontos e 40 créditos.`,
+    seusPontos: (pontos: number, divisao: string) =>
+      `Você tem ${pontos} pontos · divisão ${divisao}`,
+    faltam: (faltam: number, divisao: string) => `Faltam ${faltam} para a ${divisao}.`,
+    precisaConta: 'Para correr valendo pontos, entre na sua conta.',
+    acharAdversario: 'Achar adversário e largar',
+    contra: (apelido: string) => `contra @${apelido}`,
+    verReplay: 'Link do replay',
+    ranking: 'Ver o ranking',
   },
   en: {
     sobretitulo: 'Garage with parts',
@@ -57,6 +76,19 @@ const TEXTOS = {
     entrar: 'Sign in to earn credits',
     deNovo: 'Race again',
     garagem: 'Spend the credits in the garage',
+    modos: 'Race type',
+    abaTreino: 'Practice',
+    abaValendo: 'For points',
+    valendo: 'For points against another user',
+    valendoResumo: `Your opponent is the car on show of someone with similar points and rating. Win: +${PONTOS_DA_VITORIA} points and 120 credits. Loss: −${PONTOS_DA_DERROTA} points and 40 credits.`,
+    seusPontos: (pontos: number, divisao: string) =>
+      `You have ${pontos} points · ${divisao} division`,
+    faltam: (faltam: number, divisao: string) => `${faltam} to go for ${divisao}.`,
+    precisaConta: 'To race for points, sign in to your account.',
+    acharAdversario: 'Find an opponent and start',
+    contra: (apelido: string) => `against @${apelido}`,
+    verReplay: 'Replay link',
+    ranking: 'See the ranking',
   },
 };
 
@@ -76,6 +108,11 @@ export function CorridaPage() {
   const [corrida, setCorrida] = useState<CorridaNaTela | null>(null);
   const [acabou, setAcabou] = useState(false);
   const treino = useTreino();
+  const valendo = useValendo();
+  const carteira = useCarteira();
+  const [parametros, setParametros] = useSearchParams();
+  const modo = parametros.get('modo') === 'valendo' ? 'valendo' : 'treino';
+  const pedindo = modo === 'treino' ? treino : valendo;
   const mensagem = useMensagemDaConta();
   const vagaEscolhida = vaga ?? primeira;
   const carro = vagas[vagaEscolhida] ?? null;
@@ -83,6 +120,11 @@ export function CorridaPage() {
   function largar() {
     setAcabou(false);
     setCorrida(null);
+
+    if (modo === 'valendo') {
+      valendo.mutate({ vaga: vagaEscolhida, circuito, estrategia }, { onSuccess: setCorrida });
+      return;
+    }
 
     if (conectado) {
       treino.mutate(
@@ -120,11 +162,42 @@ export function CorridaPage() {
       </header>
 
       <div className={styles.layout}>
-        <section className={styles.cartao} aria-labelledby={`${id}-treino`}>
-          <h2 id={`${id}-treino`} className={styles.tituloDoCartao}>
-            {t.treino}
+        <section className={styles.cartao} aria-labelledby={`${id}-modo`}>
+          <div className={styles.modos} role="tablist" aria-label={t.modos}>
+            {(['treino', 'valendo'] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="tab"
+                aria-selected={modo === item}
+                className={modo === item ? styles.modoAtivo : styles.modo}
+                onClick={() => {
+                  setCorrida(null);
+                  setParametros(item === 'treino' ? {} : { modo: item }, { replace: true });
+                }}
+              >
+                {item === 'treino' ? t.abaTreino : t.abaValendo}
+              </button>
+            ))}
+          </div>
+          <h2 id={`${id}-modo`} className={styles.tituloDoCartao}>
+            {modo === 'treino' ? t.treino : t.valendo}
           </h2>
-          <p className={styles.detalhe}>{t.treinoResumo}</p>
+          <p className={styles.detalhe}>{modo === 'treino' ? t.treinoResumo : t.valendoResumo}</p>
+          {modo === 'valendo' && carteira && (
+            <p className={styles.pontos}>
+              <strong>
+                {t.seusPontos(carteira.pontos, divisaoDosPontos(carteira.pontos).nome)}
+              </strong>{' '}
+              {(() => {
+                const proxima = proximaDivisao(carteira.pontos);
+                return proxima ? t.faltam(proxima.faltam, proxima.divisao.nome) : null;
+              })()}{' '}
+              <Link to="/ranking" className={styles.link}>
+                {t.ranking} →
+              </Link>
+            </p>
+          )}
 
           <Preparacao
             vagas={vagas}
@@ -136,27 +209,29 @@ export function CorridaPage() {
             aoEscolherEstrategia={setEstrategia}
           />
 
-          <div className={styles.grupo}>
-            <label htmlFor={`${id}-adversario`} className={styles.legenda}>
-              {t.adversario}
-            </label>
-            <select
-              id={`${id}-adversario`}
-              className={styles.lista}
-              value={adversario}
-              onChange={(evento) => setAdversario(evento.target.value)}
-            >
-              {EQUIPES.map((equipe) => (
-                <option key={equipe.id} value={equipe.id}>
-                  {t.oficial} {equipe.nome}
-                </option>
-              ))}
-            </select>
-          </div>
+          {modo === 'treino' && (
+            <div className={styles.grupo}>
+              <label htmlFor={`${id}-adversario`} className={styles.legenda}>
+                {t.adversario}
+              </label>
+              <select
+                id={`${id}-adversario`}
+                className={styles.lista}
+                value={adversario}
+                onChange={(evento) => setAdversario(evento.target.value)}
+              >
+                {EQUIPES.map((equipe) => (
+                  <option key={equipe.id} value={equipe.id}>
+                    {t.oficial} {equipe.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {!conectado && (
             <p className={styles.detalhe}>
-              {t.semConta}{' '}
+              {modo === 'treino' ? t.semConta : t.precisaConta}{' '}
               <Link to="/entrar?voltar=/corrida" className={styles.link}>
                 {t.entrar} →
               </Link>
@@ -166,14 +241,14 @@ export function CorridaPage() {
           <button
             type="button"
             className={botao.primario}
-            disabled={!carro || treino.isPending}
+            disabled={!carro || pedindo.isPending || (modo === 'valendo' && !conectado)}
             onClick={largar}
           >
-            {treino.isPending ? t.correndo : t.largar}
+            {pedindo.isPending ? t.correndo : modo === 'treino' ? t.largar : t.acharAdversario}
           </button>
-          {treino.isError && (
+          {pedindo.isError && (
             <p className={styles.erro} role="alert">
-              {mensagem(treino.error)}
+              {mensagem(pedindo.error)}
             </p>
           )}
         </section>
@@ -193,6 +268,21 @@ export function CorridaPage() {
             />
             {acabou && (
               <ResultadoFinal corrida={corrida} comPremio={conectado}>
+                {corrida.adversario && (
+                  <p className={styles.detalhe}>
+                    <Link to={caminhoDoPerfil(corrida.adversario)} className={styles.link}>
+                      {t.contra(corrida.adversario)}
+                    </Link>
+                    {corrida.id && (
+                      <>
+                        {' · '}
+                        <Link to={`/corrida/${corrida.id}`} className={styles.link}>
+                          {t.verReplay}
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                )}
                 <div className={styles.acoes}>
                   <button type="button" className={botao.primario} onClick={largar}>
                     {t.deNovo}

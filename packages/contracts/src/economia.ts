@@ -93,6 +93,8 @@ export function inventarioVazio(): InventarioDTO {
 /** O que a página da garagem mostra: saldo, inventário e se o god mode está ligado. */
 export const carteiraSchema = z.object({
   creditos: z.number().int(),
+  /** Pontos do ranking das corridas valendo. */
+  pontos: z.number().int(),
   inventario: inventarioSchema,
   godMode: z.boolean(),
 });

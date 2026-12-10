@@ -52,6 +52,9 @@ export class Loja {
       inventario: inventarioDosCarros(garagem?.vagas ?? []),
       dia: null,
       corridasHoje: 0,
+      pontos: 0,
+      vitorias: 0,
+      corridasValendo: 0,
     };
   }
 
@@ -61,9 +64,9 @@ export class Loja {
 
   /** A carteira como a página mostra: saldo e inventário. */
   async saldo(usuarioId: string) {
-    const { creditos, inventario } = await this.carteira(usuarioId);
+    const { creditos, inventario, pontos } = await this.carteira(usuarioId);
 
-    return { creditos, inventario };
+    return { creditos, inventario, pontos };
   }
 
   /** Cria a carteira, se precisar, e aplica a mudança com ela travada. */

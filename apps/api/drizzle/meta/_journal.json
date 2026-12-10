@@ -92,6 +92,13 @@
       "when": 1796905017836,
       "tag": "0012_conta_as_corridas_do_dia",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796905585563,
+      "tag": "0013_guarda_as_corridas",
+      "breakpoints": true
     }
   ]
 }

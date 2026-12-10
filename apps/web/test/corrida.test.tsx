@@ -120,4 +120,15 @@ describe('corrida de treino', () => {
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText(/^\+(30|10) CR$/)).toBeVisible();
   });
+
+  it('valendo pontos pede a conta', async () => {
+    guardarNoNavegador();
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Valendo pontos' }));
+
+    expect(screen.getByText(/Para correr valendo pontos, entre na sua conta/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Achar adversário e largar' })).toBeDisabled();
+    expect(screen.queryByLabelText('Adversário')).toBeNull();
+  });
 });

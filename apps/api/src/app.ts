@@ -26,6 +26,7 @@ import { ListarPilotos } from './application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from './application/pilotos/obter-piloto.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
 import type { CarteiraRepository } from './application/ports/carteira-repository.js';
+import type { CorridaRepository } from './application/ports/corrida-repository.js';
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
 import { Corridas } from './application/corrida/corridas.js';
 import { Loja } from './application/garagem/loja.js';
@@ -73,6 +74,8 @@ export interface Repositorios {
   garagens?: GaragemRepository;
   /** Créditos e peças da economia da garagem. Sem ele, não há loja. */
   carteiras?: CarteiraRepository;
+  /** Corridas entre usuários. Sem ele, só há treino. */
+  corridas?: CorridaRepository;
 }
 
 export interface ConfiguracaoDoApp {
@@ -93,7 +96,7 @@ export interface ConfiguracaoDoApp {
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
 
 export async function buildApp(
-  { pilotos, equipes, importacoes, campeoes, reserva, garagens, carteiras }: Repositorios,
+  { pilotos, equipes, importacoes, campeoes, reserva, garagens, carteiras, corridas }: Repositorios,
   {
     fonteDeDados,
     historia,
@@ -146,9 +149,13 @@ export async function buildApp(
       await app.register(rotasGaragemDaConta, { ...conta, garagens, ...(loja ? { loja } : {}) });
       if (loja) {
         await app.register(rotasLoja, { ...conta, loja });
-        await app.register(rotasCorridas, { ...conta, corridas: new Corridas(garagens, loja) });
+        await app.register(rotasCorridas, {
+          ...conta,
+          corridas: new Corridas(garagens, loja, corridas ?? null),
+          ...(corridas ? { ranking: corridas } : {}),
+        });
       }
-      await app.register(rotasPerfis, { garagens });
+      await app.register(rotasPerfis, { garagens, ...(corridas ? { corridas } : {}) });
     }
   }
 

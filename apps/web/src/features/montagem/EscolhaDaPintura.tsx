@@ -1,6 +1,9 @@
+import { ehSuaPintura, suaPinturaDeTexto, suaPinturaParaTexto } from '@drs/contracts';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { TINTAS, tintasDaEquipe, type Tinta } from '../garagem/tintas';
+import { suaPinturaInicial } from '../garagem/sua-pintura';
 import type { EquipeDaGaragem } from './catalogo';
+import { EditorDaPintura } from './EditorDaPintura';
 import styles from './MontagemPage.module.css';
 
 const TEXTOS = {
@@ -13,6 +16,8 @@ const TEXTOS = {
     semEspecial: 'Esta equipe ainda não tem pintura especial na garagem.',
     outras: 'Especiais de outras equipes',
     usar: (equipe: string, nome: string) => `Ver a ${equipe} com a pintura ${nome}`,
+    sua: 'Sua pintura',
+    suaDescricao: 'Escolha as cores, o acabamento e um desenho. Serve em qualquer equipe.',
   },
   en: {
     pintura: 'Livery',
@@ -23,6 +28,8 @@ const TEXTOS = {
     semEspecial: 'This team has no special livery in the garage yet.',
     outras: 'Specials from other teams',
     usar: (equipe: string, nome: string) => `See the ${equipe} car in the ${nome} livery`,
+    sua: 'Your livery',
+    suaDescricao: 'Pick the colours, the finish and a pattern. Works on any team.',
   },
 };
 
@@ -44,7 +51,30 @@ function Amostra({ cores }: { cores: readonly string[] }) {
   );
 }
 
-/** Oficial ou uma das pinturas especiais de 2026 que a equipe usou. */
+const CHAVE_DA_SUA_PINTURA = 'drs:sua-pintura';
+
+/** A última "sua pintura" montada neste navegador, para voltar a ela. */
+function ultimaSuaPintura(equipe: EquipeDaGaragem) {
+  try {
+    const salva = localStorage.getItem(CHAVE_DA_SUA_PINTURA);
+    if (salva && suaPinturaDeTexto(salva)) {
+      return salva;
+    }
+  } catch {
+    // Sem armazenamento: começa das cores da equipe.
+  }
+  return suaPinturaParaTexto(suaPinturaInicial(equipe.cor, equipe.corSecundaria));
+}
+
+function lembrar(codigo: string) {
+  try {
+    localStorage.setItem(CHAVE_DA_SUA_PINTURA, codigo);
+  } catch {
+    // Sem armazenamento: o link continua valendo.
+  }
+}
+
+/** Oficial, uma das pinturas especiais de 2026 que a equipe usou, ou a sua. */
 export function EscolhaDaPintura({ equipe, tinta, equipes, aoEscolher }: Props) {
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
@@ -84,10 +114,33 @@ export function EscolhaDaPintura({ equipe, tinta, equipes, aoEscolher }: Props) 
     );
   };
 
+  const sua = ehSuaPintura(tinta) ? suaPinturaDeTexto(tinta) : null;
+  const escolherSua = (codigo: string) => {
+    lembrar(codigo);
+    aoEscolher(equipe, codigo);
+  };
+
   return (
     <fieldset className={styles.categoria}>
       <legend className={styles.legenda}>{t.pintura}</legend>
       {opcao(null)}
+      <label className={sua ? styles.pecaAtiva : styles.peca}>
+        <input
+          type="radio"
+          name="pintura"
+          value="sua"
+          checked={Boolean(sua)}
+          onChange={() => escolherSua(ultimaSuaPintura(equipe))}
+        />
+        <span className={styles.textoDaPeca}>
+          <span className={styles.nomeDaPeca}>
+            <Amostra cores={sua ? [sua.principal, sua.secundaria] : ['#7b2cbf', '#ffd60a']} />
+            {t.sua}
+          </span>
+          <span className={styles.descricao}>{t.suaDescricao}</span>
+        </span>
+      </label>
+      {sua && <EditorDaPintura equipe={equipe} pintura={sua} aoMudar={escolherSua} />}
       {especiais.map(opcao)}
       {especiais.length === 0 && deOutras.length > 0 && (
         <div className={styles.outrasPinturas}>

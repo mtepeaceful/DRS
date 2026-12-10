@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
-import { useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import botao from '../../shared/ui/botao.module.css';
@@ -11,7 +11,7 @@ import chip from '../../shared/ui/chip.module.css';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { EQUIPES, equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro } from '../montagem/meus-carros';
-import { pinturaDe } from '../montagem/pintura-do-carro';
+import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
 import montagem from '../montagem/MontagemPage.module.css';
 import { caminhoDoPerfil, vitrine } from './api';
 import styles from './Perfil.module.css';
@@ -64,6 +64,7 @@ const TEXTOS = {
 /** A vitrine: os carros expostos de todo mundo, com filtro de equipe e nota. */
 export function GaragensPage() {
   const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
   const [parametros, setParametros] = useSearchParams();
   const equipe = equipePorId(parametros.get('equipe'))?.id ?? null;
   const [notaMinima, setNotaMinima] = useState(0);
@@ -189,6 +190,7 @@ export function GaragensPage() {
                   </span>
                   <span className={styles.dono}>
                     {t.de(apelido)} · {lido.equipe.nome}
+                    {nomeDaPintura(lido.tinta, idioma) && ` · ${nomeDaPintura(lido.tinta, idioma)}`}
                   </span>
                 </div>
                 <span className={styles.nota}>{t.notaDoCarro(nota)}</span>

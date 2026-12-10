@@ -3,7 +3,7 @@ import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
-import { tintaPorId } from '../garagem/tintas';
+import { nomeDaPintura } from './pintura-do-carro';
 import { caminhoDoPerfil } from '../perfil/api';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { CarroExposto } from './CarroExposto';
@@ -77,7 +77,7 @@ export function MeuCarroPage() {
   }
 
   const { equipe, tinta } = lido;
-  const especial = tintaPorId(tinta);
+  const especial = nomeDaPintura(tinta, idioma);
   const apelido = usuario ? (usuario.displayUsername ?? usuario.username) : null;
   const outro = vagas.findIndex((item, indice) => item && indice !== exposto);
   const outroCarro = outro === -1 ? null : vagas[outro];
@@ -90,7 +90,7 @@ export function MeuCarroPage() {
         <h1 className={styles.titulo}>{carro.nome}</h1>
         <p className={styles.resumo}>
           {t.base(carro.base.ano, equipe.nome)}
-          {especial && ` · ${t.pintura(especial.nome[idioma])}`}
+          {especial && ` · ${t.pintura(especial)}`}
         </p>
       </header>
       <CarroExposto

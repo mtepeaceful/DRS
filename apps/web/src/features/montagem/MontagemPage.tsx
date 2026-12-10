@@ -40,7 +40,7 @@ import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
 import { Montagem3D } from './Montagem3D';
 import { ModoFoto } from './ModoFoto';
 import type { Fundo, Garagem } from '../garagem/cena';
-import { outrasPinturas, pinturaDe } from './pintura-do-carro';
+import { nomeDaPintura, outrasPinturas, pinturaDe } from './pintura-do-carro';
 import { CompararPinturas } from './CompararPinturas';
 import { EtiquetasDasPecas, ListaDasPecas } from './VistaExplodida';
 import { tintaPorId } from '../garagem/tintas';
@@ -106,6 +106,7 @@ const TEXTOS = {
     modoFoto: 'Modo foto',
     oficial: 'Pintura oficial',
     comparar: 'Comparar pinturas',
+    comSuaPintura: 'Com a sua pintura.',
     explodir: (aberta: boolean): string => (aberta ? 'Montar o carro' : 'Vista explodida'),
   },
   en: {
@@ -162,6 +163,7 @@ const TEXTOS = {
     modoFoto: 'Photo mode',
     oficial: 'Official livery',
     comparar: 'Compare liveries',
+    comSuaPintura: 'With your own livery.',
     explodir: (aberta: boolean): string => (aberta ? 'Put the car together' : 'Exploded view'),
   },
 };
@@ -333,6 +335,7 @@ export function MontagemPage() {
   const descricaoCompleta = [
     descricao,
     especial && t.comPintura(especial.nome[idioma], especial.corrida[idioma]),
+    !especial && nomeDaPintura(tinta, idioma) && t.comSuaPintura,
     doVolante && t.comVolante(doVolante.nome),
   ]
     .filter(Boolean)
@@ -382,7 +385,7 @@ export function MontagemPage() {
           {foto && (
             <ModoFoto
               garagem={palco}
-              legenda={`DRS · ${equipe.nome} · ${especial ? especial.nome[idioma] : t.oficial}`}
+              legenda={`DRS · ${equipe.nome} · ${nomeDaPintura(tinta, idioma) ?? t.oficial}`}
               fundo={foto}
               aoMudarFundo={setFoto}
               aoSair={sairDaFoto}

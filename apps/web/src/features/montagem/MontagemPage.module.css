@@ -677,3 +677,102 @@
   font-size: 0.72rem;
   font-weight: 800;
 }
+
+/* ---------- modo foto ---------- */
+
+.palcoNaTelaCheia {
+  position: fixed !important;
+  inset: 0;
+  z-index: 100;
+  width: 100vw;
+  height: 100dvh !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: radial-gradient(120vw 80vh at 50% 0%, #26262b, #0a0a0b) !important;
+}
+
+.palcoNaTelaCheia[data-fundo='claro'] {
+  background: linear-gradient(#f4f4f1, #d9d9d4) !important;
+}
+
+.palcoNaTelaCheia[data-fundo='transparente'] {
+  background: repeating-conic-gradient(#2a2a2e 0 25%, #1c1c1f 0 50%) 0 0 / 24px 24px !important;
+}
+
+.barraDaFoto {
+  position: fixed;
+  right: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 101;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 18px;
+  width: min(calc(100vw - 24px), 920px);
+  padding: 12px 16px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 20px;
+  background: rgb(10 10 11 / 0.78);
+  transform: translateX(50%);
+  backdrop-filter: blur(14px);
+}
+
+.grupoDaFoto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opcaoDaFoto,
+.baixarFoto {
+  padding: 7px 13px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.opcaoDaFoto[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.baixarFoto {
+  border-color: var(--acento-da-pintura, var(--cor-corrida-fundo));
+  background: var(--acento-da-pintura, var(--cor-corrida-fundo));
+  color: #fff;
+}
+
+.baixarFoto:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.opcaoDaFoto:focus-visible,
+.baixarFoto:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.dicaDaFoto {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.semAnimacao {
+  animation: none !important;
+}
+
+/* O palco em tela cheia fica por cima do cabeçalho e da lista de peças. */
+.semAnimacao .vitrine {
+  z-index: 200;
+}

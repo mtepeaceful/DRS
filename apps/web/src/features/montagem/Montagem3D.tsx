@@ -12,6 +12,10 @@ interface Props {
   pertoDoVolante?: boolean;
   /** Chamada quando o aparelho não aguenta o carro girando sozinho. */
   aoFicarParado?: () => void;
+  /** Recebe o palco 3D quando ele fica pronto (e null quando sai). */
+  aoMontar?: (garagem: Garagem | null) => void;
+  /** O palco ocupa a tela inteira (modo foto), com este fundo. */
+  telaCheia?: 'estudio' | 'claro' | 'transparente' | null;
 }
 
 export function Montagem3D({
@@ -20,14 +24,16 @@ export function Montagem3D({
   descricao,
   pertoDoVolante = false,
   aoFicarParado,
+  aoMontar,
+  telaCheia = null,
 }: Props) {
   const foto = useFotoNoPalco(pintura.modelo);
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
-  const atual = useRef({ pintura, girando, pertoDoVolante, aoFicarParado });
+  const atual = useRef({ pintura, girando, pertoDoVolante, aoFicarParado, aoMontar });
 
   useEffect(() => {
-    atual.current = { pintura, girando, pertoDoVolante, aoFicarParado };
+    atual.current = { pintura, girando, pertoDoVolante, aoFicarParado, aoMontar };
   });
 
   useEffect(() => {
@@ -50,6 +56,7 @@ export function Montagem3D({
         });
 
         garagem.current.aproximarDoVolante(atual.current.pertoDoVolante);
+        atual.current.aoMontar?.(garagem.current);
 
         if (garagem.current.leve) {
           atual.current.aoFicarParado?.();
@@ -58,6 +65,7 @@ export function Montagem3D({
 
     return () => {
       cancelado = true;
+      atual.current.aoMontar?.(null);
       garagem.current?.destruir();
       garagem.current = null;
     };
@@ -78,7 +86,8 @@ export function Montagem3D({
   return (
     <div
       ref={recipiente}
-      className={styles.palco}
+      className={telaCheia ? `${styles.palco} ${styles.palcoNaTelaCheia}` : styles.palco}
+      data-fundo={telaCheia ?? undefined}
       data-foto-do-carro=""
       style={foto}
       role="img"

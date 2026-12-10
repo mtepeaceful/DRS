@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ANOS_DE_BASE } from '@drs/contracts';
 import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
@@ -38,6 +38,8 @@ import { PainelDoGodMode } from './PainelDoGodMode';
 import { useGodMode } from '../conta/api';
 import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
 import { Montagem3D } from './Montagem3D';
+import { ModoFoto } from './ModoFoto';
+import type { Fundo, Garagem } from '../garagem/cena';
 import { pinturaDe } from './pintura-do-carro';
 import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
@@ -98,6 +100,8 @@ const TEXTOS = {
       confiabilidade: 'confiab.',
     },
     entenderVolante: 'Entender os botões',
+    modoFoto: 'Modo foto',
+    oficial: 'Pintura oficial',
   },
   en: {
     garagem: 'Garage with parts',
@@ -150,6 +154,8 @@ const TEXTOS = {
       confiabilidade: 'reliab.',
     },
     entenderVolante: 'What the buttons do',
+    modoFoto: 'Photo mode',
+    oficial: 'Official livery',
   },
 };
 
@@ -199,6 +205,9 @@ export function MontagemPage() {
   const [modo] = useState(modoInicial);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const [copiado, setCopiado] = useState<'sim' | 'erro' | null>(null);
+  // O palco 3D, para o modo foto; e o fundo da foto enquanto ele está aberto.
+  const [palco, setPalco] = useState<Garagem | null>(null);
+  const [foto, setFoto] = useState<Fundo | null>(null);
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
@@ -279,6 +288,12 @@ export function MontagemPage() {
     setCopiado(null);
   }
 
+  const sairDaFoto = useCallback(() => {
+    setFoto(null);
+    palco?.fundo('estudio');
+    palco?.girar(girando);
+  }, [palco, girando]);
+
   async function copiarLink() {
     const endereco = new URL(window.location.href);
     endereco.search = paraParametros(equipe, montagem, tinta, volante).toString();
@@ -319,7 +334,8 @@ export function MontagemPage() {
       </header>
 
       <div
-        className={styles.layout}
+        // A animação de entrada da página prende o palco em tela cheia dentro da grade.
+        className={foto ? `${styles.layout} ${styles.semAnimacao}` : styles.layout}
         style={acento ? ({ '--acento-da-pintura': acento } as CSSProperties) : undefined}
       >
         <section className={styles.vitrine} aria-label={t.carroMontado}>
@@ -330,9 +346,20 @@ export function MontagemPage() {
               descricao={descricaoCompleta}
               pertoDoVolante={pertoDoVolante}
               aoFicarParado={() => setGirando(false)}
+              aoMontar={setPalco}
+              telaCheia={foto}
             />
           ) : (
             <FotoDoCarro modelo={pintura.modelo} />
+          )}
+          {foto && (
+            <ModoFoto
+              garagem={palco}
+              legenda={`DRS · ${equipe.nome} · ${especial ? especial.nome[idioma] : t.oficial}`}
+              fundo={foto}
+              aoMudarFundo={setFoto}
+              aoSair={sairDaFoto}
+            />
           )}
 
           <div className={styles.controles}>
@@ -360,6 +387,19 @@ export function MontagemPage() {
               <Link className={botao.secundario} to={`/volante?equipe=${volante ?? equipe.id}`}>
                 {t.entenderVolante}
               </Link>
+            )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={!palco}
+                onClick={() => {
+                  setPertoDoVolante(false);
+                  setFoto('estudio');
+                }}
+              >
+                {t.modoFoto}
+              </button>
             )}
             <button type="button" className={botao.primario} onClick={() => void copiarLink()}>
               {t.copiar}

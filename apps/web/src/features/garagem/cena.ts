@@ -90,6 +90,15 @@ export interface Garagem {
   /** Leva a câmera para perto do volante, no cockpit (ou de volta ao carro inteiro). */
   aproximarDoVolante: (perto: boolean) => void;
   projetar: (ponto: Ponto) => PontoNaTela;
+  /** Leva a câmera a um dos ângulos prontos do modo foto. */
+  vista: (angulo: Angulo) => void;
+  /** Troca o que fica atrás do carro: o piso do estúdio, ou nada. */
+  fundo: (fundo: Fundo) => void;
+  /**
+   * Um quadro em alta resolução do palco, numa tela 2D (o fundo é
+   * transparente onde não há carro nem piso).
+   */
+  fotografar: () => HTMLCanvasElement | null;
   /** Verdadeiro enquanto o carro ainda não chegou (o palco fica vazio). */
   carregando: () => boolean;
   destruir: () => void;
@@ -108,6 +117,22 @@ export interface OpcoesDaGaragem {
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
+
+export type Angulo = 'tres-quartos' | 'lado' | 'frente' | 'traseira' | 'cima';
+export type Fundo = 'estudio' | 'claro' | 'transparente';
+
+/** De onde a câmera olha o carro em cada ângulo do modo foto (direção e distância). */
+const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
+  'tres-quartos': { direcao: [1, 0.38, 1.05], distancia: 8.6 },
+  lado: { direcao: [0, 0.1, 1], distancia: 8.8 },
+  frente: { direcao: [1, 0.16, 0], distancia: 7.2 },
+  traseira: { direcao: [-1, 0.34, -0.75], distancia: 8.2 },
+  cima: { direcao: [0.02, 1, 0.01], distancia: 9.4 },
+};
+
+/** A foto sai com até 3 vezes a resolução da tela, sem passar de 4096 px. */
+const ESCALA_DA_FOTO = 3;
+const LADO_MAXIMO_DA_FOTO = 4096;
 
 const FLAP_FECHADO = -0.7;
 const FLAP_ABERTO = -0.05;
@@ -187,6 +212,8 @@ function chao() {
   borda.rotation.x = -Math.PI / 2;
   borda.position.y = 0.005;
 
+  base.name = 'piso';
+  borda.name = 'borda-do-piso';
   conjunto.add(base, contato, borda);
 
   return conjunto;
@@ -324,7 +351,8 @@ export function montarGaragem(
   let atual = carro(pintura, null);
   let pinturaAtual = pintura;
   const paraLiberar: Object3D[] = [];
-  cena.add(chao(), atual.conjunto);
+  const piso = chao();
+  cena.add(piso, atual.conjunto);
 
   const controles = new OrbitControls(camera, renderizador.domElement);
   controles.target.set(...CENTRO_DO_CARRO);
@@ -338,6 +366,7 @@ export function montarGaragem(
   controles.addEventListener('change', pedirQuadro);
 
   let anguloDesejado = FLAP_FECHADO;
+  let posicaoDesejada: Vector3 | null = null;
   const alvoDesejado = new Vector3(...CENTRO_DO_CARRO);
   const projetado = new Vector3();
 
@@ -427,6 +456,15 @@ export function montarGaragem(
 
     if (controles.target.distanceToSquared(alvoDesejado) > 1e-7) {
       controles.target.lerp(alvoDesejado, 0.08);
+    }
+
+    if (posicaoDesejada) {
+      camera.position.lerp(posicaoDesejada, preferePoucoMovimento() ? 1 : 0.14);
+      if (camera.position.distanceToSquared(posicaoDesejada) < 1e-5) {
+        camera.position.copy(posicaoDesejada);
+        posicaoDesejada = null;
+      }
+      pedido = true;
     }
 
     if (distanciaDesejada !== null) {
@@ -787,7 +825,66 @@ export function montarGaragem(
 
   baixarModelo(pintura.modelo);
 
+  function vista(angulo: Angulo) {
+    const { direcao, distancia } = ANGULOS[angulo];
+    if (pertoDoVolante) {
+      aproximarDoVolante(false);
+    }
+    distanciaDesejada = null;
+    controles.autoRotate = false;
+    alvoDesejado.set(...CENTRO_DO_CARRO);
+    controles.target.copy(alvoDesejado);
+    posicaoDesejada = new Vector3(...direcao)
+      .normalize()
+      .multiplyScalar(distancia)
+      .add(controles.target);
+    pedido = true;
+  }
+
+  function fundo(qual: Fundo) {
+    const comPiso = qual === 'estudio';
+    for (const nome of ['piso', 'borda-do-piso']) {
+      const parte = piso.getObjectByName(nome);
+      if (parte) {
+        parte.visible = comPiso;
+      }
+    }
+    refazerSombra();
+  }
+
+  function fotografar() {
+    const { clientWidth: largura, clientHeight: altura } = recipiente;
+    if (largura === 0 || altura === 0 || esperando) {
+      return null;
+    }
+
+    const antes = renderizador.getPixelRatio();
+    const escala = Math.min(ESCALA_DA_FOTO, LADO_MAXIMO_DA_FOTO / Math.max(largura, altura));
+    renderizador.setPixelRatio(Math.max(antes, escala));
+    ajustar();
+    renderizador.shadowMap.needsUpdate = true;
+    if (efeitos) {
+      efeitos.renderizar();
+    } else {
+      renderizador.render(cena, camera);
+    }
+
+    // A cópia sai no mesmo instante do desenho: depois disso o navegador
+    // pode limpar a tela do WebGL.
+    const foto = document.createElement('canvas');
+    foto.width = renderizador.domElement.width;
+    foto.height = renderizador.domElement.height;
+    foto.getContext('2d')?.drawImage(renderizador.domElement, 0, 0);
+
+    renderizador.setPixelRatio(antes);
+    ajustar();
+    return foto;
+  }
+
   return {
+    vista,
+    fundo,
+    fotografar,
     leve,
     pintar,
     abrirAsa: (aberta) => {

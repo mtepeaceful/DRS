@@ -4,6 +4,10 @@ import type { InventarioDTO } from '@drs/contracts';
 export interface Carteira {
   creditos: number;
   inventario: InventarioDTO;
+  /** O dia (AAAA-MM-DD) da conta de corridas premiadas. */
+  dia: string | null;
+  /** Corridas feitas nesse dia. */
+  corridasHoje: number;
 }
 
 /**

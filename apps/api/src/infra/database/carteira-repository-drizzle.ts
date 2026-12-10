@@ -4,12 +4,28 @@ import type { Carteira, CarteiraRepository } from '../../application/ports/carte
 import type { Database } from './client.js';
 import { carteiras } from './schema.js';
 
-function lerCarteira(linha: { creditos: number; inventario: unknown }): Carteira {
+interface Linha {
+  creditos: number;
+  inventario: unknown;
+  dia: string | null;
+  corridasHoje: number;
+}
+
+const colunas = {
+  creditos: carteiras.creditos,
+  inventario: carteiras.inventario,
+  dia: carteiras.dia,
+  corridasHoje: carteiras.corridasHoje,
+};
+
+function lerCarteira(linha: Linha): Carteira {
   const inventario = inventarioSchema.safeParse(linha.inventario);
 
   return {
     creditos: linha.creditos,
     inventario: inventario.success ? inventario.data : inventarioVazio(),
+    dia: linha.dia,
+    corridasHoje: linha.corridasHoje,
   };
 }
 
@@ -18,7 +34,7 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
 
   async buscar(usuarioId: string) {
     const [linha] = await this.db
-      .select({ creditos: carteiras.creditos, inventario: carteiras.inventario })
+      .select(colunas)
       .from(carteiras)
       .where(eq(carteiras.usuarioId, usuarioId));
 
@@ -33,17 +49,17 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
     const existe = await this.buscar(usuarioId);
 
     if (!existe) {
-      const { creditos, inventario } = await inicial();
+      const { creditos, inventario, dia, corridasHoje } = await inicial();
       await this.db
         .insert(carteiras)
-        .values({ usuarioId, creditos, inventario })
+        .values({ usuarioId, creditos, inventario, dia, corridasHoje })
         .onConflictDoNothing();
     }
 
     return this.db.transaction(async (tx) => {
       // Trava a linha: outra compra espera esta terminar.
       const [linha] = await tx
-        .select({ creditos: carteiras.creditos, inventario: carteiras.inventario })
+        .select(colunas)
         .from(carteiras)
         .where(eq(carteiras.usuarioId, usuarioId))
         .for('update');
@@ -59,6 +75,8 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
         .set({
           creditos: carteira.creditos,
           inventario: carteira.inventario,
+          dia: carteira.dia,
+          corridasHoje: carteira.corridasHoje,
           atualizadaEm: sql`now()`,
         })
         .where(eq(carteiras.usuarioId, usuarioId));

@@ -44,7 +44,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
 
       reply.header('cache-control', 'no-store');
 
-      return { ...(await loja.carteira(usuario.id)), godMode: godModeDe(usuario).ligado };
+      return { ...(await loja.saldo(usuario.id)), godMode: godModeDe(usuario).ligado };
     },
   );
 

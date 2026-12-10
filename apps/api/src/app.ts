@@ -27,6 +27,7 @@ import { ObterPiloto } from './application/pilotos/obter-piloto.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
 import type { CarteiraRepository } from './application/ports/carteira-repository.js';
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
+import { Corridas } from './application/corrida/corridas.js';
 import { Loja } from './application/garagem/loja.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
@@ -48,6 +49,7 @@ import { rotasCalendario } from './infra/http/rotas-calendario.js';
 import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
 import { rotasLoja } from './infra/http/rotas-loja.js';
+import { rotasCorridas } from './infra/http/rotas-corridas.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
 import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
@@ -144,6 +146,7 @@ export async function buildApp(
       await app.register(rotasGaragemDaConta, { ...conta, garagens, ...(loja ? { loja } : {}) });
       if (loja) {
         await app.register(rotasLoja, { ...conta, loja });
+        await app.register(rotasCorridas, { ...conta, corridas: new Corridas(garagens, loja) });
       }
       await app.register(rotasPerfis, { garagens });
     }

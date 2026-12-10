@@ -328,13 +328,13 @@ export interface EventoDaCorrida {
   volta: number;
   tipo: TipoDeEvento;
   /** O carro do evento (índice em `carros`), quando há um. */
-  carro?: number;
+  carro?: number | undefined;
   /** O carro ultrapassado, na ultrapassagem. */
-  alvo?: number;
+  alvo?: number | undefined;
   /** Composto novo, na parada. */
-  composto?: Composto;
+  composto?: Composto | undefined;
   /** Segundos, na volta mais rápida. */
-  tempo?: number;
+  tempo?: number | undefined;
 }
 
 export interface ResultadoDaCorrida {

@@ -190,6 +190,9 @@ export const carteiras = pgTable(
       .references(() => usuarios.id, { onDelete: 'cascade' }),
     creditos: integer().notNull(),
     inventario: jsonb().notNull(),
+    /** O dia (AAAA-MM-DD, horário de Brasília) da conta de corridas premiadas. */
+    dia: varchar({ length: 10 }),
+    corridasHoje: smallint('corridas_hoje').notNull().default(0),
     atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [check('carteiras_creditos_positivos', sql`${tabela.creditos} >= 0`)],

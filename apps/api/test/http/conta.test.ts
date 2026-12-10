@@ -750,3 +750,74 @@ describe('loja da garagem', () => {
     expect(comprada.json()).toMatchObject({ creditos: 1500, godMode: true });
   });
 });
+
+describe('corrida de treino', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+  const pedido = {
+    vaga: 0,
+    circuito: 'interlagos',
+    estrategia: { pneus: 'medio-duro', motor: 'normal' },
+    adversario: 'cadillac',
+  };
+
+  async function comCarro() {
+    const cookie = cookieDe(await cadastrar());
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: { vagas: [carro, null], exposto: 0 },
+      headers: { origin: SITE, cookie },
+    });
+    return cookie;
+  }
+
+  it('corre contra o carro oficial e paga os créditos do treino', async () => {
+    await criarApp();
+    const cookie = await comCarro();
+
+    const corrida = await postar('/corridas/treino', pedido, cookie);
+
+    expect(corrida.statusCode).toBe(200);
+    const feita = corrida.json();
+    expect(feita).toMatchObject({ tipo: 'treino', voce: 0, pontosGanhos: null });
+    expect(feita.resultado.carros.map((item: { id: string }) => item.id)).toEqual([
+      'voce',
+      'oficial:cadillac',
+    ]);
+    expect(feita.creditosGanhos).toBe(feita.venceu ? 30 : 10);
+    expect(feita.creditos).toBe(1500 + feita.creditosGanhos);
+  });
+
+  it('recusa vaga vazia, pista que não existe e quem não entrou', async () => {
+    await criarApp();
+    const cookie = await comCarro();
+
+    expect((await postar('/corridas/treino', { ...pedido, vaga: 1 }, cookie)).json()).toMatchObject(
+      { codigo: 'VAGA_VAZIA' },
+    );
+    expect(
+      (await postar('/corridas/treino', { ...pedido, circuito: 'lua' }, cookie)).statusCode,
+    ).toBe(404);
+    expect((await postar('/corridas/treino', pedido)).statusCode).toBe(401);
+  });
+
+  it('depois de 10 corridas no dia, o prêmio cai para 10%', async () => {
+    await criarApp();
+    const cookie = await comCarro();
+    const premios: number[] = [];
+
+    for (let vez = 0; vez < 11; vez += 1) {
+      premios.push((await postar('/corridas/treino', pedido, cookie)).json().creditosGanhos);
+    }
+
+    expect(premios.slice(0, 10).every((premio) => premio === 30 || premio === 10)).toBe(true);
+    expect([3, 1]).toContain(premios[10]);
+  });
+});

@@ -96,6 +96,11 @@ export const rotas: RouteObject[] = [
           import('../features/perfil/GaragensPage').then((m) => ({ Component: m.GaragensPage })),
       },
       {
+        path: 'corrida',
+        lazy: () =>
+          import('../features/corrida/CorridaPage').then((m) => ({ Component: m.CorridaPage })),
+      },
+      {
         path: 'perfil/:apelido',
         lazy: () =>
           import('../features/perfil/PerfilPage').then((m) => ({ Component: m.PerfilPage })),

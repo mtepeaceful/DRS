@@ -47,11 +47,28 @@ export class Loja {
   private async inicial(usuarioId: string): Promise<Carteira> {
     const garagem = await this.garagens.buscar(usuarioId);
 
-    return { creditos: CREDITOS_INICIAIS, inventario: inventarioDosCarros(garagem?.vagas ?? []) };
+    return {
+      creditos: CREDITOS_INICIAIS,
+      inventario: inventarioDosCarros(garagem?.vagas ?? []),
+      dia: null,
+      corridasHoje: 0,
+    };
   }
 
   async carteira(usuarioId: string) {
     return (await this.carteiras.buscar(usuarioId)) ?? this.inicial(usuarioId);
+  }
+
+  /** A carteira como a página mostra: saldo e inventário. */
+  async saldo(usuarioId: string) {
+    const { creditos, inventario } = await this.carteira(usuarioId);
+
+    return { creditos, inventario };
+  }
+
+  /** Cria a carteira, se precisar, e aplica a mudança com ela travada. */
+  alterar<T>(usuarioId: string, mudar: (atual: Carteira) => { carteira: Carteira; resultado: T }) {
+    return this.carteiras.alterar(usuarioId, () => this.inicial(usuarioId), mudar);
   }
 
   private peca(categoria: string, peca: string) {
@@ -83,6 +100,7 @@ export class Loja {
         if (atual.creditos < preco) throw semCreditos();
 
         const carteira = {
+          ...atual,
           creditos: atual.creditos - preco,
           inventario: { ...atual.inventario, pecas: { ...atual.inventario.pecas, [chave]: 1 } },
         };
@@ -113,6 +131,7 @@ export class Loja {
         if (atual.creditos < preco) throw semCreditos();
 
         const carteira = {
+          ...atual,
           creditos: atual.creditos - preco,
           inventario: {
             ...atual.inventario,
@@ -156,6 +175,7 @@ export class Loja {
           Object.entries(atual.inventario.pecas).filter(([item]) => item !== chave),
         );
         const carteira = {
+          ...atual,
           creditos: atual.creditos + valorDeVenda(achada.peca, nivel),
           inventario: { ...atual.inventario, pecas },
         };
@@ -184,6 +204,7 @@ export class Loja {
         if (atual.creditos < preco) throw semCreditos();
 
         const carteira = {
+          ...atual,
           creditos: atual.creditos - preco,
           inventario: { ...atual.inventario, bases: [...atual.inventario.bases, equipe] },
         };

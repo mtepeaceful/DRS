@@ -31,6 +31,7 @@ const TEXTOS = {
     guardarEste: 'Guardar este carro',
     cheia: 'As duas vagas estão ocupadas. Escolha abaixo qual carro trocar por este.',
     verPerfil: 'Ver meu carro exposto',
+    correr: 'Levar para a pista',
   },
   en: {
     titulo: 'My garage',
@@ -53,6 +54,7 @@ const TEXTOS = {
     guardarEste: 'Keep this car',
     cheia: 'Both slots are taken. Pick below which car to replace with this one.',
     verPerfil: 'See my car on show',
+    correr: 'Take it to the track',
   },
 };
 
@@ -198,6 +200,11 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false
       {exposto !== null && (
         <Link to="/meu-carro" className={styles.saibaMais}>
           {t.verPerfil} →
+        </Link>
+      )}
+      {vagas.some(Boolean) && (
+        <Link to="/corrida" className={styles.saibaMais}>
+          {t.correr} →
         </Link>
       )}
     </section>

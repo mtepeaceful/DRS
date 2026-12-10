@@ -462,6 +462,11 @@ export function montarGaragem(
 
     if (!pedido) {
       ultimoQuadro = 0;
+      // Parado: a imagem é refinada por alguns quadros (efeitos.ts) e depois
+      // o palco não gasta mais nada.
+      if (efeitos?.refinar()) {
+        aoDesenhar?.();
+      }
       return;
     }
 

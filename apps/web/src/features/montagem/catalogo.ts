@@ -2,6 +2,7 @@ import {
   type Atributo,
   atributosDoCarro,
   bloqueioDaPeca,
+  ehSuaPintura,
   type IdDaCategoria,
   type Montagem,
   montagemPadrao,
@@ -13,6 +14,7 @@ import {
   type RegraDaEquipe,
   type RegraDaPeca,
   regraDaPeca,
+  suaPinturaDeTexto,
 } from '@drs/contracts';
 import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import type { Idioma } from '../../shared/i18n/idioma';
@@ -526,5 +528,9 @@ export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null)
 
 /** Verdadeiro quando a pintura especial existe e é desta equipe. */
 export function tintaDaEquipe(equipe: EquipeDaGaragem, tinta: string | null) {
+  // A "sua pintura" serve em qualquer equipe.
+  if (ehSuaPintura(tinta)) {
+    return suaPinturaDeTexto(tinta) !== null;
+  }
   return tintaPorId(tinta)?.equipe === equipe.id;
 }

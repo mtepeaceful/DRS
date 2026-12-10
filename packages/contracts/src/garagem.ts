@@ -1,3 +1,4 @@
+import { pinturaGuardavel } from './sua-pintura.js';
 import { z } from 'zod';
 
 /**
@@ -460,7 +461,8 @@ export const carroMontadoSchema = z.object({
   pecas: z
     .record(z.string().max(40), z.string().max(40))
     .refine((pecas) => Object.keys(pecas).length <= 40, { error: 'Peças demais.' }),
-  pintura: z.string().max(60).nullable(),
+  /** Uma pintura especial (id) ou "sua pintura" (código; veja sua-pintura.ts). */
+  pintura: z.string().max(60).nullable().refine(pinturaGuardavel, { error: 'Pintura inválida.' }),
   volante: z.string().max(40).nullable(),
   /** Montado no god mode: qualquer peça, sem teto nem nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),

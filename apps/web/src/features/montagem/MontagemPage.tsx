@@ -44,6 +44,7 @@ import { outrasPinturas, pinturaDe } from './pintura-do-carro';
 import { CompararPinturas } from './CompararPinturas';
 import { EtiquetasDasPecas, ListaDasPecas } from './VistaExplodida';
 import { tintaPorId } from '../garagem/tintas';
+import { tintaDoCarro } from '../garagem/sua-pintura';
 import styles from './MontagemPage.module.css';
 
 const CHAVE_SALVA = 'drs:montagem';
@@ -266,7 +267,7 @@ export function MontagemPage() {
     [equipe, montagem, tinta, volante],
   );
   // A página toda ganha a cor de destaque da pintura especial.
-  const acento = tintaPorId(tinta)?.acento;
+  const acento = tintaDoCarro(tinta, pintura.modelo)?.acento;
   const valores = atributos(equipe, montagem);
   const referencia = atributos(equipe, montagemPadrao());
   const nota = notaGeral(valores);

@@ -38,7 +38,8 @@ import {
   volantePronto,
 } from './modelo';
 import { aplicarTinta, revelado } from './tinta';
-import { type Tinta, tintaPorId } from './tintas';
+import type { Tinta } from './tintas';
+import { tintaDoCarro } from './sua-pintura';
 import type { ModeloDoSite } from './modelos';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 
@@ -70,8 +71,7 @@ function volanteDe(pintura: Pintura) {
 
 /** A pintura especial pedida, se for deste carro. */
 function tintaDa(pintura: Pintura): Tinta | undefined {
-  const tinta = tintaPorId(pintura.tinta);
-  return tinta?.modelo === pintura.modelo ? tinta : undefined;
+  return tintaDoCarro(pintura.tinta, pintura.modelo);
 }
 
 /** Quanto tempo a pintura nova leva para escorrer do bico à asa traseira. */
@@ -706,7 +706,7 @@ export function montarGaragem(
     }
     cena.remove(comparacao.conjunto);
     paraLiberar.push(comparacao.conjunto);
-    const outra = tintaPorId(comparacao.tinta);
+    const outra = tintaDoCarro(comparacao.tinta, pinturaAtual.modelo);
     if (outra) {
       revelado(outra).value = 1;
     }
@@ -883,7 +883,9 @@ export function montarGaragem(
     const antiga = tintaDa(pinturaAtual);
     const tinta = tintaDa(nova);
     const mesmoCarro = nova.modelo === pinturaAtual.modelo;
-    const semAnimacao = !mesmoCarro || leve || preferePoucoMovimento() || esperando;
+    // Ajustes no editor da "sua pintura" entram na hora, sem escorrer.
+    const ajuste = Boolean(antiga?.id.startsWith('sua.') && tinta?.id.startsWith('sua.'));
+    const semAnimacao = !mesmoCarro || leve || preferePoucoMovimento() || esperando || ajuste;
 
     if (escorrendo) {
       revelado(escorrendo.tinta).value = escorrendo.para;

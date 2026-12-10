@@ -1,0 +1,228 @@
+import {
+  type DesenhoDaSuaPintura,
+  ehSuaPintura,
+  type SuaPintura,
+  suaPinturaDeTexto,
+} from '@drs/contracts';
+import type { ModeloDoSite } from './modelos';
+import { type Camada, type Tinta, tintaPorId } from './tintas';
+
+/**
+ * Transforma a "sua pintura" (as cores do editor) numa pintura que o shader
+ * de tinta.ts sabe aplicar, carro a carro. Cada modelo tem a pintura em
+ * cores diferentes na textura: a tabela abaixo diz quais são a principal, a
+ * secundária e a dos detalhes. Fica fora de tinta.ts para as páginas
+ * usarem sem carregar o three.js.
+ */
+
+/** Uma parte da pintura no modelo: as cores exatas da textura, ou os cinzas. */
+type Fonte = { cores: readonly string[] } | { cinza: 'claro' | 'escuro' };
+
+interface PartesDoModelo {
+  principal: Fonte;
+  secundaria: Fonte;
+  detalhes?: Fonte;
+}
+
+// Cores medidas nas texturas de pintura de cada carro (as mesmas usadas nas
+// pinturas especiais). Haas e Cadillac têm a pintura desenhada em preto e
+// branco fino: lá a troca é pelos cinzas, como nas especiais delas.
+const PARTES: Record<ModeloDoSite, PartesDoModelo> = {
+  r26: {
+    principal: { cores: ['#95969c'] },
+    secundaria: { cores: ['#e74501'] },
+    detalhes: { cores: ['#181818'] },
+  },
+  w17: {
+    principal: { cores: ['#849294'] },
+    secundaria: { cores: ['#00a29b'] },
+    detalhes: { cores: ['#000000'] },
+  },
+  mcl40: {
+    principal: { cores: ['#ff6400'] },
+    secundaria: { cores: ['#095164', '#222053'] },
+    detalhes: { cores: ['#000000'] },
+  },
+  amr26: {
+    principal: { cores: ['#016563'] },
+    secundaria: { cores: ['#cde35a'] },
+    detalhes: { cores: ['#181818'] },
+  },
+  sf26: {
+    principal: { cores: ['#ad0404'] },
+    secundaria: { cores: ['#f8faf7'] },
+    detalhes: { cores: ['#181818'] },
+  },
+  fw48: {
+    principal: { cores: ['#2342e0'] },
+    secundaria: { cores: ['#41b6e7'] },
+    detalhes: { cores: ['#0c0d16'] },
+  },
+  a526: {
+    principal: { cores: ['#0e4fa9'] },
+    secundaria: { cores: ['#ff87bb'] },
+    detalhes: { cores: ['#0a0c10'] },
+  },
+  vcarb03: {
+    principal: { cores: ['#f3f5f9'] },
+    secundaria: { cores: ['#1634cc'] },
+    detalhes: { cores: ['#131215'] },
+  },
+  rb22: {
+    principal: { cores: ['#010030'] },
+    secundaria: { cores: ['#e61820'] },
+    detalhes: { cores: ['#e6a600'] },
+  },
+  vf26: {
+    principal: { cinza: 'claro' },
+    secundaria: { cores: ['#a90005'] },
+    detalhes: { cinza: 'escuro' },
+  },
+  mac26: {
+    principal: { cinza: 'escuro' },
+    secundaria: { cinza: 'claro' },
+  },
+};
+
+/** Quais partes cada carro deixa trocar (Cadillac não tem a dos detalhes). */
+export function partesDoModelo(modelo: ModeloDoSite) {
+  return { detalhes: Boolean(PARTES[modelo].detalhes) };
+}
+
+/** O desenho escolhido, espalhado pelo carro todo na cor pedida. */
+function camadasDo(desenho: DesenhoDaSuaPintura | null, cor: string): Camada[] {
+  const transparente = '#00000000';
+  switch (desenho) {
+    case null:
+      return [];
+    case 'listras':
+      return [
+        {
+          tipo: 'listras',
+          cores: [cor, transparente, transparente],
+          largura: 0.06,
+          angulo: -22,
+          area: { x: [-2.3, 1.9] },
+        },
+      ];
+    case 'faixa':
+      return [
+        { tipo: 'faixa', cor, vista: 'lado', area: { x: [-2.4, 2.2], y: [0.24, 0.44] } },
+        { tipo: 'faixa', cor, vista: 'cima', area: { x: [-2.6, 2.6], z: [-0.12, 0.12] } },
+      ];
+    case 'xadrez':
+      return [
+        { tipo: 'xadrez', cores: [cor, transparente], tamanho: 0.1, area: { x: [-2.4, -0.4] } },
+      ];
+    case 'estrelas':
+      return [{ tipo: 'estrelas', cor, quantidade: 34, tamanho: 0.07, area: { x: [-2.3, 2.0] } }];
+    case 'ondas':
+      return [
+        {
+          tipo: 'ondas',
+          cores: [cor],
+          quantidade: 16,
+          grossura: 0.016,
+          area: { x: [-2.2, 1.6], y: [0.12, 0.95] },
+        },
+      ];
+    case 'hexagonos':
+      return [
+        {
+          tipo: 'hexagonos',
+          cores: [cor],
+          tamanho: 0.1,
+          preenchidos: 0.35,
+          area: { x: [-2.3, 0.6] },
+        },
+      ];
+    case 'estilhacos':
+      return [
+        {
+          tipo: 'estilhacos',
+          cores: [cor],
+          densidade: 24,
+          tamanho: [0.04, 0.12],
+          area: { x: [-2.3, 1.8] },
+        },
+      ];
+    case 'circuito':
+      return [{ tipo: 'circuito', cores: [cor], densidade: 220 }];
+  }
+}
+
+/** A "sua pintura" pronta para o carro de um modelo. */
+export function tintaDaSuaPintura(
+  codigo: string,
+  modelo: ModeloDoSite,
+  pintura: SuaPintura | null = suaPinturaDeTexto(codigo),
+): Tinta | undefined {
+  if (!pintura) {
+    return undefined;
+  }
+
+  const partes = PARTES[modelo];
+  const escolhidas: [Fonte | undefined, string][] = [
+    [partes.principal, pintura.principal],
+    [partes.secundaria, pintura.secundaria],
+    [partes.detalhes, pintura.detalhes],
+  ];
+  const cores: [string, string][] = [];
+  let claro: string | undefined;
+  let escuro: string | undefined;
+
+  for (const [fonte, cor] of escolhidas) {
+    if (!fonte) continue;
+    if ('cores' in fonte) {
+      cores.push(...fonte.cores.map((de): [string, string] => [de, cor]));
+    } else if (fonte.cinza === 'claro') {
+      claro = cor;
+    } else {
+      escuro = cor;
+    }
+  }
+
+  return {
+    // O id leva o código e o modelo: os materiais pintados ficam guardados
+    // por id, e o mesmo código pinta cada carro de um jeito.
+    id: `${codigo}@${modelo}`,
+    equipe: '*',
+    modelo,
+    nome: { pt: 'Sua pintura', en: 'Your livery' },
+    corrida: { pt: 'Garagem DRS', en: 'DRS garage' },
+    data: '2026-12-10',
+    historia: {
+      pt: 'Pintura montada no editor da garagem.',
+      en: 'Livery built in the garage editor.',
+    },
+    cores,
+    ...(claro || escuro ? { cinzas: [escuro ?? '#050505', claro ?? '#f6f6f6'] as const } : {}),
+    ...(pintura.logos ? { logos: pintura.logos } : {}),
+    ...(pintura.acabamento === 'padrao' ? {} : { acabamento: pintura.acabamento }),
+    desenho: camadasDo(pintura.desenho, pintura.corDoDesenho),
+    acento: pintura.principal,
+    amostra: [pintura.principal, pintura.secundaria],
+  };
+}
+
+/** A pintura que vai num carro: especial deste modelo ou "sua pintura". */
+export function tintaDoCarro(id: string | null | undefined, modelo: ModeloDoSite) {
+  if (ehSuaPintura(id)) {
+    return tintaDaSuaPintura(id, modelo);
+  }
+  const tinta = tintaPorId(id);
+  return tinta?.modelo === modelo ? tinta : undefined;
+}
+
+/** O ponto de partida do editor: as cores da equipe, sem desenho. */
+export function suaPinturaInicial(cor: string, corSecundaria: string): SuaPintura {
+  return {
+    principal: cor,
+    secundaria: corSecundaria,
+    detalhes: '#111114',
+    logos: null,
+    acabamento: 'padrao',
+    desenho: null,
+    corDoDesenho: '#ffffff',
+  };
+}

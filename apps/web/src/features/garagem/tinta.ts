@@ -323,12 +323,16 @@ function cor(hex: string) {
 
 /** Uma cópia física do material, para a iridescência. */
 function fisico(material: Material) {
-  if (!(material instanceof MeshStandardMaterial) || material instanceof MeshPhysicalMaterial) {
+  if (!(material instanceof MeshStandardMaterial)) {
     return material.clone();
   }
-  const copia = new MeshPhysicalMaterial();
-  MeshStandardMaterial.prototype.copy.call(copia, material);
-  copia.defines = { STANDARD: '', PHYSICAL: '' };
+  // A pintura já pode vir física (com verniz, de materiais.ts): aí basta a cópia.
+  const copia =
+    material instanceof MeshPhysicalMaterial ? material.clone() : new MeshPhysicalMaterial();
+  if (!(material instanceof MeshPhysicalMaterial)) {
+    MeshStandardMaterial.prototype.copy.call(copia, material);
+    copia.defines = { STANDARD: '', PHYSICAL: '' };
+  }
   copia.iridescence = 1;
   copia.iridescenceIOR = 1.8;
   copia.iridescenceThicknessRange = [180, 720];

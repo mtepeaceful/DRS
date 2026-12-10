@@ -11,6 +11,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
 import type { ModeloDoSite } from './modelos';
+import { materialRealista } from './materiais';
+import { desenhoPorSoftware } from './suporte';
 
 /**
  * Os carros 2026 baixados do Sketchfab (série de Dave Love, licença CC BY 4.0;
@@ -62,6 +64,13 @@ function preparar(raiz: Group) {
       objeto.castShadow = true;
       objeto.receiveShadow = true;
       objeto.userData.compartilhado = true;
+      // Verniz, carbono, borracha e metal (materiais.ts). Sem placa de vídeo
+      // o carro fica com os materiais simples, que pesam menos.
+      if (!desenhoPorSoftware()) {
+        objeto.material = Array.isArray(objeto.material)
+          ? objeto.material.map(materialRealista)
+          : materialRealista(objeto.material);
+      }
       // O número vem sem alphaMode no .gltf: sem o corte, o fundo
       // transparente da textura aparece como uma caixa preta em volta dele.
       for (const material of Array.isArray(objeto.material) ? objeto.material : [objeto.material]) {

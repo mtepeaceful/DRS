@@ -24,8 +24,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Efeitos } from './efeitos';
+import { estudioDeFoto, liberarEstudio } from './estudio';
 import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
 import {
   carregarModelo,
@@ -153,15 +153,19 @@ function carro(pintura: Pintura, baixado: Group | null) {
   return montado;
 }
 
-function chao() {
+function chao(reflexos: Texture) {
   const conjunto = new Group();
   const base = new Mesh(
     new CircleGeometry(4.2, 96),
+    // Piso quase preto e acetinado. O reflexo vem preso no material porque o
+    // three só respeita envMapIntensity com envMap próprio (com o
+    // cena.environment, vale a força da cena inteira e o piso ficava cinza).
     new MeshStandardMaterial({
-      color: '#0b0b0d',
-      roughness: 0.85,
+      color: '#060607',
+      roughness: 0.55,
       metalness: 0,
-      envMapIntensity: 0.18,
+      envMap: reflexos,
+      envMapIntensity: 0.03,
     }),
   );
   base.rotation.x = -Math.PI / 2;
@@ -283,30 +287,31 @@ export function montarGaragem(
   const camera = new PerspectiveCamera(CAMPO_DE_VISAO, 1, 0.05, 100);
   camera.position.set(6.4, 3.2, 6.4);
 
-  // Reflexos de um estúdio fotográfico gerado no próprio navegador: nada de
-  // arquivo HDRI para baixar e nenhuma licença envolvida.
+  // Reflexos de um estúdio de foto com softboxes (estudio.ts), gerado no
+  // próprio navegador. A maior parte da luz do carro vem dele; as luzes
+  // diretas abaixo só desenham a sombra e um contorno.
   const geradorDeReflexos = new PMREMGenerator(renderizador);
-  const estudio = new RoomEnvironment();
-  const reflexos = geradorDeReflexos.fromScene(estudio, 0.04).texture;
+  const estudio = estudioDeFoto();
+  const reflexos = geradorDeReflexos.fromScene(estudio, 0.02).texture;
   cena.environment = reflexos;
-  cena.environmentIntensity = 0.9;
-  estudio.dispose();
+  cena.environmentIntensity = 1;
+  liberarEstudio(estudio);
   geradorDeReflexos.dispose();
 
-  cena.add(new HemisphereLight(new Color('#ffffff'), new Color('#20202a'), 0.35));
+  cena.add(new HemisphereLight(new Color('#ffffff'), new Color('#20202a'), 0.15));
 
-  const sol = new DirectionalLight('#ffffff', 2.4);
+  const sol = new DirectionalLight('#ffffff', 1.3);
   sol.position.set(3, 9, 4);
   sol.castShadow = !leve;
   sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.radius = 4;
+  sol.shadow.radius = 6;
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.02;
   Object.assign(sol.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
   sol.shadow.camera.updateProjectionMatrix();
   cena.add(sol);
 
-  const contraluz = new DirectionalLight('#cfe0ff', 1.2);
+  const contraluz = new DirectionalLight('#cfe0ff', 0.5);
   contraluz.position.set(-6, 4, -5);
   cena.add(contraluz);
 
@@ -324,7 +329,7 @@ export function montarGaragem(
   let atual = carro(pintura, null);
   let pinturaAtual = pintura;
   const paraLiberar: Object3D[] = [];
-  cena.add(chao(), atual.conjunto);
+  cena.add(chao(reflexos), atual.conjunto);
 
   const controles = new OrbitControls(camera, renderizador.domElement);
   controles.target.set(...CENTRO_DO_CARRO);

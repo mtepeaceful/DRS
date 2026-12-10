@@ -677,3 +677,17 @@
   font-size: 0.72rem;
   font-weight: 800;
 }
+
+.linkDaTemporada {
+  justify-self: start;
+  margin-top: 4px;
+  color: var(--cor-texto-suave);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.linkDaTemporada:hover,
+.linkDaTemporada:focus-visible {
+  color: var(--cor-texto);
+}

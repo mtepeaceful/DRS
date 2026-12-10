@@ -13,7 +13,6 @@ import { Podio } from '../calendario/Podio';
 import { type Campeoes, ehACampea, ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { useLinksDaClassificacao } from '../campeonato/links';
 import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
-import { ExploreODrs } from './ExploreODrs';
 import { FaixaDosCampeoes } from './FaixaDosCampeoes';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { painel } from './api';
@@ -58,6 +57,7 @@ const TEXTOS = {
     encerrada: 'Temporada encerrada',
     formula1: 'Fórmula 1',
     verGrid: 'Ver o grid de pilotos',
+    recomeco: (ano: number) => `As corridas voltam · Abertura da temporada ${ano}`,
   },
   en: {
     proxima: (rodada: number, total: number) => `Next race · Round ${rodada} of ${total}`,
@@ -85,9 +85,24 @@ const TEXTOS = {
     encerrada: 'Season finished',
     formula1: 'Formula 1',
     verGrid: 'See the driver grid',
+    recomeco: (ano: number) => `Racing returns · ${ano} season opener`,
   },
 };
 type Corrida = NonNullable<Campeonato['proximaCorrida']>;
+
+/**
+ * Abertura da temporada seguinte enquanto a Jolpica ainda não publicou o calendário dela.
+ * Data do calendário oficial de 2027 (GP do Bahrein, 12 a 14 de março); horário da
+ * largada estimado pelo de costume em Sakhir (18h locais). Quando a Jolpica publicar
+ * 2027, a próxima corrida vem da API e esta reserva deixa de aparecer.
+ */
+const ABERTURA_DA_PROXIMA_TEMPORADA = {
+  nome: 'Bahrain Grand Prix',
+  circuito: 'Bahrain International Circuit',
+  cidade: 'Sakhir',
+  pais: 'Bahrain',
+  inicio: '2027-03-14T15:00:00Z',
+};
 
 const diaDaSessao = porIdioma(
   (locale) =>
@@ -114,6 +129,37 @@ function haQuantoTempo(data: string) {
   if (minutos > -60 * 24) return tempoRelativo().format(Math.round(minutos / 60), 'hour');
 
   return tempoRelativo().format(Math.round(minutos / (60 * 24)), 'day');
+}
+
+/** Contagem até o recomeço das corridas, com a temporada encerrada e sem a próxima na API. */
+function RecomecoDasCorridas() {
+  const t = useTextos(TEXTOS);
+  const corrida = ABERTURA_DA_PROXIMA_TEMPORADA;
+
+  return (
+    <section className={styles.destaque} aria-labelledby="recomeco-das-corridas">
+      <div className={styles.destaqueTexto}>
+        <p className={styles.sobretitulo}>
+          {t.recomeco(new Date(corrida.inicio).getUTCFullYear())}
+        </p>
+        <h1 id="recomeco-das-corridas" className={styles.nomeDoGp}>
+          <span className={styles.bandeira}>
+            <Bandeira pais={codigoDoPais(corrida.pais)} />
+          </span>
+          <span>{nomeDoGp(corrida.nome)}</span>
+        </h1>
+        <p className={styles.local}>
+          {corrida.circuito} · {corrida.cidade}, {nomeDoPaisEmPortugues(corrida.pais)}
+        </p>
+        <ContagemRegressiva ate={corrida.inicio} />
+        <div className={styles.acoesDaCorrida}>
+          <Link to="/calendario" className={styles.linkDoCartao}>
+            {t.verCalendario}
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function ProximaCorrida({ corrida, total, ano }: { corrida: Corrida; total: number; ano: number }) {
@@ -433,6 +479,8 @@ export function HomePage() {
           total={campeonato.totalDeRodadas}
           ano={campeonato.ano}
         />
+      ) : campeonato && Date.parse(ABERTURA_DA_PROXIMA_TEMPORADA.inicio) > Date.now() ? (
+        <RecomecoDasCorridas />
       ) : (
         <section className={styles.destaque}>
           <div className={styles.destaqueTexto}>
@@ -448,8 +496,6 @@ export function HomePage() {
       )}
 
       {campeoes && <FaixaDosCampeoes campeoes={campeoes} />}
-
-      <ExploreODrs />
 
       {campeonato && (
         <div className={styles.colunas}>

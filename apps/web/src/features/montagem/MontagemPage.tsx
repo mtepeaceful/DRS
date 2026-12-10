@@ -40,7 +40,8 @@ import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
 import { Montagem3D } from './Montagem3D';
 import { ModoFoto } from './ModoFoto';
 import type { Fundo, Garagem } from '../garagem/cena';
-import { pinturaDe } from './pintura-do-carro';
+import { outrasPinturas, pinturaDe } from './pintura-do-carro';
+import { CompararPinturas } from './CompararPinturas';
 import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
 
@@ -102,6 +103,7 @@ const TEXTOS = {
     entenderVolante: 'Entender os botões',
     modoFoto: 'Modo foto',
     oficial: 'Pintura oficial',
+    comparar: 'Comparar pinturas',
   },
   en: {
     garagem: 'Garage with parts',
@@ -156,6 +158,7 @@ const TEXTOS = {
     entenderVolante: 'What the buttons do',
     modoFoto: 'Photo mode',
     oficial: 'Official livery',
+    comparar: 'Compare liveries',
   },
 };
 
@@ -208,6 +211,7 @@ export function MontagemPage() {
   // O palco 3D, para o modo foto; e o fundo da foto enquanto ele está aberto.
   const [palco, setPalco] = useState<Garagem | null>(null);
   const [foto, setFoto] = useState<Fundo | null>(null);
+  const [comparando, setComparando] = useState(false);
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
@@ -283,6 +287,9 @@ export function MontagemPage() {
       novaTinta,
       novoVolante,
     );
+    if (novaEquipe.id !== equipe.id) {
+      setComparando(false);
+    }
     setParametros(novos, { replace: true, preventScrollReset: true });
     salvar(novos);
     setCopiado(null);
@@ -352,6 +359,14 @@ export function MontagemPage() {
           ) : (
             <FotoDoCarro modelo={pintura.modelo} />
           )}
+          {comparando && modo === '3d' && (
+            <CompararPinturas
+              equipe={equipe}
+              tinta={tinta}
+              garagem={palco}
+              aoFechar={() => setComparando(false)}
+            />
+          )}
           {foto && (
             <ModoFoto
               garagem={palco}
@@ -387,6 +402,20 @@ export function MontagemPage() {
               <Link className={botao.secundario} to={`/volante?equipe=${volante ?? equipe.id}`}>
                 {t.entenderVolante}
               </Link>
+            )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                aria-pressed={comparando}
+                disabled={!palco || outrasPinturas(equipe, tinta).length === 0}
+                onClick={() => {
+                  setPertoDoVolante(false);
+                  setComparando((ativo) => !ativo);
+                }}
+              >
+                {t.comparar}
+              </button>
             )}
             {modo === '3d' && (
               <button

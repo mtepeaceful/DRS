@@ -28,6 +28,8 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Efeitos } from './efeitos';
 import { estudioDeFoto, liberarEstudio } from './estudio';
+import { trocarPor4k } from './texturas-4k';
+import { conexaoBoa } from './arquivos';
 import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
 import {
   carregarModelo,
@@ -112,6 +114,8 @@ export interface OpcoesDaGaragem {
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
 /** Até onde a roda do mouse (ou a pinça) chega: perto o bastante para ler os logos. */
 const DISTANCIA_MINIMA = 2.2;
+/** Mais perto que isso, a pintura e os logos passam para 4K (texturas-4k.ts). */
+const DISTANCIA_DO_4K = 5.5;
 /** A distância do duplo clique numa peça. */
 const DISTANCIA_DE_PERTO = 2.6;
 
@@ -454,6 +458,7 @@ export function montarGaragem(
 
     // Dispara 'change' (e pede um quadro) quando a câmera se mexe.
     controles.update();
+    verSe4k();
 
     if (!pedido) {
       ultimoQuadro = 0;
@@ -589,6 +594,36 @@ export function montarGaragem(
       distanciaDesejada = 9;
     }
     pedido = true;
+  }
+
+  // De perto, num aparelho forte e com boa conexão, a pintura e os logos do
+  // carro passam para 4K. O download começa só na primeira aproximação.
+  const aguenta4k = !leve && aparelhoForte() && renderizador.capabilities.maxTextureSize >= 4096;
+  const com4k = new Set<ModeloDoSite>();
+
+  function verSe4k() {
+    const modelo = pinturaAtual.modelo;
+    if (
+      !aguenta4k ||
+      com4k.has(modelo) ||
+      camera.position.distanceTo(controles.target) > DISTANCIA_DO_4K ||
+      !conexaoBoa()
+    ) {
+      return;
+    }
+    const raiz = melhorNaPlaca(modelo);
+    if (raiz?.userData.detalhe !== 'completo') {
+      return;
+    }
+    com4k.add(modelo);
+    void trocarPor4k(modelo, raiz, (textura) => {
+      if (!destruida) {
+        renderizador.initTexture(textura);
+        pedirQuadro();
+      }
+    })
+      .then(() => performance.mark(`drs:carro-4k:${modelo}`))
+      .catch(() => com4k.delete(modelo));
   }
 
   // Duplo clique numa peça: a câmera chega perto dela e o carro para de

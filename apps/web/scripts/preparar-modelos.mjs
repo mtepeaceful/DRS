@@ -11,6 +11,9 @@
  *   No carro, o volante vira um nó próprio (volante, dentro da carroceria),
  *   que a montagem esconde para pôr o volante de outra equipe no lugar.
  *
+ * As texturas 4K (4k-*.webp), feitas por preparar-texturas-4k.mjs a partir
+ * dos arquivos originais, são mantidas de uma rodada para a outra.
+ *
  * Todo arquivo leva no nome um pedaço do hash do conteúdo (rb22.3f9a1c2e.bin).
  * Assim o navegador pode guardar /modelos para sempre: um arquivo que muda
  * ganha outro nome. A lista de nomes vai para
@@ -371,9 +374,13 @@ for (const carro of carros) {
     const nomeLado = comHash('lado.webp', lado);
     arquivos.set(nomeLado, lado);
 
-    // Sai tudo o que não é desta rodada (a não ser os créditos).
+    // As texturas 4K (preparar-texturas-4k.mjs) ficam como estão.
+    const em4k = antes[carro]?.em4k;
+    const de4k = new Set(Object.values(em4k ?? {}));
+
+    // Sai tudo o que não é desta rodada (a não ser os créditos e o 4K).
     for (const nome of readdirSync(pasta)) {
-        if (nome !== 'CREDITOS.txt' && !arquivos.has(nome)) {
+        if (nome !== 'CREDITOS.txt' && !de4k.has(nome) && !arquivos.has(nome)) {
             rmSync(join(pasta, nome));
         }
     }
@@ -381,7 +388,13 @@ for (const carro of carros) {
         writeFileSync(join(pasta, nome), bytes);
     }
 
-    lista[carro] = { completo: nomeCompleta, leve: nomeLeve, lado: nomeLado, volante: nomeVolante };
+    lista[carro] = {
+        completo: nomeCompleta,
+        leve: nomeLeve,
+        lado: nomeLado,
+        volante: nomeVolante,
+        ...(em4k ? { em4k } : {}),
+    };
     const kb = (nome) => Math.round(arquivos.get(nome).length / 1024);
     const binario = [...arquivos.keys()].find((nome) => nome.endsWith('.bin'));
     console.log(

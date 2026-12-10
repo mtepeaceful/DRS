@@ -4,6 +4,7 @@ import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
+import { useUsuario } from '../conta/api';
 import { tintaPorId } from '../garagem/tintas';
 import { CarroExposto } from '../montagem/CarroExposto';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
@@ -30,6 +31,7 @@ const TEXTOS = {
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     pintura: (nome: string) => `Pintura ${nome}`,
     montarIgual: 'Montar um igual',
+    desafiar: 'Desafiar para uma corrida',
     titulo: (apelido: string) => `@${apelido}`,
   },
   en: {
@@ -45,6 +47,7 @@ const TEXTOS = {
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     pintura: (nome: string) => `${nome} livery`,
     montarIgual: 'Build one like it',
+    desafiar: 'Challenge to a race',
     titulo: (apelido: string) => `@${apelido}`,
   },
 };
@@ -81,6 +84,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const perfil = useQuery(perfilPublico(apelido));
+  const usuario = useUsuario();
 
   if (perfil.isPending) {
     return (
@@ -106,6 +110,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const nome = perfil.data.apelido;
   const lido = carro ? montagemDoCarro(carro) : null;
   const especial = lido ? tintaPorId(lido.tinta) : null;
+  const meu = usuario.data?.username === nome.toLowerCase();
 
   return (
     <>
@@ -136,6 +141,14 @@ function Perfil({ apelido }: { apelido: string }) {
                 >
                   {t.montarIgual}
                 </Link>
+                {!meu && (
+                  <Link
+                    to={`/corrida?${new URLSearchParams({ modo: 'amigo', contra: nome }).toString()}`}
+                    className={botao.secundario}
+                  >
+                    {t.desafiar}
+                  </Link>
+                )}
                 <Compartilhar caminho={caminhoDoPerfil(nome)} titulo={`${t.titulo(nome)} · DRS`} />
               </>
             }

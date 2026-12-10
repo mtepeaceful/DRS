@@ -52,6 +52,29 @@ export interface CorridasDoPerfil {
   historico: CorridaNoHistoricoDTO[];
 }
 
+/** Um link de desafio, com o carro de quem desafiou como estava na hora. */
+export interface NovoDesafio {
+  codigo: string;
+  criadorId: string;
+  expiraEm: Date;
+  circuito: string;
+  carro: CarroNaCorrida;
+  nota: number;
+}
+
+export interface DesafioGuardado extends NovoDesafio {
+  criadoEm: Date;
+  /** Apelido de quem desafiou (null se a conta não tem apelido). */
+  criador: string | null;
+}
+
+/** Os desafios entre duas pessoas: vitórias de cada uma e quantos foram hoje. */
+export interface DuplaDoDesafio {
+  vitoriasDeA: number;
+  vitoriasDeB: number;
+  recentes: number;
+}
+
 export interface CorridaRepository {
   guardar(corrida: NovaCorrida): Promise<{ id: string; criadaEm: Date }>;
   buscar(id: string): Promise<CorridaGuardada | null>;
@@ -61,4 +84,10 @@ export interface CorridaRepository {
   ranking(limite: number): Promise<PilotoNoRankingDTO[]>;
   /** Pontos e últimas corridas de um perfil (null se o apelido não existe). */
   perfil(apelido: string, limite: number): Promise<CorridasDoPerfil | null>;
+  /** O carro exposto de um perfil com email confirmado (null se não há). */
+  candidatoDoPerfil(apelido: string): Promise<Candidato | null>;
+  /** Desafios entre `a` e `b`: vitórias de cada um e quantos desde `desde`. */
+  dupla(a: string, b: string, desde: Date): Promise<DuplaDoDesafio>;
+  criarDesafio(desafio: NovoDesafio): Promise<void>;
+  buscarDesafio(codigo: string): Promise<DesafioGuardado | null>;
 }

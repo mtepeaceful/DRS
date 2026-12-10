@@ -909,4 +909,89 @@ describe('corridas valendo pontos', () => {
     ).toBe(404);
     expect((await app.inject({ method: 'GET', url: '/corridas/abc' })).statusCode).toBe(400);
   });
+
+  async function creditos(cookie: string) {
+    const carteira = await app.inject({
+      method: 'GET',
+      url: '/conta/carteira',
+      headers: { cookie },
+    });
+    return carteira.json().creditos as number;
+  }
+
+  it('desafia o carro do perfil sem mexer nos pontos e mostra o placar da dupla', async () => {
+    await criarApp();
+    const gabi = await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+    const antesDaGabi = await creditos(gabi);
+
+    const feitas = [];
+    for (let i = 0; i < 4; i += 1) {
+      feitas.push((await postar('/desafios/perfil', { ...pedido, apelido: 'gabi' }, mello)).json());
+    }
+
+    const [primeira] = feitas;
+    expect(primeira).toMatchObject({ tipo: 'desafio', adversario: 'Gabi', pontosGanhos: null });
+    expect(primeira.creditosGanhos).toBe(20);
+    expect(feitas[3].creditosGanhos).toBe(0);
+
+    const vitorias = feitas.filter((feita) => feita.venceu).length;
+    expect(feitas[3].placar).toEqual({ voce: vitorias, adversario: 4 - vitorias });
+    expect(await creditos(gabi)).toBe(antesDaGabi + 60);
+
+    const ranking = (await app.inject({ method: 'GET', url: '/ranking' })).json();
+    expect(ranking.pilotos).toEqual([]);
+  });
+
+  it('não deixa desafiar o próprio carro nem perfil sem carro exposto', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+
+    const proprio = await postar('/desafios/perfil', { ...pedido, apelido: 'mello' }, mello);
+    expect(proprio.statusCode).toBe(409);
+
+    const ninguem = await postar('/desafios/perfil', { ...pedido, apelido: 'ninguem' }, mello);
+    expect(ninguem.json()).toMatchObject({ codigo: 'SEM_CARRO_EXPOSTO' });
+  });
+
+  it('cria um link de desafio que o amigo abre e aceita com o carro dele', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+    const gabi = await piloto('Gabi', 'mercedes');
+
+    const desafio = (await postar('/desafios', pedido, mello)).json();
+    expect(desafio).toMatchObject({
+      criador: 'Mello',
+      circuito: 'monza',
+      carro: { nome: 'Carro de Mello', equipe: 'ferrari' },
+    });
+
+    const aberto = await app.inject({ method: 'GET', url: `/desafios/${desafio.codigo}` });
+    expect(aberto.json()).toEqual(desafio);
+
+    const proprio = await postar(
+      `/desafios/${desafio.codigo}/aceitar`,
+      { vaga: 0, estrategia: pedido.estrategia },
+      mello,
+    );
+    expect(proprio.statusCode).toBe(409);
+
+    const feita = (
+      await postar(
+        `/desafios/${desafio.codigo}/aceitar`,
+        { vaga: 0, estrategia: pedido.estrategia },
+        gabi,
+      )
+    ).json();
+    expect(feita).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
+    expect(feita.placar).toEqual(
+      feita.venceu ? { voce: 1, adversario: 0 } : { voce: 0, adversario: 1 },
+    );
+
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${feita.id}` })).json();
+    expect(replay).toMatchObject({ tipo: 'desafio', piloto: 'Gabi', adversario: 'Mello' });
+
+    const sumido = await app.inject({ method: 'GET', url: '/desafios/naoexiste' });
+    expect(sumido.statusCode).toBe(404);
+  });
 });

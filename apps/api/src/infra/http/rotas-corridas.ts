@@ -1,5 +1,9 @@
 import {
+  aceiteDeDesafioSchema,
   corridaFeitaSchema,
+  desafioSchema,
+  pedidoDeDesafioAoPerfilSchema,
+  pedidoDeDesafioSchema,
   corridaGuardadaSchema,
   erroSchema,
   pedidoDeCorridaValendoSchema,
@@ -29,13 +33,15 @@ export const respostasDaCorrida = {
   401: erroSchema,
   403: erroSchema,
   404: erroSchema,
+  409: erroSchema,
   422: erroSchema,
   429: erroSchema,
 };
 
 /**
  * As corridas de quem entrou (/conta/corridas/*), o replay das corridas
- * guardadas (/corridas/:id) e o ranking (/ranking).
+ * guardadas (/corridas/:id), o ranking (/ranking) e os desafios de amigo
+ * (/conta/desafios/* e /desafios/:codigo).
  */
 export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
   app,
@@ -115,4 +121,90 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
 
     return { pilotos: await ranking.ranking(TAMANHO_DO_RANKING) };
   });
+
+  app.post(
+    '/conta/desafios/perfil',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { body: pedidoDeDesafioAoPerfilSchema, response: respostasDaCorrida },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.desafiarPerfil(usuario.id, request.body);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/desafios',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: {
+        body: pedidoDeDesafioSchema,
+        response: { ...respostasDaCorrida, 200: desafioSchema },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.criarDesafio(usuario.id, request.body);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  const codigoDoDesafio = z.object({ codigo: z.string().max(16) });
+
+  app.get(
+    '/desafios/:codigo',
+    { schema: { params: codigoDoDesafio, response: { 200: desafioSchema, 404: erroSchema } } },
+    async (request, reply) => {
+      const desafio = await corridas.desafio(request.params.codigo);
+
+      if (!desafio) {
+        return reply.status(404).send({
+          codigo: 'DESAFIO_EXPIRADO',
+          mensagem: 'Esse link de desafio não existe ou já expirou.',
+        });
+      }
+
+      return desafio;
+    },
+  );
+
+  app.post(
+    '/conta/desafios/:codigo/aceitar',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: {
+        params: codigoDoDesafio,
+        body: aceiteDeDesafioSchema,
+        response: respostasDaCorrida,
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.aceitarDesafio(usuario.id, request.params.codigo, request.body);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
 };

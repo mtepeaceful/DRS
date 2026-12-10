@@ -13,6 +13,10 @@ const TEXTOS = {
     ganhou: (creditos: string) => `+${creditos}`,
     saldo: (creditos: string) => `Saldo: ${creditos}`,
     pontos: (pontos: number) => `${pontos >= 0 ? '+' : ''}${pontos} pontos no ranking`,
+    placar: (voce: number, outro: number, apelido: string) =>
+      `Placar dos desafios: você ${voce} × ${outro} ${apelido}`,
+    semPremio:
+      'Os desafios que pagam créditos com essa dupla já acabaram hoje. O placar continua valendo.',
   },
   en: {
     venceu: 'You won!',
@@ -22,12 +26,21 @@ const TEXTOS = {
     ganhou: (creditos: string) => `+${creditos}`,
     saldo: (creditos: string) => `Balance: ${creditos}`,
     pontos: (pontos: number) => `${pontos >= 0 ? '+' : ''}${pontos} ranking points`,
+    placar: (voce: number, outro: number, apelido: string) =>
+      `Challenge score: you ${voce} × ${outro} ${apelido}`,
+    semPremio:
+      'The challenges that pay credits for this pair are over for today. The score still counts.',
   },
 };
 
 interface Props {
   corrida: Pick<CorridaFeitaDTO, 'resultado' | 'voce' | 'venceu'> &
-    Partial<Pick<CorridaFeitaDTO, 'creditosGanhos' | 'creditos' | 'pontosGanhos'>>;
+    Partial<
+      Pick<
+        CorridaFeitaDTO,
+        'creditosGanhos' | 'creditos' | 'pontosGanhos' | 'placar' | 'adversario'
+      >
+    >;
   /** Mostra os créditos (só para quem entrou). */
   comPremio: boolean;
   children?: ReactNode;
@@ -49,12 +62,22 @@ export function ResultadoFinal({ corrida, comPremio, children }: Props) {
       </p>
       {comPremio && corrida.creditosGanhos !== undefined && corrida.creditos !== undefined && (
         <p className={styles.premio}>
-          <strong>{t.ganhou(formatarCreditos(corrida.creditosGanhos, locale))}</strong>
+          {corrida.creditosGanhos > 0 && (
+            <strong>{t.ganhou(formatarCreditos(corrida.creditosGanhos, locale))}</strong>
+          )}
           <span>{t.saldo(formatarCreditos(corrida.creditos, locale))}</span>
           {corrida.pontosGanhos !== null && corrida.pontosGanhos !== undefined && (
             <span>{t.pontos(corrida.pontosGanhos)}</span>
           )}
         </p>
+      )}
+      {corrida.placar && (
+        <p className={styles.placar}>
+          {t.placar(corrida.placar.voce, corrida.placar.adversario, corrida.adversario ?? '')}
+        </p>
+      )}
+      {comPremio && corrida.placar && corrida.creditosGanhos === 0 && (
+        <p className={styles.detalhe}>{t.semPremio}</p>
       )}
       {children}
     </section>

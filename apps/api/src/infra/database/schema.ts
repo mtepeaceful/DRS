@@ -226,3 +226,23 @@ export const corridas = pgTable(
     index('corridas_adversario_idx').on(tabela.adversarioId, tabela.criadaEm),
   ],
 );
+
+/**
+ * Os links de desafio de amigo. Guarda o carro de quem desafiou como estava na
+ * hora, para o amigo correr contra ele mesmo que a garagem mude depois.
+ */
+export const desafios = pgTable(
+  'desafios',
+  {
+    codigo: varchar({ length: 16 }).primaryKey(),
+    criadorId: text('criador_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+    expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
+    circuito: varchar({ length: 40 }).notNull(),
+    carro: jsonb().notNull(),
+    nota: smallint().notNull(),
+  },
+  (tabela) => [index('desafios_criador_idx').on(tabela.criadorId, tabela.criadoEm)],
+);

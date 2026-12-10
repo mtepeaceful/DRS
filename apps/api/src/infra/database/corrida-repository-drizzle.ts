@@ -4,17 +4,18 @@ import {
   garagemDoUsuarioSchema,
   inventarioSchema,
 } from '@drs/contracts';
-import { and, between, desc, eq, gt, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gt, gte, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type {
   Candidato,
   CorridaRepository,
   FiltroDeCandidatos,
   NovaCorrida,
+  NovoDesafio,
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
 import type { Database } from './client.js';
-import { carteiras, corridas, garagens, usuarios } from './schema.js';
+import { carteiras, corridas, desafios, garagens, usuarios } from './schema.js';
 
 const piloto = alias(usuarios, 'piloto');
 const adversario = alias(usuarios, 'adversario');
@@ -22,6 +23,47 @@ const adversario = alias(usuarios, 'adversario');
 function apelidoDe(usuario: { displayUsername: string | null; username: string | null } | null) {
   return usuario?.displayUsername ?? usuario?.username ?? null;
 }
+
+interface LinhaDeCandidato {
+  usuarioId: string;
+  displayUsername: string | null;
+  username: string | null;
+  vagas: unknown;
+  exposto: number | null;
+  pontos: number;
+  inventario: unknown;
+}
+
+function paraCandidato(linha: LinhaDeCandidato): Candidato[] {
+  const garagem = garagemDoUsuarioSchema.safeParse({ vagas: linha.vagas, exposto: linha.exposto });
+  const carro = garagem.success ? garagem.data.vagas[garagem.data.exposto ?? -1] : undefined;
+  const apelido = apelidoDe(linha);
+  const inventario = inventarioSchema.safeParse(linha.inventario);
+
+  return carro && apelido
+    ? [
+        {
+          usuarioId: linha.usuarioId,
+          apelido,
+          pontos: Number(linha.pontos),
+          carro,
+          inventario: inventario.success ? inventario.data : null,
+        },
+      ]
+    : [];
+}
+
+const pontosDaCarteira = sql<number>`coalesce(${carteiras.pontos}, 0)`;
+
+const colunasDeCandidato = {
+  usuarioId: usuarios.id,
+  displayUsername: usuarios.displayUsername,
+  username: usuarios.username,
+  vagas: garagens.vagas,
+  exposto: garagens.exposto,
+  pontos: pontosDaCarteira,
+  inventario: carteiras.inventario,
+};
 
 export class CorridaRepositoryDrizzle implements CorridaRepository {
   constructor(private readonly db: Database) {}
@@ -78,17 +120,8 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
   }
 
   async candidatos({ excluir, pontosMinimos, pontosMaximos, limite }: FiltroDeCandidatos) {
-    const pontos = sql<number>`coalesce(${carteiras.pontos}, 0)`;
     const linhas = await this.db
-      .select({
-        usuarioId: usuarios.id,
-        displayUsername: usuarios.displayUsername,
-        username: usuarios.username,
-        vagas: garagens.vagas,
-        exposto: garagens.exposto,
-        pontos,
-        inventario: carteiras.inventario,
-      })
+      .select(colunasDeCandidato)
       .from(garagens)
       .innerJoin(usuarios, eq(garagens.usuarioId, usuarios.id))
       .leftJoin(carteiras, eq(carteiras.usuarioId, usuarios.id))
@@ -97,33 +130,13 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
           eq(usuarios.emailVerified, true),
           ne(usuarios.id, excluir),
           isNotNull(garagens.exposto),
-          between(pontos, pontosMinimos, pontosMaximos),
+          between(pontosDaCarteira, pontosMinimos, pontosMaximos),
         ),
       )
       .orderBy(sql`random()`)
       .limit(limite);
 
-    return linhas.flatMap((linha): Candidato[] => {
-      const garagem = garagemDoUsuarioSchema.safeParse({
-        vagas: linha.vagas,
-        exposto: linha.exposto,
-      });
-      const carro = garagem.success ? garagem.data.vagas[garagem.data.exposto ?? -1] : undefined;
-      const apelido = apelidoDe(linha);
-      const inventario = inventarioSchema.safeParse(linha.inventario);
-
-      return carro && apelido
-        ? [
-            {
-              usuarioId: linha.usuarioId,
-              apelido,
-              pontos: Number(linha.pontos),
-              carro,
-              inventario: inventario.success ? inventario.data : null,
-            },
-          ]
-        : [];
-    });
+    return linhas.flatMap(paraCandidato);
   }
 
   async ranking(limite: number) {
@@ -197,5 +210,73 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       corridas: dono.corridas ?? 0,
       historico,
     };
+  }
+
+  async candidatoDoPerfil(apelido: string) {
+    const linhas = await this.db
+      .select(colunasDeCandidato)
+      .from(garagens)
+      .innerJoin(usuarios, eq(garagens.usuarioId, usuarios.id))
+      .leftJoin(carteiras, eq(carteiras.usuarioId, usuarios.id))
+      .where(
+        and(
+          eq(usuarios.emailVerified, true),
+          eq(usuarios.username, apelido.toLowerCase()),
+          isNotNull(garagens.exposto),
+        ),
+      );
+
+    return linhas.flatMap(paraCandidato)[0] ?? null;
+  }
+
+  async dupla(a: string, b: string, desde: Date) {
+    const daDupla = and(
+      eq(corridas.tipo, 'desafio'),
+      or(
+        and(eq(corridas.pilotoId, a), eq(corridas.adversarioId, b)),
+        and(eq(corridas.pilotoId, b), eq(corridas.adversarioId, a)),
+      ),
+    );
+    const venceuA = sql`(${corridas.pilotoId} = ${a}) = (${corridas.vencedor} = 0)`;
+    const [linha] = await this.db
+      .select({
+        total: sql<number>`count(*)::int`,
+        vitoriasDeA: sql<number>`(count(*) filter (where ${venceuA}))::int`,
+        recentes: sql<number>`(count(*) filter (where ${gte(corridas.criadaEm, desde)}))::int`,
+      })
+      .from(corridas)
+      .where(daDupla);
+
+    const total = Number(linha?.total ?? 0);
+    const vitoriasDeA = Number(linha?.vitoriasDeA ?? 0);
+
+    return {
+      vitoriasDeA,
+      vitoriasDeB: total - vitoriasDeA,
+      recentes: Number(linha?.recentes ?? 0),
+    };
+  }
+
+  async criarDesafio(desafio: NovoDesafio) {
+    await this.db.insert(desafios).values(desafio);
+  }
+
+  async buscarDesafio(codigo: string) {
+    const [linha] = await this.db
+      .select({
+        desafio: desafios,
+        criador: { displayUsername: usuarios.displayUsername, username: usuarios.username },
+      })
+      .from(desafios)
+      .innerJoin(usuarios, eq(usuarios.id, desafios.criadorId))
+      .where(eq(desafios.codigo, codigo));
+
+    return linha
+      ? {
+          ...linha.desafio,
+          carro: linha.desafio.carro as CarroNaCorrida,
+          criador: apelidoDe(linha.criador),
+        }
+      : null;
   }
 }

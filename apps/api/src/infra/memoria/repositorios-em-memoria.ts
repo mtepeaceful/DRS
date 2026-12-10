@@ -8,6 +8,7 @@ import type {
   CorridaRepository,
   FiltroDeCandidatos,
   NovaCorrida,
+  NovoDesafio,
 } from '../../application/ports/corrida-repository.js';
 import type {
   FiltroDaVitrine,
@@ -289,6 +290,7 @@ export class CarteiraRepositoryEmMemoria implements CarteiraRepository {
 
 export class CorridaRepositoryEmMemoria implements CorridaRepository {
   readonly corridas: (NovaCorrida & { id: string; criadaEm: Date })[] = [];
+  readonly desafios = new Map<string, NovoDesafio & { criadoEm: Date }>();
 
   constructor(
     private readonly usuarios: () => UsuarioEmMemoria[],
@@ -400,5 +402,52 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
       corridas: carteira?.corridasValendo ?? 0,
       historico,
     };
+  }
+
+  async candidatoDoPerfil(apelido: string) {
+    const dono = this.usuarios().find((usuario) => usuario.username === apelido.toLowerCase());
+
+    if (!dono) {
+      return null;
+    }
+
+    const todos = await this.candidatos({
+      excluir: '',
+      pontosMinimos: 0,
+      pontosMaximos: Number.MAX_SAFE_INTEGER,
+      limite: Number.MAX_SAFE_INTEGER,
+    });
+
+    return todos.find((item) => item.usuarioId === dono.id) ?? null;
+  }
+
+  async dupla(a: string, b: string, desde: Date) {
+    const daDupla = this.corridas.filter(
+      (corrida) =>
+        corrida.tipo === 'desafio' &&
+        ((corrida.pilotoId === a && corrida.adversarioId === b) ||
+          (corrida.pilotoId === b && corrida.adversarioId === a)),
+    );
+    const vitoriasDeA = daDupla.filter(
+      (corrida) => (corrida.pilotoId === a) === (corrida.vencedor === 0),
+    ).length;
+
+    return {
+      vitoriasDeA,
+      vitoriasDeB: daDupla.length - vitoriasDeA,
+      recentes: daDupla.filter((corrida) => corrida.criadaEm >= desde).length,
+    };
+  }
+
+  async criarDesafio(desafio: NovoDesafio) {
+    this.desafios.set(desafio.codigo, { ...structuredClone(desafio), criadoEm: new Date() });
+  }
+
+  async buscarDesafio(codigo: string) {
+    const desafio = this.desafios.get(codigo);
+
+    return desafio
+      ? { ...structuredClone(desafio), criador: this.apelido(desafio.criadorId) }
+      : null;
   }
 }

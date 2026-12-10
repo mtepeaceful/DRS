@@ -1,5 +1,10 @@
 import {
+  type AceiteDeDesafioDTO,
   type CorridaFeitaDTO,
+  type DesafioDTO,
+  desafioSchema,
+  type PedidoDeDesafioAoPerfilDTO,
+  type PedidoDeDesafioDTO,
   corridaGuardadaSchema,
   type PedidoDeCorridaValendoDTO,
   type PedidoDeTreinoDTO,
@@ -49,3 +54,29 @@ export const ranking = queryOptions({
   queryFn: ({ signal }) => buscar('/ranking', rankingSchema, { signal }),
   staleTime: 30_000,
 });
+
+/** Desafia direto o carro exposto no perfil de alguém. */
+export function useDesafioAoPerfil() {
+  return useCorrer<PedidoDeDesafioAoPerfilDTO>('/desafios/perfil');
+}
+
+/** Cria um link de desafio com o carro da vaga. */
+export function useCriarDesafio() {
+  return useMutation({
+    mutationFn: (pedido: PedidoDeDesafioDTO) => pedir<DesafioDTO>('/desafios', pedido),
+  });
+}
+
+/** Um link de desafio, para a página /desafio/:codigo. */
+export function desafio(codigo: string) {
+  return queryOptions({
+    queryKey: ['desafios', codigo],
+    queryFn: ({ signal }) =>
+      buscar(`/desafios/${encodeURIComponent(codigo)}`, desafioSchema, { signal }),
+    retry: false,
+  });
+}
+
+export function useAceitarDesafio(codigo: string) {
+  return useCorrer<AceiteDeDesafioDTO>(`/desafios/${encodeURIComponent(codigo)}/aceitar`);
+}

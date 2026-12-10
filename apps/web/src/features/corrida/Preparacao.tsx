@@ -61,7 +61,8 @@ interface Props {
   vaga: number;
   aoEscolherVaga: (vaga: number) => void;
   circuito: string;
-  aoEscolherCircuito: (circuito: string) => void;
+  /** Sem ele, a pista vem escolhida (no desafio de amigo) e só aparece o nome. */
+  aoEscolherCircuito?: (circuito: string) => void;
   estrategia: EstrategiaDTO;
   aoEscolherEstrategia: (estrategia: EstrategiaDTO) => void;
 }
@@ -127,21 +128,29 @@ export function Preparacao({
       </fieldset>
 
       <div className={styles.grupo}>
-        <label htmlFor={`${id}-pista`} className={styles.legenda}>
-          {t.pista}
-        </label>
-        <select
-          id={`${id}-pista`}
-          className={styles.lista}
-          value={circuito}
-          onChange={(evento) => aoEscolherCircuito(evento.target.value)}
-        >
-          {CIRCUITOS_DA_CORRIDA.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.nome}
-            </option>
-          ))}
-        </select>
+        {aoEscolherCircuito ? (
+          <>
+            <label htmlFor={`${id}-pista`} className={styles.legenda}>
+              {t.pista}
+            </label>
+            <select
+              id={`${id}-pista`}
+              className={styles.lista}
+              value={circuito}
+              onChange={(evento) => aoEscolherCircuito(evento.target.value)}
+            >
+              {CIRCUITOS_DA_CORRIDA.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nome}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : (
+          <p className={styles.legenda}>
+            {t.pista}: <strong>{pista?.nome}</strong>
+          </p>
+        )}
         {pista && (
           <p className={styles.detalhe}>
             {t.voltas(pista.voltas)} {t.conta(maisImportantes(pista.pesos, idioma))}{' '}

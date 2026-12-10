@@ -100,7 +100,8 @@
   border: 0;
 }
 
-.lista {
+.lista,
+.campo {
   min-height: 42px;
   padding: 0 12px;
   border: 1px solid var(--cor-linha-forte);
@@ -449,4 +450,17 @@
 
 .titulo a:hover {
   text-decoration: underline;
+}
+
+.placar {
+  font-family: var(--fonte-display);
+  font-weight: 700;
+}
+
+.linkDoDesafio {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px dashed var(--cor-linha);
+  border-radius: var(--raio);
 }

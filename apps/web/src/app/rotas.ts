@@ -108,6 +108,11 @@ export const rotas: RouteObject[] = [
           })),
       },
       {
+        path: 'desafio/:codigo',
+        lazy: () =>
+          import('../features/corrida/DesafioPage').then((m) => ({ Component: m.DesafioPage })),
+      },
+      {
         path: 'ranking',
         lazy: () =>
           import('../features/corrida/RankingPage').then((m) => ({ Component: m.RankingPage })),

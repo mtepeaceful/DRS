@@ -112,6 +112,8 @@ export const corridaFeitaSchema = z.object({
   pontosGanhos: z.number().int().nullable(),
   /** O apelido do dono do outro carro (null no treino). */
   adversario: z.string().nullable(),
+  /** No desafio de amigo: vitórias de cada lado nos desafios entre os dois. */
+  placar: z.object({ voce: z.number().int(), adversario: z.number().int() }).nullable(),
 });
 
 export type CorridaFeitaDTO = z.infer<typeof corridaFeitaSchema>;
@@ -204,3 +206,44 @@ export type PilotoNoRankingDTO = z.infer<typeof pilotoNoRankingSchema>;
 export const rankingSchema = z.object({ pilotos: z.array(pilotoNoRankingSchema) });
 
 export const TAMANHO_DO_RANKING = 100;
+
+/** Desafios entre a mesma dupla que pagam créditos por dia. */
+export const DESAFIOS_PREMIADOS_POR_DUPLA = 3;
+
+/** Por quantos dias um link de desafio vale. */
+export const DIAS_DO_LINK_DE_DESAFIO = 7;
+
+export const pedidoDeDesafioSchema = z.object({
+  vaga: z
+    .number()
+    .int()
+    .min(0)
+    .max(LIMITE_DE_CARROS - 1),
+  circuito: z.string().max(40),
+  estrategia: estrategiaSchema,
+});
+
+export type PedidoDeDesafioDTO = z.infer<typeof pedidoDeDesafioSchema>;
+
+/** Desafiar direto o carro exposto de um perfil. */
+export const pedidoDeDesafioAoPerfilSchema = pedidoDeDesafioSchema.extend({
+  apelido: z.string().max(40),
+});
+
+export type PedidoDeDesafioAoPerfilDTO = z.infer<typeof pedidoDeDesafioAoPerfilSchema>;
+
+/** Aceitar um link de desafio: o carro e a estratégia de quem aceita. */
+export const aceiteDeDesafioSchema = pedidoDeDesafioSchema.omit({ circuito: true });
+
+export type AceiteDeDesafioDTO = z.infer<typeof aceiteDeDesafioSchema>;
+
+/** Um link de desafio, aberto para quem tem o código. */
+export const desafioSchema = z.object({
+  codigo: z.string(),
+  criador: z.string(),
+  circuito: z.string(),
+  carro: z.object({ nome: z.string(), equipe: z.string(), nota: z.number().int() }),
+  expiraEm: z.string(),
+});
+
+export type DesafioDTO = z.infer<typeof desafioSchema>;

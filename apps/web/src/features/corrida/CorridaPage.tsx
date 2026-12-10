@@ -21,7 +21,8 @@ import { useMensagemDaConta } from '../conta/mensagens';
 import { EQUIPES } from '../montagem/catalogo';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { SaldoDaGaragem } from '../montagem/SaldoDaGaragem';
-import { useTreino, useValendo } from './api';
+import { useCriarDesafio, useDesafioAoPerfil, useTreino, useValendo } from './api';
+import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
 import { caminhoDoPerfil } from '../perfil/api';
 import { coresDosCarros, nomeNoReplay } from './cores';
@@ -59,6 +60,18 @@ const TEXTOS = {
     contra: (apelido: string) => `contra @${apelido}`,
     verReplay: 'Link do replay',
     ranking: 'Ver o ranking',
+    abaAmigo: 'Contra um amigo',
+    amigo: 'Desafio entre amigos',
+    amigoResumo:
+      'Corra contra o carro exposto no perfil de um amigo ou mande um link de desafio. Não mexe no ranking: vale o placar entre vocês e 20 créditos para cada um nos 3 primeiros desafios do dia da dupla.',
+    apelidoDoAmigo: 'Apelido do amigo',
+    desafiar: (apelido: string) => (apelido ? `Desafiar @${apelido}` : 'Desafiar'),
+    ouLink: 'Ou mande um link: o amigo corre com o carro dele contra este seu carro, nesta pista.',
+    criarLink: 'Criar link de desafio',
+    criandoLink: 'Criando o link…',
+    linkPronto: 'Link pronto. Vale por 7 dias e pode ser aceito mais de uma vez.',
+    precisaContaAmigo: 'Para desafiar um amigo, entre na sua conta.',
+    desafioDe: 'Desafio do DRS',
   },
   en: {
     sobretitulo: 'Garage with parts',
@@ -89,6 +102,18 @@ const TEXTOS = {
     contra: (apelido: string) => `against @${apelido}`,
     verReplay: 'Replay link',
     ranking: 'See the ranking',
+    abaAmigo: 'Against a friend',
+    amigo: 'Friends challenge',
+    amigoResumo:
+      'Race against the car on show in a friend’s profile or send a challenge link. It does not touch the ranking: it counts for the score between you two and 20 credits each for the pair’s first 3 challenges of the day.',
+    apelidoDoAmigo: 'Friend’s username',
+    desafiar: (apelido: string) => (apelido ? `Challenge @${apelido}` : 'Challenge'),
+    ouLink: 'Or send a link: your friend races their car against this car of yours, on this track.',
+    criarLink: 'Create a challenge link',
+    criandoLink: 'Creating the link…',
+    linkPronto: 'Link ready. It lasts 7 days and can be accepted more than once.',
+    precisaContaAmigo: 'To challenge a friend, sign in to your account.',
+    desafioDe: 'DRS challenge',
   },
 };
 
@@ -111,8 +136,13 @@ export function CorridaPage() {
   const valendo = useValendo();
   const carteira = useCarteira();
   const [parametros, setParametros] = useSearchParams();
-  const modo = parametros.get('modo') === 'valendo' ? 'valendo' : 'treino';
-  const pedindo = modo === 'treino' ? treino : valendo;
+  const desafioAoPerfil = useDesafioAoPerfil();
+  const criarDesafio = useCriarDesafio();
+  const pedido = parametros.get('modo');
+  const modo = pedido === 'valendo' || pedido === 'amigo' ? pedido : 'treino';
+  const [amigo, setAmigo] = useState(parametros.get('contra') ?? '');
+  const apelidoDoAmigo = amigo.trim().replace(/^@/, '');
+  const pedindo = { treino, valendo, amigo: desafioAoPerfil }[modo];
   const mensagem = useMensagemDaConta();
   const vagaEscolhida = vaga ?? primeira;
   const carro = vagas[vagaEscolhida] ?? null;
@@ -123,6 +153,14 @@ export function CorridaPage() {
 
     if (modo === 'valendo') {
       valendo.mutate({ vaga: vagaEscolhida, circuito, estrategia }, { onSuccess: setCorrida });
+      return;
+    }
+
+    if (modo === 'amigo') {
+      desafioAoPerfil.mutate(
+        { vaga: vagaEscolhida, circuito, estrategia, apelido: apelidoDoAmigo },
+        { onSuccess: setCorrida },
+      );
       return;
     }
 
@@ -164,7 +202,7 @@ export function CorridaPage() {
       <div className={styles.layout}>
         <section className={styles.cartao} aria-labelledby={`${id}-modo`}>
           <div className={styles.modos} role="tablist" aria-label={t.modos}>
-            {(['treino', 'valendo'] as const).map((item) => (
+            {(['treino', 'valendo', 'amigo'] as const).map((item) => (
               <button
                 key={item}
                 type="button"
@@ -176,14 +214,16 @@ export function CorridaPage() {
                   setParametros(item === 'treino' ? {} : { modo: item }, { replace: true });
                 }}
               >
-                {item === 'treino' ? t.abaTreino : t.abaValendo}
+                {{ treino: t.abaTreino, valendo: t.abaValendo, amigo: t.abaAmigo }[item]}
               </button>
             ))}
           </div>
           <h2 id={`${id}-modo`} className={styles.tituloDoCartao}>
-            {modo === 'treino' ? t.treino : t.valendo}
+            {{ treino: t.treino, valendo: t.valendo, amigo: t.amigo }[modo]}
           </h2>
-          <p className={styles.detalhe}>{modo === 'treino' ? t.treinoResumo : t.valendoResumo}</p>
+          <p className={styles.detalhe}>
+            {{ treino: t.treinoResumo, valendo: t.valendoResumo, amigo: t.amigoResumo }[modo]}
+          </p>
           {modo === 'valendo' && carteira && (
             <p className={styles.pontos}>
               <strong>
@@ -229,9 +269,26 @@ export function CorridaPage() {
             </div>
           )}
 
+          {modo === 'amigo' && (
+            <div className={styles.grupo}>
+              <label htmlFor={`${id}-amigo`} className={styles.legenda}>
+                {t.apelidoDoAmigo}
+              </label>
+              <input
+                id={`${id}-amigo`}
+                className={styles.campo}
+                value={amigo}
+                maxLength={40}
+                autoComplete="off"
+                placeholder="@"
+                onChange={(evento) => setAmigo(evento.target.value)}
+              />
+            </div>
+          )}
+
           {!conectado && (
             <p className={styles.detalhe}>
-              {modo === 'treino' ? t.semConta : t.precisaConta}{' '}
+              {{ treino: t.semConta, valendo: t.precisaConta, amigo: t.precisaContaAmigo }[modo]}{' '}
               <Link to="/entrar?voltar=/corrida" className={styles.link}>
                 {t.entrar} →
               </Link>
@@ -241,15 +298,64 @@ export function CorridaPage() {
           <button
             type="button"
             className={botao.primario}
-            disabled={!carro || pedindo.isPending || (modo === 'valendo' && !conectado)}
+            disabled={
+              !carro ||
+              pedindo.isPending ||
+              (modo !== 'treino' && !conectado) ||
+              (modo === 'amigo' && !apelidoDoAmigo)
+            }
             onClick={largar}
           >
-            {pedindo.isPending ? t.correndo : modo === 'treino' ? t.largar : t.acharAdversario}
+            {pedindo.isPending
+              ? t.correndo
+              : {
+                  treino: t.largar,
+                  valendo: t.acharAdversario,
+                  amigo: t.desafiar(apelidoDoAmigo),
+                }[modo]}
           </button>
           {pedindo.isError && (
             <p className={styles.erro} role="alert">
               {mensagem(pedindo.error)}
             </p>
+          )}
+
+          {modo === 'amigo' && conectado && (
+            <div className={styles.linkDoDesafio}>
+              <p className={styles.detalhe}>{t.ouLink}</p>
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={!carro || criarDesafio.isPending}
+                onClick={() => criarDesafio.mutate({ vaga: vagaEscolhida, circuito, estrategia })}
+              >
+                {criarDesafio.isPending ? t.criandoLink : t.criarLink}
+              </button>
+              {criarDesafio.data && (
+                <>
+                  <p className={styles.detalhe}>
+                    {t.linkPronto}{' '}
+                    <Link to={`/desafio/${criarDesafio.data.codigo}`} className={styles.link}>
+                      {new URL(
+                        `/desafio/${criarDesafio.data.codigo}`,
+                        window.location.origin,
+                      ).toString()}
+                    </Link>
+                  </p>
+                  <div className={styles.acoes}>
+                    <Compartilhar
+                      caminho={`/desafio/${criarDesafio.data.codigo}`}
+                      titulo={t.desafioDe}
+                    />
+                  </div>
+                </>
+              )}
+              {criarDesafio.isError && (
+                <p className={styles.erro} role="alert">
+                  {mensagem(criarDesafio.error)}
+                </p>
+              )}
+            </div>
           )}
         </section>
 

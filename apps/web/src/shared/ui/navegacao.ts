@@ -18,7 +18,7 @@ export interface GrupoDoMenu {
 /**
  * Todas as páginas do site em três grupos, com uma frase sobre cada uma.
  * O mesmo mapa monta o menu do topo, o menu do celular, a busca, a trilha
- * no alto das páginas, a seção "Explore o DRS" do início e o rodapé.
+ * no alto das páginas e o rodapé.
  */
 export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
   pt: [

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { PainelDTO } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -442,6 +442,10 @@ export function HomePage() {
   const dados = useQuery(painel);
   const t = useTextos(TEXTOS);
   const campeoes = useCampeoes();
+  // Lido uma vez ao abrir a página; depois disso a própria contagem segue o relógio.
+  const [aberturaAindaVem] = useState(
+    () => Date.parse(ABERTURA_DA_PROXIMA_TEMPORADA.inicio) > Date.now(),
+  );
 
   if (dados.isPending) {
     return (
@@ -479,7 +483,7 @@ export function HomePage() {
           total={campeonato.totalDeRodadas}
           ano={campeonato.ano}
         />
-      ) : campeonato && Date.parse(ABERTURA_DA_PROXIMA_TEMPORADA.inicio) > Date.now() ? (
+      ) : campeonato && aberturaAindaVem ? (
         <RecomecoDasCorridas />
       ) : (
         <section className={styles.destaque}>

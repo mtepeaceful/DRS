@@ -1,6 +1,8 @@
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import {
+  type Ajustes,
+  AJUSTES_MAXIMOS,
   ATRIBUTOS,
   atributosCrus,
   EQUIPES,
@@ -16,39 +18,52 @@ import styles from './MontagemPage.module.css';
 
 const TEXTOS = {
   pt: {
-    titulo: 'Números crus do god mode',
-    maximo: 'Carro máximo',
+    titulo: 'God mode',
+    maximo: 'Carro máximo (100)',
     aleatorio: 'Aleatório',
+    soltar: 'Voltar aos números das peças',
+    ajustes: 'Ajuste à mão',
+    ajusteDe: (nome: string) => `Ajustar ${nome}`,
+    peloCarro: 'pelas peças',
     nota: 'Nota sem limite',
     gasto: (gasto: number, teto: number) => `US$ ${gasto} mi de ${teto} mi`,
     teto: 'Gasto',
     nivel: (nivel: number) =>
-      `Tecnologia da base: nível ${nivel} (ignorado: o god mode usa chassi nível 3 e motor de fábrica)`,
+      `Tecnologia da base: nível ${nivel} (ignorado). Qualquer peça entra, e cada número pode ir de 0 a 100 à mão.`,
   },
   en: {
-    titulo: 'God mode raw numbers',
-    maximo: 'Maxed-out car',
+    titulo: 'God mode',
+    maximo: 'Maxed-out car (100)',
     aleatorio: 'Random',
+    soltar: 'Back to the parts’ numbers',
+    ajustes: 'Set by hand',
+    ajusteDe: (nome: string) => `Set ${nome}`,
+    peloCarro: 'from parts',
     nota: 'Uncapped rating',
     gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
     teto: 'Spend',
     nivel: (nivel: number) =>
-      `Base technology: level ${nivel} (ignored: god mode uses a level 3 chassis and a works engine)`,
+      `Base technology: level ${nivel} (ignored). Any part fits, and every number can be set from 0 to 100 by hand.`,
   },
 };
 
 interface Props {
   equipe: EquipeDaGaragem;
   montagem: Montagem;
-  aoAplicar: (equipe: EquipeDaGaragem, montagem: Montagem) => void;
+  ajustes: Ajustes;
+  aoAplicar: (equipe: EquipeDaGaragem, montagem: Montagem, ajustes: Ajustes) => void;
 }
 
-/** Atalhos e números sem limite, só com o god mode ligado. */
-export function PainelDoGodMode({ equipe, montagem, aoAplicar }: Props) {
+/**
+ * O god mode: atalhos, e cada um dos seis números ajustável à mão de 0 a 100
+ * (por cima do que as peças dão). Tudo em 100 dá nota 100.
+ */
+export function PainelDoGodMode({ equipe, montagem, ajustes, aoAplicar }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const crus = atributosCrus(equipe, montagem, true);
+  const crus = atributosCrus(equipe, montagem, true, ajustes);
   const { gasto, teto } = orcamento(montagem);
+  const temAjuste = Object.keys(ajustes).length > 0;
 
   return (
     <section className={styles.godMode} aria-label={t.titulo}>
@@ -56,7 +71,7 @@ export function PainelDoGodMode({ equipe, montagem, aoAplicar }: Props) {
         <button
           type="button"
           className={botao.primario}
-          onClick={() => aoAplicar(equipe, montagemMaxima())}
+          onClick={() => aoAplicar(equipe, montagemMaxima(), AJUSTES_MAXIMOS)}
         >
           {t.maximo}
         </button>
@@ -67,23 +82,55 @@ export function PainelDoGodMode({ equipe, montagem, aoAplicar }: Props) {
             aoAplicar(
               EQUIPES[Math.floor(Math.random() * EQUIPES.length)] ?? equipe,
               montagemAleatoria(),
+              {},
             )
           }
         >
           {t.aleatorio}
         </button>
+        {temAjuste && (
+          <button
+            type="button"
+            className={botao.secundario}
+            onClick={() => aoAplicar(equipe, montagem, {})}
+          >
+            {t.soltar}
+          </button>
+        )}
       </div>
+      <fieldset className={styles.ajustes}>
+        <legend>{t.ajustes}</legend>
+        {ATRIBUTOS.map(({ id, nome }) => {
+          const rotulo = idioma === 'en' ? ATRIBUTOS_EN[id] : nome;
+          const valor = Math.min(100, Math.max(0, crus[id]));
+
+          return (
+            <label key={id} className={styles.ajuste}>
+              <span>{rotulo}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={valor}
+                aria-label={t.ajusteDe(rotulo)}
+                onChange={(evento) =>
+                  aoAplicar(equipe, montagem, { ...ajustes, [id]: Number(evento.target.value) })
+                }
+              />
+              <output>
+                {valor}
+                {ajustes[id] === undefined && <small> {t.peloCarro}</small>}
+              </output>
+            </label>
+          );
+        })}
+      </fieldset>
       <dl className={styles.numerosCrus}>
         <div>
           <dt>{t.nota}</dt>
           <dd>{notaGeral(crus)}</dd>
         </div>
-        {ATRIBUTOS.map(({ id, nome }) => (
-          <div key={id}>
-            <dt>{idioma === 'en' ? ATRIBUTOS_EN[id] : nome}</dt>
-            <dd>{crus[id]}</dd>
-          </div>
-        ))}
         <div>
           <dt>{t.teto}</dt>
           <dd>{t.gasto(gasto, teto)}</dd>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AJUSTES_MAXIMOS,
+  ajustesDe,
   carroDentroDaRegra,
   garagemDoUsuarioSchema,
   garagemVazia,
@@ -245,6 +247,32 @@ describe('god mode', () => {
       // O máximo da busca completa no god mode é 82,8.
       expect(fichaDoCarro(carro(equipe, { ...montagemMaxima() }, true))?.nota).toBe(83);
     }
+  });
+
+  it('no god mode cada número vai de 0 a 100 à mão, e o carro máximo dá nota 100', () => {
+    const carro = {
+      versao: 1 as const,
+      nome: 'Tudo no máximo',
+      base: { ano: 2026 as const, equipe: 'cadillac' },
+      pecas: {
+        ...montagemMaxima(),
+        ...Object.fromEntries(
+          Object.entries(AJUSTES_MAXIMOS).map(([id, valor]) => [`ajuste-${id}`, String(valor)]),
+        ),
+      },
+      pintura: null,
+      volante: null,
+      godMode: true as const,
+    };
+
+    expect(carroMontadoSchema.parse(carro)).toEqual(carro);
+    expect(fichaDoCarro(carro)?.nota).toBe(100);
+    expect(ajustesDe({ 'ajuste-reta': '250', 'ajuste-curva': '-4', 'ajuste-tracao': 'x' })).toEqual(
+      { reta: 100, curva: 0 },
+    );
+    // Fora do god mode o ajuste não vale e o carro sai da regra.
+    expect(carroDentroDaRegra({ ...carro, godMode: undefined })).toBe(false);
+    expect(fichaDoCarro({ ...carro, godMode: undefined })?.nota).toBeLessThan(100);
   });
 
   it('a montagem livre aceita qualquer peça que existe e ignora as desconhecidas', () => {

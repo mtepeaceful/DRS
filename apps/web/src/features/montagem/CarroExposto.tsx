@@ -40,8 +40,8 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
   const idioma = useIdioma();
   const [modo] = useState(() => (temWebgl() ? ('3d' as const) : ('sem-3d' as const)));
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
-  const { equipe, montagem, tinta, volante } = lido;
-  const valores = atributos(equipe, montagem, carro.godMode === true);
+  const { equipe, montagem, tinta, volante, ajustes } = lido;
+  const valores = atributos(equipe, montagem, carro.godMode === true, ajustes);
   const pintura = pinturaDe(equipe, montagem, tinta, volante);
 
   return (

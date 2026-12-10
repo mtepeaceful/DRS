@@ -357,6 +357,33 @@ export function montagemLivre(pedida: Partial<Record<string, string>>) {
   return montagem;
 }
 
+/** Os números que o god mode pode pôr à mão, de 0 a 100, por cima das peças. */
+export type Ajustes = Partial<Record<Atributo, number>>;
+
+/** Como o ajuste viaja no link e no carro guardado: ajuste-reta=100. */
+export const PREFIXO_DO_AJUSTE = 'ajuste-';
+
+/** O carro máximo do god mode: tudo em 100, nota 100. */
+export const AJUSTES_MAXIMOS: Ajustes = Object.fromEntries(
+  ATRIBUTOS_DO_CARRO.map((id) => [id, 100]),
+) as Ajustes;
+
+/** Lê os ajustes de um link ou das peças de um carro guardado. */
+export function ajustesDe(pedida: Partial<Record<string, string>>): Ajustes {
+  const ajustes: Ajustes = {};
+
+  for (const id of ATRIBUTOS_DO_CARRO) {
+    const texto = pedida[`${PREFIXO_DO_AJUSTE}${id}`];
+    const valor = texto === undefined ? NaN : Number(texto);
+
+    if (texto !== '' && Number.isInteger(valor)) {
+      ajustes[id] = Math.min(100, Math.max(0, valor));
+    }
+  }
+
+  return ajustes;
+}
+
 /**
  * A base do god mode: o chassi do nível mais alto e motor de fábrica, seja
  * qual for a equipe. Sem isso o "sem nível" valia só para as peças, e um
@@ -426,7 +453,12 @@ export function montagemAleatoria(sortear: () => number = Math.random) {
  * Os atributos sem o limite de 0 a 100: o que o god mode mostra nos números
  * crus. Com `livre` (god mode), a tecnologia e o motor da equipe não contam.
  */
-export function atributosCrus(equipe: RegraDaEquipe, montagem: Montagem, livre = false) {
+export function atributosCrus(
+  equipe: RegraDaEquipe,
+  montagem: Montagem,
+  livre = false,
+  ajustes: Ajustes = {},
+) {
   const regra = livre ? EQUIPE_LIVRE : equipe;
   const base = BASE_POR_NIVEL[regra.tecnologia];
   const valores = Object.fromEntries(ATRIBUTOS_DO_CARRO.map((id) => [id, base])) as Record<
@@ -442,6 +474,11 @@ export function atributosCrus(equipe: RegraDaEquipe, montagem: Montagem, livre =
     for (const [atributo, delta] of Object.entries(regraDaPeca(montagem, id).efeito)) {
       valores[atributo as Atributo] += delta;
     }
+  }
+
+  // No god mode, o número posto à mão vale mais que as peças.
+  if (livre) {
+    Object.assign(valores, ajustes);
   }
 
   return valores;
@@ -469,8 +506,13 @@ export function pecasDeLinksAntigos(pedida: Partial<Record<string, string>>) {
   return convertida;
 }
 
-export function atributosDoCarro(equipe: RegraDaEquipe, montagem: Montagem, livre = false) {
-  const valores = atributosCrus(equipe, montagem, livre);
+export function atributosDoCarro(
+  equipe: RegraDaEquipe,
+  montagem: Montagem,
+  livre = false,
+  ajustes: Ajustes = {},
+) {
+  const valores = atributosCrus(equipe, montagem, livre, ajustes);
 
   for (const id of ATRIBUTOS_DO_CARRO) {
     valores[id] = Math.min(100, Math.max(0, valores[id]));
@@ -524,7 +566,8 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
   }
 
   const montagem = carro.godMode ? montagemLivre(carro.pecas) : montagemValida(equipe, carro.pecas);
-  const atributos = atributosDoCarro(equipe, montagem, carro.godMode === true);
+  const livre = carro.godMode === true;
+  const atributos = atributosDoCarro(equipe, montagem, livre, livre ? ajustesDe(carro.pecas) : {});
 
   return { equipe, montagem, atributos, nota: notaGeral(atributos) };
 }

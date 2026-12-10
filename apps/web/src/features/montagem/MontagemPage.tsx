@@ -42,6 +42,7 @@ import { ModoFoto } from './ModoFoto';
 import type { Fundo, Garagem } from '../garagem/cena';
 import { outrasPinturas, pinturaDe } from './pintura-do-carro';
 import { CompararPinturas } from './CompararPinturas';
+import { EtiquetasDasPecas, ListaDasPecas } from './VistaExplodida';
 import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
 
@@ -104,6 +105,7 @@ const TEXTOS = {
     modoFoto: 'Modo foto',
     oficial: 'Pintura oficial',
     comparar: 'Comparar pinturas',
+    explodir: (aberta: boolean): string => (aberta ? 'Montar o carro' : 'Vista explodida'),
   },
   en: {
     garagem: 'Garage with parts',
@@ -159,6 +161,7 @@ const TEXTOS = {
     modoFoto: 'Photo mode',
     oficial: 'Official livery',
     comparar: 'Compare liveries',
+    explodir: (aberta: boolean): string => (aberta ? 'Put the car together' : 'Exploded view'),
   },
 };
 
@@ -212,6 +215,11 @@ export function MontagemPage() {
   const [palco, setPalco] = useState<Garagem | null>(null);
   const [foto, setFoto] = useState<Fundo | null>(null);
   const [comparando, setComparando] = useState(false);
+  const [explodida, setExplodida] = useState(false);
+
+  useEffect(() => {
+    palco?.explodir(explodida);
+  }, [palco, explodida]);
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
@@ -355,10 +363,13 @@ export function MontagemPage() {
               aoFicarParado={() => setGirando(false)}
               aoMontar={setPalco}
               telaCheia={foto}
-            />
+            >
+              {explodida && !foto && <EtiquetasDasPecas garagem={palco} aoEscolher={setAba} />}
+            </Montagem3D>
           ) : (
             <FotoDoCarro modelo={pintura.modelo} />
           )}
+          {explodida && modo === '3d' && <ListaDasPecas aoEscolher={setAba} />}
           {comparando && modo === '3d' && (
             <CompararPinturas
               equipe={equipe}
@@ -402,6 +413,23 @@ export function MontagemPage() {
               <Link className={botao.secundario} to={`/volante?equipe=${volante ?? equipe.id}`}>
                 {t.entenderVolante}
               </Link>
+            )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                aria-pressed={explodida}
+                disabled={!palco}
+                onClick={() => {
+                  setPertoDoVolante(false);
+                  if (!explodida) {
+                    palco?.vista('tres-quartos');
+                  }
+                  setExplodida((aberta) => !aberta);
+                }}
+              >
+                {t.explodir(explodida)}
+              </button>
             )}
             {modo === '3d' && (
               <button

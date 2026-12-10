@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { Garagem, Pintura } from '../garagem/cena';
 import styles from './MontagemPage.module.css';
 import { quandoO3dPuderComecar } from '../garagem/suporte';
@@ -16,6 +16,11 @@ interface Props {
   aoMontar?: (garagem: Garagem | null) => void;
   /** O palco ocupa a tela inteira (modo foto), com este fundo. */
   telaCheia?: 'estudio' | 'claro' | 'transparente' | null;
+  /**
+   * O que vai por cima do carro, dentro do palco: as etiquetas da vista
+   * explodida, só visuais (o palco é uma imagem para o leitor de tela).
+   */
+  children?: ReactNode;
 }
 
 export function Montagem3D({
@@ -26,6 +31,7 @@ export function Montagem3D({
   aoFicarParado,
   aoMontar,
   telaCheia = null,
+  children,
 }: Props) {
   const foto = useFotoNoPalco(pintura.modelo);
   const recipiente = useRef<HTMLDivElement>(null);
@@ -92,6 +98,8 @@ export function Montagem3D({
       style={foto}
       role="img"
       aria-label={descricao}
-    />
+    >
+      {children}
+    </div>
   );
 }

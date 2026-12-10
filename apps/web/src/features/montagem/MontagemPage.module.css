@@ -846,3 +846,63 @@
     order: 1;
   }
 }
+
+/* ---------- vista explodida ---------- */
+
+.etiquetas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.etiqueta {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.72);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  translate: -8px -50%;
+  backdrop-filter: blur(6px);
+}
+
+.etiqueta:hover {
+  border-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.pontoDaEtiqueta {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acento-da-pintura, var(--cor-corrida));
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--acento-da-pintura, var(--cor-corrida)) 35%, transparent);
+}
+
+.listaDasPecas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.listaDasPecas .descricao {
+  flex-basis: 100%;
+  margin: 0;
+}

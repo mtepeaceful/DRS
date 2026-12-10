@@ -13,6 +13,7 @@ import {
   MeshStandardMaterial,
   NeutralToneMapping,
   type Object3D,
+  Matrix3,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
@@ -108,6 +109,10 @@ export interface Garagem {
   comparar: (outra?: { tinta: string | null }) => void;
   /** Onde fica a linha da comparação: 0 na asa traseira, 1 no bico. */
   cortar: (posicao: number) => void;
+  /** Afasta as peças soltas da carroceria (ou junta de novo). */
+  explodir: (aberta: boolean) => void;
+  /** Onde uma peça do carro está na tela agora, ou null se o carro não chegou. */
+  ondeEsta: (peca: PecaDoCarro) => PontoNaTela | null;
   /** Verdadeiro enquanto o carro ainda não chegou (o palco fica vazio). */
   carregando: () => boolean;
   destruir: () => void;
@@ -126,6 +131,56 @@ export interface OpcoesDaGaragem {
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
+
+/** As peças que os modelos trazem separadas da carroceria. */
+export type PecaDoCarro =
+  'asaDianteira' | 'asaTraseira' | 'flap' | 'roda' | 'volante' | 'carroceria';
+
+/** Para onde cada peça vai na vista explodida, em metros. */
+const EXPLOSAO: Record<string, Ponto> = {
+  'asaDianteira-eixo': [0.95, 0.12, 0],
+  asaTraseira: [-0.85, 0.42, 0],
+  dobradica: [-0.85, 0.78, 0],
+  'rodaFE-eixo': [0.15, 0, 0.62],
+  'rodaFD-eixo': [0.15, 0, -0.62],
+  'rodaTE-eixo': [-0.15, 0, 0.62],
+  'rodaTD-eixo': [-0.15, 0, -0.62],
+  volante: [0, 0.95, 0],
+  'volante-trocado': [0, 0.95, 0],
+};
+
+const NOME_DA_PECA: Record<PecaDoCarro, readonly string[]> = {
+  asaDianteira: ['asaDianteira-eixo'],
+  asaTraseira: ['asaTraseira'],
+  flap: ['dobradica'],
+  roda: ['rodaFE-eixo'],
+  volante: ['volante-trocado', 'volante'],
+  carroceria: ['carroceria'],
+};
+
+/** Quanto tempo as peças levam para se afastar (ou voltar). */
+const TEMPO_DA_EXPLOSAO = 700;
+
+/** Afasta as peças de uma cópia do carro: 0 montado, 1 explodido. */
+function afastar(conjunto: Object3D, fator: number) {
+  conjunto.updateMatrixWorld(true);
+  const direcao = new Vector3();
+  const inversa = new Matrix3();
+  for (const [nome, deslocamento] of Object.entries(EXPLOSAO)) {
+    const peca = conjunto.getObjectByName(nome);
+    if (!peca?.parent) {
+      continue;
+    }
+    const base = (peca.userData.posicaoMontada ??= peca.position.clone()) as Vector3;
+    // O deslocamento é do mundo; a peça anda no espaço da peça de cima.
+    inversa.setFromMatrix4(peca.parent.matrixWorld).invert();
+    direcao
+      .set(...deslocamento)
+      .applyMatrix3(inversa)
+      .multiplyScalar(fator);
+    peca.position.copy(base).add(direcao);
+  }
+}
 
 export type Angulo = 'tres-quartos' | 'lado' | 'frente' | 'traseira' | 'cima';
 export type Fundo = 'estudio' | 'claro' | 'transparente';
@@ -208,6 +263,7 @@ function carro(pintura: Pintura, baixado: Group | null) {
     },
     FLAP_FECHADO,
   );
+  montado.dobradica.name = 'dobradica';
   const tinta = tintaDa(pintura);
   if (tinta) {
     aplicarTinta(montado.conjunto, tinta);
@@ -484,6 +540,7 @@ export function montarGaragem(
 
   function quadro(agora: number) {
     escorrer(agora);
+    animarExplosao(agora);
     const angulo = atual.dobradica.rotation.z;
 
     if (Math.abs(anguloDesejado - angulo) > 0.0005) {
@@ -586,6 +643,57 @@ export function montarGaragem(
   // (o navegador desliga os cortes ao desenhar a sombra) e serve aos dois,
   // que têm a mesma forma.
   let comparacao: { tinta: string | null; conjunto: Group; corte: number } | null = null;
+  const explosao = { fator: 0, de: 0, para: 0, inicio: 0 };
+
+  function animarExplosao(agora: number) {
+    if (explosao.fator === explosao.para) {
+      return;
+    }
+    explosao.inicio ||= agora;
+    const andou = preferePoucoMovimento()
+      ? 1
+      : Math.min(1, (agora - explosao.inicio) / TEMPO_DA_EXPLOSAO);
+    const suave = andou * andou * (3 - 2 * andou);
+    explosao.fator =
+      andou >= 1 ? explosao.para : explosao.de + (explosao.para - explosao.de) * suave;
+    afastar(atual.conjunto, explosao.fator);
+    if (comparacao) {
+      afastar(comparacao.conjunto, explosao.fator);
+    }
+    refazerSombra();
+  }
+
+  function explodir(aberta: boolean) {
+    const para = aberta ? 1 : 0;
+    if (explosao.para === para) {
+      return;
+    }
+    Object.assign(explosao, { de: explosao.fator, para, inicio: 0 });
+    pedido = true;
+  }
+
+  const centro = new Box3();
+  const meio = new Vector3();
+
+  function ondeEsta(peca: PecaDoCarro): PontoNaTela | null {
+    if (esperando) {
+      return null;
+    }
+    const objeto = NOME_DA_PECA[peca]
+      .map((nome) => atual.conjunto.getObjectByName(nome))
+      .find((achado) => achado?.visible);
+    if (!objeto) {
+      return null;
+    }
+    atual.conjunto.updateMatrixWorld(true);
+    centro.setFromObject(objeto).getCenter(meio);
+    projetado.copy(meio).project(camera);
+    return {
+      x: ((projetado.x + 1) / 2) * recipiente.clientWidth,
+      y: ((1 - projetado.y) / 2) * recipiente.clientHeight,
+      visivel: projetado.z < 1,
+    };
+  }
   const laminaDoCorte = laminaDaComparacao();
   const cenaDaLamina = new Scene();
   cenaDaLamina.add(laminaDoCorte);
@@ -607,6 +715,7 @@ export function montarGaragem(
       melhorNaPlaca(pinturaAtual.modelo),
     ).conjunto;
     comparacao.conjunto.visible = false;
+    afastar(comparacao.conjunto, explosao.fator);
     cena.add(comparacao.conjunto);
     pedido = true;
   }
@@ -678,6 +787,7 @@ export function montarGaragem(
     paraLiberar.push(atual.conjunto);
     atual = carro(nova, melhorNaPlaca(nova.modelo));
     atual.dobradica.rotation.z = angulo;
+    afastar(atual.conjunto, explosao.fator);
     cena.add(atual.conjunto);
     montarOutro();
     refazerSombra();
@@ -1006,6 +1116,8 @@ export function montarGaragem(
     fotografar,
     comparar,
     cortar,
+    explodir,
+    ondeEsta,
     leve,
     pintar,
     abrirAsa: (aberta) => {

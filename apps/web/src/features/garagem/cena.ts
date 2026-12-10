@@ -1,5 +1,7 @@
 import {
   Box3,
+  Raycaster,
+  Vector2,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -108,6 +110,10 @@ export interface OpcoesDaGaragem {
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
+/** Até onde a roda do mouse (ou a pinça) chega: perto o bastante para ler os logos. */
+const DISTANCIA_MINIMA = 2.2;
+/** A distância do duplo clique numa peça. */
+const DISTANCIA_DE_PERTO = 2.6;
 
 const FLAP_FECHADO = -0.7;
 const FLAP_ABERTO = -0.05;
@@ -335,7 +341,7 @@ export function montarGaragem(
   controles.target.set(...CENTRO_DO_CARRO);
   controles.enableDamping = true;
   controles.enablePan = false;
-  controles.minDistance = 5;
+  controles.minDistance = DISTANCIA_MINIMA;
   controles.maxDistance = 13;
   controles.maxPolarAngle = Math.PI / 2.15;
   controles.autoRotate = girando && !leve;
@@ -440,7 +446,7 @@ export function montarGaragem(
       camera.position.sub(controles.target).setLength(nova).add(controles.target);
       if (Math.abs(distanciaDesejada - nova) < 0.01) {
         if (!pertoDoVolante) {
-          controles.minDistance = 5;
+          controles.minDistance = DISTANCIA_MINIMA;
         }
         distanciaDesejada = null;
       }
@@ -584,6 +590,42 @@ export function montarGaragem(
     }
     pedido = true;
   }
+
+  // Duplo clique numa peça: a câmera chega perto dela e o carro para de
+  // girar. Outro duplo clique (ou no vazio) volta para o carro inteiro.
+  const raio = new Raycaster();
+  const ponteiro = new Vector2();
+  let dePerto: { distancia: number; girando: boolean } | null = null;
+
+  function aoDuploClique(evento: MouseEvent) {
+    if (pertoDoVolante) {
+      return;
+    }
+    const caixa = renderizador.domElement.getBoundingClientRect();
+    ponteiro.set(
+      ((evento.clientX - caixa.left) / caixa.width) * 2 - 1,
+      -((evento.clientY - caixa.top) / caixa.height) * 2 + 1,
+    );
+    raio.setFromCamera(ponteiro, camera);
+    const [toque] = dePerto ? [] : raio.intersectObject(atual.conjunto, true);
+
+    if (toque) {
+      dePerto = {
+        distancia: camera.position.distanceTo(controles.target),
+        girando: controles.autoRotate,
+      };
+      controles.autoRotate = false;
+      alvoDesejado.copy(toque.point);
+      distanciaDesejada = DISTANCIA_DE_PERTO;
+    } else if (dePerto) {
+      controles.autoRotate = dePerto.girando;
+      alvoDesejado.set(...CENTRO_DO_CARRO);
+      distanciaDesejada = dePerto.distancia;
+      dePerto = null;
+    }
+    pedido = true;
+  }
+  renderizador.domElement.addEventListener('dblclick', aoDuploClique);
 
   // A pintura especial escorre do bico para a asa traseira (e volta, quando
   // sai). Quem prefere menos movimento vê a troca direta.
@@ -799,8 +841,11 @@ export function montarGaragem(
       anguloDesejado = aberta ? FLAP_ABERTO : FLAP_FECHADO;
     },
     girar: (ativo) => {
-      controles.autoRotate = ativo && !pertoDoVolante;
+      controles.autoRotate = ativo && !pertoDoVolante && !dePerto;
       girandoAntes = ativo;
+      if (dePerto) {
+        dePerto.girando = ativo;
+      }
       pedido = true;
     },
     focar: (ponto) => {
@@ -825,6 +870,7 @@ export function montarGaragem(
       vigia.disconnect();
       observador.disconnect();
       controles.removeEventListener('change', pedirQuadro);
+      renderizador.domElement.removeEventListener('dblclick', aoDuploClique);
       controles.dispose();
       paraLiberar.forEach(liberar);
       liberar(cena);

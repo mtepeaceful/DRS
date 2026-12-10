@@ -2,6 +2,7 @@ import type { GaragemDoUsuarioDTO } from '@drs/contracts';
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
+import type { Carteira, CarteiraRepository } from '../../application/ports/carteira-repository.js';
 import type {
   FiltroDaVitrine,
   GaragemRepository,
@@ -256,5 +257,26 @@ export class GaragemRepositoryEmMemoria implements GaragemRepository {
         ];
       })
       .slice(0, limite);
+  }
+}
+
+export class CarteiraRepositoryEmMemoria implements CarteiraRepository {
+  readonly carteiras = new Map<string, Carteira>();
+
+  async buscar(usuarioId: string) {
+    return structuredClone(this.carteiras.get(usuarioId) ?? null);
+  }
+
+  async alterar<T>(
+    usuarioId: string,
+    inicial: () => Promise<Carteira>,
+    mudar: (atual: Carteira) => { carteira: Carteira; resultado: T },
+  ) {
+    const atual = this.carteiras.get(usuarioId) ?? (await inicial());
+    // Relê depois do await: outra mudança pode ter criado a carteira nesse meio-tempo.
+    const { carteira, resultado } = mudar(structuredClone(this.carteiras.get(usuarioId) ?? atual));
+    this.carteiras.set(usuarioId, structuredClone(carteira));
+
+    return structuredClone(resultado);
   }
 }

@@ -51,7 +51,8 @@ function talvezConectado() {
   }
 }
 
-async function pedir<T>(caminho: string, corpo?: object, metodo?: 'PUT'): Promise<T> {
+/** Um pedido à conta (/api/conta...), com o cookie da sessão. */
+export async function pedir<T>(caminho: string, corpo?: object, metodo?: 'PUT'): Promise<T> {
   let resposta: Response;
 
   try {

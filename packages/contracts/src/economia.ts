@@ -1,0 +1,282 @@
+import { z } from 'zod';
+import {
+  type Atributo,
+  ATRIBUTOS_DO_CARRO,
+  type CarroMontadoDTO,
+  fichaDoCarro,
+  type IdDaCategoria,
+  LIMITE_DE_CARROS,
+  type Montagem,
+  notaGeral,
+  orcamento,
+  REGRAS_DAS_CATEGORIAS,
+  type RegraDaPeca,
+  regraDaCategoria,
+  regraDaPeca,
+} from './garagem.js';
+
+/**
+ * A economia da garagem: Créditos DRS (CR), fictícios e nunca vendidos por
+ * dinheiro. A pessoa compra peças com os créditos que ganha correndo, guarda
+ * no inventário (vale para os dois carros) e evolui as que já tem.
+ */
+
+export const CREDITOS_INICIAIS = 1500;
+
+/** Liberar outra equipe como base de carro, depois das bases grátis. */
+export const PRECO_DE_OUTRA_BASE = 1000;
+
+/** As primeiras bases são grátis: uma para cada vaga da garagem. */
+export const BASES_GRATIS = LIMITE_DE_CARROS;
+
+export const NIVEL_MAXIMO_DA_PECA = 5;
+
+/** Quanto custa levar a peça a cada nível (o 1 vem com a compra). */
+export const CUSTO_DA_EVOLUCAO: Record<number, number> = { 2: 200, 3: 400, 4: 700, 5: 1100 };
+
+/** A venda devolve esta parte do que a peça custou (compra + evoluções). */
+export const PARTE_DA_VENDA = 0.5;
+
+/** A chave da peça no inventário: categoria e peça. */
+export function chaveDaPeca(categoria: IdDaCategoria, peca: string) {
+  return `${categoria}:${peca}`;
+}
+
+/** Peças sem custo no teto (pneus, acerto e as padrão) são de todo mundo, sem compra. */
+export function pecaGratis(peca: RegraDaPeca) {
+  return peca.custo === 0;
+}
+
+/** preço = 150 × custo no teto (US$ mi) + 100 × nível da peça. */
+export function precoDaPeca(peca: RegraDaPeca) {
+  return pecaGratis(peca) ? 0 : 150 * peca.custo + 100 * peca.nivel;
+}
+
+/** Bônus no atributo principal da peça em cada nível de evolução. */
+export function bonusDaEvolucao(nivel: number) {
+  return 2 * (Math.max(1, nivel) - 1);
+}
+
+/** Quanto a evolução soma ao custo da peça no teto (US$ mi). */
+export function tetoExtraDaEvolucao(nivel: number) {
+  return 0.5 * (Math.max(1, nivel) - 1);
+}
+
+/** O atributo que a peça mais melhora: é ele que a evolução reforça. */
+export function atributoPrincipal(peca: RegraDaPeca): Atributo | null {
+  let melhor: Atributo | null = null;
+  let maior = 0;
+
+  for (const [atributo, valor] of Object.entries(peca.efeito) as [Atributo, number][]) {
+    if (valor > maior) {
+      melhor = atributo;
+      maior = valor;
+    }
+  }
+
+  return melhor;
+}
+
+export const inventarioSchema = z.object({
+  /** Peças compradas, pela chave `categoria:peça`, com o nível de evolução (1 a 5). */
+  pecas: z.record(z.string().max(60), z.number().int().min(1).max(NIVEL_MAXIMO_DA_PECA)),
+  /** Equipes liberadas como base. As primeiras (BASES_GRATIS) saem de graça. */
+  bases: z.array(z.string().max(40)).max(20),
+});
+
+export type InventarioDTO = z.infer<typeof inventarioSchema>;
+
+export function inventarioVazio(): InventarioDTO {
+  return { pecas: {}, bases: [] };
+}
+
+/** O que a página da garagem mostra: saldo, inventário e se o god mode está ligado. */
+export const carteiraSchema = z.object({
+  creditos: z.number().int(),
+  inventario: inventarioSchema,
+  godMode: z.boolean(),
+});
+
+export type CarteiraDTO = z.infer<typeof carteiraSchema>;
+
+export function temAPeca(inventario: InventarioDTO, categoria: IdDaCategoria, peca: RegraDaPeca) {
+  return pecaGratis(peca) || chaveDaPeca(categoria, peca.id) in inventario.pecas;
+}
+
+export function nivelDaPeca(
+  inventario: InventarioDTO | null,
+  categoria: IdDaCategoria,
+  peca: string,
+) {
+  return inventario?.pecas[chaveDaPeca(categoria, peca)] ?? 1;
+}
+
+export function baseLiberada(inventario: InventarioDTO, equipe: string) {
+  return inventario.bases.includes(equipe) || inventario.bases.length < BASES_GRATIS;
+}
+
+/** O que a venda devolve: metade da compra e das evoluções pagas. */
+export function valorDeVenda(peca: RegraDaPeca, nivel: number) {
+  let pago = precoDaPeca(peca);
+
+  for (let atual = 2; atual <= nivel; atual += 1) {
+    pago += CUSTO_DA_EVOLUCAO[atual] ?? 0;
+  }
+
+  return Math.floor(pago * PARTE_DA_VENDA);
+}
+
+/** As peças pagas da montagem que a pessoa ainda não tem. */
+export function pecasQueFaltam(montagem: Montagem, inventario: InventarioDTO) {
+  return REGRAS_DAS_CATEGORIAS.flatMap(({ id }) => {
+    const peca = regraDaPeca(montagem, id);
+
+    return temAPeca(inventario, id, peca) ? [] : [chaveDaPeca(id, peca.id)];
+  });
+}
+
+/** Quanto as evoluções das peças montadas somam ao teto (US$ mi). */
+export function tetoDasEvolucoes(montagem: Montagem, inventario: InventarioDTO | null) {
+  if (!inventario) {
+    return 0;
+  }
+
+  return REGRAS_DAS_CATEGORIAS.reduce((soma, { id }) => {
+    const peca = regraDaPeca(montagem, id);
+
+    return pecaGratis(peca)
+      ? soma
+      : soma + tetoExtraDaEvolucao(nivelDaPeca(inventario, id, peca.id));
+  }, 0);
+}
+
+/** O orçamento da montagem com as evoluções da pessoa. */
+export function orcamentoComEvolucoes(montagem: Montagem, inventario: InventarioDTO | null) {
+  const base = orcamento(montagem);
+  const extra = tetoDasEvolucoes(montagem, inventario);
+
+  return { ...base, gasto: base.gasto + extra, sobra: base.sobra - extra, extra };
+}
+
+/** Os atributos com os bônus das peças evoluídas (de 0 a 100). */
+export function atributosComEvolucoes(
+  atributos: Record<Atributo, number>,
+  montagem: Montagem,
+  inventario: InventarioDTO | null,
+) {
+  const valores = { ...atributos };
+
+  if (!inventario) {
+    return valores;
+  }
+
+  for (const { id } of REGRAS_DAS_CATEGORIAS) {
+    const peca = regraDaPeca(montagem, id);
+    const principal = atributoPrincipal(peca);
+    const nivel = nivelDaPeca(inventario, id, peca.id);
+
+    if (principal && !pecaGratis(peca) && nivel > 1) {
+      valores[principal] += bonusDaEvolucao(nivel);
+    }
+  }
+
+  for (const atributo of ATRIBUTOS_DO_CARRO) {
+    valores[atributo] = Math.min(100, Math.max(0, valores[atributo]));
+  }
+
+  return valores;
+}
+
+/**
+ * A ficha do carro com o inventário do dono: as evoluções entram nos
+ * atributos e no teto. Sem inventário, é a ficha das regras.
+ */
+export function fichaComInventario(carro: CarroMontadoDTO, inventario: InventarioDTO | null) {
+  const ficha = fichaDoCarro(carro);
+
+  if (!ficha) {
+    return null;
+  }
+
+  const atributos = atributosComEvolucoes(ficha.atributos, ficha.montagem, inventario);
+
+  return { ...ficha, atributos, nota: notaGeral(atributos) };
+}
+
+export type ProblemaNoInventario =
+  | { tipo: 'base'; equipe: string }
+  | { tipo: 'peca'; chave: string }
+  | { tipo: 'teto'; excesso: number };
+
+/**
+ * Confere se a pessoa pode correr ou guardar o carro: a base está liberada,
+ * tem todas as peças pagas e, com as evoluções, o carro cabe no teto.
+ */
+export function problemaNoInventario(
+  carro: CarroMontadoDTO,
+  inventario: InventarioDTO,
+): ProblemaNoInventario | null {
+  if (carro.godMode) {
+    return null;
+  }
+
+  if (!baseLiberada(inventario, carro.base.equipe)) {
+    return { tipo: 'base', equipe: carro.base.equipe };
+  }
+
+  const ficha = fichaDoCarro(carro);
+
+  if (!ficha) {
+    return { tipo: 'base', equipe: carro.base.equipe };
+  }
+
+  const [faltando] = pecasQueFaltam(ficha.montagem, inventario);
+
+  if (faltando) {
+    return { tipo: 'peca', chave: faltando };
+  }
+
+  const { sobra } = orcamentoComEvolucoes(ficha.montagem, inventario);
+
+  return sobra < 0 ? { tipo: 'teto', excesso: -sobra } : null;
+}
+
+/** O inventário inicial de quem já tinha carros: as peças e bases deles entram de graça. */
+export function inventarioDosCarros(carros: readonly (CarroMontadoDTO | null)[]): InventarioDTO {
+  const inventario = inventarioVazio();
+
+  for (const carro of carros) {
+    const ficha = carro && !carro.godMode ? fichaDoCarro(carro) : null;
+
+    if (!carro || !ficha) {
+      continue;
+    }
+
+    if (!inventario.bases.includes(carro.base.equipe)) {
+      inventario.bases.push(carro.base.equipe);
+    }
+
+    for (const chave of pecasQueFaltam(ficha.montagem, inventario)) {
+      inventario.pecas[chave] = 1;
+    }
+  }
+
+  return inventario;
+}
+
+/** Acha a regra da peça pela categoria e pelo id, ou null. */
+export function regraDaPecaPorId(categoria: string, peca: string) {
+  const idDaCategoria = REGRAS_DAS_CATEGORIAS.find((item) => item.id === categoria)?.id;
+  const regra = idDaCategoria
+    ? regraDaCategoria(idDaCategoria).pecas.find((item) => item.id === peca)
+    : undefined;
+
+  return idDaCategoria && regra ? { categoria: idDaCategoria, peca: regra } : null;
+}
+
+export const pedidoDaLojaSchema = z.object({
+  categoria: z.string().max(40),
+  peca: z.string().max(40),
+});
+
+export type PedidoDaLojaDTO = z.infer<typeof pedidoDaLojaSchema>;

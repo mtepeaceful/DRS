@@ -5,6 +5,7 @@ export * from './circuitos.js';
 export * from './conta.js';
 export * from './desempenho.js';
 export * from './dicionario.js';
+export * from './economia.js';
 export * from './equipe.js';
 export * from './garagem.js';
 export * from './historia.js';

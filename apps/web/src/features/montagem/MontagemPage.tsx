@@ -1,7 +1,15 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
-import { ANOS_DE_BASE } from '@drs/contracts';
+import { type CSSProperties, Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ANOS_DE_BASE,
+  atributosComEvolucoes,
+  baseLiberada,
+  orcamentoComEvolucoes,
+  PRECO_DE_OUTRA_BASE,
+  BASES_GRATIS,
+  type CarteiraDTO,
+} from '@drs/contracts';
 import { Link, useSearchParams } from 'react-router';
-import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
+import { useIdioma, useLocale, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
@@ -25,7 +33,6 @@ import {
   montagemPadrao,
   montagemValida,
   notaGeral,
-  orcamento,
   paraParametros,
   pecaDaMontagem,
   volanteDaEquipe,
@@ -38,6 +45,10 @@ import { PainelDoGodMode } from './PainelDoGodMode';
 import { useGodMode } from '../conta/api';
 import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
 import { Montagem3D } from './Montagem3D';
+import { LojaDaPeca } from './LojaDaPeca';
+import { formatarCreditos, useCarteira, useLoja } from './loja';
+import { SaldoDaGaragem } from './SaldoDaGaragem';
+import { useMensagemDaConta } from '../conta/mensagens';
 import { pinturaDe } from './pintura-do-carro';
 import { tintaPorId } from '../garagem/tintas';
 import styles from './MontagemPage.module.css';
@@ -98,6 +109,11 @@ const TEXTOS = {
       confiabilidade: 'confiab.',
     },
     entenderVolante: 'Entender os botões',
+    baseLiberada: 'Esta base é sua.',
+    baseGratis: (equipe: string) =>
+      `Guardar um carro da ${equipe} libera esta base de graça (${BASES_GRATIS} primeiras).`,
+    liberarBase: (equipe: string, preco: string) => `Liberar a base da ${equipe} · ${preco}`,
+    baseTravada: 'Para guardar ou correr com este carro, libere a base primeiro.',
   },
   en: {
     garagem: 'Garage with parts',
@@ -150,6 +166,11 @@ const TEXTOS = {
       confiabilidade: 'reliab.',
     },
     entenderVolante: 'What the buttons do',
+    baseLiberada: 'This base is yours.',
+    baseGratis: (equipe: string) =>
+      `Keeping a ${equipe} car unlocks this base for free (first ${BASES_GRATIS}).`,
+    liberarBase: (equipe: string, preco: string) => `Unlock the ${equipe} base · ${preco}`,
+    baseTravada: 'To keep or race this car, unlock the base first.',
   },
 };
 
@@ -246,11 +267,13 @@ export function MontagemPage() {
   );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaPorId(tinta)?.acento;
-  const valores = atributos(equipe, montagem);
+  const carteira = useCarteira();
+  const inventario = carteira && !livre ? carteira.inventario : null;
+  const valores = atributosComEvolucoes(atributos(equipe, montagem), montagem, inventario);
   const referencia = atributos(equipe, montagemPadrao());
   const nota = notaGeral(valores);
   const diferencaDaNota = nota - notaGeral(referencia);
-  const { teto, gasto, sobra } = orcamento(montagem);
+  const { teto, gasto, sobra } = orcamentoComEvolucoes(montagem, inventario);
   const padrao = montagemPadrao();
 
   function trocasNoGrupo(grupo: IdDoGrupo) {
@@ -316,6 +339,7 @@ export function MontagemPage() {
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
         <ChaveDoGodMode />
+        <SaldoDaGaragem />
       </header>
 
       <div
@@ -555,6 +579,9 @@ export function MontagemPage() {
                     ))}
                   </div>
                 </fieldset>
+                {carteira && !carteira.godMode && (
+                  <BaseDaEquipe equipe={equipe} carteira={carteira} />
+                )}
               </>
             )}
             {aba === 'pintura' && (
@@ -589,6 +616,7 @@ export function MontagemPage() {
                 equipe={equipe}
                 montagem={montagem}
                 livre={livre}
+                carteira={carteira}
                 aoEscolher={(peca) => aplicar(equipe, { ...montagem, [id]: peca })}
               />
             ))}
@@ -605,10 +633,12 @@ interface PropsDaCategoria {
   montagem: Montagem;
   /** God mode: nenhuma peça fica travada. */
   livre: boolean;
+  /** Os créditos e as peças de quem entrou (null sem conta). */
+  carteira: CarteiraDTO | null;
   aoEscolher: (peca: string) => void;
 }
 
-function Categoria({ id, equipe, montagem, livre, aoEscolher }: PropsDaCategoria) {
+function Categoria({ id, equipe, montagem, livre, carteira, aoEscolher }: PropsDaCategoria) {
   const { nome, pecas } = CATEGORIAS.find((item) => item.id === id) ?? { nome: id, pecas: [] };
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
@@ -628,49 +658,89 @@ function Categoria({ id, equipe, montagem, livre, aoEscolher }: PropsDaCategoria
         const efeitos = Object.entries(peca.efeito) as [Atributo, number][];
 
         return (
-          <label
-            key={peca.id}
-            className={
-              escolhida ? styles.pecaAtiva : situacao.liberada ? styles.peca : styles.pecaTravada
-            }
-          >
-            <input
-              type="radio"
-              name={id}
-              value={peca.id}
-              checked={escolhida}
-              disabled={!situacao.liberada}
-              aria-describedby={situacao.liberada ? undefined : idDoMotivo}
-              onChange={() => aoEscolher(peca.id)}
-            />
-            <span className={styles.textoDaPeca}>
-              <span className={styles.nomeDaPeca}>
-                {!situacao.liberada && <span aria-hidden="true">🔒 </span>}
-                {texto.nome}
-                {preco && <span className={styles.preco}> · {preco}</span>}
+          <Fragment key={peca.id}>
+            <label
+              className={
+                escolhida ? styles.pecaAtiva : situacao.liberada ? styles.peca : styles.pecaTravada
+              }
+            >
+              <input
+                type="radio"
+                name={id}
+                value={peca.id}
+                checked={escolhida}
+                disabled={!situacao.liberada}
+                aria-describedby={situacao.liberada ? undefined : idDoMotivo}
+                onChange={() => aoEscolher(peca.id)}
+              />
+              <span className={styles.textoDaPeca}>
+                <span className={styles.nomeDaPeca}>
+                  {!situacao.liberada && <span aria-hidden="true">🔒 </span>}
+                  {texto.nome}
+                  {preco && <span className={styles.preco}> · {preco}</span>}
+                </span>
+                <span className={styles.descricao}>{texto.descricao}</span>
+                {efeitos.length > 0 && (
+                  <span className={styles.efeitos}>
+                    {efeitos.map(([atributo, valor]) => (
+                      <span
+                        key={atributo}
+                        className={valor > 0 ? styles.efeitoBom : styles.efeitoRuim}
+                      >
+                        {sinal(valor)} {t.efeito[atributo]}
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {!situacao.liberada && (
+                  <span id={idDoMotivo} className={styles.motivo}>
+                    {situacao.motivo}
+                  </span>
+                )}
               </span>
-              <span className={styles.descricao}>{texto.descricao}</span>
-              {efeitos.length > 0 && (
-                <span className={styles.efeitos}>
-                  {efeitos.map(([atributo, valor]) => (
-                    <span
-                      key={atributo}
-                      className={valor > 0 ? styles.efeitoBom : styles.efeitoRuim}
-                    >
-                      {sinal(valor)} {t.efeito[atributo]}
-                    </span>
-                  ))}
-                </span>
-              )}
-              {!situacao.liberada && (
-                <span id={idDoMotivo} className={styles.motivo}>
-                  {situacao.motivo}
-                </span>
-              )}
-            </span>
-          </label>
+            </label>
+            {!livre && (
+              <LojaDaPeca categoria={id} peca={peca} nome={texto.nome} carteira={carteira} />
+            )}
+          </Fragment>
         );
       })}
     </fieldset>
+  );
+}
+
+/** Se a base da equipe já é da pessoa e, se não, o botão de liberar. */
+function BaseDaEquipe({ equipe, carteira }: { equipe: EquipeDaGaragem; carteira: CarteiraDTO }) {
+  const t = useTextos(TEXTOS);
+  const locale = useLocale();
+  const { base } = useLoja();
+  const mensagem = useMensagemDaConta();
+  const { bases } = carteira.inventario;
+
+  if (bases.includes(equipe.id)) {
+    return <p className={styles.descricao}>{t.baseLiberada}</p>;
+  }
+
+  if (baseLiberada(carteira.inventario, equipe.id)) {
+    return <p className={styles.descricao}>{t.baseGratis(equipe.nome)}</p>;
+  }
+
+  return (
+    <div className={styles.loja}>
+      <span>{t.baseTravada}</span>
+      <button
+        type="button"
+        className={styles.botaoDaLoja}
+        disabled={base.isPending || carteira.creditos < PRECO_DE_OUTRA_BASE}
+        onClick={() => base.mutate(equipe.id)}
+      >
+        {t.liberarBase(equipe.nome, formatarCreditos(PRECO_DE_OUTRA_BASE, locale))}
+      </button>
+      {base.isError && (
+        <span className={styles.motivo} role="alert">
+          {mensagem(base.error)}
+        </span>
+      )}
+    </div>
   );
 }

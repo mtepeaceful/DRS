@@ -1,0 +1,24 @@
+import type { InventarioDTO } from '@drs/contracts';
+
+/** Os créditos e as peças de uma pessoa. */
+export interface Carteira {
+  creditos: number;
+  inventario: InventarioDTO;
+}
+
+/**
+ * As carteiras da economia da garagem. `alterar` trava a carteira enquanto a
+ * mudança é feita, para duas compras ao mesmo tempo não gastarem o mesmo saldo.
+ */
+export interface CarteiraRepository {
+  buscar(usuarioId: string): Promise<Carteira | null>;
+  /**
+   * Cria a carteira com `inicial` se ela não existir e aplica `mudar`. Se
+   * `mudar` lançar um erro, nada é gravado.
+   */
+  alterar<T>(
+    usuarioId: string,
+    inicial: () => Promise<Carteira>,
+    mudar: (atual: Carteira) => { carteira: Carteira; resultado: T },
+  ): Promise<T>;
+}

@@ -7,12 +7,14 @@ import { conectar } from './database/client.js';
 import * as schema from './database/schema.js';
 import { CampeoesRepositoryDrizzle } from './database/campeoes-repository-drizzle.js';
 import { EquipeRepositoryDrizzle } from './database/equipe-repository-drizzle.js';
+import { CarteiraRepositoryDrizzle } from './database/carteira-repository-drizzle.js';
 import { GaragemRepositoryDrizzle } from './database/garagem-repository-drizzle.js';
 import { ImportacaoRepositoryDrizzle } from './database/importacao-repository-drizzle.js';
 import { PilotoRepositoryDrizzle } from './database/piloto-repository-drizzle.js';
 import { ReservaRepositoryDrizzle } from './database/reserva-repository-drizzle.js';
 import {
   CampeoesRepositoryEmMemoria,
+  CarteiraRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
   GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
@@ -41,6 +43,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           campeoes: new CampeoesRepositoryDrizzle(db),
           reserva: new ReservaRepositoryDrizzle(db),
           garagens: new GaragemRepositoryDrizzle(db),
+          carteiras: new CarteiraRepositoryDrizzle(db),
         },
         bancoDaConta: drizzleAdapter(db, { provider: 'pg', schema }),
         fechar,
@@ -59,6 +62,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           campeoes: new CampeoesRepositoryEmMemoria(),
           reserva: new ReservaRepositoryEmMemoria(),
           garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
+          carteiras: new CarteiraRepositoryEmMemoria(),
         },
         bancoDaConta: bancoDaContaEmMemoria(dadosDaConta),
         fechar: async () => {},

@@ -4,6 +4,7 @@ import {
   char,
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   real,
@@ -178,4 +179,18 @@ export const garagens = pgTable(
   (tabela) => [
     check('garagens_exposto_valido', sql`${tabela.exposto} is null or ${tabela.exposto} >= 0`),
   ],
+);
+
+/** Créditos e peças de cada usuário (economia da garagem). */
+export const carteiras = pgTable(
+  'carteiras',
+  {
+    usuarioId: text('usuario_id')
+      .primaryKey()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    creditos: integer().notNull(),
+    inventario: jsonb().notNull(),
+    atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [check('carteiras_creditos_positivos', sql`${tabela.creditos} >= 0`)],
 );

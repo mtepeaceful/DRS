@@ -78,6 +78,13 @@
       "when": 1796748399975,
       "tag": "0010_liga_o_god_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796904334625,
+      "tag": "0011_guarda_carteiras",
+      "breakpoints": true
     }
   ]
 }

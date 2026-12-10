@@ -6,6 +6,7 @@ import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
 import { bancoDaContaEmMemoria, novoBancoDaConta } from '../../src/infra/criar-repositorios.js';
 import {
   CampeoesRepositoryEmMemoria,
+  CarteiraRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
   GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
@@ -38,6 +39,7 @@ async function criarApp({
       importacoes: new ImportacaoRepositoryEmMemoria(),
       campeoes: new CampeoesRepositoryEmMemoria(),
       garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
+      carteiras: new CarteiraRepositoryEmMemoria(),
     },
     {
       ...configuracaoDeTeste,
@@ -379,6 +381,7 @@ describe('garagem na conta', () => {
     const cookie = cookieDe(await cadastrar());
 
     const vazia = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
+    await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
     const guardada = await guardar({ vagas: [null, carro], exposto: 1 }, cookie);
     const lida = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
 
@@ -580,5 +583,170 @@ describe('god mode', () => {
 
     const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
     expect(perfil.statusCode).toBe(200);
+  });
+});
+
+describe('loja da garagem', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: { 'asa-dianteira': 'carga' },
+    pintura: null,
+    volante: null,
+  };
+
+  function carteira(cookie: string) {
+    return app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } });
+  }
+
+  function guardar(cookie: string, garagem: object) {
+    return app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: garagem,
+      headers: { origin: SITE, cookie },
+    });
+  }
+
+  it('começa com 1.500 créditos e o inventário vazio', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    expect((await app.inject({ method: 'GET', url: '/conta/carteira' })).statusCode).toBe(401);
+    expect((await carteira(cookie)).json()).toEqual({
+      creditos: 1500,
+      inventario: { pecas: {}, bases: [] },
+      godMode: false,
+    });
+  });
+
+  it('compra, evolui e vende uma peça, cobrando e devolvendo os créditos', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    const comprada = await postar(
+      '/loja/comprar',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(comprada.json()).toMatchObject({
+      creditos: 1100,
+      inventario: { pecas: { 'asa-dianteira:carga': 1 } },
+    });
+
+    const repetida = await postar(
+      '/loja/comprar',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(repetida.json()).toMatchObject({ codigo: 'JA_TEM_A_PECA' });
+
+    const evoluida = await postar(
+      '/loja/evoluir',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(evoluida.json()).toMatchObject({
+      creditos: 900,
+      inventario: { pecas: { 'asa-dianteira:carga': 2 } },
+    });
+
+    const vendida = await postar(
+      '/loja/vender',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(vendida.json()).toMatchObject({ creditos: 1200, inventario: { pecas: {} } });
+  });
+
+  it('recusa sem créditos, peça grátis e peça que não existe', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    for (const peca of ['evolucao', 'carga', 'arrasto']) {
+      await postar('/loja/comprar', { categoria: 'asa-dianteira', peca }, cookie);
+    }
+    const semCreditos = await postar(
+      '/loja/comprar',
+      { categoria: 'assoalho', peca: 'borda' },
+      cookie,
+    );
+    const gratis = await postar('/loja/comprar', { categoria: 'pneus', peca: 'macio' }, cookie);
+    const inventada = await postar(
+      '/loja/comprar',
+      { categoria: 'asa-dianteira', peca: 'foguete' },
+      cookie,
+    );
+
+    expect(semCreditos.statusCode).toBe(409);
+    expect(semCreditos.json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
+    expect(gratis.json()).toMatchObject({ codigo: 'PECA_GRATIS' });
+    expect(inventada.statusCode).toBe(404);
+  });
+
+  it('só guarda carro com as peças compradas, e não vende peça em uso', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    const semAPeca = await guardar(cookie, { vagas: [carro, null], exposto: 0 });
+    expect(semAPeca.statusCode).toBe(422);
+    expect(semAPeca.json()).toMatchObject({ codigo: 'PECA_NAO_COMPRADA' });
+
+    await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
+    expect((await guardar(cookie, { vagas: [carro, null], exposto: 0 })).statusCode).toBe(200);
+
+    const emUso = await postar(
+      '/loja/vender',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(emUso.json()).toMatchObject({ codigo: 'PECA_EM_USO' });
+  });
+
+  it('as duas primeiras bases são grátis e as outras custam 1.000 créditos', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    const haas = { ...carro, nome: 'Haas', base: { ano: 2026, equipe: 'haas' }, pecas: {} };
+    const audi = { ...haas, nome: 'Audi', base: { ano: 2026, equipe: 'audi' } };
+
+    expect(
+      (await guardar(cookie, { vagas: [{ ...carro, pecas: {} }, null], exposto: 0 })).statusCode,
+    ).toBe(200);
+    expect((await carteira(cookie)).json().inventario.bases).toEqual(['ferrari']);
+
+    const segunda = await guardar(cookie, { vagas: [{ ...carro, pecas: {} }, haas], exposto: 0 });
+    expect(segunda.statusCode).toBe(200);
+    expect((await carteira(cookie)).json().inventario.bases).toEqual(['ferrari', 'haas']);
+
+    const terceira = await guardar(cookie, { vagas: [audi, haas], exposto: 0 });
+    expect(terceira.json()).toMatchObject({ codigo: 'BASE_NAO_LIBERADA' });
+
+    const liberada = await postar('/loja/base', { equipe: 'audi' }, cookie);
+    expect(liberada.json()).toMatchObject({
+      creditos: 500,
+      inventario: { bases: ['ferrari', 'haas', 'audi'] },
+    });
+    expect((await guardar(cookie, { vagas: [audi, haas], exposto: 0 })).statusCode).toBe(200);
+  });
+
+  it('com o god mode ligado, a loja não cobra', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const cookie = cookieDe(await cadastrar());
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/god-mode',
+      payload: { ligado: true },
+      headers: { origin: SITE, cookie },
+    });
+
+    const comprada = await postar(
+      '/loja/comprar',
+      { categoria: 'assoalho', peca: 'borda' },
+      cookie,
+    );
+    expect(comprada.json()).toMatchObject({ creditos: 1500, godMode: true });
   });
 });

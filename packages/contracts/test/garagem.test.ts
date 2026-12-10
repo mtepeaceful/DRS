@@ -218,6 +218,35 @@ describe('god mode', () => {
     );
   });
 
+  it('o carro máximo do god mode passa o melhor carro dentro da regra, em qualquer equipe', () => {
+    const pecas = (lista: string) =>
+      Object.fromEntries(IDS_DAS_CATEGORIAS.map((id, i) => [id, lista.split(',')[i] ?? '']));
+    const carro = (equipe: string, montagem: Record<string, string>, godMode?: true) => ({
+      versao: 1 as const,
+      nome: 'Teste',
+      base: { ano: 2026 as const, equipe },
+      pecas: montagem,
+      pintura: null,
+      volante: null,
+      ...(godMode ? { godMode } : {}),
+    });
+    // A melhor Mercedes dentro do teto (busca completa): nota 77.
+    const melhorMercedes = carro(
+      'mercedes',
+      pecas(
+        'evolucao,padrao,canais,padrao,padrao,dura,padrao,longas,macio,evolucao,padrao,economico,baixa,equilibrado,aberto',
+      ),
+    );
+
+    expect(carroDentroDaRegra(melhorMercedes)).toBe(true);
+    expect(fichaDoCarro(melhorMercedes)?.nota).toBe(77);
+
+    for (const equipe of ['audi', 'cadillac', 'mercedes']) {
+      // O máximo da busca completa no god mode é 82,8.
+      expect(fichaDoCarro(carro(equipe, { ...montagemMaxima() }, true))?.nota).toBe(83);
+    }
+  });
+
   it('a montagem livre aceita qualquer peça que existe e ignora as desconhecidas', () => {
     const maxima = montagemMaxima();
 

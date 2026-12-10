@@ -22,7 +22,8 @@ const TEXTOS = {
     nota: 'Nota sem limite',
     gasto: (gasto: number, teto: number) => `US$ ${gasto} mi de ${teto} mi`,
     teto: 'Gasto',
-    nivel: (nivel: number) => `Tecnologia da base: nível ${nivel} (ignorado)`,
+    nivel: (nivel: number) =>
+      `Tecnologia da base: nível ${nivel} (ignorado: o god mode usa chassi nível 3 e motor de fábrica)`,
   },
   en: {
     titulo: 'God mode raw numbers',
@@ -31,7 +32,8 @@ const TEXTOS = {
     nota: 'Uncapped rating',
     gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
     teto: 'Spend',
-    nivel: (nivel: number) => `Base technology: level ${nivel} (ignored)`,
+    nivel: (nivel: number) =>
+      `Base technology: level ${nivel} (ignored: god mode uses a level 3 chassis and a works engine)`,
   },
 };
 
@@ -45,7 +47,7 @@ interface Props {
 export function PainelDoGodMode({ equipe, montagem, aoAplicar }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const crus = atributosCrus(equipe, montagem);
+  const crus = atributosCrus(equipe, montagem, true);
   const { gasto, teto } = orcamento(montagem);
 
   return (

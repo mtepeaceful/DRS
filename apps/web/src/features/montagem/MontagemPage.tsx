@@ -246,8 +246,8 @@ export function MontagemPage() {
   );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaPorId(tinta)?.acento;
-  const valores = atributos(equipe, montagem);
-  const referencia = atributos(equipe, montagemPadrao());
+  const valores = atributos(equipe, montagem, livre);
+  const referencia = atributos(equipe, montagemPadrao(), livre);
   const nota = notaGeral(valores);
   const diferencaDaNota = nota - notaGeral(referencia);
   const { teto, gasto, sobra } = orcamento(montagem);

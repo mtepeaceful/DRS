@@ -446,8 +446,9 @@ export function disponibilidade(
   }
 }
 
-export function atributos(equipe: EquipeDaGaragem, montagem: Montagem) {
-  return atributosDoCarro(equipe, montagem);
+/** Os seis números do carro. Com `livre` (god mode), a base é a de ponta. */
+export function atributos(equipe: EquipeDaGaragem, montagem: Montagem, livre = false) {
+  return atributosDoCarro(equipe, montagem, livre);
 }
 
 /**

@@ -34,7 +34,8 @@ interface TaaComAlvos {
 }
 
 /** Quadros de refinamento: 4 amostras por quadro, 32 no total. */
-const QUADROS_DE_REFINAMENTO = 8;
+const PROTO = (window as unknown as { __proto?: boolean }).__proto;
+const QUADROS_DE_REFINAMENTO = PROTO ? 16 : 8;
 
 // Oclusão de ambiente (as frestas e encaixes escurecem como numa foto),
 // brilho sutil nos reflexos mais fortes e antisserrilhado por amostragem
@@ -60,7 +61,7 @@ export function criarEfeitos(
   compositor.addPass(normal);
 
   const refinado = new TAARenderPass(cena, camera as PerspectiveCamera, 0x000000, 0);
-  refinado.sampleLevel = 2;
+  refinado.sampleLevel = PROTO ? 3 : 2;
   refinado.unbiased = true;
   refinado.enabled = false;
   compositor.addPass(refinado);

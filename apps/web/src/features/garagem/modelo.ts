@@ -69,6 +69,10 @@ function preparar(raiz: Group) {
         if (/_number|^numbers/.test(material.name) && material.alphaTest === 0) {
           material.alphaTest = 0.35;
         }
+        // Proto: borda do logo lisa com o antisserrilhado (alpha to coverage).
+        if ((window as unknown as { __proto?: boolean }).__proto && material.alphaTest > 0) {
+          material.alphaToCoverage = true;
+        }
       }
     }
   });

@@ -76,8 +76,10 @@ export function materialRealista(material: Material): Material {
   }
 
   // Logos e linhas finas continuam nítidos vistos de lado.
-  if (novo.map) {
-    novo.map.anisotropy = 8;
+  for (const textura of [novo.map, novo.normalMap, novo.roughnessMap, novo.metalnessMap, novo.aoMap, novo.emissiveMap]) {
+    if (textura) {
+      textura.anisotropy = (window as unknown as { __proto?: boolean }).__proto ? 16 : textura === novo.map ? 8 : 1;
+    }
   }
 
   acertados.set(material, novo);

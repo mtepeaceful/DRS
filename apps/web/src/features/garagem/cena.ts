@@ -399,7 +399,9 @@ export function montarGaragem(
   performance.mark('drs:3d:montando');
   const renderizador = new WebGLRenderer({ antialias: true, alpha: true });
   const leve = desenhoPorSoftware();
-  let resolucao = leve ? 1 : Math.min(window.devicePixelRatio, 2);
+  // Proto: num aparelho forte, desenha com o dobro de pixels mesmo em monitor
+  // comum (supersampling): o palco é pequeno, 4x os pixels cabem folgado.
+  let resolucao = leve ? 1 : (window as unknown as { __proto?: boolean }).__proto && aparelhoForte() ? 2 : Math.min(window.devicePixelRatio, 2);
   renderizador.setPixelRatio(resolucao);
   renderizador.outputColorSpace = SRGBColorSpace;
   // Tone mapping neutro (Khronos PBR Neutral): segura os brilhos fortes sem
@@ -422,7 +424,7 @@ export function montarGaragem(
   // diretas abaixo só desenham a sombra e um contorno.
   const geradorDeReflexos = new PMREMGenerator(renderizador);
   const estudio = estudioDeFoto();
-  const reflexos = geradorDeReflexos.fromScene(estudio, 0.02).texture;
+  const reflexos = geradorDeReflexos.fromScene(estudio, 0.02, 0.1, 100, { size: (window as unknown as { __proto?: boolean }).__proto ? 512 : 256 }).texture;
   cena.environment = reflexos;
   cena.environmentIntensity = 1;
   liberarEstudio(estudio);
@@ -495,6 +497,17 @@ export function montarGaragem(
 
   let efeitos: Efeitos | null = null;
   let destruida = false;
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__palco = {
+      camera,
+      controles,
+      renderizador,
+      efeitos: () => efeitos,
+      pedir: () => {
+        pedido = true;
+      },
+    };
+  }
   // Vira verdadeiro quando a qualidade baixou: os efeitos não voltam mais.
   let reduzida = false;
 
@@ -538,7 +551,7 @@ export function montarGaragem(
     somaDosQuadros = 0;
     quadrosSeguidos = 0;
 
-    if (media <= QUADRO_LENTO_MS) {
+    if (media <= QUADRO_LENTO_MS || (window as unknown as { __semDegrau?: boolean }).__semDegrau) {
       return;
     }
 

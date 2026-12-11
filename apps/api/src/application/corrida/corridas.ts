@@ -8,12 +8,15 @@ import {
   type Composto,
   CorridaAoVivo,
   type CorridaAoVivoDTO,
-  carroOficial,
+  carroNaTela,
   carroParaCorrida,
+  carrosOficiais,
+  climasDaCorrida,
   circuitoDaCorrida,
   type DecisaoDaVolta,
   DESAFIOS_PREMIADOS_POR_DUPLA,
   type DesafioDTO,
+  type EscolhaDeClima,
   diaDaCorrida,
   DIAS_DO_LINK_DE_DESAFIO,
   ESTRATEGIA_PADRAO,
@@ -29,12 +32,12 @@ import {
   type PedidoDeLargadaDTO,
   PLANOS_DE_PNEUS,
   paraLargada,
-  pneuDeLargada,
+  pneuDoClima,
   pontosDaCorrida,
   premioDaCorrida,
   problemaNoInventario,
-  REGRAS_DAS_EQUIPES,
   refazerCorridaAoVivo,
+  refazerCorridaAoVivoV2,
   simularCorrida,
   TAMANHOS_DA_CORRIDA,
   TIPO_DO_MODO,
@@ -45,6 +48,7 @@ import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { Loja } from '../garagem/loja.js';
 import type { Candidato, CorridaGuardada, CorridaRepository } from '../ports/corrida-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
+import { GridDaCorrida } from './grid-da-corrida.js';
 
 export interface Relogio {
   agora: () => Date;
@@ -91,6 +95,7 @@ interface Sessao {
   tipo: TipoDeCorrida;
   circuito: CircuitoDaCorrida;
   semente: number;
+  clima: EscolhaDeClima;
   carros: CarroNaLargada[];
   tela: CarroNaTela[];
   corrida: CorridaAoVivo;
@@ -112,6 +117,7 @@ export class Corridas {
     protected readonly loja: Loja,
     protected readonly guardadas: CorridaRepository | null = null,
     protected readonly relogio: Relogio = RELOGIO_DE_VERDADE,
+    protected readonly grid: GridDaCorrida = new GridDaCorrida(null),
   ) {}
 
   protected circuito(id: string) {
@@ -240,7 +246,7 @@ export class Corridas {
     }
   }
 
-  /** Larga uma corrida ao vivo: o seu carro, os 11 oficiais e, se houver, outro usuário. */
+  /** Larga uma corrida ao vivo: o seu carro, os 22 pilotos oficiais e, se houver, outro usuário. */
   async largar(usuarioId: string, pedido: PedidoDeLargadaDTO): Promise<LargadaDTO> {
     await this.varrer();
 
@@ -321,30 +327,32 @@ export class Corridas {
 
     const semente = novaSemente(this.relogio.sortear);
     const voltas = TAMANHOS_DA_CORRIDA[pedido.tamanho];
-    const oficiais = REGRAS_DAS_EQUIPES.flatMap((equipe) => {
-      const oficial = carroOficial(equipe.id, ESTRATEGIA_PADRAO);
-      return oficial ? [oficial] : [];
-    });
+    const clima = pedido.clima ?? 'pista';
+    const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
 
     const carros: CarroNaLargada[] = [paraLargada(meu, pedido.pneu, pedido.motor)];
-    const tela: CarroNaTela[] = [{ id: meu.id, nome: meu.nome, equipe: meu.equipe, dono: null }];
+    const tela: CarroNaTela[] = [carroNaTela(carros[0] as CarroNaLargada, null)];
 
     if (rival) {
+      // O adversário larga com o pneu certo para o clima da largada.
+      const certo = pneuDoClima(climaDaLargada);
+      if (certo) rival.carro = { ...rival.carro, pneu: certo };
       carros.push(rival.carro);
-      tela.push({
-        id: rival.carro.id,
-        nome: rival.carro.nome,
-        equipe: rival.carro.equipe,
-        dono: rival.apelido,
-      });
+      tela.push(carroNaTela(rival.carro, rival.apelido));
     }
 
-    for (const oficial of oficiais) {
-      carros.push(paraLargada(oficial, pneuDeLargada(semente, carros.length), 'normal'));
-      tela.push({ id: oficial.id, nome: oficial.nome, equipe: oficial.equipe, dono: null });
+    for (const oficial of carrosOficiais(
+      this.grid.atual(),
+      circuito,
+      semente,
+      climaDaLargada,
+      carros.length,
+    )) {
+      carros.push(oficial);
+      tela.push(carroNaTela(oficial, null));
     }
 
-    const corrida = new CorridaAoVivo({ semente, circuito, voltas, carros });
+    const corrida = new CorridaAoVivo({ semente, circuito, voltas, carros, clima });
     const largada = corrida.largada();
     const id = randomUUID();
 
@@ -354,6 +362,7 @@ export class Corridas {
       tipo,
       circuito,
       semente,
+      clima,
       carros,
       tela,
       corrida,
@@ -370,6 +379,7 @@ export class Corridas {
       circuito: circuito.id,
       voltas,
       tempoDaVolta: circuito.tempoDaVolta,
+      clima,
       carros: tela,
       voce: 0,
       rival: rival ? 1 : null,
@@ -470,7 +480,8 @@ export class Corridas {
     if (tipo !== 'treino' && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 2,
+        versao: 3,
+        clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
         voltas: corrida.voltas,
@@ -528,23 +539,20 @@ export class Corridas {
     const donos = (indice: number) =>
       indice === 0 ? guardada.piloto : indice === rival ? guardada.adversario : null;
 
-    if (guardada.versao === 2) {
+    if (guardada.versao === 2 || guardada.versao === 3) {
       const carros = guardada.carros as CarroNaLargada[];
-      const corrida = refazerCorridaAoVivo(
-        { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros },
-        0,
-        guardada.decisoes ?? [],
-      );
+      const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
+      const clima = guardada.clima ?? 'pista';
+      const corrida =
+        guardada.versao === 3
+          ? refazerCorridaAoVivo({ ...pedido, clima }, 0, guardada.decisoes ?? [])
+          : refazerCorridaAoVivoV2(pedido, 0, guardada.decisoes ?? []);
       return {
         circuito: circuito.id,
         voltas: corrida.voltas,
         tempoDaVolta: circuito.tempoDaVolta,
-        carros: carros.map((carro, indice) => ({
-          id: carro.id,
-          nome: carro.nome,
-          equipe: carro.equipe,
-          dono: donos(indice),
-        })),
+        ...(guardada.versao === 3 ? { clima } : {}),
+        carros: carros.map((carro, indice) => carroNaTela(carro, donos(indice))),
         voce: 0,
         rival,
         voltasDaCorrida: corrida.historico,

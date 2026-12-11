@@ -29,6 +29,7 @@ import type { CarteiraRepository } from './application/ports/carteira-repository
 import type { CorridaRepository } from './application/ports/corrida-repository.js';
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
 import { Corridas } from './application/corrida/corridas.js';
+import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
 import { Loja } from './application/garagem/loja.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
@@ -42,6 +43,7 @@ import type { FonteDosCircuitos } from './application/ports/fonte-dos-circuitos.
 import type { FonteDeDadosDaF1 } from './application/ports/fonte-de-dados-da-f1.js';
 import type { FonteDeNoticias } from './application/ports/fonte-de-noticias.js';
 import type { FonteDoCampeonato } from './application/ports/fonte-do-campeonato.js';
+import type { FonteDoGrid } from './application/ports/fonte-do-grid.js';
 import type { ImportacaoRepository } from './application/ports/importacao-repository.js';
 import type { PilotoRepository } from './application/ports/piloto-repository.js';
 import { agendarTarefas } from './infra/agendar-tarefas.js';
@@ -51,6 +53,7 @@ import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
 import { rotasLoja } from './infra/http/rotas-loja.js';
 import { rotasCorridas } from './infra/http/rotas-corridas.js';
+import { rotasGridDaCorrida } from './infra/http/rotas-grid-da-corrida.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
 import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
@@ -87,6 +90,8 @@ export interface ConfiguracaoDoApp {
   galeria: GaleriaDeFotos;
   campeonato: FonteDoCampeonato;
   noticias: FonteDeNoticias;
+  /** Resultados da temporada para as notas do grid da corrida. Sem ela, vale a reserva. */
+  grid?: FonteDoGrid;
   /** Cadastro e login dos usuários. Sem ela, a API não atende /conta. */
   conta?: { autenticacao: Autenticacao; urlDoSite: string; emailsDoGodMode?: string[] };
   origensPermitidas?: string[];
@@ -106,6 +111,7 @@ export async function buildApp(
     galeria,
     campeonato,
     noticias,
+    grid,
     conta,
     origensPermitidas = [],
     tarefasEmSegundoPlano = false,
@@ -140,6 +146,10 @@ export async function buildApp(
 
   app.get('/health', () => ({ status: 'ok' }));
 
+  const gridDaCorrida = new GridDaCorrida(grid ?? null);
+  if (tarefasEmSegundoPlano) gridDaCorrida.atual();
+  await app.register(rotasGridDaCorrida, { grid: gridDaCorrida });
+
   if (conta) {
     await app.register(rotasConta, conta);
 
@@ -151,7 +161,7 @@ export async function buildApp(
         await app.register(rotasLoja, { ...conta, loja });
         await app.register(rotasCorridas, {
           ...conta,
-          corridas: new Corridas(garagens, loja, corridas ?? null),
+          corridas: new Corridas(garagens, loja, corridas ?? null, undefined, gridDaCorrida),
           ...(corridas ? { ranking: corridas } : {}),
         });
       }

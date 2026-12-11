@@ -108,6 +108,13 @@ export const rotas: RouteObject[] = [
           import('../features/corrida/CorridaPage').then((m) => ({ Component: m.CorridaPage })),
       },
       {
+        path: 'corrida/grid',
+        lazy: () =>
+          import('../features/corrida/GridDaCorridaPage').then((m) => ({
+            Component: m.GridDaCorridaPage,
+          })),
+      },
+      {
         path: 'corrida/:id',
         lazy: () =>
           import('../features/corrida/CorridaGuardadaPage').then((m) => ({

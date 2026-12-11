@@ -183,11 +183,13 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     ],
   },
   {
+    // Só a cor da faixa no carro: o composto de verdade é escolhido na
+    // largada e no box da corrida, então aqui não muda número nenhum.
     id: 'pneus',
     pecas: [
       { id: 'medio', nivel: 1, custo: 0, efeito: {} },
-      { id: 'macio', nivel: 1, custo: 0, efeito: { curva: 6, tracao: 6, confiabilidade: -8 } },
-      { id: 'duro', nivel: 1, custo: 0, efeito: { curva: -4, tracao: -3, confiabilidade: 7 } },
+      { id: 'macio', nivel: 1, custo: 0, efeito: {} },
+      { id: 'duro', nivel: 1, custo: 0, efeito: {} },
     ],
   },
   {

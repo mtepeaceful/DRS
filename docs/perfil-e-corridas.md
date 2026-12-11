@@ -38,11 +38,18 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 
 ## Corridas
 
-- **Corrida ao vivo** (`packages/contracts/src/corrida-ao-vivo.ts`): o seu carro larga com os 11 carros oficiais (e, valendo ou contra amigo, mais o carro do outro usuário). A corrida anda uma volta por vez; a cada volta você decide:
-    - **Box:** parar e pôr macio, médio ou duro (a parada custa 14 s; o pneu gasto perde cada vez mais tempo).
+- **Corrida ao vivo** (`packages/contracts/src/corrida-ao-vivo.ts`, motor da versão 3): o seu carro larga com os **22 pilotos oficiais**, 2 por equipe (e, valendo ou contra amigo, mais o carro do outro usuário). A corrida anda uma volta por vez; a cada volta você decide:
+    - **Box:** parar e pôr macio, médio, duro, intermediário ou de chuva. A perda é o pit lane real da pista (`PERDA_NO_BOX`, 18,5 a 28,5 s, contando 65% porque a corrida é curta) mais a parada: 2,0 a 3,2 s pela nota dos mecânicos, com 2% a 5% de chance de pneu preso (+3 a +10 s). Se os dois carros da mesma equipe param na mesma volta, o segundo espera o primeiro (double stack); as equipes evitam isso, menos na troca por chuva.
     - **Motor:** econômico, normal ou ataque (mais rápido, gasta mais bateria e arrisca mais quebra).
     - **Boost de ultrapassagem:** 3 cargas por corrida, vale uma volta e só a até 1 s do carro da frente; gasta bateria.
-    - Os carros oficiais (e o do outro usuário) decidem sozinhos. Ritmo = atributos × pesos da pista, acerto, pneu, motor, bateria, chuva e um pouco de sorte; a confiabilidade decide as quebras. Mesma semente e mesmas decisões dão a mesma corrida.
+    - **Carro:** reta, curva, tração e frenagem fazem o ritmo (pesos da pista; na chuva, tração e curva pesam mais). Energia é o tamanho da bateria; confiabilidade, a chance de quebra. Acerto certo para a pista (altura e asa) vale até 0,5 s por volta. O pneu da garagem é só a cor da faixa: o composto é escolhido na largada e no box.
+    - **Piloto** (`grid-oficial.ts`): ritmo (±3 pontos no carro), ataque (a diferença que precisa para passar e para segurar), largada (1ª volta), pneus (desgaste) e consistência (pesa na chuva; os incidentes usam). Carro de usuário corre com um piloto médio (50).
+    - **Clima:** escolhido na largada: seco, chuva leve, chuva forte ou o da pista (sorteado pela chance real, pode começar no meio). Slick na chuva perde 6,5 a 13,6 s por volta; pneu de chuva no seco é lento e derrete.
+    - Os carros oficiais (e o do outro usuário) decidem sozinhos. Mesma semente e mesmas decisões dão a mesma corrida. No fim, a tela mostra também os construtores da corrida (pontos 25-18-15… dos dois carros somados).
+- **Grid oficial** (`GET /corridas/grid`, página `/corrida/grid`): a API calcula as notas dos resultados da temporada na Jolpica (`FonteGridJolpica`, recalcula a cada 12 h sem fazer a largada esperar):
+    - nota do carro pelos pontos do construtor (61 ao último, 77 ao primeiro); perfil de reta/curva/tração/frenagem pela classificação da equipe em cada pista cruzada com os pesos da pista; confiabilidade pelos abandonos; mecânicos pelo tempo no pit lane comparado à mediana de cada corrida;
+    - pilotos comparados ao companheiro de equipe (mesmo carro): classificação e chegada (ritmo), posições ganhas (ataque e largada) e abandonos (consistência); poucas corridas puxam a nota para 50. A Jolpica não separa batida de quebra, e não há dado de desgaste de pneu (fica 50).
+    - Sem dados (Jolpica fora), vale a reserva `gridDeReserva()`: grid de 2026 com carro pelo nível de tecnologia e todos os pilotos e mecânicos em 50.
 - **Duração:** normal (12 voltas) ou longa (24). Na tela, cada volta leva uns 10 s (2× e 4× para acelerar).
 - **Contra trapaça:** com conta, a corrida roda no servidor (`POST /conta/corridas` larga, `POST /conta/corridas/:id/volta` manda a decisão e recebe a volta, `POST /conta/corridas/:id/fim` termina no piloto automático). A semente não sai do servidor. Cada usuário tem uma corrida por vez; largar outra ou ficar 10 min parado termina a anterior no piloto automático. Se o servidor reiniciar no meio, a corrida some sem custo. Sem conta, o treino roda no navegador e não vale créditos.
 - **24 pistas** com pesos e chance de chuva. Traçados de [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, licença em `apps/web/src/features/corrida/TRACADOS-LICENCA.md`).
@@ -50,7 +57,7 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 - **Valendo pontos:** entra no grid o carro exposto de alguém com pontos e nota parecidos. Chegar na frente dele vale +30 pontos; atrás, −20. Créditos pela posição, de 120 (1º) a 30 (último). Divisões: Kart, F4 (300), F3 (600), F2 (1.000) e F1 (1.500). Ranking em `/ranking`.
 - **Desafio de amigo:** pelo apelido (modo `amigo`) ou por link (`POST /conta/desafios` cria, `GET /desafios/:codigo` abre, e quem aceita larga com o modo `link`). O link guarda o carro de quem desafiou como estava na hora e vale 7 dias. Não mexe no ranking: mostra o placar da dupla e paga 20 CR para cada um nos 3 primeiros desafios do dia da dupla.
 - **Limites:** prêmio cheio nas 10 primeiras corridas do dia (depois, 10%) e no máximo 60 corridas por dia, no horário de Brasília.
-- Corridas valendo e desafios ficam na tabela `corridas` (`versao` 2 guarda a semente, o grid e as suas decisões; a `versao` 1 é a corrida antiga de dois carros), com replay em `/corrida/:id` e histórico no perfil.
+- Corridas valendo e desafios ficam na tabela `corridas` (`versao` 3 guarda a semente, o grid com os pilotos, o clima e as suas decisões; a `versao` 2, de 1 carro por equipe, refaz com o motor congelado em `corrida-ao-vivo-v2.ts`; a `versao` 1 é a corrida antiga de dois carros), com replay em `/corrida/:id` e histórico no perfil.
 
 ## Próximos passos
 

@@ -407,6 +407,16 @@
   font-weight: 800;
 }
 
+.numeroDoPiloto {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.35em;
+  color: var(--cor-texto-suave);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 .nomeNaPosicao {
   overflow: hidden;
   font-weight: 700;
@@ -612,4 +622,27 @@
   order: -1;
   grid-column: 1 / -1;
   scroll-margin-top: 80px;
+}
+
+/* Página do grid: nota com barrinha e a explicação das notas. */
+.notaComBarra {
+  display: inline-grid;
+  grid-template-columns: 4rem auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notaComBarra .barra > span {
+  background: var(--cor-texto-suave);
+}
+
+.explicacao {
+  display: grid;
+  max-width: 70ch;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+  padding-left: 1.2rem;
+  color: var(--cor-texto-suave);
+  line-height: 1.55;
 }

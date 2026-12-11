@@ -1,0 +1,1 @@
+ALTER TABLE "corridas" ADD COLUMN "clima" varchar(8);

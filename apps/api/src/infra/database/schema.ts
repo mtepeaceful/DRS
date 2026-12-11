@@ -216,9 +216,14 @@ export const corridas = pgTable(
     semente: integer().notNull(),
     pilotoId: text('piloto_id').references(() => usuarios.id, { onDelete: 'set null' }),
     adversarioId: text('adversario_id').references(() => usuarios.id, { onDelete: 'set null' }),
-    /** 1 = simulação de uma vez; 2 = corrida ao vivo (grid cheio e decisões). */
+    /**
+     * 1 = simulação de uma vez; 2 = corrida ao vivo (1 carro por equipe);
+     * 3 = corrida ao vivo com os pilotos (2 por equipe) e o clima escolhido.
+     */
     versao: smallint().notNull().default(1),
     voltas: smallint(),
+    /** O clima escolhido na largada (versão 3). */
+    clima: varchar({ length: 8 }),
     carros: jsonb().notNull(),
     /** O carro do adversário em `carros`. */
     rival: smallint(),

@@ -8,6 +8,7 @@ import { comCache, comCachePorChave } from './infra/cache/com-cache.js';
 import { FonteCampeonatoJolpica } from './infra/f1/fonte-campeonato-jolpica.js';
 import { FonteCircuitosJolpica } from './infra/f1/fonte-circuitos-jolpica.js';
 import { FonteEquipesJolpica } from './infra/f1/fonte-equipes-jolpica.js';
+import { FonteGridJolpica } from './infra/f1/fonte-grid-jolpica.js';
 import { FonteHistoriaJolpica } from './infra/f1/fonte-historia-jolpica.js';
 import { FonteJolpicaOpenF1 } from './infra/f1/fonte-jolpica-openf1.js';
 import { FonteRssMotorsport } from './infra/noticias/fonte-rss-motorsport.js';
@@ -138,6 +139,7 @@ const app = await buildApp(
     },
     enciclopedia: { verbete: (artigo, idioma = 'pt') => verbeteEmCache[idioma](artigo) },
     galeria: { foto: fotoEmCache },
+    grid: new FonteGridJolpica(env.TEMPORADA),
     campeonato: {
       buscarCampeonato: campeonatoEmCache,
       buscarCalendario: calendarioEmCache,

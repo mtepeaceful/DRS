@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe('corrida de treino', () => {
-  it('sem conta, corre neste navegador contra os 11 oficiais e mostra o resultado', async () => {
+  it('sem conta, corre neste navegador contra os 22 pilotos oficiais e mostra o resultado', async () => {
     guardarNoNavegador();
     const { usuario } = renderizar('/corrida');
 
@@ -64,14 +64,14 @@ describe('corrida de treino', () => {
     await waitFor(() =>
       expect(
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),
-      ).toHaveLength(12),
+      ).toHaveLength(23),
     );
     await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
 
     const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
     const resultado = manchete.closest('section') as HTMLElement;
     expect(
-      within(resultado).getByText(/Você terminou em \d+º de 12|Seu carro não terminou/),
+      within(resultado).getByText(/Você terminou em \d+º de 23|Seu carro não terminou/),
     ).toBeVisible();
     expect(within(resultado).queryByText(/CR/)).toBeNull();
   });
@@ -103,6 +103,7 @@ describe('corrida de treino', () => {
       tamanho: 'normal',
       pneu: 'macio',
       motor: 'ataque',
+      clima: 'pista',
     });
 
     await usuario.click(await screen.findByRole('button', { name: '4×' }));
@@ -197,6 +198,7 @@ describe('desafio de amigo', () => {
       tamanho: 'normal',
       pneu: 'medio',
       motor: 'normal',
+      clima: 'pista',
       apelido: 'Mello',
     });
     expect(await screen.findByText('Placar dos desafios: você 3 × 2 @Mello')).toBeVisible();
@@ -223,7 +225,13 @@ describe('desafio de amigo', () => {
 
     expect(await screen.findByRole('link', { name: /\/desafio\/abc123$/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Compartilhar o link' })).toBeVisible();
-    expect(pedido).toEqual({ vaga: 0, circuito: 'interlagos', pneu: 'medio', motor: 'normal' });
+    expect(pedido).toEqual({
+      vaga: 0,
+      circuito: 'interlagos',
+      pneu: 'medio',
+      motor: 'normal',
+      clima: 'pista',
+    });
   });
 
   it('o amigo abre o link, aceita com o carro dele e vê o placar', async () => {
@@ -271,6 +279,7 @@ describe('desafio de amigo', () => {
       tamanho: 'normal',
       pneu: 'medio',
       motor: 'normal',
+      clima: 'pista',
     });
     expect(await screen.findByText('@Mello chegou na sua frente.')).toBeVisible();
     expect(screen.getByText('Placar dos desafios: você 2 × 3 @Mello')).toBeVisible();
@@ -292,5 +301,42 @@ describe('desafio de amigo', () => {
 
     expect(await screen.findByText('Esse desafio não existe ou já expirou')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ir para as corridas' })).toBeVisible();
+  });
+});
+
+describe('grid de pilotos e clima', () => {
+  it('a página do grid mostra os 22 pilotos, os carros e como as notas contam', async () => {
+    renderizar('/corrida/grid');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Quem está no grid', level: 1 }),
+    ).toBeVisible();
+    expect(await screen.findByText('Andrea Kimi Antonelli')).toBeVisible();
+    expect(screen.getByText('Max Verstappen')).toBeVisible();
+    expect(screen.getByText(/vale a reserva/)).toBeVisible();
+    const [carros, pilotos] = screen.getAllByRole('table');
+    expect(within(carros as HTMLElement).getAllByRole('row')).toHaveLength(12);
+    expect(within(pilotos as HTMLElement).getAllByRole('row')).toHaveLength(23);
+    expect(screen.getByRole('heading', { name: 'Como as notas contam na corrida' })).toBeVisible();
+  });
+
+  it('chuva forte escolhida já põe o pneu de chuva e vai no pedido', async () => {
+    conectar();
+    const corrida = servidorDeCorrida({ circuito: 'interlagos' });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.click(await screen.findByRole('radio', { name: /Chuva forte/ }));
+    expect(screen.getByRole('radio', { name: /Para chuva forte\. Fora dela/ })).toBeChecked();
+    await usuario.click(screen.getByRole('button', { name: 'Largar' }));
+
+    await waitFor(() =>
+      expect(corrida.pedidos.largada).toMatchObject({ clima: 'forte', pneu: 'chuva' }),
+    );
+    expect(
+      await within(await screen.findByRole('list', { name: 'Posições' })).findAllByText(
+        /Verstappen|Antonelli|Leclerc|Hamilton/,
+      ),
+    ).toHaveLength(4);
   });
 });

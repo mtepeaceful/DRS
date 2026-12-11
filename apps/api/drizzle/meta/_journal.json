@@ -113,6 +113,13 @@
       "when": 1796993481213,
       "tag": "0015_guarda_as_corridas_ao_vivo",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797011005067,
+      "tag": "0016_guarda_o_clima_das_corridas",
+      "breakpoints": true
     }
   ]
 }

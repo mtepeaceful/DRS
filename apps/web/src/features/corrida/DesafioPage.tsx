@@ -24,7 +24,7 @@ const TEXTOS = {
     titulo: (apelido: string) => `@${apelido} te desafiou`,
     desafiou: 'te desafiou',
     resumo: (pista: string, carro: string, equipe: string, nota: number) =>
-      `Em ${pista}, contra o carro "${carro}" (${equipe}, nota ${nota}), com os 11 carros oficiais no grid. Escolha o seu carro e largue: quem chegar na frente leva.`,
+      `Em ${pista}, contra o carro "${carro}" (${equipe}, nota ${nota}), com os 22 pilotos oficiais no grid. Escolha o seu carro e largue: quem chegar na frente leva.`,
     validoAte: (data: string) => `O link vale até ${data}.`,
     premio:
       'Não mexe no ranking: vale o placar entre vocês e 20 créditos para cada um nos 3 primeiros desafios do dia.',
@@ -46,7 +46,7 @@ const TEXTOS = {
     titulo: (apelido: string) => `@${apelido} challenged you`,
     desafiou: 'challenged you',
     resumo: (pista: string, carro: string, equipe: string, nota: number) =>
-      `At ${pista}, against the car "${carro}" (${equipe}, rating ${nota}), with the 11 official cars on the grid. Pick your car and start: whoever finishes ahead wins.`,
+      `At ${pista}, against the car "${carro}" (${equipe}, rating ${nota}), with the 22 official drivers on the grid. Pick your car and start: whoever finishes ahead wins.`,
     validoAte: (data: string) => `The link is valid until ${data}.`,
     premio:
       'It does not touch the ranking: it counts for the score between you two and 20 credits each for the first 3 challenges of the day.',
@@ -76,7 +76,11 @@ export function DesafioPage() {
   const primeira = Math.max(0, vagas.findIndex(Boolean));
   const [vaga, setVaga] = useState<number | null>(null);
   const [tamanho, setTamanho] = useState<TamanhoDaCorrida>('normal');
-  const [largada, setLargada] = useState<Largada>({ pneu: 'medio', motor: 'normal' });
+  const [largada, setLargada] = useState<Largada>({
+    pneu: 'medio',
+    motor: 'normal',
+    clima: 'pista',
+  });
   const [naPista, setNaPista] = useState<{ fonte: FonteDaCorrida; chave: number } | null>(null);
   const [fim, setFim] = useState<{ fim: FimDaCorridaDTO; abandonou: boolean } | null>(null);
   const [largando, setLargando] = useState(false);

@@ -2,18 +2,19 @@ import {
   type CarroMontadoDTO,
   CorridaAoVivo,
   type CorridaAoVivoDTO,
-  carroOficial,
+  carroNaTela,
   carroParaCorrida,
+  carrosOficiais,
   circuitoDaCorrida,
+  climasDaCorrida,
   type DecisaoDaVolta,
   ESTRATEGIA_PADRAO,
   type FimDaCorridaDTO,
+  type GridOficialDTO,
   type LargadaDTO,
   novaSemente,
   type PedidoDeLargadaDTO,
   paraLargada,
-  pneuDeLargada,
-  REGRAS_DAS_EQUIPES,
   type RespostaDaVoltaDTO,
   type RespostaDoFimDTO,
   TAMANHOS_DA_CORRIDA,
@@ -48,21 +49,24 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
 /** Treino sem conta: a mesma corrida, rodando aqui, sem créditos. */
 export function largarNoNavegador(
   carro: CarroMontadoDTO,
-  pedido: Pick<PedidoDeLargadaDTO, 'circuito' | 'tamanho' | 'pneu' | 'motor'>,
+  pedido: Pick<PedidoDeLargadaDTO, 'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima'>,
+  grid: GridOficialDTO,
 ): FonteDaCorrida | null {
   const circuito = circuitoDaCorrida(pedido.circuito);
   const meu = carroParaCorrida('voce', carro, null, ESTRATEGIA_PADRAO);
   if (!circuito || !meu) return null;
 
   const semente = novaSemente();
-  const carros = [paraLargada(meu, pedido.pneu, pedido.motor)];
-  for (const equipe of REGRAS_DAS_EQUIPES) {
-    const oficial = carroOficial(equipe.id, ESTRATEGIA_PADRAO);
-    if (oficial) carros.push(paraLargada(oficial, pneuDeLargada(semente, carros.length), 'normal'));
-  }
+  const clima = pedido.clima ?? 'pista';
+  const voltasDaCorrida = TAMANHOS_DA_CORRIDA[pedido.tamanho];
+  const climaDaLargada = climasDaCorrida(semente, circuito, voltasDaCorrida, clima)[0] ?? 'seco';
+  const carros = [
+    paraLargada(meu, pedido.pneu, pedido.motor),
+    ...carrosOficiais(grid, circuito, semente, climaDaLargada, 1),
+  ];
 
-  const voltas = TAMANHOS_DA_CORRIDA[pedido.tamanho];
-  const motor = new CorridaAoVivo({ semente, circuito, voltas, carros });
+  const voltas = voltasDaCorrida;
+  const motor = new CorridaAoVivo({ semente, circuito, voltas, carros, clima });
   const largada = motor.largada();
   const fim = (): FimDaCorridaDTO | null => {
     if (!motor.terminou) return null;
@@ -86,7 +90,8 @@ export function largarNoNavegador(
       circuito: circuito.id,
       voltas,
       tempoDaVolta: circuito.tempoDaVolta,
-      carros: carros.map(({ id, nome, equipe }) => ({ id, nome, equipe, dono: null })),
+      clima,
+      carros: carros.map((item) => carroNaTela(item, null)),
       voce: 0,
       rival: null,
       voltasDaCorrida: [largada],

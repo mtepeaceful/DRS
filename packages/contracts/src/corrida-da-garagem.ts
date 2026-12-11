@@ -1,15 +1,33 @@
 import { z } from 'zod';
 import {
+  type CarroNaLargada,
+  type Clima,
   COMPOSTOS_DA_CORRIDA,
   corridaAoVivoSchema,
+  ESCOLHAS_DE_CLIMA,
+  paraLargada,
+  pneuDeLargada,
   decisaoDaVoltaSchema,
   TAMANHOS_DA_CORRIDA,
   type TamanhoDaCorrida,
   voltaDaCorridaSchema,
 } from './corrida-ao-vivo.js';
-import { type CarroNaCorrida, type EstrategiaDTO, MODOS_DO_MOTOR } from './corrida.js';
+import {
+  type CarroNaCorrida,
+  type CircuitoDaCorrida,
+  type EstrategiaDTO,
+  MODOS_DO_MOTOR,
+} from './corrida.js';
 import { fichaComInventario, type InventarioDTO } from './economia.js';
-import { ANO_PADRAO, type CarroMontadoDTO, LIMITE_DE_CARROS, regraDaEquipe } from './garagem.js';
+import {
+  ANO_PADRAO,
+  type CarroMontadoDTO,
+  LIMITE_DE_CARROS,
+  type Montagem,
+  montagemPadrao,
+  regraDaEquipe,
+} from './garagem.js';
+import type { GridOficialDTO } from './grid-oficial.js';
 
 /**
  * As corridas da garagem: treino contra os carros oficiais, corrida valendo
@@ -93,6 +111,58 @@ export function carroOficial(equipe: string, estrategia: EstrategiaDTO): CarroNa
   );
 }
 
+/** O acerto que a equipe oficial leva para a pista (altura e asa certas). */
+function acertoDaPista(circuito: CircuitoDaCorrida): Montagem {
+  const asa = { carga: 'carga', arrasto: 'arrasto', equilibrio: 'padrao' } as const;
+  return {
+    ...montagemPadrao(),
+    altura: circuito.acerto.altura,
+    'asa-traseira': asa[circuito.acerto.asas],
+  };
+}
+
+/**
+ * Os carros oficiais da largada: os pilotos do grid (2 por equipe), cada um
+ * no carro da equipe, com o acerto da pista e os mecânicos da equipe. O id é
+ * "oficial:" + o id do piloto. `primeiro` é o índice do 1º deles na largada
+ * (a sorte do pneu de largada usa o índice).
+ */
+export function carrosOficiais(
+  grid: GridOficialDTO,
+  circuito: CircuitoDaCorrida,
+  semente: number,
+  clima: Clima,
+  primeiro: number,
+): CarroNaLargada[] {
+  const montagem = acertoDaPista(circuito);
+  return grid.pilotos.flatMap((piloto, posicao) => {
+    const equipe = grid.equipes.find((e) => e.id === piloto.equipe);
+    if (!equipe) return [];
+    const doPiloto = {
+      id: piloto.id,
+      nome: piloto.nome,
+      sigla: piloto.sigla,
+      numero: piloto.numero,
+      notas: piloto.notas,
+    };
+    return [
+      paraLargada(
+        {
+          id: `oficial:${piloto.id}`,
+          nome: piloto.nome.slice(0, 40),
+          equipe: equipe.id,
+          atributos: { ...equipe.atributos },
+          montagem,
+          estrategia: { pneus: 'medio-duro', motor: 'normal' },
+        },
+        pneuDeLargada(semente, primeiro + posicao, clima),
+        'normal',
+        { piloto: doPiloto, mecanicos: equipe.mecanicos },
+      ),
+    ];
+  });
+}
+
 export const MODOS_DA_CORRIDA = ['treino', 'valendo', 'amigo', 'link'] as const;
 
 export type ModoDaCorrida = (typeof MODOS_DA_CORRIDA)[number];
@@ -119,6 +189,8 @@ export const pedidoDeLargadaSchema = z.object({
   tamanho: z.enum(Object.keys(TAMANHOS_DA_CORRIDA) as [TamanhoDaCorrida, ...TamanhoDaCorrida[]]),
   pneu: z.enum(COMPOSTOS_DA_CORRIDA),
   motor: z.enum(MODOS_DO_MOTOR),
+  /** O clima: fixo ou o da pista (sorteado pela chance de chuva real). */
+  clima: z.enum(ESCOLHAS_DE_CLIMA).default('pista'),
   /** O apelido do amigo, no modo amigo. */
   apelido: z.string().max(40).optional(),
   /** O código do link, no modo link. */

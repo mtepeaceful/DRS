@@ -4,6 +4,8 @@ import {
   type FimDaCorridaDTO,
   type PedidoDeDesafioDTO,
   corridaGuardadaSchema,
+  gridDeReserva,
+  gridOficialSchema,
   rankingSchema,
 } from '@drs/contracts';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -61,3 +63,14 @@ export function desafio(codigo: string) {
     retry: false,
   });
 }
+
+/**
+ * O grid oficial da corrida (os 22 pilotos e as notas). Se a API não
+ * responder, vale a reserva: a corrida de treino nunca fica sem grid.
+ */
+export const gridDaCorrida = queryOptions({
+  queryKey: ['corridas', 'grid'],
+  queryFn: ({ signal }) =>
+    buscar('/corridas/grid', gridOficialSchema, { signal }).catch(() => gridDeReserva()),
+  staleTime: 10 * 60_000,
+});

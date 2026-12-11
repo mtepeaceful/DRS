@@ -163,15 +163,18 @@ export const PECAS_EN: Record<string, { nome: string; descricao: string }> = {
   },
   'pneus:medio': {
     nome: 'Medium',
-    descricao: 'Yellow stripe. The middle ground between grip and life.',
+    descricao:
+      'Yellow stripe. Just the colour on the car: you pick the race compound at the start and in the pits.',
   },
   'pneus:macio': {
     nome: 'Soft',
-    descricao: 'Red stripe. More grip, wears out fast.',
+    descricao:
+      'Red stripe. Just the colour on the car: you pick the race compound at the start and in the pits.',
   },
   'pneus:duro': {
     nome: 'Hard',
-    descricao: 'White stripe. Lasts the whole race, with less grip.',
+    descricao:
+      'White stripe. Just the colour on the car: you pick the race compound at the start and in the pits.',
   },
   'bateria:padrao': {
     nome: 'Homologated battery',

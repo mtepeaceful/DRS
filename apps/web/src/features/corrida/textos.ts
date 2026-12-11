@@ -80,6 +80,28 @@ export const TEXTOS_DA_CORRIDA = {
           return `Volta mais rápida: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
         case 'boost':
           return `${nome(evento.carro)} usa o boost de ultrapassagem.`;
+        case 'erro':
+          return `${nome(evento.carro)} roda e perde alguns segundos. Amarela no trecho.`;
+        case 'toque':
+          return `Toque entre ${nome(evento.carro)} e ${nome(evento.alvo)}!`;
+        case 'dano':
+          return `${nome(evento.carro)} danifica a asa: bandeira preta e laranja, precisa ir ao box.`;
+        case 'batida':
+          return `${nome(evento.carro)} bate e abandona${evento.forte ? ', uma batida forte' : ''}.`;
+        case 'vsc':
+          return 'Safety car virtual: todos devagar, sem ultrapassar. Box mais barato.';
+        case 'vsc-fim':
+          return 'VSC terminando: bandeira verde na próxima volta.';
+        case 'safety-car':
+          return 'Safety car na pista! O pelotão se junta e o box fica pela metade do tempo.';
+        case 'safety-car-sai':
+          return 'Safety car entra nesta volta: relargada em seguida.';
+        case 'relargada':
+          return 'Relargada! Bandeira verde.';
+        case 'bandeira-vermelha':
+          return 'Bandeira vermelha! Corrida interrompida: troca de pneu grátis e relargada parada.';
+        case 'bandeira-azul':
+          return `Bandeira azul para ${nome(evento.carro)}: deixa o líder passar.`;
       }
     },
     volta: (volta: number, total: number) => `Volta ${Math.min(volta, total)} de ${total}`,
@@ -140,6 +162,28 @@ export const TEXTOS_DA_CORRIDA = {
           return `Fastest lap: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
         case 'boost':
           return `${nome(evento.carro)} uses the overtaking boost.`;
+        case 'erro':
+          return `${nome(evento.carro)} spins and loses a few seconds. Yellow in that sector.`;
+        case 'toque':
+          return `Contact between ${nome(evento.carro)} and ${nome(evento.alvo)}!`;
+        case 'dano':
+          return `${nome(evento.carro)} damages the wing: black and orange flag, must pit.`;
+        case 'batida':
+          return `${nome(evento.carro)} crashes out${evento.forte ? ', a heavy crash' : ''}.`;
+        case 'vsc':
+          return 'Virtual safety car: everyone slows down, no overtaking. Pit stops cost less.';
+        case 'vsc-fim':
+          return 'VSC ending: green flag next lap.';
+        case 'safety-car':
+          return 'Safety car out! The field bunches up and a pit stop costs half the time.';
+        case 'safety-car-sai':
+          return 'Safety car in this lap: restart next.';
+        case 'relargada':
+          return 'Restart! Green flag.';
+        case 'bandeira-vermelha':
+          return 'Red flag! Race stopped: free tyre change and a standing restart.';
+        case 'bandeira-azul':
+          return `Blue flag for ${nome(evento.carro)}: let the leader through.`;
       }
     },
     volta: (volta: number, total: number) => `Lap ${Math.min(volta, total)} of ${total}`,

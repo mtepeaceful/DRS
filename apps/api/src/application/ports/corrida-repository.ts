@@ -18,7 +18,7 @@ export interface NovaCorrida {
    * 1 = simulação de uma vez (2 carros); 2 = corrida ao vivo, com grid cheio e
    * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima.
    */
-  versao: 1 | 2 | 3;
+  versao: 1 | 2 | 3 | 4;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

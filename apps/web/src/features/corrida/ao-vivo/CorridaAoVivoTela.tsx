@@ -1,25 +1,34 @@
 import {
+  type BandeiraDaCorrida,
   CARGAS_DE_BOOST,
   construtoresDaCorrida,
   COMPOSTOS_DA_CORRIDA,
   type Composto,
   type CorridaAoVivoDTO,
   type DecisaoDaVolta,
+  FATOR_DO_BOX_NEUTRALIZADO,
+  type FatoresDeRisco,
   type FimDaCorridaDTO,
   JANELA_DO_BOOST,
   MODOS_DO_MOTOR,
+  multiplicadorDeRisco,
+  nivelDeRisco,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
+import type { IdDaBandeira } from '../../../shared/lib/bandeirasDaPista';
+import { BandeiraDaPista } from '../../../shared/ui/BandeiraDaPista';
 import botao from '../../../shared/ui/botao.module.css';
 import { useMensagemDaConta } from '../../conta/mensagens';
+import { termosNoIdioma } from '../../glossario/noIdioma';
 import { equipePorId } from '../../montagem/catalogo';
 import { coresDosCarros } from '../cores';
 import { pistaDoCircuito } from '../pista';
 import { COR_DO_PNEU, TEXTOS_DA_CORRIDA } from '../textos';
 import styles from '../Corrida.module.css';
 import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import { EfeitosDaCorrida } from './efeitos';
 import type { FonteDaCorrida } from './fonte';
 import {
   diferencaParaOLider,
@@ -35,6 +44,20 @@ import {
 /** Segundos de tela por volta na velocidade 1×. */
 const SEGUNDOS_POR_VOLTA = 10;
 const VELOCIDADES = [1, 2, 4] as const;
+
+type BandeiraNaTela = Exclude<BandeiraDaCorrida, 'verde'> | 'verde' | 'quadriculada';
+
+/** O desenho e o termo do glossário de cada bandeira da tela. */
+const BANDEIRA_NA_TELA: Record<BandeiraNaTela, { desenho: IdDaBandeira; termo: string }> = {
+  verde: { desenho: 'verde', termo: 'bandeira-verde' },
+  amarela: { desenho: 'amarela', termo: 'bandeira-amarela' },
+  vsc: { desenho: 'vsc', termo: 'safety-car-virtual' },
+  sc: { desenho: 'sc', termo: 'safety-car' },
+  vermelha: { desenho: 'vermelha', termo: 'bandeira-vermelha' },
+  quadriculada: { desenho: 'quadriculada', termo: 'bandeira-quadriculada' },
+};
+
+const COR_DO_RISCO = { baixo: 'var(--cor-sucesso)', medio: '#f5c400', alto: 'var(--cor-corrida)' };
 
 const TEXTOS = {
   pt: {
@@ -73,6 +96,24 @@ const TEXTOS = {
     chuvaForte: 'Chuva forte',
     velocidade: 'Velocidade',
     pilotoAutomatico: 'Se você sair, a corrida termina no piloto automático.',
+    bandeiras: {
+      verde: 'Verde',
+      amarela: 'Amarela',
+      vsc: 'VSC',
+      sc: 'Safety car',
+      vermelha: 'Vermelha',
+      quadriculada: 'Fim',
+    } satisfies Record<BandeiraNaTela, string>,
+    bandeiraAtual: (nome: string) => `Bandeira: ${nome}`,
+    oQueE: 'O que é?',
+    noGlossario: 'Ver no glossário',
+    risco: 'Risco de erro',
+    riscos: { baixo: 'baixo', medio: 'médio', alto: 'alto' },
+    riscoDica: 'Sobe com ataque, boost, pneu gasto, chuva e briga colada.',
+    dano: 'Asa danificada: pare no box. Perde 0,6 s por volta até trocar.',
+    azul: 'Bandeira azul: deixe o líder passar.',
+    boxBarato: (parte: number) => `Box barato agora: o pit lane custa ${parte}% do normal.`,
+    vermelha: 'Bandeira vermelha: escolha o pneu, a troca é grátis na relargada.',
   },
   en: {
     mapa: (pista: string) => `Map of ${pista} with the cars on track`,
@@ -110,6 +151,24 @@ const TEXTOS = {
     chuvaForte: 'Heavy rain',
     velocidade: 'Speed',
     pilotoAutomatico: 'If you leave, the race finishes on autopilot.',
+    bandeiras: {
+      verde: 'Green',
+      amarela: 'Yellow',
+      vsc: 'VSC',
+      sc: 'Safety car',
+      vermelha: 'Red',
+      quadriculada: 'Finish',
+    } satisfies Record<BandeiraNaTela, string>,
+    bandeiraAtual: (nome: string) => `Flag: ${nome}`,
+    oQueE: 'What is it?',
+    noGlossario: 'See it in the glossary',
+    risco: 'Risk of a mistake',
+    riscos: { baixo: 'low', medio: 'medium', alto: 'high' },
+    riscoDica: 'Goes up with attack mode, boost, worn tyres, rain and close fights.',
+    dano: 'Damaged wing: pit now. Loses 0.6 s a lap until it is changed.',
+    azul: 'Blue flag: let the leader through.',
+    boxBarato: (parte: number) => `Cheap pit stop now: the pit lane costs ${parte}% of normal.`,
+    vermelha: 'Red flag: pick your tyre, the change is free at the restart.',
   },
 };
 
@@ -151,6 +210,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
   const [fim, setFim] = useState<FimDaCorridaDTO | null>(null);
   const [terminou, setTerminou] = useState(false);
   const [pulando, setPulando] = useState(false);
+  const [explicando, setExplicando] = useState(false);
   const [decisao, setDecisao] = useState<DecisaoDaVolta>(() => ({
     box: null,
     motor: corrida.voltasDaCorrida[0]?.carros[voce ?? 0]?.motor ?? 'normal',
@@ -175,6 +235,8 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
     decisaoAtual.current = decisao;
   }, [decisao]);
   const avisado = useRef(false);
+  const efeitos = useRef(new EfeitosDaCorrida());
+  const comemorou = useRef(false);
 
   const cores = useMemo(
     () => coresDosCarros(corrida.carros.map((carro) => carro.equipe)),
@@ -243,6 +305,18 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
         posicaoNoRelogio(voltas.current, indice, relogio.current, corrida.tempoDaVolta),
       );
 
+      const parado =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ordemAgora = ordemNaTela(posicoes);
+      const destaques = new Set([voce, rival].filter((item): item is number => item !== null));
+      efeitos.current.atualizar(ordemAgora, posicoes, agora, destaques);
+      const chegou = todas && relogio.current >= limite;
+      if (chegou && !comemorou.current && !parado) {
+        comemorou.current = true;
+        efeitos.current.confete(voltas.current.at(-1)?.ordem[0] ?? ordemAgora[0] ?? 0, agora);
+      }
+
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
       if (elemento && contexto && pista) {
@@ -260,8 +334,11 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                 : null,
           destaque: indice === voce ? 'voce' : indice === rival ? 'rival' : null,
           boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
+          lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
         }));
-        const lider = Math.floor(Math.max(...posicoes.map((posicao) => posicao.progresso))) + 1;
+        const progressoDoLider = Math.max(...posicoes.map((posicao) => posicao.progresso));
+        const lider = Math.floor(progressoDoLider) + 1;
+        const voltaDoLider = voltas.current[Math.min(lider, voltas.current.length - 1)];
         desenharCorrida(
           contexto,
           elemento.width,
@@ -269,7 +346,15 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
           pista,
           carrosNoDesenho,
           posicoes,
-          Boolean(voltas.current[Math.min(lider, voltas.current.length - 1)]?.chuva),
+          Boolean(voltaDoLider?.chuva),
+          {
+            bandeira: lider > total ? undefined : voltaDoLider?.bandeira,
+            trecho: voltaDoLider?.trecho,
+            lider: progressoDoLider,
+            agora,
+            efeitos: efeitos.current,
+            parado,
+          },
         );
       }
 
@@ -337,6 +422,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
   async function pularParaOFim() {
     if (!fonte) {
       relogio.current = fimDoRelogio(voltas.current);
+      efeitos.current.limpar();
       return;
     }
     setPulando(true);
@@ -344,6 +430,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
       const resposta = await fonte.terminar();
       voltas.current = [...voltas.current, ...resposta.voltas];
       relogio.current = fimDoRelogio(voltas.current);
+      efeitos.current.limpar();
       if (resposta.fim) setFim(resposta.fim);
       setErro(null);
       setConhecidas(voltas.current);
@@ -356,6 +443,8 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
 
   function assistirDeNovo() {
     relogio.current = 0;
+    efeitos.current.limpar();
+    comemorou.current = false;
     setTerminou(false);
     setPausado(false);
   }
@@ -392,6 +481,75 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
   const chovendo = Boolean(voltaNaTela?.chuva);
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
+  // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
+  const relargou = Boolean(voltaNaTela?.eventos.some((evento) => evento.tipo === 'relargada'));
+  const bandeiraNaTela: BandeiraNaTela | null = terminou
+    ? 'quadriculada'
+    : voltaNaTela?.bandeira && voltaNaTela.bandeira !== 'verde'
+      ? voltaNaTela.bandeira
+      : relargou
+        ? 'verde'
+        : null;
+  const termoDaBandeira = bandeiraNaTela
+    ? termosNoIdioma().find((termo) => termo.id === BANDEIRA_NA_TELA[bandeiraNaTela].termo)
+    : undefined;
+
+  // O que vale na próxima volta (a da sua decisão).
+  const eventosDaUltima = ultima?.eventos ?? [];
+  const tem = (tipo: string) => eventosDaUltima.some((evento) => evento.tipo === tipo);
+  const proximaNeutra: 'sc' | 'vsc' | null = tem('safety-car')
+    ? 'sc'
+    : tem('vsc')
+      ? 'vsc'
+      : (ultima?.bandeira === 'sc' || ultima?.bandeira === 'vsc') &&
+          !tem('safety-car-sai') &&
+          !tem('vsc-fim')
+        ? ultima.bandeira
+        : null;
+  const momento: FatoresDeRisco['momento'] =
+    conhecidas.length === 1 || ultima?.bandeira === 'vermelha'
+      ? 'largada'
+      : proximaNeutra
+        ? 'neutralizada'
+        : tem('safety-car-sai') || tem('vsc-fim')
+          ? 'relargada'
+          : 'normal';
+  const nivel =
+    meu && meu.tempo !== null
+      ? nivelDeRisco(
+          multiplicadorDeRisco({
+            consistencia: 50,
+            clima: ultima?.clima ?? 'seco',
+            composto: meu.composto,
+            desgaste: meu.desgaste,
+            distancia,
+            perto: (ultima?.carros ?? []).filter(
+              (carro, indice) =>
+                indice !== voce &&
+                carro.tempo !== null &&
+                Math.abs(carro.tempo - (meu.tempo ?? 0)) < 1,
+            ).length,
+            motor: decisao.motor,
+            boost: decisao.boost,
+            momento,
+            tracao: 50,
+            dano: Boolean(meu.dano),
+          }),
+        )
+      : null;
+  const avisos: { bandeira: IdDaBandeira; texto: string }[] = [];
+  if (meu?.dano) avisos.push({ bandeira: 'preta-laranja', texto: t.dano });
+  if (eventosDaUltima.some((evento) => evento.tipo === 'bandeira-azul' && evento.carro === voce)) {
+    avisos.push({ bandeira: 'azul', texto: t.azul });
+  }
+  if (ultima?.bandeira === 'vermelha') avisos.push({ bandeira: 'vermelha', texto: t.vermelha });
+  else if (proximaNeutra) {
+    avisos.push({
+      bandeira: proximaNeutra,
+      texto: t.boxBarato(Math.round(FATOR_DO_BOX_NEUTRALIZADO[proximaNeutra] * 100)),
+    });
+  }
+
   return (
     <div className={styles.aoVivo}>
       <div className={styles.palco}>
@@ -405,6 +563,32 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
           <p className={styles.volta}>
             {quadro.voltaDoLider === 0 ? tc.largada : tc.volta(quadro.voltaDoLider, total)}
             {chovendo && <span className={styles.chuva}> · {climaNaTela}</span>}
+          </p>
+          {bandeiraNaTela && (
+            <div className={styles.bandeiraDaProva}>
+              <button
+                type="button"
+                className={styles.chipDaBandeira}
+                aria-expanded={explicando}
+                title={t.oQueE}
+                onClick={() => setExplicando((valor) => !valor)}
+              >
+                <BandeiraDaPista id={BANDEIRA_NA_TELA[bandeiraNaTela].desenho} largura={24} />
+                {t.bandeiras[bandeiraNaTela]}
+              </button>
+              {explicando && termoDaBandeira && (
+                <div className={styles.balaoDaBandeira}>
+                  <strong>{termoDaBandeira.nome}</strong>
+                  <p>{termoDaBandeira.definicao}</p>
+                  <a href={`/glossario#${termoDaBandeira.id}`} target="_blank" rel="noopener">
+                    {t.noGlossario} →
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+          <p className="apenas-leitor" aria-live="polite">
+            {bandeiraNaTela ? t.bandeiraAtual(t.bandeiras[bandeiraNaTela]) : ''}
           </p>
           {quadro.esperando && !erro && (
             <p className={styles.esperando} role="status">
@@ -503,6 +687,17 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
               </div>
             </div>
 
+            {ativoNaPista && avisos.length > 0 && (
+              <ul className={styles.avisosDaPista}>
+                {avisos.map((aviso) => (
+                  <li key={aviso.bandeira}>
+                    <BandeiraDaPista id={aviso.bandeira} largura={24} />
+                    {aviso.texto}
+                  </li>
+                ))}
+              </ul>
+            )}
+
             {jogando && (
               <>
                 <div className={styles.decisao}>
@@ -559,6 +754,16 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                       </button>
                     ))}
                   </div>
+                  {nivel && (
+                    <p className={styles.risco} title={t.riscoDica}>
+                      <span
+                        className={styles.bolinhaDoRisco}
+                        style={{ background: COR_DO_RISCO[nivel] }}
+                        aria-hidden="true"
+                      />
+                      {t.risco}: <strong>{t.riscos[nivel]}</strong>
+                    </p>
+                  )}
                 </div>
 
                 <div className={styles.decisao}>

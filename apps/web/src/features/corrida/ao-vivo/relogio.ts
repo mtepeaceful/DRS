@@ -38,9 +38,10 @@ export function posicaoNoRelogio(
 
     if (inicio === null) break;
     if (fim === null) {
-      // Quebrou nesta volta: fica parado no meio dela.
+      // Quebrou ou bateu nesta volta: fica parado no meio dela.
       const quebrou = voltas[volta]?.eventos.some(
-        (evento) => evento.tipo === 'quebra' && evento.carro === carro,
+        (evento) =>
+          (evento.tipo === 'quebra' || evento.tipo === 'batida') && evento.carro === carro,
       );
       if (quebrou && t < inicio + tempoDaVolta / 2) {
         return { progresso: volta - 1 + (t - inicio) / tempoDaVolta, noBox: false, ativo: true };

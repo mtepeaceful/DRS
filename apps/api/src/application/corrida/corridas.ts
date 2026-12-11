@@ -480,7 +480,7 @@ export class Corridas {
     if (tipo !== 'treino' && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 3,
+        versao: 4,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -539,19 +539,24 @@ export class Corridas {
     const donos = (indice: number) =>
       indice === 0 ? guardada.piloto : indice === rival ? guardada.adversario : null;
 
-    if (guardada.versao === 2 || guardada.versao === 3) {
+    if (guardada.versao === 2 || guardada.versao === 3 || guardada.versao === 4) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
       const clima = guardada.clima ?? 'pista';
+      // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras).
       const corrida =
-        guardada.versao === 3
-          ? refazerCorridaAoVivo({ ...pedido, clima }, 0, guardada.decisoes ?? [])
-          : refazerCorridaAoVivoV2(pedido, 0, guardada.decisoes ?? []);
+        guardada.versao === 2
+          ? refazerCorridaAoVivoV2(pedido, 0, guardada.decisoes ?? [])
+          : refazerCorridaAoVivo(
+              { ...pedido, clima, incidentes: guardada.versao === 4 },
+              0,
+              guardada.decisoes ?? [],
+            );
       return {
         circuito: circuito.id,
         voltas: corrida.voltas,
         tempoDaVolta: circuito.tempoDaVolta,
-        ...(guardada.versao === 3 ? { clima } : {}),
+        ...(guardada.versao === 2 ? {} : { clima }),
         carros: carros.map((carro, indice) => carroNaTela(carro, donos(indice))),
         voce: 0,
         rival,

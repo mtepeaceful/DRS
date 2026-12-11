@@ -5,7 +5,6 @@ import {
   type CarroMontadoDTO,
   fichaDoCarro,
   type IdDaCategoria,
-  LIMITE_DE_CARROS,
   type Montagem,
   notaGeral,
   orcamento,
@@ -18,7 +17,7 @@ import {
 /**
  * A economia da garagem: Créditos DRS (CR), fictícios e nunca vendidos por
  * dinheiro. A pessoa compra peças com os créditos que ganha correndo, guarda
- * no inventário (vale para os dois carros) e evolui as que já tem.
+ * no inventário (vale para todos os carros dela) e evolui as que já tem.
  */
 
 export const CREDITOS_INICIAIS = 1500;
@@ -26,8 +25,8 @@ export const CREDITOS_INICIAIS = 1500;
 /** Liberar outra equipe como base de carro, depois das bases grátis. */
 export const PRECO_DE_OUTRA_BASE = 1000;
 
-/** As primeiras bases são grátis: uma para cada vaga da garagem. */
-export const BASES_GRATIS = LIMITE_DE_CARROS;
+/** As duas primeiras bases são grátis (eram uma por vaga quando a garagem tinha 2). */
+export const BASES_GRATIS = 2;
 
 export const NIVEL_MAXIMO_DA_PECA = 5;
 

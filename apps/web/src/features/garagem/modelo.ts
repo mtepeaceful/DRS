@@ -1,12 +1,4 @@
-import {
-  Box3,
-  Group,
-  Mesh,
-  MeshStandardMaterial,
-  type Object3D,
-  TorusGeometry,
-  Vector3,
-} from 'three';
+import { Box3, Color, Group, type Material, Mesh, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
@@ -226,26 +218,71 @@ export function carroDoModelo(
     trocarVolante(copia, pecas.volante);
   }
 
-  // Pneus: a faixa do composto pintada no flanco de cada roda. O pneu
-  // traseiro é mais largo que o dianteiro, então a faixa vai na face de fora
-  // medida em cada roda (com uma distância fixa, ela sumia dentro do traseiro).
+  // Pneus: a faixa do composto faz parte da borracha (desenhada no material
+  // do pneu), igual nas quatro rodas e rente ao flanco.
   if (pecas.corDoComposto) {
-    const tinta = new MeshStandardMaterial({ color: pecas.corDoComposto, roughness: 0.6 });
-    copia.updateWorldMatrix(true, true);
     for (const nome of ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD']) {
-      const roda = copia.getObjectByName(`${nome}-eixo`);
-      if (!roda) {
-        continue;
-      }
-      const lado = Math.sign(roda.position.z) || 1;
-      const caixa = new Box3().setFromObject(roda).applyMatrix4(roda.matrixWorld.clone().invert());
-      const faceDeFora = lado > 0 ? caixa.max.z : caixa.min.z;
-      const raio = (caixa.max.y - caixa.min.y) / 2;
-      const faixa = new Mesh(new TorusGeometry(raio * 0.82, 0.009, 8, 64), tinta);
-      faixa.position.z = faceDeFora + lado * 0.004;
-      roda.add(faixa);
+      copia.getObjectByName(`${nome}-eixo`)?.traverse((objeto) => {
+        if (objeto instanceof Mesh && !Array.isArray(objeto.material)) {
+          objeto.material = borrachaComFaixa(objeto.material, pecas.corDoComposto ?? '');
+        }
+      });
     }
   }
 
   return { conjunto, dobradica };
+}
+
+const PNEU = /sidewall|tread|tyre|tire/i;
+const borrachas = new Map<string, Material>();
+
+/**
+ * O material do pneu com a faixa do composto pintada no flanco. A malha dos
+ * pneus vem normalizada nos 11 modelos (centro no cubo, eixo z, raio 1 na
+ * banda de rodagem), então a faixa sai do raio da própria malha. As marcas
+ * coloridas que vêm desenhadas na textura (letras da Pirelli) tomam a cor do
+ * composto escolhido. Um material por composto, reaproveitado entre os carros.
+ */
+function borrachaComFaixa(original: Material, cor: string): Material {
+  if (!PNEU.test(original.name)) {
+    return original;
+  }
+
+  const chave = `${original.uuid}:${cor}`;
+  let pronto = borrachas.get(chave);
+
+  if (!pronto) {
+    const novo = original.clone();
+    const corDaFaixa = { value: new Color(cor) };
+    novo.onBeforeCompile = (shader) => {
+      shader.uniforms.corDaFaixa = corDaFaixa;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vNoPneu;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNoPneu = position;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vNoPneu;\nuniform vec3 corDaFaixa;',
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          {
+            float raio = length(vNoPneu.xy);
+            float borda = fwidth(raio) + 0.004;
+            float faixa = smoothstep(0.80 - borda, 0.80, raio) * (1.0 - smoothstep(0.845, 0.845 + borda, raio));
+            vec3 cor = diffuseColor.rgb;
+            float maior = max(cor.r, max(cor.g, cor.b));
+            float menor = min(cor.r, min(cor.g, cor.b));
+            float marca = smoothstep(0.3, 0.55, (maior - menor) / max(maior, 0.001)) * step(0.08, maior);
+            diffuseColor.rgb = mix(cor, corDaFaixa, max(faixa, marca));
+          }`,
+        );
+    };
+    novo.customProgramCacheKey = () => 'borracha-com-faixa';
+    pronto = novo;
+    borrachas.set(chave, pronto);
+  }
+
+  return pronto;
 }

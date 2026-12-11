@@ -202,7 +202,6 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
           <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
             {carro.nome}
           </Link>
-          {carro.godMode && <span className={montagem.seloGodMode}>God mode</span>}
         </span>
         <span className={styles.dono}>
           {t.de(apelido)} · {lido.equipe.nome}

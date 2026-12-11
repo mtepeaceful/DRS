@@ -1,4 +1,4 @@
-import { type GaragemDoUsuarioDTO, garagemDoUsuarioSchema } from '@drs/contracts';
+import { completarVagas, type GaragemDoUsuarioDTO, garagemDoUsuarioSchema } from '@drs/contracts';
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type {
   FiltroDaVitrine,
@@ -11,7 +11,7 @@ import { garagens, usuarios } from './schema.js';
 function lerGaragem(linha: unknown) {
   const lida = garagemDoUsuarioSchema.safeParse(linha);
 
-  return lida.success ? lida.data : null;
+  return lida.success ? completarVagas(lida.data) : null;
 }
 
 function carroExposto(garagem: GaragemDoUsuarioDTO | null) {

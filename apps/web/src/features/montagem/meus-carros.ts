@@ -2,6 +2,7 @@ import {
   ANO_PADRAO,
   carroMontadoSchema,
   type CarroMontadoDTO,
+  completarVagas,
   LIMITE_DE_CARROS,
 } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -185,7 +186,8 @@ export function useMeusCarros() {
   const doNavegador = useCarrosDoNavegador();
   const daConta = useQuery({
     queryKey: CHAVE_DA_GARAGEM,
-    queryFn: lerGaragemDaConta,
+    // Garagem guardada quando o limite era 2 chega com vagas a menos.
+    queryFn: async () => completarVagas(await lerGaragemDaConta()),
     enabled: conectado,
     staleTime: 60_000,
   });
@@ -203,7 +205,7 @@ export function useMeusCarros() {
     },
   });
   const migrou = useRef(false);
-  const { mutate } = salvar;
+  const { mutate, mutateAsync } = salvar;
 
   useEffect(() => {
     if (!conectado) {
@@ -221,16 +223,17 @@ export function useMeusCarros() {
   }, [conectado, daConta.data, doNavegador, mutate]);
 
   const carros = conectado ? (daConta.data ?? vazia()) : doNavegador;
+  /** Na conta, a promessa só cumpre quando o servidor aceita (e rejeita com o erro dele). */
   const mudar = useCallback(
-    (proxima: (atual: MeusCarros) => MeusCarros) => {
+    async (proxima: (atual: MeusCarros) => MeusCarros) => {
       if (conectado) {
         const atual = queryClient.getQueryData<MeusCarros>(CHAVE_DA_GARAGEM) ?? vazia();
-        mutate(proxima(atual));
+        await mutateAsync(proxima(atual));
       } else {
         gravar(proxima(lerMeusCarros()));
       }
     },
-    [conectado, mutate, queryClient],
+    [conectado, mutateAsync, queryClient],
   );
 
   return {
@@ -243,8 +246,15 @@ export function useMeusCarros() {
         mudar((atual) => comCarro(atual, vaga, carro, expor)),
       [mudar],
     ),
-    expor: useCallback((vaga: number) => mudar((atual) => comExposto(atual, vaga)), [mudar]),
-    tirar: useCallback((vaga: number) => mudar((atual) => semCarro(atual, vaga)), [mudar]),
+    // O erro destes aparece na Minha garagem (erro, acima); a promessa não precisa de quem a espere.
+    expor: useCallback(
+      (vaga: number) => void mudar((atual) => comExposto(atual, vaga)).catch(() => undefined),
+      [mudar],
+    ),
+    tirar: useCallback(
+      (vaga: number) => void mudar((atual) => semCarro(atual, vaga)).catch(() => undefined),
+      [mudar],
+    ),
     /** Desfaz uma exclusão: o carro volta para a vaga, e para o perfil se estava exposto. */
     restaurar: useCallback(
       (vaga: number, carro: CarroMontadoDTO, estavaExposto: boolean) =>
@@ -255,7 +265,7 @@ export function useMeusCarros() {
           const vagas = [...atual.vagas];
           vagas[destino] = carro;
           return { vagas, exposto: estavaExposto ? destino : (atual.exposto ?? destino) };
-        }),
+        }).catch(() => undefined),
       [mudar],
     ),
   };

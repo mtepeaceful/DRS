@@ -1,4 +1,4 @@
-import type { GaragemDoUsuarioDTO } from '@drs/contracts';
+import { completarVagas, type GaragemDoUsuarioDTO } from '@drs/contracts';
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
@@ -212,7 +212,9 @@ export class GaragemRepositoryEmMemoria implements GaragemRepository {
   constructor(private readonly usuarios: () => UsuarioEmMemoria[] = () => []) {}
 
   async buscar(usuarioId: string) {
-    return structuredClone(this.garagens.get(usuarioId)?.garagem ?? null);
+    const garagem = this.garagens.get(usuarioId)?.garagem;
+
+    return garagem ? completarVagas(structuredClone(garagem)) : null;
   }
 
   async guardar(usuarioId: string, garagem: GaragemDoUsuarioDTO) {

@@ -1,6 +1,7 @@
 import { fichaDoCarro } from '@drs/contracts';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTextos } from '../../shared/i18n/idioma';
+import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
 import confirmar from '../../shared/ui/Confirmar.module.css';
 import type { Ajustes, EquipeDaGaragem, Montagem } from './catalogo';
@@ -31,6 +32,9 @@ const TEXTOS = {
     cancelar: 'Cancelar',
     guardado: (nome: string, numero: number, exposto: boolean) =>
       `${nome} guardado na vaga ${numero}${exposto ? ' e mostrado no seu perfil' : ''}.`,
+    faltam: (lista: string) =>
+      `Para guardar este carro, compre antes: ${lista}. Elas estão na lista de peças de cada aba, ou troque por peças que você já tem.`,
+    guardando: 'Guardando…',
   },
   en: {
     guardar: 'Keep car',
@@ -55,6 +59,9 @@ const TEXTOS = {
     cancelar: 'Cancel',
     guardado: (nome: string, numero: number, exposto: boolean) =>
       `${nome} kept in slot ${numero}${exposto ? ' and shown on your profile' : ''}.`,
+    faltam: (lista: string) =>
+      `To keep this car, first buy: ${lista}. They are in the parts list of each tab, or swap them for parts you already own.`,
+    guardando: 'Keeping…',
   },
 };
 
@@ -72,6 +79,8 @@ interface Props {
   /** O carro montado já está igual ao guardado numa vaga. */
   guardadoNa: number | null;
   aoGuardar: (mensagem: string) => void;
+  /** As peças da montagem que a pessoa ainda não comprou (o servidor recusa guardar). */
+  faltam?: readonly string[];
 }
 
 /**
@@ -89,6 +98,10 @@ export function GuardarCarro(props: Props) {
   const [vaga, setVaga] = useState<number | null>(null);
   const [expor, setExpor] = useState(true);
   const [erro, setErro] = useState<'nome' | 'vaga' | null>(null);
+  const [recusa, setRecusa] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const mensagem = useMensagemDaConta();
+  const faltam = props.faltam ?? [];
   const { vagas, exposto } = meus;
 
   function abrir() {
@@ -99,6 +112,7 @@ export function GuardarCarro(props: Props) {
     setVaga(escolhida);
     setExpor(exposto === null || exposto === escolhida);
     setErro(null);
+    setRecusa(null);
     setAberto(true);
   }
 
@@ -123,8 +137,9 @@ export function GuardarCarro(props: Props) {
   const nota = ocupante ? (fichaDoCarro(ocupante)?.nota ?? 0) : 0;
   const mesmo = vaga !== null && vaga === vagaAberta && ocupante !== null;
 
-  function enviar(evento: FormEvent) {
+  async function enviar(evento: FormEvent) {
     evento.preventDefault();
+    if (enviando || faltam.length > 0) return;
     if (!nome.trim()) {
       setErro('nome');
       document.getElementById(`${id}-nome`)?.focus();
@@ -145,9 +160,19 @@ export function GuardarCarro(props: Props) {
       props.ajustes,
     );
     const vaiExpor = expor || exposto === null;
-    meus.guardar(vaga, novo, vaiExpor);
-    aoGuardar(t.guardado(novo.nome, vaga + 1, vaiExpor));
-    fechar();
+    setRecusa(null);
+    setEnviando(true);
+    try {
+      // Só avisa que guardou depois que a conta aceitou; se recusar, a janela
+      // fica aberta com o motivo (antes o carro aparecia na vaga e sumia).
+      await meus.guardar(vaga, novo, vaiExpor);
+      aoGuardar(t.guardado(novo.nome, vaga + 1, vaiExpor));
+      fechar();
+    } catch (falha) {
+      setRecusa(mensagem(falha));
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -250,6 +275,11 @@ export function GuardarCarro(props: Props) {
                   ? t.trocaDoMesmo(ocupante.nome, vaga + 1)
                   : t.trocaDeOutro(ocupante.nome, nota, vaga + 1))}
             </p>
+            {(faltam.length > 0 || recusa) && (
+              <p className={styles.motivo} role="alert">
+                {faltam.length > 0 ? t.faltam(faltam.join(', ')) : recusa}
+              </p>
+            )}
             <div className={confirmar.botoes}>
               <button type="button" className={botao.secundario} onClick={fechar}>
                 {t.cancelar}
@@ -257,14 +287,17 @@ export function GuardarCarro(props: Props) {
               <button
                 type="submit"
                 className={ocupante && !mesmo ? confirmar.perigo : botao.primario}
+                disabled={enviando || faltam.length > 0}
               >
-                {vaga === null
-                  ? t.guardar
-                  : !ocupante
-                    ? t.simLivre(vaga + 1)
-                    : mesmo
-                      ? t.simMesmo(vaga + 1)
-                      : t.simOutro(vaga + 1)}
+                {enviando
+                  ? t.guardando
+                  : vaga === null
+                    ? t.guardar
+                    : !ocupante
+                      ? t.simLivre(vaga + 1)
+                      : mesmo
+                        ? t.simMesmo(vaga + 1)
+                        : t.simOutro(vaga + 1)}
               </button>
             </div>
           </form>

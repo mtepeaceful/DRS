@@ -1,3 +1,5 @@
+import type { IdDaBandeira } from '../../shared/lib/bandeirasDaPista';
+
 export type Categoria = 'fim-de-semana' | 'estrategia' | 'carro' | 'bandeiras' | 'regras';
 
 export const CATEGORIAS: Record<Categoria, string> = {
@@ -15,6 +17,8 @@ export interface Termo {
   categoria: Categoria;
   definicao: string;
   relacionados: string[];
+  /** O desenho da bandeira (ou placa) mostrado ao lado do nome. */
+  bandeira?: IdDaBandeira;
   noSite?: { texto: string; para: string };
 }
 
@@ -135,7 +139,7 @@ export const TERMOS: Termo[] = [
     categoria: 'estrategia',
     definicao:
       'Parada nos boxes para trocar pneus ou consertar o carro. As melhores equipes trocam os quatro pneus em pouco mais de dois segundos.',
-    relacionados: ['undercut', 'overcut', 'stint'],
+    relacionados: ['undercut', 'overcut', 'stint', 'safety-car'],
   },
   {
     id: 'stint',
@@ -175,7 +179,7 @@ export const TERMOS: Termo[] = [
     categoria: 'estrategia',
     definicao:
       'Pneus com sulcos para pista molhada. O intermediário serve para pista úmida; o de chuva, para muita água, porque escoa bem mais.',
-    relacionados: ['compostos'],
+    relacionados: ['compostos', 'bandeira-listrada'],
   },
   {
     id: 'degradacao',
@@ -324,52 +328,124 @@ export const TERMOS: Termo[] = [
     relacionados: ['parc-ferme'],
   },
   {
+    id: 'bandeira-verde',
+    nome: 'Bandeira verde',
+    categoria: 'bandeiras',
+    bandeira: 'verde',
+    definicao:
+      'Pista livre. Aparece logo depois do trecho que estava com amarela, no começo das sessões e da volta de apresentação, e em toda a pista quando a corrida volta depois de um safety car ou de um VSC.',
+    relacionados: ['bandeira-amarela', 'relargada'],
+  },
+  {
+    id: 'bandeira-amarela',
+    nome: 'Bandeira amarela',
+    tambem: 'Amarela dupla',
+    categoria: 'bandeiras',
+    bandeira: 'amarela',
+    definicao:
+      'Perigo à frente, como um carro parado ou destroços. Com uma amarela, o piloto reduz e não pode ultrapassar naquele trecho. Com duas (amarela dupla), reduz bem mais e fica pronto para parar; na classificação, a volta quase sempre fica perdida. Vale só para o trecho sinalizado, pela bandeira dos fiscais ou pelos painéis de luz.',
+    relacionados: ['bandeira-verde', 'safety-car', 'bandeira-vermelha'],
+  },
+  {
+    id: 'bandeira-listrada',
+    nome: 'Bandeira amarela e vermelha',
+    tambem: 'Listrada',
+    categoria: 'bandeiras',
+    bandeira: 'listrada',
+    definicao:
+      'Amarela com listras vermelhas: pista escorregadia à frente, por óleo, água ou detritos. Não proíbe ultrapassar, mas pede cuidado na freada e na aceleração.',
+    relacionados: ['bandeira-amarela', 'pneus-de-chuva'],
+  },
+  {
+    id: 'bandeira-branca',
+    nome: 'Bandeira branca',
+    categoria: 'bandeiras',
+    bandeira: 'branca',
+    definicao:
+      'Veículo lento no trecho à frente: um carro de serviço, uma ambulância ou um carro de corrida com problema voltando devagar aos boxes. Na F1 ela não indica a última volta, como em outras categorias.',
+    relacionados: ['bandeira-amarela'],
+  },
+  {
     id: 'safety-car',
     nome: 'Safety car',
     categoria: 'bandeiras',
+    bandeira: 'sc',
     definicao:
-      'Carro de segurança que entra na pista depois de um acidente ou perigo. Os pilotos andam em fila atrás dele, sem ultrapassar, até a pista ser liberada.',
-    relacionados: ['safety-car-virtual', 'bandeira-amarela', 'bandeira-vermelha'],
+      'Carro de segurança que entra na pista depois de um acidente ou perigo. Os pilotos andam em fila atrás dele, sem ultrapassar, e as distâncias somem: quem tinha vantagem perde. Com o pelotão devagar, o pit stop custa bem menos tempo, e muitos aproveitam. Quando o carro de segurança apaga as luzes, ele sai naquela volta e vem a relargada.',
+    relacionados: ['safety-car-virtual', 'relargada', 'pit-stop', 'bandeira-vermelha'],
   },
   {
     id: 'safety-car-virtual',
     nome: 'Safety car virtual',
     tambem: 'VSC',
     categoria: 'bandeiras',
+    bandeira: 'vsc',
     definicao:
-      'Neutralização sem o carro de segurança na pista: todos precisam respeitar um tempo mínimo por trecho, o que mantém as distâncias entre eles.',
-    relacionados: ['safety-car'],
-  },
-  {
-    id: 'bandeira-amarela',
-    nome: 'Bandeira amarela',
-    categoria: 'bandeiras',
-    definicao:
-      'Perigo à frente: é preciso reduzir e é proibido ultrapassar naquele trecho. Duas amarelas indicam perigo maior.',
-    relacionados: ['safety-car', 'bandeira-vermelha'],
+      'Neutralização sem o carro de segurança na pista: todos andam bem mais devagar, respeitando um tempo mínimo mostrado no volante, e por isso as distâncias entre eles se mantêm. Não pode ultrapassar, e o pit stop custa menos tempo. Quando aparece "VSC ending", a bandeira verde volta em poucos segundos.',
+    relacionados: ['safety-car', 'pit-stop'],
   },
   {
     id: 'bandeira-vermelha',
     nome: 'Bandeira vermelha',
     categoria: 'bandeiras',
+    bandeira: 'vermelha',
     definicao:
-      'Sessão interrompida, por acidente grave ou condições perigosas. Os carros voltam devagar aos boxes e esperam a retomada.',
-    relacionados: ['bandeira-amarela', 'safety-car'],
+      'Sessão interrompida, por acidente grave, barreira danificada ou condições perigosas, como chuva forte. Todos reduzem e voltam devagar ao pit lane. Na corrida, as equipes podem trocar os pneus e consertar os carros durante a pausa, e a relargada segue a ordem de antes da interrupção.',
+    relacionados: ['relargada', 'bandeira-amarela', 'safety-car'],
+  },
+  {
+    id: 'relargada',
+    nome: 'Relargada',
+    tambem: 'Restart',
+    categoria: 'bandeiras',
+    definicao:
+      'A volta da corrida depois de uma neutralização. Depois do safety car ela é lançada: o líder dita o ritmo e escolhe onde acelerar, e só se pode ultrapassar depois da linha de chegada. Depois da bandeira vermelha ela costuma ser parada, com os carros no grid, como na largada.',
+    relacionados: ['safety-car', 'bandeira-vermelha', 'grid-de-largada'],
   },
   {
     id: 'bandeira-azul',
     nome: 'Bandeira azul',
     categoria: 'bandeiras',
+    bandeira: 'azul',
     definicao:
-      'Aviso a um retardatário de que um carro mais rápido, uma volta à frente, vem atrás. Ele precisa deixar passar.',
+      'Na corrida, avisa a um retardatário que um carro com uma volta a mais vem logo atrás: ele precisa deixar passar na primeira chance, ou é punido. No treino e na classificação, avisa que um carro mais rápido em volta lançada se aproxima.',
     relacionados: ['retardatario'],
+  },
+  {
+    id: 'bandeira-preta-e-laranja',
+    nome: 'Bandeira preta com disco laranja',
+    categoria: 'bandeiras',
+    bandeira: 'preta-laranja',
+    definicao:
+      'Mostrada com o número de um carro: ele tem um problema mecânico que pode ser perigoso para ele ou para os outros, como uma asa solta, e precisa ir aos boxes consertar.',
+    relacionados: ['pit-stop', 'bandeira-preta'],
+  },
+  {
+    id: 'bandeira-preta-e-branca',
+    nome: 'Bandeira preta e branca',
+    categoria: 'bandeiras',
+    bandeira: 'preta-branca',
+    definicao:
+      'Dividida na diagonal e mostrada com o número de um carro: advertência por conduta antidesportiva, como sair dos limites de pista várias vezes. Se o piloto repetir, vem punição.',
+    relacionados: ['limites-de-pista', 'bandeira-preta'],
+  },
+  {
+    id: 'bandeira-preta',
+    nome: 'Bandeira preta',
+    categoria: 'bandeiras',
+    bandeira: 'preta',
+    definicao:
+      'Mostrada com o número de um carro: o piloto está desclassificado e precisa voltar aos boxes e sair da prova. É raríssima na F1.',
+    relacionados: ['bandeira-preta-e-branca', 'bandeira-preta-e-laranja'],
   },
   {
     id: 'bandeira-quadriculada',
     nome: 'Bandeira quadriculada',
     categoria: 'bandeiras',
-    definicao: 'Fim da sessão ou da corrida. O primeiro a recebê-la na corrida é o vencedor.',
-    relacionados: ['podio'],
+    bandeira: 'quadriculada',
+    definicao:
+      'Fim da sessão ou da corrida. O primeiro a recebê-la na corrida é o vencedor; depois dela vêm a volta de desaceleração e o parc fermé.',
+    relacionados: ['podio', 'parc-ferme'],
   },
   {
     id: 'pontuacao',
@@ -404,7 +480,7 @@ export const TERMOS: Termo[] = [
     categoria: 'regras',
     definicao:
       'As linhas brancas que marcam a pista. Sair delas por completo invalida a volta na classificação e, se repetido na corrida, gera punição.',
-    relacionados: ['classificacao'],
+    relacionados: ['classificacao', 'bandeira-preta-e-branca'],
   },
   {
     id: 'teto-de-gastos',

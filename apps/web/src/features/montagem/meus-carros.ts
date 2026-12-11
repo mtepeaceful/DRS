@@ -2,6 +2,7 @@ import {
   ANO_PADRAO,
   carroMontadoSchema,
   type CarroMontadoDTO,
+  completarVagas,
   LIMITE_DE_CARROS,
 } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -177,7 +178,8 @@ export function useMeusCarros() {
   const doNavegador = useCarrosDoNavegador();
   const daConta = useQuery({
     queryKey: CHAVE_DA_GARAGEM,
-    queryFn: lerGaragemDaConta,
+    // Garagem guardada quando o limite era 2 chega com vagas a menos.
+    queryFn: async () => completarVagas(await lerGaragemDaConta()),
     enabled: conectado,
     staleTime: 60_000,
   });

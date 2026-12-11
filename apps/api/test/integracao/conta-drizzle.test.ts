@@ -127,7 +127,10 @@ describe('GaragemRepositoryDrizzle', () => {
     await garagens.guardar(user.id, { vagas: [carro, null], exposto: 0 });
     await garagens.guardar(user.id, { vagas: [carro, carro], exposto: 1 });
 
-    expect(await garagens.buscar(user.id)).toEqual({ vagas: [carro, carro], exposto: 1 });
+    expect(await garagens.buscar(user.id)).toEqual({
+      vagas: [carro, carro, null, null, null],
+      exposto: 1,
+    });
   });
 
   it('mostra perfil e vitrine só de quem confirmou o email, filtrando pela equipe exposta', async () => {

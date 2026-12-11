@@ -18,7 +18,7 @@ const TEXTOS = {
     resumo:
       'O carro que você expõe. Com a conta, ele fica guardado no servidor e vai para o seu perfil; sem a conta, fica só neste navegador.',
     vazio: 'Você ainda não guardou nenhum carro',
-    vazioTexto: 'Monte um carro na garagem e guarde numa das suas duas vagas.',
+    vazioTexto: 'Monte um carro na garagem e guarde numa das suas vagas.',
     irParaGaragem: 'Montar um carro',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     editar: 'Editar na garagem',
@@ -35,7 +35,7 @@ const TEXTOS = {
     resumo:
       'The car you put on show. With an account it is kept on the server and goes to your profile; without one it stays in this browser.',
     vazio: 'You have not kept a car yet',
-    vazioTexto: 'Build a car in the garage and keep it in one of your two slots.',
+    vazioTexto: 'Build a car in the garage and keep it in one of your slots.',
     irParaGaragem: 'Build a car',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     editar: 'Edit in the garage',

@@ -3,6 +3,7 @@ import {
   AJUSTES_MAXIMOS,
   ajustesDe,
   carroDentroDaRegra,
+  completarVagas,
   garagemDoUsuarioSchema,
   garagemVazia,
   ATRIBUTOS_DO_CARRO,
@@ -133,7 +134,7 @@ describe('Regras da garagem', () => {
 describe('Carro montado', () => {
   it('aceita um carro no formato da versão 1', () => {
     expect(carroMontadoSchema.parse(carroValido)).toEqual(carroValido);
-    expect(LIMITE_DE_CARROS).toBe(2);
+    expect(LIMITE_DE_CARROS).toBe(5);
   });
 
   it('recusa versão, ano ou nome fora do formato', () => {
@@ -202,8 +203,17 @@ describe('carroDentroDaRegra e garagemDoUsuarioSchema', () => {
     expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro, null], exposto: 1 }).success).toBe(
       false,
     );
-    expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro], exposto: 0 }).success).toBe(false);
-    expect(garagemVazia()).toEqual({ vagas: [null, null], exposto: null });
+    expect(garagemDoUsuarioSchema.safeParse({ vagas: [carro], exposto: 1 }).success).toBe(false);
+    expect(
+      garagemDoUsuarioSchema.safeParse({ vagas: Array(6).fill(null), exposto: null }).success,
+    ).toBe(false);
+    expect(garagemVazia()).toEqual({ vagas: [null, null, null, null, null], exposto: null });
+  });
+
+  it('completa com vagas livres a garagem guardada quando o limite era 2', () => {
+    const antiga = garagemDoUsuarioSchema.parse({ vagas: [carro, null], exposto: 0 });
+
+    expect(completarVagas(antiga)).toEqual({ vagas: [carro, null, null, null, null], exposto: 0 });
   });
 });
 

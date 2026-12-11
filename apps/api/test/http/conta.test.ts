@@ -389,12 +389,12 @@ describe('garagem na conta', () => {
     const guardada = await guardar({ vagas: [null, carro], exposto: 1 }, cookie);
     const lida = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
 
-    expect(vazia.json()).toEqual({ vagas: [null, null], exposto: null });
+    expect(vazia.json()).toEqual({ vagas: [null, null, null, null, null], exposto: null });
     expect(guardada.statusCode).toBe(200);
-    expect(lida.json()).toEqual({ vagas: [null, carro], exposto: 1 });
+    expect(lida.json()).toEqual({ vagas: [null, carro, null, null, null], exposto: 1 });
   });
 
-  it('recusa carro fora da regra, mais de duas vagas e pedido de outro site', async () => {
+  it('recusa carro fora da regra, mais de cinco vagas e pedido de outro site', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
 
@@ -402,7 +402,7 @@ describe('garagem na conta', () => {
       { vagas: [{ ...carro, pecas: { 'asa-dianteira': 'foguete' } }, null], exposto: 0 },
       cookie,
     );
-    const tresVagas = await guardar({ vagas: [carro, carro, carro], exposto: 0 }, cookie);
+    const seisVagas = await guardar({ vagas: Array(6).fill(carro), exposto: 0 }, cookie);
     const deFora = await guardar(
       { vagas: [carro, null], exposto: 0 },
       cookie,
@@ -411,7 +411,7 @@ describe('garagem na conta', () => {
 
     expect(foraDaRegra.statusCode).toBe(422);
     expect(foraDaRegra.json()).toMatchObject({ codigo: 'CARRO_FORA_DA_REGRA' });
-    expect(tresVagas.statusCode).toBe(400);
+    expect(seisVagas.statusCode).toBe(400);
     expect(deFora.statusCode).toBe(403);
   });
 });

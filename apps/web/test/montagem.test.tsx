@@ -317,7 +317,7 @@ describe('Minha garagem e meu carro', () => {
     localStorage.clear();
   });
 
-  it('guarda até dois carros, expõe o primeiro e mostra o exposto no perfil', async () => {
+  it('guarda carros nas vagas, expõe o primeiro e mostra o exposto no perfil', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=ferrari&pneus=macio');
 
     await usuario.type(await screen.findByLabelText('Nome do carro'), 'Rossa veloz');
@@ -335,7 +335,7 @@ describe('Minha garagem e meu carro', () => {
       pintura: null,
       volante: null,
     });
-    expect(salvos.vagas).toHaveLength(2);
+    expect(salvos.vagas).toHaveLength(5);
 
     await usuario.click(screen.getByRole('link', { name: /Ver meu carro exposto/ }));
     expect(await screen.findByRole('heading', { name: 'Rossa veloz' })).toBeVisible();
@@ -450,11 +450,14 @@ describe('Minha garagem na conta', () => {
     expect(gravacoes[0]?.vagas.map((carro) => (carro as { nome: string } | null)?.nome)).toEqual([
       'Prata',
       'Do navegador',
+      undefined,
+      undefined,
+      undefined,
     ]);
     expect(await screen.findByText('Do navegador')).toBeVisible();
     await expect
       .poll(() => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').vagas)
-      .toEqual([null, null]);
+      .toEqual([null, null, null, null, null]);
   });
 
   it('volta ao carro anterior e avisa quando o servidor recusa', async () => {
@@ -478,21 +481,24 @@ describe('Minha garagem na conta', () => {
 describe('Guardar este carro', () => {
   beforeEach(() => localStorage.clear());
 
-  it('guarda na primeira vaga livre e avisa quando as duas estão ocupadas', async () => {
+  it('guarda na primeira vaga livre e avisa quando todas estão ocupadas', async () => {
     const { usuario } = renderizar('/garagem?equipe=ferrari');
     const guardar = await screen.findByRole('button', { name: 'Guardar este carro' });
 
-    await usuario.click(guardar);
-    await usuario.click(guardar);
-    await usuario.click(guardar);
+    for (let vez = 0; vez < 6; vez += 1) {
+      await usuario.click(guardar);
+    }
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
     expect(salvos.vagas.map((carro: { nome: string } | null) => carro?.nome)).toEqual([
       'Ferrari',
       'Ferrari',
+      'Ferrari',
+      'Ferrari',
+      'Ferrari',
     ]);
     expect(
-      screen.getByText('As duas vagas estão ocupadas. Escolha abaixo qual carro trocar por este.'),
+      screen.getByText('Todas as vagas estão ocupadas. Escolha abaixo qual carro trocar por este.'),
     ).toBeVisible();
   });
 });

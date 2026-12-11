@@ -26,7 +26,14 @@ import {
  * corrida-ao-vivo-v2.ts, só para os replays antigos.
  *
  * Canais de sorte: 1 clima, 2 grid, 3 decisão automática, 4 volta, 5
- * ultrapassagem, 6–8 reservados para incidentes, 9 intensidade da chuva, 10 box.
+ * ultrapassagem, 6 incidente do piloto, 7 toque na ultrapassagem, 8
+ * neutralização (VSC, safety car, vermelha), 9 intensidade da chuva, 10 box.
+ *
+ * Incidentes (versão 4; desligados, é o motor da versão 3): erro, toque com
+ * dano na asa e batida, com chance que sobe com a consistência baixa, a chuva,
+ * o pneu errado ou gasto, a briga colada, o modo ataque e o boost. Uma batida
+ * ou uma quebra pode chamar o safety car virtual, o safety car ou a bandeira
+ * vermelha; a volta do incidente tem bandeira amarela.
  *
  * Como cada número conta:
  * - Carro: reta, curva, tração e frenagem fazem o ritmo (pesos da pista);
@@ -182,6 +189,82 @@ const CHUVA_NOS_PESOS: Record<Clima, number> = { seco: 0, leve: 0.5, forte: 0.8 
 /** Distância mínima que o carro de trás fica do da frente quando não consegue passar (s). */
 const COLADO = 0.3;
 
+/** A bandeira de cada volta (a mais grave que valeu nela). */
+export const BANDEIRAS_DA_CORRIDA = ['verde', 'amarela', 'vsc', 'sc', 'vermelha'] as const;
+
+export type BandeiraDaCorrida = (typeof BANDEIRAS_DA_CORRIDA)[number];
+
+type Neutralizacao = 'vsc' | 'sc';
+
+/** Voltas de cada neutralização, na corrida normal (12) e na longa (24). */
+const DURACAO: Record<Neutralizacao, { normal: number; longa: number }> = {
+  vsc: { normal: 1, longa: 2 },
+  sc: { normal: 2, longa: 3 },
+};
+
+/** Quanto do pit lane conta com a pista neutralizada (o pelotão anda devagar). */
+export const FATOR_DO_BOX_NEUTRALIZADO: Record<Neutralizacao, number> = { vsc: 0.65, sc: 0.5 };
+
+/** O tempo da volta neutralizada, em vezes o tempo normal da pista. */
+const LENTIDAO: Record<Neutralizacao, number> = { vsc: 1.35, sc: 1.4 };
+
+/** Chance de incidente por carro e volta, numa corrida de 12, com tudo neutro. */
+export const CHANCE_DE_INCIDENTE = 0.0045;
+
+/** O que pesa na chance de um carro errar ou bater numa volta. */
+export interface FatoresDeRisco {
+  consistencia: number;
+  clima: Clima;
+  composto: Composto;
+  desgaste: number;
+  /** Distância até o carro da frente no começo da volta (null: líder). */
+  distancia: number | null;
+  /** Carros a menos de 1 s, na frente ou atrás. */
+  perto: number;
+  motor: ModoDoMotor;
+  boost: boolean;
+  /** Largada (e relargada parada), relargada lançada, pista neutralizada ou normal. */
+  momento: 'largada' | 'relargada' | 'neutralizada' | 'normal';
+  tracao: number;
+  dano: boolean;
+}
+
+/** Quantas vezes a chance de incidente do carro está acima da de um carro neutro. */
+export function multiplicadorDeRisco(f: FatoresDeRisco) {
+  const nota = Math.min(100, Math.max(0, f.consistencia));
+  const consistencia = 1.6 - (1.2 * nota) / 100;
+  const chuva = f.clima === 'seco' ? 1 : f.clima === 'leve' ? 2 : 3;
+  const briga =
+    (f.distancia !== null && f.distancia < 0.5 ? 1.6 : 1) * Math.min(2, 1 + 0.15 * f.perto);
+  const momento =
+    f.momento === 'largada'
+      ? 2
+      : f.momento === 'relargada'
+        ? 1.5
+        : f.momento === 'neutralizada'
+          ? 0.2
+          : 1;
+  const tracao =
+    f.clima === 'seco' ? 1 : 1 + (Math.max(0, 50 - Math.min(100, f.tracao)) / 50) * 0.3;
+  return (
+    (f.clima === 'seco' ? consistencia : consistencia * consistencia) *
+    chuva *
+    riscoDoPneu(f.composto, f.clima) *
+    (1 + Math.max(0, f.desgaste - 75) / 25) *
+    briga *
+    (f.motor === 'ataque' ? 1.3 : f.motor === 'economico' ? 0.85 : 1) *
+    (f.boost ? 1.2 : 1) *
+    momento *
+    tracao *
+    (f.dano ? 1.3 : 1)
+  );
+}
+
+/** O risco para mostrar ao jogador: baixo, médio ou alto. */
+export function nivelDeRisco(multiplicador: number): 'baixo' | 'medio' | 'alto' {
+  return multiplicador < 1.6 ? 'baixo' : multiplicador < 3.5 ? 'medio' : 'alto';
+}
+
 export const decisaoDaVoltaSchema = z.object({
   /** Parar no box no começo da volta e pôr este composto. */
   box: z.enum(COMPOSTOS_DA_CORRIDA).nullable(),
@@ -232,6 +315,8 @@ export const estadoDoCarroSchema = z.object({
   /** Segundos perdidos no box nesta volta (null se não parou). */
   box: z.number().nullable(),
   boost: z.boolean(),
+  /** Asa danificada (bandeira preta e laranja) até parar no box. */
+  dano: z.boolean().optional(),
 });
 
 export type EstadoDoCarro = z.infer<typeof estadoDoCarroSchema>;
@@ -245,6 +330,17 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'chuva',
   'volta-mais-rapida',
   'boost',
+  'erro',
+  'toque',
+  'dano',
+  'batida',
+  'vsc',
+  'vsc-fim',
+  'safety-car',
+  'safety-car-sai',
+  'relargada',
+  'bandeira-vermelha',
+  'bandeira-azul',
 ] as const;
 
 export const eventoAoVivoSchema = z.object({
@@ -260,6 +356,8 @@ export const eventoAoVivoSchema = z.object({
   espera: z.number().optional(),
   /** Na chuva: a intensidade. */
   clima: z.enum(CLIMAS).optional(),
+  /** Na batida: forte (pode parar a corrida). */
+  forte: z.boolean().optional(),
 });
 
 export type EventoAoVivo = z.infer<typeof eventoAoVivoSchema>;
@@ -269,6 +367,10 @@ export const voltaDaCorridaSchema = z.object({
   chuva: z.boolean(),
   /** O clima da volta (corridas antigas não têm: seco, ou leve se `chuva`). */
   clima: z.enum(CLIMAS).optional(),
+  /** A bandeira da volta (corridas antigas não têm: verde). */
+  bandeira: z.enum(BANDEIRAS_DA_CORRIDA).optional(),
+  /** Onde foi o incidente da amarela, de 0 a 1 na volta. */
+  trecho: z.number().optional(),
   carros: z.array(estadoDoCarroSchema),
   /** Índices dos carros na ordem ao fim da volta. */
   ordem: z.array(z.number().int()),
@@ -414,6 +516,14 @@ interface Piloto {
   boosts: number;
   motor: ModoDoMotor;
   semBateria: boolean;
+  dano: boolean;
+}
+
+/** Um incidente da volta, para decidir a bandeira. */
+interface Incidente {
+  carro: number;
+  tipo: 'erro' | 'dano' | 'batida' | 'quebra';
+  forte?: boolean;
 }
 
 export interface PedidoDaCorridaAoVivo {
@@ -423,6 +533,8 @@ export interface PedidoDaCorridaAoVivo {
   carros: readonly CarroNaLargada[];
   /** O clima escolhido (padrão: o da pista). */
   clima?: EscolhaDeClima | undefined;
+  /** Erros, batidas, safety car e bandeiras (padrão: ligados; a versão 3 não tem). */
+  incidentes?: boolean | undefined;
 }
 
 /**
@@ -437,9 +549,18 @@ export class CorridaAoVivo {
   protected readonly pilotos: Piloto[];
   protected ordem: number[] = [];
   private maisRapida: { carro: number; tempo: number; volta: number } | null = null;
+  private readonly incidentes: boolean;
+  /** A neutralização marcada (VSC ou safety car) e as voltas em que vale. */
+  private neutralizacao: { tipo: Neutralizacao; inicio: number; fim: number } | null = null;
+  /** A volta da bandeira vermelha (a seguinte é a relargada parada, com troca livre). */
+  private vermelha: number | null = null;
+  private relargadaEm: number | null = null;
+  private neutralizacoes = 0;
+  private readonly azuis = new Set<number>();
 
   constructor(protected readonly pedido: PedidoDaCorridaAoVivo) {
     this.voltas = pedido.voltas;
+    this.incidentes = pedido.incidentes ?? true;
     this.climas = climasDaCorrida(
       pedido.semente,
       pedido.circuito,
@@ -460,6 +581,7 @@ export class CorridaAoVivo {
         boosts: CARGAS_DE_BOOST,
         motor: carro.motor,
         semBateria: false,
+        dano: false,
       };
     });
   }
@@ -497,8 +619,57 @@ export class CorridaAoVivo {
    * Quanto do pit lane conta nesta volta (1 = normal). Os incidentes baixam
    * sob safety car (≈0,5) e safety car virtual (≈0,65).
    */
-  protected fatorDoBox(_volta: number) {
-    return 1;
+  protected fatorDoBox(volta: number) {
+    const neutra = this.neutralizada(volta);
+    return neutra ? FATOR_DO_BOX_NEUTRALIZADO[neutra] : 1;
+  }
+
+  /** VSC ou safety car numa volta (pelo que já aconteceu até agora). */
+  neutralizada(volta: number): Neutralizacao | null {
+    const marcada = this.neutralizacao;
+    return marcada && volta >= marcada.inicio && volta <= marcada.fim ? marcada.tipo : null;
+  }
+
+  /** A volta da relargada parada depois da vermelha: troca de pneu e conserto de graça. */
+  trocaLivre(volta: number) {
+    return this.vermelha !== null && volta === this.vermelha + 1;
+  }
+
+  /** Quantas vezes a chance de incidente deste carro está acima da normal, na próxima volta. */
+  riscoNaProximaVolta(indice: number, decisao?: Pick<DecisaoDaVolta, 'motor' | 'boost'>) {
+    const piloto = this.pilotos[indice];
+    if (!piloto || piloto.tempo === null) return null;
+    const volta = this.volta + 1;
+    const pneu = this.pneuDoCarro(indice);
+    return multiplicadorDeRisco({
+      consistencia: piloto.notas.consistencia,
+      clima: this.climaDaVolta(volta),
+      composto: pneu?.composto ?? piloto.composto,
+      desgaste: pneu?.desgaste ?? 0,
+      distancia: this.distanciaAteAFrente(indice),
+      perto: this.carrosPerto(indice),
+      motor: decisao?.motor ?? piloto.motor,
+      boost: decisao?.boost ?? false,
+      momento: this.momento(volta),
+      tracao: piloto.carro.atributos.tracao,
+      dano: piloto.dano,
+    });
+  }
+
+  private momento(volta: number): FatoresDeRisco['momento'] {
+    if (this.neutralizada(volta)) return 'neutralizada';
+    if (volta === 1 || this.trocaLivre(volta)) return 'largada';
+    return this.relargadaEm === volta ? 'relargada' : 'normal';
+  }
+
+  /** Carros a menos de 1 s deste, na frente ou atrás. */
+  private carrosPerto(indice: number) {
+    const eu = this.pilotos[indice]?.tempo;
+    if (eu === null || eu === undefined) return 0;
+    return this.pilotos.filter(
+      (outro, outroIndice) =>
+        outroIndice !== indice && outro.tempo !== null && Math.abs(outro.tempo - eu) < 1,
+    ).length;
   }
 
   private estado(indice: number, box: number | null, boost: boolean): EstadoDoCarro {
@@ -512,6 +683,7 @@ export class CorridaAoVivo {
       motor: piloto.motor,
       box,
       boost,
+      ...(piloto.dano ? { dano: true } : {}),
     };
   }
 
@@ -632,7 +804,21 @@ export class CorridaAoVivo {
           ? 'economico'
           : 'normal';
 
-    return { box, motor, boost: this.podeUsarBoost(indice) && sorte() < 0.45 };
+    const boost = this.podeUsarBoost(indice) && sorte() < 0.45;
+    if (!this.incidentes) return { box, motor, boost };
+
+    const neutra = this.neutralizada(proxima);
+    const pneuNovo = certo ?? this.slickPara(faltam);
+    if (this.trocaLivre(proxima)) {
+      // Bandeira vermelha: pneu novo de graça para quem ainda tem voltas.
+      box = piloto.desgaste > 15 || piloto.composto !== pneuNovo ? pneuNovo : box;
+    } else if (piloto.dano && faltam >= 1) {
+      box = box ?? pneuNovo;
+    } else if (neutra && !box && faltam >= 3 && piloto.desgaste >= (neutra === 'sc' ? 35 : 50)) {
+      // Box barato: aproveita a neutralização.
+      box = pneuNovo;
+    }
+    return { box, motor, boost: boost && !neutra };
   }
 
   /**
@@ -648,7 +834,14 @@ export class CorridaAoVivo {
       if (!escolha?.box || !piloto || piloto.tempo === null) continue;
       const porChuva =
         PNEUS[escolha.box].molhado || PNEUS[escolha.box].molhado !== PNEUS[piloto.composto].molhado;
-      if (parando.has(piloto.box) && automaticas.has(indice) && !porChuva && faltam > 2) {
+      const sobSafetyCar = this.neutralizada(this.volta + 1) === 'sc';
+      if (
+        parando.has(piloto.box) &&
+        automaticas.has(indice) &&
+        !porChuva &&
+        !sobSafetyCar &&
+        faltam > 2
+      ) {
         escolhas[indice] = { ...escolha, box: null };
         continue;
       }
@@ -669,6 +862,14 @@ export class CorridaAoVivo {
     const eventos: EventoAoVivo[] = [];
     if (clima !== 'seco' && clima !== antes) eventos.push({ volta, tipo: 'chuva', clima });
 
+    const neutra = this.incidentes ? this.neutralizada(volta) : null;
+    const livre = this.incidentes && this.trocaLivre(volta);
+    const momento = this.incidentes ? this.momento(volta) : 'normal';
+    if (livre) this.relargarParado(volta, eventos);
+    else if (this.incidentes && this.relargadaEm === volta) {
+      eventos.push({ volta, tipo: 'relargada' });
+    }
+
     const automaticas = new Set<number>();
     const escolhas = this.pilotos.map((_, indice) => {
       const decisao = decisoes.get(indice);
@@ -682,7 +883,10 @@ export class CorridaAoVivo {
     const boxes: (number | null)[] = this.pilotos.map(() => null);
     const boosts: boolean[] = this.pilotos.map(() => false);
     const anteriores = this.pilotos.map((piloto) => piloto.tempo);
-    const podeBoost = this.pilotos.map((_, indice) => this.podeUsarBoost(indice));
+    const podeBoost = this.pilotos.map((_, indice) => !neutra && this.podeUsarBoost(indice));
+    const distancias = this.pilotos.map((_, indice) => this.distanciaAteAFrente(indice));
+    const perto = this.pilotos.map((_, indice) => this.carrosPerto(indice));
+    const incidentes: Incidente[] = [];
     // A fila do box de cada equipe nesta volta: até quando o box está ocupado.
     const filaDoBox = new Map<string, number>();
 
@@ -701,13 +905,20 @@ export class CorridaAoVivo {
       if (sorte() < 0.0035 * fator * fragilidade * fragilidade * motor.risco) {
         piloto.tempo = null;
         eventos.push({ volta, tipo: 'quebra', carro: indice });
+        incidentes.push({ carro: indice, tipo: 'quebra' });
         continue;
       }
 
       let tempo = 0;
 
       // Box no começo da volta: pit lane + parada (+ fila e erro).
-      if (escolha.box) {
+      if (escolha.box && livre) {
+        // Bandeira vermelha: a troca é no pit lane, com a corrida parada.
+        boxes[indice] = 0;
+        piloto.composto = escolha.box;
+        piloto.desgaste = 0;
+        eventos.push({ volta, tipo: 'parada', carro: indice, composto: escolha.box, parado: 0 });
+      } else if (escolha.box) {
         const sorteDoBox = this.sorte(volta, indice, 10);
         const mecanicos = piloto.carro.mecanicos ?? 50;
         const espera = filaDoBox.get(piloto.box) ?? 0;
@@ -725,6 +936,7 @@ export class CorridaAoVivo {
         tempo += perdido;
         piloto.composto = escolha.box;
         piloto.desgaste = 0;
+        piloto.dano = false;
         eventos.push({
           volta,
           tipo: 'parada',
@@ -743,25 +955,76 @@ export class CorridaAoVivo {
         eventos.push({ volta, tipo: 'boost', carro: indice });
       }
 
-      tempo +=
-        circuito.tempoDaVolta +
-        (70 - this.ritmo(piloto, clima)) * SEGUNDOS_POR_PONTO -
-        ganhoDoAcerto(piloto.carro.montagem, circuito) -
-        motor.ritmo +
-        RITMO_DO_PNEU[clima][piloto.composto] +
-        perdaDoDesgaste(piloto.desgaste) -
-        (boosts[indice] ? 0.5 : 0) -
-        (volta === 1 ? (piloto.notas.largada - 50) * 0.012 : 0) +
-        ruido(sorte) * 0.25;
+      if (neutra) {
+        // Todos no mesmo ritmo lento: o VSC mantém as distâncias, o safety car junta o pelotão.
+        tempo += circuito.tempoDaVolta * LENTIDAO[neutra];
+        piloto.desgaste +=
+          this.desgastePorVolta(piloto, piloto.composto, clima) * (neutra === 'sc' ? 0.4 : 0.5);
+        piloto.bateria = Math.min(
+          piloto.capacidade,
+          piloto.bateria + piloto.capacidade * (neutra === 'sc' ? 0.12 : 0.08),
+        );
+      } else {
+        tempo +=
+          circuito.tempoDaVolta +
+          (70 - this.ritmo(piloto, clima)) * SEGUNDOS_POR_PONTO -
+          ganhoDoAcerto(piloto.carro.montagem, circuito) -
+          motor.ritmo +
+          RITMO_DO_PNEU[clima][piloto.composto] +
+          perdaDoDesgaste(piloto.desgaste) -
+          (boosts[indice] ? 0.5 : 0) -
+          (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) +
+          (piloto.dano ? 0.6 : 0) +
+          ruido(sorte) * 0.25;
 
-      piloto.desgaste += this.desgastePorVolta(piloto, piloto.composto, clima);
-      piloto.bateria -= this.gasto(piloto.motor);
-      if (piloto.bateria <= 0) {
-        piloto.bateria = 0;
-        tempo += 1.2;
-        if (!piloto.semBateria) {
-          piloto.semBateria = true;
-          eventos.push({ volta, tipo: 'bateria', carro: indice });
+        piloto.desgaste += this.desgastePorVolta(piloto, piloto.composto, clima);
+        piloto.bateria -= this.gasto(piloto.motor);
+        if (piloto.bateria <= 0) {
+          piloto.bateria = 0;
+          tempo += 1.2;
+          if (!piloto.semBateria) {
+            piloto.semBateria = true;
+            eventos.push({ volta, tipo: 'bateria', carro: indice });
+          }
+        }
+      }
+
+      if (this.incidentes) {
+        const risco =
+          CHANCE_DE_INCIDENTE *
+          fator *
+          multiplicadorDeRisco({
+            consistencia: piloto.notas.consistencia,
+            clima,
+            composto: piloto.composto,
+            desgaste: piloto.desgaste,
+            distancia: distancias[indice] ?? null,
+            perto: perto[indice] ?? 0,
+            motor: piloto.motor,
+            boost: boosts[indice] ?? false,
+            momento,
+            tracao: piloto.carro.atributos.tracao,
+            dano: piloto.dano,
+          });
+        const sorteDoIncidente = this.sorte(volta, indice, 6);
+        if (sorteDoIncidente() < risco) {
+          const tipo = sorteDoIncidente();
+          if (tipo < 0.6) {
+            tempo += 3 + sorteDoIncidente() * 5;
+            eventos.push({ volta, tipo: 'erro', carro: indice });
+            incidentes.push({ carro: indice, tipo: 'erro' });
+          } else if (tipo < 0.82 && !piloto.dano) {
+            tempo += 1 + sorteDoIncidente() * 2;
+            piloto.dano = true;
+            eventos.push({ volta, tipo: 'dano', carro: indice });
+            incidentes.push({ carro: indice, tipo: 'dano' });
+          } else {
+            const forte = sorteDoIncidente() < 0.2;
+            piloto.tempo = null;
+            eventos.push({ volta, tipo: 'batida', carro: indice, ...(forte ? { forte } : {}) });
+            incidentes.push({ carro: indice, tipo: 'batida', forte });
+            continue;
+          }
         }
       }
 
@@ -769,16 +1032,46 @@ export class CorridaAoVivo {
       piloto.tempo = (anteriores[indice] ?? 0) + tempo;
     }
 
-    this.resolverUltrapassagens(volta, anteriores, tempoDaVolta, boosts, boxes, eventos);
+    let amarela = false;
+    let trecho: number | undefined;
+    if (neutra === 'sc') {
+      this.juntarOPelotao(volta, anteriores, tempoDaVolta);
+    } else if (neutra === null) {
+      this.resolverUltrapassagens(
+        volta,
+        anteriores,
+        tempoDaVolta,
+        boosts,
+        boxes,
+        eventos,
+        incidentes.length > 0 ? 0.4 : 0,
+        incidentes,
+      );
+      if (this.incidentes && incidentes.length > 0) {
+        amarela = true;
+        trecho = this.amarela(volta, incidentes, anteriores, tempoDaVolta);
+      }
+      if (this.incidentes) this.bandeirasAzuis(volta, eventos);
+    }
 
     for (const [indice, tempo] of tempoDaVolta.entries()) {
-      const limpo = tempo === null || boxes[indice] !== null ? null : tempo;
+      const limpo = tempo === null || boxes[indice] !== null || neutra ? null : tempo;
       if (limpo !== null && (!this.maisRapida || limpo < this.maisRapida.tempo)) {
         this.maisRapida = { carro: indice, tempo: limpo, volta };
       }
     }
 
     this.ordem = this.ordemAtual();
+
+    if (this.incidentes) {
+      const marcada = this.neutralizacao;
+      if (marcada && marcada.fim === volta) {
+        eventos.push({ volta, tipo: marcada.tipo === 'sc' ? 'safety-car-sai' : 'vsc-fim' });
+      }
+      if (!neutra && !livre && this.relargadaEm !== volta) {
+        this.neutralizar(volta, incidentes, clima, eventos);
+      }
+    }
 
     if (volta === this.voltas && this.maisRapida) {
       eventos.push({
@@ -789,10 +1082,14 @@ export class CorridaAoVivo {
       });
     }
 
+    const bandeira: BandeiraDaCorrida =
+      this.vermelha === volta ? 'vermelha' : (neutra ?? (amarela ? 'amarela' : 'verde'));
     const resultado: VoltaDaCorrida = {
       volta,
       chuva: clima !== 'seco',
       clima,
+      ...(this.incidentes ? { bandeira } : {}),
+      ...(trecho === undefined ? {} : { trecho }),
       carros: this.pilotos.map((_, indice) =>
         this.estado(indice, boxes[indice] ?? null, boosts[indice] ?? false),
       ),
@@ -803,11 +1100,145 @@ export class CorridaAoVivo {
     return resultado;
   }
 
+  /** Relargada parada depois da vermelha: os carros voltam ao grid na ordem e a asa é consertada. */
+  private relargarParado(volta: number, eventos: EventoAoVivo[]) {
+    const naPista = this.ordem.filter((indice) => this.pilotos[indice]?.tempo !== null);
+    const base = this.pilotos[naPista[0] ?? -1]?.tempo ?? 0;
+    for (const [posicao, indice] of naPista.entries()) {
+      const piloto = this.pilotos[indice] as Piloto;
+      piloto.tempo = base + posicao * 0.4;
+      piloto.dano = false;
+    }
+    eventos.push({ volta, tipo: 'relargada' });
+  }
+
+  /** Safety car: o pelotão anda junto atrás dele, a menos de 1 s um do outro. */
+  private juntarOPelotao(
+    volta: number,
+    anteriores: readonly (number | null)[],
+    tempoDaVolta: (number | null)[],
+  ) {
+    const naPista = this.pilotos
+      .map((piloto, indice) => ({ indice, tempo: piloto.tempo }))
+      .filter((item): item is { indice: number; tempo: number } => item.tempo !== null)
+      .sort((a, b) => a.tempo - b.tempo);
+    let frente: number | null = null;
+    for (const { indice, tempo } of naPista) {
+      const piloto = this.pilotos[indice] as Piloto;
+      const sorte = this.sorte(volta, indice + 1000, 8);
+      piloto.tempo = frente === null ? tempo : frente + 0.6 + sorte() * 0.3;
+      tempoDaVolta[indice] = piloto.tempo - (anteriores[indice] ?? 0);
+      frente = piloto.tempo;
+    }
+  }
+
+  /**
+   * Bandeira amarela no trecho do incidente: quem vem atrás de quem errou ou
+   * bateu tira o pé (mais na amarela dupla, com carro parado). Devolve o trecho.
+   */
+  private amarela(
+    volta: number,
+    incidentes: readonly Incidente[],
+    anteriores: readonly (number | null)[],
+    tempoDaVolta: (number | null)[],
+  ) {
+    const primeiro = incidentes[0] as Incidente;
+    const parado = incidentes.some((item) => item.tipo === 'batida' || item.tipo === 'quebra');
+    const posicao = this.ordem.indexOf(primeiro.carro);
+    for (const indice of this.ordem.slice(posicao + 1)) {
+      const piloto = this.pilotos[indice] as Piloto;
+      if (piloto.tempo === null || incidentes.some((item) => item.carro === indice)) continue;
+      piloto.tempo += parado ? 0.5 : 0.2;
+      tempoDaVolta[indice] = piloto.tempo - (anteriores[indice] ?? 0);
+    }
+    return Math.round((0.1 + this.sorte(volta, primeiro.carro, 8)() * 0.8) * 100) / 100;
+  }
+
+  /** Bandeira azul: quem vai levar volta do líder deixa passar e perde um pouco. */
+  private bandeirasAzuis(volta: number, eventos: EventoAoVivo[]) {
+    const lider = Math.min(
+      ...this.pilotos.map((piloto) => piloto.tempo ?? Number.POSITIVE_INFINITY),
+    );
+    const umaVolta = this.pedido.circuito.tempoDaVolta;
+    for (const [indice, piloto] of this.pilotos.entries()) {
+      if (piloto.tempo === null) continue;
+      const atras = piloto.tempo - lider;
+      if (atras >= umaVolta - 1.5 && atras < umaVolta + 1) {
+        piloto.tempo += 0.4;
+        if (!this.azuis.has(indice)) {
+          this.azuis.add(indice);
+          eventos.push({ volta, tipo: 'bandeira-azul', carro: indice });
+        }
+      }
+    }
+  }
+
+  /**
+   * Depois dos incidentes da volta: VSC, safety car ou vermelha (o mais grave).
+   * Nas 2 últimas voltas o safety car vira VSC e o VSC só amarela.
+   */
+  private neutralizar(
+    volta: number,
+    incidentes: readonly Incidente[],
+    clima: Clima,
+    eventos: EventoAoVivo[],
+  ) {
+    const ordem = { nada: 0, vsc: 1, sc: 2, vermelha: 3 } as const;
+    let pior: keyof typeof ordem = 'nada';
+    for (const incidente of incidentes) {
+      const sorte = this.sorte(volta, incidente.carro, 8);
+      sorte();
+      const valor = sorte();
+      const pede: keyof typeof ordem =
+        incidente.tipo === 'erro'
+          ? 'nada'
+          : incidente.tipo === 'dano'
+            ? valor < 0.2
+              ? 'vsc'
+              : 'nada'
+            : incidente.tipo === 'quebra'
+              ? valor < 0.6
+                ? 'nada'
+                : valor < 0.85
+                  ? 'vsc'
+                  : 'sc'
+              : incidente.forte
+                ? (clima === 'forte' && valor < 0.5) || valor < 0.25
+                  ? 'vermelha'
+                  : 'sc'
+                : valor < 0.3
+                  ? 'vsc'
+                  : 'sc';
+      if (ordem[pede] > ordem[pior]) pior = pede;
+    }
+    if (pior === 'nada' || volta >= this.voltas) return;
+
+    const limite = this.voltas >= TAMANHOS_DA_CORRIDA.longa ? 3 : 2;
+    if (this.neutralizacoes >= limite) return;
+    if (volta >= this.voltas - 2) {
+      pior = pior === 'vsc' ? 'nada' : 'vsc';
+      if (pior === 'nada') return;
+    }
+    this.neutralizacoes += 1;
+
+    if (pior === 'vermelha') {
+      this.vermelha = volta;
+      eventos.push({ volta, tipo: 'bandeira-vermelha' });
+      return;
+    }
+    const tamanho = this.voltas >= TAMANHOS_DA_CORRIDA.longa ? 'longa' : 'normal';
+    const fim = Math.min(this.voltas, volta + DURACAO[pior][tamanho]);
+    this.neutralizacao = { tipo: pior, inicio: volta + 1, fim };
+    this.relargadaEm = fim < this.voltas ? fim + 1 : null;
+    eventos.push({ volta, tipo: pior === 'sc' ? 'safety-car' : 'vsc' });
+  }
+
   /**
    * Na pista não dá para passar sem ser bem mais rápido: quem chega colado no
    * carro da frente sem ritmo (ou sem boost) para de ganhar tempo atrás dele.
    * O ataque de quem vem atrás diminui a diferença que precisa; o de quem
-   * está na frente (a defesa) aumenta.
+   * está na frente (a defesa) aumenta. Com incidentes, a tentativa que fica
+   * por pouco pode acabar em toque.
    */
   private resolverUltrapassagens(
     volta: number,
@@ -816,6 +1247,8 @@ export class CorridaAoVivo {
     boosts: readonly boolean[],
     boxes: readonly (number | null)[],
     eventos: EventoAoVivo[],
+    margem = 0,
+    incidentes: Incidente[] = [],
   ) {
     const resolvidos: number[] = [];
 
@@ -834,10 +1267,19 @@ export class CorridaAoVivo {
         const ganho = (tempoDaVolta[frente] ?? 0) - (tempoDaVolta[indice] ?? 0);
         const habilidade =
           (1 - (piloto.notas.ataque - 50) / 150) * (1 + (daFrente.notas.ataque - 50) / 250);
-        const precisa = (boosts[indice] ? 0.15 : 0.9) * habilidade + (sorte() - 0.5) * 0.3;
+        const precisa = (boosts[indice] ? 0.15 : 0.9) * habilidade + (sorte() - 0.5) * 0.3 + margem;
         const passa = boxes[frente] !== null || (boxes[indice] === null && ganho > precisa);
 
         if (!passa) {
+          if (this.incidentes && boxes[indice] === null && ganho > precisa - 0.3) {
+            this.toque(volta, indice, frente, antes, tempoDaVolta, eventos, incidentes);
+            if (piloto.tempo === null) break;
+            if (daFrente.tempo === null) {
+              // O da frente abandonou no toque: sai da briga.
+              resolvidos.splice(posicao, 1);
+              continue;
+            }
+          }
           piloto.tempo = tempoDaFrente + COLADO + sorte() * 0.2;
           tempoDaVolta[indice] = piloto.tempo - (antes[indice] ?? 0);
           break;
@@ -852,8 +1294,57 @@ export class CorridaAoVivo {
         }
       }
 
+      if (piloto.tempo === null) continue;
       resolvidos.push(indice);
       resolvidos.sort((a, b) => (this.pilotos[a]?.tempo ?? 0) - (this.pilotos[b]?.tempo ?? 0));
+    }
+  }
+
+  /**
+   * A tentativa de ultrapassagem que ficou por pouco: às vezes vira toque. Na
+   * maioria os dois só perdem tempo; às vezes um fica com a asa danificada; e
+   * raramente um abandona.
+   */
+  private toque(
+    volta: number,
+    atras: number,
+    frente: number,
+    antes: readonly (number | null)[],
+    tempoDaVolta: (number | null)[],
+    eventos: EventoAoVivo[],
+    incidentes: Incidente[],
+  ) {
+    const deTras = this.pilotos[atras] as Piloto;
+    const daFrente = this.pilotos[frente] as Piloto;
+    const sorte = this.sorte(volta, atras, 7);
+    const consistencia = (deTras.notas.consistencia + daFrente.notas.consistencia) / 2;
+    const agressivo = 1 + (deTras.notas.ataque - daFrente.notas.ataque) / 200;
+    const chance = 0.012 * (12 / this.voltas) * (1.6 - (1.2 * consistencia) / 100) * agressivo;
+    if (sorte() >= chance) return;
+
+    const resultado = sorte();
+    const vitima = sorte() < 0.5 ? atras : frente;
+    const alvo = this.pilotos[vitima] as Piloto;
+    eventos.push({ volta, tipo: 'toque', carro: atras, alvo: frente });
+
+    if (resultado < 0.6) {
+      for (const indice of [atras, frente]) {
+        const piloto = this.pilotos[indice] as Piloto;
+        if (piloto.tempo === null) continue;
+        piloto.tempo += 0.5 + sorte();
+        tempoDaVolta[indice] = piloto.tempo - (antes[indice] ?? 0);
+      }
+    } else if (resultado < 0.9 && !alvo.dano) {
+      alvo.dano = true;
+      alvo.tempo = (alvo.tempo ?? 0) + 1 + sorte();
+      tempoDaVolta[vitima] = alvo.tempo - (antes[vitima] ?? 0);
+      eventos.push({ volta, tipo: 'dano', carro: vitima });
+      incidentes.push({ carro: vitima, tipo: 'dano' });
+    } else {
+      alvo.tempo = null;
+      tempoDaVolta[vitima] = null;
+      eventos.push({ volta, tipo: 'batida', carro: vitima });
+      incidentes.push({ carro: vitima, tipo: 'batida' });
     }
   }
 

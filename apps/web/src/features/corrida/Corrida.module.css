@@ -646,3 +646,95 @@
   color: var(--cor-texto-suave);
   line-height: 1.55;
 }
+
+.bandeiraDaProva {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: min(320px, 70%);
+}
+
+.chipDaBandeira {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: rgba(10, 10, 11, 0.85);
+  color: var(--cor-texto);
+  font-family: var(--fonte-display);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chipDaBandeira svg {
+  border-radius: 3px;
+}
+
+.chipDaBandeira:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.balaoDaBandeira {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+  background: rgba(10, 10, 11, 0.95);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.balaoDaBandeira a {
+  color: var(--cor-corrida);
+  font-weight: 700;
+}
+
+.avisosDaPista {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.avisosDaPista li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+}
+
+.avisosDaPista svg {
+  flex: none;
+  border-radius: 3px;
+}
+
+.risco {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cor-texto-suave);
+  font-size: 0.82rem;
+}
+
+.risco strong {
+  color: var(--cor-texto);
+}
+
+.bolinhaDoRisco {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}

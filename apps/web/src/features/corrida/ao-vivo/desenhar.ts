@@ -1,3 +1,4 @@
+import type { BandeiraDaCorrida } from '@drs/contracts';
 import type { Pista } from '../pista';
 import type { PosicaoNaTela } from './relogio';
 
@@ -31,6 +32,17 @@ function tracado(pista: Pista) {
   return caminho;
 }
 
+/** A bandeira na pista: muda a cor do traçado e põe o safety car à frente do líder. */
+export interface EstadoDaProva {
+  bandeira?: BandeiraDaCorrida | undefined;
+  /** Onde foi o incidente da amarela (0 a 1). */
+  trecho?: number | undefined;
+  /** Progresso do líder (para o safety car). */
+  lider?: number | undefined;
+}
+
+const AMBAR = '#f5c400';
+
 export function desenharCorrida(
   contexto: CanvasRenderingContext2D,
   largura: number,
@@ -39,6 +51,7 @@ export function desenharCorrida(
   carros: readonly CarroNoDesenho[],
   posicoes: readonly PosicaoNaTela[],
   chuva: boolean,
+  prova: EstadoDaProva = {},
 ) {
   const escala = Math.min(largura, altura) / (1000 + MARGEM * 2);
   const sobraX = (largura - (1000 + MARGEM * 2) * escala) / 2;
@@ -54,9 +67,31 @@ export function desenharCorrida(
   contexto.strokeStyle = chuva ? '#24303a' : '#2b2b30';
   contexto.lineWidth = 40;
   contexto.stroke(caminho);
-  contexto.strokeStyle = 'rgba(255,255,255,0.5)';
-  contexto.lineWidth = 3;
+  // A linha do meio mostra a bandeira: âmbar no safety car (tracejada no VSC), vermelha na vermelha.
+  const { bandeira } = prova;
+  contexto.strokeStyle =
+    bandeira === 'sc' || bandeira === 'vsc'
+      ? AMBAR
+      : bandeira === 'vermelha'
+        ? '#e10600'
+        : 'rgba(255,255,255,0.5)';
+  contexto.lineWidth = bandeira && bandeira !== 'verde' && bandeira !== 'amarela' ? 5 : 3;
+  if (bandeira === 'vsc') contexto.setLineDash([22, 16]);
   contexto.stroke(caminho);
+  contexto.setLineDash([]);
+
+  // Amarela: só o trecho do incidente.
+  if (bandeira === 'amarela' && prova.trecho !== undefined) {
+    contexto.beginPath();
+    for (let passo = 0; passo <= 12; passo += 1) {
+      const [x, y] = pista.pontoEm(prova.trecho - 0.05 + passo * (0.1 / 12));
+      if (passo === 0) contexto.moveTo(x, y);
+      else contexto.lineTo(x, y);
+    }
+    contexto.strokeStyle = 'rgba(245, 196, 0, 0.85)';
+    contexto.lineWidth = 14;
+    contexto.stroke();
+  }
 
   // Linha de chegada: quadriculado curto sobre o primeiro ponto.
   const [lx, ly] = pista.pontoEm(0);
@@ -129,4 +164,21 @@ export function desenharCorrida(
   }
 
   contexto.globalAlpha = 1;
+
+  // O safety car, logo à frente do líder.
+  if (bandeira === 'sc' && prova.lider !== undefined) {
+    const [x, y] = pista.pontoEm(prova.lider + 0.012);
+    contexto.fillStyle = AMBAR;
+    contexto.beginPath();
+    contexto.roundRect(x - 26, y - 17, 52, 34, 8);
+    contexto.fill();
+    contexto.lineWidth = 4;
+    contexto.strokeStyle = '#0a0a0b';
+    contexto.stroke();
+    contexto.fillStyle = '#0a0a0b';
+    contexto.font = '900 22px system-ui, sans-serif';
+    contexto.textAlign = 'center';
+    contexto.fillText('SC', x, y + 1);
+    contexto.textAlign = 'start';
+  }
 }

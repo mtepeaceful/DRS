@@ -115,7 +115,13 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       pilotoId: corrida.pilotoId ?? '',
       adversarioId: corrida.adversarioId,
       versao:
-        corrida.versao === 3 ? (3 as const) : corrida.versao === 2 ? (2 as const) : (1 as const),
+        corrida.versao === 4
+          ? (4 as const)
+          : corrida.versao === 3
+            ? (3 as const)
+            : corrida.versao === 2
+              ? (2 as const)
+              : (1 as const),
       clima: (corrida.clima as EscolhaDeClima | null) ?? null,
       voltas: corrida.voltas,
       carros: corrida.carros as (CarroNaCorrida | CarroNaLargada)[],

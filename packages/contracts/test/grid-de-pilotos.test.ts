@@ -177,11 +177,12 @@ describe('corrida com os pilotos', () => {
     expect(paradas.filter((parada) => (parada.espera ?? 0) > 0)).toHaveLength(1);
   });
 
-  it('a equipe sozinha evita parar os dois carros na mesma volta', () => {
+  it('a equipe sozinha evita parar os dois carros na mesma volta (menos sob safety car)', () => {
     let filas = 0;
     for (let semente = 1; semente <= 30; semente += 1) {
       const corrida = largar(oficiais, semente);
       for (const volta of corrida.terminar()) {
+        if (volta.bandeira === 'sc') continue;
         filas += volta.eventos.filter((evento) => evento.espera).length;
       }
     }

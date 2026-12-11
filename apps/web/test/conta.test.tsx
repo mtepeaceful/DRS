@@ -150,6 +150,16 @@ describe('conta', () => {
     });
   });
 
+  it('explica quando o link de confirmação falha', async () => {
+    conectado = usuario();
+    localStorage.setItem('drs:conectado', '1');
+    renderizar('/conta?email=confirmado&error=INVALID_USER');
+
+    expect(
+      await screen.findByText(/O link de confirmação não funcionou\. Esse link é de outra conta/),
+    ).toBeVisible();
+  });
+
   it('liga e desliga a newsletter na página da conta', async () => {
     conectado = usuario({ newsletter: true });
     localStorage.setItem('drs:conectado', '1');
@@ -192,6 +202,16 @@ describe('conta', () => {
       await screen.findByText('Esse apelido não pode ser usado. Escolha outro.'),
     ).toBeVisible();
     expect(pedidos).toEqual([]);
+  });
+
+  it('sem destino pedido, quem entra volta para a página inicial', async () => {
+    const { router, usuario: pessoa } = renderizar('/entrar');
+
+    await pessoa.type(await screen.findByLabelText('Email'), 'mello@exemplo.com');
+    await pessoa.type(screen.getByLabelText('Senha'), SENHA);
+    await pessoa.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await expect.poll(() => router.state.location.pathname).toBe('/');
   });
 
   it('entra, recusa a senha errada com mensagem que não diz qual campo errou e sai', async () => {

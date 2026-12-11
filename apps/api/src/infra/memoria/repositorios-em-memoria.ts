@@ -2,6 +2,14 @@ import type { GaragemDoUsuarioDTO } from '@drs/contracts';
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
+import type { Carteira, CarteiraRepository } from '../../application/ports/carteira-repository.js';
+import type {
+  Candidato,
+  CorridaRepository,
+  FiltroDeCandidatos,
+  NovaCorrida,
+  NovoDesafio,
+} from '../../application/ports/corrida-repository.js';
 import type {
   FiltroDaVitrine,
   GaragemRepository,
@@ -256,5 +264,190 @@ export class GaragemRepositoryEmMemoria implements GaragemRepository {
         ];
       })
       .slice(0, limite);
+  }
+}
+
+export class CarteiraRepositoryEmMemoria implements CarteiraRepository {
+  readonly carteiras = new Map<string, Carteira>();
+
+  async buscar(usuarioId: string) {
+    return structuredClone(this.carteiras.get(usuarioId) ?? null);
+  }
+
+  async alterar<T>(
+    usuarioId: string,
+    inicial: () => Promise<Carteira>,
+    mudar: (atual: Carteira) => { carteira: Carteira; resultado: T },
+  ) {
+    const atual = this.carteiras.get(usuarioId) ?? (await inicial());
+    // Relê depois do await: outra mudança pode ter criado a carteira nesse meio-tempo.
+    const { carteira, resultado } = mudar(structuredClone(this.carteiras.get(usuarioId) ?? atual));
+    this.carteiras.set(usuarioId, structuredClone(carteira));
+
+    return structuredClone(resultado);
+  }
+}
+
+export class CorridaRepositoryEmMemoria implements CorridaRepository {
+  readonly corridas: (NovaCorrida & { id: string; criadaEm: Date })[] = [];
+  readonly desafios = new Map<string, NovoDesafio & { criadoEm: Date }>();
+
+  constructor(
+    private readonly usuarios: () => UsuarioEmMemoria[],
+    private readonly garagens: GaragemRepositoryEmMemoria,
+    private readonly carteiras: CarteiraRepositoryEmMemoria,
+  ) {}
+
+  private apelido(id: string | null) {
+    const usuario = this.usuarios().find((item) => item.id === id);
+    return usuario ? (usuario.displayUsername ?? usuario.username ?? null) : null;
+  }
+
+  async guardar(corrida: NovaCorrida) {
+    const guardada = { ...structuredClone(corrida), id: randomUUID(), criadaEm: new Date() };
+    this.corridas.push(guardada);
+    return { id: guardada.id, criadaEm: guardada.criadaEm };
+  }
+
+  async buscar(id: string) {
+    const corrida = this.corridas.find((item) => item.id === id);
+
+    return corrida
+      ? {
+          ...structuredClone(corrida),
+          piloto: this.apelido(corrida.pilotoId),
+          adversario: this.apelido(corrida.adversarioId),
+        }
+      : null;
+  }
+
+  async candidatos({ excluir, pontosMinimos, pontosMaximos, limite }: FiltroDeCandidatos) {
+    return this.usuarios()
+      .filter((usuario) => usuario.emailVerified && usuario.id !== excluir)
+      .flatMap((usuario): Candidato[] => {
+        const garagem = this.garagens.garagens.get(usuario.id)?.garagem;
+        const carro = garagem && garagem.exposto !== null ? garagem.vagas[garagem.exposto] : null;
+        const carteira = this.carteiras.carteiras.get(usuario.id);
+        const pontos = carteira?.pontos ?? 0;
+        const apelido = usuario.displayUsername ?? usuario.username;
+
+        return carro && apelido && pontos >= pontosMinimos && pontos <= pontosMaximos
+          ? [
+              {
+                usuarioId: usuario.id,
+                apelido,
+                pontos,
+                carro: structuredClone(carro),
+                inventario: structuredClone(carteira?.inventario ?? null),
+              },
+            ]
+          : [];
+      })
+      .slice(0, limite);
+  }
+
+  async ranking(limite: number) {
+    return this.usuarios()
+      .filter((usuario) => usuario.emailVerified)
+      .flatMap((usuario) => {
+        const carteira = this.carteiras.carteiras.get(usuario.id);
+        const apelido = usuario.displayUsername ?? usuario.username;
+
+        return carteira && apelido && carteira.corridasValendo > 0
+          ? [
+              {
+                apelido,
+                pontos: carteira.pontos,
+                vitorias: carteira.vitorias,
+                corridas: carteira.corridasValendo,
+              },
+            ]
+          : [];
+      })
+      .sort((a, b) => b.pontos - a.pontos || b.vitorias - a.vitorias)
+      .slice(0, limite);
+  }
+
+  async perfil(apelido: string, limite: number) {
+    const dono = this.usuarios().find(
+      (usuario) => usuario.emailVerified && usuario.username === apelido.toLowerCase(),
+    );
+
+    if (!dono) {
+      return null;
+    }
+
+    const carteira = this.carteiras.carteiras.get(dono.id);
+    const historico = this.corridas
+      .filter((corrida) => corrida.pilotoId === dono.id || corrida.adversarioId === dono.id)
+      .sort((a, b) => b.criadaEm.getTime() - a.criadaEm.getTime())
+      .slice(0, limite)
+      .map((corrida) => {
+        const largou = corrida.pilotoId === dono.id;
+        return {
+          id: corrida.id,
+          tipo: corrida.tipo,
+          criadaEm: corrida.criadaEm.toISOString(),
+          circuito: corrida.circuito,
+          contra: this.apelido(largou ? corrida.adversarioId : corrida.pilotoId),
+          venceu: largou ? corrida.vencedor === 0 : corrida.vencedor !== 0,
+          largou,
+          pontos: corrida.pontos,
+        };
+      });
+
+    return {
+      pontos: carteira?.pontos ?? 0,
+      vitorias: carteira?.vitorias ?? 0,
+      corridas: carteira?.corridasValendo ?? 0,
+      historico,
+    };
+  }
+
+  async candidatoDoPerfil(apelido: string) {
+    const dono = this.usuarios().find((usuario) => usuario.username === apelido.toLowerCase());
+
+    if (!dono) {
+      return null;
+    }
+
+    const todos = await this.candidatos({
+      excluir: '',
+      pontosMinimos: 0,
+      pontosMaximos: Number.MAX_SAFE_INTEGER,
+      limite: Number.MAX_SAFE_INTEGER,
+    });
+
+    return todos.find((item) => item.usuarioId === dono.id) ?? null;
+  }
+
+  async dupla(a: string, b: string, desde: Date) {
+    const daDupla = this.corridas.filter(
+      (corrida) =>
+        corrida.tipo === 'desafio' &&
+        ((corrida.pilotoId === a && corrida.adversarioId === b) ||
+          (corrida.pilotoId === b && corrida.adversarioId === a)),
+    );
+    const vitoriasDeA = daDupla.filter(
+      (corrida) => (corrida.pilotoId === a) === (corrida.vencedor === 0),
+    ).length;
+
+    return {
+      vitoriasDeA,
+      vitoriasDeB: daDupla.length - vitoriasDeA,
+      recentes: daDupla.filter((corrida) => corrida.criadaEm >= desde).length,
+    };
+  }
+
+  async criarDesafio(desafio: NovoDesafio) {
+    this.desafios.set(desafio.codigo, { ...structuredClone(desafio), criadoEm: new Date() });
+  }
+
+  async buscarDesafio(codigo: string) {
+    const desafio = this.desafios.get(codigo);
+
+    return desafio
+      ? { ...structuredClone(desafio), criador: this.apelido(desafio.criadorId) }
+      : null;
   }
 }

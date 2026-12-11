@@ -78,6 +78,34 @@
       "when": 1796748399975,
       "tag": "0010_liga_o_god_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796904334625,
+      "tag": "0011_guarda_carteiras",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796905017836,
+      "tag": "0012_conta_as_corridas_do_dia",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796905585563,
+      "tag": "0013_guarda_as_corridas",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796905947744,
+      "tag": "0014_guarda_desafios",
+      "breakpoints": true
     }
   ]
 }

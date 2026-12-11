@@ -103,3 +103,67 @@
   font-size: 0.8rem;
   font-weight: 800;
 }
+
+.corridas {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.numerosDeCorrida {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+
+.numerosDeCorrida dt {
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.numerosDeCorrida dd {
+  margin: 0;
+  font-family: var(--fonte-display);
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.historico {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historico li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.venceu,
+.perdeu {
+  min-width: 4.5em;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.venceu {
+  color: var(--cor-sucesso);
+}
+
+.perdeu {
+  color: var(--cor-texto-suave);
+}

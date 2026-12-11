@@ -142,6 +142,42 @@ describe('meu carro com a conta', () => {
     ).toHaveAttribute('href', '/garagens');
   });
 
+  it('com o email sem confirmar, explica por que o carro não aparece e reenvia o link', async () => {
+    localStorage.setItem('drs:conectado', '1');
+    let reenvios = 0;
+    servidor.use(
+      http.get('*/api/conta/get-session', () =>
+        HttpResponse.json({
+          user: {
+            id: 'u1',
+            email: 'mello@exemplo.com',
+            emailVerified: false,
+            username: 'mello',
+            displayUsername: 'Mello',
+            newsletter: false,
+            createdAt: '2026-12-08T12:00:00.000Z',
+          },
+          session: {},
+        }),
+      ),
+      http.get('*/api/conta/garagem', () =>
+        HttpResponse.json({ vagas: [carro('ferrari', 'Rossa'), null], exposto: 0 }),
+      ),
+      http.post('*/api/conta/send-verification-email', () => {
+        reenvios += 1;
+        return HttpResponse.json({ status: true });
+      }),
+    );
+    const { usuario } = renderizar('/meu-carro');
+
+    expect(await screen.findByText(/só aparece no seu perfil e em Garagens depois/)).toBeVisible();
+    await usuario.click(
+      screen.getByRole('button', { name: 'Mandar o link de confirmação de novo' }),
+    );
+    expect(await screen.findByText(/Link enviado para mello@exemplo.com/)).toBeVisible();
+    expect(reenvios).toBe(1);
+  });
+
   it('sem a conta, convida para entrar', async () => {
     localStorage.setItem(
       'drs:meus-carros',

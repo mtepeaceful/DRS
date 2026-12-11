@@ -4,6 +4,7 @@ import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { nomeDaPintura } from './pintura-do-carro';
+import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { caminhoDoPerfil } from '../perfil/api';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { CarroExposto } from './CarroExposto';
@@ -22,7 +23,6 @@ const TEXTOS = {
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     editar: 'Editar na garagem',
     verPerfil: 'Ver meu perfil aberto',
-    confirmar: 'Confirme o seu email para o perfil aparecer para os outros.',
     entrar: 'Entre para expor o carro para todo mundo',
     vitrine: 'Ver as garagens da galera',
     outro: 'Seu outro carro',
@@ -40,7 +40,6 @@ const TEXTOS = {
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     editar: 'Edit in the garage',
     verPerfil: 'See my public profile',
-    confirmar: 'Confirm your email so others can see your profile.',
     entrar: 'Sign in to show your car to everyone',
     vitrine: "See everyone's garages",
     outro: 'Your other car',
@@ -112,7 +111,7 @@ export function MeuCarroPage() {
               <Compartilhar caminho={caminhoDoPerfil(apelido)} titulo={`${carro.nome} · DRS`} />
             </>
           ) : naConta ? (
-            <p className={styles.dica}>{t.confirmar}</p>
+            <AvisoDeConfirmar />
           ) : (
             <Link to="/entrar?voltar=/meu-carro" className={styles.saibaMais}>
               {t.entrar} →

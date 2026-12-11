@@ -1,6 +1,8 @@
 import type {
   CarroMontadoDTO,
   CarroNaCorrida,
+  CarroNaLargada,
+  DecisaoDaVolta,
   CorridaNoHistoricoDTO,
   InventarioDTO,
   PilotoNoRankingDTO,
@@ -11,12 +13,20 @@ export type TipoDeCorridaGuardada = 'ranking' | 'desafio';
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */
 export interface NovaCorrida {
   tipo: TipoDeCorridaGuardada;
+  /** 1 = simulação de uma vez (2 carros); 2 = corrida ao vivo, com grid cheio e decisões. */
+  versao: 1 | 2;
   circuito: string;
   semente: number;
+  /** Voltas da corrida ao vivo (null nas antigas, que usam as da pista). */
+  voltas: number | null;
   pilotoId: string;
   adversarioId: string | null;
-  carros: CarroNaCorrida[];
-  /** Índice do vencedor em `carros` (0 = quem largou). */
+  carros: (CarroNaCorrida | CarroNaLargada)[];
+  /** O carro do adversário em `carros` (o de quem largou é sempre o 0). */
+  rival: number | null;
+  /** As decisões de quem largou, uma por volta (só na versão 2). */
+  decisoes: (DecisaoDaVolta | null)[] | null;
+  /** 0 = quem largou chegou na frente do adversário; 1 = o adversário. */
   vencedor: number;
   pontos: number | null;
 }
@@ -58,7 +68,8 @@ export interface NovoDesafio {
   criadorId: string;
   expiraEm: Date;
   circuito: string;
-  carro: CarroNaCorrida;
+  /** Os links antigos guardavam o carro com o plano de pneus. */
+  carro: CarroNaCorrida | CarroNaLargada;
   nota: number;
 }
 

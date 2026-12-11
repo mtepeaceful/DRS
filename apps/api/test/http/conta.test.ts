@@ -756,7 +756,7 @@ describe('loja da garagem', () => {
   });
 });
 
-describe('corrida de treino', () => {
+describe('corridas ao vivo', () => {
   const carro = {
     versao: 1,
     nome: 'Vermelhinho',
@@ -765,82 +765,15 @@ describe('corrida de treino', () => {
     pintura: null,
     volante: null,
   };
-  const pedido = {
+  const largada = {
+    modo: 'treino',
     vaga: 0,
     circuito: 'interlagos',
-    estrategia: { pneus: 'medio-duro', motor: 'normal' },
-    adversario: 'cadillac',
+    tamanho: 'normal',
+    pneu: 'medio',
+    motor: 'normal',
   };
-
-  async function comCarro() {
-    const cookie = cookieDe(await cadastrar());
-    await app.inject({
-      method: 'PUT',
-      url: '/conta/garagem',
-      payload: { vagas: [carro, null], exposto: 0 },
-      headers: { origin: SITE, cookie },
-    });
-    return cookie;
-  }
-
-  it('corre contra o carro oficial e paga os créditos do treino', async () => {
-    await criarApp();
-    const cookie = await comCarro();
-
-    const corrida = await postar('/corridas/treino', pedido, cookie);
-
-    expect(corrida.statusCode).toBe(200);
-    const feita = corrida.json();
-    expect(feita).toMatchObject({ tipo: 'treino', voce: 0, pontosGanhos: null });
-    expect(feita.resultado.carros.map((item: { id: string }) => item.id)).toEqual([
-      'voce',
-      'oficial:cadillac',
-    ]);
-    expect(feita.creditosGanhos).toBe(feita.venceu ? 30 : 10);
-    expect(feita.creditos).toBe(1500 + feita.creditosGanhos);
-  });
-
-  it('recusa vaga vazia, pista que não existe e quem não entrou', async () => {
-    await criarApp();
-    const cookie = await comCarro();
-
-    expect((await postar('/corridas/treino', { ...pedido, vaga: 1 }, cookie)).json()).toMatchObject(
-      { codigo: 'VAGA_VAZIA' },
-    );
-    expect(
-      (await postar('/corridas/treino', { ...pedido, circuito: 'lua' }, cookie)).statusCode,
-    ).toBe(404);
-    expect((await postar('/corridas/treino', pedido)).statusCode).toBe(401);
-  });
-
-  it('depois de 10 corridas no dia, o prêmio cai para 10%', async () => {
-    await criarApp();
-    const cookie = await comCarro();
-    const premios: number[] = [];
-
-    for (let vez = 0; vez < 11; vez += 1) {
-      premios.push((await postar('/corridas/treino', pedido, cookie)).json().creditosGanhos);
-    }
-
-    expect(premios.slice(0, 10).every((premio) => premio === 30 || premio === 10)).toBe(true);
-    expect([3, 1]).toContain(premios[10]);
-  });
-});
-
-describe('corridas valendo pontos', () => {
-  const carro = {
-    versao: 1,
-    nome: 'Vermelhinho',
-    base: { ano: 2026, equipe: 'ferrari' },
-    pecas: {},
-    pintura: null,
-    volante: null,
-  };
-  const pedido = {
-    vaga: 0,
-    circuito: 'monza',
-    estrategia: { pneus: 'medio-duro', motor: 'normal' },
-  };
+  const decisao = { box: null, motor: 'normal', boost: false };
 
   async function confirmar() {
     const link = new URL(emails.at(-1)?.link ?? '');
@@ -864,40 +797,167 @@ describe('corridas valendo pontos', () => {
     return cookie;
   }
 
-  it('sem outro carro exposto, avisa que não há adversário', async () => {
+  async function correr(cookie: string, pedido: object = largada) {
+    const inicio = (await postar('/corridas', pedido, cookie)).json();
+    const fim = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
+    return { inicio, ...fim };
+  }
+
+  it('larga com o grid cheio e anda volta a volta com as suas decisões', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+
+    const inicio = await postar('/corridas', largada, cookie);
+    expect(inicio.statusCode).toBe(200);
+    const corrida = inicio.json();
+    expect(corrida).toMatchObject({ voltas: 12, voce: 0, rival: null, circuito: 'interlagos' });
+    expect(corrida.carros).toHaveLength(12);
+    expect(corrida.carros[0]).toMatchObject({ id: expect.any(String), equipe: 'ferrari' });
+    expect(corrida.carros.slice(1).every((c: { id: string }) => c.id.startsWith('oficial:'))).toBe(
+      true,
+    );
+    expect(corrida.voltasDaCorrida).toHaveLength(1);
+    expect(JSON.stringify(corrida)).not.toContain('semente');
+
+    const primeira = (
+      await postar(
+        `/corridas/${corrida.id}/volta`,
+        { decisao: { ...decisao, box: 'duro' } },
+        cookie,
+      )
+    ).json();
+    expect(primeira.fim).toBeNull();
+    expect(primeira.volta.volta).toBe(1);
+    expect(primeira.volta.carros[0]).toMatchObject({
+      composto: 'duro',
+      desgaste: expect.any(Number),
+    });
+    expect(primeira.volta.carros[0].box).toBeGreaterThan(10);
+
+    let ultima = primeira;
+    for (let volta = 2; volta <= 12; volta += 1) {
+      ultima = (await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie)).json();
+    }
+    expect(ultima.volta.volta).toBe(12);
+    expect(ultima.fim).toMatchObject({ tipo: 'treino', total: 12, id: null, pontosGanhos: null });
+    expect(ultima.fim.creditosGanhos).toBeGreaterThanOrEqual(10);
+    expect(ultima.fim.creditosGanhos).toBeLessThanOrEqual(40);
+    expect(ultima.fim.venceu).toBe(ultima.fim.posicao === 1);
+
+    const depois = await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie);
+    expect([200, 404]).toContain(depois.statusCode);
+  });
+
+  it('recusa vaga vazia, pista que não existe, corrida dos outros e quem não entrou', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+    const gabi = await piloto('Gabi');
+
+    expect((await postar('/corridas', { ...largada, vaga: 1 }, mello)).json()).toMatchObject({
+      codigo: 'VAGA_VAZIA',
+    });
+    expect((await postar('/corridas', { ...largada, circuito: 'lua' }, mello)).statusCode).toBe(
+      404,
+    );
+    expect((await postar('/corridas', largada)).statusCode).toBe(401);
+
+    const { id } = (await postar('/corridas', largada, mello)).json();
+    expect((await postar(`/corridas/${id}/volta`, { decisao }, gabi)).json()).toMatchObject({
+      codigo: 'CORRIDA_ENCERRADA',
+    });
+  });
+
+  it('largar de novo termina a corrida anterior no piloto automático', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+
+    const primeira = (await postar('/corridas', largada, cookie)).json();
+    await postar('/corridas', largada, cookie);
+
+    expect((await postar(`/corridas/${primeira.id}/volta`, { decisao }, cookie)).statusCode).toBe(
+      200,
+    );
+    const carteira = (
+      await app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } })
+    ).json();
+    expect(carteira.creditos).toBeGreaterThan(1500);
+  });
+
+  it('depois de 10 corridas no dia, o prêmio cai para 10%', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const premios: number[] = [];
+
+    for (let vez = 0; vez < 11; vez += 1) {
+      premios.push((await correr(cookie)).fim.creditosGanhos);
+    }
+
+    expect(premios.slice(0, 10).every((premio) => premio >= 10)).toBe(true);
+    expect(premios[10]).toBeLessThanOrEqual(4);
+  });
+
+  it('valendo: sem outro carro exposto, avisa que não há adversário', async () => {
     await criarApp();
     const mello = await piloto('Mello');
 
-    const corrida = await postar('/corridas/valendo', pedido, mello);
+    const corrida = await postar('/corridas', { ...largada, modo: 'valendo' }, mello);
 
     expect(corrida.statusCode).toBe(404);
     expect(corrida.json()).toMatchObject({ codigo: 'SEM_ADVERSARIO' });
   });
 
-  it('corre contra o carro exposto de outro usuário, soma pontos e guarda o replay', async () => {
+  it('valendo: o outro usuário entra no grid, os pontos vêm da posição e o replay fica guardado', async () => {
     await criarApp();
     await piloto('Gabi', 'mercedes');
     const mello = await piloto('Mello');
 
-    const feita = (await postar('/corridas/valendo', pedido, mello)).json();
+    const { inicio, voltas, fim } = await correr(mello, { ...largada, modo: 'valendo' });
 
-    expect(feita).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', voce: 0 });
-    expect(feita.pontosGanhos).toBe(feita.venceu ? 30 : 0);
-    expect(feita.creditosGanhos).toBe(feita.venceu ? 120 : 40);
+    expect(inicio.carros).toHaveLength(13);
+    expect(inicio.rival).toBe(1);
+    expect(inicio.carros[1]).toMatchObject({ dono: 'Gabi', equipe: 'mercedes' });
+    expect(voltas).toHaveLength(12);
+    const chegada = voltas.at(-1).ordem;
+    expect(fim.venceu).toBe(chegada.indexOf(0) < chegada.indexOf(1));
+    expect(fim).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', total: 13 });
+    expect(fim.pontosGanhos).toBe(fim.venceu ? 30 : 0);
 
-    const replay = await app.inject({ method: 'GET', url: `/corridas/${feita.id}` });
-    expect(replay.json()).toMatchObject({ piloto: 'Mello', adversario: 'Gabi', tipo: 'ranking' });
-    expect(replay.json().resultado).toEqual(feita.resultado);
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
+    expect(replay).toMatchObject({ piloto: 'Mello', adversario: 'Gabi', tipo: 'ranking' });
+    expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas);
+    expect(replay.corrida.carros[1].dono).toBe('Gabi');
 
     const ranking = (await app.inject({ method: 'GET', url: '/ranking' })).json();
     expect(ranking.pilotos).toEqual([
-      { apelido: 'Mello', pontos: feita.pontosGanhos, vitorias: feita.venceu ? 1 : 0, corridas: 1 },
+      { apelido: 'Mello', pontos: fim.pontosGanhos, vitorias: fim.venceu ? 1 : 0, corridas: 1 },
     ]);
 
     const perfil = (await app.inject({ method: 'GET', url: '/perfis/gabi' })).json();
     expect(perfil.corridas.historico).toEqual([
-      expect.objectContaining({ contra: 'Mello', largou: false, venceu: !feita.venceu }),
+      expect.objectContaining({ contra: 'Mello', largou: false, venceu: !fim.venceu }),
     ]);
+  });
+
+  it('o replay refaz as decisões de quem jogou', async () => {
+    await criarApp();
+    await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+
+    const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
+    const voltas = [];
+    for (let volta = 1; volta <= 12; volta += 1) {
+      const escolha = {
+        box: volta === 5 ? 'macio' : null,
+        motor: volta > 9 ? 'ataque' : 'normal',
+        boost: true,
+      };
+      voltas.push((await postar(`/corridas/${id}/volta`, { decisao: escolha }, mello)).json());
+    }
+    const fim = voltas.at(-1).fim;
+
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
+    expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas.map((item) => item.volta));
+    expect(replay.corrida.voltasDaCorrida[5].carros[0].composto).toBe('macio');
   });
 
   it('não acha corrida que não existe', async () => {
@@ -919,38 +979,42 @@ describe('corridas valendo pontos', () => {
     return carteira.json().creditos as number;
   }
 
-  it('desafia o carro do perfil sem mexer nos pontos e mostra o placar da dupla', async () => {
+  it('amigo pelo apelido: não mexe nos pontos e mostra o placar da dupla', async () => {
     await criarApp();
     const gabi = await piloto('Gabi', 'mercedes');
     const mello = await piloto('Mello');
     const antesDaGabi = await creditos(gabi);
 
-    const feitas = [];
+    const fins = [];
     for (let i = 0; i < 4; i += 1) {
-      feitas.push((await postar('/desafios/perfil', { ...pedido, apelido: 'gabi' }, mello)).json());
+      fins.push((await correr(mello, { ...largada, modo: 'amigo', apelido: '@gabi' })).fim);
     }
 
-    const [primeira] = feitas;
-    expect(primeira).toMatchObject({ tipo: 'desafio', adversario: 'Gabi', pontosGanhos: null });
-    expect(primeira.creditosGanhos).toBe(20);
-    expect(feitas[3].creditosGanhos).toBe(0);
-
-    const vitorias = feitas.filter((feita) => feita.venceu).length;
-    expect(feitas[3].placar).toEqual({ voce: vitorias, adversario: 4 - vitorias });
+    expect(fins[0]).toMatchObject({ tipo: 'desafio', adversario: 'Gabi', pontosGanhos: null });
+    expect(fins[0].creditosGanhos).toBe(20);
+    expect(fins[3].creditosGanhos).toBe(0);
+    const vitorias = fins.filter((fim) => fim.venceu).length;
+    expect(fins[3].placar).toEqual({ voce: vitorias, adversario: 4 - vitorias });
     expect(await creditos(gabi)).toBe(antesDaGabi + 60);
-
-    const ranking = (await app.inject({ method: 'GET', url: '/ranking' })).json();
-    expect(ranking.pilotos).toEqual([]);
+    expect((await app.inject({ method: 'GET', url: '/ranking' })).json().pilotos).toEqual([]);
   });
 
   it('não deixa desafiar o próprio carro nem perfil sem carro exposto', async () => {
     await criarApp();
     const mello = await piloto('Mello');
 
-    const proprio = await postar('/desafios/perfil', { ...pedido, apelido: 'mello' }, mello);
+    const proprio = await postar(
+      '/corridas',
+      { ...largada, modo: 'amigo', apelido: 'mello' },
+      mello,
+    );
     expect(proprio.statusCode).toBe(409);
 
-    const ninguem = await postar('/desafios/perfil', { ...pedido, apelido: 'ninguem' }, mello);
+    const ninguem = await postar(
+      '/corridas',
+      { ...largada, modo: 'amigo', apelido: 'ninguem' },
+      mello,
+    );
     expect(ninguem.json()).toMatchObject({ codigo: 'SEM_CARRO_EXPOSTO' });
   });
 
@@ -959,39 +1023,36 @@ describe('corridas valendo pontos', () => {
     const mello = await piloto('Mello');
     const gabi = await piloto('Gabi', 'mercedes');
 
-    const desafio = (await postar('/desafios', pedido, mello)).json();
+    const desafio = (
+      await postar(
+        '/desafios',
+        { vaga: 0, circuito: 'monza', pneu: 'macio', motor: 'ataque' },
+        mello,
+      )
+    ).json();
     expect(desafio).toMatchObject({
       criador: 'Mello',
       circuito: 'monza',
       carro: { nome: 'Carro de Mello', equipe: 'ferrari' },
     });
+    expect(
+      (await app.inject({ method: 'GET', url: `/desafios/${desafio.codigo}` })).json(),
+    ).toEqual(desafio);
 
-    const aberto = await app.inject({ method: 'GET', url: `/desafios/${desafio.codigo}` });
-    expect(aberto.json()).toEqual(desafio);
+    const link = { ...largada, modo: 'link', codigo: desafio.codigo };
+    expect((await postar('/corridas', link, mello)).statusCode).toBe(409);
 
-    const proprio = await postar(
-      `/desafios/${desafio.codigo}/aceitar`,
-      { vaga: 0, estrategia: pedido.estrategia },
-      mello,
-    );
-    expect(proprio.statusCode).toBe(409);
-
-    const feita = (
-      await postar(
-        `/desafios/${desafio.codigo}/aceitar`,
-        { vaga: 0, estrategia: pedido.estrategia },
-        gabi,
-      )
-    ).json();
-    expect(feita).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
-    expect(feita.placar).toEqual(
-      feita.venceu ? { voce: 1, adversario: 0 } : { voce: 0, adversario: 1 },
+    const { inicio, fim } = await correr(gabi, link);
+    expect(inicio.circuito).toBe('monza');
+    expect(inicio.carros[1]).toMatchObject({ dono: 'Mello', nome: 'Carro de Mello' });
+    expect(fim).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
+    expect(fim.placar).toEqual(
+      fim.venceu ? { voce: 1, adversario: 0 } : { voce: 0, adversario: 1 },
     );
 
-    const replay = (await app.inject({ method: 'GET', url: `/corridas/${feita.id}` })).json();
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
     expect(replay).toMatchObject({ tipo: 'desafio', piloto: 'Gabi', adversario: 'Mello' });
 
-    const sumido = await app.inject({ method: 'GET', url: '/desafios/naoexiste' });
-    expect(sumido.statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/desafios/naoexiste' })).statusCode).toBe(404);
   });
 });

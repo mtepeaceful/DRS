@@ -266,6 +266,10 @@ describe('corridas no PostgreSQL', () => {
     );
     const valendo = await corridas.guardar({
       tipo: 'ranking',
+      versao: 1,
+      voltas: null,
+      rival: 1,
+      decisoes: null,
       circuito: 'monza',
       semente: 42,
       pilotoId: mello,
@@ -290,6 +294,10 @@ describe('corridas no PostgreSQL', () => {
     ] as const) {
       await corridas.guardar({
         tipo: 'desafio',
+        versao: 1,
+        voltas: null,
+        rival: 1,
+        decisoes: null,
         circuito: 'monza',
         semente: 1,
         pilotoId,

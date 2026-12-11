@@ -1,14 +1,14 @@
 import {
-  aceiteDeDesafioSchema,
-  corridaFeitaSchema,
-  desafioSchema,
-  pedidoDeDesafioAoPerfilSchema,
-  pedidoDeDesafioSchema,
   corridaGuardadaSchema,
+  desafioSchema,
   erroSchema,
-  pedidoDeCorridaValendoSchema,
-  pedidoDeTreinoSchema,
+  largadaSchema,
+  pedidoDeDesafioSchema,
+  pedidoDeLargadaSchema,
+  pedidoDeVoltaSchema,
   rankingSchema,
+  respostaDaVoltaSchema,
+  respostaDoFimSchema,
   TAMANHO_DO_RANKING,
 } from '@drs/contracts';
 import { z } from 'zod';
@@ -28,8 +28,7 @@ interface Opcoes {
   emailsDoGodMode?: string[];
 }
 
-export const respostasDaCorrida = {
-  200: corridaFeitaSchema,
+const erros = {
   401: erroSchema,
   403: erroSchema,
   404: erroSchema,
@@ -39,9 +38,9 @@ export const respostasDaCorrida = {
 };
 
 /**
- * As corridas de quem entrou (/conta/corridas/*), o replay das corridas
- * guardadas (/corridas/:id), o ranking (/ranking) e os desafios de amigo
- * (/conta/desafios/* e /desafios/:codigo).
+ * As corridas ao vivo de quem entrou (/conta/corridas: largar, pedir volta e
+ * pular para o fim), o replay das corridas guardadas (/corridas/:id), o
+ * ranking (/ranking) e os links de desafio (/conta/desafios e /desafios/:codigo).
  */
 export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
   app,
@@ -49,11 +48,16 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
 ) => {
   const { exigirOrigem, exigirUsuario } = guardasDaConta(conta);
 
+  // As corridas paradas há muito tempo terminam no piloto automático.
+  const varredura = setInterval(() => void corridas.varrer(), 60_000);
+  varredura.unref();
+  app.addHook('onClose', async () => clearInterval(varredura));
+
   app.post(
-    '/conta/corridas/treino',
+    '/conta/corridas',
     {
       config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
-      schema: { body: pedidoDeTreinoSchema, response: respostasDaCorrida },
+      schema: { body: pedidoDeLargadaSchema, response: { 200: largadaSchema, ...erros } },
     },
     async (request, reply) => {
       if (!(await exigirOrigem(request, reply))) return reply;
@@ -62,7 +66,53 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
       if (!usuario) return reply;
 
       try {
-        return await corridas.treino(usuario.id, request.body);
+        return await corridas.largar(usuario.id, request.body);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  const idDaCorrida = z.object({ id: z.uuid() });
+
+  app.post(
+    '/conta/corridas/:id/volta',
+    {
+      config: { rateLimit: { max: 150, timeWindow: '1 minute' } },
+      schema: {
+        params: idDaCorrida,
+        body: pedidoDeVoltaSchema,
+        response: { 200: respostaDaVoltaSchema, ...erros },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.volta(usuario.id, request.params.id, request.body.decisao);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/corridas/:id/fim',
+    {
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: { params: idDaCorrida, response: { 200: respostaDoFimSchema, ...erros } },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.terminar(usuario.id, request.params.id);
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }
@@ -72,26 +122,6 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
   if (!ranking) {
     return;
   }
-
-  app.post(
-    '/conta/corridas/valendo',
-    {
-      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
-      schema: { body: pedidoDeCorridaValendoSchema, response: respostasDaCorrida },
-    },
-    async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
-
-      const usuario = await exigirUsuario(request, reply);
-      if (!usuario) return reply;
-
-      try {
-        return await corridas.valendo(usuario.id, request.body);
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
-    },
-  );
 
   app.get(
     '/corridas/:id',
@@ -123,32 +153,12 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
   });
 
   app.post(
-    '/conta/desafios/perfil',
-    {
-      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
-      schema: { body: pedidoDeDesafioAoPerfilSchema, response: respostasDaCorrida },
-    },
-    async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
-
-      const usuario = await exigirUsuario(request, reply);
-      if (!usuario) return reply;
-
-      try {
-        return await corridas.desafiarPerfil(usuario.id, request.body);
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
-    },
-  );
-
-  app.post(
     '/conta/desafios',
     {
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
       schema: {
         body: pedidoDeDesafioSchema,
-        response: { ...respostasDaCorrida, 200: desafioSchema },
+        response: { ...erros, 200: desafioSchema },
       },
     },
     async (request, reply) => {
@@ -181,30 +191,6 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
       }
 
       return desafio;
-    },
-  );
-
-  app.post(
-    '/conta/desafios/:codigo/aceitar',
-    {
-      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
-      schema: {
-        params: codigoDoDesafio,
-        body: aceiteDeDesafioSchema,
-        response: respostasDaCorrida,
-      },
-    },
-    async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
-
-      const usuario = await exigirUsuario(request, reply);
-      if (!usuario) return reply;
-
-      try {
-        return await corridas.aceitarDesafio(usuario.id, request.params.codigo, request.body);
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
     },
   );
 };

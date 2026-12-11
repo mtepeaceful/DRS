@@ -1,5 +1,7 @@
 import {
   type CarroNaCorrida,
+  type CarroNaLargada,
+  type DecisaoDaVolta,
   type CorridaNoHistoricoDTO,
   garagemDoUsuarioSchema,
   inventarioSchema,
@@ -111,7 +113,11 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       semente: corrida.semente,
       pilotoId: corrida.pilotoId ?? '',
       adversarioId: corrida.adversarioId,
-      carros: corrida.carros as CarroNaCorrida[],
+      versao: corrida.versao === 2 ? (2 as const) : (1 as const),
+      voltas: corrida.voltas,
+      carros: corrida.carros as (CarroNaCorrida | CarroNaLargada)[],
+      rival: corrida.rival,
+      decisoes: corrida.decisoes as (DecisaoDaVolta | null)[] | null,
       vencedor: corrida.vencedor,
       pontos: corrida.pontos,
       piloto: apelidoDe(linha.piloto),
@@ -274,7 +280,7 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
     return linha
       ? {
           ...linha.desafio,
-          carro: linha.desafio.carro as CarroNaCorrida,
+          carro: linha.desafio.carro as CarroNaCorrida | CarroNaLargada,
           criador: apelidoDe(linha.criador),
         }
       : null;

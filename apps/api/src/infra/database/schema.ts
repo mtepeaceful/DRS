@@ -216,8 +216,15 @@ export const corridas = pgTable(
     semente: integer().notNull(),
     pilotoId: text('piloto_id').references(() => usuarios.id, { onDelete: 'set null' }),
     adversarioId: text('adversario_id').references(() => usuarios.id, { onDelete: 'set null' }),
+    /** 1 = simulação de uma vez; 2 = corrida ao vivo (grid cheio e decisões). */
+    versao: smallint().notNull().default(1),
+    voltas: smallint(),
     carros: jsonb().notNull(),
-    /** O índice do carro vencedor em `carros` (0 = quem largou). */
+    /** O carro do adversário em `carros`. */
+    rival: smallint(),
+    /** As decisões de quem largou, volta a volta (versão 2). */
+    decisoes: jsonb(),
+    /** 0 = quem largou chegou na frente do adversário; 1 = o adversário. */
     vencedor: smallint().notNull(),
     pontos: smallint(),
   },

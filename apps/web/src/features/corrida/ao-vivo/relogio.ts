@@ -1,0 +1,146 @@
+import type { VoltaDaCorrida } from '@drs/contracts';
+
+/**
+ * As contas da tela da corrida ao vivo. O "relógio" é o tempo de corrida (s)
+ * que está na tela; cada carro anda pela pista conforme os tempos de volta
+ * que já chegaram do servidor.
+ */
+
+export interface PosicaoNaTela {
+  /** Voltas andadas, com fração (2,5 = metade da 3ª volta). */
+  progresso: number;
+  /** Parado no box agora. */
+  noBox: boolean;
+  /** Ainda na pista (não quebrou). */
+  ativo: boolean;
+}
+
+/** Tempo de um carro ao fim de uma volta, ou null se não há (quebrou ou ainda não chegou). */
+export function tempoEm(voltas: readonly VoltaDaCorrida[], carro: number, volta: number) {
+  return voltas[volta]?.carros[carro]?.tempo ?? null;
+}
+
+/** Onde o carro está no relógio `t`. */
+export function posicaoNoRelogio(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  t: number,
+  tempoDaVolta: number,
+): PosicaoNaTela {
+  const largada = tempoEm(voltas, carro, 0) ?? 0;
+  if (t < largada) {
+    return { progresso: -(largada - t) / tempoDaVolta / 20, noBox: false, ativo: true };
+  }
+
+  for (let volta = 1; volta < voltas.length; volta += 1) {
+    const inicio = tempoEm(voltas, carro, volta - 1);
+    const fim = tempoEm(voltas, carro, volta);
+
+    if (inicio === null) break;
+    if (fim === null) {
+      // Quebrou nesta volta: fica parado no meio dela.
+      const quebrou = voltas[volta]?.eventos.some(
+        (evento) => evento.tipo === 'quebra' && evento.carro === carro,
+      );
+      if (quebrou && t < inicio + tempoDaVolta / 2) {
+        return { progresso: volta - 1 + (t - inicio) / tempoDaVolta, noBox: false, ativo: true };
+      }
+      return quebrou
+        ? { progresso: volta - 0.5, noBox: false, ativo: false }
+        : { progresso: volta - 1, noBox: false, ativo: false };
+    }
+
+    if (t < fim) {
+      const box = voltas[volta]?.carros[carro]?.box ?? null;
+      const decorrido = t - inicio;
+      if (box !== null && decorrido < box) {
+        return { progresso: volta - 1, noBox: true, ativo: true };
+      }
+      const andando = fim - inicio - (box ?? 0);
+      const parte = andando > 0 ? (decorrido - (box ?? 0)) / andando : 1;
+      return { progresso: volta - 1 + Math.min(1, Math.max(0, parte)), noBox: false, ativo: true };
+    }
+  }
+
+  // Chegou ao fim do que se sabe: espera ali.
+  let ultima = 0;
+  for (let volta = voltas.length - 1; volta >= 0; volta -= 1) {
+    if (tempoEm(voltas, carro, volta) !== null) {
+      ultima = volta;
+      break;
+    }
+  }
+  // Um tiquinho a mais para quem chegou antes, para a ordem na tela seguir a chegada.
+  const parado = Math.max(0, t - (tempoEm(voltas, carro, ultima) ?? t)) / tempoDaVolta;
+  return {
+    progresso: ultima + Math.min(0.001, parado * 1e-4),
+    noBox: false,
+    ativo: ultima === voltas.length - 1,
+  };
+}
+
+/** Até onde o relógio pode andar: o primeiro carro na pista a ficar sem voltas conhecidas. */
+export function limiteDoRelogio(voltas: readonly VoltaDaCorrida[]) {
+  const ultima = voltas.at(-1);
+  if (!ultima) return 0;
+  const tempos = ultima.carros
+    .map((carro) => carro.tempo)
+    .filter((tempo): tempo is number => tempo !== null);
+  return tempos.length > 0 ? Math.min(...tempos) : 0;
+}
+
+/** O fim da corrida: quando o último carro na pista cruza a linha. */
+export function fimDoRelogio(voltas: readonly VoltaDaCorrida[]) {
+  const ultima = voltas.at(-1);
+  const tempos = (ultima?.carros ?? [])
+    .map((carro) => carro.tempo)
+    .filter((tempo): tempo is number => tempo !== null);
+  return tempos.length > 0 ? Math.max(...tempos) : 0;
+}
+
+/** A ordem na tela: quem andou mais na frente; quem quebrou no fim. */
+export function ordemNaTela(posicoes: readonly PosicaoNaTela[]) {
+  return posicoes
+    .map((posicao, indice) => ({ indice, ...posicao }))
+    .sort(
+      (a, b) =>
+        Number(b.ativo) - Number(a.ativo) || b.progresso - a.progresso || a.indice - b.indice,
+    )
+    .map(({ indice }) => indice);
+}
+
+/**
+ * A diferença para o líder na tela, em segundos: a distância na pista vezes o
+ * tempo de uma volta (na chegada, a diferença real). Segue a ordem na tela.
+ */
+export function diferencaParaOLider(
+  voltas: readonly VoltaDaCorrida[],
+  posicoes: readonly PosicaoNaTela[],
+  carro: number,
+  lider: number,
+  tempoDaVolta: number,
+  total: number,
+) {
+  const meu = posicoes[carro]?.progresso;
+  const dele = posicoes[lider]?.progresso;
+  if (meu === undefined || dele === undefined) return null;
+
+  // Os dois já cruzaram a chegada: vale a diferença de verdade.
+  if (meu >= total && dele >= total) {
+    const chegada = tempoEm(voltas, carro, total);
+    const doLider = tempoEm(voltas, lider, total);
+    if (chegada !== null && doLider !== null) return Math.max(0, chegada - doLider);
+  }
+  return Math.max(0, dele - meu) * tempoDaVolta;
+}
+
+/** A distância do carro para o da frente na última volta conhecida (para o boost). */
+export function distanciaAteAFrente(voltas: readonly VoltaDaCorrida[], carro: number) {
+  const ultima = voltas.at(-1);
+  if (!ultima) return null;
+  const posicao = ultima.ordem.indexOf(carro);
+  const meu = ultima.carros[carro]?.tempo ?? null;
+  const frente =
+    posicao > 0 ? (ultima.carros[ultima.ordem[posicao - 1] ?? -1]?.tempo ?? null) : null;
+  return meu === null || frente === null ? null : meu - frente;
+}

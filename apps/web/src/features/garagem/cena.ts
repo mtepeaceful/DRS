@@ -1,5 +1,7 @@
 import {
   Box3,
+  Raycaster,
+  Vector2,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -27,8 +29,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Efeitos } from './efeitos';
+import { estudioDeFoto, liberarEstudio } from './estudio';
+import { trocarPor4k } from './texturas-4k';
+import { conexaoBoa } from './arquivos';
 import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
 import {
   carregarModelo,
@@ -131,6 +135,12 @@ export interface OpcoesDaGaragem {
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
+/** Até onde a roda do mouse (ou a pinça) chega: perto o bastante para ler os logos. */
+const DISTANCIA_MINIMA = 2.2;
+/** Mais perto que isso, a pintura e os logos passam para 4K (texturas-4k.ts). */
+const DISTANCIA_DO_4K = 5.5;
+/** A distância do duplo clique numa peça. */
+const DISTANCIA_DE_PERTO = 2.6;
 
 /** As peças que os modelos trazem separadas da carroceria. */
 export type PecaDoCarro =
@@ -271,15 +281,19 @@ function carro(pintura: Pintura, baixado: Group | null) {
   return montado;
 }
 
-function chao() {
+function chao(reflexos: Texture) {
   const conjunto = new Group();
   const base = new Mesh(
     new CircleGeometry(4.2, 96),
+    // Piso quase preto e acetinado. O reflexo vem preso no material porque o
+    // three só respeita envMapIntensity com envMap próprio (com o
+    // cena.environment, vale a força da cena inteira e o piso ficava cinza).
     new MeshStandardMaterial({
-      color: '#0b0b0d',
-      roughness: 0.85,
+      color: '#060607',
+      roughness: 0.55,
       metalness: 0,
-      envMapIntensity: 0.18,
+      envMap: reflexos,
+      envMapIntensity: 0.03,
     }),
   );
   base.rotation.x = -Math.PI / 2;
@@ -403,30 +417,31 @@ export function montarGaragem(
   const camera = new PerspectiveCamera(CAMPO_DE_VISAO, 1, 0.05, 100);
   camera.position.set(6.4, 3.2, 6.4);
 
-  // Reflexos de um estúdio fotográfico gerado no próprio navegador: nada de
-  // arquivo HDRI para baixar e nenhuma licença envolvida.
+  // Reflexos de um estúdio de foto com softboxes (estudio.ts), gerado no
+  // próprio navegador. A maior parte da luz do carro vem dele; as luzes
+  // diretas abaixo só desenham a sombra e um contorno.
   const geradorDeReflexos = new PMREMGenerator(renderizador);
-  const estudio = new RoomEnvironment();
-  const reflexos = geradorDeReflexos.fromScene(estudio, 0.04).texture;
+  const estudio = estudioDeFoto();
+  const reflexos = geradorDeReflexos.fromScene(estudio, 0.02).texture;
   cena.environment = reflexos;
-  cena.environmentIntensity = 0.9;
-  estudio.dispose();
+  cena.environmentIntensity = 1;
+  liberarEstudio(estudio);
   geradorDeReflexos.dispose();
 
-  cena.add(new HemisphereLight(new Color('#ffffff'), new Color('#20202a'), 0.35));
+  cena.add(new HemisphereLight(new Color('#ffffff'), new Color('#20202a'), 0.15));
 
-  const sol = new DirectionalLight('#ffffff', 2.4);
+  const sol = new DirectionalLight('#ffffff', 1.3);
   sol.position.set(3, 9, 4);
   sol.castShadow = !leve;
   sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.radius = 4;
+  sol.shadow.radius = 6;
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.02;
   Object.assign(sol.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
   sol.shadow.camera.updateProjectionMatrix();
   cena.add(sol);
 
-  const contraluz = new DirectionalLight('#cfe0ff', 1.2);
+  const contraluz = new DirectionalLight('#cfe0ff', 0.5);
   contraluz.position.set(-6, 4, -5);
   cena.add(contraluz);
 
@@ -444,14 +459,14 @@ export function montarGaragem(
   let atual = carro(pintura, null);
   let pinturaAtual = pintura;
   const paraLiberar: Object3D[] = [];
-  const piso = chao();
+  const piso = chao(reflexos);
   cena.add(piso, atual.conjunto);
 
   const controles = new OrbitControls(camera, renderizador.domElement);
   controles.target.set(...CENTRO_DO_CARRO);
   controles.enableDamping = true;
   controles.enablePan = false;
-  controles.minDistance = 5;
+  controles.minDistance = DISTANCIA_MINIMA;
   controles.maxDistance = 13;
   controles.maxPolarAngle = Math.PI / 2.15;
   controles.autoRotate = girando && !leve;
@@ -567,7 +582,7 @@ export function montarGaragem(
       camera.position.sub(controles.target).setLength(nova).add(controles.target);
       if (Math.abs(distanciaDesejada - nova) < 0.01) {
         if (!pertoDoVolante) {
-          controles.minDistance = 5;
+          controles.minDistance = DISTANCIA_MINIMA;
         }
         distanciaDesejada = null;
       }
@@ -575,9 +590,15 @@ export function montarGaragem(
 
     // Dispara 'change' (e pede um quadro) quando a câmera se mexe.
     controles.update();
+    verSe4k();
 
     if (!pedido) {
       ultimoQuadro = 0;
+      // Parado: a imagem é refinada por alguns quadros (efeitos.ts) e depois
+      // o palco não gasta mais nada.
+      if (!comparacao && efeitos?.refinar()) {
+        aoDesenhar?.();
+      }
       return;
     }
 
@@ -850,6 +871,72 @@ export function montarGaragem(
     }
     pedido = true;
   }
+
+  // De perto, num aparelho forte e com boa conexão, a pintura e os logos do
+  // carro passam para 4K. O download começa só na primeira aproximação.
+  const aguenta4k = !leve && aparelhoForte() && renderizador.capabilities.maxTextureSize >= 4096;
+  const com4k = new Set<ModeloDoSite>();
+
+  function verSe4k() {
+    const modelo = pinturaAtual.modelo;
+    if (
+      !aguenta4k ||
+      com4k.has(modelo) ||
+      camera.position.distanceTo(controles.target) > DISTANCIA_DO_4K ||
+      !conexaoBoa()
+    ) {
+      return;
+    }
+    const raiz = melhorNaPlaca(modelo);
+    if (raiz?.userData.detalhe !== 'completo') {
+      return;
+    }
+    com4k.add(modelo);
+    void trocarPor4k(modelo, raiz, (textura) => {
+      if (!destruida) {
+        renderizador.initTexture(textura);
+        pedirQuadro();
+      }
+    })
+      .then(() => performance.mark(`drs:carro-4k:${modelo}`))
+      .catch(() => com4k.delete(modelo));
+  }
+
+  // Duplo clique numa peça: a câmera chega perto dela e o carro para de
+  // girar. Outro duplo clique (ou no vazio) volta para o carro inteiro.
+  const raio = new Raycaster();
+  const ponteiro = new Vector2();
+  let dePerto: { distancia: number; girando: boolean } | null = null;
+
+  function aoDuploClique(evento: MouseEvent) {
+    if (pertoDoVolante) {
+      return;
+    }
+    const caixa = renderizador.domElement.getBoundingClientRect();
+    ponteiro.set(
+      ((evento.clientX - caixa.left) / caixa.width) * 2 - 1,
+      -((evento.clientY - caixa.top) / caixa.height) * 2 + 1,
+    );
+    raio.setFromCamera(ponteiro, camera);
+    const [toque] = dePerto ? [] : raio.intersectObject(atual.conjunto, true);
+
+    if (toque) {
+      dePerto = {
+        distancia: camera.position.distanceTo(controles.target),
+        girando: controles.autoRotate,
+      };
+      controles.autoRotate = false;
+      alvoDesejado.copy(toque.point);
+      distanciaDesejada = DISTANCIA_DE_PERTO;
+    } else if (dePerto) {
+      controles.autoRotate = dePerto.girando;
+      alvoDesejado.set(...CENTRO_DO_CARRO);
+      distanciaDesejada = dePerto.distancia;
+      dePerto = null;
+    }
+    pedido = true;
+  }
+  renderizador.domElement.addEventListener('dblclick', aoDuploClique);
 
   // A pintura especial escorre do bico para a asa traseira (e volta, quando
   // sai). Quem prefere menos movimento vê a troca direta.
@@ -1126,8 +1213,11 @@ export function montarGaragem(
       anguloDesejado = aberta ? FLAP_ABERTO : FLAP_FECHADO;
     },
     girar: (ativo) => {
-      controles.autoRotate = ativo && !pertoDoVolante;
+      controles.autoRotate = ativo && !pertoDoVolante && !dePerto;
       girandoAntes = ativo;
+      if (dePerto) {
+        dePerto.girando = ativo;
+      }
       pedido = true;
     },
     focar: (ponto) => {
@@ -1152,6 +1242,7 @@ export function montarGaragem(
       vigia.disconnect();
       observador.disconnect();
       controles.removeEventListener('change', pedirQuadro);
+      renderizador.domElement.removeEventListener('dblclick', aoDuploClique);
       controles.dispose();
       paraLiberar.forEach(liberar);
       liberar(cena);

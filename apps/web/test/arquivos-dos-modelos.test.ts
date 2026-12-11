@@ -16,7 +16,10 @@ describe('arquivos dos carros 3D', () => {
   });
 
   it.each(Object.entries(lista))('%s: todo arquivo citado existe', (carro, arquivos) => {
-    for (const nome of Object.values(arquivos)) {
+    const { em4k = {}, ...principais } = arquivos as typeof arquivos & {
+      em4k?: Record<string, string>;
+    };
+    for (const nome of [...Object.values(principais), ...Object.values(em4k)]) {
       expect(existsSync(join(PASTA, carro, nome)), nome).toBe(true);
     }
 

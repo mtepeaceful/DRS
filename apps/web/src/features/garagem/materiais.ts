@@ -1,0 +1,85 @@
+import { type Material, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
+
+/**
+ * Os modelos do Sketchfab chegam com quase todos os materiais iguais: sem
+ * brilho de metal e com a mesma aspereza (~0,68). No visualizador do Sketchfab
+ * o autor acerta isso peça por peça; aqui o acerto é feito pelo nome do
+ * material, que segue o mesmo padrão nos 11 carros (<equipe>_paint,
+ * <equipe>_decals, <equipe>_carbon1, sidewall, chrome...).
+ *
+ * - pintura, logos e número: verniz (clearcoat) por cima da tinta, como no
+ *   carro de verdade; é ele que faz as faixas de luz do estúdio correrem
+ *   pela carenagem;
+ * - carbono: verniz mais fosco, que mostra a trama;
+ * - pneus: borracha fosca, sem reflexo;
+ * - cromados e rodas: metal.
+ *
+ * O resto (cockpit, vidro, luzes, telas) fica como veio.
+ */
+type Acerto =
+  | { tipo: 'verniz'; aspereza: number; metal: number; verniz: number; asperezaDoVerniz: number }
+  | { tipo: 'padrao'; aspereza: number; metal: number };
+
+function acertoDo(nome: string): Acerto | null {
+  // Sem o sufixo do Blender: redbull_paint.007 → redbull_paint.
+  const base = nome.toLowerCase().replace(/\.\d+$/, '');
+
+  // O volante (sw_decals, rtt_sw_buttons...) fica como veio.
+  if (/(^|_)sw(_|$)|steer/.test(base) && !/carbon/.test(base)) {
+    return null;
+  }
+  if (/_paints?$|^chasis$|^chassis2$|_color$|_colordriver$/.test(base)) {
+    return { tipo: 'verniz', aspereza: 0.42, metal: 0.08, verniz: 0.75, asperezaDoVerniz: 0.12 };
+  }
+  if (/_decals?\d*$|^decal$|_number_\d+$|^numbers$/.test(base)) {
+    return { tipo: 'verniz', aspereza: 0.45, metal: 0.05, verniz: 0.75, asperezaDoVerniz: 0.12 };
+  }
+  if (/carbon/.test(base)) {
+    return { tipo: 'verniz', aspereza: 0.5, metal: 0.1, verniz: 0.5, asperezaDoVerniz: 0.22 };
+  }
+  if (/sidewall|tire_|tyre_|tread/.test(base)) {
+    return { tipo: 'padrao', aspereza: 0.9, metal: 0 };
+  }
+  if (/^chrome|_wheel_hub$|cockpit_metal/.test(base)) {
+    return { tipo: 'padrao', aspereza: 0.32, metal: 0.75 };
+  }
+  return null;
+}
+
+const acertados = new Map<Material, Material>();
+
+/** O material com o acabamento da peça. Cada material do modelo vira um só. */
+export function materialRealista(material: Material): Material {
+  const pronto = acertados.get(material);
+  if (pronto) {
+    return pronto;
+  }
+  if (!(material instanceof MeshStandardMaterial) || material instanceof MeshPhysicalMaterial) {
+    return material;
+  }
+
+  const acerto = acertoDo(material.name);
+  let novo: MeshStandardMaterial = material;
+
+  if (acerto?.tipo === 'verniz') {
+    const fisico = new MeshPhysicalMaterial();
+    MeshStandardMaterial.prototype.copy.call(fisico, material);
+    fisico.defines = { STANDARD: '', PHYSICAL: '' };
+    fisico.clearcoat = acerto.verniz;
+    fisico.clearcoatRoughness = acerto.asperezaDoVerniz;
+    fisico.roughness = acerto.aspereza;
+    fisico.metalness = acerto.metal;
+    novo = fisico;
+  } else if (acerto) {
+    novo.roughness = acerto.aspereza;
+    novo.metalness = acerto.metal;
+  }
+
+  // Logos e linhas finas continuam nítidos vistos de lado.
+  if (novo.map) {
+    novo.map.anisotropy = 8;
+  }
+
+  acertados.set(material, novo);
+  return novo;
+}

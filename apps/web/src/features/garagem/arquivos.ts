@@ -10,7 +10,14 @@ import type { ModeloDoSite } from './modelos';
  */
 const ARQUIVOS: Record<
   ModeloDoSite,
-  { completo: string; leve: string; lado: string; volante: string }
+  {
+    completo: string;
+    leve: string;
+    lado: string;
+    volante: string;
+    /** Nome do material → textura 4K dele (só pintura e logos, quando há original). */
+    em4k?: Record<string, string>;
+  }
 > = lista;
 
 export type Detalhe = 'leve' | 'completo';
@@ -27,6 +34,14 @@ export function enderecoDoLado(modelo: ModeloDoSite) {
 /** O volante do carro sozinho (um .glb de ~0,5–0,9 MB), centrado na origem. */
 export function enderecoDoVolante(modelo: ModeloDoSite) {
   return `/modelos/${modelo}/${ARQUIVOS[modelo].volante}`;
+}
+
+/** As texturas 4K do carro, por nome de material (vazio quando não há). */
+export function texturasEm4kDo(modelo: ModeloDoSite): Record<string, string> {
+  const em4k = ARQUIVOS[modelo].em4k ?? {};
+  return Object.fromEntries(
+    Object.entries(em4k).map(([material, arquivo]) => [material, `/modelos/${modelo}/${arquivo}`]),
+  );
 }
 
 const leves = new Map<ModeloDoSite, Promise<ArrayBuffer>>();

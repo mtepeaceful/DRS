@@ -27,7 +27,8 @@ const TEXTOS = {
     carro: 'Carro',
     drs: (aberto: boolean) => `DRS ${aberto ? 'aberto' : 'fechado'}`,
     girar: (girando: boolean): string => (girando ? 'Parar de girar' : 'Girar sozinho'),
-    dica3d: 'Arraste para girar e use a roda do mouse ou o gesto de pinça para aproximar.',
+    dica3d:
+      'Arraste para girar, use a roda do mouse ou a pinça para aproximar e dê dois cliques numa peça para chegar perto dela.',
     dicaSem3d: 'Este navegador não consegue mostrar 3D, então mostramos o carro de lado.',
     oQueEDrs: 'O que é o DRS e por que ele saiu em 2026',
     pecas: 'O que cada peça do carro faz',
@@ -46,7 +47,8 @@ const TEXTOS = {
     carro: 'Car',
     drs: (aberto: boolean) => `DRS ${aberto ? 'open' : 'closed'}`,
     girar: (girando: boolean): string => (girando ? 'Stop spinning' : 'Spin on its own'),
-    dica3d: 'Drag to rotate and use the mouse wheel or pinch to zoom.',
+    dica3d:
+      'Drag to rotate, use the mouse wheel or pinch to zoom and double-click a part to get close to it.',
     dicaSem3d: 'This browser cannot show 3D, so we show the car from the side.',
     oQueEDrs: 'What DRS is and why it left in 2026',
     pecas: 'What each part of the car does',

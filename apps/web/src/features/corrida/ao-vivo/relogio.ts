@@ -1,4 +1,4 @@
-import type { VoltaDaCorrida } from '@drs/contracts';
+import type { EstadoDoCarro, VoltaDaCorrida } from '@drs/contracts';
 
 /**
  * As contas da tela da corrida ao vivo. O "relógio" é o tempo de corrida (s)
@@ -143,4 +143,35 @@ export function distanciaAteAFrente(voltas: readonly VoltaDaCorrida[], carro: nu
   const frente =
     posicao > 0 ? (ultima.carros[ultima.ordem[posicao - 1] ?? -1]?.tempo ?? null) : null;
   return meu === null || frente === null ? null : meu - frente;
+}
+
+/**
+ * O estado do carro (pneu, desgaste, bateria, boosts) no ponto em que ele está
+ * na tela, e não na última volta que já chegou do servidor (que vem adiantada).
+ * A troca de pneu só aparece depois que o carro sai do box.
+ */
+export function estadoNaTela(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  posicao: PosicaoNaTela | undefined,
+): EstadoDoCarro | undefined {
+  const progresso = Math.max(0, posicao?.progresso ?? 0);
+  const feitas = Math.min(voltas.length - 1, Math.floor(progresso));
+  const antes = voltas[feitas]?.carros[carro];
+  const depois = voltas[feitas + 1]?.carros[carro];
+  if (!antes) return undefined;
+  if (!depois || depois.tempo === null || posicao?.noBox || !posicao?.ativo) {
+    // Ainda não saiu do box, ou quebrou: fica como estava no fim da volta anterior.
+    return posicao && !posicao.ativo && depois?.tempo === null ? depois : antes;
+  }
+
+  const parte = Math.min(1, Math.max(0, progresso - feitas));
+  const trocou = depois.box !== null;
+  const desgasteNoInicio = trocou ? 0 : antes.desgaste;
+
+  return {
+    ...depois,
+    desgaste: Math.round(desgasteNoInicio + (depois.desgaste - desgasteNoInicio) * parte),
+    bateria: Math.round(antes.bateria + (depois.bateria - antes.bateria) * parte),
+  };
 }

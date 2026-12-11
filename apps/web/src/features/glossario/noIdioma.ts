@@ -6,7 +6,7 @@ const TERMOS_TRADUZIDOS: Termo[] = TERMOS.map((termo) => {
   const en = TERMOS_EN[termo.id];
   if (!en) return termo;
 
-  const { id, categoria, relacionados, noSite } = termo;
+  const { id, categoria, relacionados, bandeira, noSite } = termo;
 
   return {
     id,
@@ -15,6 +15,7 @@ const TERMOS_TRADUZIDOS: Termo[] = TERMOS.map((termo) => {
     nome: en.nome,
     definicao: en.definicao,
     ...(en.tambem ? { tambem: en.tambem } : {}),
+    ...(bandeira ? { bandeira } : {}),
     ...(noSite ? { noSite: { ...noSite, texto: en.noSite ?? noSite.texto } } : {}),
   };
 });

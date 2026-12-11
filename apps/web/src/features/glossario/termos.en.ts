@@ -208,35 +208,73 @@ export const TERMOS_EN: Record<string, TermoEn> = {
     definicao:
       'Extra weight fixed at chosen points of the car to reach the minimum weight, which is 768 kg in 2026. Cars under the limit use ballast to balance the car; cars over it lose time, about 0.3 s per lap for every 10 kg.',
   },
+  'bandeira-verde': {
+    nome: 'Green flag',
+    definicao:
+      'Track clear. It is shown right after a section that was under yellow, at the start of sessions and of the formation lap, and all around the track when the race resumes after a safety car or a VSC.',
+  },
+  'bandeira-amarela': {
+    nome: 'Yellow flag',
+    tambem: 'Double yellow',
+    definicao:
+      'Danger ahead, such as a stopped car or debris. With a single yellow, drivers slow down and may not overtake in that section. With two (double yellow), they slow down much more and must be ready to stop; in qualifying, the lap is almost always lost. It only applies to the flagged section, shown by the marshals or on the light panels.',
+  },
+  'bandeira-listrada': {
+    nome: 'Yellow and red flag',
+    tambem: 'Striped flag',
+    definicao:
+      'Yellow with red stripes: slippery track ahead, from oil, water or debris. Overtaking is allowed, but braking and accelerating need care.',
+  },
+  'bandeira-branca': {
+    nome: 'White flag',
+    definicao:
+      'A slow vehicle in the section ahead: a service car, an ambulance or a race car with a problem heading slowly to the pits. In F1 it does not mean the last lap, as it does in other series.',
+  },
   'safety-car': {
     nome: 'Safety car',
     definicao:
-      'A car that comes onto the track after a crash or hazard. Drivers line up behind it, with no overtaking, until the track is clear.',
+      'A car that comes onto the track after a crash or hazard. Drivers line up behind it, with no overtaking, and the gaps disappear: whoever had a lead loses it. With the field running slowly, a pit stop costs much less time, and many take the chance. When the safety car turns its lights off, it comes in that lap and the restart follows.',
   },
   'safety-car-virtual': {
     nome: 'Virtual safety car',
     tambem: 'VSC',
     definicao:
-      'A neutralisation with no car on track: everyone must respect a minimum time per sector, which keeps the gaps between them.',
-  },
-  'bandeira-amarela': {
-    nome: 'Yellow flag',
-    definicao:
-      'Danger ahead: drivers must slow down and may not overtake in that section. Double yellows mean greater danger.',
+      'A neutralisation with no car on track: everyone drives much slower, keeping to a minimum time shown on the steering wheel, so the gaps between them stay the same. Overtaking is not allowed, and a pit stop costs less time. When "VSC ending" appears, the green flag returns within seconds.',
   },
   'bandeira-vermelha': {
     nome: 'Red flag',
     definicao:
-      'The session is stopped, for a serious crash or dangerous conditions. Cars return slowly to the pits and wait for the restart.',
+      'The session is stopped, for a serious crash, a damaged barrier or dangerous conditions such as heavy rain. Everyone slows down and returns to the pit lane. In the race, teams may change tyres and repair the cars during the pause, and the restart follows the order before the stoppage.',
+  },
+  relargada: {
+    nome: 'Restart',
+    definicao:
+      'The lap where the race resumes after a neutralisation. After a safety car it is a rolling restart: the leader sets the pace and chooses where to accelerate, and overtaking is only allowed after the finish line. After a red flag it is usually a standing restart, with the cars on the grid, as at the start.',
   },
   'bandeira-azul': {
     nome: 'Blue flag',
     definicao:
-      'A warning to a backmarker that a faster car, a lap ahead, is coming. They must let it through.',
+      'In the race, it warns a backmarker that a car a lap ahead is right behind: they must let it through at the first chance, or be penalised. In practice and qualifying, it warns that a faster car on a flying lap is coming.',
+  },
+  'bandeira-preta-e-laranja': {
+    nome: 'Black flag with orange disc',
+    definicao:
+      "Shown with a car's number: it has a mechanical problem that may be dangerous to the driver or others, such as a loose wing, and must come into the pits to fix it.",
+  },
+  'bandeira-preta-e-branca': {
+    nome: 'Black and white flag',
+    definicao:
+      "Split diagonally and shown with a car's number: a warning for unsporting behaviour, such as leaving the track limits again and again. If the driver does it again, a penalty follows.",
+  },
+  'bandeira-preta': {
+    nome: 'Black flag',
+    definicao:
+      "Shown with a car's number: the driver is disqualified and must return to the pits and leave the session. It is extremely rare in F1.",
   },
   'bandeira-quadriculada': {
     nome: 'Chequered flag',
-    definicao: 'The end of the session or race. The first to take it in the race is the winner.',
+    definicao:
+      'The end of the session or race. The first to take it in the race is the winner; then come the cool-down lap and parc fermé.',
   },
   pontuacao: {
     nome: 'Points system',

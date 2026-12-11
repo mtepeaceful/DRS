@@ -19,6 +19,11 @@ const TEXTOS = {
       `Placar dos desafios: você ${voce} × ${outro} @${apelido}`,
     semPremio:
       'Os desafios que pagam créditos com essa dupla já acabaram hoje. O placar continua valendo.',
+    venceuSala: 'Você chegou na frente de todo mundo da sala!',
+    perdeuSala: (apelido: string) => `@${apelido} venceu a sala.`,
+    chegadaDaSala: 'Chegada da sala',
+    noGrid: (posicao: number) => `${posicao}º no grid`,
+    voce: 'você',
   },
   en: {
     venceuTreino: 'You won!',
@@ -34,6 +39,11 @@ const TEXTOS = {
       `Challenge score: you ${voce} × ${outro} @${apelido}`,
     semPremio:
       'The challenges that pay credits for this pair are over for today. The score still counts.',
+    venceuSala: 'You finished ahead of everyone in the room!',
+    perdeuSala: (apelido: string) => `@${apelido} won the room.`,
+    chegadaDaSala: 'Room finish',
+    noGrid: (posicao: number) => `P${posicao} overall`,
+    voce: 'you',
   },
 };
 
@@ -51,13 +61,18 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
   const t = useTextos(TEXTOS);
   const locale = useLocale();
   const { venceu, adversario } = fim;
-  const manchete = adversario
+  const sala = fim.sala && fim.sala.length > 2 ? fim.sala : null;
+  const manchete = sala
     ? venceu
-      ? t.venceuRival(adversario)
-      : t.perdeuRival(adversario)
-    : venceu
-      ? t.venceuTreino
-      : t.perdeuTreino;
+      ? t.venceuSala
+      : t.perdeuSala(sala[0]?.apelido ?? '')
+    : adversario
+      ? venceu
+        ? t.venceuRival(adversario)
+        : t.perdeuRival(adversario)
+      : venceu
+        ? t.venceuTreino
+        : t.perdeuTreino;
 
   return (
     <section className={venceu ? styles.vitoria : styles.derrota} role="status">
@@ -76,6 +91,19 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
         <p className={styles.placar}>
           {t.placar(fim.placar.voce, fim.placar.adversario, adversario)}
         </p>
+      )}
+      {sala && (
+        <>
+          <p className={styles.legenda}>{t.chegadaDaSala}</p>
+          <ol className={styles.chegadaDaSala}>
+            {sala.map((linha) => (
+              <li key={linha.apelido} className={linha.voce ? styles.chegadaSua : undefined}>
+                <strong>@{linha.apelido}</strong>
+                {linha.voce && ` (${t.voce})`} · {t.noGrid(linha.posicao)}
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       {comPremio && fim.placar && fim.creditosGanhos === 0 && (
         <p className={styles.detalhe}>{t.semPremio}</p>

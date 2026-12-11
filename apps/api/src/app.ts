@@ -28,7 +28,9 @@ import type { CampeoesRepository } from './application/ports/campeoes-repository
 import type { CarteiraRepository } from './application/ports/carteira-repository.js';
 import type { CorridaRepository } from './application/ports/corrida-repository.js';
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
+import websocket from '@fastify/websocket';
 import { Corridas } from './application/corrida/corridas.js';
+import { Salas } from './application/corrida/salas.js';
 import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
 import { Loja } from './application/garagem/loja.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
@@ -53,6 +55,7 @@ import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
 import { rotasLoja } from './infra/http/rotas-loja.js';
 import { rotasCorridas } from './infra/http/rotas-corridas.js';
+import { rotasSalas } from './infra/http/rotas-salas.js';
 import { rotasGridDaCorrida } from './infra/http/rotas-grid-da-corrida.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
@@ -96,6 +99,8 @@ export interface ConfiguracaoDoApp {
   conta?: { autenticacao: Autenticacao; urlDoSite: string; emailsDoGodMode?: string[] };
   origensPermitidas?: string[];
   tarefasEmSegundoPlano?: boolean;
+  /** Quanto a sala ao vivo espera os jogadores pedirem a próxima volta (ms; menor nos testes). */
+  esperaDaVoltaNaSala?: number;
 }
 
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
@@ -115,6 +120,7 @@ export async function buildApp(
     conta,
     origensPermitidas = [],
     tarefasEmSegundoPlano = false,
+    esperaDaVoltaNaSala,
   }: ConfiguracaoDoApp,
   options: FastifyServerOptions = {},
 ) {
@@ -126,6 +132,8 @@ export async function buildApp(
   app.setSerializerCompiler(serializerCompiler);
   tratarErros(app);
   await app.register(helmet);
+  // As salas ao vivo falam por WebSocket (mensagens pequenas).
+  await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
   await app.register(cors, {
     origin: origensPermitidas,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
@@ -159,10 +167,21 @@ export async function buildApp(
       await app.register(rotasGaragemDaConta, { ...conta, garagens, ...(loja ? { loja } : {}) });
       if (loja) {
         await app.register(rotasLoja, { ...conta, loja });
+        const corridasDaGaragem = new Corridas(
+          garagens,
+          loja,
+          corridas ?? null,
+          undefined,
+          gridDaCorrida,
+        );
         await app.register(rotasCorridas, {
           ...conta,
-          corridas: new Corridas(garagens, loja, corridas ?? null, undefined, gridDaCorrida),
+          corridas: corridasDaGaragem,
           ...(corridas ? { ranking: corridas } : {}),
+        });
+        await app.register(rotasSalas, {
+          ...conta,
+          salas: new Salas(corridasDaGaragem, undefined, esperaDaVoltaNaSala),
         });
       }
       await app.register(rotasPerfis, { garagens, ...(corridas ? { corridas } : {}) });

@@ -138,6 +138,8 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: 'http://localhost:3333',
           rewrite: (path) => path.replace(/^\/api/, ''),
+          // A sala ao vivo usa WebSocket.
+          ws: true,
         },
       },
     },

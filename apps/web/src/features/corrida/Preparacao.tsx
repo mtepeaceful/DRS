@@ -80,6 +80,11 @@ interface Props {
   tamanho: TamanhoDaCorrida;
   largada: Largada;
   aoEscolherLargada: (largada: Largada) => void;
+  /**
+   * Na sala ao vivo, quem não criou só vê o clima e a duração (escolhidos por
+   * quem criou), sem poder mudar.
+   */
+  soLeitura?: boolean;
 }
 
 /** Como o carro larga: o pneu, o modo do motor e o clima da corrida. */
@@ -100,6 +105,7 @@ export function Preparacao({
   aoEscolherTamanho,
   largada,
   aoEscolherLargada,
+  soLeitura = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -188,44 +194,57 @@ export function Preparacao({
         </p>
       </div>
 
-      <fieldset className={styles.grupo}>
-        <legend className={styles.legenda}>{t.clima}</legend>
-        <div className={styles.botoesDaDecisao}>
-          {ESCOLHAS_DE_CLIMA.map((clima) => (
-            <label
-              key={clima}
-              className={clima === largada.clima ? styles.opcaoAtiva : styles.opcao}
-            >
-              <input
-                type="radio"
-                name={`${id}-clima`}
-                checked={clima === largada.clima}
-                onChange={() =>
-                  aoEscolherLargada({
-                    ...largada,
-                    clima,
-                    // Chuva escolhida: já sugere o pneu certo.
-                    pneu:
-                      clima === 'leve'
-                        ? 'intermediario'
-                        : clima === 'forte'
-                          ? 'chuva'
-                          : largada.pneu === 'intermediario' || largada.pneu === 'chuva'
-                            ? 'medio'
-                            : largada.pneu,
-                  })
-                }
-              />
-              <span>
-                <strong>{tc.clima[clima].nome}</strong>
-              </span>
-            </label>
-          ))}
+      {soLeitura ? (
+        <div className={styles.grupo}>
+          <p className={styles.legenda}>
+            {t.clima}: <strong>{tc.clima[largada.clima].nome}</strong>
+          </p>
+          <p className={styles.detalhe}>{tc.clima[largada.clima].descricao}</p>
+          <p className={styles.legenda}>
+            {t.tamanho}: <strong>{tc.tamanhos[tamanho].nome}</strong>
+          </p>
+          <p className={styles.detalhe}>{tc.tamanhos[tamanho].descricao}</p>
         </div>
-        <p className={styles.detalhe}>{tc.clima[largada.clima].descricao}</p>
-      </fieldset>
+      ) : (
+        <fieldset className={styles.grupo}>
+          <legend className={styles.legenda}>{t.clima}</legend>
+          <div className={styles.botoesDaDecisao}>
+            {ESCOLHAS_DE_CLIMA.map((clima) => (
+              <label
+                key={clima}
+                className={clima === largada.clima ? styles.opcaoAtiva : styles.opcao}
+              >
+                <input
+                  type="radio"
+                  name={`${id}-clima`}
+                  checked={clima === largada.clima}
+                  onChange={() =>
+                    aoEscolherLargada({
+                      ...largada,
+                      clima,
+                      // Chuva escolhida: já sugere o pneu certo.
+                      pneu:
+                        clima === 'leve'
+                          ? 'intermediario'
+                          : clima === 'forte'
+                            ? 'chuva'
+                            : largada.pneu === 'intermediario' || largada.pneu === 'chuva'
+                              ? 'medio'
+                              : largada.pneu,
+                    })
+                  }
+                />
+                <span>
+                  <strong>{tc.clima[clima].nome}</strong>
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className={styles.detalhe}>{tc.clima[largada.clima].descricao}</p>
+        </fieldset>
+      )}
 
-      {aoEscolherTamanho && (
+      {aoEscolherTamanho && !soLeitura && (
         <fieldset className={styles.grupo}>
           <legend className={styles.legenda}>{t.tamanho}</legend>
           <div className={styles.botoesDaDecisao}>

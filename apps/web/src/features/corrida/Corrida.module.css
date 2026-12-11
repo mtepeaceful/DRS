@@ -738,3 +738,29 @@
   height: 10px;
   border-radius: 50%;
 }
+
+.chegadaDaSala {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 0.9rem;
+}
+
+.chegadaSua {
+  color: var(--cor-corrida);
+}
+
+.salaAoVivo {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--cor-corrida);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+}
+
+.salaAoVivo .legenda {
+  margin: 0;
+  color: var(--cor-corrida);
+}

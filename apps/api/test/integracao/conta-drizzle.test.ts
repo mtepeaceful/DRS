@@ -336,5 +336,30 @@ describe('corridas no PostgreSQL', () => {
       carro: naCorrida(mello),
     });
     expect(await corridas.buscarDesafio('nada')).toBeNull();
+
+    // A corrida da sala ao vivo (versão 5) guarda as decisões de todos os jogadores.
+    const daSala = await corridas.guardar({
+      tipo: 'desafio',
+      versao: 5,
+      clima: 'seco',
+      voltas: 12,
+      rival: 1,
+      decisoes: {
+        piloto: 0,
+        porCarro: [[{ box: 'duro', motor: 'ataque', boost: false }], [null]],
+        donos: ['Mello', 'Gabi'],
+      },
+      circuito: 'monza',
+      semente: 7,
+      pilotoId: mello,
+      adversarioId: gabi,
+      carros: [naCorrida(mello), naCorrida(gabi)],
+      vencedor: 1,
+      pontos: null,
+    });
+    expect(await corridas.buscar(daSala.id)).toMatchObject({
+      versao: 5,
+      decisoes: { piloto: 0, donos: ['Mello', 'Gabi'] },
+    });
   });
 });

@@ -1,4 +1,6 @@
 import {
+  type PedidoDeSalaDTO,
+  type SalaCriadaDTO,
   type DesafioDTO,
   desafioSchema,
   type FimDaCorridaDTO,
@@ -51,6 +53,13 @@ export const ranking = queryOptions({
 export function useCriarDesafio() {
   return useMutation({
     mutationFn: (pedido: PedidoDeDesafioDTO) => pedir<DesafioDTO>('/desafios', pedido),
+  });
+}
+
+/** Cria uma sala ao vivo (quem cria é o anfitrião). */
+export function useCriarSala() {
+  return useMutation({
+    mutationFn: (pedido: PedidoDeSalaDTO) => pedir<SalaCriadaDTO>('/salas', pedido),
   });
 }
 

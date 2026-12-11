@@ -10,14 +10,14 @@ import {
   type TamanhoDaCorrida,
 } from '@drs/contracts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { SaldoDaGaragem } from '../montagem/SaldoDaGaragem';
-import { gridDaCorrida, useAtualizarCarteira, useCriarDesafio } from './api';
+import { gridDaCorrida, useAtualizarCarteira, useCriarDesafio, useCriarSala } from './api';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
 import { caminhoDoPerfil } from '../perfil/api';
@@ -68,6 +68,11 @@ const TEXTOS = {
     linkPronto: 'Link pronto. Vale por 7 dias e pode ser aceito mais de uma vez.',
     precisaContaAmigo: 'Para desafiar um amigo, entre na sua conta.',
     desafioDe: 'Desafio do DRS',
+    salaTitulo: 'Novo: sala ao vivo',
+    salaTexto:
+      'Corram juntos, ao mesmo tempo: crie uma sala, mande o link e até 5 amigos entram, veem o seu perfil e o seu carro, escolhem o deles e acompanham a mesma corrida.',
+    criarSala: 'Criar sala ao vivo',
+    criandoSala: 'Criando a sala…',
   },
   en: {
     sobretitulo: 'Garage with parts',
@@ -109,6 +114,11 @@ const TEXTOS = {
     linkPronto: 'Link ready. It lasts 7 days and can be accepted more than once.',
     precisaContaAmigo: 'To challenge a friend, sign in to your account.',
     desafioDe: 'DRS challenge',
+    salaTitulo: 'New: live room',
+    salaTexto:
+      'Race together, at the same time: create a room, send the link and up to 5 friends join, see your profile and car, pick their own and follow the same race.',
+    criarSala: 'Create a live room',
+    criandoSala: 'Creating the room…',
   },
 };
 
@@ -140,6 +150,8 @@ export function CorridaPage() {
   const atualizarCarteira = useAtualizarCarteira();
   const [parametros, setParametros] = useSearchParams();
   const criarDesafio = useCriarDesafio();
+  const criarSala = useCriarSala();
+  const navigate = useNavigate();
   const pedido = parametros.get('modo');
   const modo = pedido === 'valendo' || pedido === 'amigo' ? pedido : 'treino';
   const [amigo, setAmigo] = useState(parametros.get('contra') ?? '');
@@ -233,6 +245,36 @@ export function CorridaPage() {
           <p className={styles.detalhe}>
             {{ treino: t.treinoResumo, valendo: t.valendoResumo, amigo: t.amigoResumo }[modo]}
           </p>
+          {modo === 'amigo' && (
+            <div className={styles.salaAoVivo}>
+              <p className={styles.legenda}>{t.salaTitulo}</p>
+              <p className={styles.detalhe}>{t.salaTexto}</p>
+              {conectado ? (
+                <button
+                  type="button"
+                  className={botao.primario}
+                  disabled={criarSala.isPending}
+                  onClick={() =>
+                    criarSala.mutate(
+                      { circuito, clima: largada.clima, tamanho },
+                      { onSuccess: ({ codigo }) => void navigate(`/sala/${codigo}`) },
+                    )
+                  }
+                >
+                  {criarSala.isPending ? t.criandoSala : t.criarSala}
+                </button>
+              ) : (
+                <Link to="/entrar?voltar=/corrida?modo=amigo" className={botao.secundario}>
+                  {t.entrar}
+                </Link>
+              )}
+              {criarSala.isError && (
+                <p className={styles.erro} role="alert">
+                  {mensagem(criarSala.error)}
+                </p>
+              )}
+            </div>
+          )}
           {modo === 'valendo' && carteira && (
             <p className={styles.pontos}>
               <strong>

@@ -518,10 +518,33 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     const confirmar = await guardarCarro(usuario, 1);
     expect(confirmar).toHaveTextContent('Trocar e guardar na vaga 1');
 
-    expect(
-      await screen.findByText(/Esse carro usa peças que a equipe não pode usar/),
-    ).toBeVisible();
+    // A janela fica aberta com o motivo, em vez de mostrar o carro guardado e sumir.
+    const janela = screen.getByRole('dialog', { name: 'Guardar este carro' });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent(
+      /Esse carro usa peças que a equipe não pode usar/,
+    );
+    expect(screen.queryByText(/guardado na vaga 1/)).toBeNull();
     expect(screen.getByText('Prata')).toBeVisible();
+  });
+
+  it('avisa as peças que faltam comprar antes de guardar', async () => {
+    servidor.use(
+      http.get('*/api/conta/carteira', () =>
+        HttpResponse.json({
+          creditos: 0,
+          godMode: false,
+          inventario: { pecas: {}, bases: ['ferrari'] },
+        }),
+      ),
+    );
+    const { usuario } = renderizar('/garagem?equipe=ferrari&asa-dianteira=carga');
+
+    await screen.findByText('Prata');
+    await usuario.click(await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ }));
+    const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent(
+      /compre antes: .*asa dianteira/i,
+    );
   });
 });
 

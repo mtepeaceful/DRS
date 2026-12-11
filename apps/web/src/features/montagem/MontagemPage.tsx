@@ -18,6 +18,7 @@ import {
   ESTILOS_DE_ACERTO,
   type EstiloDeAcerto,
   montagemDoEstilo,
+  pecasQueFaltam,
 } from '@drs/contracts';
 import { Link, useBlocker, useLocation, useSearchParams } from 'react-router';
 import { useConfirmar } from '../../shared/ui/Confirmar';
@@ -413,6 +414,17 @@ export function MontagemPage() {
   const acento = tintaDoCarro(tinta, pintura.modelo)?.acento;
   const carteira = useCarteira();
   const inventario = carteira && !livre ? carteira.inventario : null;
+  // Peças montadas que ainda não foram compradas: a conta recusa guardar o carro.
+  const faltam = inventario
+    ? pecasQueFaltam(montagem, inventario).map((chave) => {
+        const [id, peca] = chave.split(':') as [IdDaCategoria, string];
+        const daCategoria = CATEGORIAS.find((item) => item.id === id);
+        const encontrada = daCategoria?.pecas.find((item) => item.id === peca);
+        return daCategoria && encontrada
+          ? `${textoDaPeca(id, encontrada, idioma).nome} (${nomeDaCategoria(id, daCategoria.nome, idioma).toLowerCase()})`
+          : peca;
+      })
+    : [];
   const valores = atributosComEvolucoes(
     atributos(equipe, montagem, livre, ajustes),
     montagem,
@@ -632,6 +644,7 @@ export function MontagemPage() {
               meus={meus}
               vagaAberta={vagaDoCarro}
               guardadoNa={guardadoNa}
+              faltam={faltam}
               aoGuardar={(texto) =>
                 setAvisoDeGuardar((anterior) => ({ texto, vez: (anterior?.vez ?? 0) + 1 }))
               }

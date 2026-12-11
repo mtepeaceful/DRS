@@ -4,7 +4,7 @@ import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
-import { tintaPorId } from '../garagem/tintas';
+import { nomeDaPintura } from '../montagem/pintura-do-carro';
 import { CarroExposto } from '../montagem/CarroExposto';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
@@ -104,7 +104,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const { carro, desde } = perfil.data;
   const nome = perfil.data.apelido;
   const lido = carro ? montagemDoCarro(carro) : null;
-  const especial = lido ? tintaPorId(lido.tinta) : null;
+  const especial = lido ? nomeDaPintura(lido.tinta, idioma) : null;
 
   return (
     <>
@@ -120,7 +120,7 @@ function Perfil({ apelido }: { apelido: string }) {
             {carro.nome}{' '}
             <span className={montagem.preco}>
               · {t.base(carro.base.ano, lido.equipe.nome)}
-              {especial && ` · ${t.pintura(especial.nome[idioma])}`}
+              {especial && ` · ${t.pintura(especial)}`}
             </span>
             {carro.godMode && <span className={montagem.seloGodMode}>God mode</span>}
           </h2>

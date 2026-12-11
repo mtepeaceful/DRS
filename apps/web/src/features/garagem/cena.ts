@@ -7,13 +7,16 @@ import {
   DoubleSide,
   Group,
   HemisphereLight,
+  AdditiveBlending,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   NeutralToneMapping,
   type Object3D,
+  Matrix3,
   PCFShadowMap,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
   PMREMGenerator,
   RingGeometry,
@@ -35,7 +38,8 @@ import {
   volantePronto,
 } from './modelo';
 import { aplicarTinta, revelado } from './tinta';
-import { type Tinta, tintaPorId } from './tintas';
+import type { Tinta } from './tintas';
+import { tintaDoCarro } from './sua-pintura';
 import type { ModeloDoSite } from './modelos';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 
@@ -67,8 +71,7 @@ function volanteDe(pintura: Pintura) {
 
 /** A pintura especial pedida, se for deste carro. */
 function tintaDa(pintura: Pintura): Tinta | undefined {
-  const tinta = tintaPorId(pintura.tinta);
-  return tinta?.modelo === pintura.modelo ? tinta : undefined;
+  return tintaDoCarro(pintura.tinta, pintura.modelo);
 }
 
 /** Quanto tempo a pintura nova leva para escorrer do bico à asa traseira. */
@@ -90,6 +93,26 @@ export interface Garagem {
   /** Leva a câmera para perto do volante, no cockpit (ou de volta ao carro inteiro). */
   aproximarDoVolante: (perto: boolean) => void;
   projetar: (ponto: Ponto) => PontoNaTela;
+  /** Leva a câmera a um dos ângulos prontos do modo foto. */
+  vista: (angulo: Angulo) => void;
+  /** Troca o que fica atrás do carro: o piso do estúdio, ou nada. */
+  fundo: (fundo: Fundo) => void;
+  /**
+   * Um quadro em alta resolução do palco, numa tela 2D (o fundo é
+   * transparente onde não há carro nem piso).
+   */
+  fotografar: () => HTMLCanvasElement | null;
+  /**
+   * Compara duas pinturas no mesmo carro: na frente da linha, a pintura do
+   * carro; atrás dela, esta outra (null é a oficial). Sem argumento, para.
+   */
+  comparar: (outra?: { tinta: string | null }) => void;
+  /** Onde fica a linha da comparação: 0 na asa traseira, 1 no bico. */
+  cortar: (posicao: number) => void;
+  /** Afasta as peças soltas da carroceria (ou junta de novo). */
+  explodir: (aberta: boolean) => void;
+  /** Onde uma peça do carro está na tela agora, ou null se o carro não chegou. */
+  ondeEsta: (peca: PecaDoCarro) => PontoNaTela | null;
   /** Verdadeiro enquanto o carro ainda não chegou (o palco fica vazio). */
   carregando: () => boolean;
   destruir: () => void;
@@ -108,6 +131,100 @@ export interface OpcoesDaGaragem {
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
+
+/** As peças que os modelos trazem separadas da carroceria. */
+export type PecaDoCarro =
+  'asaDianteira' | 'asaTraseira' | 'flap' | 'roda' | 'volante' | 'carroceria';
+
+/** Para onde cada peça vai na vista explodida, em metros. */
+const EXPLOSAO: Record<string, Ponto> = {
+  'asaDianteira-eixo': [0.95, 0.12, 0],
+  asaTraseira: [-0.85, 0.42, 0],
+  dobradica: [-0.85, 0.78, 0],
+  'rodaFE-eixo': [0.15, 0, 0.62],
+  'rodaFD-eixo': [0.15, 0, -0.62],
+  'rodaTE-eixo': [-0.15, 0, 0.62],
+  'rodaTD-eixo': [-0.15, 0, -0.62],
+  volante: [0, 0.95, 0],
+  'volante-trocado': [0, 0.95, 0],
+};
+
+const NOME_DA_PECA: Record<PecaDoCarro, readonly string[]> = {
+  asaDianteira: ['asaDianteira-eixo'],
+  asaTraseira: ['asaTraseira'],
+  flap: ['dobradica'],
+  roda: ['rodaFE-eixo'],
+  volante: ['volante-trocado', 'volante'],
+  carroceria: ['carroceria'],
+};
+
+/** Quanto tempo as peças levam para se afastar (ou voltar). */
+const TEMPO_DA_EXPLOSAO = 700;
+
+/** Afasta as peças de uma cópia do carro: 0 montado, 1 explodido. */
+function afastar(conjunto: Object3D, fator: number) {
+  conjunto.updateMatrixWorld(true);
+  const direcao = new Vector3();
+  const inversa = new Matrix3();
+  for (const [nome, deslocamento] of Object.entries(EXPLOSAO)) {
+    const peca = conjunto.getObjectByName(nome);
+    if (!peca?.parent) {
+      continue;
+    }
+    const base = (peca.userData.posicaoMontada ??= peca.position.clone()) as Vector3;
+    // O deslocamento é do mundo; a peça anda no espaço da peça de cima.
+    inversa.setFromMatrix4(peca.parent.matrixWorld).invert();
+    direcao
+      .set(...deslocamento)
+      .applyMatrix3(inversa)
+      .multiplyScalar(fator);
+    peca.position.copy(base).add(direcao);
+  }
+}
+
+export type Angulo = 'tres-quartos' | 'lado' | 'frente' | 'traseira' | 'cima';
+export type Fundo = 'estudio' | 'claro' | 'transparente';
+
+/** De onde a câmera olha o carro em cada ângulo do modo foto (direção e distância). */
+const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
+  'tres-quartos': { direcao: [1, 0.38, 1.05], distancia: 8.6 },
+  lado: { direcao: [0, 0.1, 1], distancia: 7.4 },
+  frente: { direcao: [1, 0.16, 0], distancia: 7.2 },
+  traseira: { direcao: [-1, 0.34, -0.75], distancia: 8.2 },
+  cima: { direcao: [0.02, 1, 0.01], distancia: 9.4 },
+};
+
+/** Da asa traseira ao bico, em metros: o trecho por onde corre a linha da comparação. */
+const TRASEIRA_DO_CARRO = -2.8;
+const BICO_DO_CARRO = 2.8;
+
+/** A linha da comparação: uma lâmina de luz atravessando o carro. */
+function laminaDaComparacao() {
+  const lamina = new Mesh(
+    new PlaneGeometry(2.3, 1.25),
+    new MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.07,
+      side: DoubleSide,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  );
+  lamina.rotation.y = Math.PI / 2;
+  lamina.position.y = 0.62;
+  const borda = new Mesh(
+    new PlaneGeometry(0.012, 1.25),
+    new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide, depthTest: false }),
+  );
+  lamina.add(borda);
+  lamina.renderOrder = 10;
+  return lamina;
+}
+
+/** A foto sai com até 3 vezes a resolução da tela, sem passar de 4096 px. */
+const ESCALA_DA_FOTO = 3;
+const LADO_MAXIMO_DA_FOTO = 4096;
 
 const FLAP_FECHADO = -0.7;
 const FLAP_ABERTO = -0.05;
@@ -146,6 +263,7 @@ function carro(pintura: Pintura, baixado: Group | null) {
     },
     FLAP_FECHADO,
   );
+  montado.dobradica.name = 'dobradica';
   const tinta = tintaDa(pintura);
   if (tinta) {
     aplicarTinta(montado.conjunto, tinta);
@@ -187,6 +305,8 @@ function chao() {
   borda.rotation.x = -Math.PI / 2;
   borda.position.y = 0.005;
 
+  base.name = 'piso';
+  borda.name = 'borda-do-piso';
   conjunto.add(base, contato, borda);
 
   return conjunto;
@@ -324,7 +444,8 @@ export function montarGaragem(
   let atual = carro(pintura, null);
   let pinturaAtual = pintura;
   const paraLiberar: Object3D[] = [];
-  cena.add(chao(), atual.conjunto);
+  const piso = chao();
+  cena.add(piso, atual.conjunto);
 
   const controles = new OrbitControls(camera, renderizador.domElement);
   controles.target.set(...CENTRO_DO_CARRO);
@@ -338,6 +459,7 @@ export function montarGaragem(
   controles.addEventListener('change', pedirQuadro);
 
   let anguloDesejado = FLAP_FECHADO;
+  let posicaoDesejada: Vector3 | null = null;
   const alvoDesejado = new Vector3(...CENTRO_DO_CARRO);
   const projetado = new Vector3();
 
@@ -418,6 +540,7 @@ export function montarGaragem(
 
   function quadro(agora: number) {
     escorrer(agora);
+    animarExplosao(agora);
     const angulo = atual.dobradica.rotation.z;
 
     if (Math.abs(anguloDesejado - angulo) > 0.0005) {
@@ -427,6 +550,15 @@ export function montarGaragem(
 
     if (controles.target.distanceToSquared(alvoDesejado) > 1e-7) {
       controles.target.lerp(alvoDesejado, 0.08);
+    }
+
+    if (posicaoDesejada) {
+      camera.position.lerp(posicaoDesejada, preferePoucoMovimento() ? 1 : 0.14);
+      if (camera.position.distanceToSquared(posicaoDesejada) < 1e-5) {
+        camera.position.copy(posicaoDesejada);
+        posicaoDesejada = null;
+      }
+      pedido = true;
     }
 
     if (distanciaDesejada !== null) {
@@ -457,11 +589,7 @@ export function montarGaragem(
       ultimoQuadro = agora;
     }
 
-    if (efeitos) {
-      efeitos.renderizar();
-    } else {
-      renderizador.render(cena, camera);
-    }
+    desenhar();
 
     // O carro antigo só é liberado depois que o novo foi desenhado: assim os
     // shaders que os dois usam continuam prontos e a troca de peça não
@@ -510,6 +638,147 @@ export function montarGaragem(
       }
     });
 
+  // Comparação: um segundo carro com a outra pintura. O palco é desenhado
+  // duas vezes, cada uma cortada de um lado da linha. A sombra não é cortada
+  // (o navegador desliga os cortes ao desenhar a sombra) e serve aos dois,
+  // que têm a mesma forma.
+  let comparacao: { tinta: string | null; conjunto: Group; corte: number } | null = null;
+  const explosao = { fator: 0, de: 0, para: 0, inicio: 0 };
+
+  function animarExplosao(agora: number) {
+    if (explosao.fator === explosao.para) {
+      return;
+    }
+    explosao.inicio ||= agora;
+    const andou = preferePoucoMovimento()
+      ? 1
+      : Math.min(1, (agora - explosao.inicio) / TEMPO_DA_EXPLOSAO);
+    const suave = andou * andou * (3 - 2 * andou);
+    explosao.fator =
+      andou >= 1 ? explosao.para : explosao.de + (explosao.para - explosao.de) * suave;
+    afastar(atual.conjunto, explosao.fator);
+    if (comparacao) {
+      afastar(comparacao.conjunto, explosao.fator);
+    }
+    refazerSombra();
+  }
+
+  function explodir(aberta: boolean) {
+    const para = aberta ? 1 : 0;
+    if (explosao.para === para) {
+      return;
+    }
+    Object.assign(explosao, { de: explosao.fator, para, inicio: 0 });
+    pedido = true;
+  }
+
+  const centro = new Box3();
+  const meio = new Vector3();
+
+  function ondeEsta(peca: PecaDoCarro): PontoNaTela | null {
+    if (esperando) {
+      return null;
+    }
+    const objeto = NOME_DA_PECA[peca]
+      .map((nome) => atual.conjunto.getObjectByName(nome))
+      .find((achado) => achado?.visible);
+    if (!objeto) {
+      return null;
+    }
+    atual.conjunto.updateMatrixWorld(true);
+    centro.setFromObject(objeto).getCenter(meio);
+    projetado.copy(meio).project(camera);
+    return {
+      x: ((projetado.x + 1) / 2) * recipiente.clientWidth,
+      y: ((1 - projetado.y) / 2) * recipiente.clientHeight,
+      visivel: projetado.z < 1,
+    };
+  }
+  const laminaDoCorte = laminaDaComparacao();
+  const cenaDaLamina = new Scene();
+  cenaDaLamina.add(laminaDoCorte);
+  const corteDaFrente = new Plane(new Vector3(1, 0, 0), 0);
+  const corteDeTras = new Plane(new Vector3(-1, 0, 0), 0);
+
+  function montarOutro() {
+    if (!comparacao) {
+      return;
+    }
+    cena.remove(comparacao.conjunto);
+    paraLiberar.push(comparacao.conjunto);
+    const outra = tintaDoCarro(comparacao.tinta, pinturaAtual.modelo);
+    if (outra) {
+      revelado(outra).value = 1;
+    }
+    comparacao.conjunto = carro(
+      { ...pinturaAtual, tinta: comparacao.tinta },
+      melhorNaPlaca(pinturaAtual.modelo),
+    ).conjunto;
+    comparacao.conjunto.visible = false;
+    afastar(comparacao.conjunto, explosao.fator);
+    cena.add(comparacao.conjunto);
+    pedido = true;
+  }
+
+  function desenhar() {
+    if (!comparacao) {
+      if (efeitos) {
+        efeitos.renderizar();
+      } else {
+        renderizador.render(cena, camera);
+      }
+      return;
+    }
+
+    // Os efeitos de pós-processamento ficam de fora enquanto compara.
+    const x = comparacao.corte;
+    corteDaFrente.constant = -x;
+    corteDeTras.constant = x;
+    const visivel = atual.conjunto.visible;
+
+    renderizador.clippingPlanes = [corteDaFrente];
+    renderizador.render(cena, camera);
+
+    renderizador.autoClear = false;
+    atual.conjunto.visible = false;
+    comparacao.conjunto.visible = visivel;
+    renderizador.clippingPlanes = [corteDeTras];
+    renderizador.render(cena, camera);
+
+    renderizador.clippingPlanes = [];
+    laminaDoCorte.position.x = x;
+    laminaDoCorte.visible = visivel;
+    renderizador.render(cenaDaLamina, camera);
+
+    renderizador.autoClear = true;
+    comparacao.conjunto.visible = false;
+    atual.conjunto.visible = visivel;
+  }
+
+  function comparar(outra?: { tinta: string | null }) {
+    if (!outra) {
+      if (comparacao) {
+        cena.remove(comparacao.conjunto);
+        paraLiberar.push(comparacao.conjunto);
+        comparacao = null;
+        refazerSombra();
+      }
+      return;
+    }
+    const corte = comparacao?.corte ?? 0;
+    comparacao = { tinta: outra.tinta, conjunto: new Group(), corte };
+    montarOutro();
+  }
+
+  function cortar(posicao: number) {
+    if (!comparacao) {
+      return;
+    }
+    const limitada = Math.min(1, Math.max(0, posicao));
+    comparacao.corte = TRASEIRA_DO_CARRO + limitada * (BICO_DO_CARRO - TRASEIRA_DO_CARRO);
+    pedido = true;
+  }
+
   /** Monta de novo o carro no palco com a melhor versão do modelo que já chegou. */
   function trocar(nova: Pintura) {
     pinturaAtual = nova;
@@ -518,7 +787,9 @@ export function montarGaragem(
     paraLiberar.push(atual.conjunto);
     atual = carro(nova, melhorNaPlaca(nova.modelo));
     atual.dobradica.rotation.z = angulo;
+    afastar(atual.conjunto, explosao.fator);
     cena.add(atual.conjunto);
+    montarOutro();
     refazerSombra();
     // O carro que acabou de chegar (ou mudou) pode ter o volante em outro lugar.
     if (pertoDoVolante) {
@@ -612,7 +883,9 @@ export function montarGaragem(
     const antiga = tintaDa(pinturaAtual);
     const tinta = tintaDa(nova);
     const mesmoCarro = nova.modelo === pinturaAtual.modelo;
-    const semAnimacao = !mesmoCarro || leve || preferePoucoMovimento() || esperando;
+    // Ajustes no editor da "sua pintura" entram na hora, sem escorrer.
+    const ajuste = Boolean(antiga?.id.startsWith('sua.') && tinta?.id.startsWith('sua.'));
+    const semAnimacao = !mesmoCarro || leve || preferePoucoMovimento() || esperando || ajuste;
 
     if (escorrendo) {
       revelado(escorrendo.tinta).value = escorrendo.para;
@@ -787,7 +1060,66 @@ export function montarGaragem(
 
   baixarModelo(pintura.modelo);
 
+  function vista(angulo: Angulo) {
+    const { direcao, distancia } = ANGULOS[angulo];
+    if (pertoDoVolante) {
+      aproximarDoVolante(false);
+    }
+    distanciaDesejada = null;
+    controles.autoRotate = false;
+    alvoDesejado.set(...CENTRO_DO_CARRO);
+    controles.target.copy(alvoDesejado);
+    posicaoDesejada = new Vector3(...direcao)
+      .normalize()
+      .multiplyScalar(distancia)
+      .add(controles.target);
+    pedido = true;
+  }
+
+  function fundo(qual: Fundo) {
+    const comPiso = qual === 'estudio';
+    for (const nome of ['piso', 'borda-do-piso']) {
+      const parte = piso.getObjectByName(nome);
+      if (parte) {
+        parte.visible = comPiso;
+      }
+    }
+    refazerSombra();
+  }
+
+  function fotografar() {
+    const { clientWidth: largura, clientHeight: altura } = recipiente;
+    if (largura === 0 || altura === 0 || esperando) {
+      return null;
+    }
+
+    const antes = renderizador.getPixelRatio();
+    const escala = Math.min(ESCALA_DA_FOTO, LADO_MAXIMO_DA_FOTO / Math.max(largura, altura));
+    renderizador.setPixelRatio(Math.max(antes, escala));
+    ajustar();
+    renderizador.shadowMap.needsUpdate = true;
+    desenhar();
+
+    // A cópia sai no mesmo instante do desenho: depois disso o navegador
+    // pode limpar a tela do WebGL.
+    const foto = document.createElement('canvas');
+    foto.width = renderizador.domElement.width;
+    foto.height = renderizador.domElement.height;
+    foto.getContext('2d')?.drawImage(renderizador.domElement, 0, 0);
+
+    renderizador.setPixelRatio(antes);
+    ajustar();
+    return foto;
+  }
+
   return {
+    vista,
+    fundo,
+    fotografar,
+    comparar,
+    cortar,
+    explodir,
+    ondeEsta,
     leve,
     pintar,
     abrirAsa: (aberta) => {
@@ -823,6 +1155,7 @@ export function montarGaragem(
       controles.dispose();
       paraLiberar.forEach(liberar);
       liberar(cena);
+      liberar(cenaDaLamina);
       reflexos.dispose();
       renderizador.dispose();
       renderizador.domElement.remove();

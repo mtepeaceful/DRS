@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ANOS_DE_BASE } from '@drs/contracts';
 import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useTextos, type Idioma } from '../../shared/i18n/idioma';
@@ -39,8 +39,13 @@ import { PainelDoGodMode } from './PainelDoGodMode';
 import { useGodMode } from '../conta/api';
 import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
 import { Montagem3D } from './Montagem3D';
-import { pinturaDe } from './pintura-do-carro';
+import { ModoFoto } from './ModoFoto';
+import type { Fundo, Garagem } from '../garagem/cena';
+import { nomeDaPintura, outrasPinturas, pinturaDe } from './pintura-do-carro';
+import { CompararPinturas } from './CompararPinturas';
+import { EtiquetasDasPecas, ListaDasPecas } from './VistaExplodida';
 import { tintaPorId } from '../garagem/tintas';
+import { tintaDoCarro } from '../garagem/sua-pintura';
 import styles from './MontagemPage.module.css';
 
 const CHAVE_SALVA = 'drs:montagem';
@@ -99,6 +104,11 @@ const TEXTOS = {
       confiabilidade: 'confiab.',
     },
     entenderVolante: 'Entender os botões',
+    modoFoto: 'Modo foto',
+    oficial: 'Pintura oficial',
+    comparar: 'Comparar pinturas',
+    comSuaPintura: 'Com a sua pintura.',
+    explodir: (aberta: boolean): string => (aberta ? 'Montar o carro' : 'Vista explodida'),
   },
   en: {
     garagem: 'Garage with parts',
@@ -151,6 +161,11 @@ const TEXTOS = {
       confiabilidade: 'reliab.',
     },
     entenderVolante: 'What the buttons do',
+    modoFoto: 'Photo mode',
+    oficial: 'Official livery',
+    comparar: 'Compare liveries',
+    comSuaPintura: 'With your own livery.',
+    explodir: (aberta: boolean): string => (aberta ? 'Put the car together' : 'Exploded view'),
   },
 };
 
@@ -200,6 +215,15 @@ export function MontagemPage() {
   const [modo] = useState(modoInicial);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const [copiado, setCopiado] = useState<'sim' | 'erro' | null>(null);
+  // O palco 3D, para o modo foto; e o fundo da foto enquanto ele está aberto.
+  const [palco, setPalco] = useState<Garagem | null>(null);
+  const [foto, setFoto] = useState<Fundo | null>(null);
+  const [comparando, setComparando] = useState(false);
+  const [explodida, setExplodida] = useState(false);
+
+  useEffect(() => {
+    palco?.explodir(explodida);
+  }, [palco, explodida]);
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
@@ -247,7 +271,7 @@ export function MontagemPage() {
     [equipe, montagem, tinta, volante],
   );
   // A página toda ganha a cor de destaque da pintura especial.
-  const acento = tintaPorId(tinta)?.acento;
+  const acento = tintaDoCarro(tinta, pintura.modelo)?.acento;
   const valores = atributos(equipe, montagem, livre, ajustes);
   const referencia = atributos(equipe, montagemPadrao(), livre);
   const nota = notaGeral(valores);
@@ -278,10 +302,19 @@ export function MontagemPage() {
       novoVolante,
       livre ? novosAjustes : {},
     );
+    if (novaEquipe.id !== equipe.id) {
+      setComparando(false);
+    }
     setParametros(novos, { replace: true, preventScrollReset: true });
     salvar(novos);
     setCopiado(null);
   }
+
+  const sairDaFoto = useCallback(() => {
+    setFoto(null);
+    palco?.fundo('estudio');
+    palco?.girar(girando);
+  }, [palco, girando]);
 
   async function copiarLink() {
     const endereco = new URL(window.location.href);
@@ -306,6 +339,7 @@ export function MontagemPage() {
   const descricaoCompleta = [
     descricao,
     especial && t.comPintura(especial.nome[idioma], especial.corrida[idioma]),
+    !especial && nomeDaPintura(tinta, idioma) && t.comSuaPintura,
     doVolante && t.comVolante(doVolante.nome),
   ]
     .filter(Boolean)
@@ -323,7 +357,8 @@ export function MontagemPage() {
       </header>
 
       <div
-        className={styles.layout}
+        // A animação de entrada da página prende o palco em tela cheia dentro da grade.
+        className={foto ? `${styles.layout} ${styles.semAnimacao}` : styles.layout}
         style={acento ? ({ '--acento-da-pintura': acento } as CSSProperties) : undefined}
       >
         <section className={styles.vitrine} aria-label={t.carroMontado}>
@@ -334,9 +369,31 @@ export function MontagemPage() {
               descricao={descricaoCompleta}
               pertoDoVolante={pertoDoVolante}
               aoFicarParado={() => setGirando(false)}
-            />
+              aoMontar={setPalco}
+              telaCheia={foto}
+            >
+              {explodida && !foto && <EtiquetasDasPecas garagem={palco} aoEscolher={setAba} />}
+            </Montagem3D>
           ) : (
             <FotoDoCarro modelo={pintura.modelo} />
+          )}
+          {explodida && modo === '3d' && <ListaDasPecas aoEscolher={setAba} />}
+          {comparando && modo === '3d' && (
+            <CompararPinturas
+              equipe={equipe}
+              tinta={tinta}
+              garagem={palco}
+              aoFechar={() => setComparando(false)}
+            />
+          )}
+          {foto && (
+            <ModoFoto
+              garagem={palco}
+              legenda={`DRS · ${equipe.nome} · ${nomeDaPintura(tinta, idioma) ?? t.oficial}`}
+              fundo={foto}
+              aoMudarFundo={setFoto}
+              aoSair={sairDaFoto}
+            />
           )}
 
           <div className={styles.controles}>
@@ -364,6 +421,50 @@ export function MontagemPage() {
               <Link className={botao.secundario} to={`/volante?equipe=${volante ?? equipe.id}`}>
                 {t.entenderVolante}
               </Link>
+            )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                aria-pressed={explodida}
+                disabled={!palco}
+                onClick={() => {
+                  setPertoDoVolante(false);
+                  if (!explodida) {
+                    palco?.vista('tres-quartos');
+                  }
+                  setExplodida((aberta) => !aberta);
+                }}
+              >
+                {t.explodir(explodida)}
+              </button>
+            )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                aria-pressed={comparando}
+                disabled={!palco || outrasPinturas(equipe, tinta).length === 0}
+                onClick={() => {
+                  setPertoDoVolante(false);
+                  setComparando((ativo) => !ativo);
+                }}
+              >
+                {t.comparar}
+              </button>
+            )}
+            {modo === '3d' && (
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={!palco}
+                onClick={() => {
+                  setPertoDoVolante(false);
+                  setFoto('estudio');
+                }}
+              >
+                {t.modoFoto}
+              </button>
             )}
             <button type="button" className={botao.primario} onClick={() => void copiarLink()}>
               {t.copiar}

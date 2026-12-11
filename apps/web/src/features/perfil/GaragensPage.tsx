@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
-import { useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import botao from '../../shared/ui/botao.module.css';
@@ -11,7 +11,7 @@ import chip from '../../shared/ui/chip.module.css';
 import { useFotoDoLado } from '../garagem/useFotoDoLado';
 import { EQUIPES, equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro } from '../montagem/meus-carros';
-import { pinturaDe } from '../montagem/pintura-do-carro';
+import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
 import montagem from '../montagem/MontagemPage.module.css';
 import { caminhoDoPerfil, vitrine } from './api';
 import styles from './Perfil.module.css';
@@ -181,6 +181,8 @@ interface PropsDoCartao {
 /** Um carro da vitrine, com a pintura que a pessoa escolheu. */
 function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
   const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  const pintura = nomeDaPintura(lido.tinta, idioma);
   const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
   const foto = useFotoDoLado(modelo, lido.tinta);
 
@@ -204,6 +206,7 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
         </span>
         <span className={styles.dono}>
           {t.de(apelido)} · {lido.equipe.nome}
+          {pintura && ` · ${pintura}`}
         </span>
       </div>
       <span className={styles.nota}>{t.notaDoCarro(nota)}</span>

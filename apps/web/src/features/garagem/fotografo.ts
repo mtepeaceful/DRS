@@ -15,7 +15,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { carregarModelo } from './modelo';
 import type { ModeloDoSite } from './modelos';
 import { aplicarTinta } from './tinta';
-import { tintaPorId } from './tintas';
+import { tintaDoCarro } from './sua-pintura';
 
 /** O tamanho da foto de lado (o mesmo das fotos em /modelos). */
 const LARGURA = 1200;
@@ -67,9 +67,9 @@ function oEstudio(): Estudio {
 }
 
 async function fotografar(modelo: ModeloDoSite, idDaTinta: string): Promise<string | null> {
-  const tinta = tintaPorId(idDaTinta);
+  const tinta = tintaDoCarro(idDaTinta, modelo);
 
-  if (!tinta || tinta.modelo !== modelo) {
+  if (!tinta) {
     return null;
   }
 

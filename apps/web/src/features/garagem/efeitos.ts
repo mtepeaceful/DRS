@@ -45,7 +45,11 @@ export function criarEfeitos(
 
   return {
     renderizar: () => compositor.render(),
-    ajustar: (novaLargura, novaAltura) => compositor.setSize(novaLargura, novaAltura),
+    ajustar: (novaLargura, novaAltura) => {
+      // A resolução muda com a qualidade e com a foto em alta resolução.
+      compositor.setPixelRatio(renderizador.getPixelRatio());
+      compositor.setSize(novaLargura, novaAltura);
+    },
     destruir: () => {
       for (const passo of compositor.passes) {
         passo.dispose();

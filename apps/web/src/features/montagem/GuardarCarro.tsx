@@ -34,6 +34,9 @@ const TEXTOS = {
       `${nome} guardado na vaga ${numero}${exposto ? ' e mostrado no seu perfil' : ''}.`,
     faltam: (lista: string) =>
       `Para guardar este carro, compre antes: ${lista}. Elas estão na lista de peças de cada aba, ou troque por peças que você já tem.`,
+    baseTravada: (equipe: string, preco: string) =>
+      `Para guardar este carro, libere antes a base da ${equipe} (${preco}). Só as 2 primeiras bases são grátis.`,
+    irParaBase: 'Ir para a aba Base',
     guardando: 'Guardando…',
   },
   en: {
@@ -61,6 +64,9 @@ const TEXTOS = {
       `${nome} kept in slot ${numero}${exposto ? ' and shown on your profile' : ''}.`,
     faltam: (lista: string) =>
       `To keep this car, first buy: ${lista}. They are in the parts list of each tab, or swap them for parts you already own.`,
+    baseTravada: (equipe: string, preco: string) =>
+      `To keep this car, first unlock the ${equipe} base (${preco}). Only the first 2 bases are free.`,
+    irParaBase: 'Go to the Base tab',
     guardando: 'Keeping…',
   },
 };
@@ -81,6 +87,10 @@ interface Props {
   aoGuardar: (mensagem: string) => void;
   /** As peças da montagem que a pessoa ainda não comprou (o servidor recusa guardar). */
   faltam?: readonly string[];
+  /** A base da equipe ainda não é da pessoa: o preço para liberar (a conta recusa guardar). */
+  baseTravada?: string | null;
+  /** Leva para a aba Base, onde fica o botão de liberar. */
+  aoIrParaBase?: () => void;
 }
 
 /**
@@ -102,6 +112,8 @@ export function GuardarCarro(props: Props) {
   const [enviando, setEnviando] = useState(false);
   const mensagem = useMensagemDaConta();
   const faltam = props.faltam ?? [];
+  const baseTravada = props.baseTravada ?? null;
+  const bloqueado = faltam.length > 0 || baseTravada !== null;
   const { vagas, exposto } = meus;
 
   function abrir() {
@@ -139,7 +151,7 @@ export function GuardarCarro(props: Props) {
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
-    if (enviando || faltam.length > 0) return;
+    if (enviando || bloqueado) return;
     if (!nome.trim()) {
       setErro('nome');
       document.getElementById(`${id}-nome`)?.focus();
@@ -275,10 +287,26 @@ export function GuardarCarro(props: Props) {
                   ? t.trocaDoMesmo(ocupante.nome, vaga + 1)
                   : t.trocaDeOutro(ocupante.nome, nota, vaga + 1))}
             </p>
-            {(faltam.length > 0 || recusa) && (
+            {(bloqueado || recusa) && (
               <p className={styles.motivo} role="alert">
-                {faltam.length > 0 ? t.faltam(faltam.join(', ')) : recusa}
+                {baseTravada !== null
+                  ? t.baseTravada(equipe.nome, baseTravada)
+                  : faltam.length > 0
+                    ? t.faltam(faltam.join(', '))
+                    : recusa}
               </p>
+            )}
+            {baseTravada !== null && props.aoIrParaBase && (
+              <button
+                type="button"
+                className={botao.secundario}
+                onClick={() => {
+                  fechar();
+                  props.aoIrParaBase?.();
+                }}
+              >
+                {t.irParaBase}
+              </button>
             )}
             <div className={confirmar.botoes}>
               <button type="button" className={botao.secundario} onClick={fechar}>
@@ -287,7 +315,7 @@ export function GuardarCarro(props: Props) {
               <button
                 type="submit"
                 className={ocupante && !mesmo ? confirmar.perigo : botao.primario}
-                disabled={enviando || faltam.length > 0}
+                disabled={enviando || bloqueado}
               >
                 {enviando
                   ? t.guardando

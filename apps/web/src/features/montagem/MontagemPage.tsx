@@ -345,6 +345,7 @@ export function MontagemPage() {
     palco?.explodir(explodida);
   }, [palco, explodida]);
   const idioma = useIdioma();
+  const locale = useLocale();
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
   const livre = useGodMode().ligado;
@@ -425,6 +426,11 @@ export function MontagemPage() {
           : peca;
       })
     : [];
+  // A 3ª base em diante custa créditos: sem ela liberada, a conta recusa guardar.
+  const baseTravada =
+    inventario && !baseLiberada(inventario, equipe.id)
+      ? formatarCreditos(PRECO_DE_OUTRA_BASE, locale)
+      : null;
   const valores = atributosComEvolucoes(
     atributos(equipe, montagem, livre, ajustes),
     montagem,
@@ -645,6 +651,8 @@ export function MontagemPage() {
               vagaAberta={vagaDoCarro}
               guardadoNa={guardadoNa}
               faltam={faltam}
+              baseTravada={baseTravada}
+              aoIrParaBase={() => setAba('base')}
               aoGuardar={(texto) =>
                 setAvisoDeGuardar((anterior) => ({ texto, vez: (anterior?.vez ?? 0) + 1 }))
               }

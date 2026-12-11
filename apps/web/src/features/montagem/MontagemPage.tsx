@@ -88,6 +88,7 @@ const TEXTOS = {
     carroMontado: 'Carro montado',
     descricao: (equipe: string, pecas: string) => `Carro da ${equipe} montado com ${pecas}.`,
     girar: (girando: boolean): string => (girando ? 'Parar de girar' : 'Girar sozinho'),
+    telaCheia: 'Tela cheia',
     copiar: 'Copiar link da montagem',
     padrao: 'Voltar ao padrão',
     copiado: 'Link copiado. Quem abrir vê este mesmo carro.',
@@ -186,6 +187,7 @@ const TEXTOS = {
     carroMontado: 'Built car',
     descricao: (equipe: string, pecas: string) => `${equipe} car built with ${pecas}.`,
     girar: (girando: boolean): string => (girando ? 'Stop spinning' : 'Spin on its own'),
+    telaCheia: 'Full screen',
     copiar: 'Copy build link',
     padrao: 'Reset to standard',
     copiado: 'Link copied. Anyone who opens it sees this same car.',
@@ -696,6 +698,16 @@ export function MontagemPage() {
                 onClick={() => setPertoDoVolante((perto) => !perto)}
               >
                 {t.verVolante(pertoDoVolante)}
+              </button>
+            )}
+            {modo === '3d' && document.fullscreenEnabled && (
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={!palco}
+                onClick={() => palco?.telaCheia()}
+              >
+                {t.telaCheia}
               </button>
             )}
             {modo === '3d' && pertoDoVolante && (

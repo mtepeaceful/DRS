@@ -69,6 +69,12 @@ function preparar(raiz: Group) {
         if (/_number|^numbers/.test(material.name) && material.alphaTest === 0) {
           material.alphaTest = 0.35;
         }
+        // Logos e números recortados: com o antisserrilhado ligado, a borda do
+        // recorte vira um degradê de cobertura (alpha to coverage) em vez de
+        // uma escadinha de pixels.
+        if (material.alphaTest > 0) {
+          material.alphaToCoverage = true;
+        }
       }
     }
   });

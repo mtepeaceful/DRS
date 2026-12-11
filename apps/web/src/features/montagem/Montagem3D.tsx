@@ -59,6 +59,7 @@ export function Montagem3D({
 
         garagem.current = montarGaragem(recipiente.current, atual.current.pintura, {
           girando: atual.current.girando,
+          aoPararDeGirar: () => atual.current.aoFicarParado?.(),
         });
 
         garagem.current.aproximarDoVolante(atual.current.pertoDoVolante);

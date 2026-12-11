@@ -1,6 +1,7 @@
 import {
   BackSide,
   BoxGeometry,
+  CanvasTexture,
   Color,
   DoubleSide,
   Mesh,
@@ -16,8 +17,43 @@ import {
  * de luz que correm pela carenagem quando o carro gira, como num visualizador
  * de 3D profissional.
  */
+/**
+ * O pano difusor de uma softbox de verdade: forte no meio e caindo devagar
+ * até a borda. Com placas de cor chapada o reflexo tinha quinas duras; com o
+ * degradê ele escorre pela carenagem como numa foto de estúdio.
+ */
+function panoDifusor() {
+  const tela = document.createElement('canvas');
+  tela.width = 128;
+  tela.height = 128;
+  const contexto = tela.getContext('2d');
+  if (contexto) {
+    const imagem = contexto.createImageData(128, 128);
+    for (let y = 0; y < 128; y += 1) {
+      for (let x = 0; x < 128; x += 1) {
+        const dx = Math.abs(x - 63.5) / 64;
+        const dy = Math.abs(y - 63.5) / 64;
+        // Retângulo de cantos suaves: 1 no miolo, 0 na borda.
+        const borda = Math.max(dx, dy);
+        const forca = Math.min(1, Math.max(0, (1 - borda) / 0.35)) ** 1.6;
+        const valor = Math.round(forca * 255);
+        const i = (y * 128 + x) * 4;
+        imagem.data[i] = valor;
+        imagem.data[i + 1] = valor;
+        imagem.data[i + 2] = valor;
+        imagem.data[i + 3] = 255;
+      }
+    }
+    contexto.putImageData(imagem, 0, 0);
+  }
+  return new CanvasTexture(tela);
+}
+
+const COMPENSACAO_DO_PANO = 1.5;
+
 export function estudioDeFoto() {
   const sala = new Scene();
+  const pano = panoDifusor();
 
   const paredes = new Mesh(
     new BoxGeometry(30, 14, 30),
@@ -36,7 +72,13 @@ export function estudioDeFoto() {
   ) {
     const luz = new Mesh(
       new PlaneGeometry(largura, altura),
-      new MeshBasicMaterial({ color: new Color(forca, forca, forca), side: DoubleSide }),
+      // O degradê do pano tira ~1/3 da luz da placa: a força sobe para
+      // compensar e o carro continua com o mesmo brilho de antes.
+      new MeshBasicMaterial({
+        color: new Color(forca, forca, forca).multiplyScalar(COMPENSACAO_DO_PANO),
+        map: pano,
+        side: DoubleSide,
+      }),
     );
     luz.position.set(...posicao);
     luz.rotation.set(giroX, giroY, 0);
@@ -54,6 +96,9 @@ export function estudioDeFoto() {
   // Riscos de luz baixos: o filete claro que contorna a borda dos pneus e das asas.
   softbox(22, 1.6, [0, 2, 14.5], 8, 0, Math.PI);
   softbox(22, 1.6, [0, 2, -14.5], 8);
+  // Luz rebatida do piso: um brilho fraco por baixo, que tira o preto chapado
+  // das laterais e do assoalho.
+  softbox(16, 16, [0, -0.9, 0], 0.35, -Math.PI / 2);
 
   return sala;
 }
@@ -63,7 +108,9 @@ export function liberarEstudio(sala: Scene) {
   sala.traverse((objeto) => {
     if (objeto instanceof Mesh) {
       objeto.geometry.dispose();
-      (objeto.material as MeshBasicMaterial).dispose();
+      const material = objeto.material as MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
     }
   });
 }

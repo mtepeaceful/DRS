@@ -1,42 +1,32 @@
 import {
-  type AceiteDeDesafioDTO,
-  type CorridaFeitaDTO,
   type DesafioDTO,
   desafioSchema,
-  type PedidoDeDesafioAoPerfilDTO,
+  type FimDaCorridaDTO,
   type PedidoDeDesafioDTO,
   corridaGuardadaSchema,
-  type PedidoDeCorridaValendoDTO,
-  type PedidoDeTreinoDTO,
   rankingSchema,
 } from '@drs/contracts';
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { buscar } from '../../shared/api/http';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { pedir } from '../conta/api';
 import { CHAVE_DA_CARTEIRA } from '../montagem/loja';
 
-/** Uma corrida feita no servidor. O saldo da carteira já volta atualizado. */
-export function useCorrer<Pedido extends object>(caminho: string) {
+/** Quando a corrida no servidor termina, o saldo que veio no resultado já vale para a carteira. */
+export function useAtualizarCarteira() {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: (pedido: Pedido) => pedir<CorridaFeitaDTO>(caminho, pedido),
-    onSuccess: ({ creditos }) =>
+  return useCallback(
+    (fim: FimDaCorridaDTO | null) => {
+      if (!fim) return;
       queryClient.setQueryData<{ creditos: number; pontos: number } | undefined>(
         CHAVE_DA_CARTEIRA,
-        (atual) => (atual ? { ...atual, creditos } : atual),
-      ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARTEIRA }),
-  });
-}
-
-export function useTreino() {
-  return useCorrer<PedidoDeTreinoDTO>('/corridas/treino');
-}
-
-export function useValendo() {
-  return useCorrer<PedidoDeCorridaValendoDTO>('/corridas/valendo');
+        (atual) => (atual ? { ...atual, creditos: fim.creditos } : atual),
+      );
+      void queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARTEIRA });
+    },
+    [queryClient],
+  );
 }
 
 /** Uma corrida guardada, para o replay em /corrida/:id. */
@@ -55,11 +45,6 @@ export const ranking = queryOptions({
   staleTime: 30_000,
 });
 
-/** Desafia direto o carro exposto no perfil de alguém. */
-export function useDesafioAoPerfil() {
-  return useCorrer<PedidoDeDesafioAoPerfilDTO>('/desafios/perfil');
-}
-
 /** Cria um link de desafio com o carro da vaga. */
 export function useCriarDesafio() {
   return useMutation({
@@ -75,8 +60,4 @@ export function desafio(codigo: string) {
       buscar(`/desafios/${encodeURIComponent(codigo)}`, desafioSchema, { signal }),
     retry: false,
   });
-}
-
-export function useAceitarDesafio(codigo: string) {
-  return useCorrer<AceiteDeDesafioDTO>(`/desafios/${encodeURIComponent(codigo)}/aceitar`);
 }

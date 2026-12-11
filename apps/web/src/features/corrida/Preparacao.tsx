@@ -1,19 +1,21 @@
 import {
   type CarroMontadoDTO,
   CIRCUITOS_DA_CORRIDA,
-  type EstrategiaDTO,
+  COMPOSTOS_DA_CORRIDA,
+  type Composto,
   fichaDoCarro,
   MODOS_DO_MOTOR,
+  type ModoDoMotor,
   type Pesos,
-  PLANOS_DE_PNEUS,
-  type PlanoDePneus,
+  TAMANHOS_DA_CORRIDA,
+  type TamanhoDaCorrida,
 } from '@drs/contracts';
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { ATRIBUTOS_EN } from '../montagem/catalogo.en';
 import { ATRIBUTOS, equipePorId } from '../montagem/catalogo';
-import { TEXTOS_DA_CORRIDA } from './textos';
+import { COR_DO_PNEU, TEXTOS_DA_CORRIDA } from './textos';
 import styles from './Corrida.module.css';
 
 const TEXTOS = {
@@ -26,9 +28,10 @@ const TEXTOS = {
     pista: 'Pista',
     conta: (atributos: string) => `Aqui conta mais: ${atributos}.`,
     chuva: (chance: number) => `Chance de chuva: ${chance}%.`,
-    voltas: (voltas: number) => `${voltas} voltas.`,
-    pneus: 'Pneus',
-    motor: 'Modo do motor',
+    tamanho: 'Duração',
+    pneus: 'Pneu da largada',
+    pneusDica: 'No meio da corrida você decide quando parar no box e qual pneu pôr.',
+    motor: 'Modo do motor na largada',
   },
   en: {
     seuCarro: 'Your car',
@@ -39,9 +42,10 @@ const TEXTOS = {
     pista: 'Track',
     conta: (atributos: string) => `What matters most here: ${atributos}.`,
     chuva: (chance: number) => `Chance of rain: ${chance}%.`,
-    voltas: (voltas: number) => `${voltas} laps.`,
-    pneus: 'Tyres',
-    motor: 'Engine mode',
+    tamanho: 'Length',
+    pneus: 'Starting tyre',
+    pneusDica: 'During the race you decide when to pit and which tyre to fit.',
+    motor: 'Engine mode at the start',
   },
 };
 
@@ -63,19 +67,30 @@ interface Props {
   circuito: string;
   /** Sem ele, a pista vem escolhida (no desafio de amigo) e só aparece o nome. */
   aoEscolherCircuito?: (circuito: string) => void;
-  estrategia: EstrategiaDTO;
-  aoEscolherEstrategia: (estrategia: EstrategiaDTO) => void;
+  /** Sem ele, a duração vem escolhida (no desafio de amigo) e não aparece. */
+  aoEscolherTamanho?: (tamanho: TamanhoDaCorrida) => void;
+  tamanho: TamanhoDaCorrida;
+  largada: Largada;
+  aoEscolherLargada: (largada: Largada) => void;
 }
 
-/** O que a pessoa escolhe antes da largada: carro, pista, pneus e modo do motor. */
+/** Como o carro larga: o pneu e o modo do motor. */
+export interface Largada {
+  pneu: Composto;
+  motor: ModoDoMotor;
+}
+
+/** O que a pessoa escolhe antes da largada: carro, pista, duração, pneu e modo do motor. */
 export function Preparacao({
   vagas,
   vaga,
   aoEscolherVaga,
   circuito,
   aoEscolherCircuito,
-  estrategia,
-  aoEscolherEstrategia,
+  tamanho,
+  aoEscolherTamanho,
+  largada,
+  aoEscolherLargada,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -153,56 +168,81 @@ export function Preparacao({
         )}
         {pista && (
           <p className={styles.detalhe}>
-            {t.voltas(pista.voltas)} {t.conta(maisImportantes(pista.pesos, idioma))}{' '}
+            {t.conta(maisImportantes(pista.pesos, idioma))}{' '}
             {t.chuva(Math.round(pista.chanceDeChuva * 100))}
           </p>
         )}
       </div>
 
+      {aoEscolherTamanho && (
+        <fieldset className={styles.grupo}>
+          <legend className={styles.legenda}>{t.tamanho}</legend>
+          <div className={styles.botoesDaDecisao}>
+            {(Object.keys(TAMANHOS_DA_CORRIDA) as TamanhoDaCorrida[]).map((item) => (
+              <label key={item} className={item === tamanho ? styles.opcaoAtiva : styles.opcao}>
+                <input
+                  type="radio"
+                  name={`${id}-tamanho`}
+                  checked={item === tamanho}
+                  onChange={() => aoEscolherTamanho(item)}
+                />
+                <span>
+                  <strong>{tc.tamanhos[item].nome}</strong>
+                  <span className={styles.detalhe}>{tc.tamanhos[item].descricao}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <fieldset className={styles.grupo}>
         <legend className={styles.legenda}>{t.pneus}</legend>
         <div className={styles.opcoes}>
-          {(Object.keys(PLANOS_DE_PNEUS) as PlanoDePneus[]).map((plano) => (
+          {COMPOSTOS_DA_CORRIDA.map((composto) => (
             <label
-              key={plano}
-              className={plano === estrategia.pneus ? styles.opcaoAtiva : styles.opcao}
+              key={composto}
+              className={composto === largada.pneu ? styles.opcaoAtiva : styles.opcao}
             >
               <input
                 type="radio"
                 name={`${id}-pneus`}
-                checked={plano === estrategia.pneus}
-                onChange={() => aoEscolherEstrategia({ ...estrategia, pneus: plano })}
+                checked={composto === largada.pneu}
+                onChange={() => aoEscolherLargada({ ...largada, pneu: composto })}
+              />
+              <span
+                className={styles.bolinhaDoPneu}
+                style={{ borderColor: COR_DO_PNEU[composto], marginTop: 5 }}
+                aria-hidden="true"
               />
               <span>
-                <strong>{tc.pneus[plano].nome}</strong>
-                <span className={styles.detalhe}>{tc.pneus[plano].descricao}</span>
+                <strong>{tc.pneus[composto].nome}</strong>
+                <span className={styles.detalhe}>{tc.pneus[composto].descricao}</span>
               </span>
             </label>
           ))}
         </div>
+        <p className={styles.detalhe}>{t.pneusDica}</p>
       </fieldset>
 
       <fieldset className={styles.grupo}>
         <legend className={styles.legenda}>{t.motor}</legend>
-        <div className={styles.opcoes}>
+        <div className={styles.botoesDaDecisao}>
           {MODOS_DO_MOTOR.map((modo) => (
-            <label
-              key={modo}
-              className={modo === estrategia.motor ? styles.opcaoAtiva : styles.opcao}
-            >
+            <label key={modo} className={modo === largada.motor ? styles.opcaoAtiva : styles.opcao}>
               <input
                 type="radio"
                 name={`${id}-motor`}
-                checked={modo === estrategia.motor}
-                onChange={() => aoEscolherEstrategia({ ...estrategia, motor: modo })}
+                checked={modo === largada.motor}
+                onChange={() => aoEscolherLargada({ ...largada, motor: modo })}
               />
               <span>
                 <strong>{tc.motor[modo].nome}</strong>
-                <span className={styles.detalhe}>{tc.motor[modo].descricao}</span>
               </span>
             </label>
           ))}
         </div>
+        <p className={styles.detalhe}>{tc.motor[largada.motor].descricao}</p>
       </fieldset>
     </div>
   );

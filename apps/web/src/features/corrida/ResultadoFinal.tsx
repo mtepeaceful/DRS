@@ -1,4 +1,4 @@
-import { type CorridaFeitaDTO, diferencaNaChegada } from '@drs/contracts';
+import type { FimDaCorridaDTO } from '@drs/contracts';
 import type { ReactNode } from 'react';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
 import { formatarCreditos } from '../montagem/loja';
@@ -6,77 +6,78 @@ import styles from './Corrida.module.css';
 
 const TEXTOS = {
   pt: {
-    venceu: 'Você venceu!',
-    perdeu: 'Não foi desta vez.',
-    por: (segundos: string) => `Diferença na chegada: ${segundos} s.`,
-    abandono: 'Um dos carros não terminou.',
+    venceuTreino: 'Você venceu!',
+    venceuRival: (apelido: string) => `Você chegou na frente de @${apelido}!`,
+    perdeuTreino: 'Não foi desta vez.',
+    perdeuRival: (apelido: string) => `@${apelido} chegou na sua frente.`,
+    abandono: 'Seu carro não terminou.',
+    posicao: (posicao: number, total: number) => `Você terminou em ${posicao}º de ${total}.`,
     ganhou: (creditos: string) => `+${creditos}`,
     saldo: (creditos: string) => `Saldo: ${creditos}`,
     pontos: (pontos: number) => `${pontos >= 0 ? '+' : ''}${pontos} pontos no ranking`,
     placar: (voce: number, outro: number, apelido: string) =>
-      `Placar dos desafios: você ${voce} × ${outro} ${apelido}`,
+      `Placar dos desafios: você ${voce} × ${outro} @${apelido}`,
     semPremio:
       'Os desafios que pagam créditos com essa dupla já acabaram hoje. O placar continua valendo.',
   },
   en: {
-    venceu: 'You won!',
-    perdeu: 'Not this time.',
-    por: (segundos: string) => `Gap at the finish: ${segundos} s.`,
-    abandono: 'One of the cars did not finish.',
+    venceuTreino: 'You won!',
+    venceuRival: (apelido: string) => `You finished ahead of @${apelido}!`,
+    perdeuTreino: 'Not this time.',
+    perdeuRival: (apelido: string) => `@${apelido} finished ahead of you.`,
+    abandono: 'Your car did not finish.',
+    posicao: (posicao: number, total: number) => `You finished P${posicao} of ${total}.`,
     ganhou: (creditos: string) => `+${creditos}`,
     saldo: (creditos: string) => `Balance: ${creditos}`,
     pontos: (pontos: number) => `${pontos >= 0 ? '+' : ''}${pontos} ranking points`,
     placar: (voce: number, outro: number, apelido: string) =>
-      `Challenge score: you ${voce} × ${outro} ${apelido}`,
+      `Challenge score: you ${voce} × ${outro} @${apelido}`,
     semPremio:
       'The challenges that pay credits for this pair are over for today. The score still counts.',
   },
 };
 
 interface Props {
-  corrida: Pick<CorridaFeitaDTO, 'resultado' | 'voce' | 'venceu'> &
-    Partial<
-      Pick<
-        CorridaFeitaDTO,
-        'creditosGanhos' | 'creditos' | 'pontosGanhos' | 'placar' | 'adversario'
-      >
-    >;
+  fim: FimDaCorridaDTO;
+  /** Seu carro abandonou (não tem posição de chegada de verdade). */
+  abandonou?: boolean;
   /** Mostra os créditos (só para quem entrou). */
   comPremio: boolean;
   children?: ReactNode;
 }
 
-/** O placar do fim da corrida: quem venceu, por quanto e o que a pessoa ganhou. */
-export function ResultadoFinal({ corrida, comPremio, children }: Props) {
+/** O placar do fim da corrida: em que posição você chegou e o que ganhou. */
+export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: Props) {
   const t = useTextos(TEXTOS);
   const locale = useLocale();
-  const { resultado, voce, venceu } = corrida;
-  const outro = resultado.ordem.find((indice) => indice !== voce) ?? 0;
-  const diferenca = diferencaNaChegada(resultado, voce, outro);
+  const { venceu, adversario } = fim;
+  const manchete = adversario
+    ? venceu
+      ? t.venceuRival(adversario)
+      : t.perdeuRival(adversario)
+    : venceu
+      ? t.venceuTreino
+      : t.perdeuTreino;
 
   return (
     <section className={venceu ? styles.vitoria : styles.derrota} role="status">
-      <p className={styles.manchete}>{venceu ? t.venceu : t.perdeu}</p>
-      <p className={styles.detalhe}>
-        {diferenca === null ? t.abandono : t.por(diferenca.toLocaleString(locale))}
-      </p>
-      {comPremio && corrida.creditosGanhos !== undefined && corrida.creditos !== undefined && (
+      <p className={styles.manchete}>{manchete}</p>
+      <p className={styles.detalhe}>{abandonou ? t.abandono : t.posicao(fim.posicao, fim.total)}</p>
+      {comPremio && (
         <p className={styles.premio}>
-          {corrida.creditosGanhos > 0 && (
-            <strong>{t.ganhou(formatarCreditos(corrida.creditosGanhos, locale))}</strong>
+          {fim.creditosGanhos > 0 && (
+            <strong>{t.ganhou(formatarCreditos(fim.creditosGanhos, locale))}</strong>
           )}
-          <span>{t.saldo(formatarCreditos(corrida.creditos, locale))}</span>
-          {corrida.pontosGanhos !== null && corrida.pontosGanhos !== undefined && (
-            <span>{t.pontos(corrida.pontosGanhos)}</span>
-          )}
+          <span>{t.saldo(formatarCreditos(fim.creditos, locale))}</span>
+          {fim.pontosGanhos !== null && <span>{t.pontos(fim.pontosGanhos)}</span>}
         </p>
       )}
-      {corrida.placar && (
+      {fim.placar && adversario && (
         <p className={styles.placar}>
-          {t.placar(corrida.placar.voce, corrida.placar.adversario, corrida.adversario ?? '')}
+          {t.placar(fim.placar.voce, fim.placar.adversario, adversario)}
         </p>
       )}
-      {comPremio && corrida.placar && corrida.creditosGanhos === 0 && (
+      {comPremio && fim.placar && fim.creditosGanhos === 0 && (
         <p className={styles.detalhe}>{t.semPremio}</p>
       )}
       {children}

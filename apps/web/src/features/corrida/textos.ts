@@ -1,20 +1,13 @@
-import type { EventoDaCorrida, ModoDoMotor, PlanoDePneus } from '@drs/contracts';
+import type { Composto, EventoAoVivo, ModoDoMotor, TamanhoDaCorrida } from '@drs/contracts';
 
 /** Textos da corrida usados em mais de uma tela. */
 export const TEXTOS_DA_CORRIDA = {
   pt: {
     pneus: {
-      'macio-duro': { nome: 'Macio → duro', descricao: '1 parada. Larga rápido e segura no fim.' },
-      'medio-duro': { nome: 'Médio → duro', descricao: '1 parada. O plano mais seguro.' },
-      'duro-medio': {
-        nome: 'Duro → médio',
-        descricao: '1 parada. Começa devagar e ataca no fim.',
-      },
-      'macio-medio-macio': {
-        nome: 'Macio → médio → macio',
-        descricao: '2 paradas. Sempre com pneu bom, mas perde tempo nos boxes.',
-      },
-    } satisfies Record<PlanoDePneus, { nome: string; descricao: string }>,
+      macio: { nome: 'Macio', descricao: 'O mais rápido, mas gasta logo. Pede parada cedo.' },
+      medio: { nome: 'Médio', descricao: 'Equilibrado. O mais usado na largada.' },
+      duro: { nome: 'Duro', descricao: 'Mais lento, mas aguenta quase a corrida toda.' },
+    } satisfies Record<Composto, { nome: string; descricao: string }>,
     motor: {
       economico: { nome: 'Econômico', descricao: 'Mais lento, poupa bateria e quebra menos.' },
       normal: { nome: 'Normal', descricao: 'O equilíbrio.' },
@@ -23,48 +16,56 @@ export const TEXTOS_DA_CORRIDA = {
         descricao: 'Mais rápido, mas gasta a bateria e arrisca quebrar.',
       },
     } satisfies Record<ModoDoMotor, { nome: string; descricao: string }>,
-    composto: { macio: 'macio', medio: 'médio', duro: 'duro' },
-    evento: (evento: EventoDaCorrida, nome: (indice?: number) => string): string => {
+    tamanhos: {
+      normal: { nome: 'Normal', descricao: '12 voltas, uns 2 minutos.' },
+      longa: { nome: 'Longa', descricao: '24 voltas, uns 4 minutos.' },
+    } satisfies Record<TamanhoDaCorrida, { nome: string; descricao: string }>,
+    composto: { macio: 'macio', medio: 'médio', duro: 'duro' } satisfies Record<Composto, string>,
+    evento: (evento: EventoAoVivo, nome: (indice?: number) => string): string => {
       switch (evento.tipo) {
         case 'largada':
-          return `${nome(evento.carro)} larga na frente.`;
+          return `${nome(evento.carro)} larga na pole.`;
         case 'ultrapassagem':
           return `${nome(evento.carro)} passa ${nome(evento.alvo)}.`;
         case 'parada':
-          return `${nome(evento.carro)} para nos boxes e põe pneu ${evento.composto === 'medio' ? 'médio' : (evento.composto ?? '')}.`;
+          return `${nome(evento.carro)} para no box e põe pneu ${evento.composto === 'medio' ? 'médio' : (evento.composto ?? '')}.`;
         case 'bateria':
-          return `A bateria de ${nome(evento.carro)} acabou: ele perde tempo até o fim.`;
+          return `${nome(evento.carro)} fica sem bateria e perde tempo até o fim.`;
         case 'quebra':
           return `${nome(evento.carro)} quebra e abandona.`;
         case 'chuva':
           return 'Começa a chover. Tração passa a valer mais.';
         case 'volta-mais-rapida':
           return `Volta mais rápida: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
+        case 'boost':
+          return `${nome(evento.carro)} usa o boost de ultrapassagem.`;
       }
     },
     volta: (volta: number, total: number) => `Volta ${Math.min(volta, total)} de ${total}`,
     largada: 'Largada',
+    oficial: 'Oficial',
+    voce: 'Você',
   },
   en: {
     pneus: {
-      'macio-duro': { nome: 'Soft → hard', descricao: '1 stop. Fast start, holds on at the end.' },
-      'medio-duro': { nome: 'Medium → hard', descricao: '1 stop. The safest plan.' },
-      'duro-medio': { nome: 'Hard → medium', descricao: '1 stop. Slow start, attacks at the end.' },
-      'macio-medio-macio': {
-        nome: 'Soft → medium → soft',
-        descricao: '2 stops. Always on good tyres, but loses time in the pits.',
-      },
-    } satisfies Record<PlanoDePneus, { nome: string; descricao: string }>,
+      macio: { nome: 'Soft', descricao: 'The fastest, but wears out early. Needs an early stop.' },
+      medio: { nome: 'Medium', descricao: 'Balanced. The usual choice at the start.' },
+      duro: { nome: 'Hard', descricao: 'Slower, but lasts almost the whole race.' },
+    } satisfies Record<Composto, { nome: string; descricao: string }>,
     motor: {
       economico: { nome: 'Economy', descricao: 'Slower, saves the battery and breaks less.' },
       normal: { nome: 'Normal', descricao: 'The balance.' },
       ataque: { nome: 'Attack', descricao: 'Faster, but drains the battery and risks breaking.' },
     } satisfies Record<ModoDoMotor, { nome: string; descricao: string }>,
-    composto: { macio: 'soft', medio: 'medium', duro: 'hard' },
-    evento: (evento: EventoDaCorrida, nome: (indice?: number) => string): string => {
+    tamanhos: {
+      normal: { nome: 'Normal', descricao: '12 laps, about 2 minutes.' },
+      longa: { nome: 'Long', descricao: '24 laps, about 4 minutes.' },
+    } satisfies Record<TamanhoDaCorrida, { nome: string; descricao: string }>,
+    composto: { macio: 'soft', medio: 'medium', duro: 'hard' } satisfies Record<Composto, string>,
+    evento: (evento: EventoAoVivo, nome: (indice?: number) => string): string => {
       switch (evento.tipo) {
         case 'largada':
-          return `${nome(evento.carro)} starts in front.`;
+          return `${nome(evento.carro)} starts on pole.`;
         case 'ultrapassagem':
           return `${nome(evento.carro)} passes ${nome(evento.alvo)}.`;
         case 'parada':
@@ -74,12 +75,23 @@ export const TEXTOS_DA_CORRIDA = {
         case 'quebra':
           return `${nome(evento.carro)} breaks down and retires.`;
         case 'chuva':
-          return 'Rain starts. Traction now matters more.';
+          return 'It starts to rain. Traction matters more now.';
         case 'volta-mais-rapida':
           return `Fastest lap: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
+        case 'boost':
+          return `${nome(evento.carro)} uses the overtaking boost.`;
       }
     },
     volta: (volta: number, total: number) => `Lap ${Math.min(volta, total)} of ${total}`,
     largada: 'Start',
+    oficial: 'Official',
+    voce: 'You',
   },
+};
+
+/** As cores dos pneus, como na TV: macio vermelho, médio amarelo e duro branco. */
+export const COR_DO_PNEU: Record<Composto, string> = {
+  macio: '#ff3b30',
+  medio: '#ffd60a',
+  duro: '#f2f2f2',
 };

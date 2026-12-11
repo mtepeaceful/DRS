@@ -8,8 +8,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { caminhoDoPerfil } from '../perfil/api';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { corridaGuardada } from './api';
-import { coresDosCarros } from './cores';
-import { Replay } from './Replay';
+import { CorridaAoVivoTela } from './ao-vivo/CorridaAoVivoTela';
 import styles from './Corrida.module.css';
 
 const TEXTOS = {
@@ -18,7 +17,7 @@ const TEXTOS = {
       tipo === 'ranking' ? 'Corrida valendo pontos' : 'Desafio entre amigos',
     titulo: (a: string, b: string) => `${a} × ${b}`,
     em: (pista: string, quando: string) => `Em ${pista}, ${quando}.`,
-    venceu: (apelido: string) => `@${apelido} venceu.`,
+    venceu: (apelido: string) => `@${apelido} chegou na frente.`,
     pontos: (pontos: number) => `${pontos >= 0 ? '+' : ''}${pontos} pontos para quem largou.`,
     alguem: 'conta excluída',
     carregando: 'Carregando a corrida…',
@@ -32,7 +31,7 @@ const TEXTOS = {
       tipo === 'ranking' ? 'Race for points' : 'Friends challenge',
     titulo: (a: string, b: string) => `${a} × ${b}`,
     em: (pista: string, quando: string) => `At ${pista}, ${quando}.`,
-    venceu: (apelido: string) => `@${apelido} won.`,
+    venceu: (apelido: string) => `@${apelido} finished ahead.`,
     pontos: (pontos: number) => `${pontos >= 0 ? '+' : ''}${pontos} points for the starter.`,
     alguem: 'deleted account',
     carregando: 'Loading the race…',
@@ -76,13 +75,14 @@ export function CorridaGuardadaPage() {
     );
   }
 
-  const { resultado, piloto, adversario, tipo, criadaEm, pontos } = corrida.data;
-  const nomes = [piloto ?? t.alguem, adversario ?? t.alguem];
-  const pista = circuitoDaCorrida(resultado.circuito)?.nome ?? resultado.circuito;
-  const cores = coresDosCarros(resultado.carros.map((carro) => carro.equipe));
-  const vencedor = nomes[resultado.ordem[0] ?? 0] ?? '';
+  const { corrida: replay, piloto, adversario, tipo, criadaEm, pontos } = corrida.data;
+  const pista = circuitoDaCorrida(replay.circuito)?.nome ?? replay.circuito;
+  const ordem = replay.voltasDaCorrida.at(-1)?.ordem ?? [];
+  const pilotoNaFrente =
+    replay.rival === null || ordem.indexOf(replay.voce ?? 0) < ordem.indexOf(replay.rival);
+  const vencedor = (pilotoNaFrente ? piloto : adversario) ?? t.alguem;
   const quando = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(criadaEm));
-  const titulo = t.titulo(`@${nomes[0]}`, `@${nomes[1]}`);
+  const titulo = t.titulo(`@${piloto ?? t.alguem}`, `@${adversario ?? t.alguem}`);
 
   return (
     <>
@@ -98,15 +98,7 @@ export function CorridaGuardadaPage() {
         </p>
       </header>
       <section className={styles.cartao} aria-label={titulo}>
-        <Replay
-          resultado={resultado}
-          nomeDaPista={pista}
-          carros={resultado.carros.map((carro, indice) => ({
-            nome: `${carro.nome} (@${nomes[indice] ?? ''})`,
-            cor: cores[indice] ?? '#fff',
-            seu: false,
-          }))}
-        />
+        <CorridaAoVivoTela corrida={replay} nomeDaPista={pista} />
         <div className={styles.acoes}>
           <Compartilhar caminho={`/corrida/${id}`} titulo={`${titulo} · DRS`} />
           <Link to="/corrida" className={botao.secundario}>

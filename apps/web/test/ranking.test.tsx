@@ -1,36 +1,9 @@
-import {
-  carroOficial,
-  carroParaCorrida,
-  circuitoDaCorrida,
-  ESTRATEGIA_PADRAO,
-  simularCorrida,
-} from '@drs/contracts';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { corridaTerminada } from './corrida-de-teste';
 import { renderizar } from './renderizar';
 import { servidor } from './servidor';
-
-const carro = {
-  versao: 1 as const,
-  nome: 'Vermelhinho',
-  base: { ano: 2026 as const, equipe: 'ferrari' },
-  pecas: {},
-  pintura: null,
-  volante: null,
-};
-
-function resultado() {
-  const circuito = circuitoDaCorrida('monza');
-  const meu = carroParaCorrida('u1', carro, null, ESTRATEGIA_PADRAO);
-  const rival = carroOficial('mercedes', ESTRATEGIA_PADRAO);
-  if (!circuito || !meu || !rival) throw new Error('dados de teste');
-  return simularCorrida({
-    semente: 8,
-    circuito,
-    carros: [meu, { ...rival, id: 'u2', nome: 'Prateado' }],
-  });
-}
 
 beforeEach(() => localStorage.clear());
 
@@ -63,7 +36,19 @@ describe('ranking e corridas guardadas', () => {
           criadaEm: '2026-12-10T12:00:00.000Z',
           piloto: 'Mello',
           adversario: 'Gabi',
-          resultado: resultado(),
+          corrida: corridaTerminada({
+            rival: {
+              apelido: 'Gabi',
+              carro: {
+                versao: 1,
+                nome: 'Prateado',
+                base: { ano: 2026, equipe: 'mercedes' },
+                pecas: {},
+                pintura: null,
+                volante: null,
+              },
+            },
+          }),
           pontos: 30,
         }),
       ),

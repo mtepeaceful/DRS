@@ -28,6 +28,7 @@ import { pistaDoCircuito } from '../pista';
 import { COR_DO_PNEU, TEXTOS_DA_CORRIDA } from '../textos';
 import styles from '../Corrida.module.css';
 import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import { EfeitosDaCorrida } from './efeitos';
 import type { FonteDaCorrida } from './fonte';
 import {
   diferencaParaOLider,
@@ -234,6 +235,8 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
     decisaoAtual.current = decisao;
   }, [decisao]);
   const avisado = useRef(false);
+  const efeitos = useRef(new EfeitosDaCorrida());
+  const comemorou = useRef(false);
 
   const cores = useMemo(
     () => coresDosCarros(corrida.carros.map((carro) => carro.equipe)),
@@ -302,6 +305,18 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
         posicaoNoRelogio(voltas.current, indice, relogio.current, corrida.tempoDaVolta),
       );
 
+      const parado =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ordemAgora = ordemNaTela(posicoes);
+      const destaques = new Set([voce, rival].filter((item): item is number => item !== null));
+      efeitos.current.atualizar(ordemAgora, posicoes, agora, destaques);
+      const chegou = todas && relogio.current >= limite;
+      if (chegou && !comemorou.current && !parado) {
+        comemorou.current = true;
+        efeitos.current.confete(voltas.current.at(-1)?.ordem[0] ?? ordemAgora[0] ?? 0, agora);
+      }
+
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
       if (elemento && contexto && pista) {
@@ -319,6 +334,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                 : null,
           destaque: indice === voce ? 'voce' : indice === rival ? 'rival' : null,
           boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
+          lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
         }));
         const progressoDoLider = Math.max(...posicoes.map((posicao) => posicao.progresso));
         const lider = Math.floor(progressoDoLider) + 1;
@@ -335,6 +351,9 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
             bandeira: lider > total ? undefined : voltaDoLider?.bandeira,
             trecho: voltaDoLider?.trecho,
             lider: progressoDoLider,
+            agora,
+            efeitos: efeitos.current,
+            parado,
           },
         );
       }
@@ -403,6 +422,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
   async function pularParaOFim() {
     if (!fonte) {
       relogio.current = fimDoRelogio(voltas.current);
+      efeitos.current.limpar();
       return;
     }
     setPulando(true);
@@ -410,6 +430,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
       const resposta = await fonte.terminar();
       voltas.current = [...voltas.current, ...resposta.voltas];
       relogio.current = fimDoRelogio(voltas.current);
+      efeitos.current.limpar();
       if (resposta.fim) setFim(resposta.fim);
       setErro(null);
       setConhecidas(voltas.current);
@@ -422,6 +443,8 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
 
   function assistirDeNovo() {
     relogio.current = 0;
+    efeitos.current.limpar();
+    comemorou.current = false;
     setTerminou(false);
     setPausado(false);
   }

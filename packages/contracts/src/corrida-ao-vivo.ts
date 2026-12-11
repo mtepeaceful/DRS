@@ -405,6 +405,8 @@ export const corridaAoVivoSchema = z.object({
   /** O seu carro e o do adversário (usuário ou amigo), pelo índice. */
   voce: z.number().int().nullable(),
   rival: z.number().int().nullable(),
+  /** Na sala ao vivo: os carros de todos os jogadores, pelo índice. */
+  jogadores: z.array(z.number().int()).optional(),
   /** Volta 0 (largada) em diante. */
   voltasDaCorrida: z.array(voltaDaCorridaSchema),
 });
@@ -1414,6 +1416,27 @@ export function refazerCorridaAoVivo(
   for (let volta = 1; volta <= pedido.voltas; volta += 1) {
     const decisao = decisoes[volta - 1];
     corrida.proximaVolta(jogador !== null && decisao ? new Map([[jogador, decisao]]) : new Map());
+  }
+  return corrida;
+}
+
+/**
+ * Refaz uma corrida da sala ao vivo: as decisões de todos os jogadores, pelo
+ * índice do carro, uma por volta a partir da volta 1.
+ */
+export function refazerCorridaDaSala(
+  pedido: PedidoDaCorridaAoVivo,
+  porCarro: readonly (readonly (DecisaoDaVolta | null)[])[],
+) {
+  const corrida = new CorridaAoVivo(pedido);
+  corrida.largada();
+  for (let volta = 1; volta <= pedido.voltas; volta += 1) {
+    const decisoes = new Map<number, DecisaoDaVolta>();
+    porCarro.forEach((doCarro, indice) => {
+      const decisao = doCarro[volta - 1];
+      if (decisao) decisoes.set(indice, decisao);
+    });
+    corrida.proximaVolta(decisoes);
   }
   return corrida;
 }

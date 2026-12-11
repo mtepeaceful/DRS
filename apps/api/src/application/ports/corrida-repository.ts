@@ -11,14 +11,26 @@ import type {
 
 export type TipoDeCorridaGuardada = 'ranking' | 'desafio';
 
+/**
+ * As decisões de uma corrida da sala ao vivo (versão 5): de todos os
+ * jogadores, pelo índice do carro, e quem é o piloto desta linha.
+ */
+export interface DecisoesDaSala {
+  piloto: number;
+  porCarro: (DecisaoDaVolta | null)[][];
+  /** O apelido dos donos dos carros de jogadores, pelo índice (null nos oficiais). */
+  donos: (string | null)[];
+}
+
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */
 export interface NovaCorrida {
   tipo: TipoDeCorridaGuardada;
   /**
    * 1 = simulação de uma vez (2 carros); 2 = corrida ao vivo, com grid cheio e
-   * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima.
+   * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima;
+   * 4 = com incidentes; 5 = corrida da sala ao vivo (vários jogadores).
    */
-  versao: 1 | 2 | 3 | 4;
+  versao: 1 | 2 | 3 | 4 | 5;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;
@@ -30,8 +42,8 @@ export interface NovaCorrida {
   carros: (CarroNaCorrida | CarroNaLargada)[];
   /** O carro do adversário em `carros` (o de quem largou é sempre o 0). */
   rival: number | null;
-  /** As decisões de quem largou, uma por volta (versões 2 e 3). */
-  decisoes: (DecisaoDaVolta | null)[] | null;
+  /** As decisões de quem largou, uma por volta (versões 2 a 4), ou as da sala (versão 5). */
+  decisoes: (DecisaoDaVolta | null)[] | DecisoesDaSala | null;
   /** 0 = quem largou chegou na frente do adversário; 1 = o adversário. */
   vencedor: number;
   pontos: number | null;

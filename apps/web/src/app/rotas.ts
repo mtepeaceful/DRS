@@ -127,6 +127,10 @@ export const rotas: RouteObject[] = [
           import('../features/corrida/DesafioPage').then((m) => ({ Component: m.DesafioPage })),
       },
       {
+        path: 'sala/:codigo',
+        lazy: () => import('../features/sala/SalaPage').then((m) => ({ Component: m.SalaPage })),
+      },
+      {
         path: 'ranking',
         lazy: () =>
           import('../features/corrida/RankingPage').then((m) => ({ Component: m.RankingPage })),

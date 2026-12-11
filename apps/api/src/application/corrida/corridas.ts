@@ -38,6 +38,7 @@ import {
   problemaNoInventario,
   refazerCorridaAoVivo,
   refazerCorridaAoVivoV2,
+  refazerCorridaDaSala,
   simularCorrida,
   TAMANHOS_DA_CORRIDA,
   TIPO_DO_MODO,
@@ -46,7 +47,12 @@ import {
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { Loja } from '../garagem/loja.js';
-import type { Candidato, CorridaGuardada, CorridaRepository } from '../ports/corrida-repository.js';
+import type {
+  Candidato,
+  CorridaGuardada,
+  CorridaRepository,
+  DecisoesDaSala,
+} from '../ports/corrida-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
 import { GridDaCorrida } from './grid-da-corrida.js';
 
@@ -106,6 +112,19 @@ interface Sessao {
   decisoes: (DecisaoDaVolta | null)[];
   tocadaEm: number;
   fim: Promise<FimDaCorridaDTO> | null;
+}
+
+/** O que a sala manda para fechar a corrida. */
+export interface CorridaDaSalaParaFechar {
+  circuito: string;
+  semente: number;
+  clima: EscolhaDeClima;
+  voltas: number;
+  carros: CarroNaLargada[];
+  /** Os jogadores e o índice do carro de cada um. */
+  jogadores: { usuarioId: string; apelido: string; indice: number }[];
+  porCarro: (DecisaoDaVolta | null)[][];
+  chegada: number[];
 }
 
 /** As corridas da garagem: ao vivo, volta a volta, contra o grid oficial e outros usuários. */
@@ -535,6 +554,10 @@ export class Corridas {
   }
 
   private refazer(guardada: CorridaGuardada, circuito: CircuitoDaCorrida): CorridaAoVivoDTO {
+    if (guardada.versao === 5) {
+      return this.refazerDaSala(guardada, circuito);
+    }
+
     const rival = guardada.rival ?? (guardada.versao === 1 ? 1 : null);
     const donos = (indice: number) =>
       indice === 0 ? guardada.piloto : indice === rival ? guardada.adversario : null;
@@ -546,11 +569,15 @@ export class Corridas {
       // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras).
       const corrida =
         guardada.versao === 2
-          ? refazerCorridaAoVivoV2(pedido, 0, guardada.decisoes ?? [])
+          ? refazerCorridaAoVivoV2(
+              pedido,
+              0,
+              Array.isArray(guardada.decisoes) ? guardada.decisoes : [],
+            )
           : refazerCorridaAoVivo(
               { ...pedido, clima, incidentes: guardada.versao === 4 },
               0,
-              guardada.decisoes ?? [],
+              Array.isArray(guardada.decisoes) ? guardada.decisoes : [],
             );
       return {
         circuito: circuito.id,
@@ -578,6 +605,200 @@ export class Corridas {
       voce: 0,
       rival: 1,
       voltasDaCorrida: voltasDaCorridaAntiga(resultado),
+    };
+  }
+
+  /** O grid oficial de agora (para a sala largar com os mesmos pilotos). */
+  gridAtual() {
+    return this.grid.atual();
+  }
+
+  /** Para a sala: dá erro se o usuário já correu demais hoje. */
+  async conferirLimiteDoDia(usuarioId: string) {
+    await this.conferirLimite(usuarioId);
+  }
+
+  /**
+   * O carro de uma vaga para o lobby da sala: o carro, a nota e, se não pode
+   * correr, o motivo (sem dar erro, para aparecer no cartão).
+   */
+  async carroDaSala(usuarioId: string, vaga: number) {
+    const garagem = await this.garagens.buscar(usuarioId);
+    const carro = garagem?.vagas[vaga] ?? null;
+    if (!carro) {
+      return { carro: null, nota: null, problema: 'VAGA_VAZIA', largada: null };
+    }
+
+    const { inventario } = await this.loja.carteira(usuarioId);
+    const problema = problemaNoInventario(carro, inventario);
+    const largada = problema
+      ? null
+      : carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
+
+    return {
+      carro,
+      nota: fichaComInventario(carro, inventario)?.nota ?? null,
+      problema: problema ? problema.tipo : largada ? null : 'BASE_NAO_LIBERADA',
+      largada,
+    };
+  }
+
+  /** A primeira vaga com carro na garagem (para o lobby já começar com um). */
+  async primeiraVaga(usuarioId: string) {
+    const garagem = await this.garagens.buscar(usuarioId);
+    const vaga = garagem?.vagas.findIndex(Boolean) ?? -1;
+    return vaga >= 0 ? vaga : null;
+  }
+
+  /** Os números do perfil para o cartão do lobby (null sem corridas guardadas). */
+  async perfilDaSala(apelido: string) {
+    const perfil = await this.guardadas?.perfil(apelido, 0).catch(() => null);
+    return perfil
+      ? { pontos: perfil.pontos, vitorias: perfil.vitorias, corridas: perfil.corridas }
+      : null;
+  }
+
+  /** As vitórias de cada um nos desafios entre os dois (desde sempre). */
+  async placarDaSala(a: string, b: string) {
+    const dupla = await this.guardadas?.dupla(a, b, new Date(0)).catch(() => null);
+    return dupla ? { a: dupla.vitoriasDeA, b: dupla.vitoriasDeB } : { a: 0, b: 0 };
+  }
+
+  /**
+   * Fecha uma corrida da sala: prêmio de cada jogador (como desafio), uma linha
+   * guardada por dupla (placar e replay) e o resultado de cada um.
+   */
+  async fecharSala(sala: CorridaDaSalaParaFechar): Promise<Map<string, FimDaCorridaDTO>> {
+    const { chegada, jogadores } = sala;
+    const total = chegada.length;
+    const hoje = diaDaCorrida(this.relogio.agora());
+    const posicaoDe = (indice: number) => chegada.indexOf(indice) + 1;
+    const ordem = [...jogadores].sort((a, b) => posicaoDe(a.indice) - posicaoDe(b.indice));
+    const desde = this.comecoDoDia();
+    const fins = new Map<string, FimDaCorridaDTO>();
+
+    // As duplas: placar de antes e se ainda vale prêmio hoje.
+    const duplas = new Map<string, { recentes: number; a: number; b: number }>();
+    for (const [i, a] of jogadores.entries()) {
+      for (const b of jogadores.slice(i + 1)) {
+        const dupla = this.guardadas
+          ? await this.guardadas.dupla(a.usuarioId, b.usuarioId, desde).catch(() => null)
+          : null;
+        duplas.set(`${a.indice}|${b.indice}`, {
+          recentes: dupla?.recentes ?? 0,
+          a: dupla?.vitoriasDeA ?? 0,
+          b: dupla?.vitoriasDeB ?? 0,
+        });
+      }
+    }
+    const duplaDe = (x: number, y: number) =>
+      duplas.get(`${Math.min(x, y)}|${Math.max(x, y)}`) ?? { recentes: 0, a: 0, b: 0 };
+
+    // Uma linha guardada por dupla (o de índice menor larga), para o placar e o replay.
+    const replays = new Map<number, string>();
+    if (this.guardadas) {
+      const donos = sala.carros.map(
+        (_, indice) => jogadores.find((jogador) => jogador.indice === indice)?.apelido ?? null,
+      );
+      for (const [i, a] of jogadores.entries()) {
+        for (const b of jogadores.slice(i + 1)) {
+          const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
+          const { id } = await this.guardadas.guardar({
+            tipo: 'desafio',
+            versao: 5,
+            clima: sala.clima,
+            circuito: sala.circuito,
+            semente: sala.semente,
+            voltas: sala.voltas,
+            pilotoId: piloto.usuarioId,
+            adversarioId: adversario.usuarioId,
+            carros: sala.carros,
+            rival: adversario.indice,
+            decisoes: { piloto: piloto.indice, porCarro: sala.porCarro, donos },
+            vencedor: posicaoDe(piloto.indice) < posicaoDe(adversario.indice) ? 0 : 1,
+            pontos: null,
+          });
+          if (!replays.has(piloto.indice)) replays.set(piloto.indice, id);
+          if (!replays.has(adversario.indice)) replays.set(adversario.indice, id);
+        }
+      }
+    }
+
+    for (const jogador of jogadores) {
+      const posicao = posicaoDe(jogador.indice);
+      const outros = jogadores.filter((outro) => outro.indice !== jogador.indice);
+      const venceu = outros.every((outro) => posicao < posicaoDe(outro.indice));
+      const premiada = outros.some(
+        (outro) => duplaDe(jogador.indice, outro.indice).recentes < DESAFIOS_PREMIADOS_POR_DUPLA,
+      );
+      const premio = await this.loja.alterar(jogador.usuarioId, (atual) => {
+        const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
+        const ganho = premiada ? premioDaCorrida('desafio', posicao, total, corridasHoje) : 0;
+        const carteira = {
+          ...atual,
+          creditos: atual.creditos + ganho,
+          dia: hoje,
+          corridasHoje: corridasHoje + 1,
+        };
+        return { carteira, resultado: { ganho, creditos: carteira.creditos } };
+      });
+
+      // Com duas pessoas, o placar entre vocês já com esta corrida.
+      const outro = outros.length === 1 ? outros[0] : undefined;
+      let placar: FimDaCorridaDTO['placar'] = null;
+      if (outro) {
+        const dupla = duplaDe(jogador.indice, outro.indice);
+        const souA = jogador.indice < outro.indice;
+        const antes = { voce: souA ? dupla.a : dupla.b, adversario: souA ? dupla.b : dupla.a };
+        placar = {
+          voce: antes.voce + (venceu ? 1 : 0),
+          adversario: antes.adversario + (venceu ? 0 : 1),
+        };
+      }
+
+      fins.set(jogador.usuarioId, {
+        id: replays.get(jogador.indice) ?? null,
+        tipo: 'desafio',
+        posicao,
+        total,
+        venceu,
+        creditosGanhos: premio.ganho,
+        creditos: premio.creditos,
+        pontosGanhos: null,
+        adversario: outro?.apelido ?? null,
+        placar,
+        sala: ordem.map((item) => ({
+          apelido: item.apelido,
+          posicao: posicaoDe(item.indice),
+          voce: item.indice === jogador.indice,
+        })),
+      });
+    }
+
+    return fins;
+  }
+
+  /** O replay de uma corrida da sala: todos os jogadores e as decisões de cada um. */
+  private refazerDaSala(guardada: CorridaGuardada, circuito: CircuitoDaCorrida): CorridaAoVivoDTO {
+    const carros = guardada.carros as CarroNaLargada[];
+    const sala = guardada.decisoes as DecisoesDaSala;
+    const clima = guardada.clima ?? 'pista';
+    const corrida = refazerCorridaDaSala(
+      { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros, clima },
+      sala.porCarro,
+    );
+    const jogadores = sala.donos.flatMap((dono, indice) => (dono === null ? [] : [indice]));
+
+    return {
+      circuito: circuito.id,
+      voltas: corrida.voltas,
+      tempoDaVolta: circuito.tempoDaVolta,
+      clima,
+      carros: carros.map((carro, indice) => carroNaTela(carro, sala.donos[indice] ?? null)),
+      voce: sala.piloto,
+      rival: guardada.rival,
+      jogadores,
+      voltasDaCorrida: corrida.historico,
     };
   }
 

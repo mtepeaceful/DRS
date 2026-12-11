@@ -15,6 +15,7 @@ import type {
   FiltroDeCandidatos,
   NovaCorrida,
   NovoDesafio,
+  DecisoesDaSala,
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
 import type { Database } from './client.js';
@@ -115,18 +116,20 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       pilotoId: corrida.pilotoId ?? '',
       adversarioId: corrida.adversarioId,
       versao:
-        corrida.versao === 4
-          ? (4 as const)
-          : corrida.versao === 3
-            ? (3 as const)
-            : corrida.versao === 2
-              ? (2 as const)
-              : (1 as const),
+        corrida.versao === 5
+          ? (5 as const)
+          : corrida.versao === 4
+            ? (4 as const)
+            : corrida.versao === 3
+              ? (3 as const)
+              : corrida.versao === 2
+                ? (2 as const)
+                : (1 as const),
       clima: (corrida.clima as EscolhaDeClima | null) ?? null,
       voltas: corrida.voltas,
       carros: corrida.carros as (CarroNaCorrida | CarroNaLargada)[],
       rival: corrida.rival,
-      decisoes: corrida.decisoes as (DecisaoDaVolta | null)[] | null,
+      decisoes: corrida.decisoes as (DecisaoDaVolta | null)[] | DecisoesDaSala | null,
       vencedor: corrida.vencedor,
       pontos: corrida.pontos,
       piloto: apelidoDe(linha.piloto),

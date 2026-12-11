@@ -3,6 +3,9 @@ import type { z } from 'zod';
 
 const BASE: string = import.meta.env.VITE_API_URL ?? '/api';
 
+/** Onde fica a API (endereço completo em produção, /api no desenvolvimento). */
+export const BASE_DA_API = BASE;
+
 export class ErroDaApi extends Error {
   constructor(
     readonly status: number,

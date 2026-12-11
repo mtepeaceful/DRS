@@ -89,6 +89,9 @@ const TEXTOS = {
     pulando: 'Terminando…',
     deNovo: 'Assistir de novo',
     esperando: 'Esperando a próxima volta…',
+    esperandoSala: 'Esperando os outros jogadores…',
+    sairDaSala: 'Sair da corrida',
+    juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
     chuva: 'Chuva',
     chuvaForte: 'Chuva forte',
@@ -144,6 +147,9 @@ const TEXTOS = {
     pulando: 'Finishing…',
     deNovo: 'Watch again',
     esperando: 'Waiting for the next lap…',
+    esperandoSala: 'Waiting for the other players…',
+    sairDaSala: 'Leave the race',
+    juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
     chuva: 'Rain',
     chuvaForte: 'Heavy rain',
@@ -184,20 +190,52 @@ interface Props {
   nomeDaPista: string;
   /** Chamado uma vez, quando a corrida acaba na tela (com o resultado, se houver). */
   aoTerminar?: (fim: FimDaCorridaDTO | null, abandonou: boolean) => void;
+  /**
+   * Na sala ao vivo: todos veem a mesma corrida ao mesmo tempo, então não há
+   * pausa, velocidade nem pular para o fim (só sair, e o carro segue no automático).
+   */
+  sincronizada?: { aoSair: () => void } | undefined;
 }
 
 /** A corrida na tela: pista com os carros andando, posições, momentos e as suas decisões. */
-export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTerminar }: Props) {
+export function CorridaAoVivoTela({
+  corrida,
+  fonte = null,
+  nomeDaPista,
+  aoTerminar,
+  sincronizada,
+}: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
   const locale = useLocale();
   const mensagem = useMensagemDaConta();
   const pista = pistaDoCircuito(corrida.circuito);
-  const { voce, rival } = corrida;
+  const { voce } = corrida;
+  // O destaque de adversário: o rival, ou todos os outros jogadores da sala.
+  const rivais = useMemo(
+    () =>
+      new Set(
+        (corrida.jogadores ?? (corrida.rival === null ? [] : [corrida.rival])).filter(
+          (indice) => indice !== voce,
+        ),
+      ),
+    [corrida, voce],
+  );
+  const ehRival = useCallback((indice: number) => rivais.has(indice), [rivais]);
   const total = corrida.voltas;
 
   const voltas = useRef<VoltaDaCorrida[]>([...corrida.voltasDaCorrida]);
-  const relogio = useRef(0);
+  // Quem volta para a sala no meio da corrida começa no fim da penúltima volta que já andou.
+  const relogio = useRef(
+    sincronizada && corrida.voltasDaCorrida.length > 2
+      ? Math.min(
+          ...(corrida.voltasDaCorrida
+            .at(-2)
+            ?.carros.map((carro) => carro.tempo)
+            .filter((tempo): tempo is number => tempo !== null) ?? [0]),
+        )
+      : 0,
+  );
   const pedindo = useRef(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const caixa = useRef<HTMLDivElement | null>(null);
@@ -313,10 +351,10 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
               ? fonte
                 ? tc.voce.toUpperCase()
                 : nome(indice)
-              : indice === rival
+              : ehRival(indice)
                 ? nome(indice)
                 : null,
-          destaque: indice === voce ? 'voce' : indice === rival ? 'rival' : null,
+          destaque: indice === voce ? 'voce' : ehRival(indice) ? 'rival' : null,
           boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
         }));
         const progressoDoLider = Math.max(...posicoes.map((posicao) => posicao.progresso));
@@ -369,7 +407,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
     velocidade,
     pedirVolta,
     voce,
-    rival,
+    ehRival,
     nome,
     fonte,
     tc.voce,
@@ -567,13 +605,19 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
           </p>
           {quadro.esperando && !erro && (
             <p className={styles.esperando} role="status">
-              {t.esperando}
+              {sincronizada ? t.esperandoSala : t.esperando}
             </p>
           )}
         </div>
 
         <div className={styles.controlesDoReplay}>
-          {!terminou ? (
+          {sincronizada ? (
+            !terminou && (
+              <button type="button" className={botao.secundario} onClick={sincronizada.aoSair}>
+                {t.sairDaSala}
+              </button>
+            )
+          ) : !terminou ? (
             <>
               <button
                 type="button"
@@ -598,19 +642,23 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
               </button>
             )
           )}
-          <div className={styles.velocidades} role="group" aria-label={t.velocidade}>
-            {VELOCIDADES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={velocidade === item}
-                className={velocidade === item ? styles.velocidadeAtiva : styles.velocidade}
-                onClick={() => setVelocidade(item)}
-              >
-                {item}×
-              </button>
-            ))}
-          </div>
+          {sincronizada ? (
+            <p className={styles.detalhe}>{t.juntos}</p>
+          ) : (
+            <div className={styles.velocidades} role="group" aria-label={t.velocidade}>
+              {VELOCIDADES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={velocidade === item}
+                  className={velocidade === item ? styles.velocidadeAtiva : styles.velocidade}
+                  onClick={() => setVelocidade(item)}
+                >
+                  {item}×
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {erro !== null && (
           <p className={styles.erro} role="alert">
@@ -790,7 +838,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                 className={
                   indice === voce
                     ? styles.posicaoSua
-                    : indice === rival
+                    : ehRival(indice)
                       ? styles.posicaoRival
                       : styles.posicao
                 }
@@ -849,7 +897,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                   className={
                     linha.carros.includes(voce ?? -1)
                       ? styles.posicaoSua
-                      : linha.carros.includes(rival ?? -1)
+                      : linha.carros.some(ehRival)
                         ? styles.posicaoRival
                         : styles.posicao
                   }

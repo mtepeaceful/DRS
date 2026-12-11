@@ -222,6 +222,10 @@ export const fimDaCorridaSchema = z.object({
   adversario: z.string().nullable(),
   /** Contra amigo: vitórias de cada lado nos desafios entre os dois. */
   placar: z.object({ voce: z.number().int(), adversario: z.number().int() }).nullable(),
+  /** Na sala ao vivo: a chegada de todos os jogadores, do primeiro ao último. */
+  sala: z
+    .array(z.object({ apelido: z.string(), posicao: z.number().int(), voce: z.boolean() }))
+    .optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;

@@ -357,18 +357,82 @@ export function montagemLivre(pedida: Partial<Record<string, string>>) {
   return montagem;
 }
 
-/** O carro com a maior nota possível, peça por peça (god mode: sem teto nem nível). */
+/** Os números que o god mode pode pôr à mão, de 0 a 100, por cima das peças. */
+export type Ajustes = Partial<Record<Atributo, number>>;
+
+/** Como o ajuste viaja no link e no carro guardado: ajuste-reta=100. */
+export const PREFIXO_DO_AJUSTE = 'ajuste-';
+
+/** O carro máximo do god mode: tudo em 100, nota 100. */
+export const AJUSTES_MAXIMOS: Ajustes = Object.fromEntries(
+  ATRIBUTOS_DO_CARRO.map((id) => [id, 100]),
+) as Ajustes;
+
+/** Lê os ajustes de um link ou das peças de um carro guardado. */
+export function ajustesDe(pedida: Partial<Record<string, string>>): Ajustes {
+  const ajustes: Ajustes = {};
+
+  for (const id of ATRIBUTOS_DO_CARRO) {
+    const texto = pedida[`${PREFIXO_DO_AJUSTE}${id}`];
+    const valor = texto === undefined ? NaN : Number(texto);
+
+    if (texto !== '' && Number.isInteger(valor)) {
+      ajustes[id] = Math.min(100, Math.max(0, valor));
+    }
+  }
+
+  return ajustes;
+}
+
+/**
+ * A base do god mode: o chassi do nível mais alto e motor de fábrica, seja
+ * qual for a equipe. Sem isso o "sem nível" valia só para as peças, e um
+ * carro do god mode numa equipe de nível 2 empatava com um carro comum de
+ * equipe de ponta.
+ */
+const EQUIPE_LIVRE: RegraDaEquipe = {
+  id: 'god-mode',
+  tecnologia: 3,
+  motor: { proprio: true, fabricante: '' },
+};
+
+/**
+ * O carro com a maior nota possível no god mode (sem teto nem nível). Conta a
+ * nota de verdade, com os atributos presos entre 0 e 100: ponto que passa de
+ * 100 não vale nada, então às vezes a melhor peça é a que reforça outro atributo.
+ */
 export function montagemMaxima() {
   const montagem = montagemPadrao();
+  const nota = (candidata: Montagem) => notaExata(atributosDoCarro(EQUIPE_LIVRE, candidata, true));
+  const pontos = (peca: RegraDaPeca) =>
+    Object.entries(peca.efeito).reduce(
+      (soma, [atributo, delta]) => soma + delta * PESOS_DA_NOTA[atributo as Atributo],
+      0,
+    );
 
+  // Começa pela melhor peça de cada categoria e depois troca uma ou duas
+  // peças de cada vez enquanto a nota subir (trocar uma só empaca quando um
+  // atributo já passou de 100).
   for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
-    const pontos = (peca: RegraDaPeca) =>
-      Object.entries(peca.efeito).reduce(
-        (soma, [atributo, delta]) => soma + delta * PESOS_DA_NOTA[atributo as Atributo],
-        0,
-      );
-    const melhor = pecas.reduce((a, b) => (pontos(b) > pontos(a) ? b : a));
-    montagem[id] = melhor.id;
+    montagem[id] = pecas.reduce((a, b) => (pontos(b) > pontos(a) ? b : a)).id;
+  }
+
+  let melhorou = true;
+  while (melhorou) {
+    melhorou = false;
+    for (const [i, primeira] of REGRAS_DAS_CATEGORIAS.entries()) {
+      for (const segunda of REGRAS_DAS_CATEGORIAS.slice(i)) {
+        for (const a of primeira.pecas) {
+          for (const b of segunda.pecas) {
+            const candidata = { ...montagem, [primeira.id]: a.id, [segunda.id]: b.id };
+            if (nota(candidata) > nota(montagem) + 1e-9) {
+              Object.assign(montagem, candidata);
+              melhorou = true;
+            }
+          }
+        }
+      }
+    }
   }
 
   return montagem;
@@ -385,15 +449,24 @@ export function montagemAleatoria(sortear: () => number = Math.random) {
   return montagem;
 }
 
-/** Os atributos sem o limite de 0 a 100: o que o god mode mostra nos números crus. */
-export function atributosCrus(equipe: RegraDaEquipe, montagem: Montagem) {
-  const base = BASE_POR_NIVEL[equipe.tecnologia];
+/**
+ * Os atributos sem o limite de 0 a 100: o que o god mode mostra nos números
+ * crus. Com `livre` (god mode), a tecnologia e o motor da equipe não contam.
+ */
+export function atributosCrus(
+  equipe: RegraDaEquipe,
+  montagem: Montagem,
+  livre = false,
+  ajustes: Ajustes = {},
+) {
+  const regra = livre ? EQUIPE_LIVRE : equipe;
+  const base = BASE_POR_NIVEL[regra.tecnologia];
   const valores = Object.fromEntries(ATRIBUTOS_DO_CARRO.map((id) => [id, base])) as Record<
     Atributo,
     number
   >;
 
-  if (equipe.motor.proprio) {
+  if (regra.motor.proprio) {
     valores.confiabilidade += 3;
   }
 
@@ -401,6 +474,11 @@ export function atributosCrus(equipe: RegraDaEquipe, montagem: Montagem) {
     for (const [atributo, delta] of Object.entries(regraDaPeca(montagem, id).efeito)) {
       valores[atributo as Atributo] += delta;
     }
+  }
+
+  // No god mode, o número posto à mão vale mais que as peças.
+  if (livre) {
+    Object.assign(valores, ajustes);
   }
 
   return valores;
@@ -428,8 +506,13 @@ export function pecasDeLinksAntigos(pedida: Partial<Record<string, string>>) {
   return convertida;
 }
 
-export function atributosDoCarro(equipe: RegraDaEquipe, montagem: Montagem) {
-  const valores = atributosCrus(equipe, montagem);
+export function atributosDoCarro(
+  equipe: RegraDaEquipe,
+  montagem: Montagem,
+  livre = false,
+  ajustes: Ajustes = {},
+) {
+  const valores = atributosCrus(equipe, montagem, livre, ajustes);
 
   for (const id of ATRIBUTOS_DO_CARRO) {
     valores[id] = Math.min(100, Math.max(0, valores[id]));
@@ -440,9 +523,11 @@ export function atributosDoCarro(equipe: RegraDaEquipe, montagem: Montagem) {
 
 /** A nota geral do carro, de 0 a 100: a média dos atributos pelos pesos. */
 export function notaGeral(valores: Record<Atributo, number>) {
-  return Math.round(
-    ATRIBUTOS_DO_CARRO.reduce((soma, id) => soma + valores[id] * PESOS_DA_NOTA[id], 0),
-  );
+  return Math.round(notaExata(valores));
+}
+
+function notaExata(valores: Record<Atributo, number>) {
+  return ATRIBUTOS_DO_CARRO.reduce((soma, id) => soma + valores[id] * PESOS_DA_NOTA[id], 0);
 }
 
 /**
@@ -481,7 +566,8 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
   }
 
   const montagem = carro.godMode ? montagemLivre(carro.pecas) : montagemValida(equipe, carro.pecas);
-  const atributos = atributosDoCarro(equipe, montagem);
+  const livre = carro.godMode === true;
+  const atributos = atributosDoCarro(equipe, montagem, livre, livre ? ajustesDe(carro.pecas) : {});
 
   return { equipe, montagem, atributos, nota: notaGeral(atributos) };
 }

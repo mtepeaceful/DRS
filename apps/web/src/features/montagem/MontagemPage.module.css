@@ -677,3 +677,44 @@
   font-size: 0.72rem;
   font-weight: 800;
 }
+
+.ajustes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ajustes legend {
+  margin-bottom: 4px;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ajuste {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) 2fr minmax(90px, auto);
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.ajuste input {
+  width: 100%;
+  accent-color: #f5c542;
+}
+
+.ajuste output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: right;
+}
+
+.ajuste small {
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+}

@@ -19,6 +19,7 @@ import {
   type EquipeDaGaragem,
   GRUPOS,
   type IdDoGrupo,
+  type Ajustes,
   type IdDaCategoria,
   type Montagem,
   type Peca,
@@ -205,7 +206,7 @@ export function MontagemPage() {
   const livre = useGodMode().ligado;
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem, tinta, volante } = useMemo(() => {
+  const { equipe, montagem, tinta, volante, ajustes } = useMemo(() => {
     const pedidos = new URLSearchParams(textoDosParametros);
     const base = deParametros(pedidos, livre) ??
       lerSalva(livre) ?? {
@@ -213,6 +214,7 @@ export function MontagemPage() {
         montagem: montagemPadrao(),
         tinta: null,
         volante: null,
+        ajustes: {},
       };
     // Da página do volante vem só ?volante=: ele entra no carro salvo.
     const soVolante = !pedidos.has('equipe') && pedidos.get('volante');
@@ -246,8 +248,8 @@ export function MontagemPage() {
   );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaPorId(tinta)?.acento;
-  const valores = atributos(equipe, montagem);
-  const referencia = atributos(equipe, montagemPadrao());
+  const valores = atributos(equipe, montagem, livre, ajustes);
+  const referencia = atributos(equipe, montagemPadrao(), livre);
   const nota = notaGeral(valores);
   const diferencaDaNota = nota - notaGeral(referencia);
   const { teto, gasto, sobra } = orcamento(montagem);
@@ -267,12 +269,14 @@ export function MontagemPage() {
     novaMontagem: Montagem,
     novaTinta: string | null = novaEquipe.id === equipe.id ? tinta : null,
     novoVolante: string | null = volante,
+    novosAjustes: Ajustes = ajustes,
   ) {
     const novos = paraParametros(
       novaEquipe,
       montagemValida(novaEquipe, novaMontagem, livre),
       novaTinta,
       novoVolante,
+      livre ? novosAjustes : {},
     );
     setParametros(novos, { replace: true, preventScrollReset: true });
     salvar(novos);
@@ -281,7 +285,7 @@ export function MontagemPage() {
 
   async function copiarLink() {
     const endereco = new URL(window.location.href);
-    endereco.search = paraParametros(equipe, montagem, tinta, volante).toString();
+    endereco.search = paraParametros(equipe, montagem, tinta, volante, ajustes).toString();
 
     try {
       await navigator.clipboard.writeText(endereco.href);
@@ -445,12 +449,14 @@ export function MontagemPage() {
             <PainelDoGodMode
               equipe={equipe}
               montagem={montagem}
-              aoAplicar={(novaEquipe, novaMontagem) =>
+              ajustes={ajustes}
+              aoAplicar={(novaEquipe, novaMontagem, novosAjustes) =>
                 aplicar(
                   novaEquipe,
                   novaMontagem,
                   novaEquipe.id === equipe.id ? tinta : null,
                   volante,
+                  novosAjustes,
                 )
               }
             />
@@ -460,6 +466,7 @@ export function MontagemPage() {
             montagem={montagem}
             tinta={tinta}
             volante={volante}
+            ajustes={ajustes}
             godMode={livre}
           />
         </section>

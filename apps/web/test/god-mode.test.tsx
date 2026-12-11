@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderizar } from './renderizar';
@@ -66,13 +66,22 @@ describe('god mode', () => {
     await expect.poll(() => chave.getAttribute('aria-checked')).toBe('true');
     expect(within(asa()).getByRole('radio', { name: /Evolução de três elementos/ })).toBeEnabled();
 
-    await usuario.click(screen.getByRole('button', { name: 'Carro máximo' }));
+    await usuario.click(screen.getByRole('button', { name: 'Carro máximo (100)' }));
     await expect.poll(() => router.state.location.search).toContain('asa-dianteira=');
-    expect(screen.getByRole('region', { name: 'Números crus do god mode' })).toBeVisible();
+    expect(router.state.location.search).toContain('ajuste-reta=100');
+    const painel = screen.getByRole('region', { name: 'God mode' });
+    expect(within(painel).getByRole('slider', { name: 'Ajustar Curvas' })).toHaveValue('100');
+
+    // Qualquer número à mão, de 0 a 100.
+    fireEvent.change(within(painel).getByRole('slider', { name: 'Ajustar Curvas' }), {
+      target: { value: '37' },
+    });
+    await expect.poll(() => router.state.location.search).toContain('ajuste-curva=37');
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 1' }));
     await expect.poll(() => gravacoes.length).toBe(1);
     expect(gravacoes[0]?.vagas[0]?.godMode).toBe(true);
+    expect(gravacoes[0]?.vagas[0]?.pecas['ajuste-curva']).toBe('37');
     const minhaGaragem = screen.getByRole('region', { name: 'Minha garagem' });
     expect(await within(minhaGaragem).findByText('God mode')).toBeVisible();
 

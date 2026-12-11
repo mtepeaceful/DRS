@@ -12,7 +12,13 @@ import {
   lerGaragemDaConta,
   useUsuario,
 } from '../conta/api';
-import { deParametros, type EquipeDaGaragem, type Montagem, paraParametros } from './catalogo';
+import {
+  type Ajustes,
+  deParametros,
+  type EquipeDaGaragem,
+  type Montagem,
+  paraParametros,
+} from './catalogo';
 
 const CHAVE = 'drs:meus-carros';
 
@@ -68,8 +74,10 @@ export function carroDaMontagem(
   tinta: string | null,
   volante: string | null,
   godMode = false,
+  ajustes: Ajustes = {},
 ): CarroMontadoDTO {
-  const parametros = paraParametros(equipe, montagem, tinta, volante);
+  // Os ajustes (ajuste-reta=100) vão junto com as peças; só valem no god mode.
+  const parametros = paraParametros(equipe, montagem, tinta, volante, godMode ? ajustes : {});
   const pecas: Record<string, string> = {};
 
   for (const [chave, valor] of parametros) {

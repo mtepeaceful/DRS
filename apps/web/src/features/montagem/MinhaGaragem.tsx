@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
-import { type EquipeDaGaragem, type Montagem, equipePorId } from './catalogo';
+import { type Ajustes, type EquipeDaGaragem, type Montagem, equipePorId } from './catalogo';
 import { carroDaMontagem, parametrosDoCarro, useMeusCarros } from './meus-carros';
 import styles from './MontagemPage.module.css';
 
@@ -57,11 +57,20 @@ interface Props {
   tinta: string | null;
   volante: string | null;
   /** Guarda o carro marcado como do god mode. */
+  /** Os números postos à mão no god mode. */
+  ajustes?: Ajustes;
   godMode?: boolean;
 }
 
 /** As vagas da pessoa: guardar o carro montado, abrir um guardado e escolher o exposto. */
-export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false }: Props) {
+export function MinhaGaragem({
+  equipe,
+  montagem,
+  tinta,
+  volante,
+  ajustes = {},
+  godMode = false,
+}: Props) {
   const t = useTextos(TEXTOS);
   const idDoNome = useId();
   const [nome, setNome] = useState('');
@@ -129,7 +138,15 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false
                   className={botao.secundario}
                   aria-label={`${carro ? t.trocar : t.guardar} · ${t.vaga(indice + 1)}`}
                   onClick={() => {
-                    const novo = carroDaMontagem(nome, equipe, montagem, tinta, volante, godMode);
+                    const novo = carroDaMontagem(
+                      nome,
+                      equipe,
+                      montagem,
+                      tinta,
+                      volante,
+                      godMode,
+                      ajustes,
+                    );
                     guardar(indice, novo);
                     setAviso(t.guardado(novo.nome, indice + 1));
                   }}

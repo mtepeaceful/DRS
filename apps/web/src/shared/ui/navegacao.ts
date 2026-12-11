@@ -52,6 +52,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'equipes',
         },
         {
+          para: '/pinturas',
+          nome: 'Pinturas da temporada',
+          descricao: 'As pinturas especiais de 2026, corrida a corrida',
+          icone: 'calendario',
+        },
+        {
           para: '/comparar',
           nome: 'Comparar pilotos',
           descricao: 'Dois pilotos lado a lado',
@@ -169,6 +175,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Teams',
           descricao: 'Cars, liveries and team numbers',
           icone: 'equipes',
+        },
+        {
+          para: '/pinturas',
+          nome: 'Season liveries',
+          descricao: 'The special liveries of 2026, race by race',
+          icone: 'calendario',
         },
         {
           para: '/comparar',

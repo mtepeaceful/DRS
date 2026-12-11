@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { TINTAS, tintasDaEquipe, type Tinta } from '../garagem/tintas';
 import type { EquipeDaGaragem } from './catalogo';
@@ -13,6 +14,7 @@ const TEXTOS = {
     semEspecial: 'Esta equipe ainda não tem pintura especial na garagem.',
     outras: 'Especiais de outras equipes',
     usar: (equipe: string, nome: string) => `Ver a ${equipe} com a pintura ${nome}`,
+    temporada: 'Ver a temporada das pinturas →',
   },
   en: {
     pintura: 'Livery',
@@ -23,6 +25,7 @@ const TEXTOS = {
     semEspecial: 'This team has no special livery in the garage yet.',
     outras: 'Specials from other teams',
     usar: (equipe: string, nome: string) => `See the ${equipe} car in the ${nome} livery`,
+    temporada: 'See the season in liveries →',
   },
 };
 
@@ -113,6 +116,9 @@ export function EscolhaDaPintura({ equipe, tinta, equipes, aoEscolher }: Props) 
           })}
         </div>
       )}
+      <Link to="/pinturas" className={styles.linkDaTemporada}>
+        {t.temporada}
+      </Link>
     </fieldset>
   );
 }

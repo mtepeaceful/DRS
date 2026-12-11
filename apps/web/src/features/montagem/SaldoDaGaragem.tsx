@@ -7,13 +7,13 @@ const TEXTOS = {
   pt: {
     saldo: 'Seus Créditos DRS',
     explicacao: (base: string) =>
-      `Compre peças com os créditos que você ganha correndo. As peças valem para os dois carros, trocar entre as que você já tem é grátis, e pneus, acerto, pintura e volante não custam nada. As ${BASES_GRATIS} primeiras equipes de base são grátis; cada outra custa ${base}.`,
+      `Compre peças com os créditos que você ganha correndo. As peças valem para todos os seus carros, trocar entre as que você já tem é grátis, e pneus, acerto, pintura e volante não custam nada. As ${BASES_GRATIS} primeiras equipes de base são grátis; cada outra custa ${base}.`,
     godMode: 'God mode ligado: a loja não cobra.',
   },
   en: {
     saldo: 'Your DRS Credits',
     explicacao: (base: string) =>
-      `Buy parts with the credits you earn racing. Parts work on both cars, swapping between the ones you own is free, and tyres, setup, livery and steering wheel cost nothing. Your first ${BASES_GRATIS} base teams are free; each other one costs ${base}.`,
+      `Buy parts with the credits you earn racing. Parts work on all your cars, swapping between the ones you own is free, and tyres, setup, livery and steering wheel cost nothing. Your first ${BASES_GRATIS} base teams are free; each other one costs ${base}.`,
     godMode: 'God mode on: the shop charges nothing.',
   },
 };

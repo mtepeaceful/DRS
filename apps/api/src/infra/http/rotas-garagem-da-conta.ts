@@ -1,6 +1,7 @@
 import {
   carroDentroDaRegra,
   erroSchema,
+  completarVagas,
   garagemDoUsuarioSchema,
   garagemVazia,
 } from '@drs/contracts';
@@ -109,9 +110,10 @@ export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
         }
       }
 
-      await garagens.guardar(usuario.id, request.body);
+      const garagem = completarVagas(request.body);
+      await garagens.guardar(usuario.id, garagem);
 
-      return request.body;
+      return garagem;
     },
   );
 

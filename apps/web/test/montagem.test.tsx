@@ -343,7 +343,7 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
     localStorage.clear();
   });
 
-  it('guarda até dois carros, expõe o primeiro e mostra o exposto no perfil', async () => {
+  it('guarda carros nas vagas, expõe o primeiro e mostra o exposto no perfil', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=ferrari&pneus=macio');
 
     expect(await screen.findByText('Ainda não guardado')).toBeVisible();
@@ -364,7 +364,7 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
       pintura: null,
       volante: null,
     });
-    expect(salvos.vagas).toHaveLength(2);
+    expect(salvos.vagas).toHaveLength(5);
 
     await usuario.click(screen.getByRole('link', { name: /Ver meu carro exposto/ }));
     expect(await screen.findByRole('heading', { name: 'Rossa veloz' })).toBeVisible();
@@ -496,11 +496,14 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     expect(gravacoes[0]?.vagas.map((carro) => (carro as { nome: string } | null)?.nome)).toEqual([
       'Prata',
       'Do navegador',
+      undefined,
+      undefined,
+      undefined,
     ]);
     expect(await screen.findByText('Do navegador')).toBeVisible();
     await expect
       .poll(() => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').vagas)
-      .toEqual([null, null]);
+      .toEqual([null, null, null, null, null]);
   });
 
   it('volta ao carro anterior e avisa quando o servidor recusa', async () => {
@@ -515,10 +518,33 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     const confirmar = await guardarCarro(usuario, 1);
     expect(confirmar).toHaveTextContent('Trocar e guardar na vaga 1');
 
-    expect(
-      await screen.findByText(/Esse carro usa peças que a equipe não pode usar/),
-    ).toBeVisible();
+    // A janela fica aberta com o motivo, em vez de mostrar o carro guardado e sumir.
+    const janela = screen.getByRole('dialog', { name: 'Guardar este carro' });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent(
+      /Esse carro usa peças que a equipe não pode usar/,
+    );
+    expect(screen.queryByText(/guardado na vaga 1/)).toBeNull();
     expect(screen.getByText('Prata')).toBeVisible();
+  });
+
+  it('avisa as peças que faltam comprar antes de guardar', async () => {
+    servidor.use(
+      http.get('*/api/conta/carteira', () =>
+        HttpResponse.json({
+          creditos: 0,
+          godMode: false,
+          inventario: { pecas: {}, bases: ['ferrari'] },
+        }),
+      ),
+    );
+    const { usuario } = renderizar('/garagem?equipe=ferrari&asa-dianteira=carga');
+
+    await screen.findByText('Prata');
+    await usuario.click(await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ }));
+    const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent(
+      /compre antes: .*asa dianteira/i,
+    );
   });
 });
 
@@ -533,6 +559,9 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     let janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
     expect(within(janela).getByRole('radio', { name: /^Vaga 2 · livre/ })).toBeChecked();
     await usuario.click(within(janela).getByRole('button', { name: 'Guardar na vaga 2' }));
+    for (const vaga of [3, 4, 5]) {
+      await guardarCarro(usuario, vaga);
+    }
 
     // Com as vagas cheias, nada vem marcado e trocar avisa o que se perde.
     await usuario.click(screen.getByRole('button', { name: 'Guardar carro' }));
@@ -549,6 +578,9 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
     expect(salvos.vagas.map((carro: { nome: string } | null) => carro?.nome)).toEqual([
+      'Ferrari',
+      'Ferrari',
+      'Ferrari',
       'Ferrari',
       'Ferrari',
     ]);

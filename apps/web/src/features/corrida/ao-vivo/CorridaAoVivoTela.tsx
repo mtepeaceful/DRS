@@ -37,6 +37,7 @@ import {
   ordemNaTela,
   type PosicaoNaTela,
   posicaoNoRelogio,
+  pneuNaTela,
 } from './relogio';
 
 /** Segundos de tela por volta na velocidade 1×. */
@@ -428,6 +429,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
   const ultima = conhecidas.at(-1);
   const lider = quadro.ordem[0] ?? 0;
   const meu = voce !== null ? ultima?.carros[voce] : undefined;
+  const pneu = voce !== null ? pneuNaTela(conhecidas, voce, quadro.posicoes[voce]) : null;
   const minhaPosicao = voce !== null ? quadro.ordem.indexOf(voce) + 1 : 0;
   const distancia = voce !== null ? distanciaAteAFrente(conhecidas, voce) : null;
   const cargas = meu?.boosts ?? CARGAS_DE_BOOST;
@@ -623,7 +625,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
       </div>
 
       <div className={styles.painelDoReplay}>
-        {fonte && voce !== null && meu && (
+        {fonte && voce !== null && meu && pneu && (
           <section className={styles.cockpit} aria-label={t.seuCarro}>
             <div className={styles.cockpitTopo}>
               <strong>{t.seuCarro}</strong>
@@ -637,17 +639,17 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                 <span className={styles.pneuAtual}>
                   <span
                     className={styles.bolinhaDoPneu}
-                    style={{ borderColor: COR_DO_PNEU[meu.composto] }}
+                    style={{ borderColor: COR_DO_PNEU[pneu.composto] }}
                     aria-hidden="true"
                   />
-                  {tc.pneus[meu.composto].nome} · {t.desgaste(Math.min(100, meu.desgaste))}
+                  {tc.pneus[pneu.composto].nome} · {t.desgaste(Math.min(100, pneu.desgaste))}
                 </span>
                 <span className={styles.barra}>
                   <span
                     style={{
-                      width: `${Math.min(100, meu.desgaste)}%`,
+                      width: `${Math.min(100, pneu.desgaste)}%`,
                       background:
-                        meu.desgaste > 75 ? 'var(--cor-corrida)' : COR_DO_PNEU[meu.composto],
+                        pneu.desgaste > 75 ? 'var(--cor-corrida)' : COR_DO_PNEU[pneu.composto],
                     }}
                   />
                 </span>
@@ -771,7 +773,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
         <h3 className={styles.legenda}>{t.posicoes}</h3>
         <ol className={styles.posicoes} aria-label={t.posicoes}>
           {quadro.ordem.map((indice, posicao) => {
-            const estado = ultima?.carros[indice];
+            const estado = pneuNaTela(conhecidas, indice, quadro.posicoes[indice]);
             const diferenca =
               posicao === 0
                 ? null

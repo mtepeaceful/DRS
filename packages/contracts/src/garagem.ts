@@ -82,7 +82,7 @@ export const TETO_DE_GASTOS = 15;
 export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 52, 2: 60, 3: 68 };
 
 /** Quantos carros cada pessoa pode guardar na garagem dela. */
-export const LIMITE_DE_CARROS = 2;
+export const LIMITE_DE_CARROS = 5;
 
 export const REGRAS_DAS_EQUIPES: readonly RegraDaEquipe[] = [
   { id: 'mclaren', tecnologia: 3, motor: { proprio: false, fabricante: 'Mercedes' } },
@@ -671,7 +671,9 @@ export function carroDentroDaRegra(carro: CarroMontadoDTO) {
 /** As vagas da pessoa e qual carro fica exposto no perfil. */
 export const garagemDoUsuarioSchema = z
   .object({
-    vagas: z.array(carroMontadoSchema.nullable()).length(LIMITE_DE_CARROS),
+    // Aceita menos vagas: garagens guardadas quando o limite era 2 continuam
+    // valendo e são completadas com vagas livres (completarVagas).
+    vagas: z.array(carroMontadoSchema.nullable()).min(1).max(LIMITE_DE_CARROS),
     exposto: z
       .number()
       .int()
@@ -679,7 +681,7 @@ export const garagemDoUsuarioSchema = z
       .max(LIMITE_DE_CARROS - 1)
       .nullable(),
   })
-  .refine(({ vagas, exposto }) => exposto === null || vagas[exposto] !== null, {
+  .refine(({ vagas, exposto }) => exposto === null || (vagas[exposto] ?? null) !== null, {
     error: 'O carro exposto precisa estar numa vaga.',
     path: ['exposto'],
   });
@@ -688,4 +690,12 @@ export type GaragemDoUsuarioDTO = z.infer<typeof garagemDoUsuarioSchema>;
 
 export function garagemVazia(): GaragemDoUsuarioDTO {
   return { vagas: Array.from({ length: LIMITE_DE_CARROS }, () => null), exposto: null };
+}
+
+/** A garagem com todas as vagas: as que faltam (garagem antiga, de 2) entram livres. */
+export function completarVagas(garagem: GaragemDoUsuarioDTO): GaragemDoUsuarioDTO {
+  return {
+    ...garagem,
+    vagas: Array.from({ length: LIMITE_DE_CARROS }, (_, indice) => garagem.vagas[indice] ?? null),
+  };
 }

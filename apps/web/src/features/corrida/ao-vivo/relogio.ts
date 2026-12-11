@@ -144,3 +144,40 @@ export function distanciaAteAFrente(voltas: readonly VoltaDaCorrida[], carro: nu
     posicao > 0 ? (ultima.carros[ultima.ordem[posicao - 1] ?? -1]?.tempo ?? null) : null;
   return meu === null || frente === null ? null : meu - frente;
 }
+
+/**
+ * O pneu do carro no ponto da corrida que está na tela. As voltas chegam do
+ * servidor antes de a tela mostrá-las, então a última volta conhecida já traz
+ * o pneu novo de um box que o carro ainda nem fez: o composto só troca depois
+ * da parada, e o desgaste anda junto com o carro na volta.
+ */
+export function pneuNaTela(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  posicao: PosicaoNaTela | undefined,
+) {
+  const ultima = voltas.length - 1;
+  if (ultima < 0) return null;
+  const progresso = Math.max(0, posicao?.progresso ?? 0);
+  const volta = Math.min(ultima, Math.floor(progresso) + 1);
+  const antes = voltas[volta - 1]?.carros[carro] ?? voltas[0]?.carros[carro];
+  const agora = voltas[volta]?.carros[carro];
+  if (!antes) return null;
+  if (!agora || volta < 1 || !posicao?.ativo) {
+    const fim = agora ?? antes;
+    return { composto: fim.composto, desgaste: fim.desgaste };
+  }
+  const parte = Math.min(1, Math.max(0, progresso - (volta - 1)));
+
+  if (agora.box !== null) {
+    // Ainda chegando ou parado no box: o pneu velho continua.
+    if (posicao.noBox || parte === 0) {
+      return { composto: antes.composto, desgaste: antes.desgaste };
+    }
+    return { composto: agora.composto, desgaste: Math.round(agora.desgaste * parte) };
+  }
+  return {
+    composto: agora.composto,
+    desgaste: Math.round(antes.desgaste + (agora.desgaste - antes.desgaste) * parte),
+  };
+}

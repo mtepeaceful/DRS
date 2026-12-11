@@ -1,10 +1,12 @@
 import { useDeferredValue, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { localeDo, useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { semAcento } from '../../shared/lib/texto';
 import { useRolarAteAncora } from '../../shared/lib/useRolarAteAncora';
+import { BandeiraDaPista } from '../../shared/ui/BandeiraDaPista';
 import chip from '../../shared/ui/chip.module.css';
 import styles from './GlossarioPage.module.css';
+import { GuiaDasBandeiras } from './GuiaDasBandeiras';
 import { categoriasNoIdioma, termosNoIdioma } from './noIdioma';
 import type { Categoria } from './termos';
 
@@ -32,7 +34,11 @@ const TEXTOS = {
 
 export function GlossarioPage() {
   const [busca, setBusca] = useState('');
-  const [categoria, setCategoria] = useState<Categoria | null>(null);
+  const { hash } = useLocation();
+  // O link /glossario#bandeiras abre direto no guia das bandeiras.
+  const [categoria, setCategoria] = useState<Categoria | null>(
+    hash === '#bandeiras' ? 'bandeiras' : null,
+  );
   const termo = semAcento(useDeferredValue(busca).trim());
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
@@ -86,6 +92,8 @@ export function GlossarioPage() {
         </div>
       </div>
 
+      {categoria === 'bandeiras' && !termo && <GuiaDasBandeiras termos={porId} />}
+
       <p className={styles.contagem} aria-live="polite">
         {t.contagem(encontrados.length)}
       </p>
@@ -95,6 +103,9 @@ export function GlossarioPage() {
           <div key={item.id} id={item.id} tabIndex={-1} className={styles.termo}>
             <dt className={styles.nome}>
               {item.nome}
+              {item.bandeira && (
+                <BandeiraDaPista id={item.bandeira} largura={27} className={styles.desenho} />
+              )}
               {item.tambem && <span className={styles.tambem}>{item.tambem}</span>}
             </dt>
             <dd className={styles.corpo}>

@@ -226,18 +226,23 @@ export function carroDoModelo(
     trocarVolante(copia, pecas.volante);
   }
 
-  // Pneus: a faixa do composto pintada no flanco de cada roda.
+  // Pneus: a faixa do composto pintada no flanco de cada roda. O pneu
+  // traseiro é mais largo que o dianteiro, então a faixa vai na face de fora
+  // medida em cada roda (com uma distância fixa, ela sumia dentro do traseiro).
   if (pecas.corDoComposto) {
     const tinta = new MeshStandardMaterial({ color: pecas.corDoComposto, roughness: 0.6 });
+    copia.updateWorldMatrix(true, true);
     for (const nome of ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD']) {
       const roda = copia.getObjectByName(`${nome}-eixo`);
       if (!roda) {
         continue;
       }
-      const lado = Math.sign(roda.position.z);
-      const traseiraDaRoda = roda.position.x < 0;
-      const faixa = new Mesh(new TorusGeometry(0.3, 0.009, 8, 64), tinta);
-      faixa.position.z = lado * (traseiraDaRoda ? 0.205 : 0.18);
+      const lado = Math.sign(roda.position.z) || 1;
+      const caixa = new Box3().setFromObject(roda).applyMatrix4(roda.matrixWorld.clone().invert());
+      const faceDeFora = lado > 0 ? caixa.max.z : caixa.min.z;
+      const raio = (caixa.max.y - caixa.min.y) / 2;
+      const faixa = new Mesh(new TorusGeometry(raio * 0.82, 0.009, 8, 64), tinta);
+      faixa.position.z = faceDeFora + lado * 0.004;
       roda.add(faixa);
     }
   }

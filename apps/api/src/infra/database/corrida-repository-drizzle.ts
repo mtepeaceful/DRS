@@ -3,6 +3,7 @@ import {
   type CarroNaLargada,
   type DecisaoDaVolta,
   type CorridaNoHistoricoDTO,
+  type EscolhaDeClima,
   garagemDoUsuarioSchema,
   inventarioSchema,
 } from '@drs/contracts';
@@ -113,7 +114,9 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       semente: corrida.semente,
       pilotoId: corrida.pilotoId ?? '',
       adversarioId: corrida.adversarioId,
-      versao: corrida.versao === 2 ? (2 as const) : (1 as const),
+      versao:
+        corrida.versao === 3 ? (3 as const) : corrida.versao === 2 ? (2 as const) : (1 as const),
+      clima: (corrida.clima as EscolhaDeClima | null) ?? null,
       voltas: corrida.voltas,
       carros: corrida.carros as (CarroNaCorrida | CarroNaLargada)[],
       rival: corrida.rival,

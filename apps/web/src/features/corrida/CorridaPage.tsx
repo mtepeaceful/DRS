@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   divisaoDosPontos,
   type FimDaCorridaDTO,
@@ -16,7 +17,7 @@ import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { SaldoDaGaragem } from '../montagem/SaldoDaGaragem';
-import { useAtualizarCarteira, useCriarDesafio } from './api';
+import { gridDaCorrida, useAtualizarCarteira, useCriarDesafio } from './api';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
 import { caminhoDoPerfil } from '../perfil/api';
@@ -31,8 +32,8 @@ const TEXTOS = {
     sobretitulo: 'Garagem com peças',
     titulo: 'Corrida',
     resumo:
-      'Leve o seu carro para a pista contra os 11 carros oficiais. Durante a corrida, você decide quando parar no box, qual pneu pôr, o modo do motor e quando usar o boost de ultrapassagem.',
-    treino: 'Treino contra os carros oficiais',
+      'Leve o seu carro para a pista contra os 22 pilotos de verdade, 2 por equipe, com notas tiradas da temporada. Escolha o clima: seco, chuva ou o da pista. Durante a corrida, você decide quando parar no box, qual pneu pôr, o modo do motor e quando usar o boost de ultrapassagem.',
+    treino: 'Treino contra os pilotos oficiais',
     treinoResumo: `O prêmio vai de ${PREMIOS.treino.primeiro} créditos (1º lugar) a ${PREMIOS.treino.ultimo} (último). Cheio nas 10 primeiras corridas do dia.`,
     largar: 'Largar',
     correndo: 'Preparando o grid…',
@@ -72,8 +73,8 @@ const TEXTOS = {
     sobretitulo: 'Garage with parts',
     titulo: 'Race',
     resumo:
-      'Take your car to the track against the 11 official cars. During the race you decide when to pit, which tyre to fit, the engine mode and when to use the overtaking boost.',
-    treino: 'Practice against the official cars',
+      'Take your car to the track against the 22 real drivers, 2 per team, rated from the season’s results. Pick the weather: dry, rain or the track’s own. During the race you decide when to pit, which tyre to fit, the engine mode and when to use the overtaking boost.',
+    treino: 'Practice against the official drivers',
     treinoResumo: `The prize goes from ${PREMIOS.treino.primeiro} credits (P1) to ${PREMIOS.treino.ultimo} (last). Full prize for your first 10 races of the day.`,
     largar: 'Start the race',
     correndo: 'Setting up the grid…',
@@ -125,12 +126,17 @@ export function CorridaPage() {
   const [vaga, setVaga] = useState<number | null>(null);
   const [circuito, setCircuito] = useState('interlagos');
   const [tamanho, setTamanho] = useState<TamanhoDaCorrida>('normal');
-  const [largada, setLargada] = useState<Largada>({ pneu: 'medio', motor: 'normal' });
+  const [largada, setLargada] = useState<Largada>({
+    pneu: 'medio',
+    motor: 'normal',
+    clima: 'pista',
+  });
   const [naPista, setNaPista] = useState<NaPista | null>(null);
   const [fim, setFim] = useState<{ fim: FimDaCorridaDTO; abandonou: boolean } | null>(null);
   const [largando, setLargando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const carteira = useCarteira();
+  const queryClient = useQueryClient();
   const atualizarCarteira = useAtualizarCarteira();
   const [parametros, setParametros] = useSearchParams();
   const criarDesafio = useCriarDesafio();
@@ -158,7 +164,12 @@ export function CorridaPage() {
             ...(modo === 'amigo' ? { apelido: apelidoDoAmigo } : {}),
           })
         : // Sem conta, o treino roda aqui mesmo, com as mesmas regras e sem créditos.
-          carro && largarNoNavegador(carro, { circuito, tamanho, ...largada });
+          carro &&
+          largarNoNavegador(
+            carro,
+            { circuito, tamanho, ...largada },
+            await queryClient.fetchQuery(gridDaCorrida),
+          );
       if (fonte) setNaPista((atual) => ({ fonte, chave: (atual?.chave ?? 0) + 1 }));
     } catch (falha) {
       setErro(falha);

@@ -2,15 +2,15 @@ import {
   type CarroMontadoDTO,
   CorridaAoVivo,
   type CorridaAoVivoDTO,
-  carroOficial,
+  carroNaTela,
   carroParaCorrida,
+  carrosOficiais,
   circuitoDaCorrida,
   type DecisaoDaVolta,
   ESTRATEGIA_PADRAO,
   type FimDaCorridaDTO,
+  gridDeReserva,
   paraLargada,
-  pneuDeLargada,
-  REGRAS_DAS_EQUIPES,
   TAMANHOS_DA_CORRIDA,
 } from '@drs/contracts';
 import { http, HttpResponse } from 'msw';
@@ -31,7 +31,7 @@ interface Opcoes {
   semente?: number;
 }
 
-/** O grid como o servidor monta: você, o rival (se houver) e os 11 oficiais. */
+/** O grid como o servidor monta: você, o rival (se houver) e os 22 pilotos oficiais. */
 function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
   const pista = circuitoDaCorrida(circuito);
   const meu = carroParaCorrida('voce', carroDeTeste, null, ESTRATEGIA_PADRAO);
@@ -45,26 +45,20 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
     carros.push(paraLargada(outro, 'medio', 'normal'));
     donos.push(rival.apelido);
   }
-  for (const equipe of REGRAS_DAS_EQUIPES) {
-    const oficial = carroOficial(equipe.id, ESTRATEGIA_PADRAO);
-    if (!oficial) continue;
-    carros.push(paraLargada(oficial, pneuDeLargada(semente, carros.length), 'normal'));
+  for (const oficial of carrosOficiais(gridDeReserva(), pista, semente, 'seco', carros.length)) {
+    carros.push(oficial);
     donos.push(null);
   }
 
   const voltas = TAMANHOS_DA_CORRIDA.normal;
-  const motor = new CorridaAoVivo({ semente, circuito: pista, voltas, carros });
+  const motor = new CorridaAoVivo({ semente, circuito: pista, voltas, carros, clima: 'seco' });
   const largada = motor.largada();
   const corrida: CorridaAoVivoDTO = {
     circuito: pista.id,
     voltas,
     tempoDaVolta: pista.tempoDaVolta,
-    carros: carros.map(({ id, nome, equipe }, indice) => ({
-      id,
-      nome,
-      equipe,
-      dono: donos[indice] ?? null,
-    })),
+    clima: 'seco',
+    carros: carros.map((item, indice) => carroNaTela(item, donos[indice] ?? null)),
     voce: 0,
     rival: rival ? 1 : null,
     voltasDaCorrida: [largada],

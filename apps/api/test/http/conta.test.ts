@@ -811,8 +811,11 @@ describe('corridas ao vivo', () => {
     expect(inicio.statusCode).toBe(200);
     const corrida = inicio.json();
     expect(corrida).toMatchObject({ voltas: 12, voce: 0, rival: null, circuito: 'interlagos' });
-    expect(corrida.carros).toHaveLength(12);
+    // Você + os 22 pilotos oficiais (2 por equipe), cada um com sigla e número.
+    expect(corrida.carros).toHaveLength(23);
     expect(corrida.carros[0]).toMatchObject({ id: expect.any(String), equipe: 'ferrari' });
+    expect(corrida.carros[1].piloto).toMatchObject({ sigla: expect.stringMatching(/^[A-Z]{3}$/) });
+    expect(corrida.clima).toBe('pista');
     expect(corrida.carros.slice(1).every((c: { id: string }) => c.id.startsWith('oficial:'))).toBe(
       true,
     );
@@ -839,7 +842,7 @@ describe('corridas ao vivo', () => {
       ultima = (await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie)).json();
     }
     expect(ultima.volta.volta).toBe(12);
-    expect(ultima.fim).toMatchObject({ tipo: 'treino', total: 12, id: null, pontosGanhos: null });
+    expect(ultima.fim).toMatchObject({ tipo: 'treino', total: 23, id: null, pontosGanhos: null });
     expect(ultima.fim.creditosGanhos).toBeGreaterThanOrEqual(10);
     expect(ultima.fim.creditosGanhos).toBeLessThanOrEqual(40);
     expect(ultima.fim.venceu).toBe(ultima.fim.posicao === 1);
@@ -913,13 +916,13 @@ describe('corridas ao vivo', () => {
 
     const { inicio, voltas, fim } = await correr(mello, { ...largada, modo: 'valendo' });
 
-    expect(inicio.carros).toHaveLength(13);
+    expect(inicio.carros).toHaveLength(24);
     expect(inicio.rival).toBe(1);
     expect(inicio.carros[1]).toMatchObject({ dono: 'Gabi', equipe: 'mercedes' });
     expect(voltas).toHaveLength(12);
     const chegada = voltas.at(-1).ordem;
     expect(fim.venceu).toBe(chegada.indexOf(0) < chegada.indexOf(1));
-    expect(fim).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', total: 13 });
+    expect(fim).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', total: 24 });
     expect(fim.pontosGanhos).toBe(fim.venceu ? 30 : 0);
 
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();

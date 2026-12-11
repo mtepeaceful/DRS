@@ -4,6 +4,7 @@ import type {
   CarroNaLargada,
   DecisaoDaVolta,
   CorridaNoHistoricoDTO,
+  EscolhaDeClima,
   InventarioDTO,
   PilotoNoRankingDTO,
 } from '@drs/contracts';
@@ -13,8 +14,13 @@ export type TipoDeCorridaGuardada = 'ranking' | 'desafio';
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */
 export interface NovaCorrida {
   tipo: TipoDeCorridaGuardada;
-  /** 1 = simulação de uma vez (2 carros); 2 = corrida ao vivo, com grid cheio e decisões. */
-  versao: 1 | 2;
+  /**
+   * 1 = simulação de uma vez (2 carros); 2 = corrida ao vivo, com grid cheio e
+   * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima.
+   */
+  versao: 1 | 2 | 3;
+  /** O clima escolhido (versão 3). */
+  clima?: EscolhaDeClima | null;
   circuito: string;
   semente: number;
   /** Voltas da corrida ao vivo (null nas antigas, que usam as da pista). */
@@ -24,7 +30,7 @@ export interface NovaCorrida {
   carros: (CarroNaCorrida | CarroNaLargada)[];
   /** O carro do adversário em `carros` (o de quem largou é sempre o 0). */
   rival: number | null;
-  /** As decisões de quem largou, uma por volta (só na versão 2). */
+  /** As decisões de quem largou, uma por volta (versões 2 e 3). */
   decisoes: (DecisaoDaVolta | null)[] | null;
   /** 0 = quem largou chegou na frente do adversário; 1 = o adversário. */
   vencedor: number;

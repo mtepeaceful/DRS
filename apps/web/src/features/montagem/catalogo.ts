@@ -263,17 +263,20 @@ const TEXTOS_DAS_CATEGORIAS: Record<
     pecas: {
       medio: {
         nome: 'Médio',
-        descricao: 'Faixa amarela. O meio-termo entre aderência e duração.',
+        descricao:
+          'Faixa amarela. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
         visual: 'medio',
       },
       macio: {
         nome: 'Macio',
-        descricao: 'Faixa vermelha. Mais aderência, gasta rápido.',
+        descricao:
+          'Faixa vermelha. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
         visual: 'macio',
       },
       duro: {
         nome: 'Duro',
-        descricao: 'Faixa branca. Dura a corrida toda, com menos aderência.',
+        descricao:
+          'Faixa branca. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
         visual: 'duro',
       },
     },

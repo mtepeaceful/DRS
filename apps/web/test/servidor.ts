@@ -1,3 +1,4 @@
+import { gridDeReserva } from '@drs/contracts';
 import type { EquipeDTO, PilotoDTO } from '@drs/contracts';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -48,6 +49,9 @@ export const banco = {
 
 export const servidor = setupServer(
   http.get('*/api/equipes', () => HttpResponse.json(banco.equipes)),
+
+  // O grid oficial da corrida: a reserva (todos os pilotos na média).
+  http.get('*/api/corridas/grid', () => HttpResponse.json(gridDeReserva())),
 
   http.get('*/api/pilotos', ({ request }) => {
     const url = new URL(request.url);

@@ -1,5 +1,6 @@
 import {
   CARGAS_DE_BOOST,
+  construtoresDaCorrida,
   COMPOSTOS_DA_CORRIDA,
   type Composto,
   type CorridaAoVivoDTO,
@@ -38,6 +39,8 @@ const TEXTOS = {
   pt: {
     mapa: (pista: string) => `Mapa de ${pista} com os carros na pista`,
     posicoes: 'Posições',
+    construtores: 'Construtores nesta corrida',
+    pontos: (pontos: number) => `${pontos} pts`,
     momentos: 'Momentos da corrida',
     seuCarro: 'Seu carro',
     posicao: (posicao: number, total: number) => `${posicao}º de ${total}`,
@@ -66,12 +69,15 @@ const TEXTOS = {
     esperando: 'Esperando a próxima volta…',
     tentar: 'Tentar de novo',
     chuva: 'Chuva',
+    chuvaForte: 'Chuva forte',
     velocidade: 'Velocidade',
     pilotoAutomatico: 'Se você sair, a corrida termina no piloto automático.',
   },
   en: {
     mapa: (pista: string) => `Map of ${pista} with the cars on track`,
     posicoes: 'Positions',
+    construtores: 'Constructors in this race',
+    pontos: (pontos: number) => `${pontos} pts`,
     momentos: 'Race moments',
     seuCarro: 'Your car',
     posicao: (posicao: number, total: number) => `P${posicao} of ${total}`,
@@ -100,6 +106,7 @@ const TEXTOS = {
     esperando: 'Waiting for the next lap…',
     tentar: 'Try again',
     chuva: 'Rain',
+    chuvaForte: 'Heavy rain',
     velocidade: 'Speed',
     pilotoAutomatico: 'If you leave, the race finishes on autopilot.',
   },
@@ -178,6 +185,8 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
       if (!carro) return '';
       if (indice === voce && fonte) return tc.voce;
       if (carro.dono) return `@${carro.dono}`;
+      // Os pilotos de verdade pelo sobrenome; as corridas antigas, pela equipe.
+      if (carro.piloto) return carro.piloto.nome.split(' ').at(-1) ?? carro.piloto.sigla;
       return carro.id.startsWith('oficial:')
         ? (equipePorId(carro.equipe)?.nome ?? carro.equipe)
         : carro.nome;
@@ -368,7 +377,18 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
     .filter((evento) => terminou || evento.tipo !== 'volta-mais-rapida')
     .slice(-6)
     .reverse();
-  const chovendo = Boolean(conhecidas[Math.min(quadro.voltaDoLider, conhecidas.length - 1)]?.chuva);
+  const final = conhecidas.at(-1);
+  const construtores =
+    terminou && final
+      ? construtoresDaCorrida(
+          corrida.carros,
+          final.ordem,
+          new Set(final.carros.flatMap((carro, indice) => (carro.tempo === null ? [indice] : []))),
+        )
+      : [];
+  const voltaNaTela = conhecidas[Math.min(quadro.voltaDoLider, conhecidas.length - 1)];
+  const chovendo = Boolean(voltaNaTela?.chuva);
+  const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   return (
     <div className={styles.aoVivo}>
@@ -382,7 +402,7 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
           />
           <p className={styles.volta}>
             {quadro.voltaDoLider === 0 ? tc.largada : tc.volta(quadro.voltaDoLider, total)}
-            {chovendo && <span className={styles.chuva}> · {t.chuva}</span>}
+            {chovendo && <span className={styles.chuva}> · {climaNaTela}</span>}
           </p>
           {quadro.esperando && !erro && (
             <p className={styles.esperando} role="status">
@@ -599,7 +619,21 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
                   style={{ background: cores[indice] }}
                   aria-hidden="true"
                 />
-                <span className={styles.nomeNaPosicao}>{nome(indice)}</span>
+                <span
+                  className={styles.nomeNaPosicao}
+                  title={
+                    corrida.carros[indice]?.piloto
+                      ? `${corrida.carros[indice]?.piloto?.nome} · ${equipePorId(corrida.carros[indice]?.equipe ?? null)?.nome ?? ''}`
+                      : undefined
+                  }
+                >
+                  {corrida.carros[indice]?.piloto && (
+                    <span className={styles.numeroDoPiloto}>
+                      {corrida.carros[indice]?.piloto?.numero}
+                    </span>
+                  )}
+                  {nome(indice)}
+                </span>
                 {estado && (
                   <span
                     className={styles.bolinhaDoPneu}
@@ -622,6 +656,39 @@ export function CorridaAoVivoTela({ corrida, fonte = null, nomeDaPista, aoTermin
             );
           })}
         </ol>
+
+        {terminou && construtores.length > 0 && (
+          <>
+            <h3 className={styles.legenda}>{t.construtores}</h3>
+            <ol className={styles.posicoes} aria-label={t.construtores}>
+              {construtores.map((linha, posicao) => (
+                <li
+                  key={linha.chave}
+                  className={
+                    linha.carros.includes(voce ?? -1)
+                      ? styles.posicaoSua
+                      : linha.carros.includes(rival ?? -1)
+                        ? styles.posicaoRival
+                        : styles.posicao
+                  }
+                >
+                  <span className={styles.numeroDaPosicao}>{posicao + 1}</span>
+                  <span
+                    className={styles.amostra}
+                    style={{ background: cores[linha.carros[0] ?? 0] }}
+                    aria-hidden="true"
+                  />
+                  <span className={styles.nomeNaPosicao}>
+                    {linha.chave.startsWith('equipe:')
+                      ? (equipePorId(linha.equipe)?.nome ?? linha.equipe)
+                      : nome(linha.carros[0])}
+                  </span>
+                  <span className={styles.diferenca}>{t.pontos(linha.pontos)}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
 
         <h3 className={styles.legenda}>{t.momentos}</h3>
         <ul className={styles.momentos}>

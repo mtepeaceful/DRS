@@ -1,8 +1,11 @@
 import {
+  ATRIBUTOS_DE_RITMO,
   type CarroMontadoDTO,
   CIRCUITOS_DA_CORRIDA,
   COMPOSTOS_DA_CORRIDA,
   type Composto,
+  ESCOLHAS_DE_CLIMA,
+  type EscolhaDeClima,
   fichaDoCarro,
   MODOS_DO_MOTOR,
   type ModoDoMotor,
@@ -32,6 +35,8 @@ const TEXTOS = {
     pneus: 'Pneu da largada',
     pneusDica: 'No meio da corrida você decide quando parar no box e qual pneu pôr.',
     motor: 'Modo do motor na largada',
+    clima: 'Clima',
+    grid: 'Quem está no grid: os 22 pilotos e as notas',
   },
   en: {
     seuCarro: 'Your car',
@@ -46,14 +51,17 @@ const TEXTOS = {
     pneus: 'Starting tyre',
     pneusDica: 'During the race you decide when to pit and which tyre to fit.',
     motor: 'Engine mode at the start',
+    clima: 'Weather',
+    grid: 'Who is on the grid: the 22 drivers and their ratings',
   },
 };
 
 function maisImportantes(pesos: Pesos, idioma: 'pt' | 'en') {
-  return ATRIBUTOS.map(({ id, nome }) => ({
-    peso: pesos[id],
-    nome: idioma === 'en' ? ATRIBUTOS_EN[id] : nome,
-  }))
+  return ATRIBUTOS.filter(({ id }) => (ATRIBUTOS_DE_RITMO as readonly string[]).includes(id))
+    .map(({ id, nome }) => ({
+      peso: pesos[id],
+      nome: idioma === 'en' ? ATRIBUTOS_EN[id] : nome,
+    }))
     .sort((a, b) => b.peso - a.peso)
     .slice(0, 2)
     .map(({ nome }) => nome.toLowerCase())
@@ -74,10 +82,11 @@ interface Props {
   aoEscolherLargada: (largada: Largada) => void;
 }
 
-/** Como o carro larga: o pneu e o modo do motor. */
+/** Como o carro larga: o pneu, o modo do motor e o clima da corrida. */
 export interface Largada {
   pneu: Composto;
   motor: ModoDoMotor;
+  clima: EscolhaDeClima;
 }
 
 /** O que a pessoa escolhe antes da largada: carro, pista, duração, pneu e modo do motor. */
@@ -172,7 +181,49 @@ export function Preparacao({
             {t.chuva(Math.round(pista.chanceDeChuva * 100))}
           </p>
         )}
+        <p className={styles.detalhe}>
+          <Link to="/corrida/grid" className={styles.link}>
+            {t.grid} →
+          </Link>
+        </p>
       </div>
+
+      <fieldset className={styles.grupo}>
+        <legend className={styles.legenda}>{t.clima}</legend>
+        <div className={styles.botoesDaDecisao}>
+          {ESCOLHAS_DE_CLIMA.map((clima) => (
+            <label
+              key={clima}
+              className={clima === largada.clima ? styles.opcaoAtiva : styles.opcao}
+            >
+              <input
+                type="radio"
+                name={`${id}-clima`}
+                checked={clima === largada.clima}
+                onChange={() =>
+                  aoEscolherLargada({
+                    ...largada,
+                    clima,
+                    // Chuva escolhida: já sugere o pneu certo.
+                    pneu:
+                      clima === 'leve'
+                        ? 'intermediario'
+                        : clima === 'forte'
+                          ? 'chuva'
+                          : largada.pneu === 'intermediario' || largada.pneu === 'chuva'
+                            ? 'medio'
+                            : largada.pneu,
+                  })
+                }
+              />
+              <span>
+                <strong>{tc.clima[clima].nome}</strong>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className={styles.detalhe}>{tc.clima[largada.clima].descricao}</p>
+      </fieldset>
 
       {aoEscolherTamanho && (
         <fieldset className={styles.grupo}>

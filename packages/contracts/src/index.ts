@@ -6,6 +6,8 @@ export * from './conta.js';
 export * from './corrida.js';
 export * from './corrida-da-garagem.js';
 export * from './corrida-ao-vivo.js';
+export * from './corrida-ao-vivo-v2.js';
+export * from './grid-oficial.js';
 export * from './desempenho.js';
 export * from './dicionario.js';
 export * from './economia.js';

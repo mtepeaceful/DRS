@@ -1,33 +1,28 @@
 import {
-  type CorridaFeitaDTO,
   divisaoDosPontos,
+  type FimDaCorridaDTO,
   PONTOS_DA_DERROTA,
   PONTOS_DA_VITORIA,
+  PREMIOS,
   proximaDivisao,
-  carroOficial,
-  carroParaCorrida,
   circuitoDaCorrida,
-  ESTRATEGIA_PADRAO,
-  type EstrategiaDTO,
-  novaSemente,
-  simularCorrida,
+  type TamanhoDaCorrida,
 } from '@drs/contracts';
-import { useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
-import { EQUIPES } from '../montagem/catalogo';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { SaldoDaGaragem } from '../montagem/SaldoDaGaragem';
-import { useCriarDesafio, useDesafioAoPerfil, useTreino, useValendo } from './api';
+import { useAtualizarCarteira, useCriarDesafio } from './api';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
 import { caminhoDoPerfil } from '../perfil/api';
-import { coresDosCarros, nomeNoReplay } from './cores';
-import { Preparacao } from './Preparacao';
-import { Replay } from './Replay';
+import { CorridaAoVivoTela } from './ao-vivo/CorridaAoVivoTela';
+import { type FonteDaCorrida, largarNoNavegador, largarNoServidor } from './ao-vivo/fonte';
+import { type Largada, Preparacao } from './Preparacao';
 import { ResultadoFinal } from './ResultadoFinal';
 import styles from './Corrida.module.css';
 
@@ -36,13 +31,11 @@ const TEXTOS = {
     sobretitulo: 'Garagem com peças',
     titulo: 'Corrida',
     resumo:
-      'Leve o seu carro para a pista. Escolha a pista, os pneus e o modo do motor: o resultado sai dos números do carro, do que a pista pede, da estratégia e de um pouco de sorte.',
+      'Leve o seu carro para a pista contra os 11 carros oficiais. Durante a corrida, você decide quando parar no box, qual pneu pôr, o modo do motor e quando usar o boost de ultrapassagem.',
     treino: 'Treino contra os carros oficiais',
-    treinoResumo: 'Vitória vale 30 créditos e derrota, 10. Cheio nas 10 primeiras corridas do dia.',
-    adversario: 'Adversário',
-    oficial: 'Carro oficial da',
+    treinoResumo: `O prêmio vai de ${PREMIOS.treino.primeiro} créditos (1º lugar) a ${PREMIOS.treino.ultimo} (último). Cheio nas 10 primeiras corridas do dia.`,
     largar: 'Largar',
-    correndo: 'Preparando a corrida…',
+    correndo: 'Preparando o grid…',
     semConta: 'Sem conta, a corrida roda só neste navegador e não vale créditos.',
     entrar: 'Entre para ganhar créditos',
     deNovo: 'Correr de novo',
@@ -51,22 +44,24 @@ const TEXTOS = {
     abaTreino: 'Treino',
     abaValendo: 'Valendo pontos',
     valendo: 'Valendo pontos contra outro usuário',
-    valendoResumo: `O adversário é o carro exposto de alguém com pontos e nota parecidos. Vitória: +${PONTOS_DA_VITORIA} pontos e 120 créditos. Derrota: −${PONTOS_DA_DERROTA} pontos e 40 créditos.`,
+    valendoResumo: `Entra no grid o carro exposto de alguém com pontos e nota parecidos. Chegou na frente dele: +${PONTOS_DA_VITORIA} pontos. Atrás: −${PONTOS_DA_DERROTA}. Créditos pela sua posição: de ${PREMIOS.ranking.primeiro} (1º) a ${PREMIOS.ranking.ultimo} (último).`,
     seusPontos: (pontos: number, divisao: string) =>
       `Você tem ${pontos} pontos · divisão ${divisao}`,
     faltam: (faltam: number, divisao: string) => `Faltam ${faltam} para a ${divisao}.`,
     precisaConta: 'Para correr valendo pontos, entre na sua conta.',
     acharAdversario: 'Achar adversário e largar',
-    contra: (apelido: string) => `contra @${apelido}`,
+    voltar: 'Mudar o carro ou a pista',
     verReplay: 'Link do replay',
+    perfilDo: (apelido: string) => `Perfil de @${apelido}`,
     ranking: 'Ver o ranking',
     abaAmigo: 'Contra um amigo',
     amigo: 'Desafio entre amigos',
     amigoResumo:
-      'Corra contra o carro exposto no perfil de um amigo ou mande um link de desafio. Não mexe no ranking: vale o placar entre vocês e 20 créditos para cada um nos 3 primeiros desafios do dia da dupla.',
+      'O carro exposto no perfil do amigo entra no grid com os oficiais. Quem chegar na frente leva o placar. Não mexe no ranking: vale 20 créditos para cada um nos 3 primeiros desafios do dia da dupla.',
     apelidoDoAmigo: 'Apelido do amigo',
     desafiar: (apelido: string) => (apelido ? `Desafiar @${apelido}` : 'Desafiar'),
-    ouLink: 'Ou mande um link: o amigo corre com o carro dele contra este seu carro, nesta pista.',
+    ouLink:
+      'Ou mande um link: o amigo corre com o carro dele contra este seu carro, nesta pista, com os oficiais no grid.',
     criarLink: 'Criar link de desafio',
     criandoLink: 'Criando o link…',
     linkPronto: 'Link pronto. Vale por 7 dias e pode ser aceito mais de uma vez.',
@@ -77,14 +72,11 @@ const TEXTOS = {
     sobretitulo: 'Garage with parts',
     titulo: 'Race',
     resumo:
-      'Take your car to the track. Pick the track, the tyres and the engine mode: the result comes from the car’s numbers, what the track asks for, the strategy and a little luck.',
+      'Take your car to the track against the 11 official cars. During the race you decide when to pit, which tyre to fit, the engine mode and when to use the overtaking boost.',
     treino: 'Practice against the official cars',
-    treinoResumo:
-      'A win is worth 30 credits and a loss 10. Full prize for your first 10 races of the day.',
-    adversario: 'Opponent',
-    oficial: 'Official',
+    treinoResumo: `The prize goes from ${PREMIOS.treino.primeiro} credits (P1) to ${PREMIOS.treino.ultimo} (last). Full prize for your first 10 races of the day.`,
     largar: 'Start the race',
-    correndo: 'Getting the race ready…',
+    correndo: 'Setting up the grid…',
     semConta: 'Without an account, the race runs only in this browser and earns no credits.',
     entrar: 'Sign in to earn credits',
     deNovo: 'Race again',
@@ -93,22 +85,24 @@ const TEXTOS = {
     abaTreino: 'Practice',
     abaValendo: 'For points',
     valendo: 'For points against another user',
-    valendoResumo: `Your opponent is the car on show of someone with similar points and rating. Win: +${PONTOS_DA_VITORIA} points and 120 credits. Loss: −${PONTOS_DA_DERROTA} points and 40 credits.`,
+    valendoResumo: `The car on show of someone with similar points and rating joins the grid. Finish ahead of them: +${PONTOS_DA_VITORIA} points. Behind: −${PONTOS_DA_DERROTA}. Credits by your position: from ${PREMIOS.ranking.primeiro} (P1) to ${PREMIOS.ranking.ultimo} (last).`,
     seusPontos: (pontos: number, divisao: string) =>
       `You have ${pontos} points · ${divisao} division`,
     faltam: (faltam: number, divisao: string) => `${faltam} to go for ${divisao}.`,
     precisaConta: 'To race for points, sign in to your account.',
     acharAdversario: 'Find an opponent and start',
-    contra: (apelido: string) => `against @${apelido}`,
+    voltar: 'Change car or track',
     verReplay: 'Replay link',
+    perfilDo: (apelido: string) => `@${apelido}’s profile`,
     ranking: 'See the ranking',
     abaAmigo: 'Against a friend',
     amigo: 'Friends challenge',
     amigoResumo:
-      'Race against the car on show in a friend’s profile or send a challenge link. It does not touch the ranking: it counts for the score between you two and 20 credits each for the pair’s first 3 challenges of the day.',
+      'The car on show in your friend’s profile joins the grid with the official cars. Whoever finishes ahead takes the score. It does not touch the ranking: 20 credits each for the pair’s first 3 challenges of the day.',
     apelidoDoAmigo: 'Friend’s username',
     desafiar: (apelido: string) => (apelido ? `Challenge @${apelido}` : 'Challenge'),
-    ouLink: 'Or send a link: your friend races their car against this car of yours, on this track.',
+    ouLink:
+      'Or send a link: your friend races their car against this car of yours, on this track, with the official cars on the grid.',
     criarLink: 'Create a challenge link',
     criandoLink: 'Creating the link…',
     linkPronto: 'Link ready. It lasts 7 days and can be accepted more than once.',
@@ -117,8 +111,10 @@ const TEXTOS = {
   },
 };
 
-type CorridaNaTela = Pick<CorridaFeitaDTO, 'resultado' | 'voce' | 'venceu'> &
-  Partial<CorridaFeitaDTO>;
+interface NaPista {
+  fonte: FonteDaCorrida;
+  chave: number;
+}
 
 export function CorridaPage() {
   const t = useTextos(TEXTOS);
@@ -128,65 +124,66 @@ export function CorridaPage() {
   const primeira = Math.max(0, vagas.findIndex(Boolean));
   const [vaga, setVaga] = useState<number | null>(null);
   const [circuito, setCircuito] = useState('interlagos');
-  const [estrategia, setEstrategia] = useState<EstrategiaDTO>(ESTRATEGIA_PADRAO);
-  const [adversario, setAdversario] = useState('ferrari');
-  const [corrida, setCorrida] = useState<CorridaNaTela | null>(null);
-  const [acabou, setAcabou] = useState(false);
-  const treino = useTreino();
-  const valendo = useValendo();
+  const [tamanho, setTamanho] = useState<TamanhoDaCorrida>('normal');
+  const [largada, setLargada] = useState<Largada>({ pneu: 'medio', motor: 'normal' });
+  const [naPista, setNaPista] = useState<NaPista | null>(null);
+  const [fim, setFim] = useState<{ fim: FimDaCorridaDTO; abandonou: boolean } | null>(null);
+  const [largando, setLargando] = useState(false);
+  const [erro, setErro] = useState<unknown>(null);
   const carteira = useCarteira();
+  const atualizarCarteira = useAtualizarCarteira();
   const [parametros, setParametros] = useSearchParams();
-  const desafioAoPerfil = useDesafioAoPerfil();
   const criarDesafio = useCriarDesafio();
   const pedido = parametros.get('modo');
   const modo = pedido === 'valendo' || pedido === 'amigo' ? pedido : 'treino';
   const [amigo, setAmigo] = useState(parametros.get('contra') ?? '');
   const apelidoDoAmigo = amigo.trim().replace(/^@/, '');
-  const pedindo = { treino, valendo, amigo: desafioAoPerfil }[modo];
   const mensagem = useMensagemDaConta();
   const vagaEscolhida = vaga ?? primeira;
   const carro = vagas[vagaEscolhida] ?? null;
 
-  function largar() {
-    setAcabou(false);
-    setCorrida(null);
+  async function largar() {
+    setFim(null);
+    setErro(null);
+    setLargando(true);
 
-    if (modo === 'valendo') {
-      valendo.mutate({ vaga: vagaEscolhida, circuito, estrategia }, { onSuccess: setCorrida });
-      return;
+    try {
+      const fonte = conectado
+        ? await largarNoServidor({
+            modo,
+            vaga: vagaEscolhida,
+            circuito,
+            tamanho,
+            ...largada,
+            ...(modo === 'amigo' ? { apelido: apelidoDoAmigo } : {}),
+          })
+        : // Sem conta, o treino roda aqui mesmo, com as mesmas regras e sem créditos.
+          carro && largarNoNavegador(carro, { circuito, tamanho, ...largada });
+      if (fonte) setNaPista((atual) => ({ fonte, chave: (atual?.chave ?? 0) + 1 }));
+    } catch (falha) {
+      setErro(falha);
+    } finally {
+      setLargando(false);
     }
-
-    if (modo === 'amigo') {
-      desafioAoPerfil.mutate(
-        { vaga: vagaEscolhida, circuito, estrategia, apelido: apelidoDoAmigo },
-        { onSuccess: setCorrida },
-      );
-      return;
-    }
-
-    if (conectado) {
-      treino.mutate(
-        { vaga: vagaEscolhida, circuito, estrategia, adversario },
-        { onSuccess: setCorrida },
-      );
-      return;
-    }
-
-    // Sem conta, a corrida roda aqui mesmo, com as mesmas regras.
-    const pista = circuitoDaCorrida(circuito);
-    const meu = carro && carroParaCorrida('voce', carro, null, estrategia);
-    const rival = carroOficial(adversario, ESTRATEGIA_PADRAO);
-    if (!pista || !meu || !rival) return;
-
-    const resultado = simularCorrida({
-      semente: novaSemente(),
-      circuito: pista,
-      carros: [meu, rival],
-    });
-    setCorrida({ resultado, voce: 0, venceu: resultado.ordem[0] === 0 });
   }
 
-  const cores = corrida ? coresDosCarros(corrida.resultado.carros.map((item) => item.equipe)) : [];
+  const aoTerminar = useCallback(
+    (resultado: FimDaCorridaDTO | null, abandonou: boolean) => {
+      if (!resultado) return;
+      setFim({ fim: resultado, abandonou });
+      if (conectado) atualizarCarteira(resultado);
+    },
+    [conectado, atualizarCarteira],
+  );
+
+  const adversario = fim?.fim.adversario;
+  const pista = useRef<HTMLElement | null>(null);
+  const chave = naPista?.chave;
+
+  // Na largada, a corrida sobe para o topo e a tela rola até ela.
+  useEffect(() => {
+    if (chave) pista.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [chave]);
 
   return (
     <>
@@ -210,7 +207,8 @@ export function CorridaPage() {
                 aria-selected={modo === item}
                 className={modo === item ? styles.modoAtivo : styles.modo}
                 onClick={() => {
-                  setCorrida(null);
+                  setNaPista(null);
+                  setFim(null);
                   setParametros(item === 'treino' ? {} : { modo: item }, { replace: true });
                 }}
               >
@@ -245,29 +243,11 @@ export function CorridaPage() {
             aoEscolherVaga={setVaga}
             circuito={circuito}
             aoEscolherCircuito={setCircuito}
-            estrategia={estrategia}
-            aoEscolherEstrategia={setEstrategia}
+            tamanho={tamanho}
+            aoEscolherTamanho={setTamanho}
+            largada={largada}
+            aoEscolherLargada={setLargada}
           />
-
-          {modo === 'treino' && (
-            <div className={styles.grupo}>
-              <label htmlFor={`${id}-adversario`} className={styles.legenda}>
-                {t.adversario}
-              </label>
-              <select
-                id={`${id}-adversario`}
-                className={styles.lista}
-                value={adversario}
-                onChange={(evento) => setAdversario(evento.target.value)}
-              >
-                {EQUIPES.map((equipe) => (
-                  <option key={equipe.id} value={equipe.id}>
-                    {t.oficial} {equipe.nome}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
 
           {modo === 'amigo' && (
             <div className={styles.grupo}>
@@ -300,13 +280,13 @@ export function CorridaPage() {
             className={botao.primario}
             disabled={
               !carro ||
-              pedindo.isPending ||
+              largando ||
               (modo !== 'treino' && !conectado) ||
               (modo === 'amigo' && !apelidoDoAmigo)
             }
-            onClick={largar}
+            onClick={() => void largar()}
           >
-            {pedindo.isPending
+            {largando
               ? t.correndo
               : {
                   treino: t.largar,
@@ -314,9 +294,9 @@ export function CorridaPage() {
                   amigo: t.desafiar(apelidoDoAmigo),
                 }[modo]}
           </button>
-          {pedindo.isError && (
+          {erro !== null && (
             <p className={styles.erro} role="alert">
-              {mensagem(pedindo.error)}
+              {mensagem(erro)}
             </p>
           )}
 
@@ -327,7 +307,7 @@ export function CorridaPage() {
                 type="button"
                 className={botao.secundario}
                 disabled={!carro || criarDesafio.isPending}
-                onClick={() => criarDesafio.mutate({ vaga: vagaEscolhida, circuito, estrategia })}
+                onClick={() => criarDesafio.mutate({ vaga: vagaEscolhida, circuito, ...largada })}
               >
                 {criarDesafio.isPending ? t.criandoLink : t.criarLink}
               </button>
@@ -359,39 +339,44 @@ export function CorridaPage() {
           )}
         </section>
 
-        {corrida && (
-          <section className={styles.cartao} aria-label={t.titulo}>
-            <Replay
-              key={corrida.resultado.semente}
-              resultado={corrida.resultado}
-              nomeDaPista={circuitoDaCorrida(corrida.resultado.circuito)?.nome ?? ''}
-              carros={corrida.resultado.carros.map((item, indice) => ({
-                nome: nomeNoReplay(item, t.oficial),
-                cor: cores[indice] ?? '#fff',
-                seu: indice === corrida.voce,
-              }))}
-              aoTerminar={() => setAcabou(true)}
+        {naPista && (
+          <section
+            ref={pista}
+            className={`${styles.cartao} ${styles.cartaoDaCorrida}`}
+            aria-label={t.titulo}
+          >
+            <CorridaAoVivoTela
+              key={naPista.chave}
+              corrida={naPista.fonte.corrida}
+              fonte={naPista.fonte}
+              nomeDaPista={circuitoDaCorrida(naPista.fonte.corrida.circuito)?.nome ?? ''}
+              aoTerminar={aoTerminar}
             />
-            {acabou && (
-              <ResultadoFinal corrida={corrida} comPremio={conectado}>
-                {corrida.adversario && (
+            {fim && (
+              <ResultadoFinal fim={fim.fim} abandonou={fim.abandonou} comPremio={conectado}>
+                {(adversario || fim.fim.id) && (
                   <p className={styles.detalhe}>
-                    <Link to={caminhoDoPerfil(corrida.adversario)} className={styles.link}>
-                      {t.contra(corrida.adversario)}
-                    </Link>
-                    {corrida.id && (
-                      <>
-                        {' · '}
-                        <Link to={`/corrida/${corrida.id}`} className={styles.link}>
-                          {t.verReplay}
-                        </Link>
-                      </>
+                    {adversario && (
+                      <Link to={caminhoDoPerfil(adversario)} className={styles.link}>
+                        {t.perfilDo(adversario)}
+                      </Link>
+                    )}
+                    {adversario && fim.fim.id && ' · '}
+                    {fim.fim.id && (
+                      <Link to={`/corrida/${fim.fim.id}`} className={styles.link}>
+                        {t.verReplay}
+                      </Link>
                     )}
                   </p>
                 )}
                 <div className={styles.acoes}>
-                  <button type="button" className={botao.primario} onClick={largar}>
-                    {t.deNovo}
+                  <button
+                    type="button"
+                    className={botao.primario}
+                    disabled={largando}
+                    onClick={() => void largar()}
+                  >
+                    {largando ? t.correndo : t.deNovo}
                   </button>
                   {conectado && (
                     <Link to="/garagem" className={botao.secundario}>

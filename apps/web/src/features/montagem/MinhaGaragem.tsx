@@ -1,13 +1,17 @@
 import { fichaDoCarro, LIMITE_DE_CARROS } from '@drs/contracts';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
-import { type Ajustes, type EquipeDaGaragem, type Montagem, equipePorId } from './catalogo';
-import { carroDaMontagem, parametrosDoCarro, useMeusCarros } from './meus-carros';
+import { equipePorId } from './catalogo';
+import { parametrosDoCarro, type useMeusCarros } from './meus-carros';
 import styles from './MontagemPage.module.css';
+
+/** Quanto tempo o "Desfazer" fica na tela depois de excluir um carro. */
+const TEMPO_PARA_DESFAZER = 8000;
 
 const TEXTOS = {
   pt: {
@@ -17,19 +21,34 @@ const TEXTOS = {
     noNavegador: 'Por enquanto eles ficam só neste navegador.',
     entrar: 'Entre para guardar na conta',
     carregando: 'Carregando seus carros…',
-    nome: 'Nome do carro',
     vaga: (numero: number) => `Vaga ${numero}`,
     livre: 'Livre',
     nota: (nota: number) => `nota ${nota}`,
-    exposto: 'Exposto',
-    guardar: 'Guardar aqui',
-    trocar: 'Trocar por este',
+    exposto: 'No perfil',
+    aberto: 'Aberto agora',
     abrir: 'Abrir',
+<<<<<<< HEAD
     expor: 'Expor',
     tirar: 'Tirar',
     guardado: (nome: string, numero: number) => `${nome} guardado na vaga ${numero}.`,
     guardarEste: 'Guardar este carro',
     cheia: 'Todas as vagas estão ocupadas. Escolha abaixo qual carro trocar por este.',
+=======
+    expor: 'Mostrar no perfil',
+    excluir: 'Excluir',
+    perguntaExpor: (nome: string) => `Mostrar ${nome} no seu perfil?`,
+    textoExpor: (novo: string, antigo: string) =>
+      `O seu perfil e a vitrine de garagens passam a mostrar ${novo} no lugar de ${antigo}. ${antigo} continua guardado na vaga.`,
+    simExpor: 'Mostrar no perfil',
+    perguntaExcluir: (nome: string) => `Excluir ${nome}?`,
+    textoExcluir: (numero: number) => `O carro sai da vaga ${numero} e a vaga fica livre.`,
+    textoExcluirExposto: 'Ele também sai do seu perfil e da vitrine de garagens.',
+    simExcluir: 'Excluir carro',
+    excluido: (nome: string, numero: number) => `${nome} saiu da vaga ${numero}.`,
+    desfazer: 'Desfazer',
+    voltou: (nome: string, numero: number) => `${nome} voltou para a vaga ${numero}.`,
+    exposicao: (nome: string) => `${nome} agora aparece no seu perfil.`,
+>>>>>>> origin/main
     verPerfil: 'Ver meu carro exposto',
     correr: 'Levar para a pista',
   },
@@ -40,54 +59,123 @@ const TEXTOS = {
     noNavegador: 'For now they are only saved in this browser.',
     entrar: 'Sign in to keep them in your account',
     carregando: 'Loading your cars…',
-    nome: 'Car name',
     vaga: (numero: number) => `Slot ${numero}`,
     livre: 'Empty',
     nota: (nota: number) => `rating ${nota}`,
-    exposto: 'On show',
-    guardar: 'Keep here',
-    trocar: 'Replace with this one',
+    exposto: 'On profile',
+    aberto: 'Open now',
     abrir: 'Open',
+<<<<<<< HEAD
     expor: 'Show',
     tirar: 'Remove',
     guardado: (nome: string, numero: number) => `${nome} kept in slot ${numero}.`,
     guardarEste: 'Keep this car',
     cheia: 'All slots are taken. Pick below which car to replace with this one.',
+=======
+    expor: 'Show on profile',
+    excluir: 'Delete',
+    perguntaExpor: (nome: string) => `Show ${nome} on your profile?`,
+    textoExpor: (novo: string, antigo: string) =>
+      `Your profile and the garages showcase will show ${novo} instead of ${antigo}. ${antigo} stays in its slot.`,
+    simExpor: 'Show on profile',
+    perguntaExcluir: (nome: string) => `Delete ${nome}?`,
+    textoExcluir: (numero: number) => `The car leaves slot ${numero} and the slot becomes empty.`,
+    textoExcluirExposto: 'It also leaves your profile and the garages showcase.',
+    simExcluir: 'Delete car',
+    excluido: (nome: string, numero: number) => `${nome} left slot ${numero}.`,
+    desfazer: 'Undo',
+    voltou: (nome: string, numero: number) => `${nome} is back in slot ${numero}.`,
+    exposicao: (nome: string) => `${nome} now shows on your profile.`,
+>>>>>>> origin/main
     verPerfil: 'See my car on show',
     correr: 'Take it to the track',
   },
 };
 
 interface Props {
-  equipe: EquipeDaGaragem;
-  montagem: Montagem;
-  tinta: string | null;
-  volante: string | null;
-  /** Guarda o carro marcado como do god mode. */
-  /** Os números postos à mão no god mode. */
-  ajustes?: Ajustes;
-  godMode?: boolean;
+  meus: ReturnType<typeof useMeusCarros>;
+  /** A vaga do carro aberto na garagem agora. */
+  vagaAberta: number | null;
+  /** Mensagem da página (carro guardado), lida pelo leitor de tela. */
+  aviso: { texto: string; vez: number } | null;
 }
 
-/** As vagas da pessoa: guardar o carro montado, abrir um guardado e escolher o exposto. */
-export function MinhaGaragem({
-  equipe,
-  montagem,
-  tinta,
-  volante,
-  ajustes = {},
-  godMode = false,
-}: Props) {
+interface Desfazer {
+  vaga: number;
+  carro: NonNullable<ReturnType<typeof useMeusCarros>['vagas'][number]>;
+  estavaExposto: boolean;
+}
+
+/**
+ * As vagas da pessoa: abrir um carro guardado, escolher o do perfil e
+ * excluir. Mostrar no perfil e excluir perguntam antes; excluir ainda deixa
+ * desfazer por alguns segundos.
+ */
+export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) {
   const t = useTextos(TEXTOS);
-  const idDoNome = useId();
-  const [nome, setNome] = useState('');
+  const id = useId();
   const [aviso, setAviso] = useState('');
-  const { vagas, exposto, naConta, carregando, erro, guardar, expor, tirar } = useMeusCarros();
+  const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
+  const { vagas, exposto, naConta, carregando, erro, expor, tirar, restaurar } = meus;
   const mensagem = useMensagemDaConta();
+  const [janela, confirmar] = useConfirmar();
+
+  // Um carro guardado pela página vira o aviso daqui (e some o "Desfazer").
+  const [vezVista, setVezVista] = useState(avisoDaPagina?.vez ?? 0);
+  if (avisoDaPagina && avisoDaPagina.vez !== vezVista) {
+    setVezVista(avisoDaPagina.vez);
+    setAviso(avisoDaPagina.texto);
+    setDesfazer(null);
+  }
+
+  useEffect(() => {
+    if (!desfazer) return;
+    const relogio = window.setTimeout(() => setDesfazer(null), TEMPO_PARA_DESFAZER);
+    return () => window.clearTimeout(relogio);
+  }, [desfazer]);
+
+  async function mostrarNoPerfil(indice: number) {
+    const carro = vagas[indice];
+    const atual = exposto === null ? null : vagas[exposto];
+    if (!carro) return;
+    if (atual) {
+      const sim = await confirmar({
+        titulo: t.perguntaExpor(carro.nome),
+        texto: <p>{t.textoExpor(carro.nome, atual.nome)}</p>,
+        confirmar: t.simExpor,
+      });
+      if (!sim) return;
+    }
+    expor(indice);
+    setDesfazer(null);
+    setAviso(t.exposicao(carro.nome));
+  }
+
+  async function excluir(indice: number) {
+    const carro = vagas[indice];
+    if (!carro) return;
+    const estavaExposto = exposto === indice;
+    const sim = await confirmar({
+      titulo: t.perguntaExcluir(carro.nome),
+      texto: (
+        <p>
+          {t.textoExcluir(indice + 1)} {estavaExposto && t.textoExcluirExposto}
+        </p>
+      ),
+      confirmar: t.simExcluir,
+      perigo: true,
+    });
+    if (!sim) return;
+    tirar(indice);
+    setDesfazer({ vaga: indice, carro, estavaExposto });
+    setAviso(t.excluido(carro.nome, indice + 1));
+    // O botão sumiu com o carro: o foco vai para o "Desfazer".
+    requestAnimationFrame(() => document.getElementById(`${id}-desfazer`)?.focus());
+  }
 
   return (
-    <section className={styles.minhaGaragem} aria-labelledby={`${idDoNome}-titulo`}>
-      <h2 id={`${idDoNome}-titulo`} className={styles.legenda}>
+    <section className={styles.minhaGaragem} aria-labelledby={`${id}-titulo`}>
+      <h2 id={`${id}-titulo`} className={styles.legenda}>
         {t.titulo}
       </h2>
       <p className={styles.descricao}>
@@ -104,33 +192,6 @@ export function MinhaGaragem({
           {mensagem(erro)}
         </p>
       )}
-      <label htmlFor={idDoNome} className={styles.rotulo}>
-        {t.nome}
-      </label>
-      <input
-        id={idDoNome}
-        className={styles.campoDoNome}
-        value={nome}
-        maxLength={30}
-        placeholder={equipe.nome}
-        onChange={(evento) => setNome(evento.target.value)}
-      />
-      <button
-        type="button"
-        className={botao.primario}
-        onClick={() => {
-          const livre = vagas.indexOf(null);
-          if (livre === -1) {
-            setAviso(t.cheia);
-            return;
-          }
-          const novo = carroDaMontagem(nome, equipe, montagem, tinta, volante, godMode);
-          guardar(livre, novo);
-          setAviso(t.guardado(novo.nome, livre + 1));
-        }}
-      >
-        {t.guardarEste}
-      </button>
       <ul className={styles.vagas}>
         {vagas.map((carro, indice) => {
           const ficha = carro ? fichaDoCarro(carro) : null;
@@ -149,70 +210,68 @@ export function MinhaGaragem({
                     {carro.nome}
                     {ficha && <span className={styles.preco}> · {t.nota(ficha.nota)}</span>}
                     {exposto === indice && <span className={styles.selo}>{t.exposto}</span>}
+                    {vagaAberta === indice && <span className={styles.seloSuave}>{t.aberto}</span>}
                     {carro.godMode && <span className={styles.seloGodMode}>God mode</span>}
                   </>
                 ) : (
                   <span className={styles.preco}>{t.livre}</span>
                 )}
               </span>
-              <span className={styles.acoesDaVaga}>
-                <button
-                  type="button"
-                  className={botao.secundario}
-                  aria-label={`${carro ? t.trocar : t.guardar} · ${t.vaga(indice + 1)}`}
-                  onClick={() => {
-                    const novo = carroDaMontagem(
-                      nome,
-                      equipe,
-                      montagem,
-                      tinta,
-                      volante,
-                      godMode,
-                      ajustes,
-                    );
-                    guardar(indice, novo);
-                    setAviso(t.guardado(novo.nome, indice + 1));
-                  }}
-                >
-                  {carro ? t.trocar : t.guardar}
-                </button>
-                {carro && (
-                  <>
-                    <Link
-                      to={`/garagem?${parametrosDoCarro(carro).toString()}`}
-                      className={botao.secundario}
-                      aria-label={`${t.abrir} ${carro.nome}`}
-                    >
-                      {t.abrir}
-                    </Link>
-                    {exposto !== indice && (
-                      <button
-                        type="button"
-                        className={botao.secundario}
-                        aria-label={`${t.expor} ${carro.nome}`}
-                        onClick={() => expor(indice)}
-                      >
-                        {t.expor}
-                      </button>
-                    )}
+              {carro && (
+                <span className={styles.acoesDaVaga}>
+                  <Link
+                    to={`/garagem?${parametrosDoCarro(carro).toString()}`}
+                    state={{ vaga: indice }}
+                    className={botao.secundario}
+                    aria-label={`${t.abrir} ${carro.nome}`}
+                  >
+                    {t.abrir}
+                  </Link>
+                  {exposto !== indice && (
                     <button
                       type="button"
                       className={botao.secundario}
-                      aria-label={`${t.tirar} ${carro.nome}`}
-                      onClick={() => tirar(indice)}
+                      aria-label={`${t.expor}: ${carro.nome}`}
+                      aria-haspopup={exposto === null ? undefined : 'dialog'}
+                      onClick={() => void mostrarNoPerfil(indice)}
                     >
-                      {t.tirar}
+                      {t.expor}
                     </button>
-                  </>
-                )}
-              </span>
+                  )}
+                  <button
+                    type="button"
+                    className={botao.perigo}
+                    aria-label={`${t.excluir} ${carro.nome}`}
+                    aria-haspopup="dialog"
+                    onClick={() => void excluir(indice)}
+                  >
+                    {t.excluir}
+                  </button>
+                </span>
+              )}
             </li>
           );
         })}
       </ul>
-      <p className={styles.dica} role="status">
-        {aviso}
-      </p>
+      <div className={styles.avisoDaGaragem}>
+        <p className={styles.dica} role="status">
+          {aviso}
+        </p>
+        {desfazer && (
+          <button
+            id={`${id}-desfazer`}
+            type="button"
+            className={botao.secundario}
+            onClick={() => {
+              restaurar(desfazer.vaga, desfazer.carro, desfazer.estavaExposto);
+              setAviso(t.voltou(desfazer.carro.nome, desfazer.vaga + 1));
+              setDesfazer(null);
+            }}
+          >
+            {t.desfazer}
+          </button>
+        )}
+      </div>
       {naConta && vagas.some(Boolean) && <AvisoDeConfirmar />}
       {exposto !== null && (
         <Link to="/meu-carro" className={styles.saibaMais}>
@@ -224,6 +283,7 @@ export function MinhaGaragem({
           {t.correr} →
         </Link>
       )}
+      {janela}
     </section>
   );
 }

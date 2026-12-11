@@ -65,17 +65,10 @@ export function Busca() {
 
   return (
     <>
-      <button
-        type="button"
-        className={styles.campo}
-        onClick={abrir}
-        aria-label={t.rotulo}
-        aria-haspopup="dialog"
-      >
+      <button type="button" className={styles.campo} onClick={abrir} aria-haspopup="dialog">
         <Lupa />
-        <span className={styles.convite} aria-hidden="true">
-          {t.abrir}
-        </span>
+        {/* O nome do botão é o próprio convite (quem usa voz fala o que vê). */}
+        <span className={styles.convite}>{t.abrir}</span>
         <kbd className={styles.atalho} aria-hidden="true">
           Ctrl K
         </kbd>

@@ -1,0 +1,57 @@
+import { createRequire } from 'node:module';
+import { expect, type Page, test } from '@playwright/test';
+
+const axe = createRequire(import.meta.url).resolve('axe-core');
+
+/** Roda o axe (WCAG 2.1 A e AA) e devolve as violações, com os elementos. */
+async function violacoes(page: Page) {
+  await page.addScriptTag({ path: axe });
+  return page.evaluate(async () => {
+    const resultado = await (
+      window as unknown as {
+        axe: {
+          run: (
+            contexto: Document,
+            opcoes: object,
+          ) => Promise<{ violations: { id: string; nodes: { target: string[] }[] }[] }>;
+        };
+      }
+    ).axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    });
+    return resultado.violations.map((violacao) => ({
+      regra: violacao.id,
+      onde: violacao.nodes.map((no) => no.target.join(' ')),
+    }));
+  });
+}
+
+test.describe('acessibilidade da garagem', () => {
+  test('a garagem não tem violações do WCAG AA', async ({ page }) => {
+    await page.goto('/garagem?equipe=ferrari&pneus=macio');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    expect(await violacoes(page)).toEqual([]);
+  });
+
+  test('a janela de guardar prende o foco e não tem violações', async ({ page }) => {
+    await page.goto('/garagem?equipe=ferrari');
+    await page.getByRole('button', { name: 'Guardar carro' }).click();
+    const janela = page.getByRole('dialog', { name: 'Guardar este carro' });
+    await expect(janela).toBeVisible();
+    await expect(janela.getByLabel('Nome do carro')).toBeFocused();
+
+    expect(await violacoes(page)).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(janela).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Guardar carro' })).toBeFocused();
+  });
+
+  test('a vitrine de garagens não tem violações do WCAG AA', async ({ page }) => {
+    await page.goto('/garagens');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    expect(await violacoes(page)).toEqual([]);
+  });
+});

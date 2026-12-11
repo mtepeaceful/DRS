@@ -1,37 +1,49 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
-  type AceiteDeDesafioDTO,
   type CarroMontadoDTO,
   type CarroNaCorrida,
+  type CarroNaLargada,
+  type CarroNaTela,
   type CircuitoDaCorrida,
-  DESAFIOS_PREMIADOS_POR_DUPLA,
-  type DesafioDTO,
-  DIAS_DO_LINK_DE_DESAFIO,
-  type PedidoDeDesafioAoPerfilDTO,
-  type PedidoDeDesafioDTO,
+  type Composto,
+  CorridaAoVivo,
+  type CorridaAoVivoDTO,
   carroOficial,
   carroParaCorrida,
   circuitoDaCorrida,
-  type CorridaFeitaDTO,
+  type DecisaoDaVolta,
+  DESAFIOS_PREMIADOS_POR_DUPLA,
+  type DesafioDTO,
   diaDaCorrida,
+  DIAS_DO_LINK_DE_DESAFIO,
   ESTRATEGIA_PADRAO,
-  type InventarioDTO,
-  LIMITE_DE_CORRIDAS_POR_DIA,
-  novaSemente,
-  type PedidoDeTreinoDTO,
   FAIXA_DE_NOTA,
   FAIXA_DE_PONTOS,
+  type FimDaCorridaDTO,
   fichaComInventario,
-  type PedidoDeCorridaValendoDTO,
+  type InventarioDTO,
+  type LargadaDTO,
+  LIMITE_DE_CORRIDAS_POR_DIA,
+  novaSemente,
+  type PedidoDeDesafioDTO,
+  type PedidoDeLargadaDTO,
+  PLANOS_DE_PNEUS,
+  paraLargada,
+  pneuDeLargada,
   pontosDaCorrida,
   premioDaCorrida,
   problemaNoInventario,
+  REGRAS_DAS_EQUIPES,
+  refazerCorridaAoVivo,
   simularCorrida,
+  TAMANHOS_DA_CORRIDA,
+  TIPO_DO_MODO,
   type TipoDeCorrida,
+  voltasDaCorridaAntiga,
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { Loja } from '../garagem/loja.js';
-import type { Candidato, CorridaRepository } from '../ports/corrida-repository.js';
+import type { Candidato, CorridaGuardada, CorridaRepository } from '../ports/corrida-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
 
 export interface Relogio {
@@ -40,6 +52,9 @@ export interface Relogio {
 }
 
 const RELOGIO_DE_VERDADE: Relogio = { agora: () => new Date(), sortear: Math.random };
+
+/** Sem pedir volta por este tempo, a corrida termina sozinha no piloto automático. */
+export const MINUTOS_PARADA = 10;
 
 /** Confere o carro antes da largada: peças compradas, base liberada e teto. */
 export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: InventarioDTO) {
@@ -60,8 +75,38 @@ export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: Inve
   }
 }
 
-/** As corridas da garagem: o treino contra os carros oficiais e os prêmios. */
+/** O carro de um link de desafio: os novos já vêm prontos; os antigos tinham um plano de pneus. */
+export function largadaDoLink(carro: CarroNaCorrida | CarroNaLargada): CarroNaLargada {
+  if ('pneu' in carro) {
+    return carro;
+  }
+
+  return paraLargada(carro, PLANOS_DE_PNEUS[carro.estrategia.pneus][0], carro.estrategia.motor);
+}
+
+/** Uma corrida acontecendo: fica na memória do servidor, com a semente em segredo. */
+interface Sessao {
+  id: string;
+  usuarioId: string;
+  tipo: TipoDeCorrida;
+  circuito: CircuitoDaCorrida;
+  semente: number;
+  carros: CarroNaLargada[];
+  tela: CarroNaTela[];
+  corrida: CorridaAoVivo;
+  /** O outro carro de usuário (valendo ou amigo), pelo índice. */
+  rival: number | null;
+  rivalId: string | null;
+  rivalApelido: string | null;
+  decisoes: (DecisaoDaVolta | null)[];
+  tocadaEm: number;
+  fim: Promise<FimDaCorridaDTO> | null;
+}
+
+/** As corridas da garagem: ao vivo, volta a volta, contra o grid oficial e outros usuários. */
 export class Corridas {
+  private readonly sessoes = new Map<string, Sessao>();
+
   constructor(
     protected readonly garagens: GaragemRepository,
     protected readonly loja: Loja,
@@ -101,63 +146,6 @@ export class Corridas {
     if (dia === diaDaCorrida(this.relogio.agora()) && corridasHoje >= LIMITE_DE_CORRIDAS_POR_DIA) {
       throw new ErroDaGaragem(429, 'LIMITE_DO_DIA', 'Você já correu bastante hoje. Volte amanhã.');
     }
-  }
-
-  /** Soma os créditos da corrida e conta mais uma corrida no dia. */
-  protected premiar(usuarioId: string, tipo: TipoDeCorrida, venceu: boolean, premiada = true) {
-    const hoje = diaDaCorrida(this.relogio.agora());
-
-    return this.loja.alterar(usuarioId, (atual) => {
-      const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
-      const ganho = premiada ? premioDaCorrida(tipo, venceu, corridasHoje) : 0;
-      const carteira = {
-        ...atual,
-        creditos: atual.creditos + ganho,
-        dia: hoje,
-        corridasHoje: corridasHoje + 1,
-      };
-
-      return { carteira, resultado: { ganho, creditos: carteira.creditos } };
-    });
-  }
-
-  protected semente() {
-    return novaSemente(this.relogio.sortear);
-  }
-
-  /** Corrida de treino: o seu carro contra o carro oficial de uma equipe. */
-  async treino(usuarioId: string, pedido: PedidoDeTreinoDTO): Promise<CorridaFeitaDTO> {
-    const circuito = this.circuito(pedido.circuito);
-    const rival = carroOficial(pedido.adversario, ESTRATEGIA_PADRAO);
-
-    if (!rival) {
-      throw new ErroDaGaragem(404, 'EQUIPE_DESCONHECIDA', 'Essa equipe não existe.');
-    }
-
-    const { carro, inventario } = await this.carroDaVaga(usuarioId, pedido.vaga);
-    await this.conferirLimite(usuarioId);
-
-    const meu = carroParaCorrida('voce', carro, inventario, pedido.estrategia);
-    if (!meu) {
-      throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
-    }
-
-    const resultado = simularCorrida({ semente: this.semente(), circuito, carros: [meu, rival] });
-    const venceu = resultado.ordem[0] === 0;
-    const { ganho, creditos } = await this.premiar(usuarioId, 'treino', venceu);
-
-    return {
-      id: null,
-      tipo: 'treino',
-      resultado,
-      voce: 0,
-      venceu,
-      creditosGanhos: ganho,
-      creditos,
-      pontosGanhos: null,
-      adversario: null,
-      placar: null,
-    };
   }
 
   protected repositorio() {
@@ -205,81 +193,317 @@ export class Corridas {
     return null;
   }
 
-  /** Corrida valendo pontos contra o carro exposto de outro usuário. */
-  async valendo(usuarioId: string, pedido: PedidoDeCorridaValendoDTO): Promise<CorridaFeitaDTO> {
-    const repositorio = this.repositorio();
-    const circuito = this.circuito(pedido.circuito);
+  /** O carro exposto no perfil do amigo, pronto para correr. */
+  private async carroDoAmigo(usuarioId: string, apelido: string | undefined) {
+    const amigo = apelido
+      ? await this.repositorio().candidatoDoPerfil(apelido.replace(/^@/, ''))
+      : null;
+
+    if (amigo?.usuarioId === usuarioId) {
+      throw new ErroDaGaragem(
+        409,
+        'DESAFIO_PROPRIO',
+        'Você não pode desafiar o seu próprio carro.',
+      );
+    }
+
+    const carro =
+      amigo && this.podeCorrer(amigo)
+        ? carroParaCorrida(amigo.usuarioId, amigo.carro, amigo.inventario, ESTRATEGIA_PADRAO)
+        : null;
+
+    if (!amigo || !carro) {
+      throw new ErroDaGaragem(
+        404,
+        'SEM_CARRO_EXPOSTO',
+        'Esse perfil não tem carro exposto para correr.',
+      );
+    }
+
+    return { usuarioId: amigo.usuarioId, apelido: amigo.apelido, carro };
+  }
+
+  /** O começo do dia das corridas (meia-noite em Brasília). */
+  private comecoDoDia() {
+    return new Date(`${diaDaCorrida(this.relogio.agora())}T03:00:00.000Z`);
+  }
+
+  /** Termina no piloto automático as corridas paradas há muito tempo. */
+  async varrer() {
+    const limite = this.relogio.agora().getTime() - MINUTOS_PARADA * 60 * 1000;
+
+    for (const sessao of [...this.sessoes.values()]) {
+      if (sessao.tocadaEm < limite && !sessao.fim) {
+        sessao.corrida.terminar();
+        await this.finalizar(sessao).catch(() => undefined);
+      }
+    }
+  }
+
+  /** Larga uma corrida ao vivo: o seu carro, os 11 oficiais e, se houver, outro usuário. */
+  async largar(usuarioId: string, pedido: PedidoDeLargadaDTO): Promise<LargadaDTO> {
+    await this.varrer();
+
+    // Uma corrida por vez: a anterior termina no piloto automático.
+    for (const sessao of this.sessoes.values()) {
+      if (sessao.usuarioId === usuarioId && !sessao.fim) {
+        sessao.corrida.terminar();
+        await this.finalizar(sessao);
+      }
+    }
+
+    const tipo = TIPO_DO_MODO[pedido.modo];
+    let circuito = this.circuito(pedido.circuito);
+    let rival: { usuarioId: string; apelido: string | null; carro: CarroNaLargada } | null = null;
+
+    if (pedido.modo === 'link') {
+      const desafio = await this.desafioValido(pedido.codigo ?? '');
+      const pista = desafio && circuitoDaCorrida(desafio.circuito);
+      if (!desafio || !pista) {
+        throw new ErroDaGaragem(
+          404,
+          'DESAFIO_EXPIRADO',
+          'Esse link de desafio não existe ou já expirou.',
+        );
+      }
+      if (desafio.criadorId === usuarioId) {
+        throw new ErroDaGaragem(
+          409,
+          'DESAFIO_PROPRIO',
+          'Mande o link para um amigo: você não pode aceitar o seu próprio desafio.',
+        );
+      }
+      circuito = pista;
+      rival = {
+        usuarioId: desafio.criadorId,
+        apelido: desafio.criador,
+        carro: largadaDoLink(desafio.carro),
+      };
+    }
+
+    if (pedido.modo === 'amigo') {
+      const amigo = await this.carroDoAmigo(usuarioId, pedido.apelido);
+      rival = { ...amigo, carro: paraLargada(amigo.carro, 'medio', 'normal') };
+    }
+
     const { carro, inventario } = await this.carroDaVaga(usuarioId, pedido.vaga);
     await this.conferirLimite(usuarioId);
-
-    const meu = carroParaCorrida('voce', carro, inventario, pedido.estrategia);
-    const nota = fichaComInventario(carro, inventario)?.nota ?? 0;
+    const meu = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
     if (!meu) {
       throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
     }
 
-    const { pontos } = await this.loja.carteira(usuarioId);
-    const rival = await this.sortearAdversario(usuarioId, pontos, nota);
-    const carroDoRival =
-      rival && carroParaCorrida(rival.usuarioId, rival.carro, rival.inventario, ESTRATEGIA_PADRAO);
+    if (pedido.modo === 'valendo') {
+      const { pontos } = await this.loja.carteira(usuarioId);
+      const nota = fichaComInventario(carro, inventario)?.nota ?? 0;
+      const sorteado = await this.sortearAdversario(usuarioId, pontos, nota);
+      const carroDele =
+        sorteado &&
+        carroParaCorrida(
+          sorteado.usuarioId,
+          sorteado.carro,
+          sorteado.inventario,
+          ESTRATEGIA_PADRAO,
+        );
+      if (!sorteado || !carroDele) {
+        throw new ErroDaGaragem(
+          404,
+          'SEM_ADVERSARIO',
+          'Ainda não há outro carro exposto para correr. Chame um amigo!',
+        );
+      }
+      rival = {
+        usuarioId: sorteado.usuarioId,
+        apelido: sorteado.apelido,
+        carro: paraLargada(carroDele, 'medio', 'normal'),
+      };
+    }
 
-    if (!rival || !carroDoRival) {
+    const semente = novaSemente(this.relogio.sortear);
+    const voltas = TAMANHOS_DA_CORRIDA[pedido.tamanho];
+    const oficiais = REGRAS_DAS_EQUIPES.flatMap((equipe) => {
+      const oficial = carroOficial(equipe.id, ESTRATEGIA_PADRAO);
+      return oficial ? [oficial] : [];
+    });
+
+    const carros: CarroNaLargada[] = [paraLargada(meu, pedido.pneu, pedido.motor)];
+    const tela: CarroNaTela[] = [{ id: meu.id, nome: meu.nome, equipe: meu.equipe, dono: null }];
+
+    if (rival) {
+      carros.push(rival.carro);
+      tela.push({
+        id: rival.carro.id,
+        nome: rival.carro.nome,
+        equipe: rival.carro.equipe,
+        dono: rival.apelido,
+      });
+    }
+
+    for (const oficial of oficiais) {
+      carros.push(paraLargada(oficial, pneuDeLargada(semente, carros.length), 'normal'));
+      tela.push({ id: oficial.id, nome: oficial.nome, equipe: oficial.equipe, dono: null });
+    }
+
+    const corrida = new CorridaAoVivo({ semente, circuito, voltas, carros });
+    const largada = corrida.largada();
+    const id = randomUUID();
+
+    this.sessoes.set(id, {
+      id,
+      usuarioId,
+      tipo,
+      circuito,
+      semente,
+      carros,
+      tela,
+      corrida,
+      rival: rival ? 1 : null,
+      rivalId: rival?.usuarioId ?? null,
+      rivalApelido: rival?.apelido ?? null,
+      decisoes: [],
+      tocadaEm: this.relogio.agora().getTime(),
+      fim: null,
+    });
+
+    return {
+      id,
+      circuito: circuito.id,
+      voltas,
+      tempoDaVolta: circuito.tempoDaVolta,
+      carros: tela,
+      voce: 0,
+      rival: rival ? 1 : null,
+      voltasDaCorrida: [largada],
+    };
+  }
+
+  private sessao(usuarioId: string, id: string) {
+    const sessao = this.sessoes.get(id);
+
+    if (!sessao || sessao.usuarioId !== usuarioId) {
       throw new ErroDaGaragem(
         404,
-        'SEM_ADVERSARIO',
-        'Ainda não há outro carro exposto para correr. Chame um amigo!',
+        'CORRIDA_ENCERRADA',
+        'Essa corrida já terminou ou não existe mais. Largue de novo.',
       );
     }
 
-    const semente = this.semente();
-    const carros = [meu, carroDoRival];
-    const resultado = simularCorrida({ semente, circuito, carros });
-    const venceu = resultado.ordem[0] === 0;
+    sessao.tocadaEm = this.relogio.agora().getTime();
+    return sessao;
+  }
+
+  /** Anda uma volta com a sua decisão. Na última, devolve também o resultado. */
+  async volta(usuarioId: string, id: string, decisao: DecisaoDaVolta) {
+    const sessao = this.sessao(usuarioId, id);
+
+    if (sessao.corrida.terminou) {
+      return {
+        volta: sessao.corrida.historico.at(-1) ?? sessao.corrida.largada(),
+        fim: await this.finalizar(sessao),
+      };
+    }
+
+    sessao.decisoes.push(decisao);
+    const volta = sessao.corrida.proximaVolta(new Map([[0, decisao]]));
+
+    return { volta, fim: sessao.corrida.terminou ? await this.finalizar(sessao) : null };
+  }
+
+  /** Pula para o fim: as voltas que faltam andam no piloto automático. */
+  async terminar(usuarioId: string, id: string) {
+    const sessao = this.sessao(usuarioId, id);
+    const voltas = sessao.corrida.terminar();
+    return { voltas, fim: await this.finalizar(sessao) };
+  }
+
+  /** Fecha a corrida uma vez só: prêmio, pontos, placar e replay guardado. */
+  private finalizar(sessao: Sessao) {
+    sessao.fim ??= this.fechar(sessao).finally(() => {
+      setTimeout(() => this.sessoes.delete(sessao.id), 60_000).unref?.();
+    });
+    return sessao.fim;
+  }
+
+  private async fechar(sessao: Sessao): Promise<FimDaCorridaDTO> {
+    const { corrida, tipo, usuarioId, rival, rivalId } = sessao;
+    const chegada = corrida.chegada;
+    const posicao = chegada.indexOf(0) + 1;
+    const total = chegada.length;
+    const venceu = rival === null ? posicao === 1 : chegada.indexOf(0) < chegada.indexOf(rival);
     const hoje = diaDaCorrida(this.relogio.agora());
+
+    const dupla =
+      tipo === 'desafio' && rivalId
+        ? await this.repositorio().dupla(usuarioId, rivalId, this.comecoDoDia())
+        : null;
+    const premiada = !dupla || dupla.recentes < DESAFIOS_PREMIADOS_POR_DUPLA;
 
     const premio = await this.loja.alterar(usuarioId, (atual) => {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
-      const ganho = premioDaCorrida('ranking', venceu, corridasHoje);
-      const pontosGanhos = pontosDaCorrida(atual.pontos, venceu);
+      const ganho = premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje) : 0;
+      const pontosGanhos = tipo === 'ranking' ? pontosDaCorrida(atual.pontos, venceu) : null;
       const carteira = {
         ...atual,
         creditos: atual.creditos + ganho,
         dia: hoje,
         corridasHoje: corridasHoje + 1,
-        pontos: atual.pontos + pontosGanhos,
-        vitorias: atual.vitorias + (venceu ? 1 : 0),
-        corridasValendo: atual.corridasValendo + 1,
+        ...(pontosGanhos === null
+          ? {}
+          : {
+              pontos: atual.pontos + pontosGanhos,
+              vitorias: atual.vitorias + (venceu ? 1 : 0),
+              corridasValendo: atual.corridasValendo + 1,
+            }),
       };
 
       return { carteira, resultado: { ganho, creditos: carteira.creditos, pontosGanhos } };
     });
 
-    const { id } = await repositorio.guardar({
-      tipo: 'ranking',
-      circuito: circuito.id,
-      semente,
-      pilotoId: usuarioId,
-      adversarioId: rival.usuarioId,
-      carros,
-      vencedor: resultado.ordem[0] ?? 0,
-      pontos: premio.pontosGanhos,
-    });
+    if (tipo === 'desafio' && rivalId && premiada) {
+      await this.loja.alterar(rivalId, (atual) => ({
+        carteira: { ...atual, creditos: atual.creditos + premioDaCorrida('desafio', 1, 1, 0) },
+        resultado: null,
+      }));
+    }
+
+    let id: string | null = null;
+    if (tipo !== 'treino' && rival !== null) {
+      ({ id } = await this.repositorio().guardar({
+        tipo,
+        versao: 2,
+        circuito: sessao.circuito.id,
+        semente: sessao.semente,
+        voltas: corrida.voltas,
+        pilotoId: usuarioId,
+        adversarioId: rivalId,
+        carros: sessao.carros,
+        rival,
+        decisoes: sessao.decisoes,
+        vencedor: venceu ? 0 : 1,
+        pontos: premio.pontosGanhos,
+      }));
+    }
 
     return {
       id,
-      tipo: 'ranking',
-      resultado,
-      voce: 0,
+      tipo,
+      posicao,
+      total,
       venceu,
       creditosGanhos: premio.ganho,
       creditos: premio.creditos,
       pontosGanhos: premio.pontosGanhos,
-      adversario: rival.apelido,
-      placar: null,
+      adversario: sessao.rivalApelido,
+      placar: dupla
+        ? {
+            voce: dupla.vitoriasDeA + (venceu ? 1 : 0),
+            adversario: dupla.vitoriasDeB + (venceu ? 0 : 1),
+          }
+        : null,
     };
   }
 
-  /** Uma corrida guardada, refeita a partir da semente para o replay. */
+  /** Uma corrida guardada, refeita a partir da semente (e das decisões) para o replay. */
   async replay(id: string) {
     const guardada = await this.repositorio().buscar(id);
     const circuito = guardada && circuitoDaCorrida(guardada.circuito);
@@ -294,130 +518,66 @@ export class Corridas {
       criadaEm: guardada.criadaEm.toISOString(),
       piloto: guardada.piloto,
       adversario: guardada.adversario,
-      resultado: simularCorrida({ semente: guardada.semente, circuito, carros: guardada.carros }),
+      corrida: this.refazer(guardada, circuito),
       pontos: guardada.pontos,
     };
   }
 
-  /** O começo do dia das corridas (meia-noite em Brasília). */
-  private comecoDoDia() {
-    return new Date(`${diaDaCorrida(this.relogio.agora())}T03:00:00.000Z`);
-  }
+  private refazer(guardada: CorridaGuardada, circuito: CircuitoDaCorrida): CorridaAoVivoDTO {
+    const rival = guardada.rival ?? (guardada.versao === 1 ? 1 : null);
+    const donos = (indice: number) =>
+      indice === 0 ? guardada.piloto : indice === rival ? guardada.adversario : null;
 
-  /**
-   * Corre um desafio entre amigos: não mexe nos pontos, paga créditos aos dois
-   * nos primeiros desafios do dia da dupla e devolve o placar entre eles.
-   */
-  private async correrDesafio(
-    usuarioId: string,
-    meu: CarroNaCorrida,
-    rival: { usuarioId: string; apelido: string | null; carro: CarroNaCorrida },
-    circuito: CircuitoDaCorrida,
-  ): Promise<CorridaFeitaDTO> {
-    const repositorio = this.repositorio();
-    const antes = await repositorio.dupla(usuarioId, rival.usuarioId, this.comecoDoDia());
-    const premiada = antes.recentes < DESAFIOS_PREMIADOS_POR_DUPLA;
-
-    const semente = this.semente();
-    const carros = [meu, rival.carro];
-    const resultado = simularCorrida({ semente, circuito, carros });
-    const venceu = resultado.ordem[0] === 0;
-    const { ganho, creditos } = await this.premiar(usuarioId, 'desafio', venceu, premiada);
-
-    if (premiada) {
-      await this.loja.alterar(rival.usuarioId, (atual) => ({
-        carteira: { ...atual, creditos: atual.creditos + premioDaCorrida('desafio', !venceu, 0) },
-        resultado: null,
-      }));
-    }
-
-    const { id } = await repositorio.guardar({
-      tipo: 'desafio',
-      circuito: circuito.id,
-      semente,
-      pilotoId: usuarioId,
-      adversarioId: rival.usuarioId,
-      carros,
-      vencedor: resultado.ordem[0] ?? 0,
-      pontos: null,
-    });
-
-    return {
-      id,
-      tipo: 'desafio',
-      resultado,
-      voce: 0,
-      venceu,
-      creditosGanhos: ganho,
-      creditos,
-      pontosGanhos: null,
-      adversario: rival.apelido,
-      placar: {
-        voce: antes.vitoriasDeA + (venceu ? 1 : 0),
-        adversario: antes.vitoriasDeB + (venceu ? 0 : 1),
-      },
-    };
-  }
-
-  /** O seu carro da vaga, pronto para largar no desafio. */
-  private async meuCarroNoDesafio(
-    usuarioId: string,
-    vaga: number,
-    estrategia: CarroNaCorrida['estrategia'],
-  ) {
-    const { carro, inventario } = await this.carroDaVaga(usuarioId, vaga);
-    const meu = carroParaCorrida(usuarioId, carro, inventario, estrategia);
-
-    if (!meu) {
-      throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
-    }
-
-    return { meu, nota: fichaComInventario(carro, inventario)?.nota ?? 0 };
-  }
-
-  /** Desafia direto o carro exposto no perfil de alguém. */
-  async desafiarPerfil(usuarioId: string, pedido: PedidoDeDesafioAoPerfilDTO) {
-    const repositorio = this.repositorio();
-    const circuito = this.circuito(pedido.circuito);
-    const rival = await repositorio.candidatoDoPerfil(pedido.apelido);
-
-    if (rival?.usuarioId === usuarioId) {
-      throw new ErroDaGaragem(
-        409,
-        'DESAFIO_PROPRIO',
-        'Você não pode desafiar o seu próprio carro.',
+    if (guardada.versao === 2) {
+      const carros = guardada.carros as CarroNaLargada[];
+      const corrida = refazerCorridaAoVivo(
+        { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros },
+        0,
+        guardada.decisoes ?? [],
       );
+      return {
+        circuito: circuito.id,
+        voltas: corrida.voltas,
+        tempoDaVolta: circuito.tempoDaVolta,
+        carros: carros.map((carro, indice) => ({
+          id: carro.id,
+          nome: carro.nome,
+          equipe: carro.equipe,
+          dono: donos(indice),
+        })),
+        voce: 0,
+        rival,
+        voltasDaCorrida: corrida.historico,
+      };
     }
 
-    const carroDoRival =
-      rival && this.podeCorrer(rival)
-        ? carroParaCorrida(rival.usuarioId, rival.carro, rival.inventario, ESTRATEGIA_PADRAO)
-        : null;
-
-    if (!rival || !carroDoRival) {
-      throw new ErroDaGaragem(
-        404,
-        'SEM_CARRO_EXPOSTO',
-        'Esse perfil não tem carro exposto para correr.',
-      );
-    }
-
-    const { meu } = await this.meuCarroNoDesafio(usuarioId, pedido.vaga, pedido.estrategia);
-    await this.conferirLimite(usuarioId);
-
-    return this.correrDesafio(
-      usuarioId,
-      meu,
-      { usuarioId: rival.usuarioId, apelido: rival.apelido, carro: carroDoRival },
+    // Corridas antigas: a simulação de uma vez, só dois carros.
+    const resultado = simularCorrida({
+      semente: guardada.semente,
       circuito,
-    );
+      carros: guardada.carros as CarroNaCorrida[],
+    });
+    return {
+      circuito: circuito.id,
+      voltas: resultado.voltas,
+      tempoDaVolta: circuito.tempoDaVolta,
+      carros: resultado.carros.map((carro, indice) => ({ ...carro, dono: donos(indice) })),
+      voce: 0,
+      rival: 1,
+      voltasDaCorrida: voltasDaCorridaAntiga(resultado),
+    };
   }
 
   /** Cria um link de desafio com o carro da vaga, valendo por alguns dias. */
   async criarDesafio(usuarioId: string, pedido: PedidoDeDesafioDTO): Promise<DesafioDTO> {
     const repositorio = this.repositorio();
     const circuito = this.circuito(pedido.circuito);
-    const { meu, nota } = await this.meuCarroNoDesafio(usuarioId, pedido.vaga, pedido.estrategia);
+    const { carro, inventario } = await this.carroDaVaga(usuarioId, pedido.vaga);
+    const meu = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
+    if (!meu) {
+      throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
+    }
+
     const codigo = randomBytes(6).toString('base64url');
     const expiraEm = new Date(
       this.relogio.agora().getTime() + DIAS_DO_LINK_DE_DESAFIO * 24 * 60 * 60 * 1000,
@@ -428,8 +588,8 @@ export class Corridas {
       criadorId: usuarioId,
       expiraEm,
       circuito: circuito.id,
-      carro: meu,
-      nota,
+      carro: paraLargada(meu, pedido.pneu as Composto, pedido.motor),
+      nota: fichaComInventario(carro, inventario)?.nota ?? 0,
     });
 
     const desafio = await this.desafio(codigo);
@@ -460,38 +620,6 @@ export class Corridas {
         carro: { nome: desafio.carro.nome, equipe: desafio.carro.equipe, nota: desafio.nota },
         expiraEm: desafio.expiraEm.toISOString(),
       }
-    );
-  }
-
-  /** Aceita o link: o seu carro contra o carro de quem desafiou. */
-  async aceitarDesafio(usuarioId: string, codigo: string, aceite: AceiteDeDesafioDTO) {
-    const desafio = await this.desafioValido(codigo);
-    const circuito = desafio && circuitoDaCorrida(desafio.circuito);
-
-    if (!desafio || !circuito) {
-      throw new ErroDaGaragem(
-        404,
-        'DESAFIO_EXPIRADO',
-        'Esse link de desafio não existe ou já expirou.',
-      );
-    }
-
-    if (desafio.criadorId === usuarioId) {
-      throw new ErroDaGaragem(
-        409,
-        'DESAFIO_PROPRIO',
-        'Mande o link para um amigo: você não pode aceitar o seu próprio desafio.',
-      );
-    }
-
-    const { meu } = await this.meuCarroNoDesafio(usuarioId, aceite.vaga, aceite.estrategia);
-    await this.conferirLimite(usuarioId);
-
-    return this.correrDesafio(
-      usuarioId,
-      meu,
-      { usuarioId: desafio.criadorId, apelido: desafio.criador, carro: desafio.carro },
-      circuito,
     );
   }
 }

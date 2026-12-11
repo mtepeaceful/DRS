@@ -418,7 +418,23 @@ export function montagemMaxima() {
     montagem[id] = pecas.reduce((a, b) => (pontos(b) > pontos(a) ? b : a)).id;
   }
 
+  return subir(montagem, nota, () => true);
+}
+
+/**
+ * Troca uma ou duas peças de cada vez enquanto a avaliação subir, só por
+ * montagens que `aceita` deixa (trocar uma só empaca quando um atributo já
+ * passou de 100 ou o teto aperta).
+ */
+function subir(
+  inicial: Montagem,
+  avaliar: (montagem: Montagem) => number,
+  aceita: (montagem: Montagem) => boolean,
+) {
+  const montagem = { ...inicial };
+  let atual = avaliar(montagem);
   let melhorou = true;
+
   while (melhorou) {
     melhorou = false;
     for (const [i, primeira] of REGRAS_DAS_CATEGORIAS.entries()) {
@@ -426,8 +442,10 @@ export function montagemMaxima() {
         for (const a of primeira.pecas) {
           for (const b of segunda.pecas) {
             const candidata = { ...montagem, [primeira.id]: a.id, [segunda.id]: b.id };
-            if (nota(candidata) > nota(montagem) + 1e-9) {
+            const valor = avaliar(candidata);
+            if (valor > atual + 1e-9 && aceita(candidata)) {
               Object.assign(montagem, candidata);
+              atual = valor;
               melhorou = true;
             }
           }
@@ -437,6 +455,61 @@ export function montagemMaxima() {
   }
 
   return montagem;
+}
+
+/** Os atalhos de acerto da garagem. */
+export const ESTILOS_DE_ACERTO = ['nota', 'equilibrado', 'reta', 'curvas', 'confiavel'] as const;
+export type EstiloDeAcerto = (typeof ESTILOS_DE_ACERTO)[number];
+
+const PESOS_DO_ESTILO: Record<Exclude<EstiloDeAcerto, 'equilibrado'>, Record<Atributo, number>> = {
+  nota: PESOS_DA_NOTA,
+  reta: { reta: 0.45, curva: 0.05, tracao: 0.1, frenagem: 0.1, energia: 0.2, confiabilidade: 0.1 },
+  curvas: {
+    reta: 0.02,
+    curva: 0.4,
+    tracao: 0.3,
+    frenagem: 0.15,
+    energia: 0.03,
+    confiabilidade: 0.1,
+  },
+  confiavel: {
+    reta: 0.1,
+    curva: 0.15,
+    tracao: 0.1,
+    frenagem: 0.1,
+    energia: 0.1,
+    confiabilidade: 0.45,
+  },
+};
+
+/**
+ * O acerto pronto de um estilo, dentro das regras da equipe (ou sem regra, no
+ * god mode): melhor nota, equilibrado (o atributo mais fraco o mais alto
+ * possível), pista rápida, pista travada ou à prova de quebra.
+ */
+export function montagemDoEstilo(equipe: RegraDaEquipe, estilo: EstiloDeAcerto, livre = false) {
+  const valores = (montagem: Montagem) => atributosDoCarro(equipe, montagem, livre);
+  const avaliar =
+    estilo === 'equilibrado'
+      ? (montagem: Montagem) => {
+          const lista = Object.values(valores(montagem));
+          return Math.min(...lista) + lista.reduce((a, b) => a + b, 0) / 1000;
+        }
+      : (montagem: Montagem) => {
+          const atributos = valores(montagem);
+          const pesos = PESOS_DO_ESTILO[estilo];
+          return ATRIBUTOS_DO_CARRO.reduce((soma, id) => soma + atributos[id] * pesos[id], 0);
+        };
+  const aceita = livre
+    ? () => true
+    : (montagem: Montagem) =>
+        REGRAS_DAS_CATEGORIAS.every(({ id }) => {
+          const peca = regraDaPeca(montagem, id);
+          const semEsta = { ...montagem, [id]: pecaPadrao(regraDaCategoria(id)).id };
+          return !bloqueioDaPeca(equipe, semEsta, id, peca);
+        });
+
+  return subir(montagemPadrao(), avaliar, aceita);
 }
 
 /** Uma peça qualquer em cada categoria (god mode). */

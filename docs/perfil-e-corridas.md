@@ -38,13 +38,19 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 
 ## Corridas
 
-- **Simulador** (`packages/contracts/src/corrida.ts`): volta a volta, com semente. Ritmo = atributos × pesos da pista, acerto (asas e altura), pneus, modo do motor, bateria, chuva e um pouco de sorte; a confiabilidade decide as quebras. A mesma semente sempre dá a mesma corrida, então só a semente e os carros são guardados e o replay refaz a corrida.
-- **24 pistas** com voltas, pesos e chance de chuva. Traçados de [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, licença em `apps/web/src/features/corrida/TRACADOS-LICENCA.md`).
-- **Treino** (`POST /conta/corridas/treino`): contra o carro oficial de uma equipe. Vitória 30 CR, derrota 10. Sem conta, roda só no navegador e não vale créditos.
-- **Valendo pontos** (`POST /conta/corridas/valendo`): contra o carro exposto de alguém com pontos e nota parecidos. Vitória +30 pontos e 120 CR; derrota −20 pontos e 40 CR. Divisões: Kart, F4 (300), F3 (600), F2 (1.000) e F1 (1.500). Ranking em `/ranking`.
-- **Desafio de amigo:** pelo perfil (`POST /conta/desafios/perfil`) ou por link (`POST /conta/desafios` cria, `GET /desafios/:codigo` abre e `POST /conta/desafios/:codigo/aceitar` corre). O link guarda o carro de quem desafiou como estava na hora e vale 7 dias. Não mexe no ranking: mostra o placar da dupla e paga 20 CR para cada um nos 3 primeiros desafios do dia da dupla.
+- **Corrida ao vivo** (`packages/contracts/src/corrida-ao-vivo.ts`): o seu carro larga com os 11 carros oficiais (e, valendo ou contra amigo, mais o carro do outro usuário). A corrida anda uma volta por vez; a cada volta você decide:
+    - **Box:** parar e pôr macio, médio ou duro (a parada custa 14 s; o pneu gasto perde cada vez mais tempo).
+    - **Motor:** econômico, normal ou ataque (mais rápido, gasta mais bateria e arrisca mais quebra).
+    - **Boost de ultrapassagem:** 3 cargas por corrida, vale uma volta e só a até 1 s do carro da frente; gasta bateria.
+    - Os carros oficiais (e o do outro usuário) decidem sozinhos. Ritmo = atributos × pesos da pista, acerto, pneu, motor, bateria, chuva e um pouco de sorte; a confiabilidade decide as quebras. Mesma semente e mesmas decisões dão a mesma corrida.
+- **Duração:** normal (12 voltas) ou longa (24). Na tela, cada volta leva uns 10 s (2× e 4× para acelerar).
+- **Contra trapaça:** com conta, a corrida roda no servidor (`POST /conta/corridas` larga, `POST /conta/corridas/:id/volta` manda a decisão e recebe a volta, `POST /conta/corridas/:id/fim` termina no piloto automático). A semente não sai do servidor. Cada usuário tem uma corrida por vez; largar outra ou ficar 10 min parado termina a anterior no piloto automático. Se o servidor reiniciar no meio, a corrida some sem custo. Sem conta, o treino roda no navegador e não vale créditos.
+- **24 pistas** com pesos e chance de chuva. Traçados de [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, licença em `apps/web/src/features/corrida/TRACADOS-LICENCA.md`).
+- **Treino:** contra os oficiais. Créditos pela posição, de 40 (1º) a 10 (último).
+- **Valendo pontos:** entra no grid o carro exposto de alguém com pontos e nota parecidos. Chegar na frente dele vale +30 pontos; atrás, −20. Créditos pela posição, de 120 (1º) a 30 (último). Divisões: Kart, F4 (300), F3 (600), F2 (1.000) e F1 (1.500). Ranking em `/ranking`.
+- **Desafio de amigo:** pelo apelido (modo `amigo`) ou por link (`POST /conta/desafios` cria, `GET /desafios/:codigo` abre, e quem aceita larga com o modo `link`). O link guarda o carro de quem desafiou como estava na hora e vale 7 dias. Não mexe no ranking: mostra o placar da dupla e paga 20 CR para cada um nos 3 primeiros desafios do dia da dupla.
 - **Limites:** prêmio cheio nas 10 primeiras corridas do dia (depois, 10%) e no máximo 60 corridas por dia, no horário de Brasília.
-- Corridas valendo e desafios ficam na tabela `corridas`, com replay em `/corrida/:id` e histórico no perfil.
+- Corridas valendo e desafios ficam na tabela `corridas` (`versao` 2 guarda a semente, o grid e as suas decisões; a `versao` 1 é a corrida antiga de dois carros), com replay em `/corrida/:id` e histórico no perfil.
 
 ## Próximos passos
 

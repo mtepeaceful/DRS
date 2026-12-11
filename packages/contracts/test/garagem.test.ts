@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ESTILOS_DE_ACERTO,
+  montagemDoEstilo,
   AJUSTES_MAXIMOS,
   ajustesDe,
   carroDentroDaRegra,
@@ -214,6 +216,34 @@ describe('carroDentroDaRegra e garagemDoUsuarioSchema', () => {
     const antiga = garagemDoUsuarioSchema.parse({ vagas: [carro, null], exposto: 0 });
 
     expect(completarVagas(antiga)).toEqual({ vagas: [carro, null, null, null, null], exposto: 0 });
+  });
+});
+
+describe('acerto pronto', () => {
+  it('fica dentro das regras e do teto, e o "melhor nota" acha o máximo da busca completa', () => {
+    for (const id of ['mercedes', 'audi', 'cadillac']) {
+      for (const estilo of ESTILOS_DE_ACERTO) {
+        const montagem = montagemDoEstilo(equipe(id), estilo);
+        expect(montagemValida(equipe(id), montagem)).toEqual(montagem);
+      }
+    }
+    // Máximos da busca completa dentro do teto: Mercedes 77, Audi 69.
+    expect(
+      notaGeral(atributosDoCarro(equipe('mercedes'), montagemDoEstilo(equipe('mercedes'), 'nota'))),
+    ).toBe(77);
+    expect(
+      notaGeral(atributosDoCarro(equipe('audi'), montagemDoEstilo(equipe('audi'), 'nota'))),
+    ).toBe(69);
+    const rapida = atributosDoCarro(
+      equipe('mercedes'),
+      montagemDoEstilo(equipe('mercedes'), 'reta'),
+    );
+    const travada = atributosDoCarro(
+      equipe('mercedes'),
+      montagemDoEstilo(equipe('mercedes'), 'curvas'),
+    );
+    expect(rapida.reta).toBeGreaterThan(travada.reta);
+    expect(travada.curva).toBeGreaterThan(rapida.curva);
   });
 });
 

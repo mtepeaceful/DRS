@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import {
-  type CarroNaCorrida,
-  type EstrategiaDTO,
-  estrategiaSchema,
-  resultadoDaCorridaSchema,
-} from './corrida.js';
+  COMPOSTOS_DA_CORRIDA,
+  corridaAoVivoSchema,
+  decisaoDaVoltaSchema,
+  TAMANHOS_DA_CORRIDA,
+  type TamanhoDaCorrida,
+  voltaDaCorridaSchema,
+} from './corrida-ao-vivo.js';
+import { type CarroNaCorrida, type EstrategiaDTO, MODOS_DO_MOTOR } from './corrida.js';
 import { fichaComInventario, type InventarioDTO } from './economia.js';
 import { ANO_PADRAO, type CarroMontadoDTO, LIMITE_DE_CARROS, regraDaEquipe } from './garagem.js';
 
@@ -16,11 +19,11 @@ import { ANO_PADRAO, type CarroMontadoDTO, LIMITE_DE_CARROS, regraDaEquipe } fro
 
 export type TipoDeCorrida = 'treino' | 'ranking' | 'desafio';
 
-/** Créditos por corrida: vitória e derrota. */
-export const PREMIOS: Record<TipoDeCorrida, { vitoria: number; derrota: number }> = {
-  treino: { vitoria: 30, derrota: 10 },
-  ranking: { vitoria: 120, derrota: 40 },
-  desafio: { vitoria: 20, derrota: 20 },
+/** Créditos por corrida, do primeiro ao último lugar (no desafio, iguais para todos). */
+export const PREMIOS: Record<TipoDeCorrida, { primeiro: number; ultimo: number }> = {
+  treino: { primeiro: 40, ultimo: 10 },
+  ranking: { primeiro: 120, ultimo: 30 },
+  desafio: { primeiro: 20, ultimo: 20 },
 };
 
 /** Corridas por dia com prêmio cheio. Depois delas, o prêmio cai para 10%. */
@@ -29,8 +32,16 @@ export const CORRIDAS_PREMIADAS_POR_DIA = 10;
 /** O máximo de corridas por dia, somando todos os tipos. */
 export const LIMITE_DE_CORRIDAS_POR_DIA = 60;
 
-export function premioDaCorrida(tipo: TipoDeCorrida, venceu: boolean, corridasHoje: number) {
-  const cheio = venceu ? PREMIOS[tipo].vitoria : PREMIOS[tipo].derrota;
+/** Os créditos pela posição de chegada (1 = primeiro lugar), de `total` carros. */
+export function premioDaCorrida(
+  tipo: TipoDeCorrida,
+  posicao: number,
+  total: number,
+  corridasHoje: number,
+) {
+  const { primeiro, ultimo } = PREMIOS[tipo];
+  const parte = total > 1 ? (Math.min(total, Math.max(1, posicao)) - 1) / (total - 1) : 0;
+  const cheio = Math.round(primeiro - (primeiro - ultimo) * parte);
 
   return corridasHoje < CORRIDAS_PREMIADAS_POR_DIA ? cheio : Math.ceil(cheio / 10);
 }
@@ -82,41 +93,85 @@ export function carroOficial(equipe: string, estrategia: EstrategiaDTO): CarroNa
   );
 }
 
-export const pedidoDeTreinoSchema = z.object({
+export const MODOS_DA_CORRIDA = ['treino', 'valendo', 'amigo', 'link'] as const;
+
+export type ModoDaCorrida = (typeof MODOS_DA_CORRIDA)[number];
+
+/** O tipo guardado de cada modo: o amigo (pelo apelido ou pelo link) é desafio. */
+export const TIPO_DO_MODO: Record<ModoDaCorrida, TipoDeCorrida> = {
+  treino: 'treino',
+  valendo: 'ranking',
+  amigo: 'desafio',
+  link: 'desafio',
+};
+
+/** Largar uma corrida ao vivo: o seu carro, a pista e como você larga. */
+export const pedidoDeLargadaSchema = z.object({
+  modo: z.enum(MODOS_DA_CORRIDA),
   /** A vaga da garagem com o carro que vai correr. */
   vaga: z
     .number()
     .int()
     .min(0)
     .max(LIMITE_DE_CARROS - 1),
+  /** A pista (no link de desafio, vale a do link). */
   circuito: z.string().max(40),
-  estrategia: estrategiaSchema,
-  /** A equipe do carro oficial adversário. */
-  adversario: z.string().max(40),
+  tamanho: z.enum(Object.keys(TAMANHOS_DA_CORRIDA) as [TamanhoDaCorrida, ...TamanhoDaCorrida[]]),
+  pneu: z.enum(COMPOSTOS_DA_CORRIDA),
+  motor: z.enum(MODOS_DO_MOTOR),
+  /** O apelido do amigo, no modo amigo. */
+  apelido: z.string().max(40).optional(),
+  /** O código do link, no modo link. */
+  codigo: z.string().max(16).optional(),
 });
 
-export type PedidoDeTreinoDTO = z.infer<typeof pedidoDeTreinoSchema>;
+export type PedidoDeLargadaDTO = z.infer<typeof pedidoDeLargadaSchema>;
 
-/** Uma corrida feita: o resultado, qual carro é o seu e o que você ganhou. */
-export const corridaFeitaSchema = z.object({
-  /** Id da corrida guardada, quando ela fica guardada (corridas entre usuários). */
+/** A corrida que começou: tudo para mostrar a largada e o id para pedir as voltas. */
+export const largadaSchema = corridaAoVivoSchema.extend({ id: z.string() });
+
+export type LargadaDTO = z.infer<typeof largadaSchema>;
+
+/** Como terminou a corrida para você: posição, prêmio, pontos e placar. */
+export const fimDaCorridaSchema = z.object({
+  /** Id da corrida guardada (corridas entre usuários), para o replay. */
   id: z.string().nullable(),
   tipo: z.enum(['treino', 'ranking', 'desafio']),
-  resultado: resultadoDaCorridaSchema,
-  /** O índice do seu carro em `resultado.carros`. */
-  voce: z.number().int(),
+  /** Sua posição de chegada (1 = venceu) e quantos carros largaram. */
+  posicao: z.number().int(),
+  total: z.number().int(),
+  /** No treino, ganhar a corrida; contra usuário ou amigo, chegar na frente dele. */
   venceu: z.boolean(),
   creditosGanhos: z.number().int(),
   creditos: z.number().int(),
   /** Pontos de ranking que mudaram (só nas corridas valendo). */
   pontosGanhos: z.number().int().nullable(),
-  /** O apelido do dono do outro carro (null no treino). */
+  /** O apelido do dono do outro carro de usuário (null no treino). */
   adversario: z.string().nullable(),
-  /** No desafio de amigo: vitórias de cada lado nos desafios entre os dois. */
+  /** Contra amigo: vitórias de cada lado nos desafios entre os dois. */
   placar: z.object({ voce: z.number().int(), adversario: z.number().int() }).nullable(),
 });
 
-export type CorridaFeitaDTO = z.infer<typeof corridaFeitaSchema>;
+export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;
+
+export const pedidoDeVoltaSchema = z.object({ decisao: decisaoDaVoltaSchema });
+
+export type PedidoDeVoltaDTO = z.infer<typeof pedidoDeVoltaSchema>;
+
+export const respostaDaVoltaSchema = z.object({
+  volta: voltaDaCorridaSchema,
+  fim: fimDaCorridaSchema.nullable(),
+});
+
+export type RespostaDaVoltaDTO = z.infer<typeof respostaDaVoltaSchema>;
+
+/** Pular para o fim: as voltas que faltavam (no piloto automático) e o resultado. */
+export const respostaDoFimSchema = z.object({
+  voltas: z.array(voltaDaCorridaSchema),
+  fim: fimDaCorridaSchema,
+});
+
+export type RespostaDoFimDTO = z.infer<typeof respostaDoFimSchema>;
 
 /** Pontos de ranking de quem desafia: ganha na vitória e perde na derrota (mínimo 0). */
 export const PONTOS_DA_VITORIA = 30;
@@ -151,18 +206,6 @@ export function proximaDivisao(pontos: number) {
   return proxima ? { divisao: proxima, faltam: proxima.minimo - pontos } : null;
 }
 
-export const pedidoDeCorridaValendoSchema = z.object({
-  vaga: z
-    .number()
-    .int()
-    .min(0)
-    .max(LIMITE_DE_CARROS - 1),
-  circuito: z.string().max(40),
-  estrategia: estrategiaSchema,
-});
-
-export type PedidoDeCorridaValendoDTO = z.infer<typeof pedidoDeCorridaValendoSchema>;
-
 /** Uma corrida guardada, aberta para qualquer um ver o replay. */
 export const corridaGuardadaSchema = z.object({
   id: z.string(),
@@ -171,7 +214,8 @@ export const corridaGuardadaSchema = z.object({
   /** Apelido de quem largou a corrida (null se a conta foi excluída). */
   piloto: z.string().nullable(),
   adversario: z.string().nullable(),
-  resultado: resultadoDaCorridaSchema,
+  /** A corrida inteira, volta a volta (quem largou é o `voce`; o outro usuário, o `rival`). */
+  corrida: corridaAoVivoSchema,
   /** Pontos que o piloto ganhou ou perdeu (só no ranking). */
   pontos: z.number().int().nullable(),
 });
@@ -213,29 +257,15 @@ export const DESAFIOS_PREMIADOS_POR_DUPLA = 3;
 /** Por quantos dias um link de desafio vale. */
 export const DIAS_DO_LINK_DE_DESAFIO = 7;
 
-export const pedidoDeDesafioSchema = z.object({
-  vaga: z
-    .number()
-    .int()
-    .min(0)
-    .max(LIMITE_DE_CARROS - 1),
-  circuito: z.string().max(40),
-  estrategia: estrategiaSchema,
+/** Criar um link de desafio: o seu carro, a pista e como você larga. */
+export const pedidoDeDesafioSchema = pedidoDeLargadaSchema.pick({
+  vaga: true,
+  circuito: true,
+  pneu: true,
+  motor: true,
 });
 
 export type PedidoDeDesafioDTO = z.infer<typeof pedidoDeDesafioSchema>;
-
-/** Desafiar direto o carro exposto de um perfil. */
-export const pedidoDeDesafioAoPerfilSchema = pedidoDeDesafioSchema.extend({
-  apelido: z.string().max(40),
-});
-
-export type PedidoDeDesafioAoPerfilDTO = z.infer<typeof pedidoDeDesafioAoPerfilSchema>;
-
-/** Aceitar um link de desafio: o carro e a estratégia de quem aceita. */
-export const aceiteDeDesafioSchema = pedidoDeDesafioSchema.omit({ circuito: true });
-
-export type AceiteDeDesafioDTO = z.infer<typeof aceiteDeDesafioSchema>;
 
 /** Um link de desafio, aberto para quem tem o código. */
 export const desafioSchema = z.object({

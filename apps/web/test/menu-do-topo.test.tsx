@@ -46,7 +46,9 @@ describe('Busca do site', () => {
   it('acha páginas e termos do glossário pelo nome', async () => {
     const { router, usuario } = renderizar('/');
 
-    await usuario.click(await screen.findByRole('button', { name: 'Buscar no site' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Buscar piloto, equipe, circuito…' }),
+    );
     const campo = await screen.findByRole('searchbox', { name: 'O que você procura?' });
 
     await usuario.type(campo, 'safety');

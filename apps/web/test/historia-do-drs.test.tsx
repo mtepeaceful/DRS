@@ -64,7 +64,7 @@ describe('A história do DRS em inglês', () => {
     const { usuario } = renderizar('/historia/drs');
     await screen.findByRole('heading', { name: 'A história do DRS', level: 1 });
 
-    await usuario.click(screen.getByRole('button', { name: 'Read in English' }));
+    await usuario.click(screen.getByRole('button', { name: /Read in English/ }));
 
     expect(
       await screen.findByRole('heading', { name: 'The story of DRS', level: 1 }),
@@ -83,7 +83,7 @@ describe('A história do DRS em inglês', () => {
     expect(zona.getByRole('status')).toHaveTextContent('DRS enabled');
     expect(regua).toHaveAttribute('aria-valuetext', '0.8 seconds');
 
-    await usuario.click(screen.getByRole('button', { name: 'Ler em português' }));
+    await usuario.click(screen.getByRole('button', { name: /Ler em português/ }));
   });
 });
 

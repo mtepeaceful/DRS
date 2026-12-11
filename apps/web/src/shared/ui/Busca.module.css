@@ -28,9 +28,18 @@
     padding: 0;
   }
 
-  .convite,
   .atalho {
     display: none;
+  }
+
+  /* Só a lupa aparece; o convite continua sendo o nome do botão. */
+  .convite {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

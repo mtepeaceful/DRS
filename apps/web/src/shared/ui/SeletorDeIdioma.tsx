@@ -10,7 +10,8 @@ export function SeletorDeIdioma() {
       type="button"
       className={styles.seletor}
       lang={outro === 'en' ? 'en' : 'pt-BR'}
-      aria-label={outro === 'en' ? 'Read in English' : 'Ler em português'}
+      // O nome começa pelo que aparece no botão (EN/PT), para quem usa comando de voz.
+      aria-label={outro === 'en' ? 'EN, Read in English' : 'PT, Ler em português'}
       onClick={() => trocarIdioma(outro)}
     >
       {outro.toUpperCase()}

@@ -110,7 +110,7 @@
 
 .vitrine {
   position: sticky;
-  top: 16px;
+  top: calc(var(--altura-do-cabecalho, 69px) + 12px);
   display: grid;
   /* Sem isso, a tela do 3D (300 px antes de medir) alarga a coluna no celular. */
   grid-template-columns: minmax(0, 1fr);
@@ -608,6 +608,18 @@
 
   .minhaGaragem {
     order: 2;
+  }
+
+  /* A nota e o botão de guardar ficam presos logo abaixo do carro. */
+  .barraDoCarro {
+    position: sticky;
+    top: calc(var(--altura-do-cabecalho, 69px) + clamp(180px, 32vh, 280px));
+    z-index: 2;
+    padding: 8px 12px;
+    border: 1px solid var(--cor-linha);
+    border-radius: var(--raio-pequeno);
+    background: var(--cor-superficie);
+    box-shadow: 0 12px 20px -12px rgb(0 0 0 / 0.9);
   }
 }
 
@@ -1147,4 +1159,324 @@
 .botaoDaLojaSuave:focus-visible {
   outline: 2px solid var(--cor-corrida);
   outline-offset: 2px;
+}
+
+/* ---------- garagem mais fácil ---------- */
+
+/*
+ * No computador, a coluna do carro fica presa enquanto a lista de peças rola:
+ * o carro, a nota e o botão de guardar ficam sempre à vista. Em telas baixas,
+ * a própria coluna rola.
+ */
+@media (min-width: 861px) {
+  .layout > .vitrine {
+    max-height: calc(100dvh - var(--altura-do-cabecalho, 69px) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .layout > .vitrine .palco {
+    height: clamp(240px, min(34vw, 40vh), 420px);
+  }
+
+  .layout > .vitrine .atributos {
+    gap: 6px;
+  }
+}
+
+.barraDoCarro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.notaCurta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--fonte-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.notaCurta strong {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.estadoDoCarro {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.guardado {
+  color: var(--cor-sucesso);
+  font-weight: 700;
+}
+
+.naoGuardado {
+  color: var(--cor-ouro);
+  font-weight: 700;
+}
+
+.barra {
+  position: relative;
+}
+
+.barra > .previaSobe,
+.barra > .previaDesce {
+  position: absolute;
+  inset: 0 auto 0 0;
+  opacity: 0.45;
+}
+
+.barra > .previaSobe {
+  background: var(--cor-sucesso);
+}
+
+.barra > .previaDesce {
+  background: var(--cor-perigo);
+}
+
+.barra > span:not(.previaSobe, .previaDesce) {
+  position: relative;
+}
+
+.valorDaPrevia {
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* As opções ficam curtas: a descrição só aparece na escolhida e na que está
+   sob o mouse ou o foco. O leitor de tela continua lendo todas. */
+.peca .descricao {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.peca:hover .descricao,
+.peca:focus-within .descricao {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+.peca,
+.pecaAtiva,
+.pecaTravada {
+  padding: 8px 12px;
+}
+
+.naNotaSobe,
+.naNotaDesce,
+.naNotaIgual {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.naNotaSobe {
+  background: rgb(95 211 141 / 0.14);
+  color: var(--cor-sucesso);
+}
+
+.naNotaDesce {
+  background: rgb(255 107 107 / 0.14);
+  color: var(--cor-perigo);
+}
+
+.naNotaIgual {
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto-suave);
+}
+
+.verBloqueadas {
+  justify-self: start;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.faixaDeEquipes {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.faixaDeEquipes .listaDeEquipes {
+  grid-template-columns: none;
+  grid-auto-columns: 176px;
+  grid-auto-flow: column;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: x proximity;
+}
+
+.faixaDeEquipes .equipe,
+.faixaDeEquipes .equipeAtiva {
+  scroll-snap-align: start;
+  padding: 8px 10px;
+}
+
+.acertoPronto {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.acertoPronto .descricao {
+  margin: 0;
+}
+
+.botoesDosAtalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.botaoDeAcerto {
+  flex: 0 0 auto;
+  min-height: 36px;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.botaoDeAcerto:hover {
+  border-color: var(--cor-texto);
+}
+
+.avisoDoAcerto,
+.avisoDaGaragem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.avisoDoAcerto:not(:has(button)) .dica:empty,
+.avisoDaGaragem .dica:empty {
+  display: none;
+}
+
+.layout + .minhaGaragem {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--cor-linha);
+  border-radius: calc(var(--raio) * 1.5);
+  background: var(--cor-superficie);
+}
+
+.seloSuave {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  color: var(--cor-texto);
+  font-size: 0.72rem;
+}
+
+.escolhaDaVaga {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolhaDaVaga legend {
+  margin-bottom: 6px;
+}
+
+.opcaoDaVaga,
+.opcaoDaVagaAtiva {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+  cursor: pointer;
+}
+
+.opcaoDaVagaAtiva {
+  border-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.opcaoDaVaga:focus-within,
+.opcaoDaVagaAtiva:focus-within {
+  outline: 2px solid var(--cor-texto);
+  outline-offset: 2px;
+}
+
+.opcaoDaVaga input,
+.opcaoDaVagaAtiva input,
+.marcar input {
+  accent-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.marcar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.avisoDaTroca {
+  margin: 0;
+  color: var(--cor-ouro);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.avisoDaTroca:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra > .previaSobe,
+  .barra > .previaDesce {
+    transition: none;
+  }
 }

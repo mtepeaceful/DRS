@@ -60,6 +60,7 @@ describe('god mode', () => {
     expect(chave).toHaveAttribute('aria-checked', 'false');
     await usuario.click(screen.getByRole('tab', { name: /Aerodinâmica/ }));
     const asa = () => screen.getByRole('group', { name: 'Asa dianteira' });
+    await usuario.click(within(asa()).getByRole('button', { name: /^Ver \d peças? bloqueadas?$/ }));
     expect(within(asa()).getByRole('radio', { name: /Evolução de três elementos/ })).toBeDisabled();
 
     await usuario.click(chave);
@@ -78,7 +79,9 @@ describe('god mode', () => {
     });
     await expect.poll(() => router.state.location.search).toContain('ajuste-curva=37');
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 1' }));
+    await usuario.click(screen.getByRole('button', { name: 'Guardar carro' }));
+    const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    await usuario.click(within(janela).getByRole('button', { name: 'Guardar na vaga 1' }));
     await expect.poll(() => gravacoes.length).toBe(1);
     expect(gravacoes[0]?.vagas[0]?.godMode).toBe(true);
     expect(gravacoes[0]?.vagas[0]?.pecas['ajuste-curva']).toBe('37');

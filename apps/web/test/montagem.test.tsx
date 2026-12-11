@@ -19,6 +19,29 @@ import { CATEGORIAS_EN, PECAS_EN } from '../src/features/montagem/catalogo.en';
 import { renderizar } from './renderizar';
 import { servidor } from './servidor';
 
+type Usuario = ReturnType<typeof renderizar>['usuario'];
+
+/** Abre "Guardar carro", escolhe nome e vaga e confirma. */
+async function guardarCarro(usuario: Usuario, vaga: number, nome?: string) {
+  await usuario.click(await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ }));
+  const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+  if (nome !== undefined) {
+    const campo = within(janela).getByLabelText('Nome do carro');
+    await usuario.clear(campo);
+    await usuario.type(campo, nome);
+  }
+  await usuario.click(within(janela).getByRole('radio', { name: new RegExp(`^Vaga ${vaga}`) }));
+  const confirmar = within(janela).getAllByRole('button').at(-1) as HTMLElement;
+  await usuario.click(confirmar);
+  return confirmar;
+}
+
+/** Responde a janela de confirmação com o botão de nome `botao`. */
+async function responder(usuario: Usuario, titulo: string | RegExp, botao: string) {
+  const janela = await screen.findByRole('dialog', { name: titulo });
+  await usuario.click(within(janela).getByRole('button', { name: botao }));
+}
+
 function equipe(id: string) {
   const encontrada = equipePorId(id);
 
@@ -211,6 +234,8 @@ describe('Garagem com peças', () => {
 
     await usuario.click(await screen.findByRole('tab', { name: /Aerodinâmica/ }));
     const asa = screen.getByRole('group', { name: 'Asa dianteira' });
+    expect(within(asa).queryByRole('radio', { name: /Evolução de três elementos/ })).toBeNull();
+    await usuario.click(within(asa).getByRole('button', { name: /^Ver \d peças? bloqueadas?$/ }));
     const evolucao = within(asa).getByRole('radio', { name: /Evolução de três elementos/ });
 
     expect(evolucao).toBeDisabled();
@@ -300,11 +325,12 @@ describe('Garagem com peças em inglês', () => {
     const { usuario } = renderizar('/garagem?equipe=cadillac');
     await screen.findByRole('heading', { name: 'Monte o carro da equipe' });
 
-    await usuario.click(screen.getByRole('button', { name: 'Read in English' }));
+    await usuario.click(screen.getByRole('button', { name: /Read in English/ }));
 
     expect(await screen.findByRole('heading', { name: 'Build the team’s car' })).toBeVisible();
     await usuario.click(screen.getByRole('tab', { name: /Aero/ }));
     const asa = screen.getByRole('group', { name: 'Front wing' });
+    await usuario.click(within(asa).getByRole('button', { name: /^See \d locked parts?$/ }));
     const evolucao = within(asa).getByRole('radio', { name: /Three-element upgrade/ });
     expect(evolucao).toHaveAccessibleDescription('Beyond Cadillac’s technology (needs level 3).');
     expect(screen.getByText('Cost cap')).toBeVisible();
@@ -312,7 +338,7 @@ describe('Garagem com peças em inglês', () => {
   });
 });
 
-describe('Minha garagem e meu carro', () => {
+describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -320,10 +346,13 @@ describe('Minha garagem e meu carro', () => {
   it('guarda até dois carros, expõe o primeiro e mostra o exposto no perfil', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=ferrari&pneus=macio');
 
-    await usuario.type(await screen.findByLabelText('Nome do carro'), 'Rossa veloz');
-    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 1' }));
-    expect(screen.getByText('Rossa veloz guardado na vaga 1.')).toBeVisible();
-    expect(screen.getByText('Exposto')).toBeVisible();
+    expect(await screen.findByText('Ainda não guardado')).toBeVisible();
+    await guardarCarro(usuario, 1, 'Rossa veloz');
+    expect(
+      await screen.findByText('Rossa veloz guardado na vaga 1 e mostrado no seu perfil.'),
+    ).toBeVisible();
+    expect(screen.getByText('No perfil')).toBeVisible();
+    expect(screen.getByText('Guardado na vaga 1')).toBeVisible();
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
     expect(salvos.exposto).toBe(0);
@@ -350,16 +379,33 @@ describe('Minha garagem e meu carro', () => {
   it('troca o carro exposto e tira um carro da vaga', async () => {
     const { usuario } = renderizar('/garagem?equipe=audi');
 
-    await usuario.click(await screen.findByRole('button', { name: 'Guardar aqui · Vaga 1' }));
-    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 2' }));
-    await usuario.click(screen.getByRole('button', { name: 'Expor Audi' }));
+    await guardarCarro(usuario, 1, 'Prata');
+    await guardarCarro(usuario, 2, 'Dourado');
+    const ler = () => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
 
-    expect(JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').exposto).toBe(1);
+    // Trocar o carro do perfil pergunta antes; cancelar não muda nada.
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar no perfil: Dourado' }));
+    await responder(usuario, 'Mostrar Dourado no seu perfil?', 'Cancelar');
+    expect(ler().exposto).toBe(0);
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar no perfil: Dourado' }));
+    await responder(usuario, 'Mostrar Dourado no seu perfil?', 'Mostrar no perfil');
+    expect(ler().exposto).toBe(1);
 
-    await usuario.click(screen.getAllByRole('button', { name: 'Tirar Audi' })[1] as HTMLElement);
-    const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
-    expect(salvos.vagas[1]).toBeNull();
-    expect(salvos.exposto).toBe(0);
+    // Excluir pergunta, avisa que sai do perfil e deixa desfazer.
+    await usuario.click(screen.getByRole('button', { name: 'Excluir Dourado' }));
+    const janela = await screen.findByRole('dialog', { name: 'Excluir Dourado?' });
+    expect(janela).toHaveTextContent('Ele também sai do seu perfil');
+    await usuario.click(within(janela).getByRole('button', { name: 'Excluir carro' }));
+    expect(ler().vagas[1]).toBeNull();
+    expect(ler().exposto).toBe(0);
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(screen.getByRole('button', { name: 'Desfazer' }));
+
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(ler().vagas[1]).toMatchObject({ nome: 'Dourado' });
+    expect(ler().exposto).toBe(1);
+    expect(screen.getByText('Dourado voltou para a vaga 2.')).toBeVisible();
   });
 
   it('sem carro guardado, o perfil leva à garagem', async () => {
@@ -383,7 +429,7 @@ describe('Minha garagem e meu carro', () => {
   });
 });
 
-describe('Minha garagem na conta', () => {
+describe('Minha garagem na conta', { timeout: 20_000 }, () => {
   const carroDaAudi = {
     versao: 1,
     nome: 'Prata',
@@ -431,7 +477,7 @@ describe('Minha garagem na conta', () => {
     expect(screen.getByText(/Eles ficam salvos na sua conta\./)).toBeVisible();
     expect(screen.queryByRole('link', { name: /Entre para guardar na conta/ })).toBeNull();
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar aqui · Vaga 2' }));
+    await guardarCarro(usuario, 2);
 
     await expect.poll(() => gravacoes.length).toBe(1);
     expect(gravacoes[0]?.vagas[1]).toMatchObject({ base: { equipe: 'ferrari' } });
@@ -466,7 +512,8 @@ describe('Minha garagem na conta', () => {
     const { usuario } = renderizar('/garagem?equipe=ferrari');
 
     await screen.findByText('Prata');
-    await usuario.click(screen.getByRole('button', { name: 'Trocar por este · Vaga 1' }));
+    const confirmar = await guardarCarro(usuario, 1);
+    expect(confirmar).toHaveTextContent('Trocar e guardar na vaga 1');
 
     expect(
       await screen.findByText(/Esse carro usa peças que a equipe não pode usar/),
@@ -475,25 +522,83 @@ describe('Minha garagem na conta', () => {
   });
 });
 
-describe('Guardar este carro', () => {
+describe('Guardar carro', { timeout: 20_000 }, () => {
   beforeEach(() => localStorage.clear());
 
-  it('guarda na primeira vaga livre e avisa quando as duas estão ocupadas', async () => {
+  it('sugere a primeira vaga livre e pede confirmação para trocar um carro guardado', async () => {
     const { usuario } = renderizar('/garagem?equipe=ferrari');
-    const guardar = await screen.findByRole('button', { name: 'Guardar este carro' });
 
-    await usuario.click(guardar);
-    await usuario.click(guardar);
-    await usuario.click(guardar);
+    await guardarCarro(usuario, 1);
+    await usuario.click(screen.getByRole('button', { name: 'Guardar carro' }));
+    let janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    expect(within(janela).getByRole('radio', { name: /^Vaga 2 · livre/ })).toBeChecked();
+    await usuario.click(within(janela).getByRole('button', { name: 'Guardar na vaga 2' }));
+
+    // Com as vagas cheias, nada vem marcado e trocar avisa o que se perde.
+    await usuario.click(screen.getByRole('button', { name: 'Guardar carro' }));
+    janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    await usuario.click(within(janela).getByRole('button', { name: 'Guardar carro' }));
+    expect(within(janela).getByRole('alert')).toHaveTextContent('Escolha uma vaga.');
+    await usuario.click(within(janela).getByRole('radio', { name: /^Vaga 1 · Ferrari/ }));
+    expect(janela).toHaveTextContent('Ferrari (nota 68) sai da vaga 1');
+    await usuario.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(screen.getByRole('button', { name: 'Guardar carro' }));
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
     expect(salvos.vagas.map((carro: { nome: string } | null) => carro?.nome)).toEqual([
       'Ferrari',
       'Ferrari',
     ]);
-    expect(
-      screen.getByText('As duas vagas estão ocupadas. Escolha abaixo qual carro trocar por este.'),
-    ).toBeVisible();
+  });
+
+  it('voltar ao padrão pergunta antes e deixa desfazer', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=ferrari&pneus=macio');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Voltar ao padrão' }));
+    await responder(usuario, 'Voltar ao padrão?', 'Cancelar');
+    expect(router.state.location.search).toContain('pneus=macio');
+
+    await usuario.click(screen.getByRole('button', { name: 'Voltar ao padrão' }));
+    await responder(usuario, 'Voltar ao padrão?', 'Voltar ao padrão');
+    expect(router.state.location.search).toBe('?equipe=ferrari');
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(router.state.location.search).toContain('pneus=macio');
+  });
+
+  it('o acerto pronto troca as peças dentro do teto', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=mercedes');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Melhor nota' }));
+    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 77.')).toBeVisible();
+    expect(router.state.location.search).not.toBe('?equipe=mercedes');
+    expect(screen.getByText(/^Sobram US\$ \d+ mi/)).toBeVisible();
+  });
+
+  it('sair com o carro sem guardar pergunta antes', async () => {
+    const { usuario, router } = renderizar('/garagem?equipe=ferrari&pneus=macio');
+
+    await usuario.click(await screen.findByRole('link', { name: 'Glossário' }));
+    await responder(usuario, 'Sair sem guardar?', 'Continuar montando');
+    expect(router.state.location.pathname).toBe('/garagem');
+
+    await usuario.click(screen.getByRole('link', { name: 'Glossário' }));
+    await responder(usuario, 'Sair sem guardar?', 'Sair sem guardar');
+    await expect.poll(() => router.state.location.pathname).toBe('/glossario');
+  });
+
+  it('as abas andam com as setas do teclado', async () => {
+    const { usuario } = renderizar('/garagem?equipe=ferrari');
+
+    const base = await screen.findByRole('tab', { name: 'Base' });
+    base.focus();
+    await usuario.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: /Pintura/ })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: /Pintura/ })).toHaveAttribute('aria-selected', 'true');
+    await usuario.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: /Acerto/ })).toHaveFocus();
   });
 });
 

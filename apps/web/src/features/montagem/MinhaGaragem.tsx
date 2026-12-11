@@ -27,13 +27,6 @@ const TEXTOS = {
     exposto: 'No perfil',
     aberto: 'Aberto agora',
     abrir: 'Abrir',
-<<<<<<< HEAD
-    expor: 'Expor',
-    tirar: 'Tirar',
-    guardado: (nome: string, numero: number) => `${nome} guardado na vaga ${numero}.`,
-    guardarEste: 'Guardar este carro',
-    cheia: 'Todas as vagas estão ocupadas. Escolha abaixo qual carro trocar por este.',
-=======
     expor: 'Mostrar no perfil',
     excluir: 'Excluir',
     perguntaExpor: (nome: string) => `Mostrar ${nome} no seu perfil?`,
@@ -48,7 +41,6 @@ const TEXTOS = {
     desfazer: 'Desfazer',
     voltou: (nome: string, numero: number) => `${nome} voltou para a vaga ${numero}.`,
     exposicao: (nome: string) => `${nome} agora aparece no seu perfil.`,
->>>>>>> origin/main
     verPerfil: 'Ver meu carro exposto',
     correr: 'Levar para a pista',
   },
@@ -65,13 +57,6 @@ const TEXTOS = {
     exposto: 'On profile',
     aberto: 'Open now',
     abrir: 'Open',
-<<<<<<< HEAD
-    expor: 'Show',
-    tirar: 'Remove',
-    guardado: (nome: string, numero: number) => `${nome} kept in slot ${numero}.`,
-    guardarEste: 'Keep this car',
-    cheia: 'All slots are taken. Pick below which car to replace with this one.',
-=======
     expor: 'Show on profile',
     excluir: 'Delete',
     perguntaExpor: (nome: string) => `Show ${nome} on your profile?`,
@@ -86,7 +71,6 @@ const TEXTOS = {
     desfazer: 'Undo',
     voltou: (nome: string, numero: number) => `${nome} is back in slot ${numero}.`,
     exposicao: (nome: string) => `${nome} now shows on your profile.`,
->>>>>>> origin/main
     verPerfil: 'See my car on show',
     correr: 'Take it to the track',
   },

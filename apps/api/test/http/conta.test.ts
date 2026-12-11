@@ -6,6 +6,8 @@ import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
 import { bancoDaContaEmMemoria, novoBancoDaConta } from '../../src/infra/criar-repositorios.js';
 import {
   CampeoesRepositoryEmMemoria,
+  CarteiraRepositoryEmMemoria,
+  CorridaRepositoryEmMemoria,
   EquipeRepositoryEmMemoria,
   GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
@@ -31,13 +33,17 @@ async function criarApp({
   falhas = [];
   const equipes = new EquipeRepositoryEmMemoria();
   const dadosDaConta = novoBancoDaConta();
+  const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
+  const carteiras = new CarteiraRepositoryEmMemoria();
   app = await buildApp(
     {
       equipes,
       pilotos: new PilotoRepositoryEmMemoria(equipes),
       importacoes: new ImportacaoRepositoryEmMemoria(),
       campeoes: new CampeoesRepositoryEmMemoria(),
-      garagens: new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios),
+      garagens,
+      carteiras,
+      corridas: new CorridaRepositoryEmMemoria(() => dadosDaConta.usuarios, garagens, carteiras),
     },
     {
       ...configuracaoDeTeste,
@@ -379,6 +385,7 @@ describe('garagem na conta', () => {
     const cookie = cookieDe(await cadastrar());
 
     const vazia = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
+    await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
     const guardada = await guardar({ vagas: [null, carro], exposto: 1 }, cookie);
     const lida = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
 
@@ -580,5 +587,411 @@ describe('god mode', () => {
 
     const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
     expect(perfil.statusCode).toBe(200);
+  });
+});
+
+describe('loja da garagem', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: { 'asa-dianteira': 'carga' },
+    pintura: null,
+    volante: null,
+  };
+
+  function carteira(cookie: string) {
+    return app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } });
+  }
+
+  function guardar(cookie: string, garagem: object) {
+    return app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: garagem,
+      headers: { origin: SITE, cookie },
+    });
+  }
+
+  it('começa com 1.500 créditos e o inventário vazio', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    expect((await app.inject({ method: 'GET', url: '/conta/carteira' })).statusCode).toBe(401);
+    expect((await carteira(cookie)).json()).toEqual({
+      creditos: 1500,
+      pontos: 0,
+      inventario: { pecas: {}, bases: [] },
+      godMode: false,
+    });
+  });
+
+  it('compra, evolui e vende uma peça, cobrando e devolvendo os créditos', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    const comprada = await postar(
+      '/loja/comprar',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(comprada.json()).toMatchObject({
+      creditos: 1100,
+      inventario: { pecas: { 'asa-dianteira:carga': 1 } },
+    });
+
+    const repetida = await postar(
+      '/loja/comprar',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(repetida.json()).toMatchObject({ codigo: 'JA_TEM_A_PECA' });
+
+    const evoluida = await postar(
+      '/loja/evoluir',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(evoluida.json()).toMatchObject({
+      creditos: 900,
+      inventario: { pecas: { 'asa-dianteira:carga': 2 } },
+    });
+
+    const vendida = await postar(
+      '/loja/vender',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(vendida.json()).toMatchObject({ creditos: 1200, inventario: { pecas: {} } });
+  });
+
+  it('recusa sem créditos, peça grátis e peça que não existe', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    for (const peca of ['evolucao', 'carga', 'arrasto']) {
+      await postar('/loja/comprar', { categoria: 'asa-dianteira', peca }, cookie);
+    }
+    const semCreditos = await postar(
+      '/loja/comprar',
+      { categoria: 'assoalho', peca: 'borda' },
+      cookie,
+    );
+    const gratis = await postar('/loja/comprar', { categoria: 'pneus', peca: 'macio' }, cookie);
+    const inventada = await postar(
+      '/loja/comprar',
+      { categoria: 'asa-dianteira', peca: 'foguete' },
+      cookie,
+    );
+
+    expect(semCreditos.statusCode).toBe(409);
+    expect(semCreditos.json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
+    expect(gratis.json()).toMatchObject({ codigo: 'PECA_GRATIS' });
+    expect(inventada.statusCode).toBe(404);
+  });
+
+  it('só guarda carro com as peças compradas, e não vende peça em uso', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+
+    const semAPeca = await guardar(cookie, { vagas: [carro, null], exposto: 0 });
+    expect(semAPeca.statusCode).toBe(422);
+    expect(semAPeca.json()).toMatchObject({ codigo: 'PECA_NAO_COMPRADA' });
+
+    await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
+    expect((await guardar(cookie, { vagas: [carro, null], exposto: 0 })).statusCode).toBe(200);
+
+    const emUso = await postar(
+      '/loja/vender',
+      { categoria: 'asa-dianteira', peca: 'carga' },
+      cookie,
+    );
+    expect(emUso.json()).toMatchObject({ codigo: 'PECA_EM_USO' });
+  });
+
+  it('as duas primeiras bases são grátis e as outras custam 1.000 créditos', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    const haas = { ...carro, nome: 'Haas', base: { ano: 2026, equipe: 'haas' }, pecas: {} };
+    const audi = { ...haas, nome: 'Audi', base: { ano: 2026, equipe: 'audi' } };
+
+    expect(
+      (await guardar(cookie, { vagas: [{ ...carro, pecas: {} }, null], exposto: 0 })).statusCode,
+    ).toBe(200);
+    expect((await carteira(cookie)).json().inventario.bases).toEqual(['ferrari']);
+
+    const segunda = await guardar(cookie, { vagas: [{ ...carro, pecas: {} }, haas], exposto: 0 });
+    expect(segunda.statusCode).toBe(200);
+    expect((await carteira(cookie)).json().inventario.bases).toEqual(['ferrari', 'haas']);
+
+    const terceira = await guardar(cookie, { vagas: [audi, haas], exposto: 0 });
+    expect(terceira.json()).toMatchObject({ codigo: 'BASE_NAO_LIBERADA' });
+
+    const liberada = await postar('/loja/base', { equipe: 'audi' }, cookie);
+    expect(liberada.json()).toMatchObject({
+      creditos: 500,
+      inventario: { bases: ['ferrari', 'haas', 'audi'] },
+    });
+    expect((await guardar(cookie, { vagas: [audi, haas], exposto: 0 })).statusCode).toBe(200);
+  });
+
+  it('com o god mode ligado, a loja não cobra', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const cookie = cookieDe(await cadastrar());
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/god-mode',
+      payload: { ligado: true },
+      headers: { origin: SITE, cookie },
+    });
+
+    const comprada = await postar(
+      '/loja/comprar',
+      { categoria: 'assoalho', peca: 'borda' },
+      cookie,
+    );
+    expect(comprada.json()).toMatchObject({ creditos: 1500, godMode: true });
+  });
+});
+
+describe('corrida de treino', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+  const pedido = {
+    vaga: 0,
+    circuito: 'interlagos',
+    estrategia: { pneus: 'medio-duro', motor: 'normal' },
+    adversario: 'cadillac',
+  };
+
+  async function comCarro() {
+    const cookie = cookieDe(await cadastrar());
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: { vagas: [carro, null], exposto: 0 },
+      headers: { origin: SITE, cookie },
+    });
+    return cookie;
+  }
+
+  it('corre contra o carro oficial e paga os créditos do treino', async () => {
+    await criarApp();
+    const cookie = await comCarro();
+
+    const corrida = await postar('/corridas/treino', pedido, cookie);
+
+    expect(corrida.statusCode).toBe(200);
+    const feita = corrida.json();
+    expect(feita).toMatchObject({ tipo: 'treino', voce: 0, pontosGanhos: null });
+    expect(feita.resultado.carros.map((item: { id: string }) => item.id)).toEqual([
+      'voce',
+      'oficial:cadillac',
+    ]);
+    expect(feita.creditosGanhos).toBe(feita.venceu ? 30 : 10);
+    expect(feita.creditos).toBe(1500 + feita.creditosGanhos);
+  });
+
+  it('recusa vaga vazia, pista que não existe e quem não entrou', async () => {
+    await criarApp();
+    const cookie = await comCarro();
+
+    expect((await postar('/corridas/treino', { ...pedido, vaga: 1 }, cookie)).json()).toMatchObject(
+      { codigo: 'VAGA_VAZIA' },
+    );
+    expect(
+      (await postar('/corridas/treino', { ...pedido, circuito: 'lua' }, cookie)).statusCode,
+    ).toBe(404);
+    expect((await postar('/corridas/treino', pedido)).statusCode).toBe(401);
+  });
+
+  it('depois de 10 corridas no dia, o prêmio cai para 10%', async () => {
+    await criarApp();
+    const cookie = await comCarro();
+    const premios: number[] = [];
+
+    for (let vez = 0; vez < 11; vez += 1) {
+      premios.push((await postar('/corridas/treino', pedido, cookie)).json().creditosGanhos);
+    }
+
+    expect(premios.slice(0, 10).every((premio) => premio === 30 || premio === 10)).toBe(true);
+    expect([3, 1]).toContain(premios[10]);
+  });
+});
+
+describe('corridas valendo pontos', () => {
+  const carro = {
+    versao: 1,
+    nome: 'Vermelhinho',
+    base: { ano: 2026, equipe: 'ferrari' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+  const pedido = {
+    vaga: 0,
+    circuito: 'monza',
+    estrategia: { pneus: 'medio-duro', motor: 'normal' },
+  };
+
+  async function confirmar() {
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+  }
+
+  async function piloto(apelido: string, equipe = 'ferrari') {
+    const cookie = cookieDe(
+      await cadastrar({ email: `${apelido}@exemplo.com`, username: apelido, newsletter: false }),
+    );
+    await confirmar();
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: {
+        vagas: [{ ...carro, nome: `Carro de ${apelido}`, base: { ano: 2026, equipe } }, null],
+        exposto: 0,
+      },
+      headers: { origin: SITE, cookie },
+    });
+    return cookie;
+  }
+
+  it('sem outro carro exposto, avisa que não há adversário', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+
+    const corrida = await postar('/corridas/valendo', pedido, mello);
+
+    expect(corrida.statusCode).toBe(404);
+    expect(corrida.json()).toMatchObject({ codigo: 'SEM_ADVERSARIO' });
+  });
+
+  it('corre contra o carro exposto de outro usuário, soma pontos e guarda o replay', async () => {
+    await criarApp();
+    await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+
+    const feita = (await postar('/corridas/valendo', pedido, mello)).json();
+
+    expect(feita).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', voce: 0 });
+    expect(feita.pontosGanhos).toBe(feita.venceu ? 30 : 0);
+    expect(feita.creditosGanhos).toBe(feita.venceu ? 120 : 40);
+
+    const replay = await app.inject({ method: 'GET', url: `/corridas/${feita.id}` });
+    expect(replay.json()).toMatchObject({ piloto: 'Mello', adversario: 'Gabi', tipo: 'ranking' });
+    expect(replay.json().resultado).toEqual(feita.resultado);
+
+    const ranking = (await app.inject({ method: 'GET', url: '/ranking' })).json();
+    expect(ranking.pilotos).toEqual([
+      { apelido: 'Mello', pontos: feita.pontosGanhos, vitorias: feita.venceu ? 1 : 0, corridas: 1 },
+    ]);
+
+    const perfil = (await app.inject({ method: 'GET', url: '/perfis/gabi' })).json();
+    expect(perfil.corridas.historico).toEqual([
+      expect.objectContaining({ contra: 'Mello', largou: false, venceu: !feita.venceu }),
+    ]);
+  });
+
+  it('não acha corrida que não existe', async () => {
+    await criarApp();
+
+    expect(
+      (await app.inject({ method: 'GET', url: '/corridas/00000000-0000-4000-8000-000000000000' }))
+        .statusCode,
+    ).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/corridas/abc' })).statusCode).toBe(400);
+  });
+
+  async function creditos(cookie: string) {
+    const carteira = await app.inject({
+      method: 'GET',
+      url: '/conta/carteira',
+      headers: { cookie },
+    });
+    return carteira.json().creditos as number;
+  }
+
+  it('desafia o carro do perfil sem mexer nos pontos e mostra o placar da dupla', async () => {
+    await criarApp();
+    const gabi = await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+    const antesDaGabi = await creditos(gabi);
+
+    const feitas = [];
+    for (let i = 0; i < 4; i += 1) {
+      feitas.push((await postar('/desafios/perfil', { ...pedido, apelido: 'gabi' }, mello)).json());
+    }
+
+    const [primeira] = feitas;
+    expect(primeira).toMatchObject({ tipo: 'desafio', adversario: 'Gabi', pontosGanhos: null });
+    expect(primeira.creditosGanhos).toBe(20);
+    expect(feitas[3].creditosGanhos).toBe(0);
+
+    const vitorias = feitas.filter((feita) => feita.venceu).length;
+    expect(feitas[3].placar).toEqual({ voce: vitorias, adversario: 4 - vitorias });
+    expect(await creditos(gabi)).toBe(antesDaGabi + 60);
+
+    const ranking = (await app.inject({ method: 'GET', url: '/ranking' })).json();
+    expect(ranking.pilotos).toEqual([]);
+  });
+
+  it('não deixa desafiar o próprio carro nem perfil sem carro exposto', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+
+    const proprio = await postar('/desafios/perfil', { ...pedido, apelido: 'mello' }, mello);
+    expect(proprio.statusCode).toBe(409);
+
+    const ninguem = await postar('/desafios/perfil', { ...pedido, apelido: 'ninguem' }, mello);
+    expect(ninguem.json()).toMatchObject({ codigo: 'SEM_CARRO_EXPOSTO' });
+  });
+
+  it('cria um link de desafio que o amigo abre e aceita com o carro dele', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+    const gabi = await piloto('Gabi', 'mercedes');
+
+    const desafio = (await postar('/desafios', pedido, mello)).json();
+    expect(desafio).toMatchObject({
+      criador: 'Mello',
+      circuito: 'monza',
+      carro: { nome: 'Carro de Mello', equipe: 'ferrari' },
+    });
+
+    const aberto = await app.inject({ method: 'GET', url: `/desafios/${desafio.codigo}` });
+    expect(aberto.json()).toEqual(desafio);
+
+    const proprio = await postar(
+      `/desafios/${desafio.codigo}/aceitar`,
+      { vaga: 0, estrategia: pedido.estrategia },
+      mello,
+    );
+    expect(proprio.statusCode).toBe(409);
+
+    const feita = (
+      await postar(
+        `/desafios/${desafio.codigo}/aceitar`,
+        { vaga: 0, estrategia: pedido.estrategia },
+        gabi,
+      )
+    ).json();
+    expect(feita).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
+    expect(feita.placar).toEqual(
+      feita.venceu ? { voce: 1, adversario: 0 } : { voce: 0, adversario: 1 },
+    );
+
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${feita.id}` })).json();
+    expect(replay).toMatchObject({ tipo: 'desafio', piloto: 'Gabi', adversario: 'Mello' });
+
+    const sumido = await app.inject({ method: 'GET', url: '/desafios/naoexiste' });
+    expect(sumido.statusCode).toBe(404);
   });
 });

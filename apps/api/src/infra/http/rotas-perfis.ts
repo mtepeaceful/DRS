@@ -7,14 +7,19 @@ import {
 } from '@drs/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { CorridaRepository } from '../../application/ports/corrida-repository.js';
 import type { GaragemRepository } from '../../application/ports/garagem-repository.js';
 
 interface Opcoes {
   garagens: GaragemRepository;
+  /** Com ele, o perfil mostra pontos e as últimas corridas. */
+  corridas?: CorridaRepository;
 }
 
+const CORRIDAS_NO_PERFIL = 10;
+
 /** Os perfis abertos (/perfis/:apelido) e a vitrine dos carros expostos (/garagens). */
-export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens }) => {
+export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens, corridas }) => {
   app.get(
     '/perfis/:apelido',
     {
@@ -36,7 +41,9 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens
 
       reply.header('cache-control', 'public, max-age=30');
 
-      return perfil;
+      const deCorrida = await corridas?.perfil(request.params.apelido, CORRIDAS_NO_PERFIL);
+
+      return deCorrida ? { ...perfil, corridas: deCorrida } : perfil;
     },
   );
 

@@ -9,7 +9,10 @@
     "completo": "amr26.ae165936.gltf",
     "leve": "amr26-leve.397eb845.glb",
     "lado": "lado.e0aa1ee7.webp",
-    "volante": "volante.56d0d80e.glb"
+    "volante": "volante.56d0d80e.glb",
+    "em4k": {
+      "force_india_decals": "4k-textura-12.19b3efcd.webp"
+    }
   },
   "fw48": {
     "completo": "fw48.f964b232.gltf",
@@ -21,31 +24,50 @@
     "completo": "mac26.cf50ac3e.gltf",
     "leve": "mac26-leve.cc80b89c.glb",
     "lado": "lado.8adb33d1.webp",
-    "volante": "volante.4cf5d1c6.glb"
+    "volante": "volante.4cf5d1c6.glb",
+    "em4k": {
+      "gm_cadillac_paint": "4k-textura-4.c2001cc5.webp",
+      "gm_cadillac_decals": "4k-textura-5.b04278b0.webp"
+    }
   },
   "mcl40": {
     "completo": "mcl40.2ed790f0.gltf",
     "leve": "mcl40-leve.59edecc7.glb",
     "lado": "lado.36a6d784.webp",
-    "volante": "volante.ab237ce9.glb"
+    "volante": "volante.ab237ce9.glb",
+    "em4k": {
+      "mclaren_decals": "4k-textura-5.7bd31207.webp"
+    }
   },
   "r26": {
     "completo": "r26.a4d13c19.gltf",
     "leve": "r26-leve.0fdb29b5.glb",
     "lado": "lado.5c147b41.webp",
-    "volante": "volante.9d3da38b.glb"
+    "volante": "volante.9d3da38b.glb",
+    "em4k": {
+      "sauber_decals.005": "4k-textura-16.63671fdb.webp"
+    }
   },
   "rb22": {
     "completo": "rb22.af1c3ee9.gltf",
     "leve": "rb22-leve.a12cf5a7.glb",
     "lado": "lado.747397f3.webp",
-    "volante": "volante.a6bc98b6.glb"
+    "volante": "volante.a6bc98b6.glb",
+    "em4k": {
+      "redbull_paint.007": "4k-textura-7.81c25e11.webp",
+      "redbull_decals.005": "4k-textura-11.70785bdb.webp"
+    }
   },
   "sf26": {
     "completo": "sf26.a978e98a.gltf",
     "leve": "sf26-leve.b347695e.glb",
     "lado": "lado.56e994a7.webp",
-    "volante": "volante.82f466c0.glb"
+    "volante": "volante.82f466c0.glb",
+    "em4k": {
+      "sf25_decals2": "4k-textura-2.648811f8.webp",
+      "sf25_paints": "4k-textura-15.cae3e649.webp",
+      "sf25_decals": "4k-textura-16.c5553fe7.webp"
+    }
   },
   "vcarb03": {
     "completo": "vcarb03.ad4a1917.gltf",
@@ -57,12 +79,19 @@
     "completo": "vf26.9a029f8c.gltf",
     "leve": "vf26-leve.c2e6a5cb.glb",
     "lado": "lado.80b914e1.webp",
-    "volante": "volante.ecbeb578.glb"
+    "volante": "volante.ecbeb578.glb",
+    "em4k": {
+      "decal": "4k-textura-39.96358f04.webp"
+    }
   },
   "w17": {
     "completo": "w17.bd5dc836.gltf",
     "leve": "w17-leve.2fd7b007.glb",
     "lado": "lado.35027c80.webp",
-    "volante": "volante.e691368c.glb"
+    "volante": "volante.e691368c.glb",
+    "em4k": {
+      "mercedes_decals.005": "4k-textura-1.72df9a70.webp",
+      "mercedes_paint.007": "4k-textura-9.6b685354.webp"
+    }
   }
 }

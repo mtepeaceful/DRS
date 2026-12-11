@@ -1,5 +1,7 @@
 import type { Composto, Pintura, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import { carroDaEquipe } from '../garagem/modelos';
+import { ehSuaPintura } from '@drs/contracts';
+import { tintaPorId, tintasDaEquipe } from '../garagem/tintas';
 import { type EquipeDaGaragem, type Montagem, pecaDaMontagem } from './catalogo';
 
 /** O que o palco 3D precisa para mostrar um carro montado. */
@@ -20,4 +22,18 @@ export function pinturaDe(
       pneus: pecaDaMontagem(montagem, 'pneus').visual as Composto,
     },
   };
+}
+
+/** As pinturas do mesmo carro que dá para pôr ao lado da escolhida (null é a oficial). */
+export function outrasPinturas(equipe: EquipeDaGaragem, tinta: string | null) {
+  const todas: (string | null)[] = [null, ...tintasDaEquipe(equipe.id).map((item) => item.id)];
+  return todas.filter((item) => item !== tinta);
+}
+
+/** O nome da pintura que vai no texto: a especial, "Sua pintura" ou null (oficial). */
+export function nomeDaPintura(tinta: string | null, idioma: 'pt' | 'en') {
+  if (ehSuaPintura(tinta)) {
+    return idioma === 'en' ? 'Your livery' : 'Sua pintura';
+  }
+  return tintaPorId(tinta)?.nome[idioma] ?? null;
 }

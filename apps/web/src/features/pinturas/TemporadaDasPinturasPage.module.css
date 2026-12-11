@@ -1,0 +1,333 @@
+.topo {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+.sobretitulo {
+  color: var(--cor-corrida);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.titulo {
+  font-size: clamp(2.6rem, 8vw, 5.6rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.resumo {
+  max-width: 62ch;
+  color: var(--cor-texto-suave);
+}
+
+/* ---------- filtros ---------- */
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color var(--transicao),
+    border-color var(--transicao),
+    background var(--transicao);
+}
+
+.filtro:hover,
+.filtro:focus-visible {
+  color: var(--cor-texto);
+}
+
+.filtro[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.pontoDaEquipe {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cor-da-equipe);
+}
+
+.soEspeciais {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--cor-texto-suave);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* ---------- lista das corridas ---------- */
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--cor-linha);
+  list-style: none;
+}
+
+.corrida,
+.corridaSemEspecial {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.6rem 5.2rem minmax(0, 15rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 24px;
+  padding: 22px 16px;
+  border-bottom: 1px solid var(--cor-linha);
+  transition: background var(--transicao);
+}
+
+/* Faixa na cor da pintura, à esquerda da linha. */
+.corrida::before {
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--acento-da-linha, var(--cor-corrida));
+  content: '';
+  opacity: 0.4;
+  transition: opacity var(--transicao);
+}
+
+.corrida:hover {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--acento-da-linha, var(--cor-corrida)) 14%, transparent),
+    transparent 60%
+  );
+}
+
+.corrida:hover::before {
+  opacity: 1;
+}
+
+.corridaSemEspecial {
+  padding-block: 14px;
+  opacity: 0.42;
+}
+
+.rodada {
+  color: var(--cor-texto-suave);
+  font-family: var(--fonte-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.data {
+  display: grid;
+  line-height: 0.9;
+}
+
+.dia {
+  font-family: var(--fonte-display);
+  font-size: 2.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.corridaSemEspecial .dia {
+  font-size: 1.6rem;
+}
+
+.mes {
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.gp {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rotuloDaRodada {
+  display: none;
+}
+
+.nomeDoGp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fonte-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.corridaSemEspecial .nomeDoGp {
+  font-size: 1rem;
+}
+
+.circuito {
+  color: var(--cor-texto-suave);
+  font-size: 0.86rem;
+}
+
+.pinturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 10px;
+}
+
+.semEspecial {
+  color: var(--cor-texto-suave);
+  font-size: 0.86rem;
+}
+
+.pintura {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color var(--transicao),
+    transform var(--transicao),
+    background var(--transicao);
+}
+
+.pintura:hover,
+.pintura:focus-visible {
+  border-color: var(--acento-da-pintura);
+  background: var(--cor-superficie-alta);
+  transform: translateY(-2px);
+}
+
+.amostra {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 50%;
+}
+
+.textoDaPintura {
+  display: grid;
+  min-width: 0;
+}
+
+.equipe {
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.nomeDaPintura {
+  font-weight: 800;
+}
+
+.historia {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.seta {
+  color: var(--acento-da-pintura);
+  font-weight: 800;
+  transition: transform var(--transicao);
+}
+
+.pintura:hover .seta {
+  transform: translateX(3px);
+}
+
+.nota {
+  margin-top: 24px;
+  color: var(--cor-texto-suave);
+  font-size: 0.86rem;
+}
+
+.linkDaGaragem {
+  color: var(--cor-texto);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pintura:hover,
+  .pintura:focus-visible,
+  .pintura:hover .seta {
+    transform: none;
+  }
+}
+
+@media (width <= 760px) {
+  .soEspeciais {
+    margin-left: 0;
+  }
+
+  .corrida,
+  .corridaSemEspecial {
+    grid-template-columns: 3.6rem minmax(0, 1fr);
+    row-gap: 12px;
+    column-gap: 14px;
+    padding-inline: 12px;
+  }
+
+  .rodada {
+    display: none;
+  }
+
+  .rotuloDaRodada {
+    display: block;
+    color: var(--cor-texto-suave);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .dia {
+    font-size: 2rem;
+  }
+
+  .pinturas {
+    grid-column: 1 / -1;
+  }
+
+  .corridaSemEspecial .pinturas {
+    display: none;
+  }
+}

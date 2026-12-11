@@ -1,17 +1,17 @@
-import { fichaDoCarro } from '@drs/contracts';
+import { type CarroMontadoDTO, fichaDoCarro } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
-import { useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import botao from '../../shared/ui/botao.module.css';
 import chip from '../../shared/ui/chip.module.css';
-import { enderecoDoLado } from '../garagem/arquivos';
+import { useFotoDoLado } from '../garagem/useFotoDoLado';
 import { EQUIPES, equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro } from '../montagem/meus-carros';
-import { pinturaDe } from '../montagem/pintura-do-carro';
+import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
 import montagem from '../montagem/MontagemPage.module.css';
 import { caminhoDoPerfil, vitrine } from './api';
 import styles from './Perfil.module.css';
@@ -162,41 +162,54 @@ export function GaragensPage() {
         </Aviso>
       ) : (
         <ul className={styles.vitrine}>
-          {carros.map(({ apelido, carro, lido, nota }) => {
-            const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
-
-            return (
-              <li
-                key={apelido}
-                className={styles.cartao}
-                style={{ borderTopColor: lido.equipe.cor }}
-              >
-                <img
-                  className={styles.foto}
-                  src={enderecoDoLado(modelo)}
-                  width={1200}
-                  height={360}
-                  alt={t.foto(carro.nome, lido.equipe.nome)}
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className={styles.legenda}>
-                  <span>
-                    <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
-                      {carro.nome}
-                    </Link>
-                    {carro.godMode && <span className={montagem.seloGodMode}>God mode</span>}
-                  </span>
-                  <span className={styles.dono}>
-                    {t.de(apelido)} · {lido.equipe.nome}
-                  </span>
-                </div>
-                <span className={styles.nota}>{t.notaDoCarro(nota)}</span>
-              </li>
-            );
-          })}
+          {carros.map(({ apelido, carro, lido, nota }) => (
+            <CartaoDoCarro key={apelido} apelido={apelido} carro={carro} lido={lido} nota={nota} />
+          ))}
         </ul>
       )}
     </>
+  );
+}
+
+interface PropsDoCartao {
+  apelido: string;
+  carro: CarroMontadoDTO;
+  lido: NonNullable<ReturnType<typeof montagemDoCarro>>;
+  nota: number;
+}
+
+/** Um carro da vitrine, com a pintura que a pessoa escolheu. */
+function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
+  const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  const pintura = nomeDaPintura(lido.tinta, idioma);
+  const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
+  const foto = useFotoDoLado(modelo, lido.tinta);
+
+  return (
+    <li className={styles.cartao} style={{ borderTopColor: lido.equipe.cor }}>
+      <img
+        className={styles.foto}
+        src={foto}
+        width={1200}
+        height={360}
+        alt={t.foto(carro.nome, lido.equipe.nome)}
+        loading="lazy"
+        decoding="async"
+      />
+      <div className={styles.legenda}>
+        <span>
+          <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
+            {carro.nome}
+          </Link>
+          {carro.godMode && <span className={montagem.seloGodMode}>God mode</span>}
+        </span>
+        <span className={styles.dono}>
+          {t.de(apelido)} · {lido.equipe.nome}
+          {pintura && ` · ${pintura}`}
+        </span>
+      </div>
+      <span className={styles.nota}>{t.notaDoCarro(nota)}</span>
+    </li>
   );
 }

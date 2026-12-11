@@ -11,6 +11,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
 import type { ModeloDoSite } from './modelos';
+import { materialRealista } from './materiais';
+import { desenhoPorSoftware } from './suporte';
 
 /**
  * Os carros 2026 baixados do Sketchfab (série de Dave Love, licença CC BY 4.0;
@@ -62,6 +64,13 @@ function preparar(raiz: Group) {
       objeto.castShadow = true;
       objeto.receiveShadow = true;
       objeto.userData.compartilhado = true;
+      // Verniz, carbono, borracha e metal (materiais.ts). Sem placa de vídeo
+      // o carro fica com os materiais simples, que pesam menos.
+      if (!desenhoPorSoftware()) {
+        objeto.material = Array.isArray(objeto.material)
+          ? objeto.material.map(materialRealista)
+          : materialRealista(objeto.material);
+      }
       // O número vem sem alphaMode no .gltf: sem o corte, o fundo
       // transparente da textura aparece como uma caixa preta em volta dele.
       for (const material of Array.isArray(objeto.material) ? objeto.material : [objeto.material]) {
@@ -217,18 +226,23 @@ export function carroDoModelo(
     trocarVolante(copia, pecas.volante);
   }
 
-  // Pneus: a faixa do composto pintada no flanco de cada roda.
+  // Pneus: a faixa do composto pintada no flanco de cada roda. O pneu
+  // traseiro é mais largo que o dianteiro, então a faixa vai na face de fora
+  // medida em cada roda (com uma distância fixa, ela sumia dentro do traseiro).
   if (pecas.corDoComposto) {
     const tinta = new MeshStandardMaterial({ color: pecas.corDoComposto, roughness: 0.6 });
+    copia.updateWorldMatrix(true, true);
     for (const nome of ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD']) {
       const roda = copia.getObjectByName(`${nome}-eixo`);
       if (!roda) {
         continue;
       }
-      const lado = Math.sign(roda.position.z);
-      const traseiraDaRoda = roda.position.x < 0;
-      const faixa = new Mesh(new TorusGeometry(0.3, 0.009, 8, 64), tinta);
-      faixa.position.z = lado * (traseiraDaRoda ? 0.205 : 0.18);
+      const lado = Math.sign(roda.position.z) || 1;
+      const caixa = new Box3().setFromObject(roda).applyMatrix4(roda.matrixWorld.clone().invert());
+      const faceDeFora = lado > 0 ? caixa.max.z : caixa.min.z;
+      const raio = (caixa.max.y - caixa.min.y) / 2;
+      const faixa = new Mesh(new TorusGeometry(raio * 0.82, 0.009, 8, 64), tinta);
+      faixa.position.z = faceDeFora + lado * 0.004;
       roda.add(faixa);
     }
   }

@@ -677,3 +677,474 @@
   font-size: 0.72rem;
   font-weight: 800;
 }
+
+/* ---------- modo foto ---------- */
+
+.palcoNaTelaCheia {
+  position: fixed !important;
+  inset: 0;
+  z-index: 100;
+  width: 100vw;
+  height: 100dvh !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: radial-gradient(120vw 80vh at 50% 0%, #26262b, #0a0a0b) !important;
+}
+
+.palcoNaTelaCheia[data-fundo='claro'] {
+  background: linear-gradient(#f4f4f1, #d9d9d4) !important;
+}
+
+.palcoNaTelaCheia[data-fundo='transparente'] {
+  background: repeating-conic-gradient(#2a2a2e 0 25%, #1c1c1f 0 50%) 0 0 / 24px 24px !important;
+}
+
+.barraDaFoto {
+  position: fixed;
+  right: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 101;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 18px;
+  width: min(calc(100vw - 24px), 920px);
+  padding: 12px 16px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 20px;
+  background: rgb(10 10 11 / 0.78);
+  transform: translateX(50%);
+  backdrop-filter: blur(14px);
+}
+
+.grupoDaFoto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opcaoDaFoto,
+.baixarFoto {
+  padding: 7px 13px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.opcaoDaFoto[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.baixarFoto {
+  border-color: var(--acento-da-pintura, var(--cor-corrida-fundo));
+  background: var(--acento-da-pintura, var(--cor-corrida-fundo));
+  color: #fff;
+}
+
+.baixarFoto:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.opcaoDaFoto:focus-visible,
+.baixarFoto:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.dicaDaFoto {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.semAnimacao {
+  animation: none !important;
+}
+
+/* O palco em tela cheia fica por cima do cabeçalho e da lista de peças. */
+.semAnimacao .vitrine {
+  z-index: 200;
+}
+
+/* ---------- comparar pinturas ---------- */
+
+.comparacao {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.cabecalhoDaComparacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.seletorDaComparacao {
+  padding: 6px 10px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 700;
+}
+
+.fecharComparacao {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fecharComparacao:hover,
+.fecharComparacao:focus-visible {
+  color: var(--cor-texto);
+}
+
+.reguaDaComparacao {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.reguaDaComparacao input {
+  width: 100%;
+  accent-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.ladoDaComparacao {
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (width <= 860px) {
+  .comparacao {
+    order: 1;
+  }
+}
+
+/* ---------- vista explodida ---------- */
+
+.etiquetas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.etiqueta {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.72);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  translate: -8px -50%;
+  backdrop-filter: blur(6px);
+}
+
+.etiqueta:hover {
+  border-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.pontoDaEtiqueta {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acento-da-pintura, var(--cor-corrida));
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--acento-da-pintura, var(--cor-corrida)) 35%, transparent);
+}
+
+.listaDasPecas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.listaDasPecas .descricao {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ---------- editor da sua pintura ---------- */
+
+.editor {
+  display: grid;
+  gap: 14px;
+  margin: 2px 0 8px;
+  padding: 14px;
+  border: 1px solid var(--acento-da-pintura, var(--cor-linha-forte));
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.grupoDoEditor {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rotuloDoEditor {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.linhaDeCor {
+  display: grid;
+  gap: 6px;
+}
+
+.cor {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.cor input[type='color'] {
+  width: 38px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atalho {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.atalho[aria-pressed='true'] {
+  outline: 2px solid var(--cor-texto);
+  outline-offset: 2px;
+}
+
+.marcar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 5px 11px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.chip:focus-visible,
+.atalho:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.ajustes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ajustes legend {
+  margin-bottom: 4px;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ajuste {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) 2fr minmax(90px, auto);
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.ajuste input {
+  width: 100%;
+  accent-color: #f5c542;
+}
+
+.ajuste output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: right;
+}
+
+.ajuste small {
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+}
+
+.linkDaTemporada {
+  justify-self: start;
+  margin-top: 4px;
+  color: var(--cor-texto-suave);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.linkDaTemporada:hover,
+.linkDaTemporada:focus-visible {
+  color: var(--cor-texto);
+}
+
+/* Loja da garagem */
+.saldo {
+  display: grid;
+  gap: 4px;
+  max-width: 70ch;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 10px;
+  background: var(--cor-superficie);
+}
+
+.valorDoSaldo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.valorDoSaldo strong {
+  color: var(--cor-texto);
+  font-family: var(--fonte-display);
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.loja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: -2px 0 4px;
+  padding: 0 12px 0 38px;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.sua {
+  color: var(--cor-texto);
+  font-weight: 700;
+}
+
+.botaoDaLoja,
+.botaoDaLojaSuave {
+  padding: 4px 10px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.botaoDaLoja {
+  border-color: var(--acento-da-pintura, var(--cor-corrida));
+}
+
+.botaoDaLojaSuave {
+  background: transparent;
+  font-weight: 500;
+}
+
+.botaoDaLoja:disabled,
+.botaoDaLojaSuave:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.botaoDaLoja:focus-visible,
+.botaoDaLojaSuave:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}

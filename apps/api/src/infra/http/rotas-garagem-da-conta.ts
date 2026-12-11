@@ -4,16 +4,19 @@ import {
   garagemDoUsuarioSchema,
   garagemVazia,
 } from '@drs/contracts';
-import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { GaragemRepository } from '../../application/ports/garagem-repository.js';
 import type { Autenticacao } from '../conta/autenticacao.js';
-import { usuarioDaSessao } from '../conta/sessao.js';
+import { guardasDaConta } from '../conta/guardas.js';
+import type { Loja } from '../../application/garagem/loja.js';
+import { ErroDaGaragem } from '../../application/garagem/erro-da-garagem.js';
 
 interface Opcoes {
   autenticacao: Autenticacao;
   garagens: GaragemRepository;
+  /** A economia da garagem. Sem ela, a garagem não confere o inventário. */
+  loja?: Loja;
   urlDoSite: string;
   /** Emails que podem ligar o god mode (minúsculos). */
   emailsDoGodMode?: string[];
@@ -27,46 +30,13 @@ const estadoDoGodMode = z.object({ pode: z.boolean(), ligado: z.boolean() });
  */
 export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
   app,
-  { autenticacao, garagens, urlDoSite, emailsDoGodMode = [] },
+  { autenticacao, garagens, loja, urlDoSite, emailsDoGodMode = [] },
 ) => {
-  const site = new URL(urlDoSite).origin;
-
-  /** Pode ligar o god mode: email na lista e já confirmado. */
-  function podeGodMode(usuario: { email: string; emailVerified: boolean }) {
-    return usuario.emailVerified && emailsDoGodMode.includes(usuario.email.toLowerCase());
-  }
-
-  function godModeDe(usuario: { email: string; emailVerified: boolean; godModeLigado?: unknown }) {
-    const pode = podeGodMode(usuario);
-
-    return { pode, ligado: pode && usuario.godModeLigado === true };
-  }
-
-  async function exigirOrigem(request: FastifyRequest, reply: FastifyReply) {
-    // Escrita com cookie: só aceita pedido que venha do próprio site.
-    const origem = request.headers.origin;
-    if (origem !== undefined && origem !== site) {
-      await reply
-        .status(403)
-        .send({ codigo: 'ORIGEM_RECUSADA', mensagem: 'Pedido de outro site recusado.' });
-      return false;
-    }
-
-    return true;
-  }
-
-  async function exigirUsuario(request: FastifyRequest, reply: FastifyReply) {
-    const usuario = await usuarioDaSessao(autenticacao, request);
-
-    if (!usuario) {
-      await reply
-        .status(401)
-        .send({ codigo: 'NAO_AUTENTICADO', mensagem: 'Entre na sua conta para continuar.' });
-      return null;
-    }
-
-    return usuario;
-  }
+  const { podeGodMode, godModeDe, exigirOrigem, exigirUsuario } = guardasDaConta({
+    autenticacao,
+    urlDoSite,
+    emailsDoGodMode,
+  });
 
   app.get(
     '/conta/garagem',
@@ -126,6 +96,17 @@ export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
           codigo: 'CARRO_FORA_DA_REGRA',
           mensagem: `O carro "${foraDaRegra.nome}" usa peças que a equipe não pode usar ou passa do teto de gastos.`,
         });
+      }
+
+      if (loja && !ligado) {
+        try {
+          await loja.conferirGaragem(usuario.id, request.body);
+        } catch (erro) {
+          if (erro instanceof ErroDaGaragem) {
+            return reply.status(422).send({ codigo: erro.codigo, mensagem: erro.message });
+          }
+          throw erro;
+        }
       }
 
       await garagens.guardar(usuario.id, request.body);

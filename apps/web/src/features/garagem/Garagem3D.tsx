@@ -74,8 +74,8 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
       role="img"
       aria-label={
         idiomaAtual() === 'en'
-          ? `Car number ${numero} in 3D. Drag to rotate.`
-          : `Carro número ${numero} em 3D. Arraste para girar.`
+          ? `Car number ${numero} in 3D. Drag to rotate, double-click a part to get close.`
+          : `Carro número ${numero} em 3D. Arraste para girar e dê dois cliques numa peça para chegar perto.`
       }
     />
   );

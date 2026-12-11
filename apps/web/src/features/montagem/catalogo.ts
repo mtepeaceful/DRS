@@ -2,6 +2,7 @@ import {
   type Atributo,
   atributosDoCarro,
   bloqueioDaPeca,
+  ehSuaPintura,
   type IdDaCategoria,
   type Montagem,
   montagemPadrao,
@@ -13,6 +14,11 @@ import {
   type RegraDaEquipe,
   type RegraDaPeca,
   regraDaPeca,
+  type Ajustes,
+  ajustesDe,
+  ATRIBUTOS_DO_CARRO,
+  PREFIXO_DO_AJUSTE,
+  suaPinturaDeTexto,
 } from '@drs/contracts';
 import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import type { Idioma } from '../../shared/i18n/idioma';
@@ -21,6 +27,8 @@ import { FABRICANTES_EN } from './catalogo.en';
 import { tintaPorId } from '../garagem/tintas';
 
 export {
+  type Ajustes,
+  AJUSTES_MAXIMOS,
   type Atributo,
   atributosCrus,
   type IdDaCategoria,
@@ -446,8 +454,14 @@ export function disponibilidade(
   }
 }
 
-export function atributos(equipe: EquipeDaGaragem, montagem: Montagem) {
-  return atributosDoCarro(equipe, montagem);
+/** Os seis números do carro. Com `livre` (god mode), a base é a de ponta. */
+export function atributos(
+  equipe: EquipeDaGaragem,
+  montagem: Montagem,
+  livre = false,
+  ajustes: Ajustes = {},
+) {
+  return atributosDoCarro(equipe, montagem, livre, ajustes);
 }
 
 /**
@@ -467,6 +481,7 @@ export function paraParametros(
   montagem: Montagem,
   tinta: string | null = null,
   volante: string | null = null,
+  ajustes: Ajustes = {},
 ) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
@@ -482,6 +497,14 @@ export function paraParametros(
   for (const { id } of CATEGORIAS) {
     if (montagem[id] !== padrao[id]) {
       parametros.set(id, montagem[id]);
+    }
+  }
+
+  // Os números postos à mão no god mode (ajuste-reta=100).
+  for (const id of ATRIBUTOS_DO_CARRO) {
+    const valor = ajustes[id];
+    if (valor !== undefined) {
+      parametros.set(`${PREFIXO_DO_AJUSTE}${id}`, String(valor));
     }
   }
 
@@ -513,6 +536,7 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
     montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida), livre),
     tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
     volante: volanteDaEquipe(equipe, parametros.get('volante')),
+    ajustes: livre ? ajustesDe(Object.fromEntries(parametros)) : {},
   };
 }
 
@@ -526,5 +550,9 @@ export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null)
 
 /** Verdadeiro quando a pintura especial existe e é desta equipe. */
 export function tintaDaEquipe(equipe: EquipeDaGaragem, tinta: string | null) {
+  // A "sua pintura" serve em qualquer equipe.
+  if (ehSuaPintura(tinta)) {
+    return suaPinturaDeTexto(tinta) !== null;
+  }
   return tintaPorId(tinta)?.equipe === equipe.id;
 }

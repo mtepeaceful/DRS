@@ -84,6 +84,35 @@ function textura(tela: HTMLCanvasElement) {
 
 const desenhos = new Map<string, Desenho>();
 
+/**
+ * Quantas "suas pinturas" ficam guardadas: cada ajuste no editor é uma
+ * pintura nova, e as antigas saem para não encher a memória da placa.
+ */
+const SUAS_PINTURAS_GUARDADAS = 3;
+const suasPinturas: string[] = [];
+
+function lembrarDaSuaPintura(id: string) {
+  if (!id.startsWith('sua.') || suasPinturas.includes(id)) {
+    return;
+  }
+  suasPinturas.push(id);
+  for (const antiga of suasPinturas.splice(
+    0,
+    Math.max(0, suasPinturas.length - SUAS_PINTURAS_GUARDADAS),
+  )) {
+    const desenho = desenhos.get(antiga);
+    desenho?.lado.dispose();
+    desenho?.ladoOutro.dispose();
+    desenho?.cima.dispose();
+    desenhos.delete(antiga);
+    revelados.delete(antiga);
+    for (const porTinta of todosOsPintados) {
+      porTinta.get(antiga)?.dispose();
+      porTinta.delete(antiga);
+    }
+  }
+}
+
 function desenhoDa(tinta: Tinta): Desenho | null {
   if (!tinta.desenho?.length) {
     return null;
@@ -323,12 +352,16 @@ function cor(hex: string) {
 
 /** Uma cópia física do material, para a iridescência. */
 function fisico(material: Material) {
-  if (!(material instanceof MeshStandardMaterial) || material instanceof MeshPhysicalMaterial) {
+  if (!(material instanceof MeshStandardMaterial)) {
     return material.clone();
   }
-  const copia = new MeshPhysicalMaterial();
-  MeshStandardMaterial.prototype.copy.call(copia, material);
-  copia.defines = { STANDARD: '', PHYSICAL: '' };
+  // A pintura já pode vir física (com verniz, de materiais.ts): aí basta a cópia.
+  const copia =
+    material instanceof MeshPhysicalMaterial ? material.clone() : new MeshPhysicalMaterial();
+  if (!(material instanceof MeshPhysicalMaterial)) {
+    MeshStandardMaterial.prototype.copy.call(copia, material);
+    copia.defines = { STANDARD: '', PHYSICAL: '' };
+  }
   copia.iridescence = 1;
   copia.iridescenceIOR = 1.8;
   copia.iridescenceThicknessRange = [180, 720];
@@ -417,6 +450,8 @@ function preparar(material: Material, tinta: Tinta, papel: Papel) {
 }
 
 const pintados = new WeakMap<Material, Map<string, Material>>();
+/** Os mesmos mapas, para esquecer as "suas pinturas" antigas. */
+const todosOsPintados = new Set<Map<string, Material>>();
 
 function pintado(material: Material, tinta: Tinta): Material {
   const papel = papelDo(material);
@@ -433,7 +468,9 @@ function pintado(material: Material, tinta: Tinta): Material {
   if (!porTinta) {
     porTinta = new Map();
     pintados.set(material, porTinta);
+    todosOsPintados.add(porTinta);
   }
+  lembrarDaSuaPintura(tinta.id);
 
   let pronto = porTinta.get(tinta.id);
   if (!pronto) {

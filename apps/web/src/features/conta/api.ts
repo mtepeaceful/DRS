@@ -51,7 +51,8 @@ function talvezConectado() {
   }
 }
 
-async function pedir<T>(caminho: string, corpo?: object, metodo?: 'PUT'): Promise<T> {
+/** Um pedido à conta (/api/conta...), com o cookie da sessão. */
+export async function pedir<T>(caminho: string, corpo?: object, metodo?: 'PUT'): Promise<T> {
   let resposta: Response;
 
   try {
@@ -98,7 +99,8 @@ export const usuarioConectado = queryOptions({
 
     return sessao?.user ?? null;
   },
-  staleTime: 5 * 60_000,
+  // Confere de novo ao voltar para a aba: o email pode ter sido confirmado em outra.
+  staleTime: 30_000,
   retry: false,
 });
 

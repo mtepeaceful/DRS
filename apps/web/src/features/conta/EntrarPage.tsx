@@ -41,7 +41,8 @@ interface Dados {
 export function EntrarPage() {
   const t = useTextos(TEXTOS);
   const [parametros] = useSearchParams();
-  const destino = destinoSeguro(parametros.get('voltar'));
+  // Sem um destino pedido, quem entra volta para a página inicial.
+  const destino = destinoSeguro(parametros.get('voltar'), '/');
   const navegar = useNavigate();
   const usuario = useUsuario();
   const entrar = useEntrar();
@@ -95,7 +96,7 @@ export function EntrarPage() {
         <p className={styles.links}>
           <Link to="/esqueci-a-senha">{t.esqueci}</Link>
           <Link
-            to={`/criar-conta${destino === '/conta' ? '' : `?voltar=${encodeURIComponent(destino)}`}`}
+            to={`/criar-conta${destino === '/' ? '' : `?voltar=${encodeURIComponent(destino)}`}`}
           >
             {t.criar}
           </Link>

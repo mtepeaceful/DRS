@@ -52,6 +52,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'equipes',
         },
         {
+          para: '/pinturas',
+          nome: 'Pinturas da temporada',
+          descricao: 'As pinturas especiais de 2026, corrida a corrida',
+          icone: 'calendario',
+        },
+        {
           para: '/comparar',
           nome: 'Comparar pilotos',
           descricao: 'Dois pilotos lado a lado',
@@ -99,6 +105,18 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Garagens da galera',
           descricao: 'Os carros que todo mundo montou',
           icone: 'garagem',
+        },
+        {
+          para: '/corrida',
+          nome: 'Corrida',
+          descricao: 'Coloque o seu carro na pista e ganhe créditos',
+          icone: 'circuitos',
+        },
+        {
+          para: '/ranking',
+          nome: 'Ranking',
+          descricao: 'Quem mais somou pontos nas corridas',
+          icone: 'classificacao',
         },
         {
           para: '/circuitos',
@@ -171,6 +189,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'equipes',
         },
         {
+          para: '/pinturas',
+          nome: 'Season liveries',
+          descricao: 'The special liveries of 2026, race by race',
+          icone: 'calendario',
+        },
+        {
           para: '/comparar',
           nome: 'Compare drivers',
           descricao: 'Two drivers side by side',
@@ -218,6 +242,18 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: "Everyone's garages",
           descricao: 'The cars everyone built',
           icone: 'garagem',
+        },
+        {
+          para: '/corrida',
+          nome: 'Race',
+          descricao: 'Take your car to the track and earn credits',
+          icone: 'circuitos',
+        },
+        {
+          para: '/ranking',
+          nome: 'Ranking',
+          descricao: 'Who scored the most points racing',
+          icone: 'classificacao',
         },
         {
           para: '/circuitos',

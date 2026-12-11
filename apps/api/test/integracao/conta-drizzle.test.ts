@@ -3,6 +3,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
 import { conectar } from '../../src/infra/database/client.js';
+import { CarteiraRepositoryDrizzle } from '../../src/infra/database/carteira-repository-drizzle.js';
+import { CorridaRepositoryDrizzle } from '../../src/infra/database/corrida-repository-drizzle.js';
 import { GaragemRepositoryDrizzle } from '../../src/infra/database/garagem-repository-drizzle.js';
 import * as schema from '../../src/infra/database/schema.js';
 
@@ -27,7 +29,9 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 }
 
 beforeEach(async () => {
-  await db.execute(sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens`);
+  await db.execute(
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios`,
+  );
 });
 
 afterAll(() => fechar());
@@ -170,5 +174,156 @@ describe('GaragemRepositoryDrizzle', () => {
     expect((await garagens.vitrine({ equipe: 'audi', limite: 10 })).map((i) => i.apelido)).toEqual([
       'Gabi',
     ]);
+  });
+});
+
+describe('corridas no PostgreSQL', () => {
+  const carro = (equipe: string) => ({
+    versao: 1 as const,
+    nome: equipe,
+    base: { ano: 2026 as const, equipe },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  });
+  const naCorrida = (id: string) => ({
+    id,
+    nome: 'ferrari',
+    equipe: 'ferrari',
+    atributos: { reta: 50, curva: 50, tracao: 50, frenagem: 50, energia: 50, confiabilidade: 50 },
+    estrategia: { pneus: 'medio-duro' as const, motor: 'normal' as const },
+  });
+
+  async function cadastrarConfirmado(apelido: string) {
+    const cadastro = await pedir('/sign-up/email', {
+      name: apelido,
+      username: apelido,
+      email: `${apelido.toLowerCase()}@exemplo.com`,
+      password: 'uma-senha-bem-comprida',
+    });
+    const id = ((await cadastro.json()) as { user: { id: string } }).user.id;
+    await db
+      .update(schema.usuarios)
+      .set({ emailVerified: true })
+      .where(sql`${schema.usuarios.id} = ${id}`);
+    return id;
+  }
+
+  it('guarda carteira, corridas, ranking, placar da dupla e link de desafio', async () => {
+    const garagens = new GaragemRepositoryDrizzle(db);
+    const carteiras = new CarteiraRepositoryDrizzle(db);
+    const corridas = new CorridaRepositoryDrizzle(db);
+    const mello = await cadastrarConfirmado('Mello');
+    const gabi = await cadastrarConfirmado('Gabi');
+    const inicial = {
+      creditos: 1500,
+      inventario: { pecas: {}, bases: [] },
+      dia: null,
+      corridasHoje: 0,
+      pontos: 0,
+      vitorias: 0,
+      corridasValendo: 0,
+    };
+
+    await garagens.guardar(gabi, { vagas: [carro('mercedes'), null], exposto: 0 });
+    await carteiras.alterar(
+      gabi,
+      async () => inicial,
+      (atual) => ({
+        carteira: { ...atual, pontos: 200 },
+        resultado: null,
+      }),
+    );
+
+    expect(
+      (
+        await corridas.candidatos({
+          excluir: mello,
+          pontosMinimos: 100,
+          pontosMaximos: 300,
+          limite: 5,
+        })
+      ).map((c) => c.apelido),
+    ).toEqual(['Gabi']);
+    expect(
+      await corridas.candidatos({
+        excluir: mello,
+        pontosMinimos: 0,
+        pontosMaximos: 100,
+        limite: 5,
+      }),
+    ).toEqual([]);
+    expect((await corridas.candidatoDoPerfil('GABI'))?.carro.nome).toBe('mercedes');
+    expect(await corridas.candidatoDoPerfil('mello')).toBeNull();
+
+    await carteiras.alterar(
+      mello,
+      async () => inicial,
+      (atual) => ({
+        carteira: { ...atual, pontos: 30, vitorias: 1, corridasValendo: 1 },
+        resultado: null,
+      }),
+    );
+    const valendo = await corridas.guardar({
+      tipo: 'ranking',
+      circuito: 'monza',
+      semente: 42,
+      pilotoId: mello,
+      adversarioId: gabi,
+      carros: [naCorrida(mello), naCorrida(gabi)],
+      vencedor: 0,
+      pontos: 30,
+    });
+    expect(await corridas.buscar(valendo.id)).toMatchObject({
+      piloto: 'Mello',
+      adversario: 'Gabi',
+      semente: 42,
+    });
+    expect(await corridas.ranking(10)).toEqual([
+      { apelido: 'Mello', pontos: 30, vitorias: 1, corridas: 1 },
+    ]);
+
+    for (const [pilotoId, vencedor] of [
+      [mello, 0],
+      [gabi, 0],
+      [gabi, 1],
+    ] as const) {
+      await corridas.guardar({
+        tipo: 'desafio',
+        circuito: 'monza',
+        semente: 1,
+        pilotoId,
+        adversarioId: pilotoId === mello ? gabi : mello,
+        carros: [naCorrida(pilotoId), naCorrida('outro')],
+        vencedor,
+        pontos: null,
+      });
+    }
+    expect(await corridas.dupla(mello, gabi, new Date(Date.now() - 60_000))).toEqual({
+      vitoriasDeA: 2,
+      vitoriasDeB: 1,
+      recentes: 3,
+    });
+    expect((await corridas.dupla(mello, gabi, new Date(Date.now() + 60_000))).recentes).toBe(0);
+
+    const perfil = await corridas.perfil('gabi', 10);
+    expect(perfil?.historico).toHaveLength(4);
+
+    const expiraEm = new Date(Date.now() + 86_400_000);
+    await corridas.criarDesafio({
+      codigo: 'abc123',
+      criadorId: mello,
+      expiraEm,
+      circuito: 'spa',
+      carro: naCorrida(mello),
+      nota: 61,
+    });
+    expect(await corridas.buscarDesafio('abc123')).toMatchObject({
+      criador: 'Mello',
+      circuito: 'spa',
+      nota: 61,
+      carro: naCorrida(mello),
+    });
+    expect(await corridas.buscarDesafio('nada')).toBeNull();
   });
 });

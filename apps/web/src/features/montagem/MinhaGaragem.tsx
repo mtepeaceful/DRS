@@ -2,9 +2,10 @@ import { fichaDoCarro, LIMITE_DE_CARROS } from '@drs/contracts';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
+import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
-import { type EquipeDaGaragem, type Montagem, equipePorId } from './catalogo';
+import { type Ajustes, type EquipeDaGaragem, type Montagem, equipePorId } from './catalogo';
 import { carroDaMontagem, parametrosDoCarro, useMeusCarros } from './meus-carros';
 import styles from './MontagemPage.module.css';
 
@@ -27,7 +28,10 @@ const TEXTOS = {
     expor: 'Expor',
     tirar: 'Tirar',
     guardado: (nome: string, numero: number) => `${nome} guardado na vaga ${numero}.`,
+    guardarEste: 'Guardar este carro',
+    cheia: 'As duas vagas estão ocupadas. Escolha abaixo qual carro trocar por este.',
     verPerfil: 'Ver meu carro exposto',
+    correr: 'Levar para a pista',
   },
   en: {
     titulo: 'My garage',
@@ -47,7 +51,10 @@ const TEXTOS = {
     expor: 'Show',
     tirar: 'Remove',
     guardado: (nome: string, numero: number) => `${nome} kept in slot ${numero}.`,
+    guardarEste: 'Keep this car',
+    cheia: 'Both slots are taken. Pick below which car to replace with this one.',
     verPerfil: 'See my car on show',
+    correr: 'Take it to the track',
   },
 };
 
@@ -57,11 +64,20 @@ interface Props {
   tinta: string | null;
   volante: string | null;
   /** Guarda o carro marcado como do god mode. */
+  /** Os números postos à mão no god mode. */
+  ajustes?: Ajustes;
   godMode?: boolean;
 }
 
 /** As vagas da pessoa: guardar o carro montado, abrir um guardado e escolher o exposto. */
-export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false }: Props) {
+export function MinhaGaragem({
+  equipe,
+  montagem,
+  tinta,
+  volante,
+  ajustes = {},
+  godMode = false,
+}: Props) {
   const t = useTextos(TEXTOS);
   const idDoNome = useId();
   const [nome, setNome] = useState('');
@@ -99,6 +115,22 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false
         placeholder={equipe.nome}
         onChange={(evento) => setNome(evento.target.value)}
       />
+      <button
+        type="button"
+        className={botao.primario}
+        onClick={() => {
+          const livre = vagas.indexOf(null);
+          if (livre === -1) {
+            setAviso(t.cheia);
+            return;
+          }
+          const novo = carroDaMontagem(nome, equipe, montagem, tinta, volante, godMode);
+          guardar(livre, novo);
+          setAviso(t.guardado(novo.nome, livre + 1));
+        }}
+      >
+        {t.guardarEste}
+      </button>
       <ul className={styles.vagas}>
         {vagas.map((carro, indice) => {
           const ficha = carro ? fichaDoCarro(carro) : null;
@@ -129,7 +161,15 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false
                   className={botao.secundario}
                   aria-label={`${carro ? t.trocar : t.guardar} · ${t.vaga(indice + 1)}`}
                   onClick={() => {
-                    const novo = carroDaMontagem(nome, equipe, montagem, tinta, volante, godMode);
+                    const novo = carroDaMontagem(
+                      nome,
+                      equipe,
+                      montagem,
+                      tinta,
+                      volante,
+                      godMode,
+                      ajustes,
+                    );
                     guardar(indice, novo);
                     setAviso(t.guardado(novo.nome, indice + 1));
                   }}
@@ -173,9 +213,15 @@ export function MinhaGaragem({ equipe, montagem, tinta, volante, godMode = false
       <p className={styles.dica} role="status">
         {aviso}
       </p>
+      {naConta && vagas.some(Boolean) && <AvisoDeConfirmar />}
       {exposto !== null && (
         <Link to="/meu-carro" className={styles.saibaMais}>
           {t.verPerfil} →
+        </Link>
+      )}
+      {vagas.some(Boolean) && (
+        <Link to="/corrida" className={styles.saibaMais}>
+          {t.correr} →
         </Link>
       )}
     </section>

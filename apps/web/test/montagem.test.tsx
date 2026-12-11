@@ -475,6 +475,28 @@ describe('Minha garagem na conta', () => {
   });
 });
 
+describe('Guardar este carro', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('guarda na primeira vaga livre e avisa quando as duas estão ocupadas', async () => {
+    const { usuario } = renderizar('/garagem?equipe=ferrari');
+    const guardar = await screen.findByRole('button', { name: 'Guardar este carro' });
+
+    await usuario.click(guardar);
+    await usuario.click(guardar);
+    await usuario.click(guardar);
+
+    const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
+    expect(salvos.vagas.map((carro: { nome: string } | null) => carro?.nome)).toEqual([
+      'Ferrari',
+      'Ferrari',
+    ]);
+    expect(
+      screen.getByText('As duas vagas estão ocupadas. Escolha abaixo qual carro trocar por este.'),
+    ).toBeVisible();
+  });
+});
+
 describe('Minha garagem sem conta', () => {
   beforeEach(() => localStorage.clear());
 

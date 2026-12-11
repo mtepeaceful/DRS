@@ -84,6 +84,13 @@ export const rotas: RouteObject[] = [
           import('../features/montagem/MontagemPage').then((m) => ({ Component: m.MontagemPage })),
       },
       {
+        path: 'pinturas',
+        lazy: () =>
+          import('../features/pinturas/TemporadaDasPinturasPage').then((m) => ({
+            Component: m.TemporadaDasPinturasPage,
+          })),
+      },
+      {
         path: 'meu-carro',
         lazy: () =>
           import('../features/montagem/MeuCarroPage').then((m) => ({
@@ -94,6 +101,28 @@ export const rotas: RouteObject[] = [
         path: 'garagens',
         lazy: () =>
           import('../features/perfil/GaragensPage').then((m) => ({ Component: m.GaragensPage })),
+      },
+      {
+        path: 'corrida',
+        lazy: () =>
+          import('../features/corrida/CorridaPage').then((m) => ({ Component: m.CorridaPage })),
+      },
+      {
+        path: 'corrida/:id',
+        lazy: () =>
+          import('../features/corrida/CorridaGuardadaPage').then((m) => ({
+            Component: m.CorridaGuardadaPage,
+          })),
+      },
+      {
+        path: 'desafio/:codigo',
+        lazy: () =>
+          import('../features/corrida/DesafioPage').then((m) => ({ Component: m.DesafioPage })),
+      },
+      {
+        path: 'ranking',
+        lazy: () =>
+          import('../features/corrida/RankingPage').then((m) => ({ Component: m.RankingPage })),
       },
       {
         path: 'perfil/:apelido',

@@ -4,6 +4,7 @@ import {
   char,
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   real,
@@ -178,4 +179,70 @@ export const garagens = pgTable(
   (tabela) => [
     check('garagens_exposto_valido', sql`${tabela.exposto} is null or ${tabela.exposto} >= 0`),
   ],
+);
+
+/** Créditos e peças de cada usuário (economia da garagem). */
+export const carteiras = pgTable(
+  'carteiras',
+  {
+    usuarioId: text('usuario_id')
+      .primaryKey()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    creditos: integer().notNull(),
+    inventario: jsonb().notNull(),
+    /** O dia (AAAA-MM-DD, horário de Brasília) da conta de corridas premiadas. */
+    dia: varchar({ length: 10 }),
+    corridasHoje: smallint('corridas_hoje').notNull().default(0),
+    /** Ranking das corridas valendo. */
+    pontos: integer().notNull().default(0),
+    vitorias: integer().notNull().default(0),
+    corridasValendo: integer('corridas_valendo').notNull().default(0),
+    atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [check('carteiras_creditos_positivos', sql`${tabela.creditos} >= 0`)],
+);
+
+/**
+ * As corridas entre usuários (valendo pontos e desafios). Guarda só o que
+ * refaz a simulação: pista, semente e os carros como estavam na largada.
+ */
+export const corridas = pgTable(
+  'corridas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tipo: varchar({ length: 12 }).notNull(),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+    circuito: varchar({ length: 40 }).notNull(),
+    semente: integer().notNull(),
+    pilotoId: text('piloto_id').references(() => usuarios.id, { onDelete: 'set null' }),
+    adversarioId: text('adversario_id').references(() => usuarios.id, { onDelete: 'set null' }),
+    carros: jsonb().notNull(),
+    /** O índice do carro vencedor em `carros` (0 = quem largou). */
+    vencedor: smallint().notNull(),
+    pontos: smallint(),
+  },
+  (tabela) => [
+    index('corridas_piloto_idx').on(tabela.pilotoId, tabela.criadaEm),
+    index('corridas_adversario_idx').on(tabela.adversarioId, tabela.criadaEm),
+  ],
+);
+
+/**
+ * Os links de desafio de amigo. Guarda o carro de quem desafiou como estava na
+ * hora, para o amigo correr contra ele mesmo que a garagem mude depois.
+ */
+export const desafios = pgTable(
+  'desafios',
+  {
+    codigo: varchar({ length: 16 }).primaryKey(),
+    criadorId: text('criador_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+    expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
+    circuito: varchar({ length: 40 }).notNull(),
+    carro: jsonb().notNull(),
+    nota: smallint().notNull(),
+  },
+  (tabela) => [index('desafios_criador_idx').on(tabela.criadorId, tabela.criadoEm)],
 );

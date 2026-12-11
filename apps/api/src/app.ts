@@ -25,7 +25,11 @@ import { PreencherFotosDosPilotos } from './application/pilotos/preencher-fotos-
 import { ListarPilotos } from './application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from './application/pilotos/obter-piloto.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
+import type { CarteiraRepository } from './application/ports/carteira-repository.js';
+import type { CorridaRepository } from './application/ports/corrida-repository.js';
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
+import { Corridas } from './application/corrida/corridas.js';
+import { Loja } from './application/garagem/loja.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
 import type { FonteDaHistoria } from './application/ports/fonte-da-historia.js';
@@ -45,6 +49,8 @@ import type { Autenticacao } from './infra/conta/autenticacao.js';
 import { rotasCalendario } from './infra/http/rotas-calendario.js';
 import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
+import { rotasLoja } from './infra/http/rotas-loja.js';
+import { rotasCorridas } from './infra/http/rotas-corridas.js';
 import { rotasCircuitos } from './infra/http/rotas-circuitos.js';
 import { rotasDicionario } from './infra/http/rotas-dicionario.js';
 import { rotasDesempenho } from './infra/http/rotas-desempenho.js';
@@ -66,6 +72,10 @@ export interface Repositorios {
   reserva?: ReservaRepository;
   /** Os carros guardados nas contas. Sem ele (ou sem a conta), não há garagem na conta. */
   garagens?: GaragemRepository;
+  /** Créditos e peças da economia da garagem. Sem ele, não há loja. */
+  carteiras?: CarteiraRepository;
+  /** Corridas entre usuários. Sem ele, só há treino. */
+  corridas?: CorridaRepository;
 }
 
 export interface ConfiguracaoDoApp {
@@ -86,7 +96,7 @@ export interface ConfiguracaoDoApp {
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
 
 export async function buildApp(
-  { pilotos, equipes, importacoes, campeoes, reserva, garagens }: Repositorios,
+  { pilotos, equipes, importacoes, campeoes, reserva, garagens, carteiras, corridas }: Repositorios,
   {
     fonteDeDados,
     historia,
@@ -134,8 +144,18 @@ export async function buildApp(
     await app.register(rotasConta, conta);
 
     if (garagens) {
-      await app.register(rotasGaragemDaConta, { ...conta, garagens });
-      await app.register(rotasPerfis, { garagens });
+      const loja = carteiras ? new Loja(carteiras, garagens) : undefined;
+
+      await app.register(rotasGaragemDaConta, { ...conta, garagens, ...(loja ? { loja } : {}) });
+      if (loja) {
+        await app.register(rotasLoja, { ...conta, loja });
+        await app.register(rotasCorridas, {
+          ...conta,
+          corridas: new Corridas(garagens, loja, corridas ?? null),
+          ...(corridas ? { ranking: corridas } : {}),
+        });
+      }
+      await app.register(rotasPerfis, { garagens, ...(corridas ? { corridas } : {}) });
     }
   }
 

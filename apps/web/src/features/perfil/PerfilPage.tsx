@@ -110,6 +110,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const nome = perfil.data.apelido;
   const lido = carro ? montagemDoCarro(carro) : null;
   const especial = lido ? nomeDaPintura(lido.tinta, idioma) : null;
+  const meu = usuario.data?.username === nome.toLowerCase();
 
   return (
     <>

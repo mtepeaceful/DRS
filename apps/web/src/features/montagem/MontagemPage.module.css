@@ -799,55 +799,6 @@
   padding: 6px 10px;
   border: 1px solid var(--cor-linha-forte);
   border-radius: var(--raio-pequeno);
-/* Loja da garagem */
-.saldo {
-  display: grid;
-  gap: 4px;
-  max-width: 70ch;
-  padding: 12px 14px;
-  border: 1px solid var(--cor-linha);
-  border-radius: 10px;
-  background: var(--cor-superficie);
-}
-
-.valorDoSaldo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0;
-  color: var(--cor-texto-suave);
-  font-size: 0.85rem;
-}
-
-.valorDoSaldo strong {
-  color: var(--cor-texto);
-  font-family: var(--fonte-display);
-  font-size: 1.35rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.loja {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: -2px 0 4px;
-  padding: 0 12px 0 38px;
-  color: var(--cor-texto-suave);
-  font-size: 0.8rem;
-}
-
-.sua {
-  color: var(--cor-texto);
-  font-weight: 700;
-}
-
-.botaoDaLoja,
-.botaoDaLojaSuave {
-  padding: 4px 10px;
-  border: 1px solid var(--cor-linha-forte);
-  border-radius: 999px;
   background: var(--cor-superficie-alta);
   color: var(--cor-texto);
   font: inherit;
@@ -1120,6 +1071,60 @@
 .linkDaTemporada:focus-visible {
   color: var(--cor-texto);
 }
+
+/* Loja da garagem */
+.saldo {
+  display: grid;
+  gap: 4px;
+  max-width: 70ch;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 10px;
+  background: var(--cor-superficie);
+}
+
+.valorDoSaldo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.valorDoSaldo strong {
+  color: var(--cor-texto);
+  font-family: var(--fonte-display);
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.loja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: -2px 0 4px;
+  padding: 0 12px 0 38px;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.sua {
+  color: var(--cor-texto);
+  font-weight: 700;
+}
+
+.botaoDaLoja,
+.botaoDaLojaSuave {
+  padding: 4px 10px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 700;
   cursor: pointer;
 }
 

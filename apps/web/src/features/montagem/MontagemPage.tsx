@@ -1,4 +1,12 @@
-import { type CSSProperties, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ANOS_DE_BASE,
   atributosComEvolucoes,

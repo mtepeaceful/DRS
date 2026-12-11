@@ -11,6 +11,7 @@ import {
 } from '@drs/contracts';
 import { Link } from 'react-router';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { formatarCreditos, useLoja } from './loja';
 import styles from './MontagemPage.module.css';
@@ -24,6 +25,17 @@ const TEXTOS = {
     evoluir: (valor: string) => `Evoluir · ${valor}`,
     vender: (valor: string) => `Vender · ${valor}`,
     rotulo: (acao: string, peca: string) => `${acao}: ${peca}`,
+    perguntaComprar: (peca: string) => `Comprar ${peca}?`,
+    perguntaEvoluir: (peca: string, nivel: number) => `Evoluir ${peca} para o nível ${nivel}?`,
+    perguntaVender: (peca: string) => `Vender ${peca}?`,
+    gasto: (valor: string, depois: string) =>
+      `Você gasta ${valor} e fica com ${depois}. Créditos gastos não voltam.`,
+    gratis: 'No god mode a loja não cobra.',
+    venda: (valor: string, nivel: number) =>
+      `Você recebe ${valor} e perde a peça e o nível ${nivel} dela. Para tê-la de novo, precisa comprar outra vez pelo preço cheio.`,
+    simComprar: (valor: string) => `Comprar por ${valor}`,
+    simEvoluir: (valor: string) => `Evoluir por ${valor}`,
+    simVender: (valor: string) => `Vender por ${valor}`,
   },
   en: {
     preco: (valor: string) => `Price: ${valor}`,
@@ -33,6 +45,17 @@ const TEXTOS = {
     evoluir: (valor: string) => `Upgrade · ${valor}`,
     vender: (valor: string) => `Sell · ${valor}`,
     rotulo: (acao: string, peca: string) => `${acao}: ${peca}`,
+    perguntaComprar: (peca: string) => `Buy ${peca}?`,
+    perguntaEvoluir: (peca: string, nivel: number) => `Upgrade ${peca} to level ${nivel}?`,
+    perguntaVender: (peca: string) => `Sell ${peca}?`,
+    gasto: (valor: string, depois: string) =>
+      `You spend ${valor} and keep ${depois}. Spent credits don’t come back.`,
+    gratis: 'In god mode the shop charges nothing.',
+    venda: (valor: string, nivel: number) =>
+      `You get ${valor} and lose the part and its level ${nivel}. To have it again you must buy it at full price.`,
+    simComprar: (valor: string) => `Buy for ${valor}`,
+    simEvoluir: (valor: string) => `Upgrade for ${valor}`,
+    simVender: (valor: string) => `Sell for ${valor}`,
   },
 };
 
@@ -49,6 +72,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const locale = useLocale();
   const { peca: acao } = useLoja();
   const mensagem = useMensagemDaConta();
+  const [janela, confirmar] = useConfirmar();
 
   if (pecaGratis(peca)) {
     return null;
@@ -72,6 +96,38 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const pedido = { categoria, peca: peca.id };
   const esta = acao.variables?.categoria === categoria && acao.variables.peca === peca.id;
   const gratis = carteira.godMode;
+  const saldo = carteira.creditos;
+  const custo = (valor: number) => (gratis ? t.gratis : t.gasto(cr(valor), cr(saldo - valor)));
+
+  async function comprar() {
+    const sim = await confirmar({
+      titulo: t.perguntaComprar(nome),
+      texto: <p>{custo(preco)}</p>,
+      confirmar: t.simComprar(cr(gratis ? 0 : preco)),
+    });
+    if (sim) acao.mutate({ acao: 'comprar', ...pedido });
+  }
+
+  async function evoluir(proximo: number) {
+    const valor = CUSTO_DA_EVOLUCAO[proximo] ?? 0;
+    const sim = await confirmar({
+      titulo: t.perguntaEvoluir(nome, proximo),
+      texto: <p>{custo(valor)}</p>,
+      confirmar: t.simEvoluir(cr(gratis ? 0 : valor)),
+    });
+    if (sim) acao.mutate({ acao: 'evoluir', ...pedido });
+  }
+
+  async function vender(nivelAtual: number) {
+    const valor = valorDeVenda(peca, nivelAtual);
+    const sim = await confirmar({
+      titulo: t.perguntaVender(nome),
+      texto: <p>{t.venda(cr(valor), nivelAtual)}</p>,
+      confirmar: t.simVender(cr(valor)),
+      perigo: true,
+    });
+    if (sim) acao.mutate({ acao: 'vender', ...pedido });
+  }
 
   return (
     <div className={styles.loja}>
@@ -81,7 +137,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
           className={styles.botaoDaLoja}
           disabled={acao.isPending || (!gratis && carteira.creditos < preco)}
           aria-label={t.rotulo(t.comprar(cr(gratis ? 0 : preco)), nome)}
-          onClick={() => acao.mutate({ acao: 'comprar', ...pedido })}
+          onClick={() => void comprar()}
         >
           {t.comprar(cr(gratis ? 0 : preco))}
         </button>
@@ -97,7 +153,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
                 (!gratis && carteira.creditos < (CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0))
               }
               aria-label={t.rotulo(t.evoluir(cr(CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0)), nome)}
-              onClick={() => acao.mutate({ acao: 'evoluir', ...pedido })}
+              onClick={() => void evoluir(nivel + 1)}
             >
               {t.evoluir(cr(gratis ? 0 : (CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0)))}
             </button>
@@ -107,7 +163,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
             className={styles.botaoDaLojaSuave}
             disabled={acao.isPending}
             aria-label={t.rotulo(t.vender(cr(valorDeVenda(peca, nivel))), nome)}
-            onClick={() => acao.mutate({ acao: 'vender', ...pedido })}
+            onClick={() => void vender(nivel)}
           >
             {t.vender(cr(valorDeVenda(peca, nivel)))}
           </button>
@@ -118,6 +174,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
           {mensagem(acao.error)}
         </span>
       )}
+      {janela}
     </div>
   );
 }

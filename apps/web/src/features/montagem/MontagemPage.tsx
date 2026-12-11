@@ -15,8 +15,12 @@ import {
   PRECO_DE_OUTRA_BASE,
   BASES_GRATIS,
   type CarteiraDTO,
+  ESTILOS_DE_ACERTO,
+  type EstiloDeAcerto,
+  montagemDoEstilo,
 } from '@drs/contracts';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useBlocker, useLocation, useSearchParams } from 'react-router';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { useIdioma, useLocale, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
@@ -50,6 +54,8 @@ import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalog
 import { EscolhaDaPintura } from './EscolhaDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
 import { MinhaGaragem } from './MinhaGaragem';
+import { GuardarCarro } from './GuardarCarro';
+import { parametrosDoCarro, useMeusCarros } from './meus-carros';
 import { PainelDoGodMode } from './PainelDoGodMode';
 import { useGodMode } from '../conta/api';
 import { ChaveDoGodMode } from '../conta/ChaveDoGodMode';
@@ -133,6 +139,40 @@ const TEXTOS = {
       `Guardar um carro da ${equipe} libera esta base de graça (${BASES_GRATIS} primeiras).`,
     liberarBase: (equipe: string, preco: string) => `Liberar a base da ${equipe} · ${preco}`,
     baseTravada: 'Para guardar ou correr com este carro, libere a base primeiro.',
+    perguntaBase: (equipe: string) => `Liberar a base da ${equipe}?`,
+    textoBase: (preco: string, depois: string) =>
+      `Você gasta ${preco} e fica com ${depois}. Créditos gastos não voltam.`,
+    simBase: (preco: string) => `Liberar por ${preco}`,
+    perguntaPadrao: 'Voltar ao padrão?',
+    textoPadrao: (equipe: string) =>
+      `As peças trocadas, a pintura, o volante e os ajustes voltam aos de fábrica da ${equipe}. Os carros guardados nas vagas não mudam.`,
+    simPadrao: 'Voltar ao padrão',
+    atalhos: 'Acerto pronto',
+    dicaDosAtalhos: 'Troca as peças de uma vez, dentro do teto. Dá para desfazer.',
+    estilos: {
+      nota: 'Melhor nota',
+      equilibrado: 'Equilibrado',
+      reta: 'Pista rápida',
+      curvas: 'Pista travada',
+      confiavel: 'À prova de quebra',
+    } as Record<EstiloDeAcerto, string>,
+    estiloAplicado: (nome: string, nota: number) => `Acerto "${nome}" aplicado: nota ${nota}.`,
+    padraoAplicado: 'O carro voltou ao padrão.',
+    desfazer: 'Desfazer',
+    desfeito: 'Voltou ao carro de antes.',
+    guardadoNa: (vaga: number) => `Guardado na vaga ${vaga}`,
+    naoGuardado: 'Ainda não guardado',
+    perguntaSair: 'Sair sem guardar?',
+    textoSair:
+      'Este carro continua aqui na garagem quando você voltar, mas não está em nenhuma vaga nem no seu perfil.',
+    simSair: 'Sair sem guardar',
+    naoSair: 'Continuar montando',
+    verBloqueadas: (quantas: number) =>
+      quantas === 1 ? 'Ver 1 peça bloqueada' : `Ver ${quantas} peças bloqueadas`,
+    esconderBloqueadas: 'Esconder as bloqueadas',
+    naNota: (diferenca: number) =>
+      diferenca === 0 ? 'mesma nota' : `${diferenca > 0 ? '+' : ''}${diferenca} na nota`,
+    previa: (valor: number) => `com a peça: ${valor}`,
   },
   en: {
     garagem: 'Garage with parts',
@@ -195,6 +235,40 @@ const TEXTOS = {
       `Keeping a ${equipe} car unlocks this base for free (first ${BASES_GRATIS}).`,
     liberarBase: (equipe: string, preco: string) => `Unlock the ${equipe} base · ${preco}`,
     baseTravada: 'To keep or race this car, unlock the base first.',
+    perguntaBase: (equipe: string) => `Unlock the ${equipe} base?`,
+    textoBase: (preco: string, depois: string) =>
+      `You spend ${preco} and keep ${depois}. Spent credits don’t come back.`,
+    simBase: (preco: string) => `Unlock for ${preco}`,
+    perguntaPadrao: 'Reset to standard?',
+    textoPadrao: (equipe: string) =>
+      `The swapped parts, livery, steering wheel and tweaks go back to the ${equipe} factory ones. Cars kept in your slots don’t change.`,
+    simPadrao: 'Reset to standard',
+    atalhos: 'Ready-made setup',
+    dicaDosAtalhos: 'Swaps the parts in one go, under the cap. You can undo it.',
+    estilos: {
+      nota: 'Best rating',
+      equilibrado: 'Balanced',
+      reta: 'Fast track',
+      curvas: 'Twisty track',
+      confiavel: 'Bulletproof',
+    } as Record<EstiloDeAcerto, string>,
+    estiloAplicado: (nome: string, nota: number) => `"${nome}" setup applied: rating ${nota}.`,
+    padraoAplicado: 'The car is back to standard.',
+    desfazer: 'Undo',
+    desfeito: 'Back to the car you had.',
+    guardadoNa: (vaga: number) => `Kept in slot ${vaga}`,
+    naoGuardado: 'Not kept yet',
+    perguntaSair: 'Leave without keeping?',
+    textoSair:
+      'This car stays here in the garage when you come back, but it isn’t in any slot or on your profile.',
+    simSair: 'Leave without keeping',
+    naoSair: 'Keep building',
+    verBloqueadas: (quantas: number) =>
+      quantas === 1 ? 'See 1 locked part' : `See ${quantas} locked parts`,
+    esconderBloqueadas: 'Hide locked parts',
+    naNota: (diferenca: number) =>
+      diferenca === 0 ? 'same rating' : `${diferenca > 0 ? '+' : ''}${diferenca} rating`,
+    previa: (valor: number) => `with the part: ${valor}`,
   },
 };
 
@@ -239,6 +313,22 @@ function sinal(valor: number) {
   return valor > 0 ? `+${valor}` : String(valor);
 }
 
+function vagaDoEstado(estado: unknown) {
+  const vaga = (estado as { vaga?: unknown } | null)?.vaga;
+  return typeof vaga === 'number' ? vaga : null;
+}
+
+/** Os parâmetros em ordem, para comparar dois carros pelo link. */
+function chaveDe(parametros: URLSearchParams) {
+  return [...parametros.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([chave, valor]) => `${chave}=${valor}`)
+    .join('&');
+}
+
+/** Quanto tempo o "Desfazer" de um acerto fica na tela. */
+const TEMPO_PARA_DESFAZER = 8000;
+
 export function MontagemPage() {
   const [parametros, setParametros] = useSearchParams();
   const [modo] = useState(modoInicial);
@@ -257,6 +347,26 @@ export function MontagemPage() {
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
   const livre = useGodMode().ligado;
+  const location = useLocation();
+  const meus = useMeusCarros();
+  const [janela, confirmar] = useConfirmar();
+  // A vaga de onde a pessoa abriu o carro ("Abrir" na Minha garagem).
+  const [vagaAberta, setVagaAberta] = useState<number | null>(() => vagaDoEstado(location.state));
+  const [estadoVisto, setEstadoVisto] = useState<unknown>(location.state);
+  if (location.state !== estadoVisto) {
+    setEstadoVisto(location.state);
+    const vaga = vagaDoEstado(location.state);
+    if (vaga !== null) setVagaAberta(vaga);
+  }
+  const [avisoDeGuardar, setAvisoDeGuardar] = useState<{ texto: string; vez: number } | null>(null);
+  const [avisoDoAcerto, setAvisoDoAcerto] = useState('');
+  const [antes, setAntes] = useState<URLSearchParams | null>(null);
+  const [previa, setPrevia] = useState<{ categoria: IdDaCategoria; peca: string } | null>(null);
+  useEffect(() => {
+    if (!antes) return;
+    const relogio = window.setTimeout(() => setAntes(null), TEMPO_PARA_DESFAZER);
+    return () => window.clearTimeout(relogio);
+  }, [antes]);
 
   const textoDosParametros = parametros.toString();
   const { equipe, montagem, tinta, volante, ajustes } = useMemo(() => {
@@ -311,6 +421,45 @@ export function MontagemPage() {
   const referencia = atributos(equipe, montagemPadrao(), livre);
   const nota = notaGeral(valores);
   const diferencaDaNota = nota - notaGeral(referencia);
+  const valoresCom = (categoria: IdDaCategoria, peca: string) =>
+    atributosComEvolucoes(
+      atributos(equipe, { ...montagem, [categoria]: peca }, livre, ajustes),
+      { ...montagem, [categoria]: peca },
+      inventario,
+    );
+  const valoresDaPrevia = previa ? valoresCom(previa.categoria, previa.peca) : null;
+  const notaCom = (categoria: IdDaCategoria, peca: string) =>
+    notaGeral(valoresCom(categoria, peca));
+
+  // Já está guardado? O carro montado é igual a algum das vagas.
+  const parametrosAtuais = paraParametros(equipe, montagem, tinta, volante, livre ? ajustes : {});
+  const chaveAtual = chaveDe(parametrosAtuais);
+  const guardado = meus.vagas.findIndex(
+    (carro) => carro !== null && chaveDe(parametrosDoCarro(carro)) === chaveAtual,
+  );
+  const guardadoNa = guardado === -1 ? null : guardado;
+  const vagaDoCarro = vagaAberta !== null && meus.vagas[vagaAberta] ? vagaAberta : null;
+  const mudado =
+    tinta !== null ||
+    volante !== null ||
+    Object.keys(livre ? ajustes : {}).length > 0 ||
+    chaveDe(paraParametros(equipe, montagem)) !== chaveDe(paraParametros(equipe, montagemPadrao()));
+
+  // Sair da garagem com um carro montado e não guardado pergunta antes.
+  const bloqueio = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      guardadoNa === null && mudado && currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (bloqueio.state !== 'blocked') return;
+    void confirmar({
+      titulo: t.perguntaSair,
+      texto: <p>{t.textoSair}</p>,
+      confirmar: t.simSair,
+      cancelar: t.naoSair,
+    }).then((sim) => (sim ? bloqueio.proceed() : bloqueio.reset()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bloqueio.state]);
   const { teto, gasto, sobra } = orcamentoComEvolucoes(montagem, inventario);
   const padrao = montagemPadrao();
 
@@ -343,6 +492,50 @@ export function MontagemPage() {
     setParametros(novos, { replace: true, preventScrollReset: true });
     salvar(novos);
     setCopiado(null);
+    setPrevia(null);
+  }
+
+  /** Troca o carro todo de uma vez e deixa desfazer por alguns segundos. */
+  function trocarTudo(novaMontagem: Montagem, aviso: (nova: Montagem) => string, limpar = false) {
+    setAntes(new URLSearchParams(parametrosAtuais));
+    aplicar(
+      equipe,
+      novaMontagem,
+      limpar ? null : tinta,
+      limpar ? null : volante,
+      limpar ? {} : ajustes,
+    );
+    setAvisoDoAcerto(aviso(novaMontagem));
+  }
+
+  async function voltarAoPadrao() {
+    if (mudado) {
+      const sim = await confirmar({
+        titulo: t.perguntaPadrao,
+        texto: <p>{t.textoPadrao(equipe.nome)}</p>,
+        confirmar: t.simPadrao,
+        perigo: true,
+      });
+      if (!sim) return;
+    }
+    trocarTudo(montagemPadrao(), () => t.padraoAplicado, true);
+  }
+
+  function aplicarEstilo(estilo: EstiloDeAcerto) {
+    trocarTudo(montagemDoEstilo(equipe, estilo, livre), (nova) =>
+      t.estiloAplicado(
+        t.estilos[estilo],
+        notaGeral(atributosComEvolucoes(atributos(equipe, nova, livre, ajustes), nova, inventario)),
+      ),
+    );
+  }
+
+  function desfazerTroca() {
+    if (!antes) return;
+    setParametros(antes, { replace: true, preventScrollReset: true });
+    salvar(antes);
+    setAntes(null);
+    setAvisoDoAcerto(t.desfeito);
   }
 
   const sairDaFoto = useCallback(() => {
@@ -413,6 +606,37 @@ export function MontagemPage() {
           ) : (
             <FotoDoCarro modelo={pintura.modelo} />
           )}
+          <div className={styles.barraDoCarro}>
+            <p className={styles.notaCurta}>
+              <span>{t.nota}</span>
+              <strong>{nota}</strong>
+              {diferencaDaNota !== 0 && (
+                <span className={diferencaDaNota > 0 ? styles.ganho : styles.perda}>
+                  {sinal(diferencaDaNota)}
+                </span>
+              )}
+            </p>
+            <p className={styles.estadoDoCarro}>
+              <span>{t.gasto(gasto, teto)}</span>
+              <span className={guardadoNa === null ? styles.naoGuardado : styles.guardado}>
+                {guardadoNa === null ? t.naoGuardado : t.guardadoNa(guardadoNa + 1)}
+              </span>
+            </p>
+            <GuardarCarro
+              equipe={equipe}
+              montagem={montagem}
+              tinta={tinta}
+              volante={volante}
+              ajustes={ajustes}
+              godMode={livre}
+              meus={meus}
+              vagaAberta={vagaDoCarro}
+              guardadoNa={guardadoNa}
+              aoGuardar={(texto) =>
+                setAvisoDeGuardar((anterior) => ({ texto, vez: (anterior?.vez ?? 0) + 1 }))
+              }
+            />
+          </div>
           {explodida && modo === '3d' && <ListaDasPecas aoEscolher={setAba} />}
           {comparando && modo === '3d' && (
             <CompararPinturas
@@ -508,7 +732,8 @@ export function MontagemPage() {
             <button
               type="button"
               className={botao.secundario}
-              onClick={() => aplicar(equipe, montagemPadrao(), null, null)}
+              aria-haspopup={mudado ? 'dialog' : undefined}
+              onClick={() => void voltarAoPadrao()}
             >
               {t.padrao}
             </button>
@@ -523,29 +748,31 @@ export function MontagemPage() {
           </p>
 
           <dl className={styles.atributos} aria-label={t.desempenho}>
-            <div className={styles.nota}>
-              <dt>{t.nota}</dt>
-              <dd>
-                {nota}
-                {diferencaDaNota !== 0 && (
-                  <span className={diferencaDaNota > 0 ? styles.ganho : styles.perda}>
-                    {' '}
-                    {sinal(diferencaDaNota)}
-                  </span>
-                )}
-              </dd>
-            </div>
             {ATRIBUTOS.map(({ id, nome }) => {
               const diferenca = valores[id] - referencia[id];
+              const comPeca = valoresDaPrevia?.[id];
+              const mudaNaPrevia = comPeca !== undefined && comPeca !== valores[id];
 
               return (
                 <div key={id} className={styles.atributo}>
                   <dt>{idioma === 'en' ? ATRIBUTOS_EN[id] : nome}</dt>
                   <dd>
                     <span className={styles.barra} aria-hidden="true">
-                      <span style={{ width: `${valores[id]}%` }} />
+                      {mudaNaPrevia && (
+                        <span
+                          className={comPeca > valores[id] ? styles.previaSobe : styles.previaDesce}
+                          style={{ width: `${Math.max(comPeca, valores[id])}%` }}
+                        />
+                      )}
+                      <span style={{ width: `${Math.min(valores[id], comPeca ?? 100)}%` }} />
                     </span>
                     <span className={styles.valor}>
+                      {mudaNaPrevia && (
+                        <span className={styles.valorDaPrevia}>
+                          {t.previa(comPeca)}
+                          {' · '}
+                        </span>
+                      )}
                       {valores[id]}
                       {diferenca !== 0 && (
                         <span className={diferenca > 0 ? styles.ganho : styles.perda}>
@@ -582,6 +809,9 @@ export function MontagemPage() {
             </Link>
             .
           </p>
+        </section>
+
+        <div className={styles.pecas}>
           {livre && (
             <PainelDoGodMode
               equipe={equipe}
@@ -598,18 +828,99 @@ export function MontagemPage() {
               }
             />
           )}
-          <MinhaGaragem
-            equipe={equipe}
-            montagem={montagem}
-            tinta={tinta}
-            volante={volante}
-            ajustes={ajustes}
-            godMode={livre}
-          />
-        </section>
-
-        <div className={styles.pecas}>
-          <div className={styles.abas} role="tablist" aria-label={t.partes}>
+          <fieldset className={styles.faixaDeEquipes}>
+            <legend className={styles.legenda}>{t.equipe}</legend>
+            <div ref={listaDeEquipes} className={styles.listaDeEquipes}>
+              {EQUIPES.map((item) => (
+                <label
+                  key={item.id}
+                  className={item.id === equipe.id ? styles.equipeAtiva : styles.equipe}
+                  // O carro começa a descer quando a pessoa aponta para a equipe.
+                  onPointerEnter={(evento) => {
+                    const cancelar = adiantarSeParar(carroDaEquipe(item.id));
+                    evento.currentTarget.addEventListener('pointerleave', cancelar, {
+                      once: true,
+                    });
+                  }}
+                  onTouchStart={() => adiantarEquipe(carroDaEquipe(item.id))}
+                  onFocus={() => adiantarEquipe(carroDaEquipe(item.id))}
+                >
+                  <input
+                    type="radio"
+                    name="equipe"
+                    value={item.id}
+                    checked={item.id === equipe.id}
+                    onChange={() => {
+                      setPertoDoVolante(false);
+                      aplicar(item, montagem);
+                    }}
+                    className="apenas-leitor"
+                  />
+                  <SimboloDaEquipe
+                    nome={item.nome}
+                    cor={item.cor}
+                    corSecundaria={item.corSecundaria}
+                  />
+                  <span>
+                    <span className={styles.nomeDaEquipe}>{item.nome}</span>
+                    <span className={styles.nivel}>
+                      {t.nivel(item.tecnologia, item.motor.proprio)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className={styles.acertoPronto}>
+            <legend className={styles.legenda}>{t.atalhos}</legend>
+            <p className={styles.descricao}>{t.dicaDosAtalhos}</p>
+            <div className={styles.botoesDosAtalhos}>
+              {ESTILOS_DE_ACERTO.map((estilo) => (
+                <button
+                  key={estilo}
+                  type="button"
+                  className={styles.botaoDeAcerto}
+                  onClick={() => aplicarEstilo(estilo)}
+                >
+                  {t.estilos[estilo]}
+                </button>
+              ))}
+            </div>
+            <div className={styles.avisoDoAcerto}>
+              <p className={styles.dica} role="status">
+                {avisoDoAcerto}
+              </p>
+              {antes && (
+                <button type="button" className={botao.secundario} onClick={desfazerTroca}>
+                  {t.desfazer}
+                </button>
+              )}
+            </div>
+          </fieldset>
+          <div
+            className={styles.abas}
+            role="tablist"
+            aria-label={t.partes}
+            onKeyDown={(evento) => {
+              const ordem = GRUPOS.map((grupo) => grupo.id);
+              const agora = ordem.indexOf(aba);
+              const proxima =
+                evento.key === 'ArrowRight' || evento.key === 'ArrowDown'
+                  ? (agora + 1) % ordem.length
+                  : evento.key === 'ArrowLeft' || evento.key === 'ArrowUp'
+                    ? (agora - 1 + ordem.length) % ordem.length
+                    : evento.key === 'Home'
+                      ? 0
+                      : evento.key === 'End'
+                        ? ordem.length - 1
+                        : null;
+              const id = proxima === null ? undefined : ordem[proxima];
+              if (!id) return;
+              evento.preventDefault();
+              setAba(id);
+              document.getElementById(`aba-${id}`)?.focus();
+            }}
+          >
             {GRUPOS.map((grupo) => {
               const trocas = trocasNoGrupo(grupo.id);
               return (
@@ -620,6 +931,7 @@ export function MontagemPage() {
                   id={`aba-${grupo.id}`}
                   aria-selected={aba === grupo.id}
                   aria-controls={`painel-${grupo.id}`}
+                  tabIndex={aba === grupo.id ? 0 : -1}
                   className={aba === grupo.id ? styles.abaAtiva : styles.aba}
                   onClick={() => setAba(grupo.id)}
                 >
@@ -639,6 +951,7 @@ export function MontagemPage() {
           <div
             role="tabpanel"
             id={`painel-${aba}`}
+            tabIndex={0}
             aria-labelledby={`aba-${aba}`}
             className={styles.painel}
           >
@@ -655,49 +968,6 @@ export function MontagemPage() {
                     ))}
                   </div>
                   <p className={styles.descricao}>{t.outrosAnos}</p>
-                </fieldset>
-                <fieldset className={styles.equipes}>
-                  <legend className={styles.legenda}>{t.equipe}</legend>
-                  <div ref={listaDeEquipes} className={styles.listaDeEquipes}>
-                    {EQUIPES.map((item) => (
-                      <label
-                        key={item.id}
-                        className={item.id === equipe.id ? styles.equipeAtiva : styles.equipe}
-                        // O carro começa a descer quando a pessoa aponta para a equipe.
-                        onPointerEnter={(evento) => {
-                          const cancelar = adiantarSeParar(carroDaEquipe(item.id));
-                          evento.currentTarget.addEventListener('pointerleave', cancelar, {
-                            once: true,
-                          });
-                        }}
-                        onTouchStart={() => adiantarEquipe(carroDaEquipe(item.id))}
-                        onFocus={() => adiantarEquipe(carroDaEquipe(item.id))}
-                      >
-                        <input
-                          type="radio"
-                          name="equipe"
-                          value={item.id}
-                          checked={item.id === equipe.id}
-                          onChange={() => {
-                            setPertoDoVolante(false);
-                            aplicar(item, montagem);
-                          }}
-                          className="apenas-leitor"
-                        />
-                        <SimboloDaEquipe
-                          nome={item.nome}
-                          cor={item.cor}
-                          corSecundaria={item.corSecundaria}
-                        />
-                        <span>
-                          <span className={styles.nomeDaEquipe}>{item.nome}</span>
-                          <span className={styles.nivel}>
-                            {t.nivel(item.tecnologia, item.motor.proprio)}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
                 </fieldset>
                 {carteira && !carteira.godMode && (
                   <BaseDaEquipe equipe={equipe} carteira={carteira} />
@@ -737,12 +1007,18 @@ export function MontagemPage() {
                 montagem={montagem}
                 livre={livre}
                 carteira={carteira}
+                nota={nota}
+                notaCom={(peca) => notaCom(id, peca)}
+                aoPrever={(peca) => setPrevia(peca ? { categoria: id, peca } : null)}
                 aoEscolher={(peca) => aplicar(equipe, { ...montagem, [id]: peca })}
               />
             ))}
           </div>
         </div>
       </div>
+
+      <MinhaGaragem meus={meus} vagaAberta={vagaDoCarro} aviso={avisoDeGuardar} />
+      {janela}
     </>
   );
 }
@@ -755,27 +1031,51 @@ interface PropsDaCategoria {
   livre: boolean;
   /** Os créditos e as peças de quem entrou (null sem conta). */
   carteira: CarteiraDTO | null;
+  /** A nota do carro agora e a nota com cada peça, para o "+2 na nota". */
+  nota: number;
+  notaCom: (peca: string) => number;
+  /** A peça sob o mouse ou o foco, para a prévia nas barras (null ao sair). */
+  aoPrever: (peca: string | null) => void;
   aoEscolher: (peca: string) => void;
 }
 
-function Categoria({ id, equipe, montagem, livre, carteira, aoEscolher }: PropsDaCategoria) {
+function Categoria({
+  id,
+  equipe,
+  montagem,
+  livre,
+  carteira,
+  nota,
+  notaCom,
+  aoPrever,
+  aoEscolher,
+}: PropsDaCategoria) {
   const { nome, pecas } = CATEGORIAS.find((item) => item.id === id) ?? { nome: id, pecas: [] };
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
+  const [verBloqueadas, setVerBloqueadas] = useState(false);
+  const situacoes = pecas.map((peca) =>
+    montagem[id] === peca.id || livre
+      ? ({ liberada: true } as const)
+      : disponibilidade(equipe, montagem, id, peca, idioma),
+  );
+  const bloqueadas = situacoes.filter((situacao) => !situacao.liberada).length;
 
   return (
     <fieldset className={styles.categoria}>
       <legend className={styles.legenda}>{nomeDaCategoria(id, nome, idioma)}</legend>
-      {pecas.map((peca) => {
+      {pecas.map((peca, indice) => {
         const escolhida = montagem[id] === peca.id;
-        const situacao =
-          escolhida || livre
-            ? ({ liberada: true } as const)
-            : disponibilidade(equipe, montagem, id, peca, idioma);
+        const situacao = situacoes[indice] ?? ({ liberada: true } as const);
+        if (!situacao.liberada && !verBloqueadas) {
+          return null;
+        }
         const texto = textoDaPeca(id, peca, idioma);
         const idDoMotivo = `motivo-${id}-${peca.id}`;
+        const idDoEfeito = `efeito-${id}-${peca.id}`;
         const preco = peca.custo > 0 ? t.custo(peca.custo) : null;
         const efeitos = Object.entries(peca.efeito) as [Atributo, number][];
+        const naNota = escolhida ? 0 : notaCom(peca.id) - nota;
 
         return (
           <Fragment key={peca.id}>
@@ -783,6 +1083,8 @@ function Categoria({ id, equipe, montagem, livre, carteira, aoEscolher }: PropsD
               className={
                 escolhida ? styles.pecaAtiva : situacao.liberada ? styles.peca : styles.pecaTravada
               }
+              onPointerEnter={() => situacao.liberada && !escolhida && aoPrever(peca.id)}
+              onPointerLeave={() => aoPrever(null)}
             >
               <input
                 type="radio"
@@ -790,7 +1092,13 @@ function Categoria({ id, equipe, montagem, livre, carteira, aoEscolher }: PropsD
                 value={peca.id}
                 checked={escolhida}
                 disabled={!situacao.liberada}
-                aria-describedby={situacao.liberada ? undefined : idDoMotivo}
+                aria-describedby={
+                  [situacao.liberada ? null : idDoMotivo, escolhida ? null : idDoEfeito]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
+                onFocus={() => situacao.liberada && !escolhida && aoPrever(peca.id)}
+                onBlur={() => aoPrever(null)}
                 onChange={() => aoEscolher(peca.id)}
               />
               <span className={styles.textoDaPeca}>
@@ -798,6 +1106,20 @@ function Categoria({ id, equipe, montagem, livre, carteira, aoEscolher }: PropsD
                   {!situacao.liberada && <span aria-hidden="true">🔒 </span>}
                   {texto.nome}
                   {preco && <span className={styles.preco}> · {preco}</span>}
+                  {!escolhida && situacao.liberada && (
+                    <span
+                      id={idDoEfeito}
+                      className={
+                        naNota > 0
+                          ? styles.naNotaSobe
+                          : naNota < 0
+                            ? styles.naNotaDesce
+                            : styles.naNotaIgual
+                      }
+                    >
+                      {t.naNota(naNota)}
+                    </span>
+                  )}
                 </span>
                 <span className={styles.descricao}>{texto.descricao}</span>
                 {efeitos.length > 0 && (
@@ -825,6 +1147,16 @@ function Categoria({ id, equipe, montagem, livre, carteira, aoEscolher }: PropsD
           </Fragment>
         );
       })}
+      {bloqueadas > 0 && (
+        <button
+          type="button"
+          className={styles.verBloqueadas}
+          aria-expanded={verBloqueadas}
+          onClick={() => setVerBloqueadas((ver) => !ver)}
+        >
+          {verBloqueadas ? t.esconderBloqueadas : t.verBloqueadas(bloqueadas)}
+        </button>
+      )}
     </fieldset>
   );
 }
@@ -835,7 +1167,9 @@ function BaseDaEquipe({ equipe, carteira }: { equipe: EquipeDaGaragem; carteira:
   const locale = useLocale();
   const { base } = useLoja();
   const mensagem = useMensagemDaConta();
+  const [janela, confirmar] = useConfirmar();
   const { bases } = carteira.inventario;
+  const preco = formatarCreditos(PRECO_DE_OUTRA_BASE, locale);
 
   if (bases.includes(equipe.id)) {
     return <p className={styles.descricao}>{t.baseLiberada}</p>;
@@ -852,10 +1186,25 @@ function BaseDaEquipe({ equipe, carteira }: { equipe: EquipeDaGaragem; carteira:
         type="button"
         className={styles.botaoDaLoja}
         disabled={base.isPending || carteira.creditos < PRECO_DE_OUTRA_BASE}
-        onClick={() => base.mutate(equipe.id)}
+        aria-haspopup="dialog"
+        onClick={() =>
+          void confirmar({
+            titulo: t.perguntaBase(equipe.nome),
+            texto: (
+              <p>
+                {t.textoBase(
+                  preco,
+                  formatarCreditos(carteira.creditos - PRECO_DE_OUTRA_BASE, locale),
+                )}
+              </p>
+            ),
+            confirmar: t.simBase(preco),
+          }).then((sim) => sim && base.mutate(equipe.id))
+        }
       >
-        {t.liberarBase(equipe.nome, formatarCreditos(PRECO_DE_OUTRA_BASE, locale))}
+        {t.liberarBase(equipe.nome, preco)}
       </button>
+      {janela}
       {base.isError && (
         <span className={styles.motivo} role="alert">
           {mensagem(base.error)}

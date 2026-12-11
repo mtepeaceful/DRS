@@ -80,6 +80,9 @@ describe('loja da garagem', () => {
     await usuario.click(
       within(asa()).getByRole('button', { name: /Comprar · 400 CR: Alta carga/ }),
     );
+    const janela = await screen.findByRole('dialog', { name: 'Comprar Alta carga?' });
+    expect(janela).toHaveTextContent('Você gasta 400 CR e fica com 1.100 CR.');
+    await usuario.click(within(janela).getByRole('button', { name: 'Comprar por 400 CR' }));
 
     await expect
       .poll(() => pedidos)

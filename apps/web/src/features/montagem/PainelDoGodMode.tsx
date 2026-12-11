@@ -25,6 +25,7 @@ const TEXTOS = {
     ajustes: 'Ajuste à mão',
     ajusteDe: (nome: string) => `Ajustar ${nome}`,
     peloCarro: 'pelas peças',
+    valor: (nome: string, valor: number) => `${nome}, ${valor} de 100`,
     nota: 'Nota sem limite',
     gasto: (gasto: number, teto: number) => `US$ ${gasto} mi de ${teto} mi`,
     teto: 'Gasto',
@@ -39,6 +40,7 @@ const TEXTOS = {
     ajustes: 'Set by hand',
     ajusteDe: (nome: string) => `Set ${nome}`,
     peloCarro: 'from parts',
+    valor: (nome: string, valor: number) => `${nome}, ${valor} of 100`,
     nota: 'Uncapped rating',
     gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
     teto: 'Spend',
@@ -114,6 +116,7 @@ export function PainelDoGodMode({ equipe, montagem, ajustes, aoAplicar }: Props)
                 step={1}
                 value={valor}
                 aria-label={t.ajusteDe(rotulo)}
+                aria-valuetext={t.valor(rotulo, valor)}
                 onChange={(evento) =>
                   aoAplicar(equipe, montagem, { ...ajustes, [id]: Number(evento.target.value) })
                 }

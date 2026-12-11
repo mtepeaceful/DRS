@@ -112,12 +112,20 @@ export function montagemDoCarro(carro: CarroMontadoDTO) {
   return deParametros(parametrosDoCarro(carro), carro.godMode === true);
 }
 
-/** Guarda o carro na vaga; o primeiro carro guardado já fica exposto. */
-function comCarro(atual: MeusCarros, vaga: number, carro: CarroMontadoDTO): MeusCarros {
+/**
+ * Guarda o carro na vaga; o primeiro carro guardado já fica exposto, e
+ * `expor` põe este no perfil no lugar do outro (numa mudança só).
+ */
+function comCarro(
+  atual: MeusCarros,
+  vaga: number,
+  carro: CarroMontadoDTO,
+  expor = false,
+): MeusCarros {
   const vagas = [...atual.vagas];
   vagas[vaga] = carro;
 
-  return { vagas, exposto: atual.exposto ?? vaga };
+  return { vagas, exposto: expor ? vaga : (atual.exposto ?? vaga) };
 }
 
 function comExposto(atual: MeusCarros, vaga: number): MeusCarros {
@@ -231,10 +239,24 @@ export function useMeusCarros() {
     carregando: conectado && daConta.isPending,
     erro: salvar.error,
     guardar: useCallback(
-      (vaga: number, carro: CarroMontadoDTO) => mudar((atual) => comCarro(atual, vaga, carro)),
+      (vaga: number, carro: CarroMontadoDTO, expor = false) =>
+        mudar((atual) => comCarro(atual, vaga, carro, expor)),
       [mudar],
     ),
     expor: useCallback((vaga: number) => mudar((atual) => comExposto(atual, vaga)), [mudar]),
     tirar: useCallback((vaga: number) => mudar((atual) => semCarro(atual, vaga)), [mudar]),
+    /** Desfaz uma exclusão: o carro volta para a vaga, e para o perfil se estava exposto. */
+    restaurar: useCallback(
+      (vaga: number, carro: CarroMontadoDTO, estavaExposto: boolean) =>
+        mudar((atual) => {
+          // Se a vaga já foi usada de novo, o carro volta para a primeira livre.
+          const destino = atual.vagas[vaga] === null ? vaga : atual.vagas.indexOf(null);
+          if (destino === -1) return atual;
+          const vagas = [...atual.vagas];
+          vagas[destino] = carro;
+          return { vagas, exposto: estavaExposto ? destino : (atual.exposto ?? destino) };
+        }),
+      [mudar],
+    ),
   };
 }

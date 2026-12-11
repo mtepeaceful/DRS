@@ -1,0 +1,275 @@
+import { fichaDoCarro } from '@drs/contracts';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { useTextos } from '../../shared/i18n/idioma';
+import botao from '../../shared/ui/botao.module.css';
+import confirmar from '../../shared/ui/Confirmar.module.css';
+import type { Ajustes, EquipeDaGaragem, Montagem } from './catalogo';
+import { carroDaMontagem, type useMeusCarros } from './meus-carros';
+import styles from './MontagemPage.module.css';
+
+const TEXTOS = {
+  pt: {
+    guardar: 'Guardar carro',
+    atualizar: 'Guardar mudanças',
+    titulo: 'Guardar este carro',
+    nome: 'Nome do carro',
+    nomeVazio: 'Dê um nome ao carro.',
+    qualVaga: 'Em qual vaga?',
+    escolhaVaga: 'Escolha uma vaga.',
+    vaga: (numero: number) => `Vaga ${numero}`,
+    livre: 'livre',
+    ocupada: (nome: string, nota: number) => `${nome}, nota ${nota}`,
+    aberto: 'é o carro que você abriu',
+    expor: 'Mostrar no meu perfil',
+    trocaDoMesmo: (nome: string, numero: number) =>
+      `Você vai atualizar ${nome} na vaga ${numero}. A versão guardada antes é substituída e não volta.`,
+    trocaDeOutro: (nome: string, nota: number, numero: number) =>
+      `${nome} (nota ${nota}) sai da vaga ${numero} para dar lugar a este carro. Isso não tem volta.`,
+    simLivre: (numero: number) => `Guardar na vaga ${numero}`,
+    simMesmo: (numero: number) => `Atualizar a vaga ${numero}`,
+    simOutro: (numero: number) => `Trocar e guardar na vaga ${numero}`,
+    cancelar: 'Cancelar',
+    guardado: (nome: string, numero: number, exposto: boolean) =>
+      `${nome} guardado na vaga ${numero}${exposto ? ' e mostrado no seu perfil' : ''}.`,
+  },
+  en: {
+    guardar: 'Keep car',
+    atualizar: 'Keep changes',
+    titulo: 'Keep this car',
+    nome: 'Car name',
+    nomeVazio: 'Give the car a name.',
+    qualVaga: 'Which slot?',
+    escolhaVaga: 'Pick a slot.',
+    vaga: (numero: number) => `Slot ${numero}`,
+    livre: 'empty',
+    ocupada: (nome: string, nota: number) => `${nome}, rating ${nota}`,
+    aberto: 'the car you opened',
+    expor: 'Show on my profile',
+    trocaDoMesmo: (nome: string, numero: number) =>
+      `You will update ${nome} in slot ${numero}. The version kept before is replaced for good.`,
+    trocaDeOutro: (nome: string, nota: number, numero: number) =>
+      `${nome} (rating ${nota}) leaves slot ${numero} to make room for this car. This can’t be undone.`,
+    simLivre: (numero: number) => `Keep in slot ${numero}`,
+    simMesmo: (numero: number) => `Update slot ${numero}`,
+    simOutro: (numero: number) => `Replace and keep in slot ${numero}`,
+    cancelar: 'Cancel',
+    guardado: (nome: string, numero: number, exposto: boolean) =>
+      `${nome} kept in slot ${numero}${exposto ? ' and shown on your profile' : ''}.`,
+  },
+};
+
+interface Props {
+  equipe: EquipeDaGaragem;
+  montagem: Montagem;
+  tinta: string | null;
+  volante: string | null;
+  ajustes: Ajustes;
+  godMode: boolean;
+  /** As vagas da pessoa (de useMeusCarros, na página). */
+  meus: ReturnType<typeof useMeusCarros>;
+  /** A vaga de onde o carro foi aberto ("Abrir"), para atualizar o mesmo carro. */
+  vagaAberta: number | null;
+  /** O carro montado já está igual ao guardado numa vaga. */
+  guardadoNa: number | null;
+  aoGuardar: (mensagem: string) => void;
+}
+
+/**
+ * O botão de guardar e a janela que pergunta nome, vaga e se vai para o
+ * perfil. Vaga ocupada pede confirmação no próprio botão ("Trocar e guardar").
+ */
+export function GuardarCarro(props: Props) {
+  const { equipe, meus, vagaAberta, guardadoNa, aoGuardar } = props;
+  const t = useTextos(TEXTOS);
+  const id = useId();
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const botaoDeAbrir = useRef<HTMLButtonElement>(null);
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState('');
+  const [vaga, setVaga] = useState<number | null>(null);
+  const [expor, setExpor] = useState(true);
+  const [erro, setErro] = useState<'nome' | 'vaga' | null>(null);
+  const { vagas, exposto } = meus;
+
+  function abrir() {
+    const daVaga = vagaAberta !== null ? vagas[vagaAberta] : null;
+    const livre = vagas.indexOf(null);
+    const escolhida = daVaga ? vagaAberta : livre === -1 ? null : livre;
+    setNome(daVaga?.nome ?? equipe.nome);
+    setVaga(escolhida);
+    setExpor(exposto === null || exposto === escolhida);
+    setErro(null);
+    setAberto(true);
+  }
+
+  function fechar() {
+    setAberto(false);
+    requestAnimationFrame(() => botaoDeAbrir.current?.focus());
+  }
+
+  useEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    if (aberto && !elemento.open) {
+      if (typeof elemento.showModal === 'function') elemento.showModal();
+      else elemento.setAttribute('open', '');
+      elemento.querySelector<HTMLInputElement>('input')?.select();
+    } else if (!aberto && elemento.open) {
+      elemento.close();
+    }
+  }, [aberto]);
+
+  const ocupante = vaga === null ? null : vagas[vaga];
+  const nota = ocupante ? (fichaDoCarro(ocupante)?.nota ?? 0) : 0;
+  const mesmo = vaga !== null && vaga === vagaAberta && ocupante !== null;
+
+  function enviar(evento: FormEvent) {
+    evento.preventDefault();
+    if (!nome.trim()) {
+      setErro('nome');
+      document.getElementById(`${id}-nome`)?.focus();
+      return;
+    }
+    if (vaga === null) {
+      setErro('vaga');
+      dialogo.current?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
+      return;
+    }
+    const novo = carroDaMontagem(
+      nome,
+      equipe,
+      props.montagem,
+      props.tinta,
+      props.volante,
+      props.godMode,
+      props.ajustes,
+    );
+    const vaiExpor = expor || exposto === null;
+    meus.guardar(vaga, novo, vaiExpor);
+    aoGuardar(t.guardado(novo.nome, vaga + 1, vaiExpor));
+    fechar();
+  }
+
+  return (
+    <>
+      <button
+        ref={botaoDeAbrir}
+        type="button"
+        className={botao.primario}
+        aria-haspopup="dialog"
+        onClick={abrir}
+      >
+        {guardadoNa === null && vagaAberta !== null ? t.atualizar : t.guardar}
+      </button>
+      <dialog
+        ref={dialogo}
+        className={confirmar.janela}
+        aria-labelledby={`${id}-titulo`}
+        onCancel={(evento) => {
+          evento.preventDefault();
+          fechar();
+        }}
+        onClick={(evento) => {
+          if (evento.target === evento.currentTarget) fechar();
+        }}
+      >
+        {aberto && (
+          <form className={confirmar.conteudo} onSubmit={enviar} noValidate>
+            <h2 id={`${id}-titulo`} className={confirmar.titulo}>
+              {t.titulo}
+            </h2>
+            <label htmlFor={`${id}-nome`} className={styles.rotulo}>
+              {t.nome}
+            </label>
+            <input
+              id={`${id}-nome`}
+              className={styles.campoDoNome}
+              value={nome}
+              maxLength={30}
+              required
+              autoComplete="off"
+              aria-invalid={erro === 'nome'}
+              aria-describedby={erro === 'nome' ? `${id}-erro-nome` : undefined}
+              onChange={(evento) => setNome(evento.target.value)}
+            />
+            {erro === 'nome' && (
+              <p id={`${id}-erro-nome`} className={styles.motivo} role="alert">
+                {t.nomeVazio}
+              </p>
+            )}
+            <fieldset
+              className={styles.escolhaDaVaga}
+              aria-describedby={erro === 'vaga' ? `${id}-erro-vaga` : undefined}
+            >
+              <legend className={styles.rotulo}>{t.qualVaga}</legend>
+              {vagas.map((carro, indice) => {
+                const ficha = carro ? fichaDoCarro(carro) : null;
+                return (
+                  <label
+                    key={indice}
+                    className={vaga === indice ? styles.opcaoDaVagaAtiva : styles.opcaoDaVaga}
+                  >
+                    <input
+                      type="radio"
+                      name={`${id}-vaga`}
+                      checked={vaga === indice}
+                      onChange={() => {
+                        setVaga(indice);
+                        setErro(null);
+                        if (exposto === null || exposto === indice) setExpor(true);
+                      }}
+                    />
+                    <span>
+                      <strong>{t.vaga(indice + 1)}</strong>
+                      {' · '}
+                      {carro ? t.ocupada(carro.nome, ficha?.nota ?? 0) : t.livre}
+                      {carro && indice === vagaAberta && ` (${t.aberto})`}
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+            {erro === 'vaga' && (
+              <p id={`${id}-erro-vaga`} className={styles.motivo} role="alert">
+                {t.escolhaVaga}
+              </p>
+            )}
+            <label className={styles.marcar}>
+              <input
+                type="checkbox"
+                checked={expor || exposto === null}
+                disabled={exposto === null}
+                onChange={(evento) => setExpor(evento.target.checked)}
+              />
+              {t.expor}
+            </label>
+            <p className={styles.avisoDaTroca} aria-live="polite">
+              {ocupante &&
+                vaga !== null &&
+                (mesmo
+                  ? t.trocaDoMesmo(ocupante.nome, vaga + 1)
+                  : t.trocaDeOutro(ocupante.nome, nota, vaga + 1))}
+            </p>
+            <div className={confirmar.botoes}>
+              <button type="button" className={botao.secundario} onClick={fechar}>
+                {t.cancelar}
+              </button>
+              <button
+                type="submit"
+                className={ocupante && !mesmo ? confirmar.perigo : botao.primario}
+              >
+                {vaga === null
+                  ? t.guardar
+                  : !ocupante
+                    ? t.simLivre(vaga + 1)
+                    : mesmo
+                      ? t.simMesmo(vaga + 1)
+                      : t.simOutro(vaga + 1)}
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
+    </>
+  );
+}

@@ -1,6 +1,7 @@
 import {
   type BandeiraDaCorrida,
   CARGAS_DE_BOOST,
+  VOLTAS_PARA_RECARREGAR_O_BOOST,
   construtoresDaCorrida,
   COMPOSTOS_DA_CORRIDA,
   type Composto,
@@ -76,12 +77,15 @@ const TEXTOS = {
     desgaste: (valor: number) => `${valor}% gasto`,
     bateria: 'Bateria',
     boost: 'Boost de ultrapassagem',
-    usarBoost: (cargas: number) => `Usar boost (${cargas})`,
+    usarBoost: 'Usar boost',
     boostAgora: 'Boost ligado nesta volta',
     boostNaoPegou:
       'O boost não pegou: ele só vale a até 1 s do carro da frente, com carga e bateria.',
     boostLonge: `Chegue a ${JANELA_DO_BOOST} s do carro da frente para usar.`,
     boostAcabou: 'As cargas acabaram.',
+    boostPronto: 'Pronto',
+    recarregando: (voltas: number) =>
+      `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
     boxMarcado: (volta: number, composto: string) =>
       `Para no fim da volta ${volta} e põe ${composto}.`,
@@ -144,12 +148,15 @@ const TEXTOS = {
     desgaste: (valor: number) => `${valor}% worn`,
     bateria: 'Battery',
     boost: 'Overtaking boost',
-    usarBoost: (cargas: number) => `Use boost (${cargas})`,
+    usarBoost: 'Use boost',
     boostAgora: 'Boost on for this lap',
     boostNaoPegou:
       'The boost did not kick in: it only works within 1 s of the car ahead, with a charge and battery.',
     boostLonge: `Get within ${JANELA_DO_BOOST} s of the car ahead to use it.`,
     boostAcabou: 'No charges left.',
+    boostPronto: 'Ready',
+    recarregando: (voltas: number) =>
+      `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
     boxMarcado: (volta: number, composto: string) =>
       `Pits at the end of lap ${volta} for ${composto}.`,
@@ -630,6 +637,20 @@ export function CorridaAoVivoTela({
     distanciaNaVolta <= JANELA_DO_BOOST &&
     voltaDoMeu >= Math.max(1, andadas - 1),
   );
+  // A carga do boost na tela: enche aos poucos, junto com a volta do seu carro.
+  const recargaAntes = antes?.recargaDoBoost;
+  const recargaDepois = conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.recargaDoBoost;
+  const fracao = voce !== null ? (quadro.posicoes[voce]?.progresso ?? 0) % 1 : 0;
+  const cargaNaTela =
+    recargaAntes === undefined
+      ? null
+      : boostNaVolta
+        ? (recargaDepois ?? 0)
+        : recargaAntes + ((recargaDepois ?? recargaAntes) - recargaAntes) * fracao;
+  const voltasParaRecarregar =
+    recargaAntes === undefined || recargaAntes >= 100
+      ? 0
+      : Math.max(1, Math.round(((100 - recargaAntes) / 100) * VOLTAS_PARA_RECARREGAR_O_BOOST));
   const jogando = Boolean(fonte) && !terminou && ativoNaPista && voltaDoMeu <= total;
   const ultimaVolta = voltaDoMeu >= total;
   const boxMarcadoNaTela = boxAgendado && boxAgendado.volta >= voltaDoMeu ? boxAgendado : null;
@@ -929,13 +950,28 @@ export function CorridaAoVivoTela({
             {jogando && (
               <>
                 <div className={styles.decisao}>
-                  <span className={styles.legenda}>
-                    {t.boost} ·{' '}
-                    <span aria-hidden="true">
-                      {'●'.repeat(cargas)}
-                      {'○'.repeat(Math.max(0, CARGAS_DE_BOOST - cargas))}
+                  {cargaNaTela === null ? (
+                    <span className={styles.legenda}>
+                      {t.boost} ·{' '}
+                      <span aria-hidden="true">
+                        {'●'.repeat(cargas)}
+                        {'○'.repeat(Math.max(0, CARGAS_DE_BOOST - cargas))}
+                      </span>
                     </span>
-                  </span>
+                  ) : (
+                    <>
+                      <span className={styles.legenda}>
+                        {t.boost} ·{' '}
+                        {cargaNaTela >= 100 ? t.boostPronto : `${Math.round(cargaNaTela)}%`}
+                      </span>
+                      <span className={styles.barra}>
+                        <span
+                          className={styles.cargaDoBoost}
+                          style={{ width: `${Math.min(100, cargaNaTela)}%` }}
+                        />
+                      </span>
+                    </>
+                  )}
                   <button
                     type="button"
                     aria-pressed={boostLigado}
@@ -943,7 +979,7 @@ export function CorridaAoVivoTela({
                     disabled={boostLigado || !podeBoost}
                     onClick={() => void usarBoost()}
                   >
-                    {boostLigado ? t.boostAgora : t.usarBoost(cargas)}
+                    {boostLigado ? t.boostAgora : t.usarBoost}
                   </button>
                   {aviso ? (
                     <p className={styles.detalhe} role="status">
@@ -953,7 +989,11 @@ export function CorridaAoVivoTela({
                     !podeBoost &&
                     !boostLigado && (
                       <p className={styles.detalhe}>
-                        {cargas === 0 ? t.boostAcabou : t.boostLonge}
+                        {voltasParaRecarregar > 0
+                          ? t.recarregando(voltasParaRecarregar)
+                          : cargas === 0
+                            ? t.boostAcabou
+                            : t.boostLonge}
                       </p>
                     )
                   )}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CARGAS_DE_BOOST,
+  CARGAS_DE_BOOST_SEM_RECARGA,
   CorridaAoVivo,
   carroOficial,
   circuitoDaCorrida,
@@ -11,6 +12,7 @@ import {
   refazerCorridaAoVivo,
   simularCorrida,
   voltasDaCorridaAntiga,
+  VOLTAS_PARA_RECARREGAR_O_BOOST,
 } from '../src/index.js';
 
 function existe<T>(valor: T | null | undefined): T {
@@ -66,22 +68,42 @@ describe('corrida ao vivo', () => {
     expect(volta.eventos).toContainEqual(expect.objectContaining({ tipo: 'parada', carro: 0 }));
   });
 
-  it('o boost só vale colado no carro da frente e acaba depois das cargas', () => {
+  it('o boost só vale colado no carro da frente e recarrega em algumas voltas', () => {
     const corrida = nova(3);
-    let usados = 0;
+    const usos: number[] = [];
 
     for (let volta = 1; volta <= 12; volta += 1) {
       const podia = corrida.podeUsarBoost(5);
       const resultado = corrida.proximaVolta(
         new Map([[5, { box: null, motor: 'normal', boost: true }]]),
       );
-      if (resultado.carros[5]?.boost) {
+      const carro = resultado.carros[5];
+      if (carro?.boost) {
         expect(podia).toBe(true);
-        usados += 1;
+        expect(carro.recargaDoBoost).toBe(0);
+        usos.push(volta);
       }
     }
 
-    expect(usados).toBeLessThanOrEqual(CARGAS_DE_BOOST);
+    // Uma carga: entre um uso e outro passam as voltas da recarga.
+    expect(usos.length).toBeGreaterThan(1);
+    for (const [i, volta] of usos.slice(1).entries()) {
+      expect(volta - (usos[i] ?? 0)).toBeGreaterThan(VOLTAS_PARA_RECARREGAR_O_BOOST);
+    }
+    expect(CARGAS_DE_BOOST).toBe(1);
+  });
+
+  it('as corridas guardadas antes da recarga continuam com 3 cargas', () => {
+    const corrida = new CorridaAoVivo({
+      semente: 3,
+      circuito,
+      voltas: 12,
+      carros,
+      boostQueRecarrega: false,
+    });
+    const largada = corrida.largada();
+    expect(largada.carros[0]?.boosts).toBe(CARGAS_DE_BOOST_SEM_RECARGA);
+    expect(largada.carros[0]?.recargaDoBoost).toBeUndefined();
   });
 
   it('o prêmio cai com a posição e vale cheio só nas 10 primeiras do dia', () => {

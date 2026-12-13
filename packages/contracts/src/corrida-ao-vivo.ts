@@ -67,8 +67,14 @@ export const TAMANHOS_DA_CORRIDA = { normal: 12, longa: 24 } as const;
 
 export type TamanhoDaCorrida = keyof typeof TAMANHOS_DA_CORRIDA;
 
-/** Boost de ultrapassagem: cargas por corrida, janela até o carro da frente e gasto. */
-export const CARGAS_DE_BOOST = 3;
+/**
+ * Boost de ultrapassagem: uma carga, que recarrega em algumas voltas depois de
+ * usada; janela até o carro da frente e gasto. As corridas guardadas antes da
+ * recarga (versões 3, 4 e 5) tinham 3 cargas, sem recarga.
+ */
+export const CARGAS_DE_BOOST = 1;
+export const CARGAS_DE_BOOST_SEM_RECARGA = 3;
+export const VOLTAS_PARA_RECARREGAR_O_BOOST = 4;
 export const JANELA_DO_BOOST = 1;
 export const GASTO_DO_BOOST = 5;
 
@@ -311,6 +317,8 @@ export const estadoDoCarroSchema = z.object({
   /** Bateria, em %. */
   bateria: z.number().int(),
   boosts: z.number().int(),
+  /** Quanto o boost já recarregou, em % (100 = pronto). Só nas corridas com recarga. */
+  recargaDoBoost: z.number().int().min(0).max(100).optional(),
   motor: z.enum(MODOS_DO_MOTOR),
   /** Segundos perdidos no box nesta volta (null se não parou). */
   box: z.number().nullable(),
@@ -516,6 +524,8 @@ interface Piloto {
   bateria: number;
   capacidade: number;
   boosts: number;
+  /** Voltas que faltam para o boost recarregar (0 = carregado). */
+  recarga: number;
   motor: ModoDoMotor;
   semBateria: boolean;
   dano: boolean;
@@ -537,6 +547,8 @@ export interface PedidoDaCorridaAoVivo {
   clima?: EscolhaDeClima | undefined;
   /** Erros, batidas, safety car e bandeiras (padrão: ligados; a versão 3 não tem). */
   incidentes?: boolean | undefined;
+  /** Boost de uma carga que recarrega (padrão: sim; as versões 3 a 5 tinham 3 cargas). */
+  boostQueRecarrega?: boolean | undefined;
 }
 
 /**
@@ -552,6 +564,7 @@ export class CorridaAoVivo {
   protected ordem: number[] = [];
   private maisRapida: { carro: number; tempo: number; volta: number } | null = null;
   private readonly incidentes: boolean;
+  private readonly recarrega: boolean;
   /** A neutralização marcada (VSC ou safety car) e as voltas em que vale. */
   private neutralizacao: { tipo: Neutralizacao; inicio: number; fim: number } | null = null;
   /** A volta da bandeira vermelha (a seguinte é a relargada parada, com troca livre). */
@@ -563,6 +576,7 @@ export class CorridaAoVivo {
   constructor(protected readonly pedido: PedidoDaCorridaAoVivo) {
     this.voltas = pedido.voltas;
     this.incidentes = pedido.incidentes ?? true;
+    this.recarrega = pedido.boostQueRecarrega ?? true;
     this.climas = climasDaCorrida(
       pedido.semente,
       pedido.circuito,
@@ -580,7 +594,8 @@ export class CorridaAoVivo {
         desgaste: 0,
         bateria: capacidade,
         capacidade,
-        boosts: CARGAS_DE_BOOST,
+        boosts: this.recarrega ? CARGAS_DE_BOOST : CARGAS_DE_BOOST_SEM_RECARGA,
+        recarga: 0,
         motor: carro.motor,
         semBateria: false,
         dano: false,
@@ -682,6 +697,11 @@ export class CorridaAoVivo {
       desgaste: Math.round(piloto.desgaste),
       bateria: Math.max(0, Math.round((piloto.bateria / piloto.capacidade) * 100)),
       boosts: piloto.boosts,
+      ...(this.recarrega
+        ? {
+            recargaDoBoost: Math.round((1 - piloto.recarga / VOLTAS_PARA_RECARREGAR_O_BOOST) * 100),
+          }
+        : {}),
       motor: piloto.motor,
       box,
       boost,
@@ -953,6 +973,7 @@ export class CorridaAoVivo {
       if (escolha.boost && podeBoost[indice]) {
         boosts[indice] = true;
         piloto.boosts -= 1;
+        if (this.recarrega) piloto.recarga = VOLTAS_PARA_RECARREGAR_O_BOOST;
         piloto.bateria -= GASTO_DO_BOOST;
         eventos.push({ volta, tipo: 'boost', carro: indice });
       }
@@ -1082,6 +1103,15 @@ export class CorridaAoVivo {
         carro: this.maisRapida.carro,
         tempo: Math.round(this.maisRapida.tempo * 1000) / 1000,
       });
+    }
+
+    // O boost recarrega uma parte a cada volta em que não foi usado.
+    if (this.recarrega) {
+      for (const [indice, piloto] of this.pilotos.entries()) {
+        if (boosts[indice] || piloto.recarga === 0) continue;
+        piloto.recarga -= 1;
+        if (piloto.recarga === 0) piloto.boosts = CARGAS_DE_BOOST;
+      }
     }
 
     const bandeira: BandeiraDaCorrida =

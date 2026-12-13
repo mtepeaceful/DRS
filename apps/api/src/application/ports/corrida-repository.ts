@@ -30,7 +30,7 @@ export interface NovaCorrida {
    * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima;
    * 4 = com incidentes; 5 = corrida da sala ao vivo (vários jogadores).
    */
-  versao: 1 | 2 | 3 | 4 | 5;
+  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

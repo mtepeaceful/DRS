@@ -541,7 +541,7 @@ export class Corridas {
     if (tipo !== 'treino' && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 4,
+        versao: 6,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -596,7 +596,7 @@ export class Corridas {
   }
 
   private refazer(guardada: CorridaGuardada, circuito: CircuitoDaCorrida): CorridaAoVivoDTO {
-    if (guardada.versao === 5) {
+    if (guardada.versao === 5 || guardada.versao === 7) {
       return this.refazerDaSala(guardada, circuito);
     }
 
@@ -604,11 +604,17 @@ export class Corridas {
     const donos = (indice: number) =>
       indice === 0 ? guardada.piloto : indice === rival ? guardada.adversario : null;
 
-    if (guardada.versao === 2 || guardada.versao === 3 || guardada.versao === 4) {
+    if (
+      guardada.versao === 2 ||
+      guardada.versao === 3 ||
+      guardada.versao === 4 ||
+      guardada.versao === 6
+    ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
       const clima = guardada.clima ?? 'pista';
-      // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras).
+      // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras);
+      // a 6 tem o boost de uma carga que recarrega.
       const corrida =
         guardada.versao === 2
           ? refazerCorridaAoVivoV2(
@@ -617,7 +623,12 @@ export class Corridas {
               Array.isArray(guardada.decisoes) ? guardada.decisoes : [],
             )
           : refazerCorridaAoVivo(
-              { ...pedido, clima, incidentes: guardada.versao === 4 },
+              {
+                ...pedido,
+                clima,
+                incidentes: guardada.versao !== 3,
+                boostQueRecarrega: guardada.versao === 6,
+              },
               0,
               Array.isArray(guardada.decisoes) ? guardada.decisoes : [],
             );
@@ -747,7 +758,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 5,
+            versao: 7,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -826,7 +837,14 @@ export class Corridas {
     const sala = guardada.decisoes as DecisoesDaSala;
     const clima = guardada.clima ?? 'pista';
     const corrida = refazerCorridaDaSala(
-      { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros, clima },
+      {
+        semente: guardada.semente,
+        circuito,
+        voltas: guardada.voltas ?? 12,
+        carros,
+        clima,
+        boostQueRecarrega: guardada.versao === 7,
+      },
       sala.porCarro,
     );
     const jogadores = sala.donos.flatMap((dono, indice) => (dono === null ? [] : [indice]));

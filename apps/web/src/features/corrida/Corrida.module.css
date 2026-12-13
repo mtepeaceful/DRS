@@ -798,3 +798,8 @@
   outline: 2px solid var(--cor-corrida);
   outline-offset: 2px;
 }
+
+.barra > .cargaDoBoost {
+  background: #00c2ff;
+  box-shadow: 0 0 8px rgba(0, 194, 255, 0.6);
+}

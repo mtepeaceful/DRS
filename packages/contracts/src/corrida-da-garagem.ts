@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
 import {
   type CarroNaLargada,
   type Clima,
   COMPOSTOS_DA_CORRIDA,
   corridaAoVivoSchema,
+  type DecisaoDaVolta,
   ESCOLHAS_DE_CLIMA,
   paraLargada,
   pneuDeLargada,
@@ -195,6 +197,8 @@ export const pedidoDeLargadaSchema = z.object({
   apelido: z.string().max(40).optional(),
   /** O código do link, no modo link. */
   codigo: z.string().max(16).optional(),
+  /** Classificação antes da corrida (só o treino pode largar sem). */
+  classificacao: z.boolean().optional(),
 });
 
 export type PedidoDeLargadaDTO = z.infer<typeof pedidoDeLargadaSchema>;
@@ -240,6 +244,36 @@ export const respostaDaVoltaSchema = z.object({
 });
 
 export type RespostaDaVoltaDTO = z.infer<typeof respostaDaVoltaSchema>;
+
+/**
+ * Mudar a decisão de uma volta que já chegou e ainda não acabou na tela: o
+ * boost na hora (na volta em que o carro está) ou o box e o motor na volta
+ * seguinte. Só vale para as duas últimas voltas que andaram.
+ */
+export const mudancaDaVoltaSchema = z.object({
+  volta: z.number().int().min(1).max(100),
+  decisao: decisaoDaVoltaSchema.partial(),
+});
+
+export type MudancaDaVoltaDTO = z.infer<typeof mudancaDaVoltaSchema>;
+
+/** A decisão de uma volta com a mudança por cima (o que a mudança não diz, fica como estava). */
+export function juntarDecisao(
+  atual: DecisaoDaVolta | null | undefined,
+  mudanca: MudancaDaVoltaDTO['decisao'],
+): DecisaoDaVolta {
+  const base = atual ?? { box: null, motor: 'normal', boost: false };
+  return {
+    box: mudanca.box === undefined ? base.box : mudanca.box,
+    motor: mudanca.motor ?? base.motor,
+    boost: mudanca.boost ?? base.boost,
+  };
+}
+
+/** As voltas refeitas, a partir da volta mudada. */
+export const respostaDaMudancaSchema = z.object({ voltas: z.array(voltaDaCorridaSchema) });
+
+export type RespostaDaMudancaDTO = z.infer<typeof respostaDaMudancaSchema>;
 
 /** Pular para o fim: as voltas que faltavam (no piloto automático) e o resultado. */
 export const respostaDoFimSchema = z.object({
@@ -353,3 +387,36 @@ export const desafioSchema = z.object({
 });
 
 export type DesafioDTO = z.infer<typeof desafioSchema>;
+
+/** Antes de cada sessão da classificação: a sua escolha (null = a equipe decide). */
+export const pedidoDaClassificacaoSchema = z.object({
+  decisao: decisaoDaClassificacaoSchema.nullable(),
+});
+
+export type PedidoDaClassificacaoDTO = z.infer<typeof pedidoDaClassificacaoSchema>;
+
+/** O resultado da sessão; depois do Q3, a nova largada (o grid da classificação). */
+export const respostaDaClassificacaoSchema = z.object({
+  sessao: resultadoDaSessaoSchema,
+  largada: voltaDaCorridaSchema.nullable(),
+});
+
+export type RespostaDaClassificacaoDTO = z.infer<typeof respostaDaClassificacaoSchema>;
+
+/** A sua reação às luzes: em segundos depois de apagar, ou queimou (apertou antes). */
+export const pedidoDaReacaoSchema = z.object({
+  reacao: z.number().min(0).max(10).nullable(),
+  queimou: z.boolean().default(false),
+});
+
+export type PedidoDaReacaoDTO = z.infer<typeof pedidoDaReacaoSchema>;
+
+export const respostaDaReacaoSchema = z.object({
+  /** A reação que valeu (null = não apertou: largada média). */
+  reacao: z.number().nullable(),
+  queimou: z.boolean(),
+  /** Segundos ganhos na 1ª volta (negativo = perdidos). */
+  ganho: z.number(),
+});
+
+export type RespostaDaReacaoDTO = z.infer<typeof respostaDaReacaoSchema>;

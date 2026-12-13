@@ -1,25 +1,27 @@
 import {
   type BandeiraDaCorrida,
   CARGAS_DE_BOOST,
+  VOLTAS_PARA_RECARREGAR_O_BOOST,
   construtoresDaCorrida,
   COMPOSTOS_DA_CORRIDA,
   type Composto,
   type CorridaAoVivoDTO,
   type DecisaoDaVolta,
   FATOR_DO_BOX_NEUTRALIZADO,
+  GASTO_DO_BOOST,
   type FatoresDeRisco,
   type FimDaCorridaDTO,
+  type MudancaDaVoltaDTO,
   JANELA_DO_BOOST,
   MODOS_DO_MOTOR,
   multiplicadorDeRisco,
   nivelDeRisco,
   type VoltaDaCorrida,
 } from '@drs/contracts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { IdDaBandeira } from '../../../shared/lib/bandeirasDaPista';
 import { BandeiraDaPista } from '../../../shared/ui/BandeiraDaPista';
-import botao from '../../../shared/ui/botao.module.css';
 import { useMensagemDaConta } from '../../conta/mensagens';
 import { termosNoIdioma } from '../../glossario/noIdioma';
 import { equipePorId } from '../../montagem/catalogo';
@@ -30,6 +32,10 @@ import styles from '../Corrida.module.css';
 import { type CarroNoDesenho, desenharCorrida } from './desenhar';
 import { EfeitosDaCorrida } from './efeitos';
 import type { FonteDaCorrida } from './fonte';
+import { Radio } from './Radio';
+import { useTextosDoRadio } from './textosDoRadio';
+import { mensagensDoRadio } from './radio';
+import st from './TelaDaCorrida.module.css';
 import {
   diferencaParaOLider,
   distanciaAteAFrente,
@@ -44,6 +50,9 @@ import {
 /** Segundos de tela por volta na velocidade 1×. */
 const SEGUNDOS_POR_VOLTA = 10;
 const VELOCIDADES = [1, 2, 4] as const;
+const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
+/** O zoom pequeno da câmera que segue o seu carro. */
+const ZOOM_DA_CAMERA = 1.7;
 
 type BandeiraNaTela = Exclude<BandeiraDaCorrida, 'verde'> | 'verde' | 'quadriculada';
 
@@ -61,6 +70,24 @@ const COR_DO_RISCO = { baixo: 'var(--cor-sucesso)', medio: '#f5c400', alto: 'var
 
 const TEXTOS = {
   pt: {
+    sair: 'Sair',
+    voltar: 'Voltar às configurações',
+    voltaCurta: 'VOLTA',
+    descricaoDoMapa: (posicao: number, total: number) =>
+      posicao > 0
+        ? `Você está em ${posicao}º de ${total}. As posições estão na lista ao lado.`
+        : 'As posições estão na lista ao lado.',
+    pausado: 'Pausado',
+    atalhos: 'Atalhos: B boost · P box · 1 2 3 motor · Z câmera · Espaço ou Esc pausa.',
+    entendi: 'Entendi',
+    boxDica: 'Escolha o pneu e confirme.',
+    letraDoPneu: {
+      macio: 'M',
+      medio: 'MD',
+      duro: 'D',
+      intermediario: 'I',
+      chuva: 'C',
+    } satisfies Record<Composto, string>,
     mapa: (pista: string) => `Mapa de ${pista} com os carros na pista`,
     posicoes: 'Posições',
     construtores: 'Construtores nesta corrida',
@@ -72,15 +99,28 @@ const TEXTOS = {
     desgaste: (valor: number) => `${valor}% gasto`,
     bateria: 'Bateria',
     boost: 'Boost de ultrapassagem',
-    usarBoost: (cargas: number) => `Usar boost (${cargas})`,
-    boostMarcado: 'Boost na próxima volta',
+    usarBoost: 'Usar boost',
+    boostAgora: 'Boost ligado nesta volta',
+    boostNaoPegou:
+      'O boost não pegou: ele só vale a até 1 s do carro da frente, com carga e bateria.',
     boostLonge: `Chegue a ${JANELA_DO_BOOST} s do carro da frente para usar.`,
     boostAcabou: 'As cargas acabaram.',
+    boostPronto: 'Pronto',
+    recarregando: (voltas: number) =>
+      `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
     boxMarcado: (volta: number, composto: string) =>
       `Para no fim da volta ${volta} e põe ${composto}.`,
     boxPara: (composto: string) => `Box: ${composto}`,
     cancelar: 'Cancelar',
+    confirmarBox: (volta: number, composto: string) =>
+      `Parar no box no fim da volta ${volta} e pôr ${composto}?`,
+    pararNoBox: 'Parar no box',
+    naoParar: 'Não parar',
+    cancelarBox: 'Cancelar o box',
+    semBox: 'Última volta: não dá mais para parar no box.',
+    seguir: 'Seguir meu carro',
+    pistaInteira: 'Ver a pista inteira',
     motor: 'Motor',
     lider: 'Líder',
     box2: 'BOX',
@@ -119,6 +159,24 @@ const TEXTOS = {
     vermelha: 'Bandeira vermelha: escolha o pneu, a troca é grátis na relargada.',
   },
   en: {
+    sair: 'Leave',
+    voltar: 'Back to the settings',
+    voltaCurta: 'LAP',
+    descricaoDoMapa: (posicao: number, total: number) =>
+      posicao > 0
+        ? `You are P${posicao} of ${total}. The positions are in the list beside.`
+        : 'The positions are in the list beside.',
+    pausado: 'Paused',
+    atalhos: 'Shortcuts: B boost · P pit · 1 2 3 engine · Z camera · Space or Esc pause.',
+    entendi: 'Got it',
+    boxDica: 'Pick the tyre and confirm.',
+    letraDoPneu: {
+      macio: 'S',
+      medio: 'M',
+      duro: 'H',
+      intermediario: 'I',
+      chuva: 'W',
+    } satisfies Record<Composto, string>,
     mapa: (pista: string) => `Map of ${pista} with the cars on track`,
     posicoes: 'Positions',
     construtores: 'Constructors in this race',
@@ -130,15 +188,28 @@ const TEXTOS = {
     desgaste: (valor: number) => `${valor}% worn`,
     bateria: 'Battery',
     boost: 'Overtaking boost',
-    usarBoost: (cargas: number) => `Use boost (${cargas})`,
-    boostMarcado: 'Boost on the next lap',
+    usarBoost: 'Use boost',
+    boostAgora: 'Boost on for this lap',
+    boostNaoPegou:
+      'The boost did not kick in: it only works within 1 s of the car ahead, with a charge and battery.',
     boostLonge: `Get within ${JANELA_DO_BOOST} s of the car ahead to use it.`,
     boostAcabou: 'No charges left.',
+    boostPronto: 'Ready',
+    recarregando: (voltas: number) =>
+      `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
     boxMarcado: (volta: number, composto: string) =>
       `Pits at the end of lap ${volta} for ${composto}.`,
     boxPara: (composto: string) => `Pit: ${composto}`,
     cancelar: 'Cancel',
+    confirmarBox: (volta: number, composto: string) =>
+      `Pit at the end of lap ${volta} for ${composto}?`,
+    pararNoBox: 'Pit now',
+    naoParar: 'Stay out',
+    cancelarBox: 'Cancel the pit stop',
+    semBox: 'Last lap: no more pit stops.',
+    seguir: 'Follow my car',
+    pistaInteira: 'See the whole track',
     motor: 'Engine',
     lider: 'Leader',
     box2: 'PIT',
@@ -197,6 +268,12 @@ interface Props {
    * pausa, velocidade nem pular para o fim (só sair, e o carro segue no automático).
    */
   sincronizada?: { aoSair: () => void } | undefined;
+  /** O modo e a pista, na barra de cima. */
+  titulo?: string;
+  /** Sair da tela da corrida (sem: o replay, que fica na página). */
+  aoSair?: (() => void) | undefined;
+  /** O resultado, por cima da pista quando a corrida acaba. */
+  resultado?: ReactNode;
 }
 
 /** A corrida na tela: pista com os carros andando, posições, momentos e as suas decisões. */
@@ -206,6 +283,9 @@ export function CorridaAoVivoTela({
   nomeDaPista,
   aoTerminar,
   sincronizada,
+  titulo,
+  aoSair,
+  resultado,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -257,6 +337,15 @@ export function CorridaAoVivoTela({
   const [boxAgendado, setBoxAgendado] = useState<{ volta: number; composto: Composto } | null>(
     null,
   );
+  // O box pede confirmação: o pneu escolhido espera o "Parar no box".
+  const [confirmandoBox, setConfirmandoBox] = useState<Composto | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [fechado, setFechado] = useState(false);
+  // O zoom acompanha o seu carro (dá para ver a pista inteira).
+  const [seguindo, setSeguindo] = useState(voce !== null);
+  const camera = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  // As conversas com a fonte vão uma de cada vez, na ordem (volta nova e mudanças).
+  const fila = useRef<Promise<unknown>>(Promise.resolve());
   const [quadro, setQuadro] = useState<Quadro>(() => ({
     posicoes:
       corrida.voltasDaCorrida[0]?.carros.map(() => ({
@@ -275,6 +364,36 @@ export function CorridaAoVivoTela({
   const avisado = useRef(false);
   const efeitos = useRef(new EfeitosDaCorrida());
   const comemorou = useRef(false);
+  const textosDoRadio = useTextosDoRadio();
+  const atalhos = useRef<(evento: KeyboardEvent) => void>(() => undefined);
+  const primeiroPneu = useRef<HTMLButtonElement | null>(null);
+  const pararNoBox = useRef<HTMLButtonElement | null>(null);
+  // A dica dos atalhos aparece na primeira corrida.
+  const [dica, setDica] = useState(() => {
+    try {
+      return window.localStorage.getItem(CHAVE_DOS_ATALHOS) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const fecharDica = useCallback(() => {
+    setDica(false);
+    try {
+      window.localStorage.setItem(CHAVE_DOS_ATALHOS, '1');
+    } catch {
+      // Sem armazenamento: some só agora.
+    }
+  }, []);
+
+  useEffect(() => {
+    const ouvir = (evento: KeyboardEvent) => atalhos.current(evento);
+    window.addEventListener('keydown', ouvir);
+    return () => window.removeEventListener('keydown', ouvir);
+  }, []);
+
+  useEffect(() => {
+    if (confirmandoBox) pararNoBox.current?.focus();
+  }, [confirmandoBox]);
 
   const cores = useMemo(
     () => coresDosCarros(corrida.carros.map((carro) => carro.equipe)),
@@ -295,6 +414,39 @@ export function CorridaAoVivoTela({
     [corrida, voce, fonte, tc.voce],
   );
 
+  const emFila = useCallback(<T,>(tarefa: () => Promise<T>) => {
+    const vez = fila.current.then(tarefa, tarefa);
+    fila.current = vez.catch(() => undefined);
+    return vez;
+  }, []);
+
+  // Voltas refeitas (o boost na hora, o box confirmado): valem a partir da primeira.
+  const aplicarRefeitas = useCallback((refeitas: readonly VoltaDaCorrida[]) => {
+    const primeira = refeitas[0];
+    if (!primeira) return;
+    const novas = voltas.current.slice(0, primeira.volta);
+    for (const volta of refeitas) novas[volta.volta] = volta;
+    voltas.current = novas;
+    setConhecidas(novas);
+  }, []);
+
+  useEffect(() => fonte?.ouvirRefeitas?.(aplicarRefeitas), [fonte, aplicarRefeitas]);
+
+  const mudarVolta = useCallback(
+    async (volta: number, mudanca: MudancaDaVoltaDTO['decisao']) => {
+      if (!fonte) return null;
+      try {
+        const refeitas = await emFila(() => fonte.mudar(volta, mudanca));
+        if (refeitas) aplicarRefeitas(refeitas);
+        return refeitas;
+      } catch (falha) {
+        setErro(falha);
+        return null;
+      }
+    },
+    [fonte, emFila, aplicarRefeitas],
+  );
+
   const pedirVolta = useCallback(async () => {
     if (!fonte || pedindo.current || voltas.current.length - 1 >= total) return;
     pedindo.current = true;
@@ -304,8 +456,10 @@ export function CorridaAoVivoTela({
     setDecisao((atual) => ({ ...atual, box: null, boost: false }));
 
     try {
-      const resposta = await fonte.proximaVolta(enviada);
-      voltas.current = [...voltas.current, resposta.volta];
+      const resposta = await emFila(() => fonte.proximaVolta(enviada));
+      const novas = voltas.current.slice(0, resposta.volta.volta);
+      novas[resposta.volta.volta] = resposta.volta;
+      voltas.current = novas;
       if (resposta.fim) setFim(resposta.fim);
       setErro(null);
       setConhecidas(voltas.current);
@@ -316,7 +470,7 @@ export function CorridaAoVivoTela({
     } finally {
       pedindo.current = false;
     }
-  }, [fonte, total]);
+  }, [fonte, total, emFila]);
 
   // O laço da tela: anda o relógio, pede voltas, desenha e, de vez em quando, atualiza as listas.
   useEffect(() => {
@@ -373,7 +527,24 @@ export function CorridaAoVivoTela({
           destaque: indice === voce ? 'voce' : ehRival(indice) ? 'rival' : null,
           boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
+          curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
         }));
+        // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
+        const meuNaPista = voce !== null ? posicoes[voce] : undefined;
+        const [alvoX, alvoY] =
+          seguindo && meuNaPista?.ativo ? pista.pontoEm(meuNaPista.progresso) : [500, 500];
+        const alvo = {
+          x: alvoX,
+          y: alvoY,
+          zoom: seguindo && meuNaPista?.ativo ? ZOOM_DA_CAMERA : 1,
+        };
+        const atual = camera.current ?? alvo;
+        const suave = parado ? 1 : 1 - Math.exp(-segundos * 3);
+        camera.current = {
+          x: atual.x + (alvo.x - atual.x) * suave,
+          y: atual.y + (alvo.y - atual.y) * suave,
+          zoom: atual.zoom + (alvo.zoom - atual.zoom) * suave,
+        };
         const progressoDoLider = Math.max(...posicoes.map((posicao) => posicao.progresso));
         const lider = Math.floor(progressoDoLider) + 1;
         const voltaDoLider = voltas.current[Math.min(lider, voltas.current.length - 1)];
@@ -392,6 +563,7 @@ export function CorridaAoVivoTela({
             agora,
             efeitos: efeitos.current,
             parado,
+            camera: camera.current,
           },
         );
       }
@@ -432,6 +604,7 @@ export function CorridaAoVivoTela({
     nome,
     fonte,
     tc.voce,
+    seguindo,
   ]);
 
   // O canvas acompanha o tamanho da caixa (e a densidade da tela).
@@ -450,13 +623,38 @@ export function CorridaAoVivoTela({
     return () => observador.disconnect();
   }, []);
 
+  // O aviso do boost some sozinho.
   useEffect(() => {
-    if (terminou && !avisado.current && (fim || !fonte)) {
+    if (!aviso) return;
+    const tempo = window.setTimeout(() => setAviso(null), 6000);
+    return () => window.clearTimeout(tempo);
+  }, [aviso]);
+
+  // Na chegada, o resultado: a última volta só fecha quando acaba na tela.
+  useEffect(() => {
+    if (!terminou || !fonte || fim || fechado) return;
+    let ativo = true;
+    void emFila(() => fonte.fechar())
+      .then((resultado) => {
+        if (!ativo) return;
+        if (resultado) setFim(resultado);
+        setFechado(true);
+      })
+      .catch((falha: unknown) => {
+        if (ativo) setErro(falha);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [terminou, fonte, fim, fechado, emFila]);
+
+  useEffect(() => {
+    if (terminou && !avisado.current && (fim || !fonte || fechado)) {
       avisado.current = true;
       const chegada = voltas.current.at(-1)?.carros[voce ?? -1];
       aoTerminar?.(fim, chegada?.tempo === null);
     }
-  }, [terminou, fim, fonte, aoTerminar, voce]);
+  }, [terminou, fim, fonte, fechado, aoTerminar, voce]);
 
   async function pularParaOFim() {
     if (!fonte) {
@@ -495,18 +693,84 @@ export function CorridaAoVivoTela({
   const minhaPosicao = voce !== null ? quadro.ordem.indexOf(voce) + 1 : 0;
   const distancia = voce !== null ? distanciaAteAFrente(conhecidas, voce) : null;
   const cargas = meu?.boosts ?? CARGAS_DE_BOOST;
-  const boostNaJanela = distancia !== null && distancia <= JANELA_DO_BOOST;
-  const podeBoost = Boolean(
-    meu && meu.tempo !== null && cargas > 0 && meu.bateria >= 5 && boostNaJanela,
-  );
   const ativoNaPista = Boolean(meu && meu.tempo !== null);
-  const jogando = Boolean(fonte) && !terminou && conhecidas.length - 1 < total && ativoNaPista;
-  const momentos = conhecidas
-    .slice(0, quadro.voltaDoLider + 1)
-    .flatMap((volta) => volta.eventos)
-    .filter((evento) => terminou || evento.tipo !== 'volta-mais-rapida')
-    .slice(-6)
-    .reverse();
+  // A volta em que o seu carro está na tela: o boost vale nela, na hora.
+  const andadas = conhecidas.length - 1;
+  const voltaDoMeu =
+    voce !== null
+      ? Math.min(total, Math.max(1, Math.floor(quadro.posicoes[voce]?.progresso ?? 0) + 1))
+      : 1;
+  const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
+  const boostPendente = voltaDoMeu > andadas && decisao.boost;
+  const boostLigado = boostNaVolta || boostPendente;
+  const antes = voce !== null ? conhecidas[voltaDoMeu - 1]?.carros[voce] : undefined;
+  const distanciaNaVolta =
+    voce !== null ? distanciaAteAFrente(conhecidas.slice(0, voltaDoMeu), voce) : null;
+  const podeBoost = Boolean(
+    fonte &&
+    antes &&
+    antes.tempo !== null &&
+    antes.boosts > 0 &&
+    antes.bateria >= GASTO_DO_BOOST &&
+    distanciaNaVolta !== null &&
+    distanciaNaVolta <= JANELA_DO_BOOST &&
+    voltaDoMeu >= Math.max(1, andadas - 1),
+  );
+  // A carga do boost na tela: enche aos poucos, junto com a volta do seu carro.
+  const recargaAntes = antes?.recargaDoBoost;
+  const recargaDepois = conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.recargaDoBoost;
+  const fracao = voce !== null ? (quadro.posicoes[voce]?.progresso ?? 0) % 1 : 0;
+  const cargaNaTela =
+    recargaAntes === undefined
+      ? null
+      : boostNaVolta
+        ? (recargaDepois ?? 0)
+        : recargaAntes + ((recargaDepois ?? recargaAntes) - recargaAntes) * fracao;
+  const voltasParaRecarregar =
+    recargaAntes === undefined || recargaAntes >= 100
+      ? 0
+      : Math.max(1, Math.round(((100 - recargaAntes) / 100) * VOLTAS_PARA_RECARREGAR_O_BOOST));
+  const jogando = Boolean(fonte) && !terminou && ativoNaPista && voltaDoMeu <= total;
+  const ultimaVolta = voltaDoMeu >= total;
+  const boxMarcadoNaTela = boxAgendado && boxAgendado.volta >= voltaDoMeu ? boxAgendado : null;
+
+  async function usarBoost() {
+    setAviso(null);
+    const volta = voltaDoMeu;
+    if (volta > voltas.current.length - 1) {
+      setDecisao((atual) => ({ ...atual, boost: true }));
+      return;
+    }
+    const refeitas = await mudarVolta(volta, { boost: true });
+    if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) setAviso(t.boostNaoPegou);
+  }
+
+  async function confirmarBox(composto: Composto) {
+    setConfirmandoBox(null);
+    const volta = voltaDoMeu;
+    const alvo = volta + 1;
+    setBoxAgendado({ volta, composto });
+    if (alvo <= voltas.current.length - 1) await mudarVolta(alvo, { box: composto });
+    else setDecisao((atual) => ({ ...atual, box: composto }));
+  }
+
+  async function cancelarBox() {
+    const marcado = boxAgendado;
+    setBoxAgendado(null);
+    setDecisao((atual) => ({ ...atual, box: null }));
+    if (!marcado) return;
+    const alvo = marcado.volta + 1;
+    if (alvo <= voltas.current.length - 1) await mudarVolta(alvo, { box: null });
+  }
+
+  async function mudarMotor(modo: DecisaoDaVolta['motor']) {
+    setDecisao((atual) => ({ ...atual, motor: modo }));
+    const entregues = voltas.current.length - 1;
+    for (let volta = Math.max(voltaDoMeu + 1, entregues - 1); volta <= entregues; volta += 1) {
+      await mudarVolta(volta, { motor: modo });
+    }
+  }
+
   const final = conhecidas.at(-1);
   const construtores =
     terminou && final
@@ -569,7 +833,7 @@ export function CorridaAoVivoTela({
                 Math.abs(carro.tempo - (meu.tempo ?? 0)) < 1,
             ).length,
             motor: decisao.motor,
-            boost: decisao.boost,
+            boost: boostLigado,
             momento,
             tracao: 50,
             dano: Boolean(meu.dano),
@@ -589,95 +853,205 @@ export function CorridaAoVivoTela({
     });
   }
 
-  return (
-    <div className={styles.aoVivo}>
-      <div className={styles.palco}>
-        <div ref={caixa} className={styles.mapa}>
-          <canvas
-            ref={canvas}
-            className={styles.tela}
-            role="img"
-            aria-label={t.mapa(nomeDaPista)}
-          />
-          <p className={styles.volta}>
-            {quadro.voltaDoLider === 0 ? tc.largada : tc.volta(quadro.voltaDoLider, total)}
-            {chovendo && <span className={styles.chuva}> · {climaNaTela}</span>}
-          </p>
-          {bandeiraNaTela && (
-            <div className={styles.bandeiraDaProva}>
-              <button
-                type="button"
-                className={styles.chipDaBandeira}
-                aria-expanded={explicando}
-                title={t.oQueE}
-                onClick={() => setExplicando((valor) => !valor)}
-              >
-                <BandeiraDaPista id={BANDEIRA_NA_TELA[bandeiraNaTela].desenho} largura={24} />
-                {t.bandeiras[bandeiraNaTela]}
-              </button>
-              {explicando && termoDaBandeira && (
-                <div className={styles.balaoDaBandeira}>
-                  <strong>{termoDaBandeira.nome}</strong>
-                  <p>{termoDaBandeira.definicao}</p>
-                  <a href={`/glossario#${termoDaBandeira.id}`} target="_blank" rel="noopener">
-                    {t.noGlossario} →
-                  </a>
-                </div>
-              )}
-            </div>
-          )}
-          <p className="apenas-leitor" aria-live="polite">
-            {bandeiraNaTela ? t.bandeiraAtual(t.bandeiras[bandeiraNaTela]) : ''}
-          </p>
-          {quadro.esperando && !erro && (
-            <p className={styles.esperando} role="status">
-              {sincronizada ? t.esperandoSala : t.esperando}
-            </p>
-          )}
-        </div>
+  const mensagensNoRadio = mensagensDoRadio(
+    conhecidas,
+    quadro.voltaDoLider,
+    fonte ? voce : null,
+    nome,
+    textosDoRadio,
+    terminou,
+  );
+  const todosOsMomentos = conhecidas
+    .slice(0, quadro.voltaDoLider + 1)
+    .flatMap((volta) => volta.eventos)
+    .filter((evento) => terminou || evento.tipo !== 'volta-mais-rapida')
+    .reverse();
+  const podePausar = !sincronizada && !terminou;
 
-        <div className={styles.controlesDoReplay}>
-          {sincronizada ? (
-            !terminou && (
-              <button type="button" className={botao.secundario} onClick={sincronizada.aoSair}>
-                {t.sairDaSala}
-              </button>
-            )
-          ) : !terminou ? (
+  // Os atalhos do teclado: B boost, P box, 1 2 3 motor, Z câmera, Espaço e Esc pausam.
+  useEffect(() => {
+    atalhos.current = (evento: KeyboardEvent) => {
+      const alvo = evento.target as HTMLElement | null;
+      if (
+        evento.ctrlKey ||
+        evento.metaKey ||
+        evento.altKey ||
+        (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName))
+      ) {
+        return;
+      }
+      const tecla = evento.key.toLowerCase();
+      if (tecla === 'escape' && confirmandoBox) {
+        setConfirmandoBox(null);
+        return;
+      }
+      if ((tecla === ' ' || tecla === 'escape') && podePausar) {
+        // Espaço num botão aperta o botão; fora dele, pausa.
+        if (tecla === ' ' && alvo?.tagName === 'BUTTON') return;
+        evento.preventDefault();
+        setPausado((valor) => !valor);
+        return;
+      }
+      if (tecla === 'z' && voce !== null) {
+        setSeguindo((valor) => !valor);
+        return;
+      }
+      if (!jogando) return;
+      if (tecla === 'b' && podeBoost && !boostLigado) {
+        void usarBoost();
+      } else if (tecla === 'p' && !ultimaVolta && !confirmandoBox) {
+        primeiroPneu.current?.focus();
+      } else if (['1', '2', '3'].includes(tecla)) {
+        const modo = MODOS_DO_MOTOR[Number(tecla) - 1];
+        if (modo) void mudarMotor(modo);
+      }
+    };
+  });
+
+  const posicoes = (
+    <ol className={st.linhasDaTorre} aria-label={t.posicoes}>
+      {quadro.ordem.map((indice, posicao) => {
+        const estado = pneuNaTela(conhecidas, indice, quadro.posicoes[indice]);
+        const diferenca =
+          posicao === 0
+            ? null
+            : diferencaParaOLider(
+                conhecidas,
+                quadro.posicoes,
+                indice,
+                lider,
+                corrida.tempoDaVolta,
+                total,
+              );
+        const naTela = quadro.posicoes[indice];
+        return (
+          <li key={indice} className={st.itemDaTorre}>
+            <div
+              className={`${st.linhaDaTorre} ${
+                indice === voce ? st.linhaSua : ehRival(indice) ? st.linhaRival : ''
+              } ${naTela && !naTela.ativo ? st.linhaFora : ''}`}
+            >
+              <span className={st.posicaoNaTorre}>{posicao + 1}</span>
+              <span
+                className={st.corNaTorre}
+                style={{ background: cores[indice] }}
+                aria-hidden="true"
+              />
+              <span
+                className={st.nomeNaTorre}
+                title={
+                  corrida.carros[indice]?.piloto
+                    ? `${corrida.carros[indice]?.piloto?.nome} · ${equipePorId(corrida.carros[indice]?.equipe ?? null)?.nome ?? ''}`
+                    : undefined
+                }
+              >
+                {corrida.carros[indice]?.piloto && (
+                  <span className={styles.numeroDoPiloto}>
+                    {corrida.carros[indice]?.piloto?.numero}
+                  </span>
+                )}
+                {nome(indice)}
+              </span>
+              {estado && (
+                <span
+                  className={styles.bolinhaDoPneu}
+                  style={{ borderColor: COR_DO_PNEU[estado.composto] }}
+                  title={tc.pneus[estado.composto].nome}
+                />
+              )}
+              <span className={st.tempoNaTorre}>
+                {naTela && !naTela.ativo
+                  ? t.fora
+                  : naTela?.noBox
+                    ? t.box2
+                    : posicao === 0
+                      ? t.lider
+                      : diferenca === null
+                        ? ''
+                        : `+${diferenca.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  return (
+    <div className={`${st.corrida} ${fonte ? '' : st.corridaDoReplay}`}>
+      <header className={st.barra}>
+        {(aoSair || sincronizada) && !terminou && (
+          <button
+            type="button"
+            className={st.botaoDaBarra}
+            title={t.pilotoAutomatico}
+            onClick={sincronizada ? sincronizada.aoSair : aoSair}
+          >
+            ← {sincronizada ? t.sairDaSala : t.sair}
+          </button>
+        )}
+        {aoSair && terminou && !sincronizada && (
+          <button type="button" className={st.botaoDaBarra} onClick={aoSair}>
+            ← {t.voltar}
+          </button>
+        )}
+        {titulo && <p className={st.tituloDaBarra}>{titulo}</p>}
+        <p className={st.voltaNaBarra} aria-live="off">
+          {quadro.voltaDoLider === 0 ? (
+            tc.largada.toUpperCase()
+          ) : (
             <>
-              <button
-                type="button"
-                className={botao.secundario}
-                onClick={() => setPausado((valor) => !valor)}
-              >
-                {pausado ? t.continuar : t.pausar}
-              </button>
-              <button
-                type="button"
-                className={botao.secundario}
-                disabled={pulando}
-                onClick={() => void pularParaOFim()}
-              >
-                {pulando ? t.pulando : t.pular}
-              </button>
+              {t.voltaCurta} <strong>{Math.min(quadro.voltaDoLider, total)}</strong>/{total}
             </>
-          ) : (
-            !fonte && (
-              <button type="button" className={botao.secundario} onClick={assistirDeNovo}>
-                {t.deNovo}
-              </button>
-            )
           )}
-          {sincronizada ? (
-            <p className={styles.detalhe}>{t.juntos}</p>
-          ) : (
-            <div className={styles.velocidades} role="group" aria-label={t.velocidade}>
+        </p>
+        {bandeiraNaTela && (
+          <div className={`${styles.bandeiraDaProva} ${st.bandeiraNaBarra}`}>
+            <button
+              type="button"
+              className={styles.chipDaBandeira}
+              aria-expanded={explicando}
+              title={t.oQueE}
+              onClick={() => setExplicando((valor) => !valor)}
+            >
+              <BandeiraDaPista id={BANDEIRA_NA_TELA[bandeiraNaTela].desenho} largura={24} />
+              {t.bandeiras[bandeiraNaTela]}
+            </button>
+            {explicando && termoDaBandeira && (
+              <div className={styles.balaoDaBandeira}>
+                <strong>{termoDaBandeira.nome}</strong>
+                <p>{termoDaBandeira.definicao}</p>
+                <a href={`/glossario#${termoDaBandeira.id}`} target="_blank" rel="noopener">
+                  {t.noGlossario} →
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+        {chovendo && <span className={st.chipDaChuva}>{climaNaTela}</span>}
+        <p className="apenas-leitor" aria-live="polite">
+          {bandeiraNaTela ? t.bandeiraAtual(t.bandeiras[bandeiraNaTela]) : ''}
+        </p>
+        {fonte && voce !== null && meu && (
+          <p className={st.posicaoNaBarra}>
+            {meu.tempo === null ? (
+              t.fora
+            ) : (
+              <>
+                P<strong>{minhaPosicao}</strong>/{corrida.carros.length}
+              </>
+            )}
+          </p>
+        )}
+        <div className={st.controlesDaBarra}>
+          {!sincronizada && (
+            <div className={st.velocidades} role="group" aria-label={t.velocidade}>
               {VELOCIDADES.map((item) => (
                 <button
                   key={item}
                   type="button"
                   aria-pressed={velocidade === item}
-                  className={velocidade === item ? styles.velocidadeAtiva : styles.velocidade}
+                  className={velocidade === item ? st.velocidadeAtiva : st.velocidade}
                   onClick={() => setVelocidade(item)}
                 >
                   {item}×
@@ -685,279 +1059,319 @@ export function CorridaAoVivoTela({
               ))}
             </div>
           )}
+          {podePausar && (
+            <button
+              type="button"
+              className={st.botaoDaBarra}
+              aria-pressed={pausado}
+              onClick={() => setPausado((valor) => !valor)}
+            >
+              {pausado ? t.continuar : t.pausar} <kbd>Esc</kbd>
+            </button>
+          )}
+          {podePausar && (
+            <button
+              type="button"
+              className={st.botaoDaBarra}
+              disabled={pulando}
+              onClick={() => void pularParaOFim()}
+            >
+              {pulando ? t.pulando : t.pular}
+            </button>
+          )}
+          {terminou && !fonte && (
+            <button type="button" className={st.botaoDaBarra} onClick={assistirDeNovo}>
+              {t.deNovo}
+            </button>
+          )}
         </div>
+      </header>
+
+      <Radio mensagens={mensagensNoRadio} />
+
+      <div ref={caixa} className={st.mapa}>
+        <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
+        <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
+        {voce !== null && (
+          <button
+            type="button"
+            className={st.botaoDaCamera}
+            aria-pressed={!seguindo}
+            onClick={() => setSeguindo((valor) => !valor)}
+          >
+            {seguindo ? t.pistaInteira : t.seguir} <kbd>Z</kbd>
+          </button>
+        )}
+        {pausado && !terminou && (
+          <p className={st.pausado} role="status">
+            {t.pausado}
+          </p>
+        )}
+        {quadro.esperando && !erro && (
+          <p className={st.esperando} role="status">
+            {sincronizada ? t.esperandoSala : t.esperando}
+          </p>
+        )}
+        {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
+        {dica && fonte && !terminou && (
+          <div className={st.dicaDosAtalhos} role="note">
+            <p>{t.atalhos}</p>
+            <button type="button" className={styles.botaoLink} onClick={fecharDica}>
+              {t.entendi}
+            </button>
+          </div>
+        )}
         {erro !== null && (
-          <p className={styles.erro} role="alert">
+          <p className={st.erro} role="alert">
             {mensagem(erro)}{' '}
-            <button type="button" className={botao.secundario} onClick={() => setErro(null)}>
+            <button type="button" className={st.botaoDaBarra} onClick={() => setErro(null)}>
               {t.tentar}
             </button>
           </p>
         )}
+        {resultado && terminou && <div className={st.resultadoNaTela}>{resultado}</div>}
       </div>
 
-      <div className={styles.painelDoReplay}>
-        {fonte && voce !== null && meu && pneu && (
-          <section className={styles.cockpit} aria-label={t.seuCarro}>
-            <div className={styles.cockpitTopo}>
-              <strong>{t.seuCarro}</strong>
-              <span>
-                {meu.tempo === null ? t.fora : t.posicao(minhaPosicao, corrida.carros.length)}
-              </span>
-            </div>
-            <div className={styles.medidores}>
-              <div>
-                <span className={styles.legenda}>{t.pneu}</span>
-                <span className={styles.pneuAtual}>
-                  <span
-                    className={styles.bolinhaDoPneu}
-                    style={{ borderColor: COR_DO_PNEU[pneu.composto] }}
-                    aria-hidden="true"
-                  />
-                  {tc.pneus[pneu.composto].nome} · {t.desgaste(Math.min(100, pneu.desgaste))}
-                </span>
-                <span className={styles.barra}>
-                  <span
-                    style={{
-                      width: `${Math.min(100, pneu.desgaste)}%`,
-                      background:
-                        pneu.desgaste > 75 ? 'var(--cor-corrida)' : COR_DO_PNEU[pneu.composto],
-                    }}
-                  />
-                </span>
-              </div>
-              <div>
-                <span className={styles.legenda}>
-                  {t.bateria} · {meu.bateria}%
-                </span>
-                <span className={styles.barra}>
-                  <span style={{ width: `${meu.bateria}%`, background: 'var(--cor-sucesso)' }} />
-                </span>
-              </div>
-            </div>
-
-            {ativoNaPista && avisos.length > 0 && (
-              <ul className={styles.avisosDaPista}>
-                {avisos.map((aviso) => (
-                  <li key={aviso.bandeira}>
-                    <BandeiraDaPista id={aviso.bandeira} largura={24} />
-                    {aviso.texto}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {jogando && (
-              <>
-                <div className={styles.decisao}>
-                  <span className={styles.legenda}>{t.box}</span>
-                  <div className={styles.botoesDaDecisao}>
-                    {COMPOSTOS_DA_CORRIDA.map((composto) => (
-                      <button
-                        key={composto}
-                        type="button"
-                        aria-pressed={decisao.box === composto}
-                        className={decisao.box === composto ? styles.escolhaAtiva : styles.escolha}
-                        onClick={() =>
-                          setDecisao((atual) => ({
-                            ...atual,
-                            box: atual.box === composto ? null : composto,
-                          }))
-                        }
-                      >
-                        <span
-                          className={styles.bolinhaDoPneu}
-                          style={{ borderColor: COR_DO_PNEU[composto] }}
-                          aria-hidden="true"
-                        />
-                        {t.boxPara(tc.composto[composto])}
-                      </button>
-                    ))}
-                  </div>
-                  {decisao.box ? (
-                    <p className={styles.detalhe}>
-                      {t.boxMarcado(conhecidas.length - 1, tc.composto[decisao.box])}
-                    </p>
-                  ) : (
-                    boxAgendado &&
-                    boxAgendado.volta >= quadro.voltaDoLider - 1 && (
-                      <p className={styles.detalhe}>
-                        {t.boxMarcado(boxAgendado.volta, tc.composto[boxAgendado.composto])}
-                      </p>
-                    )
-                  )}
-                </div>
-
-                <div className={styles.decisao}>
-                  <span className={styles.legenda}>{t.motor}</span>
-                  <div className={styles.botoesDaDecisao}>
-                    {MODOS_DO_MOTOR.map((modo) => (
-                      <button
-                        key={modo}
-                        type="button"
-                        aria-pressed={decisao.motor === modo}
-                        className={decisao.motor === modo ? styles.escolhaAtiva : styles.escolha}
-                        onClick={() => setDecisao((atual) => ({ ...atual, motor: modo }))}
-                      >
-                        {tc.motor[modo].nome}
-                      </button>
-                    ))}
-                  </div>
-                  {nivel && (
-                    <p className={styles.risco} title={t.riscoDica}>
-                      <span
-                        className={styles.bolinhaDoRisco}
-                        style={{ background: COR_DO_RISCO[nivel] }}
-                        aria-hidden="true"
-                      />
-                      {t.risco}: <strong>{t.riscos[nivel]}</strong>
-                    </p>
-                  )}
-                </div>
-
-                <div className={styles.decisao}>
-                  <span className={styles.legenda}>
-                    {t.boost} ·{' '}
-                    <span aria-hidden="true">
-                      {'●'.repeat(cargas)}
-                      {'○'.repeat(Math.max(0, CARGAS_DE_BOOST - cargas))}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={decisao.boost}
-                    className={decisao.boost ? styles.boostAtivo : styles.boost}
-                    disabled={!podeBoost && !decisao.boost}
-                    onClick={() => setDecisao((atual) => ({ ...atual, boost: !atual.boost }))}
-                  >
-                    {decisao.boost ? t.boostMarcado : t.usarBoost(cargas)}
-                  </button>
-                  {!podeBoost && (
-                    <p className={styles.detalhe}>{cargas === 0 ? t.boostAcabou : t.boostLonge}</p>
-                  )}
-                </div>
-                <p className={styles.detalhe}>{t.pilotoAutomatico}</p>
-              </>
-            )}
-          </section>
-        )}
-
-        <h3 className={styles.legenda}>{t.posicoes}</h3>
-        <ol className={styles.posicoes} aria-label={t.posicoes}>
-          {quadro.ordem.map((indice, posicao) => {
-            const estado = pneuNaTela(conhecidas, indice, quadro.posicoes[indice]);
-            const diferenca =
-              posicao === 0
-                ? null
-                : diferencaParaOLider(
-                    conhecidas,
-                    quadro.posicoes,
-                    indice,
-                    lider,
-                    corrida.tempoDaVolta,
-                    total,
-                  );
-            const naTela = quadro.posicoes[indice];
-            return (
-              <li
-                key={indice}
-                className={
-                  indice === voce
-                    ? styles.posicaoSua
-                    : ehRival(indice)
-                      ? styles.posicaoRival
-                      : styles.posicao
-                }
-              >
-                <span className={styles.numeroDaPosicao}>{posicao + 1}</span>
-                <span
-                  className={styles.amostra}
-                  style={{ background: cores[indice] }}
-                  aria-hidden="true"
-                />
-                <span
-                  className={styles.nomeNaPosicao}
-                  title={
-                    corrida.carros[indice]?.piloto
-                      ? `${corrida.carros[indice]?.piloto?.nome} · ${equipePorId(corrida.carros[indice]?.equipe ?? null)?.nome ?? ''}`
-                      : undefined
-                  }
-                >
-                  {corrida.carros[indice]?.piloto && (
-                    <span className={styles.numeroDoPiloto}>
-                      {corrida.carros[indice]?.piloto?.numero}
-                    </span>
-                  )}
-                  {nome(indice)}
-                </span>
-                {estado && (
-                  <span
-                    className={styles.bolinhaDoPneu}
-                    style={{ borderColor: COR_DO_PNEU[estado.composto] }}
-                    title={tc.pneus[estado.composto].nome}
-                  />
-                )}
-                <span className={styles.diferenca}>
-                  {naTela && !naTela.ativo
-                    ? t.fora
-                    : naTela?.noBox
-                      ? t.box2
-                      : posicao === 0
-                        ? t.lider
-                        : diferenca === null
-                          ? ''
-                          : `+${diferenca.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-
+      <aside className={st.torre} aria-label={t.posicoes}>
+        <h2 className={st.tituloDaTorre}>{t.posicoes}</h2>
+        {posicoes}
         {terminou && construtores.length > 0 && (
           <>
-            <h3 className={styles.legenda}>{t.construtores}</h3>
-            <ol className={styles.posicoes} aria-label={t.construtores}>
+            <h2 className={st.tituloDaTorre}>{t.construtores}</h2>
+            <ol className={st.linhasDaTorre} aria-label={t.construtores}>
               {construtores.map((linha, posicao) => (
-                <li
-                  key={linha.chave}
-                  className={
-                    linha.carros.includes(voce ?? -1)
-                      ? styles.posicaoSua
-                      : linha.carros.some(ehRival)
-                        ? styles.posicaoRival
-                        : styles.posicao
-                  }
-                >
-                  <span className={styles.numeroDaPosicao}>{posicao + 1}</span>
-                  <span
-                    className={styles.amostra}
-                    style={{ background: cores[linha.carros[0] ?? 0] }}
-                    aria-hidden="true"
-                  />
-                  <span className={styles.nomeNaPosicao}>
-                    {linha.chave.startsWith('equipe:')
-                      ? (equipePorId(linha.equipe)?.nome ?? linha.equipe)
-                      : nome(linha.carros[0])}
-                  </span>
-                  <span className={styles.diferenca}>{t.pontos(linha.pontos)}</span>
+                <li key={linha.chave} className={st.itemDaTorre}>
+                  <div
+                    className={`${st.linhaDaTorre} ${
+                      linha.carros.includes(voce ?? -1)
+                        ? st.linhaSua
+                        : linha.carros.some(ehRival)
+                          ? st.linhaRival
+                          : ''
+                    }`}
+                  >
+                    <span className={st.posicaoNaTorre}>{posicao + 1}</span>
+                    <span
+                      className={st.corNaTorre}
+                      style={{ background: cores[linha.carros[0] ?? 0] }}
+                      aria-hidden="true"
+                    />
+                    <span className={st.nomeNaTorre}>
+                      {linha.chave.startsWith('equipe:')
+                        ? (equipePorId(linha.equipe)?.nome ?? linha.equipe)
+                        : nome(linha.carros[0])}
+                    </span>
+                    <span className={st.tempoNaTorre}>{t.pontos(linha.pontos)}</span>
+                  </div>
                 </li>
               ))}
             </ol>
           </>
         )}
+      </aside>
 
-        <h3 className={styles.legenda}>{t.momentos}</h3>
-        <ul className={styles.momentos}>
-          {momentos.map((evento, indice) => (
-            <li key={`${evento.volta}-${evento.tipo}-${indice}`}>
-              <span className={styles.voltaDoMomento}>
-                {evento.volta === 0 ? tc.largada : `V${evento.volta}`}
+      {jogando && meu && pneu ? (
+        <section className={st.dock} aria-label={t.seuCarro}>
+          <div className={st.cartaoDoDock}>
+            <span className={st.rotulo}>{t.pneu}</span>
+            <span className={st.valorDoDock}>
+              <span
+                className={styles.bolinhaDoPneu}
+                style={{ borderColor: COR_DO_PNEU[pneu.composto] }}
+                aria-hidden="true"
+              />
+              {tc.pneus[pneu.composto].nome}
+            </span>
+            <span className={st.barraDoDock}>
+              <span
+                style={{
+                  width: `${Math.min(100, pneu.desgaste)}%`,
+                  background:
+                    pneu.desgaste > 75 ? 'var(--cor-corrida)' : COR_DO_PNEU[pneu.composto],
+                }}
+              />
+            </span>
+            <span className={st.detalheDoDock}>{t.desgaste(Math.min(100, pneu.desgaste))}</span>
+          </div>
+
+          <div className={st.cartaoDoDock}>
+            <span className={st.rotulo}>{t.bateria}</span>
+            <span className={st.valorDoDock}>{meu.bateria}%</span>
+            <span className={st.barraDoDock}>
+              <span
+                style={{
+                  width: `${meu.bateria}%`,
+                  background: meu.bateria < 20 ? 'var(--cor-corrida)' : 'var(--cor-sucesso)',
+                }}
+              />
+            </span>
+            {avisos.length > 0 && (
+              <ul className={st.avisosDoDock}>
+                {avisos.map((item) => (
+                  <li key={item.bandeira}>
+                    <BandeiraDaPista id={item.bandeira} largura={20} />
+                    {item.texto}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <fieldset className={st.cartaoDoDock}>
+            <legend className={st.rotulo}>
+              {t.motor} <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>
+            </legend>
+            <div className={st.segmentado}>
+              {MODOS_DO_MOTOR.map((modo) => (
+                <button
+                  key={modo}
+                  type="button"
+                  aria-pressed={decisao.motor === modo}
+                  className={decisao.motor === modo ? st.segmentoAtivo : st.segmento}
+                  onClick={() => void mudarMotor(modo)}
+                >
+                  {tc.motor[modo].nome}
+                </button>
+              ))}
+            </div>
+            {nivel && (
+              <p className={st.detalheDoDock} title={t.riscoDica}>
+                <span
+                  className={styles.bolinhaDoRisco}
+                  style={{ background: COR_DO_RISCO[nivel] }}
+                  aria-hidden="true"
+                />
+                {t.risco}: <strong>{t.riscos[nivel]}</strong>
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset className={st.cartaoDoDock}>
+            <legend className={st.rotulo}>
+              {t.box} <kbd>P</kbd>
+            </legend>
+            {ultimaVolta ? (
+              <p className={st.detalheDoDock}>{t.semBox}</p>
+            ) : confirmandoBox ? (
+              <div className={st.confirmacao} role="alertdialog" aria-label={t.box}>
+                <p>
+                  <span
+                    className={styles.bolinhaDoPneu}
+                    style={{ borderColor: COR_DO_PNEU[confirmandoBox] }}
+                    aria-hidden="true"
+                  />
+                  {t.confirmarBox(voltaDoMeu, tc.composto[confirmandoBox])}
+                </p>
+                <div className={st.botoesDaConfirmacao}>
+                  <button
+                    ref={pararNoBox}
+                    type="button"
+                    className={st.segmentoAtivo}
+                    onClick={() => void confirmarBox(confirmandoBox)}
+                  >
+                    {t.pararNoBox}
+                  </button>
+                  <button
+                    type="button"
+                    className={st.segmento}
+                    onClick={() => setConfirmandoBox(null)}
+                  >
+                    {t.naoParar}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className={st.pneusDoBox}>
+                  {COMPOSTOS_DA_CORRIDA.map((composto, indice) => (
+                    <button
+                      key={composto}
+                      ref={indice === 0 ? primeiroPneu : undefined}
+                      type="button"
+                      aria-pressed={boxMarcadoNaTela?.composto === composto}
+                      aria-label={t.boxPara(tc.composto[composto])}
+                      title={t.boxPara(tc.composto[composto])}
+                      className={
+                        boxMarcadoNaTela?.composto === composto ? st.pneuDoBoxAtivo : st.pneuDoBox
+                      }
+                      style={{ borderColor: COR_DO_PNEU[composto] }}
+                      onClick={() => setConfirmandoBox(composto)}
+                    >
+                      {t.letraDoPneu[composto]}
+                    </button>
+                  ))}
+                </div>
+                {boxMarcadoNaTela ? (
+                  <p className={st.detalheDoDock}>
+                    {t.boxMarcado(boxMarcadoNaTela.volta, tc.composto[boxMarcadoNaTela.composto])}{' '}
+                    <button
+                      type="button"
+                      className={styles.botaoLink}
+                      onClick={() => void cancelarBox()}
+                    >
+                      {t.cancelarBox}
+                    </button>
+                  </p>
+                ) : (
+                  <p className={st.detalheDoDock}>{t.boxDica}</p>
+                )}
+              </>
+            )}
+          </fieldset>
+
+          <div className={st.cartaoDoBoost}>
+            <span className={st.rotulo}>
+              {t.boost} ·{' '}
+              {cargaNaTela === null
+                ? `${cargas}/${CARGAS_DE_BOOST}`
+                : cargaNaTela >= 100
+                  ? t.boostPronto
+                  : `${Math.round(cargaNaTela)}%`}
+            </span>
+            {cargaNaTela !== null && (
+              <span className={st.barraDoDock}>
+                <span
+                  className={st.cargaDoBoost}
+                  style={{ width: `${Math.min(100, cargaNaTela)}%` }}
+                />
               </span>
-              {tc.evento(evento, nome)}
-            </li>
-          ))}
-        </ul>
-      </div>
+            )}
+            <button
+              type="button"
+              aria-pressed={boostLigado}
+              className={boostLigado ? st.botaoDoBoostLigado : st.botaoDoBoost}
+              disabled={boostLigado || !podeBoost}
+              onClick={() => void usarBoost()}
+            >
+              {boostLigado ? t.boostAgora : t.usarBoost} <kbd>B</kbd>
+            </button>
+            <p className={st.detalheDoDock} role="status">
+              {aviso ??
+                (!podeBoost && !boostLigado
+                  ? voltasParaRecarregar > 0
+                    ? t.recarregando(voltasParaRecarregar)
+                    : cargas === 0
+                      ? t.boostAcabou
+                      : t.boostLonge
+                  : '')}
+            </p>
+          </div>
+        </section>
+      ) : (
+        <section className={st.dockDosMomentos} aria-label={t.momentos}>
+          <h2 className={st.tituloDaTorre}>{t.momentos}</h2>
+          <ol className={st.momentos}>
+            {todosOsMomentos.map((evento, indice) => (
+              <li key={`${evento.volta}-${evento.tipo}-${indice}`}>
+                <span className={st.voltaDoMomento}>
+                  {evento.volta === 0 ? tc.largada : `V${evento.volta}`}
+                </span>
+                {tc.evento(evento, nome)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

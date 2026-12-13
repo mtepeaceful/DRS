@@ -77,7 +77,7 @@ export const TEXTOS_DA_CORRIDA = {
             ? 'Chuva forte! Hora do pneu de chuva.'
             : 'Começa a chover. Hora do intermediário.';
         case 'volta-mais-rapida':
-          return `Volta mais rápida: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
+          return `Volta mais rápida: ${nome(evento.carro)}, ${tempoDaVolta(evento.tempo, 'pt')}.`;
         case 'boost':
           return `${nome(evento.carro)} usa o boost de ultrapassagem.`;
         case 'erro':
@@ -102,6 +102,10 @@ export const TEXTOS_DA_CORRIDA = {
           return 'Bandeira vermelha! Corrida interrompida: troca de pneu grátis e relargada parada.';
         case 'bandeira-azul':
           return `Bandeira azul para ${nome(evento.carro)}: deixa o líder passar.`;
+        case 'largada-queimada':
+          return `Largada queimada de ${nome(evento.carro)}: punição de 5 s no fim.`;
+        case 'punicao':
+          return `${nome(evento.carro)} cumpre a punição de ${evento.tempo ?? 5} s pela largada queimada.`;
       }
     },
     volta: (volta: number, total: number) => `Volta ${Math.min(volta, total)} de ${total}`,
@@ -159,7 +163,7 @@ export const TEXTOS_DA_CORRIDA = {
             ? 'Heavy rain! Time for wet tyres.'
             : 'It starts to rain. Time for intermediates.';
         case 'volta-mais-rapida':
-          return `Fastest lap: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
+          return `Fastest lap: ${nome(evento.carro)}, ${tempoDaVolta(evento.tempo, 'en')}.`;
         case 'boost':
           return `${nome(evento.carro)} uses the overtaking boost.`;
         case 'erro':
@@ -184,6 +188,10 @@ export const TEXTOS_DA_CORRIDA = {
           return 'Red flag! Race stopped: free tyre change and a standing restart.';
         case 'bandeira-azul':
           return `Blue flag for ${nome(evento.carro)}: let the leader through.`;
+        case 'largada-queimada':
+          return `Jump start by ${nome(evento.carro)}: 5 s penalty at the finish.`;
+        case 'punicao':
+          return `${nome(evento.carro)} serves the ${evento.tempo ?? 5} s jump start penalty.`;
       }
     },
     volta: (volta: number, total: number) => `Lap ${Math.min(volta, total)} of ${total}`,
@@ -201,3 +209,12 @@ export const COR_DO_PNEU: Record<Composto, string> = {
   intermediario: '#34c759',
   chuva: '#0a84ff',
 };
+
+/** Tempo de volta como no cronômetro da F1: 1:08,322 (pt) ou 1:08.322 (en). */
+export function tempoDaVolta(segundos: number | undefined, idioma: 'pt' | 'en') {
+  if (segundos === undefined) return '';
+  const minutos = Math.floor(segundos / 60);
+  const resto = (segundos - minutos * 60).toFixed(3).padStart(6, '0');
+  const texto = minutos > 0 ? `${minutos}:${resto}` : `${resto} s`;
+  return idioma === 'pt' ? texto.replace('.', ',') : texto;
+}

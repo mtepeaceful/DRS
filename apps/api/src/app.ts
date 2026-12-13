@@ -30,7 +30,7 @@ import type { CorridaRepository } from './application/ports/corrida-repository.j
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
 import websocket from '@fastify/websocket';
 import { Corridas } from './application/corrida/corridas.js';
-import { Salas } from './application/corrida/salas.js';
+import { Salas, type TemposDaSala } from './application/corrida/salas.js';
 import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
 import { Loja } from './application/garagem/loja.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
@@ -101,6 +101,12 @@ export interface ConfiguracaoDoApp {
   tarefasEmSegundoPlano?: boolean;
   /** Quanto a sala ao vivo espera os jogadores pedirem a próxima volta (ms; menor nos testes). */
   esperaDaVoltaNaSala?: number;
+  /** A espera pelo resultado depois da última volta da sala, em ms (menor nos testes). */
+  esperaDoFimNaSala?: number;
+  /** Os tempos da classificação e das luzes da sala (menores nos testes). */
+  temposDaSala?: Partial<TemposDaSala>;
+  /** Quanto as luzes da largada ficam acesas, em ms (fixo nos testes). */
+  tempoDasLuzes?: (sortear: () => number) => number;
 }
 
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
@@ -121,6 +127,9 @@ export async function buildApp(
     origensPermitidas = [],
     tarefasEmSegundoPlano = false,
     esperaDaVoltaNaSala,
+    esperaDoFimNaSala,
+    temposDaSala,
+    tempoDasLuzes,
   }: ConfiguracaoDoApp,
   options: FastifyServerOptions = {},
 ) {
@@ -173,6 +182,7 @@ export async function buildApp(
           corridas ?? null,
           undefined,
           gridDaCorrida,
+          tempoDasLuzes,
         );
         await app.register(rotasCorridas, {
           ...conta,
@@ -181,7 +191,13 @@ export async function buildApp(
         });
         await app.register(rotasSalas, {
           ...conta,
-          salas: new Salas(corridasDaGaragem, undefined, esperaDaVoltaNaSala),
+          salas: new Salas(
+            corridasDaGaragem,
+            undefined,
+            esperaDaVoltaNaSala,
+            esperaDoFimNaSala,
+            temposDaSala,
+          ),
         });
       }
       await app.register(rotasPerfis, { garagens, ...(corridas ? { corridas } : {}) });

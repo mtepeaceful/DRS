@@ -337,10 +337,10 @@ describe('corridas no PostgreSQL', () => {
     });
     expect(await corridas.buscarDesafio('nada')).toBeNull();
 
-    // A corrida da sala ao vivo (versão 5) guarda as decisões de todos os jogadores.
+    // A corrida da sala ao vivo (versão 7, boost que recarrega) guarda as decisões de todos os jogadores.
     const daSala = await corridas.guardar({
       tipo: 'desafio',
-      versao: 5,
+      versao: 7,
       clima: 'seco',
       voltas: 12,
       rival: 1,
@@ -358,7 +358,7 @@ describe('corridas no PostgreSQL', () => {
       pontos: null,
     });
     expect(await corridas.buscar(daSala.id)).toMatchObject({
-      versao: 5,
+      versao: 7,
       decisoes: { piloto: 0, donos: ['Mello', 'Gabi'] },
     });
   });

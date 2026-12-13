@@ -16,7 +16,7 @@ import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { useAtualizarCarteira } from '../corrida/api';
-import { CorridaAoVivoTela } from '../corrida/ao-vivo/CorridaAoVivoTela';
+import { TelaDaCorrida } from '../corrida/ao-vivo/TelaDaCorrida';
 import { type Largada, Preparacao } from '../corrida/Preparacao';
 import { ResultadoFinal } from '../corrida/ResultadoFinal';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
@@ -346,19 +346,15 @@ function Sala({ codigo }: { codigo: string }) {
       )}
 
       {naPista ? (
-        <section
-          ref={pista}
-          className={`${corrida.cartao} ${corrida.cartaoDaCorrida}`}
-          aria-label={pistaDaCorrida}
+        <TelaDaCorrida
+          key={naPista.chave}
+          fonte={naPista.fonte}
+          titulo={`${t.sobretitulo} · ${pistaDaCorrida}`}
+          nomeDaPista={pistaDaCorrida}
+          aoTerminar={aoTerminar}
+          aoSair={sairDaSala}
+          sincronizada
         >
-          <CorridaAoVivoTela
-            key={naPista.chave}
-            corrida={naPista.fonte.corrida}
-            fonte={naPista.fonte}
-            nomeDaPista={pistaDaCorrida}
-            aoTerminar={aoTerminar}
-            sincronizada={{ aoSair: sairDaSala }}
-          />
           {fim && (
             <ResultadoFinal fim={fim.fim} abandonou={fim.abandonou} comPremio>
               {fim.fim.id && (
@@ -382,7 +378,7 @@ function Sala({ codigo }: { codigo: string }) {
               </div>
             </ResultadoFinal>
           )}
-        </section>
+        </TelaDaCorrida>
       ) : (
         <Lobby sala={sala} mandar={mandar} aoSair={sairDaSala} codigo={codigo} />
       )}

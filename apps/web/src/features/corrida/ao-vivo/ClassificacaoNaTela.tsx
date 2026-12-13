@@ -1,0 +1,728 @@
+import {
+  ANIMACAO_DA_SESSAO,
+  type CorridaAoVivoDTO,
+  type DecisaoDaClassificacao,
+  EFEITOS_DA_CLASSIFICACAO,
+  PASSAM_DA_SESSAO,
+  type ResultadoDaSessao,
+  SESSOES_DA_CLASSIFICACAO,
+  TEMPO_PARA_DECIDIR,
+} from '@drs/contracts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale, useTextos } from '../../../shared/i18n/idioma';
+import { pistaDoCircuito } from '../pista';
+import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import type { PreparacaoDaCorrida } from './fonte';
+import { Radio } from './Radio';
+import type { MensagemDoRadio } from './radio';
+import styles from './TelaDaCorrida.module.css';
+
+const TEXTOS = {
+  pt: {
+    classificacao: 'Classificação',
+    passam: (sessao: number, cortados: number, naPista: number) =>
+      sessao === 2
+        ? `Os 10 disputam a pole · ${naPista} na pista`
+        : `Saem os ${cortados} mais lentos · ${naPista} na pista`,
+    pular: 'Pular para o grid',
+    tempos: (sessao: string) => `Tempos do ${sessao}`,
+    corte: (proxima: string) => `CORTE · ${proxima}`,
+    naPista: 'na pista',
+    nosBoxes: 'nos boxes',
+    fora: 'Fora',
+    anulada: 'anulada',
+    vermelha: 'Bandeira vermelha',
+    segundos: (n: number) => `${n} ${n === 1 ? 'segundo' : 'segundos'}`,
+    pausado: 'Tempo pausado',
+    pausar: 'Pausar o tempo',
+    continuar: 'Continuar',
+    saida: 'Hora de sair',
+    cedo: 'Cedo',
+    tarde: 'Tarde',
+    saidaDica: (s: string) =>
+      `Cedo: pista limpa, mas mais lenta. Tarde: ${s} mais rápida, mas a vermelha pode tirar a volta.`,
+    volta: 'Volta',
+    segura: 'Segura',
+    limite: 'No limite',
+    voltaDica: (s: string) => `No limite: ${s}, mas 1 em 5 é anulada pelo limite de pista.`,
+    pneu: 'Pneu',
+    novo: 'Macio novo',
+    poupar: 'Poupar',
+    pneuDica: (agora: string, depois: string) =>
+      `Poupar: ${agora} agora, ${depois} no Q3 por jogo guardado.`,
+    pneuQ3: (guardados: number, ganho: string) =>
+      guardados > 0
+        ? `Q3: macio novo, com ${guardados} ${guardados === 1 ? 'jogo guardado' : 'jogos guardados'} (${ganho}).`
+        : 'Q3: macio novo para todo mundo.',
+    pronto: 'Pronto',
+    semEscolher: 'Sem escolher, a equipe decide.',
+    esperandoOutros: 'Esperando os outros escolherem…',
+    voceFora: (posicao: number) => `Você está fora e larga em ${posicao}º. Acompanhe a disputa.`,
+    voce: 'Você',
+    mapa: (pista: string) => `Volta rápida em ${pista}: carros na pista`,
+    // Narração
+    inicio: [
+      'Q1: cada piloto tem uma volta rápida. Os 7 mais lentos ficam de fora.',
+      'Q2: mais uma volta rápida. Os 10 melhores vão para o Q3.',
+      'Q3: os 10 disputam a pole position.',
+    ],
+    escolha: 'Escolha a hora de sair, o tipo de volta e o pneu. Você tem 8 segundos.',
+    vermelhaNarrada: (sessao: string) =>
+      `Bandeira vermelha no fim do ${sessao}! Quem deixou para sair tarde perdeu a volta.`,
+    anuladaDe: (nomes: string) => `Volta anulada por limite de pista: ${nomes}.`,
+    fimDaSessao: (sessao: string, nomes: string, de: number, ate: number) =>
+      `Fim do ${sessao}: ${nomes} largam do ${de}º ao ${ate}º.`,
+    pole: (nome: string, tempo: string) => `Pole position: ${nome}, ${tempo}!`,
+    suaAnulada: 'Sua volta foi anulada: limite de pista.',
+    suaVermelha: 'A vermelha pegou a gente na volta rápida.',
+    passou: (sessao: string, posicao: number, folga: string) =>
+      `Passamos para o ${sessao} em ${posicao}º, ${folga} do corte.`,
+    caiu: (posicao: number) => `Ficamos de fora: você larga em ${posicao}º.`,
+    largaEm: (posicao: number) =>
+      posicao === 1 ? 'Pole position! Você larga em 1º.' : `Você larga em ${posicao}º.`,
+  },
+  en: {
+    classificacao: 'Qualifying',
+    passam: (sessao: number, cortados: number, naPista: number) =>
+      sessao === 2
+        ? `Top 10 fight for pole · ${naPista} on track`
+        : `The ${cortados} slowest go out · ${naPista} on track`,
+    pular: 'Skip to the grid',
+    tempos: (sessao: string) => `${sessao} times`,
+    corte: (proxima: string) => `CUT · ${proxima}`,
+    naPista: 'on track',
+    nosBoxes: 'in the pits',
+    fora: 'Out',
+    anulada: 'deleted',
+    vermelha: 'Red flag',
+    segundos: (n: number) => `${n} ${n === 1 ? 'second' : 'seconds'}`,
+    pausado: 'Timer paused',
+    pausar: 'Pause the timer',
+    continuar: 'Resume',
+    saida: 'When to go out',
+    cedo: 'Early',
+    tarde: 'Late',
+    saidaDica: (s: string) =>
+      `Early: clean but slower track. Late: ${s} faster, but a red flag can cost the lap.`,
+    volta: 'Lap',
+    segura: 'Safe',
+    limite: 'On the limit',
+    voltaDica: (s: string) => `On the limit: ${s}, but 1 in 5 is deleted for track limits.`,
+    pneu: 'Tyre',
+    novo: 'New soft',
+    poupar: 'Save',
+    pneuDica: (agora: string, depois: string) =>
+      `Save: ${agora} now, ${depois} in Q3 per saved set.`,
+    pneuQ3: (guardados: number, ganho: string) =>
+      guardados > 0
+        ? `Q3: new softs, with ${guardados} saved ${guardados === 1 ? 'set' : 'sets'} (${ganho}).`
+        : 'Q3: new softs for everyone.',
+    pronto: 'Ready',
+    semEscolher: 'If you do not choose, the team decides.',
+    esperandoOutros: 'Waiting for the others to choose…',
+    voceFora: (posicao: number) => `You are out and start P${posicao}. Watch the fight.`,
+    voce: 'You',
+    mapa: (pista: string) => `Flying lap at ${pista}: cars on track`,
+    inicio: [
+      'Q1: every driver gets one flying lap. The 7 slowest are out.',
+      'Q2: one more flying lap. The top 10 go to Q3.',
+      'Q3: the top 10 fight for pole position.',
+    ],
+    escolha: 'Pick when to go out, the kind of lap and the tyre. You have 8 seconds.',
+    vermelhaNarrada: (sessao: string) =>
+      `Red flag at the end of ${sessao}! Whoever left it late lost the lap.`,
+    anuladaDe: (nomes: string) => `Lap deleted for track limits: ${nomes}.`,
+    fimDaSessao: (sessao: string, nomes: string, de: number, ate: number) =>
+      `End of ${sessao}: ${nomes} start from P${de} to P${ate}.`,
+    pole: (nome: string, tempo: string) => `Pole position: ${nome}, ${tempo}!`,
+    suaAnulada: 'Your lap was deleted: track limits.',
+    suaVermelha: 'The red flag caught us on the flying lap.',
+    passou: (sessao: string, posicao: number, folga: string) =>
+      `Through to ${sessao} in P${posicao}, ${folga} clear of the cut.`,
+    caiu: (posicao: number) => `We are out: you start P${posicao}.`,
+    largaEm: (posicao: number) =>
+      posicao === 1 ? 'Pole position! You start P1.' : `You start P${posicao}.`,
+  },
+};
+
+const DECISAO_PADRAO: DecisaoDaClassificacao = { saida: 'cedo', volta: 'segura', pneu: 'novo' };
+/** Quanto dura a volta rápida de cada carro na animação (ms). */
+const VOLTA_NA_TELA = 3400;
+
+interface Props {
+  corrida: CorridaAoVivoDTO;
+  preparacao: PreparacaoDaCorrida;
+  nomeDaPista: string;
+  cores: readonly string[];
+  nome: (indice?: number) => string;
+  /** Chamado com o grid pronto (a largada já trocou na fonte). */
+  aoTerminar: () => void;
+}
+
+function reduzido() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/** A classificação na tela: a escolha antes de cada sessão, a volta rápida de todos e o corte. */
+export function ClassificacaoNaTela({
+  corrida,
+  preparacao,
+  nomeDaPista,
+  cores,
+  nome,
+  aoTerminar,
+}: Props) {
+  const t = useTextos(TEXTOS);
+  const locale = useLocale();
+  const voce = corrida.voce ?? 0;
+  const pista = pistaDoCircuito(corrida.circuito);
+  const [numero, setNumero] = useState(preparacao.sessao);
+  const [fase, setFase] = useState<'esperando' | 'decidindo' | 'correndo'>('esperando');
+  const [naDisputa, setNaDisputa] = useState<number[]>(() => corrida.carros.map((_, i) => i));
+  const [eliminados, setEliminados] = useState<number[][]>([]);
+  const [resultado, setResultado] = useState<ResultadoDaSessao | null>(null);
+  const [revelados, setRevelados] = useState<Set<number>>(new Set());
+  const [escolha, setEscolha] = useState<DecisaoDaClassificacao>(DECISAO_PADRAO);
+  const [restante, setRestante] = useState(TEMPO_PARA_DECIDIR);
+  const [pausado, setPausado] = useState(false);
+  const [mensagens, setMensagens] = useState<MensagemDoRadio[]>([]);
+  const [guardados, setGuardados] = useState(0);
+  const mexeu = useRef(false);
+  const escolhaAtual = useRef(escolha);
+  const decidir = useRef<((decisao: DecisaoDaClassificacao | null) => void) | null>(null);
+  const terminarAnimacao = useRef<(() => void) | null>(null);
+  const pulando = useRef(false);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const caixa = useRef<HTMLDivElement | null>(null);
+  const animacao = useRef<{ inicio: number; ordem: number[]; resultado: ResultadoDaSessao } | null>(
+    null,
+  );
+  const prontoRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    escolhaAtual.current = escolha;
+  }, [escolha]);
+
+  const falar = useCallback((nova: Omit<MensagemDoRadio, 'id'>) => {
+    setMensagens((atual) => [...atual, { ...nova, id: `${atual.length}-${nova.quem}` }]);
+  }, []);
+
+  const tempoNaTela = useCallback(
+    (segundos: number) => {
+      const minutos = Math.floor(segundos / 60);
+      const resto = (segundos - minutos * 60).toLocaleString(locale, {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+        minimumIntegerDigits: 2,
+      });
+      return `${minutos}:${resto}`;
+    },
+    [locale],
+  );
+  const diferenca = useCallback(
+    (segundos: number) =>
+      `${segundos >= 0 ? '+' : '−'}${Math.abs(segundos).toLocaleString(locale, {
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+      })}`,
+    [locale],
+  );
+
+  // A sequência: escolher, correr a sessão, mostrar a volta rápida de todos, cortar. Três vezes.
+  useEffect(() => {
+    let ativo = true;
+    const dormir = (ms: number) =>
+      new Promise<void>((resolver) => {
+        if (pulando.current || ms <= 0) {
+          resolver();
+          return;
+        }
+        const tempo = window.setTimeout(resolver, ms);
+        terminarAnimacao.current = () => {
+          window.clearTimeout(tempo);
+          resolver();
+        };
+      });
+
+    async function rodar() {
+      let disputa = corrida.carros.map((_, indice) => indice);
+      let poupados = 0;
+      for (let sessao = preparacao.sessao; sessao < SESSOES_DA_CLASSIFICACAO.length; sessao += 1) {
+        if (!ativo) return;
+        setNumero(sessao);
+        setResultado(null);
+        setRevelados(new Set());
+        setFase('esperando');
+        await preparacao.esperarADecisao(sessao);
+        if (!ativo) return;
+
+        const jogando = disputa.includes(voce);
+        let decisao: DecisaoDaClassificacao | null = null;
+        if (!pulando.current) falar({ quem: 'fia', volta: 0, texto: t.inicio[sessao] ?? '' });
+        if (jogando && !pulando.current) {
+          falar({ quem: 'equipe', volta: 0, texto: t.escolha });
+          mexeu.current = false;
+          setEscolha({ ...DECISAO_PADRAO, pneu: 'novo' });
+          setRestante(TEMPO_PARA_DECIDIR);
+          setFase('decidindo');
+          decisao = await new Promise<DecisaoDaClassificacao | null>((resolver) => {
+            decidir.current = resolver;
+          });
+          decidir.current = null;
+          if (!ativo) return;
+          if (decisao?.pneu === 'poupar' && sessao < 2) poupados += 1;
+          setGuardados(poupados);
+        }
+
+        setFase('correndo');
+        const resposta = await preparacao.classificar(sessao, decisao);
+        if (!ativo) return;
+        const r = resposta.sessao;
+        setResultado(r);
+
+        // A ordem em que os carros cruzam a linha: quem sai cedo primeiro.
+        const ordem = [...r.tempos]
+          .sort(
+            (a, b) =>
+              Number(a.decisao.saida === 'tarde') - Number(b.decisao.saida === 'tarde') ||
+              ((a.carro * 7919) % 23) - ((b.carro * 7919) % 23),
+          )
+          .map((item) => item.carro);
+        if (pulando.current || reduzido()) {
+          setRevelados(new Set(ordem));
+        } else {
+          animacao.current = { inicio: performance.now(), ordem, resultado: r };
+        }
+        await dormir(ANIMACAO_DA_SESSAO);
+        animacao.current = null;
+        if (!ativo) return;
+        setRevelados(new Set(ordem));
+
+        // A narração do fim da sessão.
+        if (!pulando.current) {
+          if (r.vermelha)
+            falar({ quem: 'fia', volta: 0, texto: t.vermelhaNarrada(r.sessao), urgente: true });
+          const anuladas = r.tempos.filter((item) => item.anulada && item.carro !== voce);
+          if (anuladas.length > 0) {
+            falar({
+              quem: 'fia',
+              volta: 0,
+              texto: t.anuladaDe(
+                anuladas
+                  .slice(0, 3)
+                  .map((item) => nome(item.carro))
+                  .join(', '),
+              ),
+            });
+          }
+          const meu = r.tempos.find((item) => item.carro === voce);
+          if (meu?.anulada) falar({ quem: 'equipe', volta: 0, texto: t.suaAnulada });
+          if (meu?.pegouAVermelha) falar({ quem: 'equipe', volta: 0, texto: t.suaVermelha });
+          if (r.eliminados.length > 0) {
+            const de = r.tempos.length - r.eliminados.length + 1;
+            falar({
+              quem: 'fia',
+              volta: 0,
+              texto: t.fimDaSessao(
+                r.sessao,
+                r.eliminados.map((carro) => nome(carro)).join(', '),
+                de,
+                r.tempos.length,
+              ),
+            });
+          } else {
+            const pole = r.tempos[0];
+            if (pole) {
+              falar({
+                quem: 'fia',
+                volta: 0,
+                texto: t.pole(nome(pole.carro), tempoNaTela(pole.tempo)),
+              });
+            }
+          }
+          if (meu) {
+            const posicao = r.tempos.indexOf(meu) + 1;
+            const passam = PASSAM_DA_SESSAO[sessao] ?? r.tempos.length;
+            if (sessao === 2) falar({ quem: 'equipe', volta: 0, texto: t.largaEm(posicao) });
+            else if (posicao > passam) falar({ quem: 'equipe', volta: 0, texto: t.caiu(posicao) });
+            else {
+              const corte = r.tempos[passam]?.tempo ?? meu.tempo;
+              falar({
+                quem: 'equipe',
+                volta: 0,
+                texto: t.passou(
+                  SESSOES_DA_CLASSIFICACAO[sessao + 1] ?? '',
+                  posicao,
+                  `${Math.abs(corte - meu.tempo).toLocaleString(locale, { maximumFractionDigits: 3 })} s`,
+                ),
+              });
+            }
+          }
+        }
+
+        disputa = r.tempos
+          .slice(0, r.tempos.length - r.eliminados.length)
+          .map((item) => item.carro);
+        setNaDisputa(disputa);
+        if (r.eliminados.length > 0) setEliminados((atual) => [r.eliminados, ...atual]);
+        if (!resposta.largada) await dormir(900);
+      }
+      if (!ativo) return;
+      await dormir(1200);
+      if (ativo) aoTerminar();
+    }
+
+    void rodar().catch(() => {
+      // Se a conexão falhar, a corrida larga com o grid que tiver (a fonte refaz no servidor).
+      if (ativo) aoTerminar();
+    });
+    return () => {
+      ativo = false;
+      decidir.current?.(null);
+      terminarAnimacao.current?.();
+    };
+    // Roda uma vez por classificação.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preparacao]);
+
+  // O prazo da escolha: 8 s (dá para pausar fora da sala).
+  useEffect(() => {
+    if (fase !== 'decidindo' || pausado) return;
+    if (restante <= 0) {
+      decidir.current?.(mexeu.current ? escolhaAtual.current : null);
+      return;
+    }
+    const tempo = window.setTimeout(() => setRestante((valor) => valor - 1), 1000);
+    return () => window.clearTimeout(tempo);
+  }, [fase, restante, pausado]);
+
+  useEffect(() => {
+    if (fase === 'decidindo') prontoRef.current?.focus({ preventScroll: true });
+  }, [fase]);
+
+  // A volta rápida de todos no mapa: cada carro dá uma volta e o tempo aparece quando cruza a linha.
+  useEffect(() => {
+    let quadro = 0;
+    const passo = (agora: number) => {
+      const anim = animacao.current;
+      const elemento = canvas.current;
+      const contexto = elemento?.getContext?.('2d') ?? null;
+      const naPista: number[] = [];
+      const progresso = new Map<number, number>();
+      if (anim) {
+        const espaco = (ANIMACAO_DA_SESSAO - VOLTA_NA_TELA - 300) / Math.max(1, anim.ordem.length);
+        const cruzaram: number[] = [];
+        anim.ordem.forEach((carro, ordem) => {
+          const fracao = (agora - anim.inicio - ordem * espaco) / VOLTA_NA_TELA;
+          if (fracao >= 1) cruzaram.push(carro);
+          else if (fracao > 0) {
+            naPista.push(carro);
+            progresso.set(carro, fracao);
+          }
+        });
+        setRevelados((atual) => (atual.size === cruzaram.length ? atual : new Set(cruzaram)));
+      }
+      if (elemento && contexto && pista) {
+        const carros: CarroNoDesenho[] = naPista.map((carro) => ({
+          cor: cores[carro] ?? '#fff',
+          rotulo: carro === voce ? t.voce.toUpperCase() : null,
+          destaque: carro === voce ? 'voce' : null,
+          boost: false,
+          curto: corrida.carros[carro]?.piloto?.sigla ?? null,
+        }));
+        desenharCorrida(
+          contexto,
+          elemento.width,
+          elemento.height,
+          pista,
+          carros,
+          naPista.map((carro) => ({
+            progresso: progresso.get(carro) ?? 0,
+            noBox: false,
+            ativo: true,
+          })),
+          false,
+          { agora, parado: reduzido() },
+        );
+      }
+      quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(quadro);
+  }, [pista, cores, voce, corrida.carros, t.voce]);
+
+  useEffect(() => {
+    const elemento = canvas.current;
+    const recipiente = caixa.current;
+    if (!elemento || !recipiente || typeof ResizeObserver === 'undefined') return;
+    const ajustar = () => {
+      const densidade = Math.min(2, window.devicePixelRatio || 1);
+      elemento.width = Math.round(recipiente.clientWidth * densidade);
+      elemento.height = Math.round(recipiente.clientHeight * densidade);
+    };
+    ajustar();
+    const observador = new ResizeObserver(ajustar);
+    observador.observe(recipiente);
+    return () => observador.disconnect();
+  }, []);
+
+  // Esc pausa o prazo (fora da sala).
+  useEffect(() => {
+    const tecla = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape' && fase === 'decidindo' && !preparacao.sincronizada) {
+        setPausado((valor) => !valor);
+      }
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [fase, preparacao.sincronizada]);
+
+  function pular() {
+    pulando.current = true;
+    decidir.current?.(null);
+    terminarAnimacao.current?.();
+  }
+
+  function escolher(mudanca: Partial<DecisaoDaClassificacao>) {
+    mexeu.current = true;
+    setEscolha((atual) => ({ ...atual, ...mudanca }));
+  }
+
+  const nomeDaSessao = SESSOES_DA_CLASSIFICACAO[numero] ?? 'Q3';
+  const passam = PASSAM_DA_SESSAO[numero] ?? Number.POSITIVE_INFINITY;
+  const cortados = Math.max(0, naDisputa.length - passam);
+  const estouNaDisputa = naDisputa.includes(voce);
+  const posicaoFinal = (() => {
+    const grid = [...naDisputa, ...eliminados.flat()];
+    return grid.indexOf(voce) + 1;
+  })();
+  const segundos = (valor: number) =>
+    `${valor > 0 ? '+' : '−'}${Math.abs(valor).toLocaleString(locale, { maximumFractionDigits: 2 })} s`;
+
+  // A torre da sessão: quem cruzou (pelo tempo), depois quem ainda está na pista.
+  const tempos = resultado?.tempos ?? [];
+  const cruzados = tempos.filter((item) => revelados.has(item.carro));
+  const faltam = naDisputa.filter((carro) => !cruzados.some((item) => item.carro === carro));
+  const melhor = cruzados[0]?.tempo ?? null;
+  const linhas = [
+    ...cruzados.map((item) => ({ carro: item.carro, tempo: item, fora: false })),
+    ...(resultado ? faltam : naDisputa).map((carro) => ({
+      carro,
+      tempo: null,
+      fora: false,
+    })),
+  ];
+  const linhasDosFora = eliminados.flat().map((carro) => ({ carro, tempo: null, fora: true }));
+
+  return (
+    <div className={styles.classificacao}>
+      <div className={styles.faixaDaSessao}>
+        <ol className={styles.sessoes} aria-label={t.classificacao}>
+          {SESSOES_DA_CLASSIFICACAO.map((sessao, indice) => (
+            <li
+              key={sessao}
+              aria-current={indice === numero ? 'step' : undefined}
+              className={
+                indice < numero
+                  ? styles.sessaoFeita
+                  : indice === numero
+                    ? styles.sessaoAtual
+                    : styles.sessao
+              }
+            >
+              {sessao}
+              {indice < numero && <span aria-hidden="true"> ✓</span>}
+            </li>
+          ))}
+        </ol>
+        <p className={styles.detalheDaSessao}>{t.passam(numero, cortados, naDisputa.length)}</p>
+        {resultado?.vermelha && revelados.size === tempos.length && (
+          <span className={styles.chipVermelho}>{t.vermelha}</span>
+        )}
+        {!preparacao.sincronizada && (
+          <button type="button" className={styles.botaoDaBarra} onClick={pular}>
+            {t.pular}
+          </button>
+        )}
+      </div>
+
+      <Radio mensagens={mensagens} />
+
+      <div ref={caixa} className={styles.mapaDaClassificacao}>
+        <canvas
+          ref={canvas}
+          className={styles.canvas}
+          role="img"
+          aria-label={t.mapa(nomeDaPista)}
+        />
+      </div>
+
+      <section className={styles.torre} aria-label={t.tempos(nomeDaSessao)}>
+        <h2 className={styles.tituloDaTorre}>{t.tempos(nomeDaSessao)}</h2>
+        <ol className={styles.linhasDaTorre}>
+          {linhas.map((linha, posicao) => (
+            <li key={linha.carro} className={styles.itemDaTorre}>
+              <div
+                className={`${styles.linhaDaTorre} ${linha.carro === voce ? styles.linhaSua : ''} ${
+                  resultado && posicao >= passam && linha.tempo ? styles.linhaNoCorte : ''
+                }`}
+              >
+                <span className={styles.posicaoNaTorre}>{linha.tempo ? posicao + 1 : ''}</span>
+                <span
+                  className={styles.corNaTorre}
+                  style={{ background: cores[linha.carro] }}
+                  aria-hidden="true"
+                />
+                <span className={styles.nomeNaTorre}>
+                  {linha.carro === voce ? t.voce : nome(linha.carro)}
+                </span>
+                <span className={styles.tempoNaTorre}>
+                  {linha.tempo
+                    ? posicao === 0 || melhor === null
+                      ? tempoNaTela(linha.tempo.tempo)
+                      : diferenca(linha.tempo.tempo - melhor)
+                    : resultado
+                      ? t.naPista
+                      : t.nosBoxes}
+                  {linha.tempo?.anulada && <em className={styles.anulada}> {t.anulada}</em>}
+                </span>
+              </div>
+              {Number.isFinite(passam) && posicao === passam - 1 && posicao < linhas.length - 1 && (
+                <div className={styles.linhaDeCorte} role="separator">
+                  {t.corte(SESSOES_DA_CLASSIFICACAO[numero + 1] ?? '')}
+                </div>
+              )}
+            </li>
+          ))}
+          {linhasDosFora.map((linha, indice) => (
+            <li key={linha.carro} className={styles.itemDaTorre}>
+              <div
+                className={`${styles.linhaDaTorre} ${styles.linhaFora} ${linha.carro === voce ? styles.linhaSua : ''}`}
+              >
+                <span className={styles.posicaoNaTorre}>{naDisputa.length + indice + 1}</span>
+                <span
+                  className={styles.corNaTorre}
+                  style={{ background: cores[linha.carro] }}
+                  aria-hidden="true"
+                />
+                <span className={styles.nomeNaTorre}>
+                  {linha.carro === voce ? t.voce : nome(linha.carro)}
+                </span>
+                <span className={styles.tempoNaTorre}>{t.fora}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className={styles.dockDaClassificacao} aria-label={t.classificacao}>
+        {fase === 'decidindo' ? (
+          <>
+            <div className={styles.prazo} role="timer" aria-live="off">
+              <strong>{pausado ? '‖' : restante}</strong>
+              <span>{pausado ? t.pausado : t.segundos(restante)}</span>
+              <span className={styles.barraDoPrazo} aria-hidden="true">
+                <span style={{ width: `${(restante / TEMPO_PARA_DECIDIR) * 100}%` }} />
+              </span>
+              {!preparacao.sincronizada && (
+                <button
+                  type="button"
+                  className={styles.botaoLink}
+                  onClick={() => setPausado((v) => !v)}
+                >
+                  {pausado ? t.continuar : t.pausar}
+                </button>
+              )}
+            </div>
+            <fieldset className={styles.grupoDaEscolha}>
+              <legend>{t.saida}</legend>
+              <div className={styles.segmentado}>
+                {(['cedo', 'tarde'] as const).map((valor) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    aria-pressed={escolha.saida === valor}
+                    className={escolha.saida === valor ? styles.segmentoAtivo : styles.segmento}
+                    onClick={() => escolher({ saida: valor })}
+                  >
+                    {t[valor]}
+                  </button>
+                ))}
+              </div>
+              <p>{t.saidaDica(segundos(EFEITOS_DA_CLASSIFICACAO.tarde).replace('−', ''))}</p>
+            </fieldset>
+            <fieldset className={styles.grupoDaEscolha}>
+              <legend>{t.volta}</legend>
+              <div className={styles.segmentado}>
+                {(['segura', 'limite'] as const).map((valor) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    aria-pressed={escolha.volta === valor}
+                    className={escolha.volta === valor ? styles.segmentoAtivo : styles.segmento}
+                    onClick={() => escolher({ volta: valor })}
+                  >
+                    {t[valor]}
+                  </button>
+                ))}
+              </div>
+              <p>{t.voltaDica(segundos(EFEITOS_DA_CLASSIFICACAO.limite))}</p>
+            </fieldset>
+            <fieldset className={styles.grupoDaEscolha}>
+              <legend>{t.pneu}</legend>
+              {numero < 2 ? (
+                <>
+                  <div className={styles.segmentado}>
+                    {(['novo', 'poupar'] as const).map((valor) => (
+                      <button
+                        key={valor}
+                        type="button"
+                        aria-pressed={escolha.pneu === valor}
+                        className={escolha.pneu === valor ? styles.segmentoAtivo : styles.segmento}
+                        onClick={() => escolher({ pneu: valor })}
+                      >
+                        {t[valor]}
+                      </button>
+                    ))}
+                  </div>
+                  <p>
+                    {t.pneuDica(
+                      segundos(EFEITOS_DA_CLASSIFICACAO.poupar),
+                      segundos(EFEITOS_DA_CLASSIFICACAO.pneuGuardado),
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p>
+                  {t.pneuQ3(guardados, segundos(guardados * EFEITOS_DA_CLASSIFICACAO.pneuGuardado))}
+                </p>
+              )}
+            </fieldset>
+            <div className={styles.pronto}>
+              <button
+                ref={prontoRef}
+                type="button"
+                className={styles.botaoPronto}
+                onClick={() => decidir.current?.(escolha)}
+              >
+                {t.pronto}
+              </button>
+              <p>{t.semEscolher}</p>
+            </div>
+          </>
+        ) : (
+          <p className={styles.estadoDaSessao} role="status">
+            {!estouNaDisputa && posicaoFinal > 0
+              ? t.voceFora(posicaoFinal)
+              : fase === 'esperando' && preparacao.sincronizada
+                ? t.esperandoOutros
+                : t.inicio[numero]}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

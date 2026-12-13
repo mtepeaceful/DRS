@@ -9,7 +9,7 @@ import {
   circuitoDaCorrida,
   type TamanhoDaCorrida,
 } from '@drs/contracts';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
@@ -21,7 +21,7 @@ import { gridDaCorrida, useAtualizarCarteira, useCriarDesafio, useCriarSala } fr
 import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
 import { caminhoDoPerfil } from '../perfil/api';
-import { CorridaAoVivoTela } from './ao-vivo/CorridaAoVivoTela';
+import { TelaDaCorrida } from './ao-vivo/TelaDaCorrida';
 import { type FonteDaCorrida, largarNoNavegador, largarNoServidor } from './ao-vivo/fonte';
 import { type Largada, Preparacao } from './Preparacao';
 import { ResultadoFinal } from './ResultadoFinal';
@@ -36,6 +36,9 @@ const TEXTOS = {
     treino: 'Treino contra os pilotos oficiais',
     treinoResumo: `O prêmio vai de ${PREMIOS.treino.primeiro} créditos (1º lugar) a ${PREMIOS.treino.ultimo} (último). Cheio nas 10 primeiras corridas do dia.`,
     largar: 'Largar',
+    semClassificacao: 'Largar sem classificação',
+    semClassificacaoDica:
+      'Pula o Q1, Q2 e Q3 e larga no grid sorteado. Valendo e desafios sempre têm classificação.',
     correndo: 'Preparando o grid…',
     semConta: 'Sem conta, a corrida roda só neste navegador e não vale créditos.',
     entrar: 'Entre para ganhar créditos',
@@ -82,6 +85,9 @@ const TEXTOS = {
     treino: 'Practice against the official drivers',
     treinoResumo: `The prize goes from ${PREMIOS.treino.primeiro} credits (P1) to ${PREMIOS.treino.ultimo} (last). Full prize for your first 10 races of the day.`,
     largar: 'Start the race',
+    semClassificacao: 'Start without qualifying',
+    semClassificacaoDica:
+      'Skips Q1, Q2 and Q3 and starts on a drawn grid. Ranked races and challenges always have qualifying.',
     correndo: 'Setting up the grid…',
     semConta: 'Without an account, the race runs only in this browser and earns no credits.',
     entrar: 'Sign in to earn credits',
@@ -142,6 +148,7 @@ export function CorridaPage() {
     clima: 'pista',
   });
   const [naPista, setNaPista] = useState<NaPista | null>(null);
+  const [semClassificacao, setSemClassificacao] = useState(false);
   const [fim, setFim] = useState<{ fim: FimDaCorridaDTO; abandonou: boolean } | null>(null);
   const [largando, setLargando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
@@ -174,12 +181,13 @@ export function CorridaPage() {
             tamanho,
             ...largada,
             ...(modo === 'amigo' ? { apelido: apelidoDoAmigo } : {}),
+            ...(modo === 'treino' ? { classificacao: !semClassificacao } : {}),
           })
         : // Sem conta, o treino roda aqui mesmo, com as mesmas regras e sem créditos.
           carro &&
           largarNoNavegador(
             carro,
-            { circuito, tamanho, ...largada },
+            { circuito, tamanho, ...largada, classificacao: !semClassificacao },
             await queryClient.fetchQuery(gridDaCorrida),
           );
       if (fonte) setNaPista((atual) => ({ fonte, chave: (atual?.chave ?? 0) + 1 }));
@@ -200,13 +208,10 @@ export function CorridaPage() {
   );
 
   const adversario = fim?.fim.adversario;
-  const pista = useRef<HTMLElement | null>(null);
-  const chave = naPista?.chave;
-
-  // Na largada, a corrida sobe para o topo e a tela rola até ela.
-  useEffect(() => {
-    if (chave) pista.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-  }, [chave]);
+  const nomeDaPista = naPista
+    ? (circuitoDaCorrida(naPista.fonte.corrida.circuito)?.nome ?? '')
+    : '';
+  const nomeDoModo = { treino: t.abaTreino, valendo: t.abaValendo, amigo: t.abaAmigo }[modo];
 
   return (
     <>
@@ -302,6 +307,20 @@ export function CorridaPage() {
             aoEscolherLargada={setLargada}
           />
 
+          {modo === 'treino' && (
+            <label className={styles.opcaoDeLinha}>
+              <input
+                type="checkbox"
+                checked={semClassificacao}
+                onChange={(evento) => setSemClassificacao(evento.target.checked)}
+              />
+              <span>
+                <strong>{t.semClassificacao}</strong>
+                <span className={styles.detalhe}>{t.semClassificacaoDica}</span>
+              </span>
+            </label>
+          )}
+
           {modo === 'amigo' && (
             <div className={styles.grupo}>
               <label htmlFor={`${id}-amigo`} className={styles.legenda}>
@@ -393,18 +412,17 @@ export function CorridaPage() {
         </section>
 
         {naPista && (
-          <section
-            ref={pista}
-            className={`${styles.cartao} ${styles.cartaoDaCorrida}`}
-            aria-label={t.titulo}
+          <TelaDaCorrida
+            key={naPista.chave}
+            fonte={naPista.fonte}
+            titulo={`${nomeDoModo} · ${nomeDaPista}`}
+            nomeDaPista={nomeDaPista}
+            aoTerminar={aoTerminar}
+            aoSair={() => {
+              setNaPista(null);
+              setFim(null);
+            }}
           >
-            <CorridaAoVivoTela
-              key={naPista.chave}
-              corrida={naPista.fonte.corrida}
-              fonte={naPista.fonte}
-              nomeDaPista={circuitoDaCorrida(naPista.fonte.corrida.circuito)?.nome ?? ''}
-              aoTerminar={aoTerminar}
-            />
             {fim && (
               <ResultadoFinal fim={fim.fim} abandonou={fim.abandonou} comPremio={conectado}>
                 {(adversario || fim.fim.id) && (
@@ -439,7 +457,7 @@ export function CorridaPage() {
                 </div>
               </ResultadoFinal>
             )}
-          </section>
+          </TelaDaCorrida>
         )}
       </div>
     </>

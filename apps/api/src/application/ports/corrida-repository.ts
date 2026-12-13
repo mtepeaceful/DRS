@@ -22,6 +22,14 @@ export interface DecisoesDaSala {
   donos: (string | null)[];
 }
 
+/** A largada que fica guardada para o replay: o grid da classificação e as reações às luzes. */
+export interface LargadaGuardada {
+  /** A ordem do grid pelo índice do carro (null = grid sem classificação). */
+  grid: number[] | null;
+  /** A reação às luzes de cada jogador, pelo índice do carro (null = não apertou). */
+  reacoes: Record<string, number | null>;
+}
+
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */
 export interface NovaCorrida {
   tipo: TipoDeCorridaGuardada;
@@ -30,7 +38,7 @@ export interface NovaCorrida {
    * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima;
    * 4 = com incidentes; 5 = corrida da sala ao vivo (vários jogadores).
    */
-  versao: 1 | 2 | 3 | 4 | 5;
+  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;
@@ -47,6 +55,8 @@ export interface NovaCorrida {
   /** 0 = quem largou chegou na frente do adversário; 1 = o adversário. */
   vencedor: number;
   pontos: number | null;
+  /** O grid da classificação e as reações às luzes (corridas de 13/12 em diante). */
+  largada?: LargadaGuardada | null;
 }
 
 export interface CorridaGuardada extends NovaCorrida {

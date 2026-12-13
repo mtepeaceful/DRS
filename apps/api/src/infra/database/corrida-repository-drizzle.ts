@@ -11,15 +11,20 @@ import { and, between, desc, eq, gt, gte, isNotNull, ne, or, sql } from 'drizzle
 import { alias } from 'drizzle-orm/pg-core';
 import type {
   Candidato,
+  CorridaGuardada,
   CorridaRepository,
   FiltroDeCandidatos,
   NovaCorrida,
   NovoDesafio,
   DecisoesDaSala,
+  LargadaGuardada,
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
 import type { Database } from './client.js';
 import { carteiras, corridas, desafios, garagens, usuarios } from './schema.js';
+
+type VersaoDaCorrida = CorridaGuardada['versao'];
+const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7];
 
 const piloto = alias(usuarios, 'piloto');
 const adversario = alias(usuarios, 'adversario');
@@ -115,16 +120,9 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       semente: corrida.semente,
       pilotoId: corrida.pilotoId ?? '',
       adversarioId: corrida.adversarioId,
-      versao:
-        corrida.versao === 5
-          ? (5 as const)
-          : corrida.versao === 4
-            ? (4 as const)
-            : corrida.versao === 3
-              ? (3 as const)
-              : corrida.versao === 2
-                ? (2 as const)
-                : (1 as const),
+      versao: VERSOES.includes(corrida.versao as VersaoDaCorrida)
+        ? (corrida.versao as VersaoDaCorrida)
+        : 1,
       clima: (corrida.clima as EscolhaDeClima | null) ?? null,
       voltas: corrida.voltas,
       carros: corrida.carros as (CarroNaCorrida | CarroNaLargada)[],
@@ -132,6 +130,7 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       decisoes: corrida.decisoes as (DecisaoDaVolta | null)[] | DecisoesDaSala | null,
       vencedor: corrida.vencedor,
       pontos: corrida.pontos,
+      largada: (corrida.largada as LargadaGuardada | null) ?? null,
       piloto: apelidoDe(linha.piloto),
       adversario: apelidoDe(linha.adversario),
     };

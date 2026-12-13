@@ -5,7 +5,13 @@ import {
   type CarroNaLargada,
   type CarroNaTela,
   type CircuitoDaCorrida,
+  Classificacao,
   type Composto,
+  type DecisaoDaClassificacao,
+  efeitoDaReacao,
+  esperaDasLuzes,
+  type PedidoDaCorridaAoVivo,
+  type PedidoDaReacaoDTO,
   CorridaAoVivo,
   type CorridaAoVivoDTO,
   carroNaTela,
@@ -37,6 +43,8 @@ import {
   premioDaCorrida,
   problemaNoInventario,
   refazerCorridaAoVivo,
+  juntarDecisao,
+  type MudancaDaVoltaDTO,
   refazerCorridaAoVivoV2,
   refazerCorridaDaSala,
   simularCorrida,
@@ -52,6 +60,7 @@ import type {
   CorridaGuardada,
   CorridaRepository,
   DecisoesDaSala,
+  LargadaGuardada,
 } from '../ports/corrida-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
 import { GridDaCorrida } from './grid-da-corrida.js';
@@ -94,6 +103,14 @@ export function largadaDoLink(carro: CarroNaCorrida | CarroNaLargada): CarroNaLa
   return paraLargada(carro, PLANOS_DE_PNEUS[carro.estrategia.pneus][0], carro.estrategia.motor);
 }
 
+/** O grid e as reações guardados, no formato do pedido da corrida. */
+function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
+  return {
+    ...(largada?.grid ? { grid: largada.grid } : {}),
+    ...(largada ? { luzes: { reacoes: largada.reacoes } } : {}),
+  };
+}
+
 /** Uma corrida acontecendo: fica na memória do servidor, com a semente em segredo. */
 interface Sessao {
   id: string;
@@ -102,7 +119,14 @@ interface Sessao {
   circuito: CircuitoDaCorrida;
   semente: number;
   clima: EscolhaDeClima;
+  voltas: number;
   carros: CarroNaLargada[];
+  /** A classificação (null no treino sem classificação). */
+  classificacao: Classificacao | null;
+  decisoesDaClassificacao: (DecisaoDaClassificacao | null)[];
+  largada: LargadaGuardada;
+  /** As luzes: quando apagaram (no relógio do servidor) e se a reação já chegou. */
+  luzes: { pedidas: boolean; apagouEm: number | null; feita: boolean };
   tela: CarroNaTela[];
   corrida: CorridaAoVivo;
   /** O outro carro de usuário (valendo ou amigo), pelo índice. */
@@ -125,6 +149,8 @@ export interface CorridaDaSalaParaFechar {
   jogadores: { usuarioId: string; apelido: string; indice: number }[];
   porCarro: (DecisaoDaVolta | null)[][];
   chegada: number[];
+  /** O grid da classificação e as reações às luzes. */
+  largada: LargadaGuardada;
 }
 
 /** As corridas da garagem: ao vivo, volta a volta, contra o grid oficial e outros usuários. */
@@ -137,7 +163,22 @@ export class Corridas {
     protected readonly guardadas: CorridaRepository | null = null,
     protected readonly relogio: Relogio = RELOGIO_DE_VERDADE,
     protected readonly grid: GridDaCorrida = new GridDaCorrida(null),
+    /** Quanto as luzes ficam acesas antes de apagar, em ms (fixo nos testes). */
+    protected readonly tempoDasLuzes: (sortear: () => number) => number = esperaDasLuzes,
   ) {}
+
+  /** O pedido do motor com o grid e as reações que a sessão já tem. */
+  private pedidoDa(sessao: Sessao): PedidoDaCorridaAoVivo {
+    return {
+      semente: sessao.semente,
+      circuito: sessao.circuito,
+      voltas: sessao.voltas,
+      carros: sessao.carros,
+      clima: sessao.clima,
+      grid: sessao.largada.grid ?? undefined,
+      luzes: { reacoes: sessao.largada.reacoes },
+    };
+  }
 
   protected circuito(id: string) {
     const circuito = circuitoDaCorrida(id);
@@ -259,6 +300,7 @@ export class Corridas {
 
     for (const sessao of [...this.sessoes.values()]) {
       if (sessao.tocadaEm < limite && !sessao.fim) {
+        this.fecharClassificacao(sessao);
         sessao.corrida.terminar();
         await this.finalizar(sessao).catch(() => undefined);
       }
@@ -272,6 +314,7 @@ export class Corridas {
     // Uma corrida por vez: a anterior termina no piloto automático.
     for (const sessao of this.sessoes.values()) {
       if (sessao.usuarioId === usuarioId && !sessao.fim) {
+        this.fecharClassificacao(sessao);
         sessao.corrida.terminar();
         await this.finalizar(sessao);
       }
@@ -371,27 +414,36 @@ export class Corridas {
       tela.push(carroNaTela(oficial, null));
     }
 
-    const corrida = new CorridaAoVivo({ semente, circuito, voltas, carros, clima });
-    const largada = corrida.largada();
     const id = randomUUID();
-
-    this.sessoes.set(id, {
+    // Só o treino pode largar sem classificação.
+    const classificar = pedido.modo === 'treino' ? pedido.classificacao !== false : true;
+    const sessao: Sessao = {
       id,
       usuarioId,
       tipo,
       circuito,
       semente,
       clima,
+      voltas,
       carros,
+      classificacao: null,
+      decisoesDaClassificacao: [],
+      // Quem joga começa sem reação (largada média); os outros reagem pela sorte.
+      largada: { grid: null, reacoes: { 0: null } },
+      luzes: { pedidas: false, apagouEm: null, feita: false },
       tela,
-      corrida,
+      corrida: null as unknown as CorridaAoVivo,
       rival: rival ? 1 : null,
       rivalId: rival?.usuarioId ?? null,
       rivalApelido: rival?.apelido ?? null,
       decisoes: [],
       tocadaEm: this.relogio.agora().getTime(),
       fim: null,
-    });
+    };
+    if (classificar) sessao.classificacao = new Classificacao(this.pedidoDa(sessao));
+    sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
+    const largada = sessao.corrida.largada();
+    this.sessoes.set(id, sessao);
 
     return {
       id,
@@ -403,7 +455,116 @@ export class Corridas {
       voce: 0,
       rival: rival ? 1 : null,
       voltasDaCorrida: [largada],
+      preparacao: { classificacao: classificar, luzes: true },
     };
+  }
+
+  /**
+   * Corre a próxima sessão da classificação com a sua escolha (null: a equipe
+   * decide). Depois do Q3, o grid muda e a largada volta nova.
+   */
+  async classificar(usuarioId: string, id: string, decisao: DecisaoDaClassificacao | null) {
+    const sessao = this.sessao(usuarioId, id);
+    const classificacao = sessao.classificacao;
+
+    if (!classificacao || classificacao.terminou || sessao.decisoes.length > 0) {
+      throw new ErroDaGaragem(
+        409,
+        'CLASSIFICACAO_ENCERRADA',
+        'A classificação desta corrida já acabou.',
+      );
+    }
+
+    const resultado = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
+    sessao.decisoesDaClassificacao.push(decisao);
+    let largada = null;
+    if (classificacao.terminou) {
+      sessao.largada.grid = classificacao.grid();
+      sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
+      largada = sessao.corrida.largada();
+    }
+
+    return { sessao: resultado, largada };
+  }
+
+  /** A classificação que ficou pela metade termina no automático (o grid muda). */
+  private fecharClassificacao(sessao: Sessao) {
+    const classificacao = sessao.classificacao;
+    if (!classificacao || classificacao.terminou) return;
+    classificacao.terminar();
+    sessao.largada.grid = classificacao.grid();
+    if (sessao.decisoes.length === 0) sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
+  }
+
+  /**
+   * Acende as luzes: a resposta só sai quando elas apagam, num tempo sorteado
+   * aqui (a tela não sabe antes). A reação é medida a partir daí.
+   */
+  async acenderAsLuzes(usuarioId: string, id: string) {
+    const sessao = this.sessao(usuarioId, id);
+
+    if (sessao.decisoes.length > 0 || sessao.luzes.pedidas) {
+      throw new ErroDaGaragem(409, 'LARGADA_JA_FOI', 'As luzes desta largada já apagaram.');
+    }
+    if (sessao.classificacao && !sessao.classificacao.terminou) {
+      throw new ErroDaGaragem(
+        409,
+        'FALTA_A_CLASSIFICACAO',
+        'Termine a classificação antes da largada.',
+      );
+    }
+
+    sessao.luzes.pedidas = true;
+    await new Promise((resolver) => {
+      setTimeout(resolver, this.tempoDasLuzes(this.relogio.sortear)).unref?.();
+    });
+    if (!sessao.luzes.feita) sessao.luzes.apagouEm = this.relogio.agora().getTime();
+    return { apagou: true as const };
+  }
+
+  /**
+   * A sua reação às luzes. Apertar antes de apagar (ou abaixo de 0,1 s) é
+   * largada queimada. A reação nunca vale menos do que o tempo que o servidor
+   * viu passar desde que as luzes apagaram.
+   */
+  async reagir(usuarioId: string, id: string, pedido: PedidoDaReacaoDTO) {
+    const sessao = this.sessao(usuarioId, id);
+
+    if (sessao.decisoes.length > 0) {
+      throw new ErroDaGaragem(409, 'LARGADA_JA_FOI', 'As luzes desta largada já apagaram.');
+    }
+
+    if (!sessao.luzes.feita && sessao.classificacao && !sessao.classificacao.terminou) {
+      throw new ErroDaGaragem(
+        409,
+        'FALTA_A_CLASSIFICACAO',
+        'Termine a classificação antes da largada.',
+      );
+    }
+
+    if (!sessao.luzes.feita) {
+      const { apagouEm } = sessao.luzes;
+      let reacao: number | null;
+      if (pedido.queimou || (apagouEm === null && pedido.reacao !== null)) {
+        reacao = -1;
+      } else if (pedido.reacao === null || apagouEm === null) {
+        reacao = null;
+      } else {
+        const passou = (this.relogio.agora().getTime() - apagouEm) / 1000;
+        // A tela mede melhor (sem a ida e volta da rede), mas não pode se afastar
+        // muito do que o servidor viu passar.
+        const medida = Math.max(passou - 0.5, Math.min(pedido.reacao, passou + 0.05));
+        reacao = Math.round(medida * 1000) / 1000;
+      }
+      sessao.largada.reacoes = { ...sessao.largada.reacoes, 0: reacao };
+      sessao.luzes.feita = true;
+      sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
+      sessao.corrida.largada();
+    }
+
+    const reacao = sessao.largada.reacoes[0] ?? null;
+    const efeito = efeitoDaReacao(reacao);
+    return { reacao: reacao !== null && reacao < 0 ? null : reacao, ...efeito };
   }
 
   private sessao(usuarioId: string, id: string) {
@@ -432,15 +593,54 @@ export class Corridas {
       };
     }
 
+    if (sessao.classificacao && !sessao.classificacao.terminou) {
+      throw new ErroDaGaragem(
+        409,
+        'FALTA_A_CLASSIFICACAO',
+        'Termine a classificação antes da largada.',
+      );
+    }
+    sessao.luzes.feita = true;
     sessao.decisoes.push(decisao);
     const volta = sessao.corrida.proximaVolta(new Map([[0, decisao]]));
 
-    return { volta, fim: sessao.corrida.terminou ? await this.finalizar(sessao) : null };
+    // A última volta não fecha a corrida: até ela acabar na tela ainda dá para
+    // usar o boost nela. O resultado vem no /fim, quando a tela chega ao fim.
+    return { volta, fim: null };
+  }
+
+  /**
+   * Muda a decisão de uma das duas últimas voltas que já andaram (o boost na
+   * hora, ou o box e o motor da volta seguinte) e refaz a corrida dali. A
+   * semente e as outras decisões são as mesmas, então só muda o que a decisão
+   * nova muda.
+   */
+  async mudar(usuarioId: string, id: string, mudanca: MudancaDaVoltaDTO) {
+    const sessao = this.sessao(usuarioId, id);
+    const andadas = sessao.decisoes.length;
+
+    if (sessao.fim || mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) {
+      throw new ErroDaGaragem(
+        409,
+        'VOLTA_JA_PASSOU',
+        'Essa volta já passou. A decisão vale para a próxima.',
+      );
+    }
+
+    const decisoes = [...sessao.decisoes];
+    decisoes[mudanca.volta - 1] = juntarDecisao(decisoes[mudanca.volta - 1], mudanca.decisao);
+
+    sessao.corrida = refazerCorridaAoVivo(this.pedidoDa(sessao), 0, decisoes, andadas);
+    sessao.decisoes = decisoes;
+
+    return { voltas: sessao.corrida.historico.slice(mudanca.volta) };
   }
 
   /** Pula para o fim: as voltas que faltam andam no piloto automático. */
   async terminar(usuarioId: string, id: string) {
     const sessao = this.sessao(usuarioId, id);
+    this.fecharClassificacao(sessao);
+    sessao.luzes.feita = true;
     const voltas = sessao.corrida.terminar();
     return { voltas, fim: await this.finalizar(sessao) };
   }
@@ -499,7 +699,7 @@ export class Corridas {
     if (tipo !== 'treino' && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 4,
+        versao: 6,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -509,6 +709,7 @@ export class Corridas {
         carros: sessao.carros,
         rival,
         decisoes: sessao.decisoes,
+        largada: sessao.largada,
         vencedor: venceu ? 0 : 1,
         pontos: premio.pontosGanhos,
       }));
@@ -554,7 +755,7 @@ export class Corridas {
   }
 
   private refazer(guardada: CorridaGuardada, circuito: CircuitoDaCorrida): CorridaAoVivoDTO {
-    if (guardada.versao === 5) {
+    if (guardada.versao === 5 || guardada.versao === 7) {
       return this.refazerDaSala(guardada, circuito);
     }
 
@@ -562,11 +763,17 @@ export class Corridas {
     const donos = (indice: number) =>
       indice === 0 ? guardada.piloto : indice === rival ? guardada.adversario : null;
 
-    if (guardada.versao === 2 || guardada.versao === 3 || guardada.versao === 4) {
+    if (
+      guardada.versao === 2 ||
+      guardada.versao === 3 ||
+      guardada.versao === 4 ||
+      guardada.versao === 6
+    ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
       const clima = guardada.clima ?? 'pista';
-      // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras).
+      // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras);
+      // a 6 tem o boost de uma carga que recarrega.
       const corrida =
         guardada.versao === 2
           ? refazerCorridaAoVivoV2(
@@ -575,7 +782,13 @@ export class Corridas {
               Array.isArray(guardada.decisoes) ? guardada.decisoes : [],
             )
           : refazerCorridaAoVivo(
-              { ...pedido, clima, incidentes: guardada.versao === 4 },
+              {
+                ...pedido,
+                clima,
+                incidentes: guardada.versao !== 3,
+                boostQueRecarrega: guardada.versao === 6,
+                ...largadaDoReplay(guardada.largada),
+              },
               0,
               Array.isArray(guardada.decisoes) ? guardada.decisoes : [],
             );
@@ -705,7 +918,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 5,
+            versao: 7,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -717,6 +930,7 @@ export class Corridas {
             decisoes: { piloto: piloto.indice, porCarro: sala.porCarro, donos },
             vencedor: posicaoDe(piloto.indice) < posicaoDe(adversario.indice) ? 0 : 1,
             pontos: null,
+            largada: sala.largada,
           });
           if (!replays.has(piloto.indice)) replays.set(piloto.indice, id);
           if (!replays.has(adversario.indice)) replays.set(adversario.indice, id);
@@ -784,7 +998,15 @@ export class Corridas {
     const sala = guardada.decisoes as DecisoesDaSala;
     const clima = guardada.clima ?? 'pista';
     const corrida = refazerCorridaDaSala(
-      { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros, clima },
+      {
+        semente: guardada.semente,
+        circuito,
+        voltas: guardada.voltas ?? 12,
+        carros,
+        clima,
+        boostQueRecarrega: guardada.versao === 7,
+        ...largadaDoReplay(guardada.largada),
+      },
       sala.porCarro,
     );
     const jogadores = sala.donos.flatMap((dono, indice) => (dono === null ? [] : [indice]));

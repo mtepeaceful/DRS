@@ -1,16 +1,23 @@
 import {
   type CarroMontadoDTO,
+  Classificacao,
   CorridaAoVivo,
   type CorridaAoVivoDTO,
   carroNaTela,
   carroParaCorrida,
   carrosOficiais,
   circuitoDaCorrida,
+  type DecisaoDaClassificacao,
   type DecisaoDaVolta,
+  efeitoDaReacao,
   ESTRATEGIA_PADRAO,
   type FimDaCorridaDTO,
   gridDeReserva,
+  juntarDecisao,
+  type MudancaDaVoltaDTO,
+  type PedidoDaCorridaAoVivo,
   paraLargada,
+  refazerCorridaAoVivo,
   TAMANHOS_DA_CORRIDA,
 } from '@drs/contracts';
 import { http, HttpResponse } from 'msw';
@@ -51,7 +58,14 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
   }
 
   const voltas = TAMANHOS_DA_CORRIDA.normal;
-  const motor = new CorridaAoVivo({ semente, circuito: pista, voltas, carros, clima: 'seco' });
+  const pedido: PedidoDaCorridaAoVivo = {
+    semente,
+    circuito: pista,
+    voltas,
+    carros,
+    clima: 'seco' as const,
+  };
+  const motor = new CorridaAoVivo(pedido);
   const largada = motor.largada();
   const corrida: CorridaAoVivoDTO = {
     circuito: pista.id,
@@ -64,7 +78,7 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
     voltasDaCorrida: [largada],
   };
 
-  return { motor, corrida, total: carros.length };
+  return { motor, pedido, corrida, total: carros.length };
 }
 
 /** Uma corrida inteira, já terminada, como fica guardada para o replay. */
@@ -74,14 +88,35 @@ export function corridaTerminada(opcoes: Opcoes = {}): CorridaAoVivoDTO {
 }
 
 /**
- * Responde como a API da corrida ao vivo: largada, volta a volta e o fim.
- * Guarda o pedido de largada e as decisões que chegaram.
+ * Responde como a API da corrida ao vivo: largada, volta a volta, as voltas
+ * refeitas (boost na hora, box confirmado) e o fim. Guarda o pedido de
+ * largada, as decisões que chegaram e as mudanças.
  */
 export function servidorDeCorrida(
   opcoes: Opcoes & { fim?: (posicao: number, total: number) => Partial<FimDaCorridaDTO> } = {},
 ) {
-  const pedidos: { largada: unknown; decisoes: DecisaoDaVolta[] } = { largada: null, decisoes: [] };
+  const pedidos: {
+    largada: unknown;
+    classificacao: (DecisaoDaClassificacao | null)[];
+    reacao: { reacao: number | null; queimou: boolean } | null;
+    decisoes: DecisaoDaVolta[];
+    mudancas: MudancaDaVoltaDTO[];
+    /** As decisões que valem agora, volta a volta (com as mudanças). */
+    guardadas: DecisaoDaVolta[];
+  } = {
+    largada: null,
+    classificacao: [],
+    reacao: null,
+    decisoes: [],
+    mudancas: [],
+    guardadas: [],
+  };
   let atual = montar(opcoes);
+  let classificacao: Classificacao | null = null;
+  const recomecar = () => {
+    atual.motor = new CorridaAoVivo(atual.pedido);
+    return atual.motor.largada();
+  };
 
   const fim = (): FimDaCorridaDTO | null => {
     if (!atual.motor.terminou) return null;
@@ -103,15 +138,71 @@ export function servidorDeCorrida(
 
   const rotas = [
     http.post('*/api/conta/corridas', async ({ request }) => {
-      pedidos.largada = await request.json();
+      const pedido = (await request.json()) as { modo: string; classificacao?: boolean };
+      pedidos.largada = pedido;
       atual = montar(opcoes);
-      return HttpResponse.json({ ...atual.corrida, id: 'c1' });
+      pedidos.guardadas = [];
+      pedidos.classificacao = [];
+      pedidos.reacao = null;
+      const classificar = pedido.modo !== 'treino' || pedido.classificacao !== false;
+      classificacao = classificar ? new Classificacao(atual.pedido) : null;
+      return HttpResponse.json({
+        ...atual.corrida,
+        id: 'c1',
+        preparacao: { classificacao: classificar, luzes: true },
+      });
+    }),
+    http.post('*/api/conta/corridas/c1/classificacao', async ({ request }) => {
+      const { decisao } = (await request.json()) as { decisao: DecisaoDaClassificacao | null };
+      if (!classificacao || classificacao.terminou) {
+        return HttpResponse.json(
+          { codigo: 'CLASSIFICACAO_ENCERRADA', mensagem: 'A classificação já acabou.' },
+          { status: 409 },
+        );
+      }
+      pedidos.classificacao.push(decisao);
+      const sessao = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
+      if (!classificacao.terminou) return HttpResponse.json({ sessao, largada: null });
+      atual.pedido = { ...atual.pedido, grid: classificacao.grid() };
+      return HttpResponse.json({ sessao, largada: recomecar() });
+    }),
+    // Nos testes, as luzes apagam na hora.
+    http.post('*/api/conta/corridas/c1/luzes', () => HttpResponse.json({ apagou: true })),
+    http.post('*/api/conta/corridas/c1/luzes/reacao', async ({ request }) => {
+      const reacao = (await request.json()) as { reacao: number | null; queimou: boolean };
+      pedidos.reacao = reacao;
+      const valeu = reacao.queimou ? -1 : reacao.reacao;
+      atual.pedido = { ...atual.pedido, luzes: { reacoes: { 0: valeu } } };
+      recomecar();
+      return HttpResponse.json({
+        reacao: valeu !== null && valeu < 0 ? null : valeu,
+        ...efeitoDaReacao(valeu),
+      });
     }),
     http.post('*/api/conta/corridas/c1/volta', async ({ request }) => {
       const { decisao } = (await request.json()) as { decisao: DecisaoDaVolta };
       pedidos.decisoes.push(decisao);
+      pedidos.guardadas.push(decisao);
       const volta = atual.motor.proximaVolta(new Map([[0, decisao]]));
-      return HttpResponse.json({ volta, fim: fim() });
+      // Como a API: o resultado só sai no /fim, quando a tela chega ao fim.
+      return HttpResponse.json({ volta, fim: null });
+    }),
+    http.post('*/api/conta/corridas/c1/decisao', async ({ request }) => {
+      const mudanca = (await request.json()) as MudancaDaVoltaDTO;
+      pedidos.mudancas.push(mudanca);
+      const andadas = atual.motor.volta;
+      if (mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) {
+        return HttpResponse.json(
+          { codigo: 'VOLTA_JA_PASSOU', mensagem: 'Essa volta já passou.' },
+          { status: 409 },
+        );
+      }
+      pedidos.guardadas[mudanca.volta - 1] = juntarDecisao(
+        pedidos.guardadas[mudanca.volta - 1],
+        mudanca.decisao,
+      );
+      atual.motor = refazerCorridaAoVivo(atual.pedido, 0, pedidos.guardadas, andadas);
+      return HttpResponse.json({ voltas: atual.motor.historico.slice(mudanca.volta) });
     }),
     http.post('*/api/conta/corridas/c1/fim', () => {
       const voltas = atual.motor.terminar();

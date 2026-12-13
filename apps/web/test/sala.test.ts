@@ -55,9 +55,87 @@ describe('fonte da sala ao vivo', () => {
     await expect(fonte.terminar()).rejects.toThrow();
   });
 
+  it('manda a mudança na hora e entrega as voltas refeitas e o resultado que chegam pela sala', async () => {
+    const mandadas: MensagemParaASala[] = [];
+    const fonte = new FonteDaSala(corrida, (mensagem) => mandadas.push(mensagem));
+    const refeitas: number[][] = [];
+    const parar = fonte.ouvirRefeitas((voltas) => refeitas.push(voltas.map((item) => item.volta)));
+
+    expect(await fonte.mudar(1, { boost: true })).toBeNull();
+    expect(mandadas).toEqual([{ tipo: 'decisao', volta: 1, decisao: { boost: true } }]);
+
+    fonte.receberRefeitas([volta(1), volta(2)]);
+    expect(refeitas).toEqual([[1, 2]]);
+    parar();
+    fonte.receberRefeitas([volta(2)]);
+    expect(refeitas).toHaveLength(1);
+
+    // O resultado chega depois da última volta, quando a sala fecha a corrida.
+    const fechando = fonte.fechar();
+    fonte.receberFim(null);
+    expect(await fechando).toBeNull();
+  });
+
   it('abre o WebSocket direto na API, com o bilhete', () => {
     expect(enderecoDoAoVivo('abc123', 'x-y')).toBe(
       `ws://${window.location.host}/api/salas/abc123/ao-vivo?bilhete=x-y`,
     );
+  });
+});
+
+describe('preparação da corrida na sala', () => {
+  it('escolhas, sessões, luzes e reações chegam pela sala, no ritmo do servidor', async () => {
+    const mandadas: MensagemParaASala[] = [];
+    const fonte = new FonteDaSala(
+      { ...corrida, preparacao: { classificacao: true, luzes: true, sessao: 0 } },
+      (mensagem) => mandadas.push(mensagem),
+    );
+    const preparacao = fonte.preparacao;
+    if (!preparacao) throw new Error('sem preparação');
+    expect(preparacao.sincronizada).toBe(true);
+
+    // A escolha só abre quando o servidor manda.
+    let abriu = false;
+    const espera = preparacao.esperarADecisao(0).then(() => {
+      abriu = true;
+    });
+    await Promise.resolve();
+    expect(abriu).toBe(false);
+    fonte.receberPreparacao({ tipo: 'decidir', sessao: 0, prazo: 8 });
+    await espera;
+
+    const escolha = { saida: 'tarde', volta: 'segura', pneu: 'novo' } as const;
+    const sessao = preparacao.classificar(0, escolha);
+    expect(mandadas.at(-1)).toEqual({ tipo: 'classificacao', sessao: 0, decisao: escolha });
+    const resultado = { sessao: 'Q1' as const, tempos: [], eliminados: [], vermelha: false };
+    fonte.receberPreparacao({ tipo: 'sessao', sessao: resultado, largada: null });
+    expect((await sessao).sessao).toEqual(resultado);
+
+    // Depois do Q3, a largada muda (o grid da classificação).
+    const nova = { ...volta(0), ordem: [1, 0] };
+    fonte.receberPreparacao({
+      tipo: 'sessao',
+      sessao: { ...resultado, sessao: 'Q3' },
+      largada: nova,
+    });
+    expect(fonte.corrida.voltasDaCorrida[0]?.ordem).toEqual([1, 0]);
+
+    // As luzes acendem e apagam juntas; a reação de cada um vem na lista de todos.
+    const acendeu = preparacao.acender();
+    fonte.receberPreparacao({ tipo: 'luzes' });
+    const { apagaram } = await acendeu;
+    fonte.receberPreparacao({ tipo: 'apagar' });
+    await apagaram;
+    const reagiu = preparacao.reagir(0.21, false);
+    expect(mandadas.at(-1)).toEqual({ tipo: 'reacao', reacao: 0.21, queimou: false });
+    fonte.receberPreparacao({
+      tipo: 'reacoes',
+      reacoes: [
+        { carro: 0, reacao: null, queimou: true, ganho: 0 },
+        { carro: 1, reacao: 0.21, queimou: false, ganho: 0 },
+      ],
+      largada: nova,
+    });
+    expect(await reagiu).toEqual({ reacao: 0.21, queimou: false, ganho: 0 });
   });
 });

@@ -764,3 +764,61 @@
   margin: 0;
   color: var(--cor-corrida);
 }
+
+.confirmacaoDoBox {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-corrida);
+  border-radius: 12px;
+}
+
+.confirmacaoDoBox p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.botaoLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.botaoLink:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.barra > .cargaDoBoost {
+  background: #00c2ff;
+  box-shadow: 0 0 8px rgba(0, 194, 255, 0.6);
+}
+
+.opcaoDeLinha {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.opcaoDeLinha input {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.1rem;
+}
+
+.opcaoDeLinha > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}

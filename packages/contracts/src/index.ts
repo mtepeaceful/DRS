@@ -2,6 +2,7 @@ import './sem-eval.js';
 
 export * from './calendario.js';
 export * from './circuitos.js';
+export * from './classificacao.js';
 export * from './conta.js';
 export * from './corrida.js';
 export * from './corrida-da-garagem.js';

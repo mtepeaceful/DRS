@@ -126,7 +126,7 @@ describe('luzes da largada', () => {
     const tempo = (reacao: number | null) => {
       const corrida = new CorridaAoVivo({ ...pedido, luzes: { reacoes: { 0: reacao } } });
       corrida.largada();
-      return existe(corrida.proximaVolta().carros[0]).tempo;
+      return existe(existe(corrida.proximaVolta().carros[0]).tempo);
     };
     expect(tempo(0.1)).toBeLessThan(tempo(null));
     expect(tempo(0.8)).toBeGreaterThan(tempo(null));

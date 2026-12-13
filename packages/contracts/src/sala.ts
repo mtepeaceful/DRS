@@ -9,7 +9,8 @@ import {
   type TamanhoDaCorrida,
   voltaDaCorridaSchema,
 } from './corrida-ao-vivo.js';
-import { fimDaCorridaSchema } from './corrida-da-garagem.js';
+import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
+import { fimDaCorridaSchema, respostaDaReacaoSchema } from './corrida-da-garagem.js';
 import { carroMontadoSchema, LIMITE_DE_CARROS } from './garagem.js';
 
 /**
@@ -23,6 +24,12 @@ export const MAXIMO_DE_JOGADORES_NA_SALA = 6;
 
 /** A sala some depois de tanto tempo sem ninguém conectado nem corrida. */
 export const MINUTOS_DA_SALA_PARADA = 30;
+
+/** A animação de cada sessão da classificação na tela, antes da próxima (ms). */
+export const ANIMACAO_DA_SESSAO = 7000;
+
+/** Quanto tempo o servidor espera as reações depois de apagar as luzes (ms). */
+export const JANELA_DA_REACAO = 3000;
 
 /** Quanto tempo o servidor espera os outros pedirem a próxima volta (ms). */
 export const ESPERA_DA_VOLTA_NA_SALA = 8000;
@@ -146,6 +153,18 @@ export const mensagemParaASalaSchema = z.discriminatedUnion('tipo', [
     decisao: decisaoDaVoltaSchema.partial(),
   }),
   z.object({ tipo: z.literal('sair') }),
+  /** A escolha para a sessão `sessao` da classificação (null = a equipe decide). */
+  z.object({
+    tipo: z.literal('classificacao'),
+    sessao: z.number().int().min(0).max(2),
+    decisao: decisaoDaClassificacaoSchema.nullable(),
+  }),
+  /** A reação às luzes, em segundos depois de apagar (queimou = apertou antes). */
+  z.object({
+    tipo: z.literal('reacao'),
+    reacao: z.number().min(0).max(10).nullable(),
+    queimou: z.boolean(),
+  }),
 ]);
 
 export type MensagemParaASala = z.infer<typeof mensagemParaASalaSchema>;
@@ -164,6 +183,24 @@ export const mensagemDaSalaSchema = z.discriminatedUnion('tipo', [
   }),
   /** Voltas refeitas porque alguém mudou uma decisão (o boost na hora): valem a partir da primeira. */
   z.object({ tipo: z.literal('refeitas'), voltas: z.array(voltaDaCorridaSchema) }),
+  /** Hora de escolher para a próxima sessão da classificação (prazo em segundos). */
+  z.object({ tipo: z.literal('decidir'), sessao: z.number().int(), prazo: z.number() }),
+  /** O resultado de uma sessão; depois do Q3, a nova largada (o grid da classificação). */
+  z.object({
+    tipo: z.literal('sessao'),
+    sessao: resultadoDaSessaoSchema,
+    largada: voltaDaCorridaSchema.nullable(),
+  }),
+  /** As 5 luzes começam a acender (uma por segundo) na tela de todos. */
+  z.object({ tipo: z.literal('luzes') }),
+  /** As luzes apagaram: vale a reação a partir daqui. */
+  z.object({ tipo: z.literal('apagar') }),
+  /** As reações de todos os jogadores, pelo índice do carro, e a largada com elas. */
+  z.object({
+    tipo: z.literal('reacoes'),
+    reacoes: z.array(respostaDaReacaoSchema.extend({ carro: z.number().int() })),
+    largada: voltaDaCorridaSchema,
+  }),
   /** O resultado, quando a última volta acaba na tela de todos. */
   z.object({ tipo: z.literal('fim'), fim: fimDaCorridaSchema.nullable() }),
   z.object({

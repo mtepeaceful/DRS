@@ -120,6 +120,13 @@
       "when": 1797011005067,
       "tag": "0016_guarda_o_clima_das_corridas",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797163054715,
+      "tag": "0017_guarda_a_largada_das_corridas",
+      "breakpoints": true
     }
   ]
 }

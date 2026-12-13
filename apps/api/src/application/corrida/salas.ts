@@ -4,7 +4,9 @@ import {
   type CarroNaCorrida,
   type CarroNaLargada,
   type CarroNaTela,
+  ANIMACAO_DA_SESSAO,
   type CircuitoDaCorrida,
+  Classificacao,
   type Composto,
   type ConfiguracaoDaSalaDTO,
   CorridaAoVivo,
@@ -12,13 +14,16 @@ import {
   carrosOficiais,
   circuitoDaCorrida,
   climasDaCorrida,
+  type DecisaoDaClassificacao,
   type DecisaoDaVolta,
+  efeitoDaReacao,
   ESPERA_DA_VOLTA_NA_SALA,
   ESPERA_DE_QUEM_CAIU,
   ESPERA_DO_FIM_NA_SALA,
   type EstadoDaSalaDTO,
   type FaseDaSala,
   type FimDaCorridaDTO,
+  JANELA_DA_REACAO,
   juntarDecisao,
   MAXIMO_DE_JOGADORES_NA_SALA,
   MINUTOS_DA_SALA_PARADA,
@@ -28,12 +33,46 @@ import {
   type ModoDoMotor,
   novaSemente,
   paraLargada,
+  type PedidoDaCorridaAoVivo,
   refazerCorridaDaSala,
+  TEMPO_PARA_DECIDIR,
   type ResumoDaSalaDTO,
   TAMANHOS_DA_CORRIDA,
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
-import type { Corridas, Relogio } from './corridas.js';
+import type { LargadaGuardada } from '../ports/corrida-repository.js';
+import { type Corridas, esperaDasLuzes, type Relogio } from './corridas.js';
+
+/** Os tempos da classificação e das luzes na sala, em ms (menores nos testes). */
+export interface TemposDaSala {
+  /** A espera pelas escolhas antes de cada sessão. */
+  decidir: number;
+  /** A animação de cada sessão na tela. */
+  sessao: number;
+  /** Quanto as luzes ficam acesas antes de apagar (sorteado). */
+  luzes: (sortear: () => number) => number;
+  /** A espera pelas reações depois de apagar. */
+  reacao: number;
+}
+
+const TEMPOS_DA_SALA: TemposDaSala = {
+  decidir: (TEMPO_PARA_DECIDIR + 1) * 1000,
+  sessao: ANIMACAO_DA_SESSAO + 500,
+  luzes: esperaDasLuzes,
+  reacao: JANELA_DA_REACAO,
+};
+
+/** A preparação da corrida da sala: classificação, luzes e a largada. */
+interface Preparo {
+  etapa: 'classificacao' | 'luzes' | 'corrida';
+  classificacao: Classificacao;
+  /** As escolhas que chegaram para a sessão da vez, pelo índice do carro. */
+  decisoes: Map<number, DecisaoDaClassificacao>;
+  respondidas: Set<number>;
+  apagouEm: number | null;
+  largada: LargadaGuardada;
+  espera: ReturnType<typeof setTimeout> | null;
+}
 
 /** Uma conexão aberta com a sala (um WebSocket, ou um dublê nos testes). */
 export interface ConexaoDaSala {
@@ -94,6 +133,7 @@ interface CorridaDaSala {
   andando: boolean;
   /** A espera do resultado depois da última volta (até as telas chegarem ao fim). */
   fechamento: ReturnType<typeof setTimeout> | null;
+  preparo: Preparo;
 }
 
 interface Sala {
@@ -128,7 +168,12 @@ export class Salas {
     /** A espera pela próxima volta (menor nos testes). */
     private readonly esperaDaVolta = ESPERA_DA_VOLTA_NA_SALA,
     private readonly esperaDoFim = ESPERA_DO_FIM_NA_SALA,
-  ) {}
+    tempos: Partial<TemposDaSala> = {},
+  ) {
+    this.tempos = { ...TEMPOS_DA_SALA, ...tempos };
+  }
+
+  private readonly tempos: TemposDaSala;
 
   private agora() {
     return this.relogio.agora().getTime();
@@ -365,6 +410,14 @@ export class Salas {
         this.sair(sala, jogador);
         return;
       }
+      case 'classificacao': {
+        this.escolherNaClassificacao(sala, jogador, mensagem.sessao, mensagem.decisao);
+        return;
+      }
+      case 'reacao': {
+        this.reagir(sala, jogador, mensagem.reacao, mensagem.queimou);
+        return;
+      }
     }
 
     this.avisarTodos(sala);
@@ -512,7 +565,9 @@ export class Salas {
       tela.push(carroNaTela(oficial, null));
     }
 
-    const motor = new CorridaAoVivo({ semente, circuito, voltas, carros, clima });
+    const largada: LargadaGuardada = { grid: null, reacoes: {} };
+    const pedido = { semente, circuito, voltas, carros, clima };
+    const motor = new CorridaAoVivo(pedido);
     motor.largada();
     const corrida: CorridaDaSala = {
       circuito,
@@ -529,6 +584,15 @@ export class Salas {
       fins: null,
       andando: false,
       fechamento: null,
+      preparo: {
+        etapa: 'classificacao',
+        classificacao: new Classificacao(pedido),
+        decisoes: new Map(),
+        respondidas: new Set(),
+        apagouEm: null,
+        largada,
+        espera: null,
+      },
     };
     sala.corrida = corrida;
     for (const jogador of sala.jogadores) jogador.pronto = false;
@@ -542,6 +606,168 @@ export class Salas {
       for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
     }
     this.avisarTodos(sala);
+    this.abrirSessao(sala, corrida);
+  }
+
+  /** O pedido do motor com o grid da classificação e as reações que já chegaram. */
+  private pedidoDa(corrida: CorridaDaSala): PedidoDaCorridaAoVivo {
+    const { largada } = corrida.preparo;
+    return {
+      semente: corrida.semente,
+      circuito: corrida.circuito,
+      voltas: corrida.motor.voltas,
+      carros: corrida.carros,
+      clima: corrida.clima,
+      ...(largada.grid ? { grid: largada.grid } : {}),
+      luzes: { reacoes: largada.reacoes },
+    };
+  }
+
+  private paraTodos(sala: Sala, mensagem: MensagemDaSala) {
+    for (const jogador of sala.jogadores) {
+      for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
+    }
+  }
+
+  private esperar(sala: Sala, corrida: CorridaDaSala, ms: number, passo: () => void) {
+    const { preparo } = corrida;
+    if (preparo.espera) clearTimeout(preparo.espera);
+    preparo.espera = setTimeout(() => {
+      preparo.espera = null;
+      if (sala.corrida === corrida && !corrida.andando) passo();
+    }, ms);
+    preparo.espera.unref?.();
+  }
+
+  /** Abre a escolha da próxima sessão da classificação para todos. */
+  private abrirSessao(sala: Sala, corrida: CorridaDaSala) {
+    const { preparo } = corrida;
+    preparo.decisoes.clear();
+    preparo.respondidas.clear();
+    this.paraTodos(sala, {
+      tipo: 'decidir',
+      sessao: preparo.classificacao.sessoes.length,
+      prazo: TEMPO_PARA_DECIDIR,
+    });
+    this.esperar(sala, corrida, this.tempos.decidir, () => this.correrSessao(sala, corrida));
+  }
+
+  /** Quem ainda disputa a sessão e está conectado (as escolhas que a sessão espera). */
+  private quemDecide(sala: Sala, corrida: CorridaDaSala) {
+    const naDisputa = new Set(corrida.preparo.classificacao.naDisputa);
+    return sala.jogadores
+      .filter((item) => this.conectado(item))
+      .map((item) => corrida.indices.get(item.usuarioId) ?? -1)
+      .filter((indice) => naDisputa.has(indice));
+  }
+
+  private escolherNaClassificacao(
+    sala: Sala,
+    jogador: Jogador,
+    sessao: number,
+    decisao: DecisaoDaClassificacao | null,
+  ) {
+    const corrida = sala.corrida;
+    if (!corrida || corrida.preparo.etapa !== 'classificacao') return;
+    const { preparo } = corrida;
+    const indice = corrida.indices.get(jogador.usuarioId);
+    if (indice === undefined || sessao !== preparo.classificacao.sessoes.length) return;
+    if (!preparo.espera) return;
+
+    preparo.respondidas.add(indice);
+    if (decisao) preparo.decisoes.set(indice, decisao);
+    if (this.quemDecide(sala, corrida).every((item) => preparo.respondidas.has(item))) {
+      this.correrSessao(sala, corrida);
+    }
+  }
+
+  /** Corre a sessão com as escolhas que chegaram e manda o resultado. */
+  private correrSessao(sala: Sala, corrida: CorridaDaSala) {
+    const { preparo } = corrida;
+    if (preparo.etapa !== 'classificacao') return;
+    if (preparo.espera) clearTimeout(preparo.espera);
+    preparo.espera = null;
+
+    const resultado = preparo.classificacao.proximaSessao(new Map(preparo.decisoes));
+    let largada = null;
+    if (preparo.classificacao.terminou) {
+      preparo.largada.grid = preparo.classificacao.grid();
+      corrida.motor = new CorridaAoVivo(this.pedidoDa(corrida));
+      largada = corrida.motor.largada();
+    }
+    this.paraTodos(sala, { tipo: 'sessao', sessao: resultado, largada });
+
+    const terminou = preparo.classificacao.terminou;
+    this.esperar(sala, corrida, this.tempos.sessao, () =>
+      terminou ? this.acenderAsLuzes(sala, corrida) : this.abrirSessao(sala, corrida),
+    );
+  }
+
+  /** As luzes acendem na tela de todos e apagam num tempo sorteado aqui. */
+  private acenderAsLuzes(sala: Sala, corrida: CorridaDaSala) {
+    const { preparo } = corrida;
+    preparo.etapa = 'luzes';
+    preparo.apagouEm = null;
+    this.paraTodos(sala, { tipo: 'luzes' });
+    this.esperar(sala, corrida, this.tempos.luzes(this.relogio.sortear), () => {
+      preparo.apagouEm = this.agora();
+      this.paraTodos(sala, { tipo: 'apagar' });
+      this.esperar(sala, corrida, this.tempos.reacao, () => this.fecharLargada(sala, corrida));
+    });
+  }
+
+  /** A reação de um jogador: antes de apagar (ou abaixo de 0,1 s) é largada queimada. */
+  private reagir(sala: Sala, jogador: Jogador, reacao: number | null, queimou: boolean) {
+    const corrida = sala.corrida;
+    if (!corrida || corrida.preparo.etapa !== 'luzes') return;
+    const { preparo } = corrida;
+    const indice = corrida.indices.get(jogador.usuarioId);
+    if (indice === undefined || String(indice) in preparo.largada.reacoes) return;
+
+    const { apagouEm } = preparo;
+    let valeu: number | null;
+    if (queimou || (apagouEm === null && reacao !== null)) {
+      valeu = -1;
+    } else if (reacao === null || apagouEm === null) {
+      valeu = null;
+    } else {
+      const passou = (this.agora() - apagouEm) / 1000;
+      valeu = Math.round(Math.max(passou - 0.5, Math.min(reacao, passou + 0.05)) * 1000) / 1000;
+    }
+    preparo.largada.reacoes[indice] = valeu;
+
+    const conectados = sala.jogadores
+      .filter((item) => this.conectado(item))
+      .map((item) => corrida.indices.get(item.usuarioId) ?? -1);
+    if (apagouEm !== null && conectados.every((item) => String(item) in preparo.largada.reacoes)) {
+      this.fecharLargada(sala, corrida);
+    }
+  }
+
+  /** Fecha a largada com as reações de todos e manda para todos: a corrida começa. */
+  private fecharLargada(sala: Sala, corrida: CorridaDaSala) {
+    const { preparo } = corrida;
+    if (preparo.etapa === 'corrida') return;
+    if (preparo.espera) clearTimeout(preparo.espera);
+    preparo.espera = null;
+    if (!preparo.classificacao.terminou) {
+      preparo.largada.grid = preparo.classificacao.grid();
+    }
+    for (const indice of corrida.indices.values()) {
+      if (!(String(indice) in preparo.largada.reacoes)) preparo.largada.reacoes[indice] = null;
+    }
+    preparo.etapa = 'corrida';
+    corrida.motor = new CorridaAoVivo(this.pedidoDa(corrida));
+    const largada = corrida.motor.largada();
+    const reacoes = [...corrida.indices.values()].map((carro) => {
+      const reacao = preparo.largada.reacoes[carro] ?? null;
+      return {
+        carro,
+        reacao: reacao !== null && reacao < 0 ? null : reacao,
+        ...efeitoDaReacao(reacao),
+      };
+    });
+    this.paraTodos(sala, { tipo: 'reacoes', reacoes, largada });
   }
 
   private corridaParaTela(corrida: CorridaDaSala, indice: number) {
@@ -557,6 +783,10 @@ export class Salas {
       rival: outros.length === 1 ? (outros[0] as number) : null,
       jogadores,
       voltasDaCorrida: [...corrida.motor.historico],
+      preparacao: {
+        classificacao: corrida.preparo.etapa === 'classificacao',
+        luzes: corrida.preparo.etapa !== 'corrida',
+      },
     };
   }
 
@@ -567,7 +797,7 @@ export class Salas {
    */
   private pedirVolta(sala: Sala, jogador: Jogador, numero: number, decisao: DecisaoDaVolta) {
     const corrida = sala.corrida;
-    if (!corrida) return;
+    if (!corrida || corrida.preparo.etapa !== 'corrida') return;
     const indice = corrida.indices.get(jogador.usuarioId);
     if (indice === undefined) return;
 
@@ -593,6 +823,15 @@ export class Salas {
   private conferirVolta(sala: Sala) {
     const corrida = sala.corrida;
     if (!corrida || corrida.andando || corrida.motor.terminou) return;
+    if (corrida.preparo.etapa !== 'corrida') {
+      // Quem caiu não segura a classificação nem as luzes.
+      if (corrida.preparo.etapa === 'classificacao' && corrida.preparo.espera) {
+        const { respondidas } = corrida.preparo;
+        const faltam = this.quemDecide(sala, corrida).filter((item) => !respondidas.has(item));
+        if (faltam.length === 0 && respondidas.size > 0) this.correrSessao(sala, corrida);
+      }
+      return;
+    }
     if (corrida.pedidos.size === 0) return;
 
     const esperando = sala.jogadores.filter((item) => this.conectado(item));
@@ -663,24 +902,14 @@ export class Salas {
    */
   private mudarDecisao(sala: Sala, jogador: Jogador, mudanca: MudancaDaVoltaDTO) {
     const corrida = sala.corrida;
-    if (!corrida || corrida.andando || corrida.fins) return;
+    if (!corrida || corrida.andando || corrida.fins || corrida.preparo.etapa !== 'corrida') return;
     const indice = corrida.indices.get(jogador.usuarioId);
     const doCarro = indice === undefined ? undefined : corrida.porCarro[indice];
     const andadas = corrida.motor.volta;
     if (!doCarro || mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) return;
 
     doCarro[mudanca.volta - 1] = juntarDecisao(doCarro[mudanca.volta - 1], mudanca.decisao);
-    corrida.motor = refazerCorridaDaSala(
-      {
-        semente: corrida.semente,
-        circuito: corrida.circuito,
-        voltas: corrida.motor.voltas,
-        carros: corrida.carros,
-        clima: corrida.clima,
-      },
-      corrida.porCarro,
-      andadas,
-    );
+    corrida.motor = refazerCorridaDaSala(this.pedidoDa(corrida), corrida.porCarro, andadas);
 
     const mensagem: MensagemDaSala = {
       tipo: 'refeitas',
@@ -707,6 +936,7 @@ export class Salas {
         jogadores,
         porCarro: corrida.porCarro,
         chegada: corrida.motor.chegada,
+        largada: corrida.preparo.largada,
       })
       .catch(() => new Map<string, FimDaCorridaDTO>());
     sala.placares.clear();
@@ -773,6 +1003,7 @@ export class Salas {
     corrida.andando = true;
     if (corrida.espera) clearTimeout(corrida.espera);
     if (corrida.fechamento) clearTimeout(corrida.fechamento);
+    if (corrida.preparo.etapa !== 'corrida') this.fecharLargada(sala, corrida);
     while (!corrida.motor.terminou) {
       for (const indice of corrida.indices.values()) corrida.porCarro[indice]?.push(null);
       corrida.motor.proximaVolta();

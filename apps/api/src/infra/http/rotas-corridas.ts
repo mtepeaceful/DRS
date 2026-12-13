@@ -7,6 +7,10 @@ import {
   pedidoDeLargadaSchema,
   mudancaDaVoltaSchema,
   pedidoDeVoltaSchema,
+  pedidoDaClassificacaoSchema,
+  pedidoDaReacaoSchema,
+  respostaDaClassificacaoSchema,
+  respostaDaReacaoSchema,
   respostaDaMudancaSchema,
   rankingSchema,
   respostaDaVoltaSchema,
@@ -95,6 +99,78 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
 
       try {
         return await corridas.volta(usuario.id, request.params.id, request.body.decisao);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/corridas/:id/classificacao',
+    {
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+      schema: {
+        params: idDaCorrida,
+        body: pedidoDaClassificacaoSchema,
+        response: { 200: respostaDaClassificacaoSchema, ...erros },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.classificar(usuario.id, request.params.id, request.body.decisao);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  // A resposta só sai quando as luzes apagam (num tempo sorteado aqui).
+  app.post(
+    '/conta/corridas/:id/luzes',
+    {
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: {
+        params: idDaCorrida,
+        response: { 200: z.object({ apagou: z.literal(true) }), ...erros },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.acenderAsLuzes(usuario.id, request.params.id);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/corridas/:id/luzes/reacao',
+    {
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: {
+        params: idDaCorrida,
+        body: pedidoDaReacaoSchema,
+        response: { 200: respostaDaReacaoSchema, ...erros },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.reagir(usuario.id, request.params.id, request.body);
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }

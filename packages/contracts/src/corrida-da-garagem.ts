@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
 import {
   type CarroNaLargada,
   type Clima,
@@ -196,6 +197,8 @@ export const pedidoDeLargadaSchema = z.object({
   apelido: z.string().max(40).optional(),
   /** O código do link, no modo link. */
   codigo: z.string().max(16).optional(),
+  /** Classificação antes da corrida (só o treino pode largar sem). */
+  classificacao: z.boolean().default(true),
 });
 
 export type PedidoDeLargadaDTO = z.infer<typeof pedidoDeLargadaSchema>;
@@ -384,3 +387,36 @@ export const desafioSchema = z.object({
 });
 
 export type DesafioDTO = z.infer<typeof desafioSchema>;
+
+/** Antes de cada sessão da classificação: a sua escolha (null = a equipe decide). */
+export const pedidoDaClassificacaoSchema = z.object({
+  decisao: decisaoDaClassificacaoSchema.nullable(),
+});
+
+export type PedidoDaClassificacaoDTO = z.infer<typeof pedidoDaClassificacaoSchema>;
+
+/** O resultado da sessão; depois do Q3, a nova largada (o grid da classificação). */
+export const respostaDaClassificacaoSchema = z.object({
+  sessao: resultadoDaSessaoSchema,
+  largada: voltaDaCorridaSchema.nullable(),
+});
+
+export type RespostaDaClassificacaoDTO = z.infer<typeof respostaDaClassificacaoSchema>;
+
+/** A sua reação às luzes: em segundos depois de apagar, ou queimou (apertou antes). */
+export const pedidoDaReacaoSchema = z.object({
+  reacao: z.number().min(0).max(10).nullable(),
+  queimou: z.boolean().default(false),
+});
+
+export type PedidoDaReacaoDTO = z.infer<typeof pedidoDaReacaoSchema>;
+
+export const respostaDaReacaoSchema = z.object({
+  /** A reação que valeu (null = não apertou: largada média). */
+  reacao: z.number().nullable(),
+  queimou: z.boolean(),
+  /** Segundos ganhos na 1ª volta (negativo = perdidos). */
+  ganho: z.number(),
+});
+
+export type RespostaDaReacaoDTO = z.infer<typeof respostaDaReacaoSchema>;

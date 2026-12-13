@@ -17,6 +17,7 @@ import type {
   NovaCorrida,
   NovoDesafio,
   DecisoesDaSala,
+  LargadaGuardada,
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
 import type { Database } from './client.js';
@@ -129,6 +130,7 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       decisoes: corrida.decisoes as (DecisaoDaVolta | null)[] | DecisoesDaSala | null,
       vencedor: corrida.vencedor,
       pontos: corrida.pontos,
+      largada: (corrida.largada as LargadaGuardada | null) ?? null,
       piloto: apelidoDe(linha.piloto),
       adversario: apelidoDe(linha.adversario),
     };

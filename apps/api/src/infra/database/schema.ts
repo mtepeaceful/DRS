@@ -232,6 +232,8 @@ export const corridas = pgTable(
     /** 0 = quem largou chegou na frente do adversário; 1 = o adversário. */
     vencedor: smallint().notNull(),
     pontos: smallint(),
+    /** O grid da classificação e as reações às luzes. */
+    largada: jsonb(),
   },
   (tabela) => [
     index('corridas_piloto_idx').on(tabela.pilotoId, tabela.criadaEm),

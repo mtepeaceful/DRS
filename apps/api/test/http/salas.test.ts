@@ -145,8 +145,26 @@ async function entrar(codigo: string, cookie: string) {
   return { socket, recebidas, mandar, esperar };
 }
 
+type Pessoa = Awaited<ReturnType<typeof entrar>>;
+
+/** A classificação (a equipe decide) e as luzes, com todos reagindo em 0,25 s. */
+async function preparar(...pessoas: Pessoa[]) {
+  for (const [sessao, nome] of ['Q1', 'Q2', 'Q3'].entries()) {
+    for (const pessoa of pessoas) {
+      await pessoa.esperar('decidir', (m) => m.sessao === sessao);
+      pessoa.mandar({ tipo: 'classificacao', sessao, decisao: null });
+    }
+    for (const pessoa of pessoas) await pessoa.esperar('sessao', (m) => m.sessao.sessao === nome);
+  }
+  for (const pessoa of pessoas) await pessoa.esperar('apagar');
+  await new Promise((resolver) => setTimeout(resolver, 260));
+  for (const pessoa of pessoas) pessoa.mandar({ tipo: 'reacao', reacao: 0.25, queimou: false });
+  return Promise.all(pessoas.map((pessoa) => pessoa.esperar('reacoes')));
+}
+
 const configuracao = { circuito: 'interlagos', clima: 'seco', tamanho: 'normal' };
 const decisao = { box: null, motor: 'normal', boost: false };
+const recebidasDe = (pessoa: Pessoa) => pessoa.recebidas;
 
 describe('sala ao vivo', () => {
   it('reúne os amigos no lobby, larga a mesma corrida e anda as voltas juntas', async () => {
@@ -206,6 +224,40 @@ describe('sala ao vivo', () => {
     expect(largadaDele.corrida.carros[1]).toMatchObject({ dono: 'Gabi' });
     expect(largadaDele.corrida.voltasDaCorrida).toEqual(largadaDela.corrida.voltasDaCorrida);
     expect(JSON.stringify(largadaDele)).not.toContain('semente');
+    expect(largadaDele.corrida.preparacao).toEqual({ classificacao: true, luzes: true });
+
+    // Antes da classificação e das luzes, pedir volta não anda nada.
+    anfitriao.mandar({ tipo: 'volta', numero: 1, decisao });
+
+    // A classificação: os dois escolhem, a sessão corre igual para os dois.
+    await anfitriao.esperar('decidir', (m) => m.sessao === 0);
+    anfitriao.mandar({
+      tipo: 'classificacao',
+      sessao: 0,
+      decisao: { saida: 'cedo', volta: 'segura', pneu: 'novo' },
+    });
+    amiga.mandar({ tipo: 'classificacao', sessao: 0, decisao: null });
+    const q1 = await amiga.esperar('sessao', (m) => m.sessao.sessao === 'Q1');
+    expect(q1.sessao.tempos.find((t) => t.carro === 0)?.escolhida).toBe(true);
+    expect(q1.sessao.tempos.find((t) => t.carro === 1)?.escolhida).toBe(false);
+    expect(q1.sessao.eliminados).toHaveLength(7);
+
+    // Q2 e Q3 sem ninguém escolher: a equipe decide quando o prazo acaba.
+    const q3 = await anfitriao.esperar('sessao', (m) => m.sessao.sessao === 'Q3');
+    expect(q3.largada?.ordem[0]).toBe(q3.sessao.tempos[0]?.carro);
+
+    // As luzes acendem e apagam juntas; quem aperta antes queima a largada.
+    await anfitriao.esperar('luzes');
+    anfitriao.mandar({ tipo: 'reacao', reacao: 0.2, queimou: true });
+    await amiga.esperar('apagar');
+    await new Promise((resolver) => setTimeout(resolver, 260));
+    amiga.mandar({ tipo: 'reacao', reacao: 0.25, queimou: false });
+    const reacoes = await anfitriao.esperar('reacoes');
+    expect(reacoes.reacoes).toEqual([
+      { carro: 0, reacao: null, queimou: true, ganho: 0 },
+      { carro: 1, reacao: 0.25, queimou: false, ganho: 0 },
+    ]);
+    expect(recebidasDe(anfitriao).some((m) => m.tipo === 'volta')).toBe(false);
 
     // A volta só anda quando os dois pedem (ou depois da espera).
     anfitriao.mandar({ tipo: 'volta', numero: 1, decisao });
@@ -246,6 +298,7 @@ describe('sala ao vivo', () => {
     const ultima = refeitaDele.voltas[0] as NonNullable<(typeof refeitaDele.voltas)[0]>;
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fimDele?.id}` })).json();
     expect(replay.corrida.voltasDaCorrida.at(-1)).toEqual(ultima);
+    expect(replay.corrida.voltasDaCorrida[0]).toEqual(reacoes.largada);
     expect(replay.corrida.jogadores).toEqual([0, 1]);
 
     // A sala volta ao lobby, com o placar novo, para correr de novo.
@@ -309,6 +362,9 @@ describe('sala ao vivo', () => {
     amiga.socket.terminate();
     await anfitriao.esperar('sala', (m) => m.sala.jogadores[1]?.conectado === false);
 
+    // Sem a amiga, a classificação e as luzes andam só com ele.
+    await preparar(anfitriao);
+
     // Sem a amiga, a volta anda só com o pedido dele.
     anfitriao.mandar({ tipo: 'volta', numero: 1, decisao });
     anfitriao.mandar({ tipo: 'volta', numero: 2, decisao });
@@ -320,5 +376,6 @@ describe('sala ao vivo', () => {
     const largada = await deVolta.esperar('largada');
     expect(largada.corrida.voce).toBe(1);
     expect(largada.corrida.voltasDaCorrida).toHaveLength(3);
+    expect(largada.corrida.preparacao).toEqual({ classificacao: false, luzes: false });
   });
 });

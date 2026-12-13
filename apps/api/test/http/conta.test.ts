@@ -772,6 +772,7 @@ describe('corridas ao vivo', () => {
     tamanho: 'normal',
     pneu: 'medio',
     motor: 'normal',
+    classificacao: false,
   };
   const decisao = { box: null, motor: 'normal', boost: false };
 
@@ -795,6 +796,15 @@ describe('corridas ao vivo', () => {
       headers: { origin: SITE, cookie },
     });
     return cookie;
+  }
+
+  /** As três sessões da classificação com a equipe decidindo. */
+  async function classificar(id: string, cookie: string) {
+    let resposta = null;
+    for (let sessao = 0; sessao < 3; sessao += 1) {
+      resposta = (await postar(`/corridas/${id}/classificacao`, { decisao: null }, cookie)).json();
+    }
+    return resposta;
   }
 
   async function correr(cookie: string, pedido: object = largada) {
@@ -951,6 +961,7 @@ describe('corridas ao vivo', () => {
     const mello = await piloto('Mello');
 
     const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
+    await classificar(id, mello);
     const voltas = [];
     for (let volta = 1; volta <= 12; volta += 1) {
       const escolha = {
@@ -965,6 +976,108 @@ describe('corridas ao vivo', () => {
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
     expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas.map((item) => item.volta));
     expect(replay.corrida.voltasDaCorrida[5].carros[0].composto).toBe('macio');
+  });
+
+  it('a classificação dá o grid: valendo não larga sem ela e o replay guarda o grid', async () => {
+    await criarApp();
+    await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+
+    const corrida = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
+    // Valendo sempre tem classificação, mesmo pedindo para largar sem ela.
+    expect(corrida.preparacao).toEqual({ classificacao: true, luzes: true });
+    const cedo = await postar(`/corridas/${corrida.id}/volta`, { decisao }, mello);
+    expect(cedo.statusCode).toBe(409);
+    expect(cedo.json().codigo).toBe('FALTA_A_CLASSIFICACAO');
+
+    const escolha = { saida: 'tarde', volta: 'limite', pneu: 'poupar' };
+    const q1 = (
+      await postar(`/corridas/${corrida.id}/classificacao`, { decisao: escolha }, mello)
+    ).json();
+    expect(q1.sessao.sessao).toBe('Q1');
+    expect(q1.sessao.tempos).toHaveLength(24);
+    expect(q1.sessao.eliminados).toHaveLength(7);
+    expect(q1.largada).toBeNull();
+    const meu = q1.sessao.tempos.find((item: { carro: number }) => item.carro === 0);
+    expect(meu).toMatchObject({ escolhida: true, decisao: escolha });
+
+    await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
+    const q3 = (
+      await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello)
+    ).json();
+    expect(q3.sessao.sessao).toBe('Q3');
+    expect(q3.sessao.tempos).toHaveLength(10);
+    // O grid da largada sai da classificação: o pole é o mais rápido do Q3.
+    const pole = q3.sessao.tempos[0].carro;
+    expect(q3.largada.ordem[0]).toBe(pole);
+    expect(q3.largada.ordem.slice(10)).toEqual(expect.arrayContaining(q1.sessao.eliminados));
+
+    const depois = await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
+    expect(depois.json().codigo).toBe('CLASSIFICACAO_ENCERRADA');
+
+    const primeira = (await postar(`/corridas/${corrida.id}/volta`, { decisao }, mello)).json();
+    const { fim } = (await postar(`/corridas/${corrida.id}/fim`, {}, mello)).json();
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
+    expect(replay.corrida.voltasDaCorrida[0]).toEqual(q3.largada);
+    expect(replay.corrida.voltasDaCorrida[1]).toEqual(primeira.volta);
+  });
+
+  it('as luzes: a resposta só chega quando apagam, e apertar antes queima a largada', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+
+    // Treino pode largar sem classificação, mas as luzes continuam.
+    const corrida = (await postar('/corridas', largada, cookie)).json();
+    expect(corrida.preparacao).toEqual({ classificacao: false, luzes: true });
+    expect(
+      (await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, cookie)).json()
+        .codigo,
+    ).toBe('CLASSIFICACAO_ENCERRADA');
+
+    const luzes = postar(`/corridas/${corrida.id}/luzes`, {}, cookie);
+    // Apertou antes de apagar: queimou.
+    const queimou = (
+      await postar(`/corridas/${corrida.id}/luzes/reacao`, { reacao: 0.2 }, cookie)
+    ).json();
+    expect(queimou).toEqual({ reacao: null, queimou: true, ganho: 0 });
+    expect((await luzes).json()).toEqual({ apagou: true });
+
+    // A punição de 5 s entra no fim: aviso na 1ª volta e punição na última.
+    const voltas = [];
+    for (let volta = 1; volta <= 12; volta += 1) {
+      voltas.push((await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie)).json());
+    }
+    const eventos = voltas.flatMap((item) => item.volta.eventos);
+    expect(
+      eventos.some(
+        (e: { tipo: string; carro: number }) => e.tipo === 'largada-queimada' && e.carro === 0,
+      ),
+    ).toBe(true);
+    expect(
+      eventos.some((e: { tipo: string; carro: number }) => e.tipo === 'punicao' && e.carro === 0),
+    ).toBe(true);
+  });
+
+  it('uma boa reação às luzes ganha tempo na 1ª volta', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const corrida = (await postar('/corridas', largada, cookie)).json();
+
+    await postar(`/corridas/${corrida.id}/luzes`, {}, cookie);
+    await new Promise((resolver) => setTimeout(resolver, 150));
+    const reacao = (
+      await postar(`/corridas/${corrida.id}/luzes/reacao`, { reacao: 0.12 }, cookie)
+    ).json();
+    // A tela mede a reação; o servidor só confere que não se afasta do que viu passar.
+    expect(reacao.queimou).toBe(false);
+    expect(reacao.reacao).toBeCloseTo(0.12, 2);
+    expect(reacao.ganho).toBeCloseTo(0.24, 2);
+
+    // A segunda reação não muda nada.
+    const outra = (
+      await postar(`/corridas/${corrida.id}/luzes/reacao`, { reacao: 0.3 }, cookie)
+    ).json();
+    expect(outra).toEqual(reacao);
   });
 
   it('o boost vale na hora: refaz a volta em que o carro está e a corrida segue dali', async () => {
@@ -1011,6 +1124,7 @@ describe('corridas ao vivo', () => {
     await piloto('Gabi', 'mercedes');
     const mello = await piloto('Mello');
     const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
+    await classificar(id, mello);
     for (let volta = 1; volta <= 12; volta += 1) {
       await postar(`/corridas/${id}/volta`, { decisao }, mello);
     }

@@ -349,6 +349,8 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'relargada',
   'bandeira-vermelha',
   'bandeira-azul',
+  'largada-queimada',
+  'punicao',
 ] as const;
 
 export const eventoAoVivoSchema = z.object({
@@ -417,6 +419,8 @@ export const corridaAoVivoSchema = z.object({
   jogadores: z.array(z.number().int()).optional(),
   /** Volta 0 (largada) em diante. */
   voltasDaCorrida: z.array(voltaDaCorridaSchema),
+  /** O que vem antes da 1ª volta: a classificação (o grid muda depois) e as luzes. */
+  preparacao: z.object({ classificacao: z.boolean(), luzes: z.boolean() }).optional(),
 });
 
 export type CorridaAoVivoDTO = z.infer<typeof corridaAoVivoSchema>;
@@ -549,6 +553,37 @@ export interface PedidoDaCorridaAoVivo {
   incidentes?: boolean | undefined;
   /** Boost de uma carga que recarrega (padrão: sim; as versões 3 a 5 tinham 3 cargas). */
   boostQueRecarrega?: boolean | undefined;
+  /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
+  grid?: readonly number[] | undefined;
+  /**
+   * As luzes da largada: o tempo de reação de quem joga, pelo índice do carro
+   * (null = não apertou, conta como largada média; negativo = queimou). Os
+   * outros carros reagem pela sorte. Sem isto (corridas antigas), não conta.
+   */
+  luzes?: { reacoes: Readonly<Record<string, number | null>> } | undefined;
+}
+
+/** Reação abaixo disto é antecipação: largada queimada. */
+export const REACAO_MINIMA = 0.1;
+/** A punição da largada queimada, somada ao tempo no fim da corrida. */
+export const PUNICAO_DA_LARGADA = 5;
+
+/**
+ * O efeito da reação às luzes: até 0,3 s ganhos abaixo de 0,2 s, nada entre
+ * 0,2 e 0,35 s, até 0,5 s perdidos depois disso; antes de 0,1 s, queimou.
+ */
+export function efeitoDaReacao(reacao: number | null): { ganho: number; queimou: boolean } {
+  if (reacao === null) return { ganho: 0, queimou: false };
+  if (reacao < REACAO_MINIMA) return { ganho: 0, queimou: true };
+  if (reacao < 0.2)
+    return { ganho: Math.round(((0.2 - reacao) / 0.1) * 0.3 * 1000) / 1000, queimou: false };
+  if (reacao <= 0.35) return { ganho: 0, queimou: false };
+  return { ganho: -Math.min(0.5, Math.round((reacao - 0.35) * 1000) / 1000), queimou: false };
+}
+
+/** A sorte da classificação e das luzes (mesma semente da corrida, outros canais). */
+export function sorteDaSemente(semente: number, ...partes: number[]) {
+  return sorteador(misturar(semente, ...partes));
 }
 
 /**
@@ -709,6 +744,24 @@ export class CorridaAoVivo {
     };
   }
 
+  /** O ritmo de um carro com o clima da largada (para a classificação). */
+  ritmoNaLargada(indice: number) {
+    const piloto = this.pilotos[indice];
+    return piloto ? this.ritmo(piloto, this.climaDaVolta(0)) : 0;
+  }
+
+  /** A reação às luzes de um carro (só nas corridas com as luzes). */
+  reacao(indice: number): number | null {
+    const luzes = this.pedido.luzes;
+    if (!luzes) return null;
+    if (String(indice) in luzes.reacoes) return luzes.reacoes[String(indice)] ?? null;
+    // Os pilotos de verdade quase sempre largam bem, com a nota de largada ajudando.
+    const nota = this.pilotos[indice]?.notas.largada ?? 50;
+    return (
+      Math.round((0.16 + this.sorte(0, indice, 12)() * 0.2 - (nota - 50) * 0.001) * 1000) / 1000
+    );
+  }
+
   /** O ritmo do carro com o piloto, numa volta com este clima. */
   private ritmo(piloto: Piloto, clima: Clima) {
     const carro = ritmoDoCarro(piloto.carro.atributos, pesosDeRitmo(this.pedido.circuito, clima));
@@ -723,13 +776,20 @@ export class CorridaAoVivo {
     if (this.historico.length > 0) return this.historico[0] as VoltaDaCorrida;
 
     const clima = this.climaDaVolta(0);
-    const grid = this.pilotos
-      .map((piloto, indice) => ({
-        indice,
-        ritmo: this.ritmo(piloto, clima) + ruido(this.sorte(0, indice, 2)) * 1.5,
-      }))
-      .sort((a, b) => b.ritmo - a.ritmo)
-      .map(({ indice }) => indice);
+    const classificado = this.pedido.grid;
+    const grid =
+      classificado &&
+      classificado.length === this.pilotos.length &&
+      new Set(classificado).size === classificado.length &&
+      classificado.every((indice) => indice >= 0 && indice < this.pilotos.length)
+        ? [...classificado]
+        : this.pilotos
+            .map((piloto, indice) => ({
+              indice,
+              ritmo: this.ritmo(piloto, clima) + ruido(this.sorte(0, indice, 2)) * 1.5,
+            }))
+            .sort((a, b) => b.ritmo - a.ritmo)
+            .map(({ indice }) => indice);
 
     for (const [posicao, indice] of grid.entries()) {
       (this.pilotos[indice] as Piloto).tempo = posicao * 0.4;
@@ -996,7 +1056,8 @@ export class CorridaAoVivo {
           RITMO_DO_PNEU[clima][piloto.composto] +
           perdaDoDesgaste(piloto.desgaste) -
           (boosts[indice] ? 0.5 : 0) -
-          (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) +
+          (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) -
+          (volta === 1 ? efeitoDaReacao(this.reacao(indice)).ganho : 0) +
           (piloto.dano ? 0.6 : 0) +
           ruido(sorte) * 0.25;
 
@@ -1085,6 +1146,19 @@ export class CorridaAoVivo {
     }
 
     this.ordem = this.ordemAtual();
+
+    // Largada queimada: a punição entra no tempo no fim da corrida.
+    if (volta === 1 || volta === this.voltas) {
+      for (const [indice, piloto] of this.pilotos.entries()) {
+        if (!efeitoDaReacao(this.reacao(indice)).queimou) continue;
+        if (volta === 1) eventos.push({ volta, tipo: 'largada-queimada', carro: indice });
+        if (volta === this.voltas && piloto.tempo !== null) {
+          piloto.tempo += PUNICAO_DA_LARGADA;
+          eventos.push({ volta, tipo: 'punicao', carro: indice, tempo: PUNICAO_DA_LARGADA });
+        }
+      }
+      if (volta === this.voltas) this.ordem = this.ordemAtual();
+    }
 
     if (this.incidentes) {
       const marcada = this.neutralizacao;

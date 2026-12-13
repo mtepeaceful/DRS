@@ -12,6 +12,8 @@ export interface CarroNoDesenho {
   boost: boolean;
   /** Primeiro na tela agora. */
   lider?: boolean;
+  /** Sigla curta, mostrada nos outros carros quando a câmera chega perto. */
+  curto?: string | null;
 }
 
 const MARGEM = 60;
@@ -48,6 +50,24 @@ export interface EstadoDaProva {
   efeitos?: EfeitosDaCorrida | undefined;
   /** Sem animação (prefers-reduced-motion). */
   parado?: boolean | undefined;
+  /** Câmera: o centro (no mundo de 0 a 1000) e o zoom; sem ela, a pista inteira. */
+  camera?: CameraDaCorrida | undefined;
+}
+
+export interface CameraDaCorrida {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** A câmera da pista inteira. */
+export const CAMERA_DA_PISTA: CameraDaCorrida = { x: 500, y: 500, zoom: 1 };
+
+/** Centro que mantém a vista dentro da pista (com a margem), num eixo. */
+function centroNoLimite(centro: number, metade: number) {
+  const minimo = -MARGEM + metade;
+  const maximo = 1000 + MARGEM - metade;
+  return minimo >= maximo ? 500 : Math.min(maximo, Math.max(minimo, centro));
 }
 
 const AMBAR = '#f5c400';
@@ -62,13 +82,24 @@ export function desenharCorrida(
   chuva: boolean,
   prova: EstadoDaProva = {},
 ) {
-  const escala = Math.min(largura, altura) / (1000 + MARGEM * 2);
-  const sobraX = (largura - (1000 + MARGEM * 2) * escala) / 2;
-  const sobraY = (altura - (1000 + MARGEM * 2) * escala) / 2;
+  const camera = prova.camera ?? CAMERA_DA_PISTA;
+  const zoom = Math.max(1, camera.zoom);
+  const escala = (Math.min(largura, altura) / (1000 + MARGEM * 2)) * zoom;
+  const centroX = centroNoLimite(camera.x, largura / (2 * escala));
+  const centroY = centroNoLimite(camera.y, altura / (2 * escala));
+  // Os textos crescem menos que a pista no zoom, para não tapar os carros.
+  const letra = 1 / Math.sqrt(zoom);
 
   contexto.setTransform(1, 0, 0, 1, 0, 0);
   contexto.clearRect(0, 0, largura, altura);
-  contexto.setTransform(escala, 0, 0, escala, sobraX + MARGEM * escala, sobraY + MARGEM * escala);
+  contexto.setTransform(
+    escala,
+    0,
+    0,
+    escala,
+    largura / 2 - centroX * escala,
+    altura / 2 - centroY * escala,
+  );
 
   const caminho = tracado(pista);
   contexto.lineJoin = 'round';
@@ -155,6 +186,8 @@ export function desenharCorrida(
     });
 
   contexto.textBaseline = 'middle';
+  // As siglas não se atropelam: num bolo de carros, só a do primeiro aparece.
+  const siglas: [number, number][] = [];
 
   for (const { indice, posicao } of ordem) {
     const carro = carros[indice];
@@ -217,21 +250,42 @@ export function desenharCorrida(
     );
 
     if (carro.rotulo) {
-      contexto.font = '800 24px system-ui, sans-serif';
       const texto = posicao.noBox ? `${carro.rotulo} · BOX` : carro.rotulo;
+      contexto.save();
+      contexto.translate(x + 30 * tamanho * letra, y - 26 * letra);
+      contexto.scale(letra, letra);
+      contexto.font = '800 24px system-ui, sans-serif';
       const largo = contexto.measureText(texto).width;
-      const tx = x + 30 * tamanho;
-      const ty = y - 26;
       contexto.fillStyle = 'rgba(10,10,11,0.88)';
       contexto.beginPath();
-      contexto.roundRect(tx - 4, ty - 17, largo + 22, 34, 10);
+      contexto.roundRect(-4, -17, largo + 22, 34, 10);
       contexto.fill();
       contexto.fillStyle = carro.destaque === 'rival' ? '#00d2ff' : carro.cor;
       contexto.beginPath();
-      contexto.roundRect(tx - 4, ty - 17, 6, 34, [10, 0, 0, 10]);
+      contexto.roundRect(-4, -17, 6, 34, [10, 0, 0, 10]);
       contexto.fill();
       contexto.fillStyle = carro.destaque === 'rival' ? '#7fe9ff' : '#ffffff';
-      contexto.fillText(texto, tx + 10, ty + 1);
+      contexto.fillText(texto, 10, 1);
+      contexto.restore();
+    } else if (
+      carro.curto &&
+      zoom > 1.2 &&
+      posicao.ativo &&
+      !siglas.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 34)
+    ) {
+      siglas.push([x, y]);
+      // De perto, os outros também ganham nome (a sigla, pequena).
+      contexto.save();
+      contexto.translate(x, y + 24 * tamanho);
+      contexto.scale(letra, letra);
+      contexto.font = '800 17px system-ui, sans-serif';
+      contexto.textAlign = 'center';
+      contexto.lineWidth = 4;
+      contexto.strokeStyle = 'rgba(10,10,11,0.85)';
+      contexto.strokeText(carro.curto, 0, 8);
+      contexto.fillStyle = 'rgba(255,255,255,0.88)';
+      contexto.fillText(carro.curto, 0, 8);
+      contexto.restore();
     }
   }
 

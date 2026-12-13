@@ -5,6 +5,7 @@ import {
   type FimDaCorridaDTO,
   type MensagemDaSala,
   type MensagemParaASala,
+  type MudancaDaVoltaDTO,
   mensagemDaSalaSchema,
   type VoltaDaCorrida,
 } from '@drs/contracts';
@@ -41,6 +42,10 @@ export class FonteDaSala implements FonteDaCorrida {
     decisao: DecisaoDaVolta;
     resolver: (resposta: { volta: VoltaDaCorrida; fim: FimDaCorridaDTO | null }) => void;
   } | null = null;
+
+  private readonly ouvintes = new Set<(voltas: VoltaDaCorrida[]) => void>();
+  private fim: { fim: FimDaCorridaDTO | null } | null = null;
+  private esperandoOFim: ((fim: FimDaCorridaDTO | null) => void)[] = [];
 
   constructor(
     corrida: CorridaAoVivoDTO,
@@ -88,6 +93,37 @@ export class FonteDaSala implements FonteDaCorrida {
 
   terminar(): Promise<{ voltas: VoltaDaCorrida[]; fim: FimDaCorridaDTO | null }> {
     return Promise.reject(new Error('Na sala, a corrida anda junto para todo mundo.'));
+  }
+
+  /** Muda a decisão de uma volta: as voltas refeitas chegam para todos pela sala. */
+  mudar(volta: number, decisao: MudancaDaVoltaDTO['decisao']) {
+    this.mandar({ tipo: 'decisao', volta, decisao });
+    return Promise.resolve(null);
+  }
+
+  ouvirRefeitas(ouvinte: (voltas: VoltaDaCorrida[]) => void) {
+    this.ouvintes.add(ouvinte);
+    return () => {
+      this.ouvintes.delete(ouvinte);
+    };
+  }
+
+  /** Voltas refeitas porque alguém (você ou um amigo) mudou uma decisão. */
+  receberRefeitas(voltas: VoltaDaCorrida[]) {
+    for (const volta of voltas) this.voltas.set(volta.volta, { volta, fim: null });
+    for (const ouvinte of this.ouvintes) ouvinte(voltas);
+  }
+
+  /** O resultado de cada um chega quando a última volta acaba na tela de todos. */
+  receberFim(fim: FimDaCorridaDTO | null) {
+    this.fim = { fim };
+    for (const resolver of this.esperandoOFim) resolver(fim);
+    this.esperandoOFim = [];
+  }
+
+  fechar() {
+    if (this.fim) return Promise.resolve(this.fim.fim);
+    return new Promise<FimDaCorridaDTO | null>((resolver) => this.esperandoOFim.push(resolver));
   }
 }
 
@@ -146,6 +182,12 @@ export function useSala(codigo: string, ativa: boolean) {
           break;
         case 'volta':
           fonte.current?.receberVolta(mensagem.volta, mensagem.fim);
+          break;
+        case 'refeitas':
+          fonte.current?.receberRefeitas(mensagem.voltas);
+          break;
+        case 'fim':
+          fonte.current?.receberFim(mensagem.fim);
           break;
         case 'erro':
           setErro({ codigo: mensagem.codigo, apelido: mensagem.apelido });

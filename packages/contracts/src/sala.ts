@@ -27,6 +27,12 @@ export const MINUTOS_DA_SALA_PARADA = 30;
 /** Quanto tempo o servidor espera os outros pedirem a próxima volta (ms). */
 export const ESPERA_DA_VOLTA_NA_SALA = 8000;
 
+/**
+ * Depois que a última volta anda, o resultado espera as telas chegarem ao fim
+ * (ms): até lá ainda dá para usar o boost na última volta.
+ */
+export const ESPERA_DO_FIM_NA_SALA = 18_000;
+
 /** Quem caiu tem este tempo para voltar antes de o carro seguir no automático (ms). */
 export const ESPERA_DE_QUEM_CAIU = 30_000;
 
@@ -133,6 +139,12 @@ export const mensagemParaASalaSchema = z.discriminatedUnion('tipo', [
     numero: z.number().int().min(1),
     decisao: decisaoDaVoltaSchema,
   }),
+  /** Mudar a decisão de uma volta que já andou (o boost na hora, o box e o motor). */
+  z.object({
+    tipo: z.literal('decisao'),
+    volta: z.number().int().min(1),
+    decisao: decisaoDaVoltaSchema.partial(),
+  }),
   z.object({ tipo: z.literal('sair') }),
 ]);
 
@@ -150,6 +162,10 @@ export const mensagemDaSalaSchema = z.discriminatedUnion('tipo', [
     volta: voltaDaCorridaSchema,
     fim: fimDaCorridaSchema.nullable(),
   }),
+  /** Voltas refeitas porque alguém mudou uma decisão (o boost na hora): valem a partir da primeira. */
+  z.object({ tipo: z.literal('refeitas'), voltas: z.array(voltaDaCorridaSchema) }),
+  /** O resultado, quando a última volta acaba na tela de todos. */
+  z.object({ tipo: z.literal('fim'), fim: fimDaCorridaSchema.nullable() }),
   z.object({
     tipo: z.literal('erro'),
     codigo: z.string(),

@@ -842,10 +842,14 @@ describe('corridas ao vivo', () => {
       ultima = (await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie)).json();
     }
     expect(ultima.volta.volta).toBe(12);
-    expect(ultima.fim).toMatchObject({ tipo: 'treino', total: 23, id: null, pontosGanhos: null });
-    expect(ultima.fim.creditosGanhos).toBeGreaterThanOrEqual(10);
-    expect(ultima.fim.creditosGanhos).toBeLessThanOrEqual(40);
-    expect(ultima.fim.venceu).toBe(ultima.fim.posicao === 1);
+    // A última volta não fecha: o resultado vem no /fim, quando a tela chega ao fim.
+    expect(ultima.fim).toBeNull();
+    const fechada = (await postar(`/corridas/${corrida.id}/fim`, {}, cookie)).json();
+    expect(fechada.voltas).toEqual([]);
+    expect(fechada.fim).toMatchObject({ tipo: 'treino', total: 23, id: null, pontosGanhos: null });
+    expect(fechada.fim.creditosGanhos).toBeGreaterThanOrEqual(10);
+    expect(fechada.fim.creditosGanhos).toBeLessThanOrEqual(40);
+    expect(fechada.fim.venceu).toBe(fechada.fim.posicao === 1);
 
     const depois = await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie);
     expect([200, 404]).toContain(depois.statusCode);
@@ -956,11 +960,79 @@ describe('corridas ao vivo', () => {
       };
       voltas.push((await postar(`/corridas/${id}/volta`, { decisao: escolha }, mello)).json());
     }
-    const fim = voltas.at(-1).fim;
+    const { fim } = (await postar(`/corridas/${id}/fim`, {}, mello)).json();
 
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
     expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas.map((item) => item.volta));
     expect(replay.corrida.voltasDaCorrida[5].carros[0].composto).toBe('macio');
+  });
+
+  it('o boost vale na hora: refaz a volta em que o carro está e a corrida segue dali', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const { id } = (await postar('/corridas', largada, cookie)).json();
+    const voltas = [];
+    for (let volta = 1; volta <= 3; volta += 1) {
+      voltas.push((await postar(`/corridas/${id}/volta`, { decisao }, cookie)).json().volta);
+    }
+
+    // Mudar sem mudar nada dá a mesma corrida (mesma semente, mesmas decisões).
+    const igual = await postar(`/corridas/${id}/decisao`, { volta: 3, decisao: {} }, cookie);
+    expect(igual.statusCode).toBe(200);
+    expect(igual.json().voltas).toEqual([voltas[2]]);
+
+    // Volta velha demais não muda; a que ainda não andou também não.
+    for (const volta of [1, 4]) {
+      const recusada = await postar(
+        `/corridas/${id}/decisao`,
+        { volta, decisao: { boost: true } },
+        cookie,
+      );
+      expect(recusada.statusCode).toBe(409);
+      expect(recusada.json().codigo).toBe('VOLTA_JA_PASSOU');
+    }
+
+    // O box na volta 3 (que já tinha chegado) e as voltas 2 e 3 refeitas.
+    const box = (
+      await postar(`/corridas/${id}/decisao`, { volta: 3, decisao: { box: 'duro' } }, cookie)
+    ).json();
+    expect(box.voltas).toHaveLength(1);
+    expect(box.voltas[0].volta).toBe(3);
+    expect(box.voltas[0].carros[0].composto).toBe('duro');
+    expect(box.voltas[0].carros[0].box).toBeGreaterThan(10);
+
+    // O que vem depois segue da corrida refeita, e o replay guarda a mudança.
+    const quarta = (await postar(`/corridas/${id}/volta`, { decisao }, cookie)).json().volta;
+    expect(quarta.carros[0].composto).toBe('duro');
+  });
+
+  it('o boost na última volta ainda vale antes do resultado', async () => {
+    await criarApp();
+    await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+    const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
+    for (let volta = 1; volta <= 12; volta += 1) {
+      await postar(`/corridas/${id}/volta`, { decisao }, mello);
+    }
+
+    const mudou = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 12, decisao: { boost: true } },
+      mello,
+    );
+    expect(mudou.statusCode).toBe(200);
+    const ultima = mudou.json().voltas[0];
+    const { fim } = (await postar(`/corridas/${id}/fim`, {}, mello)).json();
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
+    expect(replay.corrida.voltasDaCorrida[12]).toEqual(ultima);
+
+    // Depois do resultado, nada muda.
+    const tarde = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 12, decisao: { boost: false } },
+      mello,
+    );
+    expect(tarde.statusCode).toBe(409);
   });
 
   it('não acha corrida que não existe', async () => {

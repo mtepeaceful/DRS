@@ -107,15 +107,20 @@ describe('corrida de treino', () => {
     });
 
     await usuario.click(await screen.findByRole('button', { name: '4×' }));
+    // O box pede confirmação: "Não parar" desiste, "Parar no box" marca.
     await usuario.click(screen.getByRole('button', { name: /Box: duro/ }));
+    expect(screen.getByText(/Parar no box no fim da volta \d+ e pôr duro\?/)).toBeVisible();
+    await usuario.click(screen.getByRole('button', { name: 'Não parar' }));
+    expect(screen.queryByText(/Parar no box no fim da volta/)).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: /Box: duro/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Parar no box' }));
+    expect(await screen.findByText(/Para no fim da volta \d+ e põe duro\./)).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Econômico' }));
     await waitFor(
-      () =>
-        expect(corrida.pedidos.decisoes).toContainEqual({
-          box: 'duro',
-          motor: 'economico',
-          boost: false,
-        }),
+      () => {
+        expect(corrida.pedidos.guardadas.some((decisao) => decisao.box === 'duro')).toBe(true);
+        expect(corrida.pedidos.guardadas.at(-1)?.motor).toBe('economico');
+      },
       { timeout: 8000 },
     );
 
@@ -123,6 +128,29 @@ describe('corrida de treino', () => {
     const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText(/^\+25 CR$/)).toBeVisible();
+  }, 15_000);
+
+  it('o boost vale na hora, na volta em que o seu carro está, e a câmera solta para a pista inteira', async () => {
+    conectar();
+    const corrida = servidorDeCorrida({ circuito: 'monza' });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.selectOptions(await screen.findByLabelText('Pista'), 'monza');
+    await usuario.click(screen.getByRole('button', { name: 'Largar' }));
+
+    // A câmera começa no seu carro; o botão solta para a pista inteira e volta.
+    await usuario.click(await screen.findByRole('button', { name: 'Ver a pista inteira' }));
+    await usuario.click(screen.getByRole('button', { name: 'Seguir meu carro' }));
+
+    const boost = await screen.findByRole('button', { name: /Usar boost/ });
+    await waitFor(() => expect(boost).toBeEnabled(), { timeout: 8000 });
+    await usuario.click(boost);
+    await waitFor(() =>
+      expect(corrida.pedidos.mudancas).toContainEqual({ volta: 1, decisao: { boost: true } }),
+    );
+    expect(await screen.findByRole('button', { name: 'Boost ligado nesta volta' })).toBeDisabled();
+    expect(corrida.pedidos.guardadas[0]?.boost).toBe(true);
   }, 15_000);
 
   it('valendo pontos pede a conta', async () => {

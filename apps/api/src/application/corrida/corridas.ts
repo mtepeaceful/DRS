@@ -37,6 +37,8 @@ import {
   premioDaCorrida,
   problemaNoInventario,
   refazerCorridaAoVivo,
+  juntarDecisao,
+  type MudancaDaVoltaDTO,
   refazerCorridaAoVivoV2,
   refazerCorridaDaSala,
   simularCorrida,
@@ -435,7 +437,47 @@ export class Corridas {
     sessao.decisoes.push(decisao);
     const volta = sessao.corrida.proximaVolta(new Map([[0, decisao]]));
 
-    return { volta, fim: sessao.corrida.terminou ? await this.finalizar(sessao) : null };
+    // A última volta não fecha a corrida: até ela acabar na tela ainda dá para
+    // usar o boost nela. O resultado vem no /fim, quando a tela chega ao fim.
+    return { volta, fim: null };
+  }
+
+  /**
+   * Muda a decisão de uma das duas últimas voltas que já andaram (o boost na
+   * hora, ou o box e o motor da volta seguinte) e refaz a corrida dali. A
+   * semente e as outras decisões são as mesmas, então só muda o que a decisão
+   * nova muda.
+   */
+  async mudar(usuarioId: string, id: string, mudanca: MudancaDaVoltaDTO) {
+    const sessao = this.sessao(usuarioId, id);
+    const andadas = sessao.decisoes.length;
+
+    if (sessao.fim || mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) {
+      throw new ErroDaGaragem(
+        409,
+        'VOLTA_JA_PASSOU',
+        'Essa volta já passou. A decisão vale para a próxima.',
+      );
+    }
+
+    const decisoes = [...sessao.decisoes];
+    decisoes[mudanca.volta - 1] = juntarDecisao(decisoes[mudanca.volta - 1], mudanca.decisao);
+
+    sessao.corrida = refazerCorridaAoVivo(
+      {
+        semente: sessao.semente,
+        circuito: sessao.circuito,
+        voltas: sessao.corrida.voltas,
+        carros: sessao.carros,
+        clima: sessao.clima,
+      },
+      0,
+      decisoes,
+      andadas,
+    );
+    sessao.decisoes = decisoes;
+
+    return { voltas: sessao.corrida.historico.slice(mudanca.volta) };
   }
 
   /** Pula para o fim: as voltas que faltam andam no piloto automático. */

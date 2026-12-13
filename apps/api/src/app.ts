@@ -101,6 +101,8 @@ export interface ConfiguracaoDoApp {
   tarefasEmSegundoPlano?: boolean;
   /** Quanto a sala ao vivo espera os jogadores pedirem a próxima volta (ms; menor nos testes). */
   esperaDaVoltaNaSala?: number;
+  /** A espera pelo resultado depois da última volta da sala, em ms (menor nos testes). */
+  esperaDoFimNaSala?: number;
 }
 
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
@@ -121,6 +123,7 @@ export async function buildApp(
     origensPermitidas = [],
     tarefasEmSegundoPlano = false,
     esperaDaVoltaNaSala,
+    esperaDoFimNaSala,
   }: ConfiguracaoDoApp,
   options: FastifyServerOptions = {},
 ) {
@@ -181,7 +184,7 @@ export async function buildApp(
         });
         await app.register(rotasSalas, {
           ...conta,
-          salas: new Salas(corridasDaGaragem, undefined, esperaDaVoltaNaSala),
+          salas: new Salas(corridasDaGaragem, undefined, esperaDaVoltaNaSala, esperaDoFimNaSala),
         });
       }
       await app.register(rotasPerfis, { garagens, ...(corridas ? { corridas } : {}) });

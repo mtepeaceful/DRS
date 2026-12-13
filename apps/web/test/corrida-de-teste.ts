@@ -10,7 +10,10 @@ import {
   ESTRATEGIA_PADRAO,
   type FimDaCorridaDTO,
   gridDeReserva,
+  juntarDecisao,
+  type MudancaDaVoltaDTO,
   paraLargada,
+  refazerCorridaAoVivo,
   TAMANHOS_DA_CORRIDA,
 } from '@drs/contracts';
 import { http, HttpResponse } from 'msw';
@@ -51,7 +54,8 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
   }
 
   const voltas = TAMANHOS_DA_CORRIDA.normal;
-  const motor = new CorridaAoVivo({ semente, circuito: pista, voltas, carros, clima: 'seco' });
+  const pedido = { semente, circuito: pista, voltas, carros, clima: 'seco' as const };
+  const motor = new CorridaAoVivo(pedido);
   const largada = motor.largada();
   const corrida: CorridaAoVivoDTO = {
     circuito: pista.id,
@@ -64,7 +68,7 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
     voltasDaCorrida: [largada],
   };
 
-  return { motor, corrida, total: carros.length };
+  return { motor, pedido, corrida, total: carros.length };
 }
 
 /** Uma corrida inteira, já terminada, como fica guardada para o replay. */
@@ -74,13 +78,20 @@ export function corridaTerminada(opcoes: Opcoes = {}): CorridaAoVivoDTO {
 }
 
 /**
- * Responde como a API da corrida ao vivo: largada, volta a volta e o fim.
- * Guarda o pedido de largada e as decisões que chegaram.
+ * Responde como a API da corrida ao vivo: largada, volta a volta, as voltas
+ * refeitas (boost na hora, box confirmado) e o fim. Guarda o pedido de
+ * largada, as decisões que chegaram e as mudanças.
  */
 export function servidorDeCorrida(
   opcoes: Opcoes & { fim?: (posicao: number, total: number) => Partial<FimDaCorridaDTO> } = {},
 ) {
-  const pedidos: { largada: unknown; decisoes: DecisaoDaVolta[] } = { largada: null, decisoes: [] };
+  const pedidos: {
+    largada: unknown;
+    decisoes: DecisaoDaVolta[];
+    mudancas: MudancaDaVoltaDTO[];
+    /** As decisões que valem agora, volta a volta (com as mudanças). */
+    guardadas: DecisaoDaVolta[];
+  } = { largada: null, decisoes: [], mudancas: [], guardadas: [] };
   let atual = montar(opcoes);
 
   const fim = (): FimDaCorridaDTO | null => {
@@ -105,13 +116,33 @@ export function servidorDeCorrida(
     http.post('*/api/conta/corridas', async ({ request }) => {
       pedidos.largada = await request.json();
       atual = montar(opcoes);
+      pedidos.guardadas = [];
       return HttpResponse.json({ ...atual.corrida, id: 'c1' });
     }),
     http.post('*/api/conta/corridas/c1/volta', async ({ request }) => {
       const { decisao } = (await request.json()) as { decisao: DecisaoDaVolta };
       pedidos.decisoes.push(decisao);
+      pedidos.guardadas.push(decisao);
       const volta = atual.motor.proximaVolta(new Map([[0, decisao]]));
-      return HttpResponse.json({ volta, fim: fim() });
+      // Como a API: o resultado só sai no /fim, quando a tela chega ao fim.
+      return HttpResponse.json({ volta, fim: null });
+    }),
+    http.post('*/api/conta/corridas/c1/decisao', async ({ request }) => {
+      const mudanca = (await request.json()) as MudancaDaVoltaDTO;
+      pedidos.mudancas.push(mudanca);
+      const andadas = atual.motor.volta;
+      if (mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) {
+        return HttpResponse.json(
+          { codigo: 'VOLTA_JA_PASSOU', mensagem: 'Essa volta já passou.' },
+          { status: 409 },
+        );
+      }
+      pedidos.guardadas[mudanca.volta - 1] = juntarDecisao(
+        pedidos.guardadas[mudanca.volta - 1],
+        mudanca.decisao,
+      );
+      atual.motor = refazerCorridaAoVivo(atual.pedido, 0, pedidos.guardadas, andadas);
+      return HttpResponse.json({ voltas: atual.motor.historico.slice(mudanca.volta) });
     }),
     http.post('*/api/conta/corridas/c1/fim', () => {
       const voltas = atual.motor.terminar();

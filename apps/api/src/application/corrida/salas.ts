@@ -15,16 +15,20 @@ import {
   type DecisaoDaVolta,
   ESPERA_DA_VOLTA_NA_SALA,
   ESPERA_DE_QUEM_CAIU,
+  ESPERA_DO_FIM_NA_SALA,
   type EstadoDaSalaDTO,
   type FaseDaSala,
   type FimDaCorridaDTO,
+  juntarDecisao,
   MAXIMO_DE_JOGADORES_NA_SALA,
   MINUTOS_DA_SALA_PARADA,
   type MensagemDaSala,
   type MensagemParaASala,
+  type MudancaDaVoltaDTO,
   type ModoDoMotor,
   novaSemente,
   paraLargada,
+  refazerCorridaDaSala,
   type ResumoDaSalaDTO,
   TAMANHOS_DA_CORRIDA,
 } from '@drs/contracts';
@@ -88,6 +92,8 @@ interface CorridaDaSala {
   espera: ReturnType<typeof setTimeout> | null;
   fins: Map<string, FimDaCorridaDTO> | null;
   andando: boolean;
+  /** A espera do resultado depois da última volta (até as telas chegarem ao fim). */
+  fechamento: ReturnType<typeof setTimeout> | null;
 }
 
 interface Sala {
@@ -121,6 +127,7 @@ export class Salas {
     },
     /** A espera pela próxima volta (menor nos testes). */
     private readonly esperaDaVolta = ESPERA_DA_VOLTA_NA_SALA,
+    private readonly esperaDoFim = ESPERA_DO_FIM_NA_SALA,
   ) {}
 
   private agora() {
@@ -350,6 +357,10 @@ export class Salas {
         this.pedirVolta(sala, jogador, mensagem.numero, mensagem.decisao);
         return;
       }
+      case 'decisao': {
+        this.mudarDecisao(sala, jogador, mensagem);
+        return;
+      }
       case 'sair': {
         this.sair(sala, jogador);
         return;
@@ -517,6 +528,7 @@ export class Salas {
       espera: null,
       fins: null,
       andando: false,
+      fechamento: null,
     };
     sala.corrida = corrida;
     for (const jogador of sala.jogadores) jogador.pronto = false;
@@ -568,9 +580,7 @@ export class Salas {
           volta,
           fim: corrida.motor.terminou ? (corrida.fins?.get(jogador.usuarioId) ?? null) : null,
         };
-        if (!corrida.motor.terminou || corrida.fins) {
-          for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
-        }
+        for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
       }
       return;
     }
@@ -613,24 +623,71 @@ export class Salas {
     }
     const volta = corrida.motor.proximaVolta(decisoes);
 
-    if (corrida.motor.terminou) {
-      await this.terminarCorrida(sala, corrida);
-    }
-
     for (const jogador of sala.jogadores) {
-      const mensagem: MensagemDaSala = {
-        tipo: 'volta',
-        volta,
-        fim: corrida.fins?.get(jogador.usuarioId) ?? null,
-      };
+      const mensagem: MensagemDaSala = { tipo: 'volta', volta, fim: null };
       for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
     }
     corrida.andando = false;
 
     if (corrida.motor.terminou) {
-      this.voltarParaOLobby(sala);
+      // O resultado espera as telas chegarem ao fim: até lá vale o boost na última volta.
+      corrida.fechamento = setTimeout(
+        () => void this.fecharCorrida(sala, corrida),
+        this.esperaDoFim,
+      );
+      corrida.fechamento.unref?.();
     } else {
       this.conferirVolta(sala);
+    }
+  }
+
+  /** Fecha a corrida, manda o resultado de cada um e volta para o lobby. */
+  private async fecharCorrida(sala: Sala, corrida: CorridaDaSala) {
+    if (sala.corrida !== corrida || corrida.andando || corrida.fins) return;
+    corrida.andando = true;
+    corrida.fechamento = null;
+    await this.terminarCorrida(sala, corrida);
+    const fins = corrida.fins as Map<string, FimDaCorridaDTO> | null;
+    for (const jogador of sala.jogadores) {
+      const mensagem: MensagemDaSala = { tipo: 'fim', fim: fins?.get(jogador.usuarioId) ?? null };
+      for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
+    }
+    corrida.andando = false;
+    this.voltarParaOLobby(sala);
+  }
+
+  /**
+   * Um jogador mudou a decisão de uma das duas últimas voltas que já andaram
+   * (o boost na hora, o box ou o motor da volta seguinte). A corrida é refeita
+   * dali com a mesma semente e todos recebem as voltas refeitas.
+   */
+  private mudarDecisao(sala: Sala, jogador: Jogador, mudanca: MudancaDaVoltaDTO) {
+    const corrida = sala.corrida;
+    if (!corrida || corrida.andando || corrida.fins) return;
+    const indice = corrida.indices.get(jogador.usuarioId);
+    const doCarro = indice === undefined ? undefined : corrida.porCarro[indice];
+    const andadas = corrida.motor.volta;
+    if (!doCarro || mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) return;
+
+    doCarro[mudanca.volta - 1] = juntarDecisao(doCarro[mudanca.volta - 1], mudanca.decisao);
+    corrida.motor = refazerCorridaDaSala(
+      {
+        semente: corrida.semente,
+        circuito: corrida.circuito,
+        voltas: corrida.motor.voltas,
+        carros: corrida.carros,
+        clima: corrida.clima,
+      },
+      corrida.porCarro,
+      andadas,
+    );
+
+    const mensagem: MensagemDaSala = {
+      tipo: 'refeitas',
+      voltas: corrida.motor.historico.slice(mudanca.volta),
+    };
+    for (const outro of sala.jogadores) {
+      for (const conexao of outro.conexoes) conexao.enviar(mensagem);
     }
   }
 
@@ -715,6 +772,7 @@ export class Salas {
   private async terminarNoAutomatico(sala: Sala, corrida: CorridaDaSala) {
     corrida.andando = true;
     if (corrida.espera) clearTimeout(corrida.espera);
+    if (corrida.fechamento) clearTimeout(corrida.fechamento);
     while (!corrida.motor.terminou) {
       for (const indice of corrida.indices.values()) corrida.porCarro[indice]?.push(null);
       corrida.motor.proximaVolta();

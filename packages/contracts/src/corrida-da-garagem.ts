@@ -4,6 +4,7 @@ import {
   type Clima,
   COMPOSTOS_DA_CORRIDA,
   corridaAoVivoSchema,
+  type DecisaoDaVolta,
   ESCOLHAS_DE_CLIMA,
   paraLargada,
   pneuDeLargada,
@@ -240,6 +241,36 @@ export const respostaDaVoltaSchema = z.object({
 });
 
 export type RespostaDaVoltaDTO = z.infer<typeof respostaDaVoltaSchema>;
+
+/**
+ * Mudar a decisão de uma volta que já chegou e ainda não acabou na tela: o
+ * boost na hora (na volta em que o carro está) ou o box e o motor na volta
+ * seguinte. Só vale para as duas últimas voltas que andaram.
+ */
+export const mudancaDaVoltaSchema = z.object({
+  volta: z.number().int().min(1).max(100),
+  decisao: decisaoDaVoltaSchema.partial(),
+});
+
+export type MudancaDaVoltaDTO = z.infer<typeof mudancaDaVoltaSchema>;
+
+/** A decisão de uma volta com a mudança por cima (o que a mudança não diz, fica como estava). */
+export function juntarDecisao(
+  atual: DecisaoDaVolta | null | undefined,
+  mudanca: MudancaDaVoltaDTO['decisao'],
+): DecisaoDaVolta {
+  const base = atual ?? { box: null, motor: 'normal', boost: false };
+  return {
+    box: mudanca.box === undefined ? base.box : mudanca.box,
+    motor: mudanca.motor ?? base.motor,
+    boost: mudanca.boost ?? base.boost,
+  };
+}
+
+/** As voltas refeitas, a partir da volta mudada. */
+export const respostaDaMudancaSchema = z.object({ voltas: z.array(voltaDaCorridaSchema) });
+
+export type RespostaDaMudancaDTO = z.infer<typeof respostaDaMudancaSchema>;
 
 /** Pular para o fim: as voltas que faltavam (no piloto automático) e o resultado. */
 export const respostaDoFimSchema = z.object({

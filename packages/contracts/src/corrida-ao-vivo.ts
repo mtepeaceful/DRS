@@ -1403,17 +1403,20 @@ export function pneuDeLargada(semente: number, indice: number, clima: Clima = 's
 }
 
 /**
- * Refaz uma corrida ao vivo do começo ao fim: a semente, os carros e as
- * decisões de quem jogou (uma por volta, a partir da volta 1).
+ * Refaz uma corrida ao vivo do começo ao fim (ou até a volta `ate`): a
+ * semente, os carros e as decisões de quem jogou (uma por volta, a partir da
+ * volta 1). Também serve para mudar a decisão de uma volta que já andou (o
+ * boost na hora): refaz com a decisão nova e a corrida segue dali.
  */
 export function refazerCorridaAoVivo(
   pedido: PedidoDaCorridaAoVivo,
   jogador: number | null,
   decisoes: readonly (DecisaoDaVolta | null)[],
+  ate = pedido.voltas,
 ) {
   const corrida = new CorridaAoVivo(pedido);
   corrida.largada();
-  for (let volta = 1; volta <= pedido.voltas; volta += 1) {
+  for (let volta = 1; volta <= ate; volta += 1) {
     const decisao = decisoes[volta - 1];
     corrida.proximaVolta(jogador !== null && decisao ? new Map([[jogador, decisao]]) : new Map());
   }
@@ -1421,16 +1424,17 @@ export function refazerCorridaAoVivo(
 }
 
 /**
- * Refaz uma corrida da sala ao vivo: as decisões de todos os jogadores, pelo
- * índice do carro, uma por volta a partir da volta 1.
+ * Refaz uma corrida da sala ao vivo (até a volta `ate`): as decisões de todos
+ * os jogadores, pelo índice do carro, uma por volta a partir da volta 1.
  */
 export function refazerCorridaDaSala(
   pedido: PedidoDaCorridaAoVivo,
   porCarro: readonly (readonly (DecisaoDaVolta | null)[])[],
+  ate = pedido.voltas,
 ) {
   const corrida = new CorridaAoVivo(pedido);
   corrida.largada();
-  for (let volta = 1; volta <= pedido.voltas; volta += 1) {
+  for (let volta = 1; volta <= ate; volta += 1) {
     const decisoes = new Map<number, DecisaoDaVolta>();
     porCarro.forEach((doCarro, indice) => {
       const decisao = doCarro[volta - 1];

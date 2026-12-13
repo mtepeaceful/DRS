@@ -42,6 +42,7 @@ async function criarApp() {
     {
       ...configuracaoDeTeste,
       esperaDaVoltaNaSala: 50,
+      esperaDoFimNaSala: 50,
       conta: {
         urlDoSite: SITE,
         autenticacao: criarAutenticacao({
@@ -213,14 +214,25 @@ describe('sala ao vivo', () => {
     const primeiraDela = await amiga.esperar('volta', (m) => m.volta.volta === 1);
     expect(primeiraDele.volta).toEqual(primeiraDela.volta);
 
-    // Até o fim: cada um recebe o seu resultado na última volta.
+    // Até o fim: a última volta chega sem o resultado.
     for (let numero = 2; numero <= 12; numero += 1) {
       anfitriao.mandar({ tipo: 'volta', numero, decisao });
       if (numero % 2 === 0) amiga.mandar({ tipo: 'volta', numero, decisao });
       await anfitriao.esperar('volta', (m) => m.volta.volta === numero);
     }
-    const fimDele = (await anfitriao.esperar('volta', (m) => m.volta.volta === 12)).fim;
-    const fimDela = (await amiga.esperar('volta', (m) => m.volta.volta === 12)).fim;
+    expect((await amiga.esperar('volta', (m) => m.volta.volta === 12)).fim).toBeNull();
+
+    // O boost na hora, na última volta: a volta é refeita para os dois.
+    amiga.mandar({ tipo: 'decisao', volta: 12, decisao: { motor: 'ataque' } });
+    const refeitaDele = await anfitriao.esperar('refeitas');
+    const refeitaDela = await amiga.esperar('refeitas');
+    expect(refeitaDele.voltas.map((volta) => volta.volta)).toEqual([12]);
+    expect(refeitaDele.voltas).toEqual(refeitaDela.voltas);
+    expect(refeitaDele.voltas[0]?.carros[1]?.motor).toBe('ataque');
+
+    // Depois da espera, cada um recebe o seu resultado.
+    const fimDele = (await anfitriao.esperar('fim')).fim;
+    const fimDela = (await amiga.esperar('fim')).fim;
     expect(fimDele).toMatchObject({ tipo: 'desafio', total: 24, adversario: 'Gabi' });
     expect(fimDela).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
     expect(fimDele?.venceu).toBe(!fimDela?.venceu);
@@ -231,9 +243,9 @@ describe('sala ao vivo', () => {
     });
 
     // O replay refaz a mesma corrida com as decisões dos dois.
-    const ultima = (await anfitriao.esperar('volta', (m) => m.volta.volta === 12)).volta;
+    const ultima = refeitaDele.voltas[0] as NonNullable<(typeof refeitaDele.voltas)[0]>;
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fimDele?.id}` })).json();
-    expect(replay.corrida.voltasDaCorrida.at(-1).ordem).toEqual(ultima.ordem);
+    expect(replay.corrida.voltasDaCorrida.at(-1)).toEqual(ultima);
     expect(replay.corrida.jogadores).toEqual([0, 1]);
 
     // A sala volta ao lobby, com o placar novo, para correr de novo.

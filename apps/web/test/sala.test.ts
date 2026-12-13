@@ -55,6 +55,27 @@ describe('fonte da sala ao vivo', () => {
     await expect(fonte.terminar()).rejects.toThrow();
   });
 
+  it('manda a mudança na hora e entrega as voltas refeitas e o resultado que chegam pela sala', async () => {
+    const mandadas: MensagemParaASala[] = [];
+    const fonte = new FonteDaSala(corrida, (mensagem) => mandadas.push(mensagem));
+    const refeitas: number[][] = [];
+    const parar = fonte.ouvirRefeitas((voltas) => refeitas.push(voltas.map((item) => item.volta)));
+
+    expect(await fonte.mudar(1, { boost: true })).toBeNull();
+    expect(mandadas).toEqual([{ tipo: 'decisao', volta: 1, decisao: { boost: true } }]);
+
+    fonte.receberRefeitas([volta(1), volta(2)]);
+    expect(refeitas).toEqual([[1, 2]]);
+    parar();
+    fonte.receberRefeitas([volta(2)]);
+    expect(refeitas).toHaveLength(1);
+
+    // O resultado chega depois da última volta, quando a sala fecha a corrida.
+    const fechando = fonte.fechar();
+    fonte.receberFim(null);
+    expect(await fechando).toBeNull();
+  });
+
   it('abre o WebSocket direto na API, com o bilhete', () => {
     expect(enderecoDoAoVivo('abc123', 'x-y')).toBe(
       `ws://${window.location.host}/api/salas/abc123/ao-vivo?bilhete=x-y`,

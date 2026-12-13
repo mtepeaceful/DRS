@@ -1,4 +1,4 @@
-import type { BandeiraDaCorrida } from '@drs/contracts';
+import type { BandeiraDaCorrida, VoltaDaCorrida } from '@drs/contracts';
 import type { Pista } from '../pista';
 import type { EfeitosDaCorrida } from './efeitos';
 import type { PosicaoNaTela } from './relogio';
@@ -44,6 +44,11 @@ export interface EstadoDaProva {
   trecho?: number | undefined;
   /** Progresso do líder (para o safety car). */
   lider?: number | undefined;
+  /**
+   * Em que volta do safety car estamos: a primeira (ele sai do pit lane e o
+   * pelotão alcança), as do meio ou a última (apaga as luzes e entra no box).
+   */
+  safetyCar?: FaseDoSafetyCar | undefined;
   /** Agora (ms), para as animações. */
   agora?: number | undefined;
   /** Ultrapassagens, faíscas, fumaça e confete. */
@@ -53,6 +58,8 @@ export interface EstadoDaProva {
   /** Câmera: o centro (no mundo de 0 a 1000) e o zoom; sem ela, a pista inteira. */
   camera?: CameraDaCorrida | undefined;
 }
+
+export type FaseDoSafetyCar = 'entra' | 'na-pista' | 'sai';
 
 export interface CameraDaCorrida {
   x: number;
@@ -292,22 +299,132 @@ export function desenharCorrida(
   contexto.globalAlpha = 1;
   prova.efeitos?.desenhar(contexto, pista, posicoes, agora);
 
-  // O safety car, logo à frente do líder.
+  // O safety car: um carro de verdade à frente do líder, com o pelotão atrás.
   if (bandeira === 'sc' && prova.lider !== undefined) {
-    const [x, y] = pista.pontoEm(prova.lider + 0.012);
-    contexto.fillStyle = AMBAR;
-    contexto.beginPath();
-    contexto.roundRect(x - 26, y - 17, 52, 34, 8);
-    contexto.fill();
-    contexto.lineWidth = 4;
-    contexto.strokeStyle = '#0a0a0b';
-    contexto.stroke();
-    contexto.fillStyle = '#0a0a0b';
-    contexto.font = '900 22px system-ui, sans-serif';
-    contexto.textAlign = 'center';
-    contexto.fillText('SC', x, y + 1);
-    contexto.textAlign = 'start';
+    const sc = posicaoDoSafetyCar(prova.lider, prova.safetyCar ?? 'na-pista');
+    if (sc.alfa > 0) {
+      let [x, y] = pista.pontoEm(sc.progresso);
+      const [fx, fy] = pista.pontoEm(sc.progresso + 0.003);
+      // No fim, ele sai da pista para o pit lane, do lado do box.
+      x += Math.cos(angulo) * 38 * sc.box;
+      y += Math.sin(angulo) * 38 * sc.box;
+      const direcao = Math.atan2(fy - y, fx - x) + sc.box * 0.25;
+      const piscando = prova.parado ? true : Math.floor(agora / 260) % 2 === 0;
+      contexto.globalAlpha = sc.alfa;
+      if (sc.luzes) {
+        const luz = contexto.createRadialGradient(x, y, 4, x, y, 46);
+        luz.addColorStop(0, `rgba(245, 196, 0, ${piscando ? 0.45 : 0.2})`);
+        luz.addColorStop(1, 'rgba(245, 196, 0, 0)');
+        contexto.fillStyle = luz;
+        contexto.beginPath();
+        contexto.arc(x, y, 46, 0, Math.PI * 2);
+        contexto.fill();
+      }
+      desenharSafetyCar(contexto, x, y, direcao, sc.luzes, piscando);
+      contexto.font = `800 ${Math.round(15 * letra)}px system-ui, sans-serif`;
+      contexto.lineWidth = 4 * letra;
+      contexto.strokeStyle = 'rgba(10,10,11,0.85)';
+      contexto.strokeText('SAFETY CAR', x + 26, y - 18);
+      contexto.fillStyle = AMBAR;
+      contexto.fillText('SAFETY CAR', x + 26, y - 18);
+      contexto.globalAlpha = 1;
+    }
   }
+}
+
+/**
+ * A fase do safety car na volta que o líder está correndo: a primeira volta
+ * com ele, as do meio ou a última (a que tem o aviso de que ele entra).
+ */
+export function faseDoSafetyCar(
+  voltas: readonly VoltaDaCorrida[],
+  volta: number,
+): FaseDoSafetyCar | undefined {
+  const atual = voltas[volta];
+  if (atual?.bandeira !== 'sc') return undefined;
+  if (atual.eventos.some((evento) => evento.tipo === 'safety-car-sai')) return 'sai';
+  return voltas[volta - 1]?.bandeira === 'sc' ? 'na-pista' : 'entra';
+}
+
+const suave = (t: number) => {
+  const v = Math.min(1, Math.max(0, t));
+  return v * v * (3 - 2 * v);
+};
+
+/**
+ * Onde o safety car aparece, pelo progresso do líder. Na primeira volta ele
+ * já está na pista (saiu do pit lane quando a direção de prova chamou) e o
+ * líder o alcança; nas do meio vai logo à frente; na última apaga as luzes,
+ * abre distância e entra no pit lane antes da linha.
+ */
+export function posicaoDoSafetyCar(lider: number, fase: FaseDoSafetyCar) {
+  const volta = lider - Math.floor(lider);
+  let frente = 0.014;
+  let alfa = 1;
+  let box = 0;
+  let luzes = true;
+  if (fase === 'entra') {
+    frente += 0.16 * (1 - suave(volta / 0.4));
+    alfa = suave(volta / 0.06);
+  } else if (fase === 'sai') {
+    luzes = volta < 0.6;
+    frente += 0.05 * suave((volta - 0.6) / 0.25);
+    box = suave((volta - 0.82) / 0.1);
+    alfa = 1 - suave((volta - 0.9) / 0.07);
+  }
+  return { progresso: lider + frente, alfa, box, luzes };
+}
+
+/** O carro de segurança visto de cima: carro esportivo prata, vidros escuros e a barra de luzes. */
+function desenharSafetyCar(
+  contexto: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  direcao: number,
+  luzes: boolean,
+  piscando: boolean,
+) {
+  contexto.save();
+  contexto.translate(x, y);
+  contexto.rotate(direcao);
+  contexto.scale(1.25, 1.25);
+  // Sombra.
+  contexto.fillStyle = 'rgba(0,0,0,0.5)';
+  contexto.beginPath();
+  contexto.ellipse(1, 3, 22, 12, 0, 0, Math.PI * 2);
+  contexto.fill();
+  // Carroceria.
+  contexto.fillStyle = '#c9ccd2';
+  contexto.strokeStyle = '#0a0a0b';
+  contexto.lineWidth = 2;
+  contexto.beginPath();
+  contexto.roundRect(-20, -10, 40, 20, 7);
+  contexto.fill();
+  contexto.stroke();
+  // Faixas âmbar nas laterais.
+  contexto.fillStyle = AMBAR;
+  contexto.fillRect(-16, -10, 30, 2.5);
+  contexto.fillRect(-16, 7.5, 30, 2.5);
+  // Para-brisa e vidro de trás.
+  contexto.fillStyle = '#1b1e24';
+  contexto.beginPath();
+  contexto.roundRect(2, -7, 8, 14, 3);
+  contexto.fill();
+  contexto.beginPath();
+  contexto.roundRect(-14, -6, 6, 12, 3);
+  contexto.fill();
+  // Barra de luzes no teto: alternando âmbar.
+  contexto.fillStyle = '#2a2d33';
+  contexto.fillRect(-5, -8, 5, 16);
+  contexto.fillStyle = luzes ? (piscando ? AMBAR : '#6b5600') : '#4a4a4f';
+  contexto.fillRect(-4.5, -7.5, 4, 6.5);
+  contexto.fillStyle = luzes ? (piscando ? '#6b5600' : AMBAR) : '#4a4a4f';
+  contexto.fillRect(-4.5, 1, 4, 6.5);
+  // Faróis.
+  contexto.fillStyle = '#fffbe0';
+  contexto.fillRect(18, -8, 2, 4);
+  contexto.fillRect(18, 4, 2, 4);
+  contexto.restore();
 }
 
 function rgb(cor: string) {

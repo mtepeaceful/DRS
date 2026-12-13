@@ -147,4 +147,74 @@ describe('incidentes, safety car e bandeiras', () => {
     expect(nivelDeRisco(multiplicadorDeRisco({ ...chuva, composto: 'macio' }))).toBe('alto');
     expect(multiplicadorDeRisco({ ...neutro, momento: 'neutralizada' })).toBeLessThan(0.5);
   });
+
+  it('pelo regulamento: cada bandeira diz quem, o quê e onde, e só pede o que o incidente pede', () => {
+    const bandeiras = todas
+      .flatMap((volta) => volta.eventos)
+      .filter((e) => ['safety-car', 'vsc', 'bandeira-vermelha'].includes(e.tipo));
+    expect(bandeiras.length).toBeGreaterThan(50);
+    for (const evento of bandeiras) {
+      expect(evento.carro).toBeDefined();
+      expect(evento.situacao).toBeDefined();
+      expect(evento.onde).toBeGreaterThan(0);
+      expect(evento.onde).toBeLessThan(1);
+      // Rodada, asa perdida e carro levado à garagem nunca neutralizam.
+      expect(['rodada', 'asa', 'box']).not.toContain(evento.situacao);
+      // Safety car só com destroços, carro parado na pista ou batida na barreira.
+      if (evento.tipo === 'safety-car') {
+        expect(['destrocos', 'pista', 'barreira']).toContain(evento.situacao);
+      }
+      if (evento.tipo === 'bandeira-vermelha') expect(evento.situacao).toBe('barreira');
+      // A causa é um incidente da mesma volta, do mesmo carro.
+      const volta = todas.find((v) => v.eventos.includes(evento)) as VoltaDaCorrida;
+      expect(
+        volta.eventos.some(
+          (e) =>
+            ['erro', 'dano', 'batida', 'quebra'].includes(e.tipo) &&
+            e.carro === evento.carro &&
+            e.situacao === evento.situacao,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('quebra que chega à garagem não dá bandeira, nem amarela', () => {
+    const naGaragem = corridas.flatMap(({ voltas }) =>
+      voltas.filter(
+        (v) =>
+          v.eventos.some((e) => e.tipo === 'quebra' && e.situacao === 'box') &&
+          !v.eventos.some((e) => ['erro', 'dano', 'batida'].includes(e.tipo)) &&
+          v.eventos.filter((e) => e.tipo === 'quebra').length === 1,
+      ),
+    );
+    expect(naGaragem.length).toBeGreaterThan(0);
+    for (const volta of naGaragem) {
+      if (volta.bandeira === 'sc' || volta.bandeira === 'vsc' || volta.bandeira === 'vermelha')
+        continue;
+      expect(volta.bandeira).toBe('verde');
+      expect(volta.eventos.some((e) => ['safety-car', 'vsc'].includes(e.tipo))).toBe(false);
+    }
+  });
+
+  it('as corridas guardadas antes (bandeiras só pelo tipo) refazem iguais', () => {
+    const circuito = CIRCUITOS_DA_CORRIDA[3];
+    if (!circuito) throw new Error('dados de teste');
+    const carros = carrosOficiais(reserva, circuito, 3, 'seco', 0);
+    const antiga = (semente: number) => {
+      const corrida = new CorridaAoVivo({
+        semente,
+        circuito,
+        voltas: 12,
+        carros,
+        bandeirasPeloRegulamento: false,
+      });
+      corrida.largada();
+      return corrida.terminar();
+    };
+    for (const semente of [1, 2, 3, 4, 5]) {
+      const voltas = antiga(semente);
+      expect(voltas.flatMap((v) => v.eventos).every((e) => e.situacao === undefined)).toBe(true);
+      expect(antiga(semente)).toEqual(voltas);
+    }
+  });
 });

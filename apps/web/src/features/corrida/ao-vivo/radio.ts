@@ -159,6 +159,8 @@ export function mensagensDoRadio(
     const antes = voltas[numero - 1]?.carros[voce];
     if (!agora || !antes || agora.tempo === null) continue;
 
+    // Depois da quadriculada não tem mais box nem bateria para poupar.
+    if (terminou && numero === voltas.length - 1) continue;
     if (agora.desgaste >= 70 && antes.desgaste < 70 && agora.box === null) {
       mensagens.push({
         id: `${numero}-pneu`,

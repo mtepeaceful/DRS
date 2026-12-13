@@ -1006,7 +1006,7 @@ export function CorridaAoVivoTela({
           )}
         </p>
         {bandeiraNaTela && (
-          <div className={styles.bandeiraDaProva}>
+          <div className={`${styles.bandeiraDaProva} ${st.bandeiraNaBarra}`}>
             <button
               type="button"
               className={styles.chipDaBandeira}

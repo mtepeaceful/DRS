@@ -961,6 +961,10 @@ describe('corridas ao vivo', () => {
     const mello = await piloto('Mello');
 
     const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
+    // Sem a classificação não dá para largar (nem reagir às luzes).
+    const cedo = await postar(`/corridas/${id}/luzes/reacao`, { reacao: 0.2 }, mello);
+    expect(cedo.statusCode).toBe(409);
+    expect(cedo.json().codigo).toBe('FALTA_A_CLASSIFICACAO');
     await classificar(id, mello);
     const voltas = [];
     for (let volta = 1; volta <= 12; volta += 1) {
@@ -1053,9 +1057,11 @@ describe('corridas ao vivo', () => {
         (e: { tipo: string; carro: number }) => e.tipo === 'largada-queimada' && e.carro === 0,
       ),
     ).toBe(true);
+    // Quem abandona antes da quadriculada não recebe a punição (não tem tempo final).
+    const terminou = voltas.at(-1).volta.carros[0].tempo !== null;
     expect(
       eventos.some((e: { tipo: string; carro: number }) => e.tipo === 'punicao' && e.carro === 0),
-    ).toBe(true);
+    ).toBe(terminou);
   });
 
   it('uma boa reação às luzes ganha tempo na 1ª volta', async () => {

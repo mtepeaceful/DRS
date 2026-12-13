@@ -88,6 +88,7 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
   const largada = await pedir<LargadaDTO>('/corridas', pedido);
   const { id, ...corrida } = largada;
 
+  let luzes: Promise<void> | null = null;
   const preparacao: PreparacaoDaCorrida | undefined = corrida.preparacao && {
     classificacao: corrida.preparacao.classificacao,
     luzes: corrida.preparacao.luzes,
@@ -102,10 +103,11 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
       return resposta;
     },
     // A resposta das luzes só chega quando elas apagam (o tempo é sorteado no servidor).
-    acender: () =>
-      Promise.resolve({
-        apagaram: pedir<{ apagou: true }>(`/corridas/${id}/luzes`, {}).then(() => undefined),
-      }),
+    // Pedida uma vez só: a tela pode montar de novo e pedir outra vez.
+    acender: () => {
+      luzes ??= pedir<{ apagou: true }>(`/corridas/${id}/luzes`, {}).then(() => undefined);
+      return Promise.resolve({ apagaram: luzes });
+    },
     reagir: (reacao, queimou) =>
       pedir<RespostaDaReacaoDTO>(`/corridas/${id}/luzes/reacao`, { reacao, queimou }),
   };
@@ -149,6 +151,7 @@ export function largarNoNavegador(
   const comClassificacao = pedido.classificacao !== false;
   const classificacao = comClassificacao ? new Classificacao(pedidoDoMotor) : null;
   let apagouEm: number | null = null;
+  let apagaram: Promise<void> | null = null;
   let reagiu = false;
   const recomecar = () => {
     motor = new CorridaAoVivo(pedidoDoMotor);
@@ -204,15 +207,14 @@ export function largarNoNavegador(
         return { sessao, largada: nova };
       },
       acender: async () => {
-        apagouEm = null;
-        return {
-          apagaram: new Promise<void>((resolver) => {
-            window.setTimeout(() => {
-              apagouEm = performance.now();
-              resolver();
-            }, esperaDasLuzes());
-          }),
-        };
+        // Uma vez só, mesmo que a tela peça de novo.
+        apagaram ??= new Promise<void>((resolver) => {
+          window.setTimeout(() => {
+            apagouEm = performance.now();
+            resolver();
+          }, esperaDasLuzes());
+        });
+        return { apagaram };
       },
       reagir: async (reacao, queimou) => {
         const valeu = queimou || (apagouEm === null && reacao !== null) ? -1 : reacao;

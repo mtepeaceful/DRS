@@ -609,6 +609,7 @@ kbd {
 
 .pneusDoBox {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -1024,6 +1025,17 @@ kbd {
 /* Celular: pista em cima, rádio numa linha, torre rolando e o painel fixo embaixo. */
 
 @media (max-width: 900px) {
+  .pneusDoBox {
+    gap: 0.35rem;
+  }
+
+  .pneuDoBox,
+  .pneuDoBoxAtivo {
+    width: 40px;
+    height: 40px;
+    border-width: 3px;
+  }
+
   .corrida {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(220px, 1fr) auto auto;
@@ -1156,4 +1168,20 @@ kbd {
   .luzAcesa {
     box-shadow: none;
   }
+}
+
+.barra .bandeiraNaBarra {
+  position: relative;
+  top: auto;
+  right: auto;
+  justify-items: start;
+  max-width: none;
+}
+
+.barra .bandeiraNaBarra > div {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  width: min(320px, 80vw);
 }

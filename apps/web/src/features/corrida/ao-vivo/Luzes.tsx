@@ -208,7 +208,11 @@ export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar }: Props) {
               : t.instrucao}
       </p>
       {fase === 'resultado' && resposta && (
-        <p className={resposta.queimou ? styles.resultadoRuim : styles.resultadoDasLuzes}>
+        <p
+          className={
+            resposta.queimou || resposta.ganho < 0 ? styles.resultadoRuim : styles.resultadoDasLuzes
+          }
+        >
           {resposta.queimou
             ? t.queimouDica
             : resposta.reacao === null

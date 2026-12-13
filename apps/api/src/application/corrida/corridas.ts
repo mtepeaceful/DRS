@@ -534,6 +534,14 @@ export class Corridas {
       throw new ErroDaGaragem(409, 'LARGADA_JA_FOI', 'As luzes desta largada já apagaram.');
     }
 
+    if (!sessao.luzes.feita && sessao.classificacao && !sessao.classificacao.terminou) {
+      throw new ErroDaGaragem(
+        409,
+        'FALTA_A_CLASSIFICACAO',
+        'Termine a classificação antes da largada.',
+      );
+    }
+
     if (!sessao.luzes.feita) {
       const { apagouEm } = sessao.luzes;
       let reacao: number | null;

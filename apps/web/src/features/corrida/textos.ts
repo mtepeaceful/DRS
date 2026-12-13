@@ -77,7 +77,7 @@ export const TEXTOS_DA_CORRIDA = {
             ? 'Chuva forte! Hora do pneu de chuva.'
             : 'Começa a chover. Hora do intermediário.';
         case 'volta-mais-rapida':
-          return `Volta mais rápida: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
+          return `Volta mais rápida: ${nome(evento.carro)}, ${tempoDaVolta(evento.tempo, 'pt')}.`;
         case 'boost':
           return `${nome(evento.carro)} usa o boost de ultrapassagem.`;
         case 'erro':
@@ -163,7 +163,7 @@ export const TEXTOS_DA_CORRIDA = {
             ? 'Heavy rain! Time for wet tyres.'
             : 'It starts to rain. Time for intermediates.';
         case 'volta-mais-rapida':
-          return `Fastest lap: ${nome(evento.carro)}, ${evento.tempo?.toFixed(3) ?? ''} s.`;
+          return `Fastest lap: ${nome(evento.carro)}, ${tempoDaVolta(evento.tempo, 'en')}.`;
         case 'boost':
           return `${nome(evento.carro)} uses the overtaking boost.`;
         case 'erro':
@@ -209,3 +209,12 @@ export const COR_DO_PNEU: Record<Composto, string> = {
   intermediario: '#34c759',
   chuva: '#0a84ff',
 };
+
+/** Tempo de volta como no cronômetro da F1: 1:08,322 (pt) ou 1:08.322 (en). */
+export function tempoDaVolta(segundos: number | undefined, idioma: 'pt' | 'en') {
+  if (segundos === undefined) return '';
+  const minutos = Math.floor(segundos / 60);
+  const resto = (segundos - minutos * 60).toFixed(3).padStart(6, '0');
+  const texto = minutos > 0 ? `${minutos}:${resto}` : `${resto} s`;
+  return idioma === 'pt' ? texto.replace('.', ',') : texto;
+}

@@ -224,7 +224,7 @@ describe('sala ao vivo', () => {
     expect(largadaDele.corrida.carros[1]).toMatchObject({ dono: 'Gabi' });
     expect(largadaDele.corrida.voltasDaCorrida).toEqual(largadaDela.corrida.voltasDaCorrida);
     expect(JSON.stringify(largadaDele)).not.toContain('semente');
-    expect(largadaDele.corrida.preparacao).toEqual({ classificacao: true, luzes: true });
+    expect(largadaDele.corrida.preparacao).toEqual({ classificacao: true, luzes: true, sessao: 0 });
 
     // Antes da classificação e das luzes, pedir volta não anda nada.
     anfitriao.mandar({ tipo: 'volta', numero: 1, decisao });
@@ -376,6 +376,6 @@ describe('sala ao vivo', () => {
     const largada = await deVolta.esperar('largada');
     expect(largada.corrida.voce).toBe(1);
     expect(largada.corrida.voltasDaCorrida).toHaveLength(3);
-    expect(largada.corrida.preparacao).toEqual({ classificacao: false, luzes: false });
+    expect(largada.corrida.preparacao).toEqual({ classificacao: false, luzes: false, sessao: 3 });
   });
 });

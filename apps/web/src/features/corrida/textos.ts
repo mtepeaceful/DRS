@@ -102,6 +102,10 @@ export const TEXTOS_DA_CORRIDA = {
           return 'Bandeira vermelha! Corrida interrompida: troca de pneu grátis e relargada parada.';
         case 'bandeira-azul':
           return `Bandeira azul para ${nome(evento.carro)}: deixa o líder passar.`;
+        case 'largada-queimada':
+          return `Largada queimada de ${nome(evento.carro)}: punição de 5 s no fim.`;
+        case 'punicao':
+          return `${nome(evento.carro)} cumpre a punição de ${evento.tempo ?? 5} s pela largada queimada.`;
       }
     },
     volta: (volta: number, total: number) => `Volta ${Math.min(volta, total)} de ${total}`,
@@ -184,6 +188,10 @@ export const TEXTOS_DA_CORRIDA = {
           return 'Red flag! Race stopped: free tyre change and a standing restart.';
         case 'bandeira-azul':
           return `Blue flag for ${nome(evento.carro)}: let the leader through.`;
+        case 'largada-queimada':
+          return `Jump start by ${nome(evento.carro)}: 5 s penalty at the finish.`;
+        case 'punicao':
+          return `${nome(evento.carro)} serves the ${evento.tempo ?? 5} s jump start penalty.`;
       }
     },
     volta: (volta: number, total: number) => `Lap ${Math.min(volta, total)} of ${total}`,

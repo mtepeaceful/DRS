@@ -420,7 +420,14 @@ export const corridaAoVivoSchema = z.object({
   /** Volta 0 (largada) em diante. */
   voltasDaCorrida: z.array(voltaDaCorridaSchema),
   /** O que vem antes da 1ª volta: a classificação (o grid muda depois) e as luzes. */
-  preparacao: z.object({ classificacao: z.boolean(), luzes: z.boolean() }).optional(),
+  preparacao: z
+    .object({
+      classificacao: z.boolean(),
+      luzes: z.boolean(),
+      /** A sessão da classificação da vez (0 = Q1), para quem volta para a sala no meio. */
+      sessao: z.number().int().optional(),
+    })
+    .optional(),
 });
 
 export type CorridaAoVivoDTO = z.infer<typeof corridaAoVivoSchema>;

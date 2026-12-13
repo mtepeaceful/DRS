@@ -7,12 +7,34 @@ import {
   type MensagemParaASala,
   type MudancaDaVoltaDTO,
   mensagemDaSalaSchema,
+  type RespostaDaClassificacaoDTO,
+  type RespostaDaReacaoDTO,
+  SESSOES_DA_CLASSIFICACAO,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BASE_DA_API } from '../../shared/api/http';
 import { pedir } from '../conta/api';
-import type { FonteDaCorrida } from '../corrida/ao-vivo/fonte';
+import type { FonteDaCorrida, PreparacaoDaCorrida } from '../corrida/ao-vivo/fonte';
+
+/** Avisos que chegam pela sala, por chave: quem espera recebe na hora em que chega (ou já). */
+class Avisos<T> {
+  private readonly valores = new Map<number, T>();
+  private readonly esperas = new Map<number, ((valor: T) => void)[]>();
+
+  dar(chave: number, valor: T) {
+    this.valores.set(chave, valor);
+    for (const resolver of this.esperas.get(chave) ?? []) resolver(valor);
+    this.esperas.delete(chave);
+  }
+
+  esperar(chave: number) {
+    if (this.valores.has(chave)) return Promise.resolve(this.valores.get(chave) as T);
+    return new Promise<T>((resolver) => {
+      this.esperas.set(chave, [...(this.esperas.get(chave) ?? []), resolver]);
+    });
+  }
+}
 
 /** O endereço do WebSocket da sala: direto na API (o site estático não repassa conexões abertas). */
 export function enderecoDoAoVivo(codigo: string, bilhete: string) {
@@ -44,6 +66,12 @@ export class FonteDaSala implements FonteDaCorrida {
   } | null = null;
 
   private readonly ouvintes = new Set<(voltas: VoltaDaCorrida[]) => void>();
+  private readonly decidir = new Avisos<true>();
+  private readonly sessoes = new Avisos<RespostaDaClassificacaoDTO>();
+  /** 0 = as luzes acenderam; 1 = apagaram. */
+  private readonly luzes = new Avisos<true>();
+  private readonly reacoes = new Avisos<RespostaDaReacaoDTO>();
+  readonly preparacao?: PreparacaoDaCorrida;
   private fim: { fim: FimDaCorridaDTO | null } | null = null;
   private esperandoOFim: ((fim: FimDaCorridaDTO | null) => void)[] = [];
 
@@ -54,6 +82,66 @@ export class FonteDaSala implements FonteDaCorrida {
     this.corrida = corrida;
     this.entregues = corrida.voltasDaCorrida.length;
     corrida.voltasDaCorrida.forEach((volta) => this.voltas.set(volta.volta, { volta, fim: null }));
+
+    const preparacao = corrida.preparacao;
+    if (preparacao && (preparacao.classificacao || preparacao.luzes)) {
+      this.preparacao = {
+        classificacao: preparacao.classificacao,
+        luzes: preparacao.luzes,
+        sessao: preparacao.sessao ?? 0,
+        sincronizada: true,
+        esperarADecisao: (numero) => this.decidir.esperar(numero).then(() => undefined),
+        classificar: (numero, decisao) => {
+          this.mandar({ tipo: 'classificacao', sessao: numero, decisao });
+          return this.sessoes.esperar(numero);
+        },
+        acender: async () => {
+          await this.luzes.esperar(0);
+          return { apagaram: this.luzes.esperar(1).then(() => undefined) };
+        },
+        reagir: (reacao, queimou) => {
+          this.mandar({ tipo: 'reacao', reacao, queimou });
+          return this.reacoes.esperar(0);
+        },
+      };
+    }
+  }
+
+  /** A preparação da corrida pela sala: escolhas, sessões, luzes e reações. */
+  receberPreparacao(mensagem: MensagemDaSala) {
+    switch (mensagem.tipo) {
+      case 'decidir':
+        this.decidir.dar(mensagem.sessao, true);
+        break;
+      case 'sessao': {
+        const numero = SESSOES_DA_CLASSIFICACAO.indexOf(mensagem.sessao.sessao);
+        if (mensagem.largada) this.trocarLargada(mensagem.largada);
+        this.sessoes.dar(numero, { sessao: mensagem.sessao, largada: mensagem.largada });
+        break;
+      }
+      case 'luzes':
+        this.luzes.dar(0, true);
+        break;
+      case 'apagar':
+        this.luzes.dar(1, true);
+        break;
+      case 'reacoes': {
+        this.trocarLargada(mensagem.largada);
+        const minha = mensagem.reacoes.find((item) => item.carro === this.corrida.voce);
+        this.reacoes.dar(0, {
+          reacao: minha?.reacao ?? null,
+          queimou: minha?.queimou ?? false,
+          ganho: minha?.ganho ?? 0,
+        });
+        break;
+      }
+    }
+  }
+
+  /** O grid da classificação muda a largada (a volta 0). */
+  private trocarLargada(largada: VoltaDaCorrida) {
+    this.corrida.voltasDaCorrida = [largada, ...this.corrida.voltasDaCorrida.slice(1)];
+    this.voltas.set(0, { volta: largada, fim: null });
   }
 
   /** Uma volta que chegou pela sala (para todo mundo, na mesma hora). */
@@ -188,6 +276,13 @@ export function useSala(codigo: string, ativa: boolean) {
           break;
         case 'fim':
           fonte.current?.receberFim(mensagem.fim);
+          break;
+        case 'decidir':
+        case 'sessao':
+        case 'luzes':
+        case 'apagar':
+        case 'reacoes':
+          fonte.current?.receberPreparacao(mensagem);
           break;
         case 'erro':
           setErro({ codigo: mensagem.codigo, apelido: mensagem.apelido });

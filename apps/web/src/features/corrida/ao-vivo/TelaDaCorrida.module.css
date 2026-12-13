@@ -1,0 +1,1159 @@
+/* A corrida em tela cheia: barra, rádio, pista, torre de posições e o painel do carro. */
+
+.camada {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  outline: none;
+}
+
+.camada > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 0.3em;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 4px;
+  font: 600 0.7rem/1.5 inherit;
+  text-align: center;
+  color: var(--cor-texto-suave);
+}
+
+/* Barra de cima */
+
+.barra {
+  grid-area: barra;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 64px;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--cor-linha);
+  background: var(--cor-superficie);
+  flex-wrap: wrap;
+}
+
+.tituloDaBarra {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tituloDaBarra span {
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+}
+
+.botaoDaBarra,
+.botaoDaCamera {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.botaoDaBarra:hover,
+.botaoDaCamera:hover {
+  background: var(--cor-superficie-alta);
+}
+
+.botaoDaBarra:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.botaoDaBarra:focus-visible,
+.botaoDaCamera:focus-visible,
+.segmento:focus-visible,
+.segmentoAtivo:focus-visible,
+.pneuDoBox:focus-visible,
+.pneuDoBoxAtivo:focus-visible,
+.botaoDoBoost:focus-visible,
+.botaoPronto:focus-visible,
+.botaoDeLargar:focus-visible,
+.velocidade:focus-visible,
+.velocidadeAtiva:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.voltaNaBarra {
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border-radius: 8px;
+  background: var(--cor-superficie-alta);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.voltaNaBarra strong {
+  font-size: 1.15rem;
+}
+
+.chipDaChuva,
+.chipVermelho {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: #1d3a52;
+  color: #cfe7ff;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.chipVermelho {
+  background: var(--cor-corrida-fundo);
+  color: #fff;
+}
+
+.posicaoNaBarra {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}
+
+.posicaoNaBarra strong {
+  color: var(--cor-texto);
+  font-size: 1.15rem;
+}
+
+.controlesDaBarra {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.velocidades {
+  display: flex;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.velocidade,
+.velocidadeAtiva {
+  min-width: 44px;
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  cursor: pointer;
+}
+
+.velocidadeAtiva {
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+  font-weight: 700;
+}
+
+/* A grade da corrida */
+
+.corrida {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 300px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'barra barra barra'
+    'radio mapa torre'
+    'dock dock dock';
+  height: 100%;
+  min-height: 0;
+  background: var(--cor-fundo);
+}
+
+.corridaDoReplay {
+  height: min(82vh, 780px);
+  border: 1px solid var(--cor-linha);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+/* Rádio */
+
+.radio,
+.radioCompacto {
+  grid-area: radio;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-right: 1px solid var(--cor-linha);
+  overflow: hidden;
+}
+
+.radioAoVivo {
+  min-height: 5.5rem;
+}
+
+.mensagemPrincipal {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border-left: 4px solid currentColor;
+  background: var(--cor-superficie-alta);
+  animation: entrar 0.35s ease-out;
+}
+
+.mensagemPrincipal .textoDoRadio {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--cor-texto);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.urgente {
+  background: rgb(216 21 0 / 0.22);
+}
+
+.quem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fia {
+  color: #8ab8ff;
+}
+
+.equipe {
+  color: #5fd38d;
+}
+
+.silencio {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+}
+
+.anteriores {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anteriores li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid currentColor;
+  opacity: 0.85;
+}
+
+.anteriores .textoDoRadio {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Pista */
+
+.mapa,
+.mapaDaClassificacao {
+  grid-area: mapa;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.botaoDaCamera {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  background: rgb(10 10 11 / 0.8);
+}
+
+.pausado,
+.esperando,
+.juntos {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.85);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.pausado {
+  top: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.esperando {
+  top: 3.5rem;
+  color: var(--cor-texto-suave);
+}
+
+.juntos {
+  bottom: 1rem;
+  left: 1rem;
+  transform: none;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.dicaDosAtalhos {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  max-width: 340px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 12px;
+  background: rgb(19 19 21 / 0.95);
+  font-size: 0.85rem;
+}
+
+.dicaDosAtalhos p {
+  margin: 0 0 0.4rem;
+}
+
+.erro {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 1rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: rgb(216 21 0 / 0.9);
+}
+
+.resultadoNaTela {
+  position: absolute;
+  inset: 1rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: auto;
+}
+
+.resultadoNaTela > * {
+  width: min(520px, 100%);
+  padding: 1.25rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 16px;
+  background: rgb(19 19 21 / 0.97);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+}
+
+/* Torre de posições */
+
+.torre {
+  grid-area: torre;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-left: 1px solid var(--cor-linha);
+  overflow: auto;
+}
+
+.tituloDaTorre {
+  margin: 0.25rem 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.linhasDaTorre {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linhaDaTorre {
+  display: grid;
+  grid-template-columns: 24px 6px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 30px;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.linhaSua {
+  background: rgb(255 255 255 / 0.1);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 #fff;
+}
+
+.linhaRival {
+  background: rgb(0 210 255 / 0.1);
+  box-shadow: inset 3px 0 0 #00d2ff;
+}
+
+.linhaNoCorte,
+.linhaFora {
+  color: var(--cor-texto-suave);
+}
+
+.linhaFora {
+  opacity: 0.7;
+}
+
+.posicaoNaTorre {
+  text-align: right;
+  color: var(--cor-texto-suave);
+}
+
+.corNaTorre {
+  width: 6px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.nomeNaTorre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tempoNaTorre {
+  grid-column: -2;
+  color: var(--cor-texto-suave);
+  font-size: 0.82rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.anulada {
+  color: var(--cor-perigo);
+  font-style: normal;
+}
+
+.linhaDeCorte {
+  margin: 0.3rem 0;
+  padding-top: 0.25rem;
+  border-top: 2px dashed var(--cor-corrida);
+  color: var(--cor-corrida);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* O painel do seu carro */
+
+.dock,
+.dockDaClassificacao,
+.dockDosMomentos {
+  grid-area: dock;
+  border-top: 1px solid var(--cor-linha);
+  background: var(--cor-superficie);
+}
+
+.dock {
+  display: grid;
+  grid-template-columns: 190px 170px minmax(240px, 290px) minmax(0, 1fr) 320px;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.cartaoDoDock,
+.cartaoDoBoost {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-fundo);
+}
+
+.rotulo {
+  padding: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.valorDoDock {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.barraDoDock {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cor-superficie-alta);
+  overflow: hidden;
+}
+
+.barraDoDock > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s linear;
+}
+
+.cargaDoBoost {
+  background: #00d2ff;
+}
+
+.detalheDoDock {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.avisosDoDock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78rem;
+}
+
+.avisosDoDock li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+
+.segmentado {
+  display: flex;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.segmento,
+.segmentoAtivo {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.segmento + .segmento,
+.segmento + .segmentoAtivo,
+.segmentoAtivo + .segmento {
+  border-left: 1px solid var(--cor-linha-forte);
+}
+
+.segmento:hover {
+  background: var(--cor-superficie-alta);
+}
+
+.segmentoAtivo {
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+  font-weight: 700;
+}
+
+.pneusDoBox {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pneuDoBox,
+.pneuDoBoxAtivo {
+  width: 44px;
+  height: 44px;
+  border: 4px solid;
+  border-radius: 50%;
+  background: #111;
+  color: #fff;
+  font: 700 0.8rem/1 inherit;
+  cursor: pointer;
+}
+
+.pneuDoBoxAtivo {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.confirmacao p {
+  margin: 0 0 0.4rem;
+  font-size: 0.88rem;
+}
+
+.botoesDaConfirmacao {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.botoesDaConfirmacao > button {
+  flex: 1;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+}
+
+.botaoDoBoost,
+.botaoDoBoostLigado {
+  min-height: 56px;
+  border: 0;
+  border-radius: 12px;
+  background: #00d2ff;
+  color: #001a22;
+  font: 800 1.05rem/1 inherit;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.botaoDoBoost kbd,
+.botaoDoBoostLigado kbd {
+  border-color: rgb(0 26 34 / 0.4);
+  color: inherit;
+}
+
+.botaoDoBoost:disabled {
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto-suave);
+  cursor: default;
+}
+
+.botaoDoBoostLigado {
+  background: #fff;
+  box-shadow: 0 0 24px rgb(0 210 255 / 0.6);
+}
+
+.dockDosMomentos {
+  max-height: 168px;
+  padding: 0.5rem 1rem;
+  overflow: auto;
+}
+
+.momentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.3rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.momentos li {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.voltaDoMomento {
+  min-width: 3.5em;
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.botaoLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Classificação */
+
+.classificacao {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 320px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'faixa faixa faixa'
+    'radio mapa torre'
+    'dock dock dock';
+  min-height: 0;
+}
+
+.faixaDaSessao {
+  grid-area: faixa;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--cor-linha);
+  flex-wrap: wrap;
+}
+
+.faixaDaSessao .botaoDaBarra {
+  margin-left: auto;
+}
+
+.sessoes {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessao,
+.sessaoAtual,
+.sessaoFeita {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--cor-linha-forte);
+  color: var(--cor-texto-suave);
+  font-weight: 700;
+}
+
+.sessaoAtual {
+  background: var(--cor-corrida-fundo);
+  border-color: var(--cor-corrida-fundo);
+  color: #fff;
+}
+
+.sessaoFeita {
+  color: var(--cor-texto);
+}
+
+.detalheDaSessao {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}
+
+.dockDaClassificacao {
+  display: grid;
+  grid-template-columns: 130px repeat(3, minmax(0, 1fr)) 210px;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.75rem 1rem;
+  min-height: 150px;
+}
+
+.prazo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.prazo strong {
+  font-size: 2.4rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.prazo > span {
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.barraDoPrazo {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cor-superficie-alta);
+}
+
+.barraDoPrazo > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--cor-corrida);
+  transition: width 1s linear;
+}
+
+.grupoDaEscolha {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-fundo);
+}
+
+.grupoDaEscolha legend {
+  padding: 0 0.25rem;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.grupoDaEscolha p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.pronto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pronto p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.botaoPronto {
+  min-height: 56px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cor-corrida-fundo);
+  color: #fff;
+  font: 800 1.05rem/1 inherit;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.botaoPronto:hover {
+  background: var(--cor-corrida-fundo-ativo);
+}
+
+.estadoDaSessao {
+  grid-column: 1 / -1;
+  margin: 0;
+  align-self: center;
+  color: var(--cor-texto-suave);
+  font-size: 1rem;
+}
+
+/* Luzes */
+
+.luzes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem 1rem;
+  overflow: auto;
+  text-align: center;
+}
+
+.cabecalhoDasLuzes h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.cabecalhoDasLuzes p {
+  margin: 0.25rem 0 0;
+  color: var(--cor-texto-suave);
+}
+
+.painelDeLuzes {
+  display: flex;
+  gap: clamp(0.5rem, 2vw, 1.25rem);
+  padding: 1rem 1.25rem;
+  border-radius: 16px;
+  background: #050506;
+  border: 1px solid var(--cor-linha);
+}
+
+.coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: #18181b;
+}
+
+.luz,
+.luzAcesa {
+  width: clamp(36px, 8vw, 64px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #2a0b08;
+  border: 2px solid #3a1410;
+}
+
+.luzAcesa {
+  background: radial-gradient(circle at 35% 35%, #ff8a75, #ff1e00 60%, #a10f00);
+  border-color: #ff3b1f;
+  box-shadow: 0 0 24px rgb(255 40 10 / 0.75);
+}
+
+.estadoDasLuzes {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.resultadoDasLuzes,
+.resultadoRuim {
+  margin: 0;
+  color: var(--cor-sucesso);
+}
+
+.resultadoRuim {
+  color: var(--cor-perigo);
+}
+
+.botaoDeLargar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: min(320px, 90vw);
+  min-height: 88px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #000;
+  font: 900 1.6rem/1 inherit;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.botaoDeLargar span {
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  opacity: 0.6;
+}
+
+.botaoDeLargar:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.automatica {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: 420px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.automatica input {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.15rem;
+}
+
+.automatica small {
+  display: block;
+  color: var(--cor-texto-suave);
+}
+
+.regrasDasLuzes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
+}
+
+.regrasDasLuzes li {
+  padding: 0.75rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+}
+
+.regrasDasLuzes strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--cor-texto);
+}
+
+/* Celular: pista em cima, rádio numa linha, torre rolando e o painel fixo embaixo. */
+
+@media (max-width: 900px) {
+  .corrida {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(220px, 1fr) auto auto;
+    grid-template-areas:
+      'barra'
+      'radio'
+      'mapa'
+      'torre'
+      'dock';
+  }
+
+  .barra {
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    min-height: 0;
+  }
+
+  .tituloDaBarra {
+    display: none;
+  }
+
+  .controlesDaBarra .velocidades {
+    display: none;
+  }
+
+  .radio,
+  .radioCompacto {
+    padding: 0.5rem 0.6rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--cor-linha);
+  }
+
+  .radioAoVivo {
+    min-height: 0;
+  }
+
+  .mensagemPrincipal {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .mensagemPrincipal .textoDoRadio {
+    display: inline;
+    margin: 0 0 0 0.4rem;
+    font-size: 0.9rem;
+  }
+
+  .anteriores {
+    display: none;
+  }
+
+  .torre {
+    max-height: 112px;
+    border-left: 0;
+    border-top: 1px solid var(--cor-linha);
+    padding: 0.4rem 0.6rem;
+  }
+
+  .torre .tituloDaTorre {
+    display: none;
+  }
+
+  .dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.5rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .cartaoDoDock,
+  .cartaoDoBoost {
+    padding: 0.5rem;
+  }
+
+  .cartaoDoBoost {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .dock kbd,
+  .barra kbd,
+  .botaoDaCamera kbd {
+    display: none;
+  }
+
+  .dicaDosAtalhos {
+    display: none;
+  }
+
+  .classificacao {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(160px, 1fr) auto auto;
+    grid-template-areas:
+      'faixa'
+      'radio'
+      'mapa'
+      'torre'
+      'dock';
+  }
+
+  .dockDaClassificacao {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .prazo {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .regrasDasLuzes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .corridaDoReplay {
+    height: auto;
+    min-height: 90vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mensagemPrincipal {
+    animation: none;
+  }
+
+  .barraDoDock > span,
+  .barraDoPrazo > span {
+    transition: none;
+  }
+
+  .botaoDoBoostLigado,
+  .luzAcesa {
+    box-shadow: none;
+  }
+}

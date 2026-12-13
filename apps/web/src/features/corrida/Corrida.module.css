@@ -803,3 +803,22 @@
   background: #00c2ff;
   box-shadow: 0 0 8px rgba(0, 194, 255, 0.6);
 }
+
+.opcaoDeLinha {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.opcaoDeLinha input {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.1rem;
+}
+
+.opcaoDeLinha > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}

@@ -1,0 +1,200 @@
+import {
+  type EventoAoVivo,
+  GASTO_DO_BOOST,
+  JANELA_DO_BOOST,
+  type VoltaDaCorrida,
+} from '@drs/contracts';
+import { distanciaAteAFrente } from './relogio';
+
+/** Quem fala no rádio: a direção de prova (FIA) ou a sua equipe. */
+export type QuemFala = 'fia' | 'equipe';
+
+export interface MensagemDoRadio {
+  id: string;
+  quem: QuemFala;
+  volta: number;
+  texto: string;
+  /** Mensagem que pede atenção (box, punição, bandeira vermelha). */
+  urgente?: boolean;
+}
+
+/** O que a equipe fala do seu carro, volta a volta (o resto vem dos momentos da corrida). */
+export interface TextosDoRadio {
+  evento: (evento: EventoAoVivo, nome: (indice?: number) => string) => string;
+  passou: (quem: string, posicao: number) => string;
+  foiPassado: (quem: string, posicao: number) => string;
+  box: (composto: string, parado: string) => string;
+  pneuGasto: (desgaste: number) => string;
+  bateriaBaixa: (bateria: number) => string;
+  boostLiberado: (distancia: string) => string;
+  dano: string;
+  semBateria: string;
+  chuva: string;
+  chuvaForte: string;
+  toque: (quem: string) => string;
+  queimou: string;
+  punicao: (tempo: number) => string;
+  composto: (composto: string) => string;
+  segundos: (valor: number) => string;
+}
+
+/** Os momentos que a direção de prova anuncia para todos. */
+const DA_FIA = new Set<EventoAoVivo['tipo']>([
+  'vsc',
+  'vsc-fim',
+  'safety-car',
+  'safety-car-sai',
+  'relargada',
+  'bandeira-vermelha',
+  'erro',
+  'batida',
+  'largada-queimada',
+  'punicao',
+  'volta-mais-rapida',
+]);
+
+/**
+ * As mensagens do rádio até a volta `ate` do líder: a FIA avisa bandeiras,
+ * safety car, punições e a volta mais rápida; a sua equipe fala do seu carro
+ * (box, pneu, bateria, distância para o boost, dano e posições).
+ */
+export function mensagensDoRadio(
+  voltas: readonly VoltaDaCorrida[],
+  ate: number,
+  voce: number | null,
+  nome: (indice?: number) => string,
+  t: TextosDoRadio,
+  terminou = false,
+): MensagemDoRadio[] {
+  const mensagens: MensagemDoRadio[] = [];
+  const ultima = Math.min(ate, voltas.length - 1);
+
+  for (let numero = 0; numero <= ultima; numero += 1) {
+    const volta = voltas[numero];
+    if (!volta) continue;
+    const posicaoNa = (indice: number) => volta.ordem.indexOf(indice) + 1;
+
+    volta.eventos.forEach((evento, ordem) => {
+      const id = `${numero}-${evento.tipo}-${ordem}`;
+      if (evento.tipo === 'volta-mais-rapida' && !terminou) return;
+      const meu = voce !== null && evento.carro === voce;
+
+      if (DA_FIA.has(evento.tipo)) {
+        // A punição e a largada queimada do seu carro vêm da FIA e a equipe confirma.
+        mensagens.push({
+          id,
+          quem: 'fia',
+          volta: numero,
+          texto: t.evento(evento, nome),
+          urgente: evento.tipo === 'bandeira-vermelha' || (meu && evento.tipo === 'punicao'),
+        });
+        if (meu && evento.tipo === 'largada-queimada') {
+          mensagens.push({ id: `${id}-eq`, quem: 'equipe', volta: numero, texto: t.queimou });
+        }
+        return;
+      }
+      if (evento.tipo === 'bandeira-azul' && meu) {
+        mensagens.push({ id, quem: 'fia', volta: numero, texto: t.evento(evento, nome) });
+        return;
+      }
+      if (voce === null) return;
+
+      switch (evento.tipo) {
+        case 'ultrapassagem':
+          if (evento.carro === voce) {
+            mensagens.push({
+              id,
+              quem: 'equipe',
+              volta: numero,
+              texto: t.passou(nome(evento.alvo), posicaoNa(voce)),
+            });
+          } else if (evento.alvo === voce) {
+            mensagens.push({
+              id,
+              quem: 'equipe',
+              volta: numero,
+              texto: t.foiPassado(nome(evento.carro), posicaoNa(voce)),
+            });
+          }
+          break;
+        case 'parada':
+          if (meu) {
+            mensagens.push({
+              id,
+              quem: 'equipe',
+              volta: numero,
+              texto: t.box(t.composto(evento.composto ?? 'duro'), t.segundos(evento.parado ?? 0)),
+            });
+          }
+          break;
+        case 'dano':
+          if (meu)
+            mensagens.push({ id, quem: 'equipe', volta: numero, texto: t.dano, urgente: true });
+          break;
+        case 'bateria':
+          if (meu) mensagens.push({ id, quem: 'equipe', volta: numero, texto: t.semBateria });
+          break;
+        case 'toque':
+          if (meu || evento.alvo === voce) {
+            const outro = meu ? evento.alvo : evento.carro;
+            mensagens.push({ id, quem: 'equipe', volta: numero, texto: t.toque(nome(outro)) });
+          }
+          break;
+        case 'chuva':
+          mensagens.push({
+            id,
+            quem: 'equipe',
+            volta: numero,
+            texto: evento.clima === 'forte' ? t.chuvaForte : t.chuva,
+          });
+          break;
+        default:
+          break;
+      }
+    });
+
+    // O estado do seu carro no fim da volta: a equipe avisa quando algo muda.
+    if (voce === null || numero === 0) continue;
+    const agora = volta.carros[voce];
+    const antes = voltas[numero - 1]?.carros[voce];
+    if (!agora || !antes || agora.tempo === null) continue;
+
+    if (agora.desgaste >= 70 && antes.desgaste < 70 && agora.box === null) {
+      mensagens.push({
+        id: `${numero}-pneu`,
+        quem: 'equipe',
+        volta: numero,
+        texto: t.pneuGasto(Math.min(100, agora.desgaste)),
+        urgente: true,
+      });
+    }
+    if (agora.bateria < 20 && antes.bateria >= 20) {
+      mensagens.push({
+        id: `${numero}-bateria`,
+        quem: 'equipe',
+        volta: numero,
+        texto: t.bateriaBaixa(agora.bateria),
+      });
+    }
+    if (numero < voltas.length - 1 || numero < ate) {
+      const temCarga = (estado: typeof agora) =>
+        estado.boosts > 0 &&
+        estado.bateria >= GASTO_DO_BOOST &&
+        (estado.recargaDoBoost === undefined || estado.recargaDoBoost >= 100);
+      const distancia = distanciaAteAFrente(voltas.slice(0, numero + 1), voce);
+      const distanciaAntes = distanciaAteAFrente(voltas.slice(0, numero), voce);
+      const pode = distancia !== null && distancia <= JANELA_DO_BOOST && temCarga(agora);
+      const podia = distanciaAntes !== null && distanciaAntes <= JANELA_DO_BOOST && temCarga(antes);
+      if (pode && !podia) {
+        mensagens.push({
+          id: `${numero}-boost`,
+          quem: 'equipe',
+          volta: numero,
+          texto: t.boostLiberado(t.segundos(distancia)),
+        });
+      }
+    }
+  }
+
+  return mensagens;
+}

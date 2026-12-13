@@ -13,6 +13,11 @@ export type SessaoDaClassificacao = (typeof SESSOES_DA_CLASSIFICACAO)[number];
 /** Quantos seguem depois de cada sessão (o resto larga atrás, na ordem). */
 export const PASSAM_DA_SESSAO = [17, 10, Number.POSITIVE_INFINITY] as const;
 
+/** As luzes apagam entre 0,2 e 3 s depois de acenderem as 5 (uma por segundo), em ms. */
+export function esperaDasLuzes(sortear: () => number = Math.random) {
+  return 5000 + 200 + Math.round(sortear() * 2800);
+}
+
 /** Segundos para escolher antes de cada sessão (depois, a equipe decide). */
 export const TEMPO_PARA_DECIDIR = 8;
 

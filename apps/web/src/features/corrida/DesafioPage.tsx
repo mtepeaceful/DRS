@@ -12,7 +12,7 @@ import { equipePorId } from '../montagem/catalogo';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { caminhoDoPerfil } from '../perfil/api';
 import { desafio, useAtualizarCarteira } from './api';
-import { CorridaAoVivoTela } from './ao-vivo/CorridaAoVivoTela';
+import { TelaDaCorrida } from './ao-vivo/TelaDaCorrida';
 import { type FonteDaCorrida, largarNoServidor } from './ao-vivo/fonte';
 import { type Largada, Preparacao } from './Preparacao';
 import { ResultadoFinal } from './ResultadoFinal';
@@ -214,17 +214,17 @@ export function DesafioPage() {
         </section>
 
         {naPista && (
-          <section
-            className={`${styles.cartao} ${styles.cartaoDaCorrida}`}
-            aria-label={t.sobretitulo}
+          <TelaDaCorrida
+            key={naPista.chave}
+            fonte={naPista.fonte}
+            titulo={`${t.sobretitulo} · ${pista}`}
+            nomeDaPista={pista}
+            aoTerminar={aoTerminar}
+            aoSair={() => {
+              setNaPista(null);
+              setFim(null);
+            }}
           >
-            <CorridaAoVivoTela
-              key={naPista.chave}
-              corrida={naPista.fonte.corrida}
-              fonte={naPista.fonte}
-              nomeDaPista={pista}
-              aoTerminar={aoTerminar}
-            />
             {fim && (
               <ResultadoFinal fim={fim.fim} abandonou={fim.abandonou} comPremio>
                 {fim.fim.id && (
@@ -246,7 +246,7 @@ export function DesafioPage() {
                 </div>
               </ResultadoFinal>
             )}
-          </section>
+          </TelaDaCorrida>
         )}
       </div>
     </>

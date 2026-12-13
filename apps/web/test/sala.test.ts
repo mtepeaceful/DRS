@@ -82,3 +82,60 @@ describe('fonte da sala ao vivo', () => {
     );
   });
 });
+
+describe('preparação da corrida na sala', () => {
+  it('escolhas, sessões, luzes e reações chegam pela sala, no ritmo do servidor', async () => {
+    const mandadas: MensagemParaASala[] = [];
+    const fonte = new FonteDaSala(
+      { ...corrida, preparacao: { classificacao: true, luzes: true, sessao: 0 } },
+      (mensagem) => mandadas.push(mensagem),
+    );
+    const preparacao = fonte.preparacao;
+    if (!preparacao) throw new Error('sem preparação');
+    expect(preparacao.sincronizada).toBe(true);
+
+    // A escolha só abre quando o servidor manda.
+    let abriu = false;
+    const espera = preparacao.esperarADecisao(0).then(() => {
+      abriu = true;
+    });
+    await Promise.resolve();
+    expect(abriu).toBe(false);
+    fonte.receberPreparacao({ tipo: 'decidir', sessao: 0, prazo: 8 });
+    await espera;
+
+    const escolha = { saida: 'tarde', volta: 'segura', pneu: 'novo' } as const;
+    const sessao = preparacao.classificar(0, escolha);
+    expect(mandadas.at(-1)).toEqual({ tipo: 'classificacao', sessao: 0, decisao: escolha });
+    const resultado = { sessao: 'Q1' as const, tempos: [], eliminados: [], vermelha: false };
+    fonte.receberPreparacao({ tipo: 'sessao', sessao: resultado, largada: null });
+    expect((await sessao).sessao).toEqual(resultado);
+
+    // Depois do Q3, a largada muda (o grid da classificação).
+    const nova = { ...volta(0), ordem: [1, 0] };
+    fonte.receberPreparacao({
+      tipo: 'sessao',
+      sessao: { ...resultado, sessao: 'Q3' },
+      largada: nova,
+    });
+    expect(fonte.corrida.voltasDaCorrida[0]?.ordem).toEqual([1, 0]);
+
+    // As luzes acendem e apagam juntas; a reação de cada um vem na lista de todos.
+    const acendeu = preparacao.acender();
+    fonte.receberPreparacao({ tipo: 'luzes' });
+    const { apagaram } = await acendeu;
+    fonte.receberPreparacao({ tipo: 'apagar' });
+    await apagaram;
+    const reagiu = preparacao.reagir(0.21, false);
+    expect(mandadas.at(-1)).toEqual({ tipo: 'reacao', reacao: 0.21, queimou: false });
+    fonte.receberPreparacao({
+      tipo: 'reacoes',
+      reacoes: [
+        { carro: 0, reacao: null, queimou: true, ganho: 0 },
+        { carro: 1, reacao: 0.21, queimou: false, ganho: 0 },
+      ],
+      largada: nova,
+    });
+    expect(await reagiu).toEqual({ reacao: 0.21, queimou: false, ganho: 0 });
+  });
+});

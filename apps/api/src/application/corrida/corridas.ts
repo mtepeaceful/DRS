@@ -9,6 +9,7 @@ import {
   type Composto,
   type DecisaoDaClassificacao,
   efeitoDaReacao,
+  esperaDasLuzes,
   type PedidoDaCorridaAoVivo,
   type PedidoDaReacaoDTO,
   CorridaAoVivo,
@@ -108,11 +109,6 @@ function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
     ...(largada?.grid ? { grid: largada.grid } : {}),
     ...(largada ? { luzes: { reacoes: largada.reacoes } } : {}),
   };
-}
-
-/** As luzes da largada apagam entre 0,2 e 3 s depois de acenderem as 5 (1 por segundo). */
-export function esperaDasLuzes(sortear: () => number) {
-  return 5000 + 200 + Math.round(sortear() * 2800);
 }
 
 /** Uma corrida acontecendo: fica na memória do servidor, com a semente em segredo. */

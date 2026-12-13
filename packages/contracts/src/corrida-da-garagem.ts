@@ -198,7 +198,7 @@ export const pedidoDeLargadaSchema = z.object({
   /** O código do link, no modo link. */
   codigo: z.string().max(16).optional(),
   /** Classificação antes da corrida (só o treino pode largar sem). */
-  classificacao: z.boolean().default(true),
+  classificacao: z.boolean().optional(),
 });
 
 export type PedidoDeLargadaDTO = z.infer<typeof pedidoDeLargadaSchema>;

@@ -1,5 +1,6 @@
 import {
   type CarroMontadoDTO,
+  Classificacao,
   CorridaAoVivo,
   type CorridaAoVivoDTO,
   carroNaTela,
@@ -7,16 +8,22 @@ import {
   carrosOficiais,
   circuitoDaCorrida,
   climasDaCorrida,
+  type DecisaoDaClassificacao,
   type DecisaoDaVolta,
+  efeitoDaReacao,
   ESTRATEGIA_PADRAO,
+  esperaDasLuzes,
   type FimDaCorridaDTO,
   type GridOficialDTO,
   juntarDecisao,
   type LargadaDTO,
   type MudancaDaVoltaDTO,
   novaSemente,
+  type PedidoDaCorridaAoVivo,
   type PedidoDeLargadaDTO,
   paraLargada,
+  type RespostaDaClassificacaoDTO,
+  type RespostaDaReacaoDTO,
   type RespostaDaMudancaDTO,
   refazerCorridaAoVivo,
   type RespostaDaVoltaDTO,
@@ -27,11 +34,39 @@ import {
 import { pedir } from '../../conta/api';
 
 /**
+ * O que vem antes da 1ª volta: a classificação (Q1, Q2 e Q3, com as suas
+ * escolhas) e as luzes da largada. O grid e a reação mudam a largada.
+ */
+export interface PreparacaoDaCorrida {
+  /** Tem classificação antes (o treino pode largar sem ela). */
+  classificacao: boolean;
+  /** Tem as luzes (false para quem volta para a sala depois da largada). */
+  luzes: boolean;
+  /** A sessão da vez (0 = Q1): quem volta para a sala no meio começa dela. */
+  sessao: number;
+  /** Na sala, o servidor dita o ritmo: ninguém pula nem pausa. */
+  sincronizada: boolean;
+  /** Espera a hora de escolher para a sessão `numero` (na sala, quando o servidor abre). */
+  esperarADecisao(numero: number): Promise<void>;
+  /** Corre a sessão com a sua escolha (null: a equipe decide). Depois do Q3 vem a nova largada. */
+  classificar(
+    numero: number,
+    decisao: DecisaoDaClassificacao | null,
+  ): Promise<RespostaDaClassificacaoDTO>;
+  /** Espera as luzes começarem a acender; `apagaram` cumpre quando elas apagam. */
+  acender(): Promise<{ apagaram: Promise<void> }>;
+  /** A sua reação: segundos depois de apagar, ou queimou (apertou antes). */
+  reagir(reacao: number | null, queimou: boolean): Promise<RespostaDaReacaoDTO>;
+}
+
+/**
  * De onde vêm as voltas da corrida ao vivo: do servidor (com conta, valendo
  * créditos) ou do próprio navegador (treino sem conta).
  */
 export interface FonteDaCorrida {
   corrida: CorridaAoVivoDTO;
+  /** A classificação e as luzes antes da largada (sem: larga direto). */
+  preparacao?: PreparacaoDaCorrida;
   proximaVolta(
     decisao: DecisaoDaVolta,
   ): Promise<{ volta: VoltaDaCorrida; fim: FimDaCorridaDTO | null }>;
@@ -53,8 +88,31 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
   const largada = await pedir<LargadaDTO>('/corridas', pedido);
   const { id, ...corrida } = largada;
 
+  const preparacao: PreparacaoDaCorrida | undefined = corrida.preparacao && {
+    classificacao: corrida.preparacao.classificacao,
+    luzes: corrida.preparacao.luzes,
+    sessao: 0,
+    sincronizada: false,
+    esperarADecisao: () => Promise.resolve(),
+    classificar: async (_numero, decisao) => {
+      const resposta = await pedir<RespostaDaClassificacaoDTO>(`/corridas/${id}/classificacao`, {
+        decisao,
+      });
+      if (resposta.largada) corrida.voltasDaCorrida = [resposta.largada];
+      return resposta;
+    },
+    // A resposta das luzes só chega quando elas apagam (o tempo é sorteado no servidor).
+    acender: () =>
+      Promise.resolve({
+        apagaram: pedir<{ apagou: true }>(`/corridas/${id}/luzes`, {}).then(() => undefined),
+      }),
+    reagir: (reacao, queimou) =>
+      pedir<RespostaDaReacaoDTO>(`/corridas/${id}/luzes/reacao`, { reacao, queimou }),
+  };
+
   return {
     corrida,
+    ...(preparacao ? { preparacao } : {}),
     proximaVolta: (decisao) => pedir<RespostaDaVoltaDTO>(`/corridas/${id}/volta`, { decisao }),
     terminar: () => pedir<RespostaDoFimDTO>(`/corridas/${id}/fim`, {}),
     mudar: async (volta, decisao) =>
@@ -66,7 +124,9 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
 /** Treino sem conta: a mesma corrida, rodando aqui, sem créditos. */
 export function largarNoNavegador(
   carro: CarroMontadoDTO,
-  pedido: Pick<PedidoDeLargadaDTO, 'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima'>,
+  pedido: Pick<PedidoDeLargadaDTO, 'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima'> & {
+    classificacao?: boolean;
+  },
   grid: GridOficialDTO,
 ): FonteDaCorrida | null {
   const circuito = circuitoDaCorrida(pedido.circuito);
@@ -83,9 +143,17 @@ export function largarNoNavegador(
   ];
 
   const voltas = voltasDaCorrida;
-  const pedidoDoMotor = { semente, circuito, voltas, carros, clima };
+  let pedidoDoMotor: PedidoDaCorridaAoVivo = { semente, circuito, voltas, carros, clima };
   let motor = new CorridaAoVivo(pedidoDoMotor);
   const largada = motor.largada();
+  const comClassificacao = pedido.classificacao !== false;
+  const classificacao = comClassificacao ? new Classificacao(pedidoDoMotor) : null;
+  let apagouEm: number | null = null;
+  let reagiu = false;
+  const recomecar = () => {
+    motor = new CorridaAoVivo(pedidoDoMotor);
+    return motor.largada();
+  };
   const decisoes: DecisaoDaVolta[] = [];
   const fim = (): FimDaCorridaDTO | null => {
     if (!motor.terminou) return null;
@@ -104,16 +172,60 @@ export function largarNoNavegador(
     };
   };
 
+  const corrida: CorridaAoVivoDTO = {
+    circuito: circuito.id,
+    voltas,
+    tempoDaVolta: circuito.tempoDaVolta,
+    clima,
+    carros: carros.map((item) => carroNaTela(item, null)),
+    voce: 0,
+    rival: null,
+    voltasDaCorrida: [largada],
+    preparacao: { classificacao: comClassificacao, luzes: true },
+  };
+
   return {
-    corrida: {
-      circuito: circuito.id,
-      voltas,
-      tempoDaVolta: circuito.tempoDaVolta,
-      clima,
-      carros: carros.map((item) => carroNaTela(item, null)),
-      voce: 0,
-      rival: null,
-      voltasDaCorrida: [largada],
+    corrida,
+    preparacao: {
+      classificacao: comClassificacao,
+      luzes: true,
+      sessao: 0,
+      sincronizada: false,
+      esperarADecisao: () => Promise.resolve(),
+      classificar: async (_numero, decisao) => {
+        if (!classificacao || classificacao.terminou) {
+          throw new Error('A classificação desta corrida já acabou.');
+        }
+        const sessao = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
+        if (!classificacao.terminou) return { sessao, largada: null };
+        pedidoDoMotor = { ...pedidoDoMotor, grid: classificacao.grid() };
+        const nova = recomecar();
+        corrida.voltasDaCorrida = [nova];
+        return { sessao, largada: nova };
+      },
+      acender: async () => {
+        apagouEm = null;
+        return {
+          apagaram: new Promise<void>((resolver) => {
+            window.setTimeout(() => {
+              apagouEm = performance.now();
+              resolver();
+            }, esperaDasLuzes());
+          }),
+        };
+      },
+      reagir: async (reacao, queimou) => {
+        const valeu = queimou || (apagouEm === null && reacao !== null) ? -1 : reacao;
+        if (!reagiu) {
+          reagiu = true;
+          pedidoDoMotor = { ...pedidoDoMotor, luzes: { reacoes: { 0: valeu } } };
+          recomecar();
+        }
+        return {
+          reacao: valeu !== null && valeu < 0 ? null : valeu,
+          ...efeitoDaReacao(valeu),
+        };
+      },
     },
     proximaVolta: async (decisao) => {
       decisoes.push(decisao);

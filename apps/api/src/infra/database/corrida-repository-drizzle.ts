@@ -24,7 +24,7 @@ import type { Database } from './client.js';
 import { carteiras, corridas, desafios, garagens, usuarios } from './schema.js';
 
 type VersaoDaCorrida = CorridaGuardada['versao'];
-const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7];
+const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const piloto = alias(usuarios, 'piloto');
 const adversario = alias(usuarios, 'adversario');

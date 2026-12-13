@@ -71,7 +71,13 @@ export const TEXTOS_DA_CORRIDA = {
         case 'bateria':
           return `${nome(evento.carro)} fica sem bateria e perde tempo até o fim.`;
         case 'quebra':
-          return `${nome(evento.carro)} quebra e abandona.`;
+          return evento.situacao === 'box'
+            ? `${nome(evento.carro)} quebra e leva o carro até a garagem. Sem bandeira.`
+            : evento.situacao === 'escape'
+              ? `${nome(evento.carro)} quebra e para na área de escape${setorPt(evento)}.`
+              : evento.situacao === 'pista'
+                ? `${nome(evento.carro)} quebra e para na pista${setorPt(evento)}!`
+                : `${nome(evento.carro)} quebra e abandona.`;
         case 'chuva':
           return evento.clima === 'forte'
             ? 'Chuva forte! Hora do pneu de chuva.'
@@ -81,25 +87,33 @@ export const TEXTOS_DA_CORRIDA = {
         case 'boost':
           return `${nome(evento.carro)} usa o boost de ultrapassagem.`;
         case 'erro':
-          return `${nome(evento.carro)} roda e perde alguns segundos. Amarela no trecho.`;
+          return `${nome(evento.carro)} roda${setorPt(evento)} e perde alguns segundos. Amarela no trecho.`;
         case 'toque':
           return `Toque entre ${nome(evento.carro)} e ${nome(evento.alvo)}!`;
         case 'dano':
-          return `${nome(evento.carro)} danifica a asa: bandeira preta e laranja, precisa ir ao box.`;
+          return evento.situacao === 'destrocos'
+            ? `${nome(evento.carro)} perde a asa e deixa destroços na pista${setorPt(evento)}: bandeira preta e laranja.`
+            : `${nome(evento.carro)} danifica a asa${setorPt(evento)}: bandeira preta e laranja, precisa ir ao box.`;
         case 'batida':
-          return `${nome(evento.carro)} bate e abandona${evento.forte ? ', uma batida forte' : ''}.`;
+          return evento.situacao === 'escape'
+            ? `${nome(evento.carro)} bate e para na área de escape${setorPt(evento)}.`
+            : evento.situacao === 'destrocos'
+              ? `${nome(evento.carro)} bate e espalha destroços na pista${setorPt(evento)}.`
+              : evento.situacao === 'barreira'
+                ? `${nome(evento.carro)} bate forte na barreira${setorPt(evento)}.`
+                : `${nome(evento.carro)} bate e abandona${evento.forte ? ', uma batida forte' : ''}.`;
         case 'vsc':
-          return 'Safety car virtual: todos devagar, sem ultrapassar. Box mais barato.';
+          return `Safety car virtual${motivoPt(evento, nome)}: todos devagar, sem ultrapassar. Box mais barato.`;
         case 'vsc-fim':
           return 'VSC terminando: bandeira verde na próxima volta.';
         case 'safety-car':
-          return 'Safety car na pista! O pelotão se junta e o box fica pela metade do tempo.';
+          return `Safety car na pista${motivoPt(evento, nome)}! O pelotão se junta atrás dele e o box fica pela metade do tempo.`;
         case 'safety-car-sai':
           return 'Safety car entra nesta volta: relargada em seguida.';
         case 'relargada':
           return 'Relargada! Bandeira verde.';
         case 'bandeira-vermelha':
-          return 'Bandeira vermelha! Corrida interrompida: troca de pneu grátis e relargada parada.';
+          return `Bandeira vermelha${motivoPt(evento, nome)}! Corrida interrompida para consertar a barreira: troca de pneu grátis e relargada parada.`;
         case 'bandeira-azul':
           return `Bandeira azul para ${nome(evento.carro)}: deixa o líder passar.`;
         case 'largada-queimada':
@@ -157,7 +171,13 @@ export const TEXTOS_DA_CORRIDA = {
         case 'bateria':
           return `${nome(evento.carro)} is out of battery and loses time until the end.`;
         case 'quebra':
-          return `${nome(evento.carro)} breaks down and retires.`;
+          return evento.situacao === 'box'
+            ? `${nome(evento.carro)} breaks down and takes the car back to the garage. No flag.`
+            : evento.situacao === 'escape'
+              ? `${nome(evento.carro)} breaks down and stops in the run-off area${setorEn(evento)}.`
+              : evento.situacao === 'pista'
+                ? `${nome(evento.carro)} breaks down and stops on track${setorEn(evento)}!`
+                : `${nome(evento.carro)} breaks down and retires.`;
         case 'chuva':
           return evento.clima === 'forte'
             ? 'Heavy rain! Time for wet tyres.'
@@ -167,25 +187,33 @@ export const TEXTOS_DA_CORRIDA = {
         case 'boost':
           return `${nome(evento.carro)} uses the overtaking boost.`;
         case 'erro':
-          return `${nome(evento.carro)} spins and loses a few seconds. Yellow in that sector.`;
+          return `${nome(evento.carro)} spins${setorEn(evento)} and loses a few seconds. Yellow flag there.`;
         case 'toque':
           return `Contact between ${nome(evento.carro)} and ${nome(evento.alvo)}!`;
         case 'dano':
-          return `${nome(evento.carro)} damages the wing: black and orange flag, must pit.`;
+          return evento.situacao === 'destrocos'
+            ? `${nome(evento.carro)} loses the wing and leaves debris on track${setorEn(evento)}: black and orange flag.`
+            : `${nome(evento.carro)} damages the wing${setorEn(evento)}: black and orange flag, must pit.`;
         case 'batida':
-          return `${nome(evento.carro)} crashes out${evento.forte ? ', a heavy crash' : ''}.`;
+          return evento.situacao === 'escape'
+            ? `${nome(evento.carro)} crashes and stops in the run-off area${setorEn(evento)}.`
+            : evento.situacao === 'destrocos'
+              ? `${nome(evento.carro)} crashes and leaves debris on track${setorEn(evento)}.`
+              : evento.situacao === 'barreira'
+                ? `${nome(evento.carro)} hits the barrier hard${setorEn(evento)}.`
+                : `${nome(evento.carro)} crashes out${evento.forte ? ', a heavy crash' : ''}.`;
         case 'vsc':
-          return 'Virtual safety car: everyone slows down, no overtaking. Pit stops cost less.';
+          return `Virtual safety car${motivoEn(evento, nome)}: everyone slows down, no overtaking. Pit stops cost less.`;
         case 'vsc-fim':
           return 'VSC ending: green flag next lap.';
         case 'safety-car':
-          return 'Safety car out! The field bunches up and a pit stop costs half the time.';
+          return `Safety car out${motivoEn(evento, nome)}! The field bunches up behind it and a pit stop costs half the time.`;
         case 'safety-car-sai':
           return 'Safety car in this lap: restart next.';
         case 'relargada':
           return 'Restart! Green flag.';
         case 'bandeira-vermelha':
-          return 'Red flag! Race stopped: free tyre change and a standing restart.';
+          return `Red flag${motivoEn(evento, nome)}! Race stopped to repair the barrier: free tyre change and a standing restart.`;
         case 'bandeira-azul':
           return `Blue flag for ${nome(evento.carro)}: let the leader through.`;
         case 'largada-queimada':
@@ -217,4 +245,56 @@ export function tempoDaVolta(segundos: number | undefined, idioma: 'pt' | 'en') 
   const resto = (segundos - minutos * 60).toFixed(3).padStart(6, '0');
   const texto = minutos > 0 ? `${minutos}:${resto}` : `${resto} s`;
   return idioma === 'pt' ? texto.replace('.', ',') : texto;
+}
+
+/** O setor (1 a 3) de onde foi o incidente, como a direção de prova avisa. */
+export function setorDoIncidente(onde: number | undefined) {
+  return onde === undefined ? null : Math.min(3, Math.max(1, Math.floor(onde * 3) + 1));
+}
+
+function setorPt(evento: EventoAoVivo) {
+  const setor = setorDoIncidente(evento.onde);
+  return setor === null ? '' : ` no setor ${setor}`;
+}
+
+function setorEn(evento: EventoAoVivo) {
+  const setor = setorDoIncidente(evento.onde);
+  return setor === null ? '' : ` in sector ${setor}`;
+}
+
+/** A causa da bandeira: quem, o quê e onde (corridas antigas não têm). */
+function motivoPt(evento: EventoAoVivo, nome: (indice?: number) => string) {
+  if (evento.carro === undefined || !evento.situacao) return '';
+  const quem = nome(evento.carro);
+  const onde = setorPt(evento);
+  switch (evento.situacao) {
+    case 'destrocos':
+      return `: destroços de ${quem} na pista${onde}`;
+    case 'escape':
+      return `: carro de ${quem} parado na área de escape${onde}`;
+    case 'pista':
+      return `: carro de ${quem} parado na pista${onde}`;
+    case 'barreira':
+      return `: ${quem} bateu forte na barreira${onde}`;
+    default:
+      return `: incidente com ${quem}${onde}`;
+  }
+}
+
+function motivoEn(evento: EventoAoVivo, nome: (indice?: number) => string) {
+  if (evento.carro === undefined || !evento.situacao) return '';
+  const quem = nome(evento.carro);
+  const onde = setorEn(evento);
+  switch (evento.situacao) {
+    case 'destrocos':
+      return `: debris from ${quem} on track${onde}`;
+    case 'escape':
+      return `: ${quem}'s car stopped in the run-off area${onde}`;
+    case 'pista':
+      return `: ${quem}'s car stopped on track${onde}`;
+    case 'barreira':
+      return `: ${quem} hit the barrier hard${onde}`;
+    default:
+      return `: incident involving ${quem}${onde}`;
+  }
 }

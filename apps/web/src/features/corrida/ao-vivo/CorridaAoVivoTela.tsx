@@ -29,7 +29,7 @@ import { coresDosCarros } from '../cores';
 import { pistaDoCircuito } from '../pista';
 import { COR_DO_PNEU, TEXTOS_DA_CORRIDA } from '../textos';
 import styles from '../Corrida.module.css';
-import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import { type CarroNoDesenho, desenharCorrida, faseDoSafetyCar } from './desenhar';
 import { EfeitosDaCorrida } from './efeitos';
 import type { FonteDaCorrida } from './fonte';
 import { Radio } from './Radio';
@@ -560,6 +560,7 @@ export function CorridaAoVivoTela({
             bandeira: lider > total ? undefined : voltaDoLider?.bandeira,
             trecho: voltaDoLider?.trecho,
             lider: progressoDoLider,
+            safetyCar: faseDoSafetyCar(voltas.current, lider),
             agora,
             efeitos: efeitos.current,
             parado,

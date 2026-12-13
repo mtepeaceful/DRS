@@ -202,6 +202,31 @@ export type BandeiraDaCorrida = (typeof BANDEIRAS_DA_CORRIDA)[number];
 
 type Neutralizacao = 'vsc' | 'sc';
 
+/**
+ * Como ficou o carro do incidente, para a direção de prova decidir a bandeira
+ * (Regulamento Esportivo da F1, art. 55 e 56: o safety car entra quando há
+ * perigo imediato na pista, como um carro parado em lugar perigoso ou destroços;
+ * o VSC neutraliza quando os comissários precisam trabalhar sem perigo imediato).
+ * - rodada: errou e seguiu (amarela no trecho);
+ * - asa: perdeu a asa e seguiu (amarela);
+ * - destrocos: deixou destroços na pista;
+ * - box: quebrou e levou o carro até a garagem (sem bandeira);
+ * - escape: parou numa área de escape, fora da pista;
+ * - pista: parou na pista, num lugar perigoso;
+ * - barreira: bateu forte na barreira (pode precisar de conserto).
+ */
+export const SITUACOES_DO_INCIDENTE = [
+  'rodada',
+  'asa',
+  'destrocos',
+  'box',
+  'escape',
+  'pista',
+  'barreira',
+] as const;
+
+export type SituacaoDoIncidente = (typeof SITUACOES_DO_INCIDENTE)[number];
+
 /** Voltas de cada neutralização, na corrida normal (12) e na longa (24). */
 const DURACAO: Record<Neutralizacao, { normal: number; longa: number }> = {
   vsc: { normal: 1, longa: 2 },
@@ -368,6 +393,12 @@ export const eventoAoVivoSchema = z.object({
   clima: z.enum(CLIMAS).optional(),
   /** Na batida: forte (pode parar a corrida). */
   forte: z.boolean().optional(),
+  /**
+   * No incidente e na bandeira que ele chamou: como ficou o carro e onde, de 0
+   * a 1 na volta (corridas antigas não têm). Na bandeira, `carro` é a causa.
+   */
+  situacao: z.enum(SITUACOES_DO_INCIDENTE).optional(),
+  onde: z.number().optional(),
 });
 
 export type EventoAoVivo = z.infer<typeof eventoAoVivoSchema>;
@@ -560,6 +591,11 @@ export interface PedidoDaCorridaAoVivo {
   incidentes?: boolean | undefined;
   /** Boost de uma carga que recarrega (padrão: sim; as versões 3 a 5 tinham 3 cargas). */
   boostQueRecarrega?: boolean | undefined;
+  /**
+   * Bandeiras pela gravidade e pelo lugar do incidente, como no regulamento
+   * (padrão: sim; as versões 3 a 7 sorteavam só pelo tipo do incidente).
+   */
+  bandeirasPeloRegulamento?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -607,6 +643,7 @@ export class CorridaAoVivo {
   private maisRapida: { carro: number; tempo: number; volta: number } | null = null;
   private readonly incidentes: boolean;
   private readonly recarrega: boolean;
+  private readonly regulamento: boolean;
   /** A neutralização marcada (VSC ou safety car) e as voltas em que vale. */
   private neutralizacao: { tipo: Neutralizacao; inicio: number; fim: number } | null = null;
   /** A volta da bandeira vermelha (a seguinte é a relargada parada, com troca livre). */
@@ -619,6 +656,7 @@ export class CorridaAoVivo {
     this.voltas = pedido.voltas;
     this.incidentes = pedido.incidentes ?? true;
     this.recarrega = pedido.boostQueRecarrega ?? true;
+    this.regulamento = pedido.bandeirasPeloRegulamento ?? true;
     this.climas = climasDaCorrida(
       pedido.semente,
       pedido.circuito,
@@ -993,7 +1031,12 @@ export class CorridaAoVivo {
       const fragilidade = Math.max(0, 100 - piloto.carro.atributos.confiabilidade) / 40;
       if (sorte() < 0.0035 * fator * fragilidade * fragilidade * motor.risco) {
         piloto.tempo = null;
-        eventos.push({ volta, tipo: 'quebra', carro: indice });
+        eventos.push({
+          volta,
+          tipo: 'quebra',
+          carro: indice,
+          ...this.local(volta, indice, 'quebra'),
+        });
         incidentes.push({ carro: indice, tipo: 'quebra' });
         continue;
       }
@@ -1102,17 +1145,33 @@ export class CorridaAoVivo {
           const tipo = sorteDoIncidente();
           if (tipo < 0.6) {
             tempo += 3 + sorteDoIncidente() * 5;
-            eventos.push({ volta, tipo: 'erro', carro: indice });
+            eventos.push({
+              volta,
+              tipo: 'erro',
+              carro: indice,
+              ...this.local(volta, indice, 'erro'),
+            });
             incidentes.push({ carro: indice, tipo: 'erro' });
           } else if (tipo < 0.82 && !piloto.dano) {
             tempo += 1 + sorteDoIncidente() * 2;
             piloto.dano = true;
-            eventos.push({ volta, tipo: 'dano', carro: indice });
+            eventos.push({
+              volta,
+              tipo: 'dano',
+              carro: indice,
+              ...this.local(volta, indice, 'dano'),
+            });
             incidentes.push({ carro: indice, tipo: 'dano' });
           } else {
             const forte = sorteDoIncidente() < 0.2;
             piloto.tempo = null;
-            eventos.push({ volta, tipo: 'batida', carro: indice, ...(forte ? { forte } : {}) });
+            eventos.push({
+              volta,
+              tipo: 'batida',
+              carro: indice,
+              ...(forte ? { forte } : {}),
+              ...this.local(volta, indice, 'batida', forte),
+            });
             incidentes.push({ carro: indice, tipo: 'batida', forte });
             continue;
           }
@@ -1138,9 +1197,12 @@ export class CorridaAoVivo {
         incidentes.length > 0 ? 0.4 : 0,
         incidentes,
       );
-      if (this.incidentes && incidentes.length > 0) {
+      const naPista = this.regulamento
+        ? incidentes.filter((item) => this.gravidade(volta, item).situacao !== 'box')
+        : incidentes;
+      if (this.incidentes && naPista.length > 0) {
         amarela = true;
-        trecho = this.amarela(volta, incidentes, anteriores, tempoDaVolta);
+        trecho = this.amarela(volta, naPista, anteriores, tempoDaVolta);
       }
       if (this.incidentes) this.bandeirasAzuis(volta, eventos);
     }
@@ -1286,6 +1348,82 @@ export class CorridaAoVivo {
     }
   }
 
+  /** Versões 3 a 7: a bandeira saía só do tipo do incidente. */
+  private pedidoAntigo(volta: number, incidente: Incidente, clima: Clima) {
+    const sorte = this.sorte(volta, incidente.carro, 8);
+    sorte();
+    const valor = sorte();
+    return incidente.tipo === 'erro'
+      ? 'nada'
+      : incidente.tipo === 'dano'
+        ? valor < 0.2
+          ? 'vsc'
+          : 'nada'
+        : incidente.tipo === 'quebra'
+          ? valor < 0.6
+            ? 'nada'
+            : valor < 0.85
+              ? 'vsc'
+              : 'sc'
+          : incidente.forte
+            ? (clima === 'forte' && valor < 0.5) || valor < 0.25
+              ? 'vermelha'
+              : 'sc'
+            : valor < 0.3
+              ? 'vsc'
+              : 'sc';
+  }
+
+  /**
+   * Onde foi e como ficou o carro, e a bandeira que isso pede (art. 55 e 56):
+   * rodada e asa perdida só amarela; quebra que chega à garagem, nada; carro
+   * parado fora da pista, amarela ou VSC; destroços, VSC (pouco) ou safety car
+   * (batida); carro parado na pista, safety car; barreira destruída, vermelha.
+   */
+  private gravidade(
+    volta: number,
+    incidente: Incidente,
+    clima: Clima = 'seco',
+  ): { situacao: SituacaoDoIncidente; onde: number; pede: 'nada' | 'vsc' | 'sc' | 'vermelha' } {
+    const sorte = this.sorte(volta, incidente.carro, 8);
+    const onde = Math.round((0.1 + sorte() * 0.8) * 100) / 100;
+    const valor = sorte();
+    const outro = sorte();
+    switch (incidente.tipo) {
+      case 'erro':
+        return { situacao: 'rodada', onde, pede: 'nada' };
+      case 'dano':
+        return valor < 0.25
+          ? { situacao: 'destrocos', onde, pede: 'vsc' }
+          : { situacao: 'asa', onde, pede: 'nada' };
+      case 'quebra':
+        return valor < 0.5
+          ? { situacao: 'box', onde, pede: 'nada' }
+          : valor < 0.88
+            ? { situacao: 'escape', onde, pede: outro < 0.45 ? 'vsc' : 'nada' }
+            : { situacao: 'pista', onde, pede: 'sc' };
+      case 'batida':
+        if (incidente.forte) {
+          const barreira = valor < (clima === 'forte' ? 0.5 : 0.3);
+          return { situacao: 'barreira', onde, pede: barreira ? 'vermelha' : 'sc' };
+        }
+        return valor < 0.4
+          ? { situacao: 'escape', onde, pede: 'vsc' }
+          : { situacao: 'destrocos', onde, pede: 'sc' };
+    }
+  }
+
+  /** O que vai no evento do incidente: como ficou o carro e onde (só nas bandeiras novas). */
+  private local(volta: number, carro: number, tipo: Incidente['tipo'], forte?: boolean) {
+    if (!this.incidentes || !this.regulamento) return {};
+    const { situacao, onde } = this.gravidade(volta, {
+      carro,
+      tipo,
+      ...(forte ? { forte } : {}),
+    });
+    return { situacao, onde };
+  }
+
   /**
    * Depois dos incidentes da volta: VSC, safety car ou vermelha (o mais grave).
    * Nas 2 últimas voltas o safety car vira VSC e o VSC só amarela.
@@ -1298,31 +1436,15 @@ export class CorridaAoVivo {
   ) {
     const ordem = { nada: 0, vsc: 1, sc: 2, vermelha: 3 } as const;
     let pior: keyof typeof ordem = 'nada';
+    let causa: Incidente | null = null;
     for (const incidente of incidentes) {
-      const sorte = this.sorte(volta, incidente.carro, 8);
-      sorte();
-      const valor = sorte();
-      const pede: keyof typeof ordem =
-        incidente.tipo === 'erro'
-          ? 'nada'
-          : incidente.tipo === 'dano'
-            ? valor < 0.2
-              ? 'vsc'
-              : 'nada'
-            : incidente.tipo === 'quebra'
-              ? valor < 0.6
-                ? 'nada'
-                : valor < 0.85
-                  ? 'vsc'
-                  : 'sc'
-              : incidente.forte
-                ? (clima === 'forte' && valor < 0.5) || valor < 0.25
-                  ? 'vermelha'
-                  : 'sc'
-                : valor < 0.3
-                  ? 'vsc'
-                  : 'sc';
-      if (ordem[pede] > ordem[pior]) pior = pede;
+      const pede = this.regulamento
+        ? this.gravidade(volta, incidente, clima).pede
+        : this.pedidoAntigo(volta, incidente, clima);
+      if (ordem[pede] > ordem[pior]) {
+        pior = pede;
+        causa = incidente;
+      }
     }
     if (pior === 'nada' || volta >= this.voltas) return;
 
@@ -1334,16 +1456,20 @@ export class CorridaAoVivo {
     }
     this.neutralizacoes += 1;
 
+    const motivo =
+      this.regulamento && causa
+        ? { carro: causa.carro, ...this.local(volta, causa.carro, causa.tipo, causa.forte) }
+        : {};
     if (pior === 'vermelha') {
       this.vermelha = volta;
-      eventos.push({ volta, tipo: 'bandeira-vermelha' });
+      eventos.push({ volta, tipo: 'bandeira-vermelha', ...motivo });
       return;
     }
     const tamanho = this.voltas >= TAMANHOS_DA_CORRIDA.longa ? 'longa' : 'normal';
     const fim = Math.min(this.voltas, volta + DURACAO[pior][tamanho]);
     this.neutralizacao = { tipo: pior, inicio: volta + 1, fim };
     this.relargadaEm = fim < this.voltas ? fim + 1 : null;
-    eventos.push({ volta, tipo: pior === 'sc' ? 'safety-car' : 'vsc' });
+    eventos.push({ volta, tipo: pior === 'sc' ? 'safety-car' : 'vsc', ...motivo });
   }
 
   /**
@@ -1451,12 +1577,17 @@ export class CorridaAoVivo {
       alvo.dano = true;
       alvo.tempo = (alvo.tempo ?? 0) + 1 + sorte();
       tempoDaVolta[vitima] = alvo.tempo - (antes[vitima] ?? 0);
-      eventos.push({ volta, tipo: 'dano', carro: vitima });
+      eventos.push({ volta, tipo: 'dano', carro: vitima, ...this.local(volta, vitima, 'dano') });
       incidentes.push({ carro: vitima, tipo: 'dano' });
     } else {
       alvo.tempo = null;
       tempoDaVolta[vitima] = null;
-      eventos.push({ volta, tipo: 'batida', carro: vitima });
+      eventos.push({
+        volta,
+        tipo: 'batida',
+        carro: vitima,
+        ...this.local(volta, vitima, 'batida'),
+      });
       incidentes.push({ carro: vitima, tipo: 'batida' });
     }
   }

@@ -48,6 +48,7 @@ const DA_FIA = new Set<EventoAoVivo['tipo']>([
   'bandeira-vermelha',
   'erro',
   'batida',
+  'quebra',
   'largada-queimada',
   'punicao',
   'volta-mais-rapida',

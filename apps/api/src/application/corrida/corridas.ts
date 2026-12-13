@@ -699,7 +699,7 @@ export class Corridas {
     if (tipo !== 'treino' && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 6,
+        versao: 8,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -755,7 +755,7 @@ export class Corridas {
   }
 
   private refazer(guardada: CorridaGuardada, circuito: CircuitoDaCorrida): CorridaAoVivoDTO {
-    if (guardada.versao === 5 || guardada.versao === 7) {
+    if (guardada.versao === 5 || guardada.versao === 7 || guardada.versao === 9) {
       return this.refazerDaSala(guardada, circuito);
     }
 
@@ -767,13 +767,14 @@ export class Corridas {
       guardada.versao === 2 ||
       guardada.versao === 3 ||
       guardada.versao === 4 ||
-      guardada.versao === 6
+      guardada.versao === 6 ||
+      guardada.versao === 8
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
       const clima = guardada.clima ?? 'pista';
       // A versão 3 é o mesmo motor sem incidentes (sem batidas, safety car e bandeiras);
-      // a 6 tem o boost de uma carga que recarrega.
+      // a 6 tem o boost de uma carga que recarrega; a 8, também as bandeiras pelo regulamento.
       const corrida =
         guardada.versao === 2
           ? refazerCorridaAoVivoV2(
@@ -786,7 +787,8 @@ export class Corridas {
                 ...pedido,
                 clima,
                 incidentes: guardada.versao !== 3,
-                boostQueRecarrega: guardada.versao === 6,
+                boostQueRecarrega: guardada.versao === 6 || guardada.versao === 8,
+                bandeirasPeloRegulamento: guardada.versao === 8,
                 ...largadaDoReplay(guardada.largada),
               },
               0,
@@ -918,7 +920,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 7,
+            versao: 9,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -1004,7 +1006,8 @@ export class Corridas {
         voltas: guardada.voltas ?? 12,
         carros,
         clima,
-        boostQueRecarrega: guardada.versao === 7,
+        boostQueRecarrega: guardada.versao === 7 || guardada.versao === 9,
+        bandeirasPeloRegulamento: guardada.versao === 9,
         ...largadaDoReplay(guardada.largada),
       },
       sala.porCarro,

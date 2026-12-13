@@ -3,8 +3,12 @@ services:
     name: drs-api
     runtime: node
     plan: free
+    # A imagem do Render deixa /usr/bin só para leitura (EROFS no `corepack enable`):
+    # o pnpm do packageManager vai para uma pasta do próprio projeto, no PATH.
     buildCommand: >-
-      corepack enable &&
+      mkdir -p .pnpm-bin &&
+      corepack enable --install-directory .pnpm-bin pnpm &&
+      export PATH="$PWD/.pnpm-bin:$PATH" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 &&
       pnpm install --frozen-lockfile &&
       pnpm --filter @drs/contracts build &&
       pnpm --filter @drs/api build &&
@@ -38,8 +42,12 @@ services:
   - type: web
     name: drs
     runtime: static
+    # A imagem do Render deixa /usr/bin só para leitura (EROFS no `corepack enable`):
+    # o pnpm do packageManager vai para uma pasta do próprio projeto, no PATH.
     buildCommand: >-
-      corepack enable &&
+      mkdir -p .pnpm-bin &&
+      corepack enable --install-directory .pnpm-bin pnpm &&
+      export PATH="$PWD/.pnpm-bin:$PATH" COREPACK_ENABLE_DOWNLOAD_PROMPT=0 &&
       pnpm install --frozen-lockfile &&
       pnpm --filter @drs/contracts build &&
       pnpm --filter @drs/web build

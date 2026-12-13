@@ -41,7 +41,10 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
         garagem.current = montarGaragem(
           recipiente.current,
           { modelo },
-          { girando: estado.current.girando },
+          {
+            girando: estado.current.girando,
+            aoPararDeGirar: () => estado.current.aoFicarParado?.(),
+          },
         );
         garagem.current.abrirAsa(estado.current.asaAberta);
 

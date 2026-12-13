@@ -29,11 +29,14 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { Efeitos } from './efeitos';
 import { estudioDeFoto, liberarEstudio } from './estudio';
 import { trocarPor4k } from './texturas-4k';
 import { conexaoBoa } from './arquivos';
 import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
+import { resolucaoCheia, resolucaoNoDegrau, DEGRAUS, ULTIMO_DEGRAU } from './qualidade';
+import { seloDeQualidade } from './selo-de-qualidade';
 import {
   carregarModelo,
   carregarVolante,
@@ -113,6 +116,8 @@ export interface Garagem {
   comparar: (outra?: { tinta: string | null }) => void;
   /** Onde fica a linha da comparação: 0 na asa traseira, 1 no bico. */
   cortar: (posicao: number) => void;
+  /** Abre o palco em tela cheia (Esc ou o botão do navegador fecham). */
+  telaCheia: () => void;
   /** Afasta as peças soltas da carroceria (ou junta de novo). */
   explodir: (aberta: boolean) => void;
   /** Onde uma peça do carro está na tela agora, ou null se o carro não chegou. */
@@ -132,6 +137,8 @@ export interface OpcoesDaGaragem {
   girando: boolean;
   /** Chamada a cada quadro desenhado, depois que a câmera ou o carro mudaram. */
   aoDesenhar?: () => void;
+  /** Chamada quando o giro automático do começo termina a volta e para. */
+  aoPararDeGirar?: () => void;
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
@@ -281,7 +288,10 @@ function carro(pintura: Pintura, baixado: Group | null) {
   return montado;
 }
 
-function chao(reflexos: Texture) {
+/** Lado da textura do reflexo do carro no piso (só em aparelho forte). */
+const LADO_DO_ESPELHO = 1024;
+
+function chao(reflexos: Texture, comEspelho: boolean) {
   const conjunto = new Group();
   const base = new Mesh(
     new CircleGeometry(4.2, 96),
@@ -294,10 +304,35 @@ function chao(reflexos: Texture) {
       metalness: 0,
       envMap: reflexos,
       envMapIntensity: 0.03,
+      // Com o espelho embaixo, o piso deixa passar um pouco do reflexo: um
+      // piso de estúdio polido, onde o carro aparece de cabeça para baixo.
+      transparent: comEspelho,
+      opacity: comEspelho ? 0.9 : 1,
     }),
   );
   base.rotation.x = -Math.PI / 2;
   base.receiveShadow = true;
+
+  if (comEspelho) {
+    const espelho = new Reflector(new CircleGeometry(4.2, 96), {
+      textureWidth: LADO_DO_ESPELHO,
+      textureHeight: LADO_DO_ESPELHO,
+      clipBias: 0.003,
+      color: 0x7f7f7f,
+    });
+    espelho.rotation.x = -Math.PI / 2;
+    espelho.position.y = -0.002;
+    espelho.name = 'espelho-do-piso';
+    // A oclusão de ambiente (efeitos.ts) desenha a cena de novo com um
+    // material só de normais: nessa passada o espelho não refaz o reflexo.
+    const refazer = espelho.onBeforeRender.bind(espelho);
+    espelho.onBeforeRender = (renderizador, cena, camera, geometria, material, grupo) => {
+      if (!cena.overrideMaterial) {
+        refazer(renderizador, cena, camera, geometria, material, grupo);
+      }
+    };
+    conjunto.add(espelho);
+  }
 
   // Sombra de contato: escurece o piso logo abaixo do carro, onde quase não
   // chega luz, e assenta o carro no chão.
@@ -311,6 +346,7 @@ function chao(reflexos: Texture) {
   );
   contato.rotation.x = -Math.PI / 2;
   contato.position.y = 0.003;
+  contato.renderOrder = 1;
 
   const borda = new Mesh(
     new RingGeometry(4.15, 4.22, 64),
@@ -318,6 +354,7 @@ function chao(reflexos: Texture) {
   );
   borda.rotation.x = -Math.PI / 2;
   borda.position.y = 0.005;
+  borda.renderOrder = 2;
 
   base.name = 'piso';
   borda.name = 'borda-do-piso';
@@ -394,13 +431,16 @@ export function campoDeVisao(proporcao: number) {
 export function montarGaragem(
   recipiente: HTMLElement,
   pintura: Pintura,
-  { girando, aoDesenhar }: OpcoesDaGaragem,
+  { girando, aoDesenhar, aoPararDeGirar }: OpcoesDaGaragem,
 ): Garagem {
   performance.mark('drs:3d:montando');
   const renderizador = new WebGLRenderer({ antialias: true, alpha: true });
   const leve = desenhoPorSoftware();
-  let resolucao = leve ? 1 : Math.min(window.devicePixelRatio, 2);
-  renderizador.setPixelRatio(resolucao);
+  const aparelho = {
+    densidade: window.devicePixelRatio || 1,
+    forte: !leve && aparelhoForte(),
+    leve,
+  };
   renderizador.outputColorSpace = SRGBColorSpace;
   // Tone mapping neutro (Khronos PBR Neutral): segura os brilhos fortes sem
   // desbotar nem desviar as cores das equipes.
@@ -422,7 +462,9 @@ export function montarGaragem(
   // diretas abaixo só desenham a sombra e um contorno.
   const geradorDeReflexos = new PMREMGenerator(renderizador);
   const estudio = estudioDeFoto();
-  const reflexos = geradorDeReflexos.fromScene(estudio, 0.02).texture;
+  const reflexos = geradorDeReflexos.fromScene(estudio, 0.02, 0.1, 100, {
+    size: leve ? 256 : 512,
+  }).texture;
   cena.environment = reflexos;
   cena.environmentIntensity = 1;
   liberarEstudio(estudio);
@@ -433,8 +475,11 @@ export function montarGaragem(
   const sol = new DirectionalLight('#ffffff', 1.3);
   sol.position.set(3, 9, 4);
   sol.castShadow = !leve;
-  sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.radius = 6;
+  // Aparelho forte: sombra com o dobro de definição e borda mais macia (a
+  // imagem parada soma várias amostras dela).
+  const ladoDaSombra = aparelho.forte ? 4096 : 2048;
+  sol.shadow.mapSize.set(ladoDaSombra, ladoDaSombra);
+  sol.shadow.radius = aparelho.forte ? 9 : 6;
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.02;
   Object.assign(sol.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
@@ -459,7 +504,8 @@ export function montarGaragem(
   let atual = carro(pintura, null);
   let pinturaAtual = pintura;
   const paraLiberar: Object3D[] = [];
-  const piso = chao(reflexos);
+  const piso = chao(reflexos, aparelho.forte);
+  const espelho = piso.getObjectByName('espelho-do-piso') as Reflector | undefined;
   cena.add(piso, atual.conjunto);
 
   const controles = new OrbitControls(camera, renderizador.domElement);
@@ -478,29 +524,95 @@ export function montarGaragem(
   const alvoDesejado = new Vector3(...CENTRO_DO_CARRO);
   const projetado = new Vector3();
 
-  function ajustar() {
+  // Resolução (qualidade.ts): a cheia com o carro parado; em movimento, a do
+  // degrau em que o aparelho está. Na foto em alta, a da foto.
+  let degrau = 0;
+  let parado = false;
+  let fundoAtual: Fundo = 'estudio';
+  let resolucaoDaFoto: number | null = null;
+
+  function resolucaoAgora(largura: number, altura: number) {
+    if (resolucaoDaFoto !== null) {
+      return resolucaoDaFoto;
+    }
+    const cheia = resolucaoCheia(largura, altura, aparelho);
+    return parado ? cheia : resolucaoNoDegrau(cheia, degrau);
+  }
+
+  function ajustar(redesenhar = true) {
     const { clientWidth: largura, clientHeight: altura } = recipiente;
 
     if (largura === 0 || altura === 0) {
       return;
     }
 
+    const resolucao = resolucaoAgora(largura, altura);
+    if (resolucao !== renderizador.getPixelRatio()) {
+      renderizador.setPixelRatio(resolucao);
+    }
     renderizador.setSize(largura, altura);
     efeitos?.ajustar(largura, altura);
     camera.aspect = largura / altura;
     camera.fov = campoDeVisao(camera.aspect);
     camera.updateProjectionMatrix();
-    pedido = true;
+    if (redesenhar) {
+      pedido = true;
+    }
+  }
+
+  /**
+   * Parado, o palco volta para a resolução cheia (a imagem refinada sai
+   * sempre no máximo); em movimento, usa a do degrau. Devolve true quando a
+   * resolução mudou e a tela precisa de um quadro novo.
+   */
+  function mudarParado(agora: boolean) {
+    if (parado === agora) {
+      return false;
+    }
+    parado = agora;
+    const antes = renderizador.getPixelRatio();
+    ajustar(false);
+    return renderizador.getPixelRatio() !== antes;
+  }
+
+  // O giro de quando o palco abre para depois de uma volta: parado, a imagem
+  // é refinada (efeitos.ts) e fica no máximo. Quem liga o giro de novo pelo
+  // botão vê o carro girar sem parar.
+  let primeiraVolta = controles.autoRotate;
+  let giroAcumulado = 0;
+
+  function contarVolta(azimuteAntes: number) {
+    if (!primeiraVolta || !controles.autoRotate) {
+      return;
+    }
+    let passo = controles.getAzimuthalAngle() - azimuteAntes;
+    if (passo > Math.PI) passo -= 2 * Math.PI;
+    if (passo < -Math.PI) passo += 2 * Math.PI;
+    giroAcumulado += Math.abs(passo);
+    if (giroAcumulado >= 2 * Math.PI) {
+      primeiraVolta = false;
+      controles.autoRotate = false;
+      girandoAntes = false;
+      aoPararDeGirar?.();
+    }
   }
 
   let efeitos: Efeitos | null = null;
   let destruida = false;
-  // Vira verdadeiro quando a qualidade baixou: os efeitos não voltam mais.
-  let reduzida = false;
+  const selo = new URLSearchParams(window.location.search).has('qualidade')
+    ? seloDeQualidade(recipiente, () => ({
+        renderizador,
+        resolucao: renderizador.getPixelRatio(),
+        degrau,
+        parado,
+        efeitos: efeitos !== null,
+        amostras: efeitos?.amostras() ?? 0,
+      }))
+    : null;
 
-  if (!leve && aparelhoForte()) {
+  if (aparelho.forte) {
     void import('./efeitos').then(({ criarEfeitos }) => {
-      if (destruida || reduzida) {
+      if (destruida) {
         return;
       }
 
@@ -511,7 +623,9 @@ export function montarGaragem(
   }
 
   // Qualidade que se ajusta: se o aparelho não segura 40 quadros por segundo
-  // com o carro girando, tira os efeitos e depois baixa a resolução.
+  // com o carro em movimento, desce um degrau (qualidade.ts): primeiro a
+  // resolução, por último os efeitos. Só vale para o movimento: parado, a
+  // imagem volta a sair no máximo, com os efeitos.
   let ultimoQuadro = 0;
   let somaDosQuadros = 0;
   let quadrosSeguidos = 0;
@@ -542,13 +656,8 @@ export function montarGaragem(
       return;
     }
 
-    if (efeitos) {
-      efeitos.destruir();
-      efeitos = null;
-      reduzida = true;
-    } else if (resolucao > 1) {
-      resolucao = Math.max(1, resolucao - 0.5);
-      renderizador.setPixelRatio(resolucao);
+    if (degrau < ULTIMO_DEGRAU) {
+      degrau += 1;
       ajustar();
     }
   }
@@ -589,20 +698,36 @@ export function montarGaragem(
     }
 
     // Dispara 'change' (e pede um quadro) quando a câmera se mexe.
+    const azimuteAntes = controles.getAzimuthalAngle();
     controles.update();
+    contarVolta(azimuteAntes);
     verSe4k();
 
     if (!pedido) {
       ultimoQuadro = 0;
       // Parado: a imagem é refinada por alguns quadros (efeitos.ts) e depois
       // o palco não gasta mais nada.
-      if (!comparacao && efeitos?.refinar()) {
+      const mudou = mudarParado(true);
+      if (comparacao) {
+        if (mudou) {
+          desenhar();
+        }
+      } else if (efeitos) {
+        const antes = efeitos.amostras();
+        efeitos.refinar();
+        if (efeitos.amostras() !== antes) {
+          aoDesenhar?.();
+        }
+      } else if (mudou) {
+        desenhar();
         aoDesenhar?.();
       }
+      selo?.atualizar();
       return;
     }
 
     pedido = false;
+    mudarParado(false);
 
     if (ultimoQuadro > 0) {
       medir(agora);
@@ -611,6 +736,7 @@ export function montarGaragem(
     }
 
     desenhar();
+    selo?.atualizar();
 
     // O carro antigo só é liberado depois que o novo foi desenhado: assim os
     // shaders que os dois usam continuam prontos e a troca de peça não
@@ -642,7 +768,7 @@ export function montarGaragem(
   });
   vigia.observe(recipiente);
 
-  const observador = new ResizeObserver(ajustar);
+  const observador = new ResizeObserver(() => ajustar());
   observador.observe(recipiente);
   ajustar();
 
@@ -743,7 +869,12 @@ export function montarGaragem(
 
   function desenhar() {
     if (!comparacao) {
-      if (efeitos) {
+      const completo = parado || DEGRAUS[degrau]?.efeitosAoMexer;
+      // No último degrau, o reflexo do piso também fica de fora em movimento.
+      if (espelho && fundoAtual === 'estudio') {
+        espelho.visible = Boolean(completo);
+      }
+      if (efeitos && completo) {
         efeitos.renderizar();
       } else {
         renderizador.render(cena, camera);
@@ -1164,8 +1295,9 @@ export function montarGaragem(
   }
 
   function fundo(qual: Fundo) {
+    fundoAtual = qual;
     const comPiso = qual === 'estudio';
-    for (const nome of ['piso', 'borda-do-piso']) {
+    for (const nome of ['piso', 'borda-do-piso', 'espelho-do-piso']) {
       const parte = piso.getObjectByName(nome);
       if (parte) {
         parte.visible = comPiso;
@@ -1182,7 +1314,7 @@ export function montarGaragem(
 
     const antes = renderizador.getPixelRatio();
     const escala = Math.min(ESCALA_DA_FOTO, LADO_MAXIMO_DA_FOTO / Math.max(largura, altura));
-    renderizador.setPixelRatio(Math.max(antes, escala));
+    resolucaoDaFoto = Math.max(antes, escala);
     ajustar();
     renderizador.shadowMap.needsUpdate = true;
     desenhar();
@@ -1194,12 +1326,15 @@ export function montarGaragem(
     foto.height = renderizador.domElement.height;
     foto.getContext('2d')?.drawImage(renderizador.domElement, 0, 0);
 
-    renderizador.setPixelRatio(antes);
+    resolucaoDaFoto = null;
     ajustar();
     return foto;
   }
 
   return {
+    telaCheia: () => {
+      void recipiente.requestFullscreen?.().catch(() => undefined);
+    },
     vista,
     fundo,
     fotografar,
@@ -1213,6 +1348,9 @@ export function montarGaragem(
       anguloDesejado = aberta ? FLAP_ABERTO : FLAP_FECHADO;
     },
     girar: (ativo) => {
+      if (ativo !== controles.autoRotate) {
+        primeiraVolta = false;
+      }
       controles.autoRotate = ativo && !pertoDoVolante && !dePerto;
       girandoAntes = ativo;
       if (dePerto) {
@@ -1237,6 +1375,7 @@ export function montarGaragem(
     destruir: () => {
       destruida = true;
       aviso.remover();
+      selo?.remover();
       renderizador.setAnimationLoop(null);
       efeitos?.destruir();
       vigia.disconnect();
@@ -1248,6 +1387,7 @@ export function montarGaragem(
       liberar(cena);
       liberar(cenaDaLamina);
       reflexos.dispose();
+      espelho?.dispose();
       renderizador.dispose();
       renderizador.domElement.remove();
     },

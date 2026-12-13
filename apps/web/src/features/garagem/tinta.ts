@@ -10,6 +10,7 @@ import {
   type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { ANISOTROPIA } from './materiais';
 import { desenharCamadas, sementeDe } from './desenhos';
 import type { ModeloDoSite } from './modelos';
 import type { Acabamento, Tinta } from './tintas';
@@ -78,7 +79,7 @@ interface Desenho {
 function textura(tela: HTMLCanvasElement) {
   const nova = new CanvasTexture(tela);
   nova.colorSpace = SRGBColorSpace;
-  nova.anisotropy = 4;
+  nova.anisotropy = ANISOTROPIA;
   return nova;
 }
 
@@ -227,6 +228,7 @@ function numeroDoPiloto(tinta: Tinta, original: Texture | null): Texture | null 
     pronta.wrapS = original.wrapS;
     pronta.wrapT = original.wrapT;
     pronta.channel = original.channel;
+    pronta.anisotropy = ANISOTROPIA;
     numeros.set(chave, pronta);
   }
   return pronta;

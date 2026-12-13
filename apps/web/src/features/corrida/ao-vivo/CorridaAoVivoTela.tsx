@@ -347,7 +347,7 @@ export function CorridaAoVivoTela({
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const ordemAgora = ordemNaTela(posicoes);
-      const destaques = new Set([voce, rival].filter((item): item is number => item !== null));
+      const destaques = new Set(voce === null ? rivais : [voce, ...rivais]);
       efeitos.current.atualizar(ordemAgora, posicoes, agora, destaques);
       const chegou = todas && relogio.current >= limite;
       if (chegou && !comemorou.current && !parado) {
@@ -428,6 +428,7 @@ export function CorridaAoVivoTela({
     pedirVolta,
     voce,
     ehRival,
+    rivais,
     nome,
     fonte,
     tc.voce,

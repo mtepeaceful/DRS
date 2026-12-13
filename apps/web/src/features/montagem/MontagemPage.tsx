@@ -88,6 +88,7 @@ const TEXTOS = {
     carroMontado: 'Carro montado',
     descricao: (equipe: string, pecas: string) => `Carro da ${equipe} montado com ${pecas}.`,
     girar: (girando: boolean): string => (girando ? 'Parar de girar' : 'Girar sozinho'),
+    telaCheia: 'Tela cheia',
     copiar: 'Copiar link da montagem',
     padrao: 'Voltar ao padrão',
     copiado: 'Link copiado. Quem abrir vê este mesmo carro.',
@@ -186,6 +187,7 @@ const TEXTOS = {
     carroMontado: 'Built car',
     descricao: (equipe: string, pecas: string) => `${equipe} car built with ${pecas}.`,
     girar: (girando: boolean): string => (girando ? 'Stop spinning' : 'Spin on its own'),
+    telaCheia: 'Full screen',
     copiar: 'Copy build link',
     padrao: 'Reset to standard',
     copiado: 'Link copied. Anyone who opens it sees this same car.',
@@ -345,6 +347,7 @@ export function MontagemPage() {
     palco?.explodir(explodida);
   }, [palco, explodida]);
   const idioma = useIdioma();
+  const locale = useLocale();
   const t = useTextos(TEXTOS);
   // God mode ligado: qualquer peça, sem teto nem nível.
   const livre = useGodMode().ligado;
@@ -425,6 +428,11 @@ export function MontagemPage() {
           : peca;
       })
     : [];
+  // A 3ª base em diante custa créditos: sem ela liberada, a conta recusa guardar.
+  const baseTravada =
+    inventario && !baseLiberada(inventario, equipe.id)
+      ? formatarCreditos(PRECO_DE_OUTRA_BASE, locale)
+      : null;
   const valores = atributosComEvolucoes(
     atributos(equipe, montagem, livre, ajustes),
     montagem,
@@ -645,6 +653,8 @@ export function MontagemPage() {
               vagaAberta={vagaDoCarro}
               guardadoNa={guardadoNa}
               faltam={faltam}
+              baseTravada={baseTravada}
+              aoIrParaBase={() => setAba('base')}
               aoGuardar={(texto) =>
                 setAvisoDeGuardar((anterior) => ({ texto, vez: (anterior?.vez ?? 0) + 1 }))
               }
@@ -688,6 +698,16 @@ export function MontagemPage() {
                 onClick={() => setPertoDoVolante((perto) => !perto)}
               >
                 {t.verVolante(pertoDoVolante)}
+              </button>
+            )}
+            {modo === '3d' && document.fullscreenEnabled && (
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={!palco}
+                onClick={() => palco?.telaCheia()}
+              >
+                {t.telaCheia}
               </button>
             )}
             {modo === '3d' && pertoDoVolante && (

@@ -193,15 +193,13 @@ export function useMeusCarros() {
   });
   const salvar = useMutation({
     mutationFn: gravarGaragemNaConta,
-    onMutate: async (nova) => {
+    // Nada muda na tela antes de a conta aceitar: um carro recusado (base não
+    // liberada, peça não comprada) não pode aparecer na vaga e depois sumir.
+    onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: CHAVE_DA_GARAGEM });
-      const anterior = queryClient.getQueryData<MeusCarros>(CHAVE_DA_GARAGEM);
-      queryClient.setQueryData(CHAVE_DA_GARAGEM, nova);
-
-      return { anterior };
     },
-    onError: (_erro, _nova, contexto) => {
-      queryClient.setQueryData(CHAVE_DA_GARAGEM, contexto?.anterior);
+    onSuccess: (guardada) => {
+      queryClient.setQueryData(CHAVE_DA_GARAGEM, completarVagas(guardada));
     },
   });
   const migrou = useRef(false);

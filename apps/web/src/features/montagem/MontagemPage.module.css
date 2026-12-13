@@ -129,10 +129,18 @@
 
 .palco {
   width: 100%;
-  height: clamp(280px, 42vw, 440px);
+  height: clamp(300px, 50vw, 580px);
   border-radius: var(--raio);
   cursor: grab;
   touch-action: none;
+}
+
+.palco:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(120vw 80vh at 50% 0%, #26262b, #0a0a0b);
 }
 
 .palco > canvas {

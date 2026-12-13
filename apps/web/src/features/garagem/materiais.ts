@@ -46,6 +46,9 @@ function acertoDo(nome: string): Acerto | null {
   return null;
 }
 
+/** Filtragem anisotrópica das texturas do carro. */
+export const ANISOTROPIA = 16;
+
 const acertados = new Map<Material, Material>();
 
 /** O material com o acabamento da peça. Cada material do modelo vira um só. */
@@ -75,9 +78,20 @@ export function materialRealista(material: Material): Material {
     novo.metalness = acerto.metal;
   }
 
-  // Logos e linhas finas continuam nítidos vistos de lado.
-  if (novo.map) {
-    novo.map.anisotropy = 8;
+  // Logos, linhas finas e a trama do carbono continuam nítidos vistos de
+  // lado e de longe: filtragem anisotrópica em todas as texturas da peça (o
+  // three limita ao máximo que a placa de vídeo aceita).
+  for (const textura of [
+    novo.map,
+    novo.normalMap,
+    novo.roughnessMap,
+    novo.metalnessMap,
+    novo.aoMap,
+    novo.emissiveMap,
+  ]) {
+    if (textura) {
+      textura.anisotropy = ANISOTROPIA;
+    }
   }
 
   acertados.set(material, novo);

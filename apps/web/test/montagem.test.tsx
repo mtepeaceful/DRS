@@ -548,6 +548,93 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
   });
 });
 
+describe('Base travada ao guardar', { timeout: 60_000 }, () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('drs:conectado', '1');
+    servidor.use(
+      http.get('*/api/conta/get-session', () =>
+        HttpResponse.json({
+          user: {
+            id: 'u1',
+            email: 'mello@exemplo.com',
+            emailVerified: true,
+            username: 'mello',
+            displayUsername: 'Mello',
+            newsletter: false,
+            createdAt: '2026-12-08T12:00:00.000Z',
+          },
+          session: {},
+        }),
+      ),
+      http.get('*/api/conta/garagem', () =>
+        HttpResponse.json({ vagas: [null, null, null, null, null], exposto: null }),
+      ),
+    );
+  });
+
+  // Com 2 bases já usadas, qualquer uma das 11 equipes como 3ª base avisa antes
+  // de guardar (antes o carro aparecia na vaga e sumia quando a conta recusava).
+  it.each(EQUIPES.map((equipe) => [equipe.id]))('%s como 3ª base', async (id) => {
+    const outras = EQUIPES.map((equipe) => equipe.id).filter((outra) => outra !== id);
+    let gravou = false;
+    servidor.use(
+      http.get('*/api/conta/carteira', () =>
+        HttpResponse.json({
+          creditos: 5000,
+          godMode: false,
+          inventario: { pecas: {}, bases: outras.slice(0, 2) },
+        }),
+      ),
+      http.put('*/api/conta/garagem', () => {
+        gravou = true;
+        return HttpResponse.json(
+          { codigo: 'BASE_NAO_LIBERADA', mensagem: 'base' },
+          { status: 422 },
+        );
+      }),
+    );
+    const { usuario } = renderizar(`/garagem?equipe=${id}`);
+
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar carro' }));
+    const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    expect(await within(janela).findByRole('alert')).toHaveTextContent(/libere antes a base/);
+    expect(within(janela).getByRole('button', { name: /Guardar na vaga 1/ })).toBeDisabled();
+
+    await usuario.click(within(janela).getByRole('button', { name: 'Ir para a aba Base' }));
+    expect(screen.getByRole('tab', { name: 'Base' })).toHaveAttribute('aria-selected', 'true');
+    expect(gravou).toBe(false);
+  });
+
+  it('com a base liberada, o carro só entra na vaga depois que a conta aceita', async () => {
+    let responder: (() => void) | undefined;
+    servidor.use(
+      http.get('*/api/conta/carteira', () =>
+        HttpResponse.json({
+          creditos: 0,
+          godMode: false,
+          inventario: { pecas: {}, bases: ['audi', 'mclaren', 'cadillac'] },
+        }),
+      ),
+      http.put('*/api/conta/garagem', async ({ request }) => {
+        const corpo = await request.json();
+        await new Promise<void>((resolver) => (responder = resolver));
+        return HttpResponse.json(corpo);
+      }),
+    );
+    const { usuario } = renderizar('/garagem?equipe=cadillac');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar carro' }));
+    const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
+    await usuario.click(within(janela).getByRole('button', { name: /Guardar na vaga 1/ }));
+
+    await expect.poll(() => responder).toBeDefined();
+    expect(screen.queryByText(/Vaga 1.*Cadillac/)).toBeNull();
+    responder?.();
+    expect(await screen.findByText(/Cadillac guardado na vaga 1/)).toBeVisible();
+  });
+});
+
 describe('Guardar carro', { timeout: 20_000 }, () => {
   beforeEach(() => localStorage.clear());
 

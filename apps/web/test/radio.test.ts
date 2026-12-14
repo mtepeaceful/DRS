@@ -33,6 +33,12 @@ const textos: TextosDoRadio = {
   punicao: (tempo) => `punição ${tempo}`,
   composto: (composto) => composto,
   segundos: (valor) => `${valor.toFixed(1)} s`,
+  drsLiberado: (distancia) => `drs ${distancia}`,
+  atacado: (quem) => `atacado ${quem}`,
+  furo: 'furo',
+  pneuNoLimite: (desgaste) => `limite ${desgaste}`,
+  paradaDeOutro: (quem, composto, parado) => `parou ${quem} ${composto} ${parado}`,
+  chefe: (objetivo) => `chefe ${objetivo}`,
 };
 
 describe('rádio da corrida', () => {

@@ -24,6 +24,17 @@ const TEXTOS = {
     chegadaDaSala: 'Chegada da sala',
     noGrid: (posicao: number) => `${posicao}º no grid`,
     voce: 'você',
+    tentativa: (tentativa: number, restantes: number) =>
+      `Tentativa ${tentativa} da semana · ${restantes === 0 ? 'acabaram as tentativas' : `faltam ${restantes}`}.`,
+    melhorDaSemana: (posicao: number, ranking: number) =>
+      `Sua melhor: ${posicao}º na corrida · ${ranking}º no ranking da semana.`,
+    gp: (gp: number, pontos: number) => `GP ${gp}: +${pontos} pontos no campeonato.`,
+    objetivo: (cumpriu: boolean): string =>
+      cumpriu ? 'Objetivo do chefe cumprido: +100 créditos.' : 'Objetivo do chefe não cumprido.',
+    campeonato: (posicao: number, pontos: number) =>
+      `No campeonato: ${posicao}º com ${pontos} pontos.`,
+    campeao: 'Você é campeão da carreira! +1.000 créditos.',
+    fimDaCarreira: (posicao: number) => `Carreira encerrada em ${posicao}º.`,
   },
   en: {
     venceuTreino: 'You won!',
@@ -44,6 +55,17 @@ const TEXTOS = {
     chegadaDaSala: 'Room finish',
     noGrid: (posicao: number) => `P${posicao} overall`,
     voce: 'you',
+    tentativa: (tentativa: number, restantes: number) =>
+      `Try ${tentativa} of the week · ${restantes === 0 ? 'no tries left' : `${restantes} left`}.`,
+    melhorDaSemana: (posicao: number, ranking: number) =>
+      `Your best: P${posicao} in the race · P${ranking} in the weekly ranking.`,
+    gp: (gp: number, pontos: number) => `GP ${gp}: +${pontos} championship points.`,
+    objetivo: (cumpriu: boolean): string =>
+      cumpriu ? 'Team boss objective met: +100 credits.' : 'Team boss objective missed.',
+    campeonato: (posicao: number, pontos: number) =>
+      `Championship: P${posicao} with ${pontos} points.`,
+    campeao: 'You are the career champion! +1,000 credits.',
+    fimDaCarreira: (posicao: number) => `Career finished in P${posicao}.`,
   },
 };
 
@@ -91,6 +113,28 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
         <p className={styles.placar}>
           {t.placar(fim.placar.voce, fim.placar.adversario, adversario)}
         </p>
+      )}
+      {fim.semana && (
+        <p className={styles.placar}>
+          {t.tentativa(fim.semana.tentativa, fim.semana.restantes)}{' '}
+          {t.melhorDaSemana(fim.semana.melhor.posicao, fim.semana.noRanking)}
+        </p>
+      )}
+      {fim.carreira && (
+        <div className={styles.placar}>
+          <p>{t.gp(fim.carreira.gp + 1, fim.carreira.pontos)}</p>
+          <p>{t.objetivo(fim.carreira.cumpriu)}</p>
+          <p>{t.campeonato(fim.carreira.posicaoNoCampeonato, fim.carreira.pontosNoCampeonato)}</p>
+          {fim.carreira.terminada && (
+            <p>
+              <strong>
+                {fim.carreira.campeao
+                  ? t.campeao
+                  : t.fimDaCarreira(fim.carreira.posicaoNoCampeonato)}
+              </strong>
+            </p>
+          )}
+        </div>
       )}
       {sala && (
         <>

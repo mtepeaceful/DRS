@@ -96,7 +96,13 @@ export interface ConfiguracaoDoApp {
   /** Resultados da temporada para as notas do grid da corrida. Sem ela, vale a reserva. */
   grid?: FonteDoGrid;
   /** Cadastro e login dos usuários. Sem ela, a API não atende /conta. */
-  conta?: { autenticacao: Autenticacao; urlDoSite: string; emailsDoGodMode?: string[] };
+  conta?: {
+    autenticacao: Autenticacao;
+    urlDoSite: string;
+    emailsDoGodMode?: string[];
+    /** De onde sai a corrida da semana (sem ele, um fixo). */
+    segredoDaSemana?: string;
+  };
   origensPermitidas?: string[];
   tarefasEmSegundoPlano?: boolean;
   /** Quanto a sala ao vivo espera os jogadores pedirem a próxima volta (ms; menor nos testes). */
@@ -183,6 +189,7 @@ export async function buildApp(
           undefined,
           gridDaCorrida,
           tempoDasLuzes,
+          conta.segredoDaSemana,
         );
         await app.register(rotasCorridas, {
           ...conta,

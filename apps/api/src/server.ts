@@ -151,6 +151,7 @@ const app = await buildApp(
       autenticacao,
       urlDoSite: env.URL_DO_SITE,
       emailsDoGodMode: env.EMAILS_DO_GOD_MODE,
+      segredoDaSemana: `semana:${env.SEGREDO_DA_CONTA}`,
     },
     origensPermitidas: env.ORIGENS_PERMITIDAS,
     tarefasEmSegundoPlano: env.TAREFAS_EM_SEGUNDO_PLANO,

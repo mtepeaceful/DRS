@@ -1,4 +1,6 @@
 import type {
+  ObjetivoDTO,
+  GpDaCarreiraDTO,
   CarroMontadoDTO,
   CarroNaCorrida,
   CarroNaLargada,
@@ -36,9 +38,12 @@ export interface NovaCorrida {
   /**
    * 1 = simulação de uma vez (2 carros); 2 = corrida ao vivo, com grid cheio e
    * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima;
-   * 4 = com incidentes; 5 = corrida da sala ao vivo (vários jogadores).
+   * 4 = com incidentes; 5 = corrida da sala ao vivo (vários jogadores);
+   * 6/7 = boost que recarrega; 8/9 = bandeiras pelo regulamento; 10/11 =
+   * regras da temporada (Duelo de DRS, bateria por volta, furo e acerto).
+   * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
-  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;
@@ -114,7 +119,74 @@ export interface DuplaDoDesafio {
   recentes: number;
 }
 
+/** Uma tentativa do desafio da semana. */
+export interface TentativaDaSemana {
+  semana: string;
+  usuarioId: string;
+  posicao: number;
+  /** Segundos atrás do vencedor da corrida (0 = venceu). */
+  diferenca: number;
+  carro: string;
+}
+
+export interface LinhaDaSemana {
+  usuarioId: string;
+  apelido: string;
+  posicao: number;
+  diferenca: number;
+  carro: string;
+}
+
+/** Uma carreira: 6 GPs, o rival, os pontos de todos e o que já correu. */
+export interface NovaCarreira {
+  usuarioId: string;
+  vaga: number;
+  carro: string;
+  semente: number;
+  calendario: string[];
+  rival: { id: string; nome: string; equipe: string };
+}
+
+export interface CarreiraGuardada extends NovaCarreira {
+  id: string;
+  gp: number;
+  /** Pontos de cada um: "voce" e os ids dos pilotos oficiais. */
+  pontos: Record<string, number>;
+  /** Nome e equipe de quem já pontuou (para a tabela do campeonato). */
+  nomes: Record<string, { nome: string; equipe: string }>;
+  resultados: GpDaCarreiraDTO[];
+  /** O objetivo do próximo GP, sorteado quando ele larga. */
+  objetivo: ObjetivoDTO | null;
+  terminada: boolean;
+  posicaoFinal: number | null;
+  criadaEm: Date;
+  terminadaEm: Date | null;
+}
+
+export interface CampeaoGuardado {
+  apelido: string;
+  carro: string;
+  pontos: number;
+  posicao: number;
+  vitorias: number;
+  terminadaEm: Date;
+}
+
 export interface CorridaRepository {
+  guardarTentativa(tentativa: TentativaDaSemana): Promise<void>;
+  /** As tentativas de um usuário numa semana. */
+  tentativas(semana: string, usuarioId: string): Promise<TentativaDaSemana[]>;
+  /** A melhor tentativa de cada um na semana, já em ordem. */
+  rankingDaSemana(semana: string, limite: number): Promise<LinhaDaSemana[]>;
+  /** Marca a semana como premiada; true só na primeira vez. */
+  premiarSemana(semana: string): Promise<boolean>;
+  /** A carreira em andamento (null se não há). */
+  carreiraAtiva(usuarioId: string): Promise<CarreiraGuardada | null>;
+  criarCarreira(carreira: NovaCarreira): Promise<CarreiraGuardada>;
+  atualizarCarreira(carreira: CarreiraGuardada): Promise<void>;
+  /** As carreiras terminadas, dos campeões para baixo. */
+  campeoes(limite: number): Promise<CampeaoGuardado[]>;
+
   guardar(corrida: NovaCorrida): Promise<{ id: string; criadaEm: Date }>;
   buscar(id: string): Promise<CorridaGuardada | null>;
   /** Carros expostos de quem confirmou o email, com pontos na faixa. */

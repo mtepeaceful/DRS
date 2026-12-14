@@ -1,14 +1,17 @@
-import { completarVagas, type GaragemDoUsuarioDTO } from '@drs/contracts';
+import { compararTentativas, completarVagas, type GaragemDoUsuarioDTO } from '@drs/contracts';
 import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
 import type { Carteira, CarteiraRepository } from '../../application/ports/carteira-repository.js';
 import type {
   Candidato,
+  CarreiraGuardada,
   CorridaRepository,
   FiltroDeCandidatos,
+  NovaCarreira,
   NovaCorrida,
   NovoDesafio,
+  TentativaDaSemana,
 } from '../../application/ports/corrida-repository.js';
 import type {
   FiltroDaVitrine,
@@ -293,6 +296,9 @@ export class CarteiraRepositoryEmMemoria implements CarteiraRepository {
 export class CorridaRepositoryEmMemoria implements CorridaRepository {
   readonly corridas: (NovaCorrida & { id: string; criadaEm: Date })[] = [];
   readonly desafios = new Map<string, NovoDesafio & { criadoEm: Date }>();
+  readonly tentativasDaSemana: (TentativaDaSemana & { criadaEm: Date })[] = [];
+  readonly semanasPremiadas = new Set<string>();
+  readonly carreiras: CarreiraGuardada[] = [];
 
   constructor(
     private readonly usuarios: () => UsuarioEmMemoria[],
@@ -439,6 +445,102 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
       vitoriasDeB: daDupla.length - vitoriasDeA,
       recentes: daDupla.filter((corrida) => corrida.criadaEm >= desde).length,
     };
+  }
+
+  async guardarTentativa(tentativa: TentativaDaSemana) {
+    this.tentativasDaSemana.push({ ...tentativa, criadaEm: new Date() });
+  }
+
+  async tentativas(semana: string, usuarioId: string) {
+    return this.tentativasDaSemana
+      .filter((item) => item.semana === semana && item.usuarioId === usuarioId)
+      .map(({ criadaEm: _, ...item }) => item);
+  }
+
+  async rankingDaSemana(semana: string, limite: number) {
+    const melhores = new Map<string, TentativaDaSemana>();
+    for (const item of this.tentativasDaSemana.filter((t) => t.semana === semana)) {
+      const atual = melhores.get(item.usuarioId);
+      if (!atual || compararTentativas(item, atual) < 0) melhores.set(item.usuarioId, item);
+    }
+    return [...melhores.values()]
+      .flatMap((item) => {
+        const apelido = this.apelido(item.usuarioId);
+        return apelido
+          ? [
+              {
+                usuarioId: item.usuarioId,
+                apelido,
+                posicao: item.posicao,
+                diferenca: item.diferenca,
+                carro: item.carro,
+              },
+            ]
+          : [];
+      })
+      .sort(compararTentativas)
+      .slice(0, limite);
+  }
+
+  async premiarSemana(semana: string) {
+    if (this.semanasPremiadas.has(semana)) return false;
+    this.semanasPremiadas.add(semana);
+    return true;
+  }
+
+  async carreiraAtiva(usuarioId: string) {
+    const carreira = this.carreiras.find((item) => item.usuarioId === usuarioId && !item.terminada);
+    return carreira ? structuredClone(carreira) : null;
+  }
+
+  async criarCarreira(nova: NovaCarreira) {
+    const carreira: CarreiraGuardada = {
+      ...structuredClone(nova),
+      id: randomUUID(),
+      gp: 0,
+      pontos: {},
+      nomes: {},
+      resultados: [],
+      objetivo: null,
+      terminada: false,
+      posicaoFinal: null,
+      criadaEm: new Date(),
+      terminadaEm: null,
+    };
+    this.carreiras.push(carreira);
+    return structuredClone(carreira);
+  }
+
+  async atualizarCarreira(carreira: CarreiraGuardada) {
+    const indice = this.carreiras.findIndex((item) => item.id === carreira.id);
+    if (indice >= 0) this.carreiras[indice] = structuredClone(carreira);
+  }
+
+  async campeoes(limite: number) {
+    return this.carreiras
+      .filter((item) => item.terminada && item.posicaoFinal !== null && item.terminadaEm)
+      .flatMap((item) => {
+        const apelido = this.apelido(item.usuarioId);
+        return apelido
+          ? [
+              {
+                apelido,
+                carro: item.carro,
+                pontos: item.pontos.voce ?? 0,
+                posicao: item.posicaoFinal ?? 0,
+                vitorias: item.resultados.filter((gp) => gp.posicao === 1).length,
+                terminadaEm: item.terminadaEm as Date,
+              },
+            ]
+          : [];
+      })
+      .sort(
+        (a, b) =>
+          a.posicao - b.posicao ||
+          b.pontos - a.pontos ||
+          b.terminadaEm.getTime() - a.terminadaEm.getTime(),
+      )
+      .slice(0, limite);
   }
 
   async criarDesafio(desafio: NovoDesafio) {

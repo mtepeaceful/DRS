@@ -128,6 +128,12 @@ export const TERMOS_EN: Record<string, TermoEn> = {
       'A system that opened the rear wing flap on set straights to cut drag and help overtaking. Only a driver less than one second behind the car ahead could use it. It existed from 2011 to 2025; in 2026 it gave way to active aerodynamics. It is also the pun in this site’s name, the Data Retrieval System.',
     noSite: 'Open and close the DRS in any driver’s 3D garage',
   },
+  'duelo-de-drs': {
+    nome: 'DRS duel',
+    definicao:
+      'This site’s tribute to DRS in the garage races. A driver who crosses detection less than 1 s behind the car ahead (from lap 3, with no flag, no rain and not within 2 laps of a restart) can open the wing in the straight’s zone: the earlier inside the zone, the bigger the gain. The attacker picks inside or outside; the defender picks too, and guessing the side holds better. In real F1, DRS was dropped in 2026: now there is active aerodynamics and an overtake mode with extra electric power.',
+    noSite: 'Open the DRS in a garage race',
+  },
   'aerodinamica-ativa': {
     nome: 'Active aerodynamics',
     definicao:

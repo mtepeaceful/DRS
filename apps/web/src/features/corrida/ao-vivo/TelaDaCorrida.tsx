@@ -8,6 +8,7 @@ import { TEXTOS_DA_CORRIDA } from '../textos';
 import { ClassificacaoNaTela } from './ClassificacaoNaTela';
 import { CorridaAoVivoTela } from './CorridaAoVivoTela';
 import type { FonteDaCorrida } from './fonte';
+import type { ParadaPlanejada } from './plano';
 import { Luzes } from './Luzes';
 import styles from './TelaDaCorrida.module.css';
 
@@ -40,6 +41,8 @@ interface Props {
   sincronizada?: boolean;
   /** O resultado, quando a corrida acaba (aparece por cima da pista). */
   children?: ReactNode;
+  /** O plano de paradas da preparação. */
+  plano?: readonly ParadaPlanejada[] | undefined;
 }
 
 /**
@@ -54,6 +57,7 @@ export function TelaDaCorrida({
   aoSair,
   sincronizada = false,
   children,
+  plano,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -147,6 +151,7 @@ export function TelaDaCorrida({
           aoSair={aoSair}
           sincronizada={sincronizada ? { aoSair } : undefined}
           resultado={children}
+          plano={plano}
         />
       )}
     </div>

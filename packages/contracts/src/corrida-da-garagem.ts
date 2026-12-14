@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
 import {
+  acertoDoCarroSchema,
   type CarroNaLargada,
   type Clima,
   COMPOSTOS_DA_CORRIDA,
@@ -30,6 +31,7 @@ import {
   regraDaEquipe,
 } from './garagem.js';
 import type { GridOficialDTO } from './grid-oficial.js';
+import { fimDaSemanaSchema, fimDoGpSchema, gpNaTelaSchema } from './temporada.js';
 
 /**
  * As corridas da garagem: treino contra os carros oficiais, corrida valendo
@@ -37,13 +39,17 @@ import type { GridOficialDTO } from './grid-oficial.js';
  * como o carro guardado vira um carro de corrida.
  */
 
-export type TipoDeCorrida = 'treino' | 'ranking' | 'desafio';
+export const TIPOS_DE_CORRIDA = ['treino', 'ranking', 'desafio', 'semana', 'carreira'] as const;
+
+export type TipoDeCorrida = (typeof TIPOS_DE_CORRIDA)[number];
 
 /** Créditos por corrida, do primeiro ao último lugar (no desafio, iguais para todos). */
 export const PREMIOS: Record<TipoDeCorrida, { primeiro: number; ultimo: number }> = {
   treino: { primeiro: 40, ultimo: 10 },
   ranking: { primeiro: 120, ultimo: 30 },
   desafio: { primeiro: 20, ultimo: 20 },
+  semana: { primeiro: 60, ultimo: 15 },
+  carreira: { primeiro: 150, ultimo: 30 },
 };
 
 /** Corridas por dia com prêmio cheio. Depois delas, o prêmio cai para 10%. */
@@ -165,7 +171,14 @@ export function carrosOficiais(
   });
 }
 
-export const MODOS_DA_CORRIDA = ['treino', 'valendo', 'amigo', 'link'] as const;
+export const MODOS_DA_CORRIDA = [
+  'treino',
+  'valendo',
+  'amigo',
+  'link',
+  'semana',
+  'carreira',
+] as const;
 
 export type ModoDaCorrida = (typeof MODOS_DA_CORRIDA)[number];
 
@@ -175,6 +188,8 @@ export const TIPO_DO_MODO: Record<ModoDaCorrida, TipoDeCorrida> = {
   valendo: 'ranking',
   amigo: 'desafio',
   link: 'desafio',
+  semana: 'semana',
+  carreira: 'carreira',
 };
 
 /** Largar uma corrida ao vivo: o seu carro, a pista e como você larga. */
@@ -199,12 +214,18 @@ export const pedidoDeLargadaSchema = z.object({
   codigo: z.string().max(16).optional(),
   /** Classificação antes da corrida (só o treino pode largar sem). */
   classificacao: z.boolean().optional(),
+  /** O acerto do carro (asa, altura e suspensão); sem ele, a equipe acerta. */
+  acerto: acertoDoCarroSchema.optional(),
 });
 
 export type PedidoDeLargadaDTO = z.infer<typeof pedidoDeLargadaSchema>;
 
 /** A corrida que começou: tudo para mostrar a largada e o id para pedir as voltas. */
-export const largadaSchema = corridaAoVivoSchema.extend({ id: z.string() });
+export const largadaSchema = corridaAoVivoSchema.extend({
+  id: z.string(),
+  /** No modo carreira: o GP, o objetivo do chefe de equipe e o rival. */
+  carreira: gpNaTelaSchema.optional(),
+});
 
 export type LargadaDTO = z.infer<typeof largadaSchema>;
 
@@ -212,7 +233,7 @@ export type LargadaDTO = z.infer<typeof largadaSchema>;
 export const fimDaCorridaSchema = z.object({
   /** Id da corrida guardada (corridas entre usuários), para o replay. */
   id: z.string().nullable(),
-  tipo: z.enum(['treino', 'ranking', 'desafio']),
+  tipo: z.enum(TIPOS_DE_CORRIDA),
   /** Sua posição de chegada (1 = venceu) e quantos carros largaram. */
   posicao: z.number().int(),
   total: z.number().int(),
@@ -230,6 +251,10 @@ export const fimDaCorridaSchema = z.object({
   sala: z
     .array(z.object({ apelido: z.string(), posicao: z.number().int(), voce: z.boolean() }))
     .optional(),
+  /** No desafio da semana: a tentativa e a melhor até agora. */
+  semana: fimDaSemanaSchema.optional(),
+  /** Na carreira: os pontos do GP, o objetivo e o campeonato. */
+  carreira: fimDoGpSchema.optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;
@@ -267,6 +292,13 @@ export function juntarDecisao(
     box: mudanca.box === undefined ? base.box : mudanca.box,
     motor: mudanca.motor ?? base.motor,
     boost: mudanca.boost ?? base.boost,
+    ...(mudanca.drs !== undefined
+      ? { drs: mudanca.drs }
+      : base.drs !== undefined
+        ? { drs: base.drs }
+        : {}),
+    ...((mudanca.ataque ?? base.ataque) ? { ataque: mudanca.ataque ?? base.ataque } : {}),
+    ...((mudanca.defesa ?? base.defesa) ? { defesa: mudanca.defesa ?? base.defesa } : {}),
   };
 }
 

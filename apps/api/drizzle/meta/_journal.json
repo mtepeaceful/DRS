@@ -127,6 +127,13 @@
       "when": 1797163054715,
       "tag": "0017_guarda_a_largada_das_corridas",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797249760615,
+      "tag": "0018_guarda_a_temporada",
+      "breakpoints": true
     }
   ]
 }

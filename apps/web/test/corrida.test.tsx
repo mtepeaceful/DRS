@@ -89,7 +89,8 @@ describe('corrida de treino', () => {
       await screen.findByRole('img', { name: /Mapa de Interlagos/ }, { timeout: 8000 }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: /Box: macio/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: /Usar boost/ })).toBeVisible();
+    // No lugar do boost, o Duelo de DRS (liberado só a 1 s do carro da frente).
+    expect(screen.getByRole('button', { name: /← Dentro/ })).toBeVisible();
     await waitFor(() =>
       expect(
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),
@@ -135,6 +136,7 @@ describe('corrida de treino', () => {
       motor: 'ataque',
       clima: 'pista',
       classificacao: false,
+      acerto: { asa: 3, altura: 3, suspensao: 3 },
     });
     await chegarNaCorrida(usuario, { classificacao: false });
     expect(corrida.pedidos.reacao).toEqual({ reacao: null, queimou: false });
@@ -165,7 +167,7 @@ describe('corrida de treino', () => {
     expect(within(resultado).getByText(/^\+25 CR$/)).toBeVisible();
   }, 20_000);
 
-  it('o boost vale na hora, na volta em que o seu carro está, e a câmera solta para a pista inteira', async () => {
+  it('a câmera solta para a pista inteira e volta (botão ou tecla Z)', async () => {
     conectar();
     const corrida = servidorDeCorrida({ circuito: 'monza' });
     servidor.use(...corrida.rotas);
@@ -176,20 +178,11 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
     await chegarNaCorrida(usuario, { classificacao: false });
 
-    // A câmera começa no seu carro; o botão (ou a tecla Z) solta para a pista inteira e volta.
     await usuario.click(await screen.findByRole('button', { name: /Ver a pista inteira/ }));
     await usuario.keyboard('z');
     expect(screen.getByRole('button', { name: /Ver a pista inteira/ })).toBeVisible();
-
-    const boost = await screen.findByRole('button', { name: /Usar boost/ });
-    await waitFor(() => expect(boost).toBeEnabled(), { timeout: 8000 });
-    // A tecla B usa o boost na hora.
-    await usuario.keyboard('b');
-    await waitFor(() =>
-      expect(corrida.pedidos.mudancas).toContainEqual({ volta: 1, decisao: { boost: true } }),
-    );
-    expect(await screen.findByRole('button', { name: /Boost ligado nesta volta/ })).toBeDisabled();
-    expect(corrida.pedidos.guardadas[0]?.boost).toBe(true);
+    // A velocidade do seu carro aparece no canto da pista.
+    expect(screen.getByText('km/h')).toBeInTheDocument();
   }, 20_000);
 
   it('a classificação: escolhas antes de cada sessão, o grid e as luzes da largada', async () => {
@@ -311,6 +304,7 @@ describe('desafio de amigo', () => {
       motor: 'normal',
       clima: 'pista',
       apelido: 'Mello',
+      acerto: { asa: 3, altura: 3, suspensao: 3 },
     });
     expect(await screen.findByText('Placar dos desafios: você 3 × 2 @Mello')).toBeVisible();
   });

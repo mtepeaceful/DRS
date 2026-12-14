@@ -14,7 +14,9 @@ import {
   ESTRATEGIA_PADRAO,
   esperaDasLuzes,
   type FimDaCorridaDTO,
+  type GpNaTelaDTO,
   type GridOficialDTO,
+  type AcertoDoCarro,
   juntarDecisao,
   type LargadaDTO,
   type MudancaDaVoltaDTO,
@@ -81,12 +83,14 @@ export interface FonteDaCorrida {
   ouvirRefeitas?(ouvinte: (voltas: VoltaDaCorrida[]) => void): () => void;
   /** O resultado, quando a última volta acaba na tela. */
   fechar(): Promise<FimDaCorridaDTO | null>;
+  /** No modo carreira: o GP, o objetivo do chefe de equipe e o rival. */
+  carreira?: GpNaTelaDTO;
 }
 
 /** Larga no servidor: a semente fica lá, e as voltas chegam uma a uma. */
 export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<FonteDaCorrida> {
   const largada = await pedir<LargadaDTO>('/corridas', pedido);
-  const { id, ...corrida } = largada;
+  const { id, carreira, ...corrida } = largada;
 
   let luzes: Promise<void> | null = null;
   const preparacao: PreparacaoDaCorrida | undefined = corrida.preparacao && {
@@ -115,6 +119,7 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
   return {
     corrida,
     ...(preparacao ? { preparacao } : {}),
+    ...(carreira ? { carreira } : {}),
     proximaVolta: (decisao) => pedir<RespostaDaVoltaDTO>(`/corridas/${id}/volta`, { decisao }),
     terminar: () => pedir<RespostaDoFimDTO>(`/corridas/${id}/fim`, {}),
     mudar: async (volta, decisao) =>
@@ -128,6 +133,7 @@ export function largarNoNavegador(
   carro: CarroMontadoDTO,
   pedido: Pick<PedidoDeLargadaDTO, 'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima'> & {
     classificacao?: boolean;
+    acerto?: AcertoDoCarro | undefined;
   },
   grid: GridOficialDTO,
 ): FonteDaCorrida | null {
@@ -140,7 +146,10 @@ export function largarNoNavegador(
   const voltasDaCorrida = TAMANHOS_DA_CORRIDA[pedido.tamanho];
   const climaDaLargada = climasDaCorrida(semente, circuito, voltasDaCorrida, clima)[0] ?? 'seco';
   const carros = [
-    paraLargada(meu, pedido.pneu, pedido.motor),
+    {
+      ...paraLargada(meu, pedido.pneu, pedido.motor),
+      ...(pedido.acerto ? { acerto: pedido.acerto } : {}),
+    },
     ...carrosOficiais(grid, circuito, semente, climaDaLargada, 1),
   ];
 

@@ -30,7 +30,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios`,
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras`,
   );
 });
 
@@ -361,5 +361,79 @@ describe('corridas no PostgreSQL', () => {
       versao: 7,
       decisoes: { piloto: 0, donos: ['Mello', 'Gabi'] },
     });
+  });
+
+  it('guarda as tentativas da semana, o ranking, o prêmio uma vez e a carreira até os campeões', async () => {
+    const corridas = new CorridaRepositoryDrizzle(db);
+    const mello = await cadastrarConfirmado('Mello');
+    const gabi = await cadastrarConfirmado('Gabi');
+    const semana = '2026-12-14';
+
+    await corridas.guardarTentativa({
+      semana,
+      usuarioId: mello,
+      posicao: 5,
+      diferenca: 9.5,
+      carro: 'A',
+    });
+    await corridas.guardarTentativa({
+      semana,
+      usuarioId: mello,
+      posicao: 2,
+      diferenca: 1.2,
+      carro: 'B',
+    });
+    await corridas.guardarTentativa({
+      semana,
+      usuarioId: gabi,
+      posicao: 2,
+      diferenca: 0.8,
+      carro: 'C',
+    });
+    expect(await corridas.tentativas(semana, mello)).toHaveLength(2);
+    expect(await corridas.rankingDaSemana(semana, 10)).toMatchObject([
+      { usuarioId: gabi, apelido: 'Gabi', posicao: 2, diferenca: 0.8, carro: 'C' },
+      { usuarioId: mello, apelido: 'Mello', posicao: 2, diferenca: 1.2, carro: 'B' },
+    ]);
+    expect(await corridas.premiarSemana(semana)).toBe(true);
+    expect(await corridas.premiarSemana(semana)).toBe(false);
+
+    const nova = await corridas.criarCarreira({
+      usuarioId: mello,
+      vaga: 0,
+      carro: 'Vermelhinho',
+      semente: 9,
+      calendario: ['monza', 'interlagos', 'suzuka', 'spa', 'monaco', 'silverstone'],
+      rival: { id: 'leclerc', nome: 'Charles Leclerc', equipe: 'ferrari' },
+    });
+    expect(await corridas.carreiraAtiva(mello)).toMatchObject({
+      id: nova.id,
+      gp: 0,
+      terminada: false,
+    });
+    await corridas.atualizarCarreira({
+      ...nova,
+      gp: 6,
+      pontos: { voce: 150, leclerc: 120 },
+      terminada: true,
+      posicaoFinal: 1,
+      terminadaEm: new Date('2026-12-14T12:00:00Z'),
+      resultados: [
+        {
+          circuito: 'monza',
+          posicao: 1,
+          largou: 3,
+          pontos: 25,
+          objetivo: { tipo: 'frente-do-rival' },
+          cumpriu: true,
+          creditos: 100,
+          posicaoDoRival: 2,
+        },
+      ],
+    });
+    expect(await corridas.carreiraAtiva(mello)).toBeNull();
+    expect(await corridas.campeoes(10)).toMatchObject([
+      { apelido: 'Mello', carro: 'Vermelhinho', pontos: 150, posicao: 1, vitorias: 1 },
+    ]);
   });
 });

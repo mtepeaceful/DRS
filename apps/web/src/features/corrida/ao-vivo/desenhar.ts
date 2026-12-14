@@ -8,7 +8,7 @@ export interface CarroNoDesenho {
   /** Texto ao lado do carro (você e o adversário); null nos outros. */
   rotulo: string | null;
   destaque: 'voce' | 'rival' | null;
-  /** Usando o boost nesta volta. */
+  /** Usando o boost (ou com a asa aberta no DRS) nesta volta. */
   boost: boolean;
   /** Primeiro na tela agora. */
   lider?: boolean;
@@ -57,6 +57,8 @@ export interface EstadoDaProva {
   parado?: boolean | undefined;
   /** Câmera: o centro (no mundo de 0 a 1000) e o zoom; sem ela, a pista inteira. */
   camera?: CameraDaCorrida | undefined;
+  /** A zona do DRS (Duelo de DRS): desenhada quando há; `ativa` = liberado agora. */
+  drs?: { deteccao: number; inicio: number; fim: number; ativa: boolean } | undefined;
 }
 
 export type FaseDoSafetyCar = 'entra' | 'na-pista' | 'sai';
@@ -138,6 +140,35 @@ export function desenharCorrida(
     contexto.strokeStyle = 'rgba(245, 196, 0, 0.85)';
     contexto.lineWidth = 14;
     contexto.stroke();
+  }
+
+  // A zona do DRS: faixa verde na reta (apagada quando desabilitado) e a linha da detecção.
+  if (prova.drs) {
+    const { deteccao, inicio, fim, ativa } = prova.drs;
+    const tamanho = (((fim - inicio) % 1) + 1) % 1 || 0.1;
+    contexto.beginPath();
+    for (let passo = 0; passo <= 24; passo += 1) {
+      const [x, y] = pista.pontoEm(inicio + (passo / 24) * tamanho);
+      if (passo === 0) contexto.moveTo(x, y);
+      else contexto.lineTo(x, y);
+    }
+    contexto.strokeStyle = ativa ? 'rgba(0, 210, 120, 0.55)' : 'rgba(255, 255, 255, 0.12)';
+    contexto.lineWidth = 30;
+    contexto.stroke();
+    const [dx, dy] = pista.pontoEm(deteccao);
+    const [ex, ey] = pista.pontoEm(deteccao + 0.004);
+    contexto.save();
+    contexto.translate(dx, dy);
+    contexto.rotate(Math.atan2(ey - dy, ex - dx) + Math.PI / 2);
+    contexto.fillStyle = ativa ? '#00d278' : 'rgba(255,255,255,0.3)';
+    contexto.fillRect(-24, -2.5, 48, 5);
+    contexto.restore();
+    const [tx, ty] = pista.pontoEm(inicio + tamanho / 2);
+    contexto.font = `bold ${Math.round(22 / Math.sqrt(zoom))}px system-ui, sans-serif`;
+    contexto.textAlign = 'center';
+    contexto.textBaseline = 'middle';
+    contexto.fillStyle = ativa ? '#00d278' : 'rgba(255,255,255,0.35)';
+    contexto.fillText('DRS', tx, ty - 34 / Math.sqrt(zoom));
   }
 
   // Linha de chegada: quadriculado curto sobre o primeiro ponto.

@@ -13,7 +13,7 @@ describe('Menu do celular', () => {
     await usuario.click(botao);
     const painel = within(screen.getByRole('navigation', { name: 'Todas as páginas' }));
 
-    for (const grupo of ['Temporada', 'Aprenda F1', 'História']) {
+    for (const grupo of ['Temporada', 'Aprenda F1', 'História', 'Jogar']) {
       expect(painel.getByRole('heading', { name: new RegExp(grupo) })).toBeInTheDocument();
     }
     expect(painel.getByRole('link', { name: /^Início/ })).toHaveAttribute('href', '/');

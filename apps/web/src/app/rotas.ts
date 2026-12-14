@@ -79,6 +79,10 @@ export const rotas: RouteObject[] = [
           })),
       },
       {
+        path: 'jogar',
+        lazy: () => import('../features/jogar/JogarPage').then((m) => ({ Component: m.JogarPage })),
+      },
+      {
         path: 'garagem',
         lazy: () =>
           import('../features/montagem/MontagemPage').then((m) => ({ Component: m.MontagemPage })),

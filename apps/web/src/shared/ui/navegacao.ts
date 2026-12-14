@@ -9,14 +9,14 @@ export interface PaginaDoMenu {
 }
 
 export interface GrupoDoMenu {
-  id: 'temporada' | 'aprenda' | 'historia';
+  id: 'temporada' | 'aprenda' | 'historia' | 'jogar';
   nome: string;
   resumo: string;
   paginas: PaginaDoMenu[];
 }
 
 /**
- * Todas as páginas do site em três grupos, com uma frase sobre cada uma.
+ * Todas as páginas do site em quatro grupos (o jogo separado do resto), com uma frase sobre cada uma.
  * O mesmo mapa monta o menu do topo, o menu do celular, a busca, a trilha
  * no alto das páginas e o rodapé.
  */
@@ -89,36 +89,6 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'volante',
         },
         {
-          para: '/garagem',
-          nome: 'Garagem com peças',
-          descricao: 'Troque as peças e a pintura do carro',
-          icone: 'garagem',
-        },
-        {
-          para: '/meu-carro',
-          nome: 'Meu carro',
-          descricao: 'O carro que você montou e expõe no perfil',
-          icone: 'garagem',
-        },
-        {
-          para: '/garagens',
-          nome: 'Garagens da galera',
-          descricao: 'Os carros que todo mundo montou',
-          icone: 'garagem',
-        },
-        {
-          para: '/corrida',
-          nome: 'Corrida',
-          descricao: 'Coloque o seu carro na pista e ganhe créditos',
-          icone: 'circuitos',
-        },
-        {
-          para: '/ranking',
-          nome: 'Ranking',
-          descricao: 'Quem mais somou pontos nas corridas',
-          icone: 'classificacao',
-        },
-        {
           para: '/circuitos',
           nome: 'Circuitos',
           descricao: 'As pistas do campeonato e quem venceu nelas',
@@ -154,6 +124,49 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'A história do DRS',
           descricao: 'Como surgiu a asa que abre',
           icone: 'drs',
+        },
+      ],
+    },
+    {
+      id: 'jogar',
+      nome: 'Jogar',
+      resumo: 'Monte o seu carro e corra',
+      paginas: [
+        {
+          para: '/jogar',
+          nome: 'Tudo do jogo',
+          descricao: 'Garagem, corridas e ranking num lugar só',
+          icone: 'jogar',
+        },
+        {
+          para: '/garagem',
+          nome: 'Garagem com peças',
+          descricao: 'Troque as peças e a pintura do carro',
+          icone: 'garagem',
+        },
+        {
+          para: '/meu-carro',
+          nome: 'Meu carro',
+          descricao: 'O carro que você montou e expõe no perfil',
+          icone: 'garagem',
+        },
+        {
+          para: '/garagens',
+          nome: 'Garagens da galera',
+          descricao: 'Os carros que todo mundo montou',
+          icone: 'garagem',
+        },
+        {
+          para: '/corrida',
+          nome: 'Corrida',
+          descricao: 'Coloque o seu carro na pista e ganhe créditos',
+          icone: 'circuitos',
+        },
+        {
+          para: '/ranking',
+          nome: 'Ranking',
+          descricao: 'Quem mais somou pontos nas corridas',
+          icone: 'classificacao',
         },
       ],
     },
@@ -226,36 +239,6 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'volante',
         },
         {
-          para: '/garagem',
-          nome: 'Garage with parts',
-          descricao: "Swap the car's parts and livery",
-          icone: 'garagem',
-        },
-        {
-          para: '/meu-carro',
-          nome: 'My car',
-          descricao: 'The car you built and show on your profile',
-          icone: 'garagem',
-        },
-        {
-          para: '/garagens',
-          nome: "Everyone's garages",
-          descricao: 'The cars everyone built',
-          icone: 'garagem',
-        },
-        {
-          para: '/corrida',
-          nome: 'Race',
-          descricao: 'Take your car to the track and earn credits',
-          icone: 'circuitos',
-        },
-        {
-          para: '/ranking',
-          nome: 'Ranking',
-          descricao: 'Who scored the most points racing',
-          icone: 'classificacao',
-        },
-        {
           para: '/circuitos',
           nome: 'Circuits',
           descricao: 'The championship tracks and who won there',
@@ -291,6 +274,49 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'The story of DRS',
           descricao: 'How the opening wing came about',
           icone: 'drs',
+        },
+      ],
+    },
+    {
+      id: 'jogar',
+      nome: 'Play',
+      resumo: 'Build your car and race',
+      paginas: [
+        {
+          para: '/jogar',
+          nome: 'Everything in the game',
+          descricao: 'Garage, races and ranking in one place',
+          icone: 'jogar',
+        },
+        {
+          para: '/garagem',
+          nome: 'Garage with parts',
+          descricao: "Swap the car's parts and livery",
+          icone: 'garagem',
+        },
+        {
+          para: '/meu-carro',
+          nome: 'My car',
+          descricao: 'The car you built and show on your profile',
+          icone: 'garagem',
+        },
+        {
+          para: '/garagens',
+          nome: "Everyone's garages",
+          descricao: 'The cars everyone built',
+          icone: 'garagem',
+        },
+        {
+          para: '/corrida',
+          nome: 'Race',
+          descricao: 'Take your car to the track and earn credits',
+          icone: 'circuitos',
+        },
+        {
+          para: '/ranking',
+          nome: 'Ranking',
+          descricao: 'Who scored the most points racing',
+          icone: 'classificacao',
         },
       ],
     },

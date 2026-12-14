@@ -36,9 +36,9 @@ export const ESPERA_DA_VOLTA_NA_SALA = 8000;
 
 /**
  * Depois que a última volta anda, o resultado espera as telas chegarem ao fim
- * (ms): até lá ainda dá para usar o boost na última volta.
+ * (ms): até lá ainda dá para abrir o DRS na última volta.
  */
-export const ESPERA_DO_FIM_NA_SALA = 18_000;
+export const ESPERA_DO_FIM_NA_SALA = 26_000;
 
 /** Quem caiu tem este tempo para voltar antes de o carro seguir no automático (ms). */
 export const ESPERA_DE_QUEM_CAIU = 30_000;

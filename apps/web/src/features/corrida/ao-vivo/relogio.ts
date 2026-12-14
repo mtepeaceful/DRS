@@ -13,7 +13,17 @@ export interface PosicaoNaTela {
   noBox: boolean;
   /** Ainda na pista (não quebrou). */
   ativo: boolean;
+  /**
+   * Voltas andadas pelo tempo (sem a diferença entre reta e curva), para as
+   * distâncias em segundos. Sem ela, vale o `progresso`.
+   */
+  noTempo?: number;
 }
+
+/** Fração do tempo da volta → fração da distância (as retas andam mais rápido). */
+export type MapaDaVolta = (fracaoDoTempo: number) => number;
+
+const MESMO_RITMO: MapaDaVolta = (fracao) => fracao;
 
 /** Tempo de um carro ao fim de uma volta, ou null se não há (quebrou ou ainda não chegou). */
 export function tempoEm(voltas: readonly VoltaDaCorrida[], carro: number, volta: number) {
@@ -26,7 +36,13 @@ export function posicaoNoRelogio(
   carro: number,
   t: number,
   tempoDaVolta: number,
+  mapa: MapaDaVolta = MESMO_RITMO,
 ): PosicaoNaTela {
+  const naPista = (volta: number, parte: number, extras: Omit<PosicaoNaTela, 'progresso'>) => ({
+    progresso: volta + mapa(parte),
+    noTempo: volta + parte,
+    ...extras,
+  });
   const largada = tempoEm(voltas, carro, 0) ?? 0;
   if (t < largada) {
     return { progresso: -(largada - t) / tempoDaVolta / 20, noBox: false, ativo: true };
@@ -41,10 +57,11 @@ export function posicaoNoRelogio(
       // Quebrou ou bateu nesta volta: fica parado no meio dela.
       const quebrou = voltas[volta]?.eventos.some(
         (evento) =>
-          (evento.tipo === 'quebra' || evento.tipo === 'batida') && evento.carro === carro,
+          (evento.tipo === 'quebra' || evento.tipo === 'batida' || evento.tipo === 'furo') &&
+          evento.carro === carro,
       );
       if (quebrou && t < inicio + tempoDaVolta / 2) {
-        return { progresso: volta - 1 + (t - inicio) / tempoDaVolta, noBox: false, ativo: true };
+        return naPista(volta - 1, (t - inicio) / tempoDaVolta, { noBox: false, ativo: true });
       }
       return quebrou
         ? { progresso: volta - 0.5, noBox: false, ativo: false }
@@ -59,7 +76,7 @@ export function posicaoNoRelogio(
       }
       const andando = fim - inicio - (box ?? 0);
       const parte = andando > 0 ? (decorrido - (box ?? 0)) / andando : 1;
-      return { progresso: volta - 1 + Math.min(1, Math.max(0, parte)), noBox: false, ativo: true };
+      return naPista(volta - 1, Math.min(1, Math.max(0, parte)), { noBox: false, ativo: true });
     }
   }
 
@@ -122,8 +139,8 @@ export function diferencaParaOLider(
   tempoDaVolta: number,
   total: number,
 ) {
-  const meu = posicoes[carro]?.progresso;
-  const dele = posicoes[lider]?.progresso;
+  const meu = posicoes[carro]?.noTempo ?? posicoes[carro]?.progresso;
+  const dele = posicoes[lider]?.noTempo ?? posicoes[lider]?.progresso;
   if (meu === undefined || dele === undefined) return null;
 
   // Os dois já cruzaram a chegada: vale a diferença de verdade.

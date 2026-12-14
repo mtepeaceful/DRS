@@ -16,6 +16,10 @@ import {
   respostaDaVoltaSchema,
   respostaDoFimSchema,
   TAMANHO_DO_RANKING,
+  campeoesDaCarreiraSchema,
+  carreiraDoJogoSchema,
+  desafioDaSemanaSchema,
+  pedidoDeCarreiraSchema,
 } from '@drs/contracts';
 import { z } from 'zod';
 import type { CorridaRepository } from '../../application/ports/corrida-repository.js';
@@ -274,6 +278,69 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }
+    },
+  );
+
+  app.get(
+    '/conta/semana',
+    { schema: { response: { 200: desafioDaSemanaSchema, ...erros } } },
+    async (request, reply) => {
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.desafioDaSemana(usuario.id);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.get(
+    '/conta/carreira',
+    {
+      schema: {
+        response: { 200: z.object({ carreira: carreiraDoJogoSchema.nullable() }), ...erros },
+      },
+    },
+    async (request, reply) => {
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return { carreira: await corridas.carreira(usuario.id) };
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/carreira',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { body: pedidoDeCarreiraSchema, response: { 200: carreiraDoJogoSchema, ...erros } },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.criarCarreira(usuario.id, request.body);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.get(
+    '/carreira/campeoes',
+    { schema: { response: { 200: campeoesDaCarreiraSchema } } },
+    async (_request, reply) => {
+      reply.header('cache-control', 'public, max-age=60');
+      return { campeoes: await corridas.campeoesDaCarreira() };
     },
   );
 

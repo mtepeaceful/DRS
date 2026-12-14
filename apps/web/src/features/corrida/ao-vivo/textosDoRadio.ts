@@ -17,12 +17,24 @@ export const TEXTOS_DO_RADIO = {
     bateriaBaixa: (bateria: number) => `Bateria em ${bateria}%. Poupe no econômico.`,
     boostLiberado: (distancia: string) => `${distancia} do carro da frente: boost liberado!`,
     dano: 'Asa danificada! Box nesta volta.',
-    semBateria: 'Ficamos sem bateria. Segura até o fim.',
+    semBateria:
+      'Sem bateria: o motor elétrico está cortando (clipping). Econômico para recarregar nas frenagens.',
     chuva: 'Começa a chover. O intermediário é o pneu certo.',
     chuvaForte: 'Chuva forte! Hora do pneu de chuva.',
     toque: (quem: string) => `Toque com ${quem}! Confira o carro.`,
     queimou: 'Você queimou a largada. São 5 s no fim: ataque para compensar.',
     punicao: (tempo: number) => `Punição de ${tempo} s cumprida.`,
+    drsLiberado: (distancia: string) =>
+      `DRS liberado, ${distancia}! Abra na zona: ← dentro, → fora.`,
+    atacado: (quem: string) => `${quem} está a menos de 1 s com DRS. Defenda: A dentro, D fora.`,
+    furo: 'Furou! Volta devagar para o box, vamos trocar.',
+    pneuNoLimite: (desgaste: number) =>
+      desgaste >= 95
+        ? `Pneu em ${desgaste}%! Passou de 100% pode furar. Box agora!`
+        : `Pneu em ${desgaste}%. Estamos chegando no limite.`,
+    paradaDeOutro: (quem: string, composto: string, parado: string) =>
+      `${quem} parou no box: pneu ${composto}, ${parado}.`,
+    chefe: (objetivo: string) => `Chefe de equipe: ${objetivo}`,
   },
   en: {
     radio: 'Radio',
@@ -38,12 +50,24 @@ export const TEXTOS_DO_RADIO = {
     bateriaBaixa: (bateria: number) => `Battery at ${bateria}%. Save it in economy mode.`,
     boostLiberado: (distancia: string) => `${distancia} to the car ahead: boost is on!`,
     dano: 'Wing damage! Box this lap.',
-    semBateria: 'We are out of battery. Hold on until the end.',
+    semBateria:
+      'Out of battery: the electric motor is cutting out (clipping). Economy mode to recharge under braking.',
     chuva: 'It is starting to rain. Intermediates are the right tyre.',
     chuvaForte: 'Heavy rain! Time for wet tyres.',
     toque: (quem: string) => `Contact with ${quem}! Check the car.`,
     queimou: 'You jumped the start. That is 5 s at the finish: push to make it up.',
     punicao: (tempo: number) => `${tempo} s penalty served.`,
+    drsLiberado: (distancia: string) =>
+      `DRS enabled, ${distancia}! Open it in the zone: ← inside, → outside.`,
+    atacado: (quem: string) => `${quem} is within 1 s with DRS. Defend: A inside, D outside.`,
+    furo: 'Puncture! Bring it back slowly, we will change it.',
+    pneuNoLimite: (desgaste: number) =>
+      desgaste >= 95
+        ? `Tyres at ${desgaste}%! Past 100% they can puncture. Box now!`
+        : `Tyres at ${desgaste}%. We are getting close to the limit.`,
+    paradaDeOutro: (quem: string, composto: string, parado: string) =>
+      `${quem} has pitted: ${composto} tyres, ${parado}.`,
+    chefe: (objetivo: string) => `Team boss: ${objetivo}`,
   },
 };
 
@@ -67,6 +91,12 @@ export function useTextosDoRadio(): TextosDoRadio {
     toque: t.toque,
     queimou: t.queimou,
     punicao: t.punicao,
+    drsLiberado: t.drsLiberado,
+    atacado: t.atacado,
+    furo: t.furo,
+    pneuNoLimite: t.pneuNoLimite,
+    paradaDeOutro: t.paradaDeOutro,
+    chefe: t.chefe,
     composto: (composto) => tc.composto[composto as keyof typeof tc.composto] ?? composto,
     segundos: (valor) =>
       `${valor.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`,

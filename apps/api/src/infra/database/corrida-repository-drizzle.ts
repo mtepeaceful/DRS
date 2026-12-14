@@ -11,7 +11,10 @@ import { and, between, desc, eq, gt, gte, isNotNull, ne, or, sql } from 'drizzle
 import { alias } from 'drizzle-orm/pg-core';
 import type {
   Candidato,
+  CarreiraGuardada,
   CorridaGuardada,
+  NovaCarreira,
+  TentativaDaSemana,
   CorridaRepository,
   FiltroDeCandidatos,
   NovaCorrida,
@@ -21,10 +24,19 @@ import type {
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
 import type { Database } from './client.js';
-import { carteiras, corridas, desafios, garagens, usuarios } from './schema.js';
+import {
+  carreiras,
+  carteiras,
+  corridas,
+  desafios,
+  garagens,
+  semanasPremiadas,
+  tentativasDaSemana,
+  usuarios,
+} from './schema.js';
 
 type VersaoDaCorrida = CorridaGuardada['versao'];
-const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 const piloto = alias(usuarios, 'piloto');
 const adversario = alias(usuarios, 'adversario');
@@ -74,8 +86,171 @@ const colunasDeCandidato = {
   inventario: carteiras.inventario,
 };
 
+type LinhaDaCarreira = typeof carreiras.$inferSelect;
+
+function paraCarreira(linha: LinhaDaCarreira): CarreiraGuardada {
+  return {
+    id: linha.id,
+    usuarioId: linha.usuarioId,
+    vaga: linha.vaga,
+    carro: linha.carro,
+    semente: linha.semente,
+    calendario: linha.calendario as string[],
+    rival: linha.rival as CarreiraGuardada['rival'],
+    gp: linha.gp,
+    pontos: linha.pontos as Record<string, number>,
+    nomes: linha.nomes as CarreiraGuardada['nomes'],
+    resultados: linha.resultados as CarreiraGuardada['resultados'],
+    objetivo: (linha.objetivo as CarreiraGuardada['objetivo']) ?? null,
+    terminada: linha.terminada,
+    posicaoFinal: linha.posicaoFinal,
+    criadaEm: linha.criadaEm,
+    terminadaEm: linha.terminadaEm,
+  };
+}
+
 export class CorridaRepositoryDrizzle implements CorridaRepository {
   constructor(private readonly db: Database) {}
+
+  async guardarTentativa(tentativa: TentativaDaSemana) {
+    await this.db.insert(tentativasDaSemana).values(tentativa);
+  }
+
+  async tentativas(semana: string, usuarioId: string) {
+    const linhas = await this.db
+      .select()
+      .from(tentativasDaSemana)
+      .where(
+        and(eq(tentativasDaSemana.semana, semana), eq(tentativasDaSemana.usuarioId, usuarioId)),
+      );
+    return linhas.map((linha) => ({
+      semana: linha.semana,
+      usuarioId: linha.usuarioId,
+      posicao: linha.posicao,
+      diferenca: linha.diferenca,
+      carro: linha.carro,
+    }));
+  }
+
+  async rankingDaSemana(semana: string, limite: number) {
+    // A melhor tentativa de cada um: menor posição, depois menor diferença.
+    const linhas = await this.db
+      .selectDistinctOn([tentativasDaSemana.usuarioId], {
+        usuarioId: tentativasDaSemana.usuarioId,
+        posicao: tentativasDaSemana.posicao,
+        diferenca: tentativasDaSemana.diferenca,
+        carro: tentativasDaSemana.carro,
+        displayUsername: usuarios.displayUsername,
+        username: usuarios.username,
+      })
+      .from(tentativasDaSemana)
+      .innerJoin(usuarios, eq(usuarios.id, tentativasDaSemana.usuarioId))
+      .where(eq(tentativasDaSemana.semana, semana))
+      .orderBy(
+        tentativasDaSemana.usuarioId,
+        tentativasDaSemana.posicao,
+        tentativasDaSemana.diferenca,
+      );
+    return linhas
+      .flatMap((linha) => {
+        const apelido = apelidoDe(linha);
+        return apelido
+          ? [
+              {
+                usuarioId: linha.usuarioId,
+                apelido,
+                posicao: linha.posicao,
+                diferenca: linha.diferenca,
+                carro: linha.carro,
+              },
+            ]
+          : [];
+      })
+      .sort((a, b) => a.posicao - b.posicao || a.diferenca - b.diferenca)
+      .slice(0, limite);
+  }
+
+  async premiarSemana(semana: string) {
+    const linhas = await this.db
+      .insert(semanasPremiadas)
+      .values({ semana })
+      .onConflictDoNothing()
+      .returning({ semana: semanasPremiadas.semana });
+    return linhas.length > 0;
+  }
+
+  async carreiraAtiva(usuarioId: string) {
+    const [linha] = await this.db
+      .select()
+      .from(carreiras)
+      .where(and(eq(carreiras.usuarioId, usuarioId), eq(carreiras.terminada, false)))
+      .orderBy(desc(carreiras.criadaEm))
+      .limit(1);
+    return linha ? paraCarreira(linha) : null;
+  }
+
+  async criarCarreira(nova: NovaCarreira) {
+    const [linha] = await this.db
+      .insert(carreiras)
+      .values({ ...nova, pontos: {}, nomes: {}, resultados: [] })
+      .returning();
+    if (!linha) throw new Error('A carreira não foi guardada.');
+    return paraCarreira(linha);
+  }
+
+  async atualizarCarreira(carreira: CarreiraGuardada) {
+    await this.db
+      .update(carreiras)
+      .set({
+        gp: carreira.gp,
+        pontos: carreira.pontos,
+        nomes: carreira.nomes,
+        resultados: carreira.resultados,
+        objetivo: carreira.objetivo,
+        terminada: carreira.terminada,
+        posicaoFinal: carreira.posicaoFinal,
+        terminadaEm: carreira.terminadaEm,
+      })
+      .where(eq(carreiras.id, carreira.id));
+  }
+
+  async campeoes(limite: number) {
+    const linhas = await this.db
+      .select({
+        carreira: carreiras,
+        displayUsername: usuarios.displayUsername,
+        username: usuarios.username,
+      })
+      .from(carreiras)
+      .innerJoin(usuarios, eq(usuarios.id, carreiras.usuarioId))
+      .where(and(eq(carreiras.terminada, true), isNotNull(carreiras.posicaoFinal)))
+      .orderBy(carreiras.posicaoFinal, desc(carreiras.terminadaEm))
+      .limit(limite * 3);
+    return linhas
+      .flatMap(({ carreira: linha, ...usuario }) => {
+        const apelido = apelidoDe(usuario);
+        const carreira = paraCarreira(linha);
+        return apelido && carreira.terminadaEm
+          ? [
+              {
+                apelido,
+                carro: carreira.carro,
+                pontos: carreira.pontos.voce ?? 0,
+                posicao: carreira.posicaoFinal ?? 0,
+                vitorias: carreira.resultados.filter((gp) => gp.posicao === 1).length,
+                terminadaEm: carreira.terminadaEm,
+              },
+            ]
+          : [];
+      })
+      .sort(
+        (a, b) =>
+          a.posicao - b.posicao ||
+          b.pontos - a.pontos ||
+          b.terminadaEm.getTime() - a.terminadaEm.getTime(),
+      )
+      .slice(0, limite);
+  }
 
   async guardar(corrida: NovaCorrida) {
     const [linha] = await this.db

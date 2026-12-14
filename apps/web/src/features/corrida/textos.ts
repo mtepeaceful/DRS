@@ -1,4 +1,5 @@
 import type {
+  ObjetivoDTO,
   Composto,
   EscolhaDeClima,
   EventoAoVivo,
@@ -69,7 +70,7 @@ export const TEXTOS_DA_CORRIDA = {
         case 'parada':
           return `${nome(evento.carro)} para no box e põe pneu ${COMPOSTO_PT[evento.composto ?? 'duro']}${evento.lenta ? ': parada lenta, pneu preso' : ''}${evento.espera ? `, esperou ${evento.espera.toFixed(1)} s o colega` : ''}.`;
         case 'bateria':
-          return `${nome(evento.carro)} fica sem bateria e perde tempo até o fim.`;
+          return `${nome(evento.carro)} fica sem bateria: o motor elétrico corta nas retas (clipping).`;
         case 'quebra':
           return evento.situacao === 'box'
             ? `${nome(evento.carro)} quebra e leva o carro até a garagem. Sem bandeira.`
@@ -120,9 +121,33 @@ export const TEXTOS_DA_CORRIDA = {
           return `Largada queimada de ${nome(evento.carro)}: punição de 5 s no fim.`;
         case 'punicao':
           return `${nome(evento.carro)} cumpre a punição de ${evento.tempo ?? 5} s pela largada queimada.`;
+        case 'drs':
+          return `${nome(evento.carro)} abre o DRS${evento.ataque ? ` e ataca por ${evento.ataque}` : ''}.`;
+        case 'drs-habilitado':
+          return 'DRS habilitado: quem cruzar a detecção a menos de 1 s do carro da frente pode abrir a asa.';
+        case 'drs-desabilitado':
+          return 'DRS desabilitado.';
+        case 'furo':
+          return evento.forte
+            ? `O pneu de ${nome(evento.carro)} se desfaz${setorPt(evento)}: abandono.`
+            : `Pneu furado de ${nome(evento.carro)}! Volta lenta até o box.`;
       }
     },
     volta: (volta: number, total: number) => `Volta ${Math.min(volta, total)} de ${total}`,
+    tituloDoMomento: {
+      'bandeira-vermelha': 'BANDEIRA VERMELHA',
+      'safety-car': 'SAFETY CAR',
+      vsc: 'VIRTUAL SAFETY CAR',
+      batida: 'BATIDA',
+      furo: 'PNEU FURADO',
+      quebra: 'QUEBRA',
+      toque: 'TOQUE',
+      'safety-car-sai': 'SAFETY CAR ENTRA NO BOX',
+      'vsc-fim': 'FIM DO VSC',
+      relargada: 'RELARGADA',
+      'drs-habilitado': 'DRS HABILITADO',
+      'drs-desabilitado': 'DRS DESABILITADO',
+    } as Partial<Record<EventoAoVivo['tipo'], string>>,
     largada: 'Largada',
     oficial: 'Oficial',
     voce: 'Você',
@@ -169,7 +194,7 @@ export const TEXTOS_DA_CORRIDA = {
         case 'parada':
           return `${nome(evento.carro)} pits for ${COMPOSTO_EN[evento.composto ?? 'duro']} tyres${evento.lenta ? ': slow stop, stuck wheel' : ''}${evento.espera ? `, waited ${evento.espera.toFixed(1)} s for the team-mate` : ''}.`;
         case 'bateria':
-          return `${nome(evento.carro)} is out of battery and loses time until the end.`;
+          return `${nome(evento.carro)} is out of battery: the electric motor cuts out on the straights (clipping).`;
         case 'quebra':
           return evento.situacao === 'box'
             ? `${nome(evento.carro)} breaks down and takes the car back to the garage. No flag.`
@@ -220,9 +245,33 @@ export const TEXTOS_DA_CORRIDA = {
           return `Jump start by ${nome(evento.carro)}: 5 s penalty at the finish.`;
         case 'punicao':
           return `${nome(evento.carro)} serves the ${evento.tempo ?? 5} s jump start penalty.`;
+        case 'drs':
+          return `${nome(evento.carro)} opens DRS${evento.ataque ? ` and attacks on the ${evento.ataque === 'dentro' ? 'inside' : 'outside'}` : ''}.`;
+        case 'drs-habilitado':
+          return 'DRS enabled: whoever crosses detection within 1 s of the car ahead can open the wing.';
+        case 'drs-desabilitado':
+          return 'DRS disabled.';
+        case 'furo':
+          return evento.forte
+            ? `${nome(evento.carro)}'s tyre comes apart${setorEn(evento)}: out of the race.`
+            : `Puncture for ${nome(evento.carro)}! Slow lap back to the pits.`;
       }
     },
     volta: (volta: number, total: number) => `Lap ${Math.min(volta, total)} of ${total}`,
+    tituloDoMomento: {
+      'bandeira-vermelha': 'RED FLAG',
+      'safety-car': 'SAFETY CAR',
+      vsc: 'VIRTUAL SAFETY CAR',
+      batida: 'CRASH',
+      furo: 'PUNCTURE',
+      quebra: 'FAILURE',
+      toque: 'CONTACT',
+      'safety-car-sai': 'SAFETY CAR IN THIS LAP',
+      'vsc-fim': 'VSC ENDING',
+      relargada: 'RESTART',
+      'drs-habilitado': 'DRS ENABLED',
+      'drs-desabilitado': 'DRS DISABLED',
+    } as Partial<Record<EventoAoVivo['tipo'], string>>,
     largada: 'Start',
     oficial: 'Official',
     voce: 'You',
@@ -296,5 +345,32 @@ function motivoEn(evento: EventoAoVivo, nome: (indice?: number) => string) {
       return `: ${quem} hit the barrier hard${onde}`;
     default:
       return `: incident involving ${quem}${onde}`;
+  }
+}
+
+/** O objetivo do chefe de equipe no modo carreira, numa frase. */
+export function objetivoNoTexto(objetivo: ObjetivoDTO, rival: string, idioma: 'pt' | 'en'): string {
+  const alvo = objetivo.alvo ?? 0;
+  if (idioma === 'en') {
+    switch (objetivo.tipo) {
+      case 'frente-do-rival':
+        return `Finish ahead of ${rival}.`;
+      case 'top':
+        return alvo === 1 ? 'Win the race.' : `Finish in the top ${alvo}.`;
+      case 'uma-parada':
+        return 'Make exactly one pit stop.';
+      case 'ganhar-posicoes':
+        return `Gain ${alvo} places from your grid slot.`;
+    }
+  }
+  switch (objetivo.tipo) {
+    case 'frente-do-rival':
+      return `Termine na frente de ${rival}.`;
+    case 'top':
+      return alvo === 1 ? 'Vença a corrida.' : `Termine no top ${alvo}.`;
+    case 'uma-parada':
+      return 'Faça exatamente uma parada no box.';
+    case 'ganhar-posicoes':
+      return `Ganhe ${alvo} posições desde o grid.`;
   }
 }

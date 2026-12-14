@@ -25,8 +25,8 @@ const carros = REGRAS_DAS_EQUIPES.map((equipe) =>
   paraLargada(existe(carroOficial(equipe.id, ESTRATEGIA_PADRAO)), 'medio', 'normal'),
 );
 
-function nova(semente = 42, voltas = 12) {
-  const corrida = new CorridaAoVivo({ semente, circuito, voltas, carros });
+function nova(semente = 42, voltas = 12, regras2026 = true) {
+  const corrida = new CorridaAoVivo({ semente, circuito, voltas, carros, regras2026 });
   corrida.largada();
   return corrida;
 }
@@ -68,8 +68,8 @@ describe('corrida ao vivo', () => {
     expect(volta.eventos).toContainEqual(expect.objectContaining({ tipo: 'parada', carro: 0 }));
   });
 
-  it('o boost só vale colado no carro da frente e recarrega em algumas voltas', () => {
-    const corrida = nova(3);
+  it('o boost (corridas antigas) só vale colado no carro da frente e recarrega', () => {
+    const corrida = nova(3, 12, false);
     const usos: number[] = [];
 
     for (let volta = 1; volta <= 12; volta += 1) {
@@ -100,6 +100,7 @@ describe('corrida ao vivo', () => {
       voltas: 12,
       carros,
       boostQueRecarrega: false,
+      regras2026: false,
     });
     const largada = corrida.largada();
     expect(largada.carros[0]?.boosts).toBe(CARGAS_DE_BOOST_SEM_RECARGA);

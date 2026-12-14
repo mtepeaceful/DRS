@@ -1,4 +1,8 @@
 import {
+  campeoesDaCarreiraSchema,
+  type CarreiraDoJogoDTO,
+  type DesafioDaSemanaDTO,
+  type PedidoDeCarreiraDTO,
   type PedidoDeSalaDTO,
   type SalaCriadaDTO,
   type DesafioDTO,
@@ -10,7 +14,7 @@ import {
   gridOficialSchema,
   rankingSchema,
 } from '@drs/contracts';
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { buscar } from '../../shared/api/http';
 import { pedir } from '../conta/api';
@@ -82,4 +86,56 @@ export const gridDaCorrida = queryOptions({
   queryFn: ({ signal }) =>
     buscar('/corridas/grid', gridOficialSchema, { signal }).catch(() => gridDeReserva()),
   staleTime: 10 * 60_000,
+});
+
+const CHAVE_DA_SEMANA = ['conta', 'semana'];
+const CHAVE_DA_CARREIRA = ['conta', 'carreira'];
+
+/** O desafio da semana: pista, clima, as suas tentativas e o ranking. */
+export function useDesafioDaSemana(conectado: boolean) {
+  return useQuery({
+    queryKey: CHAVE_DA_SEMANA,
+    queryFn: () => pedir<DesafioDaSemanaDTO>('/semana'),
+    enabled: conectado,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+/** A carreira em andamento (ou a última, se acabou); null quando nunca começou. */
+export function useCarreira(conectado: boolean) {
+  return useQuery({
+    queryKey: CHAVE_DA_CARREIRA,
+    queryFn: async () =>
+      (await pedir<{ carreira: CarreiraDoJogoDTO | null }>('/carreira')).carreira,
+    enabled: conectado,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+/** Começa uma carreira com o carro da vaga (recomecar abandona a que estiver em andamento). */
+export function useCriarCarreira() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pedido: PedidoDeCarreiraDTO) => pedir<CarreiraDoJogoDTO>('/carreira', pedido),
+    onSuccess: (carreira) => queryClient.setQueryData(CHAVE_DA_CARREIRA, carreira),
+  });
+}
+
+/** Depois de uma corrida da semana ou da carreira, as listas mudam. */
+export function useAtualizarTemporada() {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: CHAVE_DA_SEMANA });
+    void queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARREIRA });
+    void queryClient.invalidateQueries({ queryKey: ['carreira', 'campeoes'] });
+  }, [queryClient]);
+}
+
+/** Os campeões das carreiras (público). */
+export const campeoesDaCarreira = queryOptions({
+  queryKey: ['carreira', 'campeoes'],
+  queryFn: ({ signal }) => buscar('/carreira/campeoes', campeoesDaCarreiraSchema, { signal }),
+  staleTime: 60_000,
 });

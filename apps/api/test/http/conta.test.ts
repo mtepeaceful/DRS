@@ -1155,6 +1155,98 @@ describe('corridas ao vivo', () => {
     expect(tarde.statusCode).toBe(409);
   });
 
+  it('desafio da semana: mesma pista e clima para todos, 3 tentativas e o ranking', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+    const gabi = await piloto('Gabi', 'mercedes');
+    const ver = async (cookie: string) =>
+      (await app.inject({ method: 'GET', url: '/conta/semana', headers: { cookie } })).json();
+
+    const antes = await ver(mello);
+    expect(antes).toMatchObject({ voltas: 12, tentativas: { usadas: 0, restantes: 3 } });
+    expect(antes.premios).toEqual([500, 300, 150]);
+    expect((await ver(gabi)).circuito).toBe(antes.circuito);
+
+    const semana = { ...largada, modo: 'semana', circuito: 'lua' };
+    for (let vez = 1; vez <= 3; vez += 1) {
+      const inicio = (await postar('/corridas', semana, mello)).json();
+      expect(inicio.circuito).toBe(antes.circuito);
+      expect(inicio.clima).toBe(antes.clima);
+      expect(inicio.preparacao.classificacao).toBe(true);
+      await classificar(inicio.id, mello);
+      const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, mello)).json();
+      expect(fim).toMatchObject({ tipo: 'semana', semana: { tentativa: vez, restantes: 3 - vez } });
+    }
+    const quarta = await postar('/corridas', semana, mello);
+    expect(quarta.statusCode).toBe(409);
+    expect(quarta.json().codigo).toBe('SEM_TENTATIVAS');
+
+    const depois = await ver(gabi);
+    expect(depois.ranking).toHaveLength(1);
+    expect(depois.ranking[0]).toMatchObject({ apelido: 'Mello', voce: false });
+    expect(depois.tentativas.usadas).toBe(0);
+  });
+
+  it('modo carreira: 6 GPs com rival, objetivos, pontos da F1 e o campeão', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const ver = async () =>
+      (await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })).json();
+
+    expect((await ver()).carreira).toBeNull();
+    const semCarreira = await postar('/corridas', { ...largada, modo: 'carreira' }, cookie);
+    expect(semCarreira.json().codigo).toBe('SEM_CARREIRA');
+
+    const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
+    expect(criada.calendario).toHaveLength(6);
+    expect(criada.rival).toMatchObject({ id: expect.any(String), nome: expect.any(String) });
+    expect((await postar('/carreira', { vaga: 0 }, cookie)).statusCode).toBe(409);
+
+    let fim = null;
+    for (let gp = 0; gp < 6; gp += 1) {
+      const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
+      expect(inicio.circuito).toBe(criada.calendario[gp]);
+      expect(inicio.carreira).toMatchObject({
+        gp,
+        total: 6,
+        objetivo: { tipo: expect.any(String) },
+      });
+      expect(inicio.carros[inicio.carreira.rival].piloto.id).toBe(criada.rival.id);
+      await classificar(inicio.id, cookie);
+      ({ fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json());
+      expect(fim.carreira).toMatchObject({ gp, terminada: gp === 5 });
+    }
+    expect(fim.carreira.posicaoNoCampeonato).toBeGreaterThan(0);
+    expect((await ver()).carreira).toBeNull();
+
+    const campeoes = (await app.inject({ method: 'GET', url: '/carreira/campeoes' })).json();
+    expect(campeoes.campeoes[0]).toMatchObject({
+      apelido: 'Mello',
+      posicao: fim.carreira.posicaoNoCampeonato,
+    });
+  });
+
+  it('o Duelo de DRS e o acerto chegam ao motor e o replay refaz igual', async () => {
+    await criarApp();
+    await piloto('Gabi', 'mercedes');
+    const mello = await piloto('Mello');
+    const acerto = { asa: 2, altura: 4, suspensao: 3 };
+    const { id } = (
+      await postar('/corridas', { ...largada, modo: 'valendo', acerto }, mello)
+    ).json();
+    await classificar(id, mello);
+    const voltas = [];
+    for (let volta = 1; volta <= 12; volta += 1) {
+      const comDrs = { ...decisao, drs: 1, ataque: 'fora', defesa: 'dentro' };
+      voltas.push((await postar(`/corridas/${id}/volta`, { decisao: comDrs }, mello)).json().volta);
+    }
+    expect(voltas.every((volta) => volta.carros[0].boosts === 0)).toBe(true);
+    expect(voltas.some((volta) => typeof volta.carros[0].drs === 'boolean')).toBe(true);
+    const { fim } = (await postar(`/corridas/${id}/fim`, {}, mello)).json();
+    const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
+    expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas);
+  });
+
   it('não acha corrida que não existe', async () => {
     await criarApp();
 

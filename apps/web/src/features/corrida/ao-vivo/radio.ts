@@ -36,6 +36,12 @@ export interface TextosDoRadio {
   punicao: (tempo: number) => string;
   composto: (composto: string) => string;
   segundos: (valor: number) => string;
+  drsLiberado: (distancia: string) => string;
+  atacado: (quem: string) => string;
+  furo: string;
+  pneuNoLimite: (desgaste: number) => string;
+  paradaDeOutro: (quem: string, composto: string, parado: string) => string;
+  chefe: (objetivo: string) => string;
 }
 
 /** Os momentos que a direção de prova anuncia para todos. */
@@ -52,6 +58,9 @@ const DA_FIA = new Set<EventoAoVivo['tipo']>([
   'largada-queimada',
   'punicao',
   'volta-mais-rapida',
+  'furo',
+  'drs-habilitado',
+  'drs-desabilitado',
 ]);
 
 /**
@@ -66,9 +75,14 @@ export function mensagensDoRadio(
   nome: (indice?: number) => string,
   t: TextosDoRadio,
   terminou = false,
+  extras: { objetivo?: string | undefined; rival?: number | null | undefined } = {},
 ): MensagemDoRadio[] {
   const mensagens: MensagemDoRadio[] = [];
   const ultima = Math.min(ate, voltas.length - 1);
+  const temporada = voltas[0]?.carros[0]?.drs !== undefined;
+  if (extras.objetivo && voce !== null) {
+    mensagens.push({ id: 'chefe', quem: 'equipe', volta: 0, texto: t.chefe(extras.objetivo) });
+  }
 
   for (let numero = 0; numero <= ultima; numero += 1) {
     const volta = voltas[numero];
@@ -91,6 +105,15 @@ export function mensagensDoRadio(
         });
         if (meu && evento.tipo === 'largada-queimada') {
           mensagens.push({ id: `${id}-eq`, quem: 'equipe', volta: numero, texto: t.queimou });
+        }
+        if (meu && evento.tipo === 'furo' && !evento.forte) {
+          mensagens.push({
+            id: `${id}-eq`,
+            quem: 'equipe',
+            volta: numero,
+            texto: t.furo,
+            urgente: true,
+          });
         }
         return;
       }
@@ -125,6 +148,22 @@ export function mensagensDoRadio(
               quem: 'equipe',
               volta: numero,
               texto: t.box(t.composto(evento.composto ?? 'duro'), t.segundos(evento.parado ?? 0)),
+            });
+          } else if (
+            evento.carro !== undefined &&
+            (evento.carro === extras.rival ||
+              Math.abs(posicaoNa(evento.carro) - posicaoNa(voce)) <= 3)
+          ) {
+            // A equipe avisa quando quem está perto (ou o rival) para no box.
+            mensagens.push({
+              id,
+              quem: 'equipe',
+              volta: numero,
+              texto: t.paradaDeOutro(
+                nome(evento.carro),
+                t.composto(evento.composto ?? 'duro'),
+                t.segundos(evento.parado ?? 0),
+              ),
             });
           }
           break;
@@ -170,6 +209,44 @@ export function mensagensDoRadio(
         texto: t.pneuGasto(Math.min(100, agora.desgaste)),
         urgente: true,
       });
+    }
+    // Regras da temporada: o pneu passa de 100% e pode furar; a equipe avisa antes.
+    for (const limite of temporada ? [85, 95] : []) {
+      if (agora.desgaste >= limite && antes.desgaste < limite && agora.box === null) {
+        mensagens.push({
+          id: `${numero}-pneu-${limite}`,
+          quem: 'equipe',
+          volta: numero,
+          texto: t.pneuNoLimite(agora.desgaste),
+          urgente: true,
+        });
+      }
+    }
+    if (temporada && (numero < voltas.length - 1 || numero < ate)) {
+      const distancia = distanciaAteAFrente(voltas.slice(0, numero + 1), voce);
+      if (agora.drs && !antes.drs && distancia !== null) {
+        mensagens.push({
+          id: `${numero}-drs`,
+          quem: 'equipe',
+          volta: numero,
+          texto: t.drsLiberado(t.segundos(distancia)),
+        });
+      }
+      const atras = volta.ordem[volta.ordem.indexOf(voce) + 1];
+      const antesAtras =
+        voltas[numero - 1]?.ordem[(voltas[numero - 1]?.ordem.indexOf(voce) ?? -2) + 1];
+      if (
+        atras !== undefined &&
+        volta.carros[atras]?.drs &&
+        !(antesAtras === atras && voltas[numero - 1]?.carros[atras]?.drs)
+      ) {
+        mensagens.push({
+          id: `${numero}-defesa`,
+          quem: 'equipe',
+          volta: numero,
+          texto: t.atacado(nome(atras)),
+        });
+      }
     }
     if (agora.bateria < 20 && antes.bateria >= 20) {
       mensagens.push({

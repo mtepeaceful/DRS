@@ -1185,3 +1185,145 @@ kbd {
   z-index: 5;
   width: min(320px, 80vw);
 }
+
+/* O GP e o objetivo do chefe de equipe (modo carreira). */
+.chipDaCarreira {
+  max-width: 34ch;
+  overflow: hidden;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A faixa grande dos momentos fortes: bandeiras, safety car, batidas, DRS. */
+.faixa {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: min(560px, 90%);
+  padding: 0.7rem 1.4rem;
+  transform: translateX(-50%);
+  border-left: 6px solid;
+  border-radius: 10px;
+  background: rgb(10 10 11 / 0.9);
+  text-align: center;
+  pointer-events: none;
+  animation: faixaEntra 0.35s ease-out;
+}
+
+.faixa strong {
+  font-size: clamp(1.2rem, 2.6vw, 1.9rem);
+  letter-spacing: 0.1em;
+}
+
+.faixa span {
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+}
+
+@keyframes faixaEntra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faixa {
+    animation: none;
+  }
+}
+
+/* Velocidade e tempos do seu carro, no canto da pista. */
+.velocimetro {
+  position: absolute;
+  right: 1rem;
+  bottom: 4.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  background: rgb(10 10 11 / 0.8);
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.kmh {
+  color: var(--cor-texto);
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.kmh small {
+  margin-left: 0.25rem;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* O pneu e as paradas na torre. */
+.pneuNaTorre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.pneuNaTorre small {
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+}
+
+/* O trilho do Duelo de DRS: detecção → zona, com a janela perfeita. */
+.trilhoDoDrs {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--cor-superficie-alta);
+  overflow: hidden;
+}
+
+.zonaNoTrilho {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgb(0 210 120 / 0.25);
+}
+
+.perfeitoNoTrilho {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(0 210 120 / 0.85);
+}
+
+.trilhoDoDrs[data-liberado='nao'] .zonaNoTrilho,
+.trilhoDoDrs[data-liberado='nao'] .perfeitoNoTrilho {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.carroNoTrilho {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.carroNoTrilho[data-fase='longe'] {
+  opacity: 0.35;
+}

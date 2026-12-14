@@ -260,3 +260,57 @@ export const desafios = pgTable(
   },
   (tabela) => [index('desafios_criador_idx').on(tabela.criadorId, tabela.criadoEm)],
 );
+
+/** As tentativas do desafio da semana (até 3 por pessoa; vale a melhor). */
+export const tentativasDaSemana = pgTable(
+  'tentativas_da_semana',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** A segunda-feira da semana (AAAA-MM-DD, em Brasília). */
+    semana: char({ length: 10 }).notNull(),
+    usuarioId: text('usuario_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    posicao: smallint().notNull(),
+    /** Segundos atrás do vencedor da corrida (0 = venceu). */
+    diferenca: real().notNull(),
+    carro: varchar({ length: 40 }).notNull(),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [index('tentativas_da_semana_idx').on(tabela.semana, tabela.usuarioId)],
+);
+
+/** As semanas que já pagaram o prêmio dos 3 primeiros. */
+export const semanasPremiadas = pgTable('semanas_premiadas', {
+  semana: char({ length: 10 }).primaryKey(),
+  premiadaEm: timestamp('premiada_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** O modo carreira: 6 GPs, o rival, os pontos de todos e o que já correu. */
+export const carreiras = pgTable(
+  'carreiras',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    usuarioId: text('usuario_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    vaga: smallint().notNull(),
+    carro: varchar({ length: 40 }).notNull(),
+    semente: integer().notNull(),
+    calendario: jsonb().notNull(),
+    rival: jsonb().notNull(),
+    gp: smallint().notNull().default(0),
+    pontos: jsonb().notNull(),
+    nomes: jsonb().notNull(),
+    resultados: jsonb().notNull(),
+    objetivo: jsonb(),
+    terminada: boolean().notNull().default(false),
+    posicaoFinal: smallint('posicao_final'),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+    terminadaEm: timestamp('terminada_em', { withTimezone: true }),
+  },
+  (tabela) => [
+    index('carreiras_usuario_idx').on(tabela.usuarioId, tabela.terminada),
+    index('carreiras_campeoes_idx').on(tabela.terminada, tabela.posicaoFinal),
+  ],
+);

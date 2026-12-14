@@ -200,6 +200,15 @@ export const TERMOS: Termo[] = [
     noSite: { texto: 'Abra e feche o DRS na garagem 3D de qualquer piloto', para: '/pilotos' },
   },
   {
+    id: 'duelo-de-drs',
+    nome: 'Duelo de DRS',
+    categoria: 'estrategia',
+    definicao:
+      'A homenagem deste site ao DRS nas corridas da garagem. Quem passa pela detecção a menos de 1 s do carro da frente (a partir da volta 3, sem bandeira, sem chuva e fora das 2 voltas depois de uma relargada) pode abrir a asa na zona da reta: quanto mais cedo dentro da zona, mais ganha. O ataque escolhe dentro ou fora; quem defende escolhe também, e acertar o lado segura melhor. Na F1 de verdade, o DRS saiu em 2026: hoje há aerodinâmica ativa e o modo de ultrapassagem com energia elétrica extra.',
+    relacionados: ['drs', 'aerodinamica-ativa', 'modo-de-ultrapassagem'],
+    noSite: { texto: 'Abra o DRS numa corrida da garagem', para: '/corrida' },
+  },
+  {
     id: 'aerodinamica-ativa',
     nome: 'Aerodinâmica ativa',
     categoria: 'carro',

@@ -79,6 +79,133 @@ export const JANELA_DO_BOOST = 1;
 export const GASTO_DO_BOOST = 5;
 
 /**
+ * Regras da temporada (versões 10 e 11): o Duelo de DRS no lugar do boost, a
+ * bateria que recarrega nas frenagens e gasta nas retas, o pneu que fura
+ * depois de 100% e o acerto do carro (asa, altura e suspensão) para a pista.
+ *
+ * Duelo de DRS: a asa abre para quem cruza a detecção a menos de 1 s do carro
+ * da frente, a partir da 3ª volta, fora de bandeiras e da chuva e só 2 voltas
+ * depois de uma relargada. Na F1 de 2026 o DRS saiu (asa ativa e Overtake
+ * Mode); o jogo mantém o nome.
+ */
+export const JANELA_DO_DRS = 1;
+/** A 1ª volta com DRS (e quantas voltas depois de uma relargada ele volta). */
+export const VOLTA_DO_DRS = 3;
+export const VOLTAS_SEM_DRS_NA_RELARGADA = 2;
+/** O tempo que o DRS perfeito ganha na volta e quanto diminui o que precisa para passar. */
+const GANHO_DO_DRS = 0.25;
+const AJUDA_DO_DRS = 0.65;
+/** Defesa do mesmo lado do ataque: segura melhor. Do lado errado: abre a porta. */
+const DEFESA_CERTA = 0.3;
+const DEFESA_ERRADA = 0.1;
+const SEM_DEFESA = 0.05;
+
+export const LADOS_DO_DUELO = ['dentro', 'fora'] as const;
+
+export type LadoDoDuelo = (typeof LADOS_DO_DUELO)[number];
+
+/**
+ * A qualidade do apertar do DRS: 1 no começo da zona (até 2% da volta),
+ * caindo até 0,3 no fim da janela (10% da volta); antes da zona, nada.
+ * `ponto` é onde na volta o jogador apertou, de 0 (linha da detecção já
+ * passada, começo da zona) a 0,1; negativo é antes da zona.
+ */
+export const ZONA_DO_DRS = { deteccao: 0.93, perfeita: 0.02, fim: 0.1 } as const;
+
+export function qualidadeDoDrs(ponto: number) {
+  if (ponto < 0) return 0;
+  if (ponto <= ZONA_DO_DRS.perfeita) return 1;
+  if (ponto >= ZONA_DO_DRS.fim) return 0.3;
+  const parte = (ponto - ZONA_DO_DRS.perfeita) / (ZONA_DO_DRS.fim - ZONA_DO_DRS.perfeita);
+  return Math.round((1 - parte * 0.7) * 100) / 100;
+}
+
+/** Desgaste a partir do qual o pneu pode furar (%). */
+export const DESGASTE_DO_FURO = 100;
+/** A volta lenta até o box com o pneu furado (s). */
+export const VOLTA_COM_FURO = 14;
+
+/** A chance de furar numa volta que começa com este desgaste. */
+export function chanceDeFuro(desgaste: number) {
+  if (desgaste <= DESGASTE_DO_FURO) return 0;
+  return Math.min(0.5, 0.06 + (desgaste - DESGASTE_DO_FURO) * 0.025);
+}
+
+/**
+ * A bateria por volta (unidades; a bateria tem 80 a 110): recarrega nas
+ * frenagens e gasta nas retas. Pistas de reta (Monza, Baku) esvaziam; pistas
+ * travadas (Mônaco, Singapura) sobram. Econômico sobra, normal empata na pista
+ * média, ataque gasta.
+ */
+export function recargaDaBateria(circuito: CircuitoDaCorrida) {
+  return 2 + 40 * circuito.pesos.frenagem;
+}
+
+export function gastoDaBateria(circuito: CircuitoDaCorrida, motor: ModoDoMotor) {
+  const base = 40 * circuito.pesos.reta;
+  return motor === 'economico' ? base * 0.6 : motor === 'ataque' ? base * 1.6 + 3 : base;
+}
+
+/** Sem bateria (clipping): perde até 0,8 s por volta, até recarregar. */
+export const PERDA_SEM_BATERIA = 0.8;
+/** Acima disto (% da bateria) o aviso de bateria vazia volta a valer. */
+const BATERIA_RECUPERADA = 25;
+
+/** O acerto do carro antes da corrida, de 1 a 5. */
+export const acertoDoCarroSchema = z.object({
+  /** 1 = asa baixa (reta), 5 = asa alta (curva). */
+  asa: z.number().int().min(1).max(5),
+  /** 1 = carro baixo (pista lisa), 5 = alto (zebras e ondulações). */
+  altura: z.number().int().min(1).max(5),
+  /** 1 = macia (tração, gasta menos pneu), 5 = dura (resposta, gasta mais). */
+  suspensao: z.number().int().min(1).max(5),
+});
+
+export type AcertoDoCarro = z.infer<typeof acertoDoCarroSchema>;
+
+export const ACERTO_NEUTRO: AcertoDoCarro = { asa: 3, altura: 3, suspensao: 3 };
+
+const limitarAcerto = (valor: number) => Math.min(5, Math.max(1, valor));
+
+/** O acerto ideal de cada pista (sem arredondar), pelo peso das retas, curvas e tração. */
+export function acertoIdeal(circuito: CircuitoDaCorrida) {
+  const { reta, curva, tracao, frenagem } = circuito.pesos;
+  const soma = reta + curva + tracao + frenagem || 1;
+  return {
+    asa: limitarAcerto(3 + ((curva - reta) / soma) * 8),
+    altura: circuito.acerto.altura === 'baixa' ? 1.5 : circuito.acerto.altura === 'media' ? 3 : 4.5,
+    suspensao: limitarAcerto(3 - (tracao / soma - 0.2) * 10),
+  };
+}
+
+/**
+ * O que o acerto faz nesta pista: segundos ganhos na volta (até 0,5, até
+ * −0,6 com tudo errado), km/h na reta e segundos nas curvas (para mostrar), o
+ * fator de desgaste do pneu e o fator do DRS (asa alta ganha mais ao abrir).
+ */
+export function efeitoDoAcerto(acerto: AcertoDoCarro, circuito: CircuitoDaCorrida) {
+  const ideal = acertoIdeal(circuito);
+  const perda =
+    0.06 * (acerto.asa - ideal.asa) ** 2 +
+    0.05 * (acerto.altura - ideal.altura) ** 2 +
+    0.04 * (acerto.suspensao - ideal.suspensao) ** 2;
+  const arredondar = (valor: number, casas = 100) => Math.round(valor * casas) / casas;
+  return {
+    ganho: arredondar(Math.min(0.5, Math.max(-0.6, 0.5 - perda))),
+    /** km/h a mais na reta (asa baixa). */
+    reta: (3 - acerto.asa) * 4,
+    /** Segundos a mais nas curvas (negativo = mais rápido): asa alta, altura e suspensão certas. */
+    curvas: arredondar(
+      -(acerto.asa - 3) * 0.1 +
+        Math.abs(acerto.altura - ideal.altura) * 0.05 +
+        Math.abs(acerto.suspensao - ideal.suspensao) * 0.04,
+    ),
+    desgaste: 1 + (acerto.suspensao - 3) * 0.03,
+    drs: 1 + (acerto.asa - 3) * 0.08,
+  };
+}
+
+/**
  * Tempo perdido no pit lane em cada pista, numa corrida de verdade (s,
  * aproximado: entrar, andar a 80 km/h e sair, com a parada). Madring é pista
  * nova: valor estimado.
@@ -301,6 +428,13 @@ export const decisaoDaVoltaSchema = z.object({
   box: z.enum(COMPOSTOS_DA_CORRIDA).nullable(),
   motor: z.enum(MODOS_DO_MOTOR),
   boost: z.boolean(),
+  /**
+   * Duelo de DRS (regras da temporada): a qualidade do apertar na zona, de 0
+   * a 1 (null ou sem: não abriu), o lado do ataque e o lado da defesa.
+   */
+  drs: z.number().min(0).max(1).nullable().optional(),
+  ataque: z.enum(LADOS_DO_DUELO).optional(),
+  defesa: z.enum(LADOS_DO_DUELO).optional(),
 });
 
 export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
@@ -318,6 +452,8 @@ export interface CarroNaLargada {
   piloto?: PilotoNaCorrida | undefined;
   /** Nota dos mecânicos da equipe (50 se não vier). */
   mecanicos?: number | undefined;
+  /** O acerto escolhido antes da corrida (regras da temporada; sem: vale a montagem). */
+  acerto?: AcertoDoCarro | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -330,6 +466,7 @@ export const carroNaLargadaSchema = z.object({
   motor: z.enum(MODOS_DO_MOTOR),
   piloto: pilotoNaCorridaSchema.optional(),
   mecanicos: z.number().int().min(0).max(100).optional(),
+  acerto: acertoDoCarroSchema.optional(),
 });
 
 /** Como cada carro termina uma volta. */
@@ -350,6 +487,12 @@ export const estadoDoCarroSchema = z.object({
   boost: z.boolean(),
   /** Asa danificada (bandeira preta e laranja) até parar no box. */
   dano: z.boolean().optional(),
+  /** Regras da temporada: o DRS está liberado para este carro na próxima volta. */
+  drs: z.boolean().optional(),
+  /** Regras da temporada: a asa abriu nesta volta, com esta qualidade (0 a 1). */
+  asaAberta: z.number().optional(),
+  /** Regras da temporada: bateria sem carga nesta volta (clipping). */
+  clipping: z.boolean().optional(),
 });
 
 export type EstadoDoCarro = z.infer<typeof estadoDoCarroSchema>;
@@ -376,6 +519,10 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'bandeira-azul',
   'largada-queimada',
   'punicao',
+  'drs',
+  'drs-habilitado',
+  'drs-desabilitado',
+  'furo',
 ] as const;
 
 export const eventoAoVivoSchema = z.object({
@@ -399,6 +546,10 @@ export const eventoAoVivoSchema = z.object({
    */
   situacao: z.enum(SITUACOES_DO_INCIDENTE).optional(),
   onde: z.number().optional(),
+  /** No duelo de DRS: a qualidade da abertura e os lados de ataque e defesa. */
+  qualidade: z.number().optional(),
+  ataque: z.enum(LADOS_DO_DUELO).optional(),
+  defesa: z.enum(LADOS_DO_DUELO).optional(),
 });
 
 export type EventoAoVivo = z.infer<typeof eventoAoVivoSchema>;
@@ -571,6 +722,8 @@ interface Piloto {
   motor: ModoDoMotor;
   semBateria: boolean;
   dano: boolean;
+  /** O efeito do acerto escolhido (regras da temporada). */
+  acerto: ReturnType<typeof efeitoDoAcerto> | null;
 }
 
 /** Um incidente da volta, para decidir a bandeira. */
@@ -596,6 +749,11 @@ export interface PedidoDaCorridaAoVivo {
    * (padrão: sim; as versões 3 a 7 sorteavam só pelo tipo do incidente).
    */
   bandeirasPeloRegulamento?: boolean | undefined;
+  /**
+   * Regras da temporada: Duelo de DRS no lugar do boost, bateria por volta,
+   * pneu que fura e acerto do carro (padrão: sim; as versões 3 a 9 não têm).
+   */
+  regras2026?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -644,6 +802,10 @@ export class CorridaAoVivo {
   private readonly incidentes: boolean;
   private readonly recarrega: boolean;
   private readonly regulamento: boolean;
+  /** Regras da temporada (Duelo de DRS, bateria por volta, furo e acerto). */
+  readonly temporada: boolean;
+  /** Se o DRS valia na volta anterior (para avisar quando liga e desliga). */
+  private drsAntes = false;
   /** A neutralização marcada (VSC ou safety car) e as voltas em que vale. */
   private neutralizacao: { tipo: Neutralizacao; inicio: number; fim: number } | null = null;
   /** A volta da bandeira vermelha (a seguinte é a relargada parada, com troca livre). */
@@ -657,6 +819,7 @@ export class CorridaAoVivo {
     this.incidentes = pedido.incidentes ?? true;
     this.recarrega = pedido.boostQueRecarrega ?? true;
     this.regulamento = pedido.bandeirasPeloRegulamento ?? true;
+    this.temporada = pedido.regras2026 ?? true;
     this.climas = climasDaCorrida(
       pedido.semente,
       pedido.circuito,
@@ -674,17 +837,38 @@ export class CorridaAoVivo {
         desgaste: 0,
         bateria: capacidade,
         capacidade,
-        boosts: this.recarrega ? CARGAS_DE_BOOST : CARGAS_DE_BOOST_SEM_RECARGA,
+        boosts: this.temporada ? 0 : this.recarrega ? CARGAS_DE_BOOST : CARGAS_DE_BOOST_SEM_RECARGA,
         recarga: 0,
         motor: carro.motor,
         semBateria: false,
         dano: false,
+        acerto: this.temporada ? efeitoDoAcerto(this.acertoDoCarro(carro), pedido.circuito) : null,
       };
     });
   }
 
   get volta() {
     return this.historico.length - 1;
+  }
+
+  /**
+   * O acerto de cada carro: o escolhido por quem joga; as equipes chegam
+   * perto do ideal da pista, cada uma errando um pouco (pela semente).
+   */
+  private acertoDoCarro(carro: CarroNaLargada): AcertoDoCarro {
+    if (carro.acerto) return carro.acerto;
+    const ideal = acertoIdeal(this.pedido.circuito);
+    const indice = this.pedido.carros.indexOf(carro);
+    const sorte = this.sorte(0, indice, 15);
+    const desvio = () => {
+      const valor = sorte();
+      return valor < 0.2 ? -1 : valor > 0.8 ? 1 : 0;
+    };
+    return {
+      asa: limitarAcerto(Math.round(ideal.asa) + desvio()),
+      altura: limitarAcerto(Math.round(ideal.altura) + desvio()),
+      suspensao: limitarAcerto(Math.round(ideal.suspensao) + desvio()),
+    };
   }
 
   get terminou() {
@@ -769,7 +953,12 @@ export class CorridaAoVivo {
     ).length;
   }
 
-  private estado(indice: number, box: number | null, boost: boolean): EstadoDoCarro {
+  private estado(
+    indice: number,
+    box: number | null,
+    boost: boolean,
+    temporada?: { asa: number; clipping: boolean },
+  ): EstadoDoCarro {
     const piloto = this.pilotos[indice] as Piloto;
     return {
       tempo: piloto.tempo === null ? null : Math.round(piloto.tempo * 1000) / 1000,
@@ -777,7 +966,7 @@ export class CorridaAoVivo {
       desgaste: Math.round(piloto.desgaste),
       bateria: Math.max(0, Math.round((piloto.bateria / piloto.capacidade) * 100)),
       boosts: piloto.boosts,
-      ...(this.recarrega
+      ...(this.recarrega && !this.temporada
         ? {
             recargaDoBoost: Math.round((1 - piloto.recarga / VOLTAS_PARA_RECARREGAR_O_BOOST) * 100),
           }
@@ -786,6 +975,13 @@ export class CorridaAoVivo {
       box,
       boost,
       ...(piloto.dano ? { dano: true } : {}),
+      ...(this.temporada
+        ? {
+            drs: this.drsLiberado(indice, this.historico.length + 1),
+            ...(temporada && temporada.asa > 0 ? { asaAberta: temporada.asa } : {}),
+            ...(temporada?.clipping ? { clipping: true } : {}),
+          }
+        : {}),
     };
   }
 
@@ -865,6 +1061,7 @@ export class CorridaAoVivo {
 
   /** Pode usar o boost na próxima volta: tem carga, bateria e está na janela. */
   podeUsarBoost(indice: number) {
+    if (this.temporada) return false;
     const piloto = this.pilotos[indice];
     const distancia = this.distanciaAteAFrente(indice);
     return Boolean(
@@ -876,6 +1073,35 @@ export class CorridaAoVivo {
     );
   }
 
+  /**
+   * O DRS vale na pista nesta volta: regras da temporada, a partir da 3ª
+   * volta, sem chuva, sem bandeira e só 2 voltas depois de uma relargada.
+   */
+  drsNaPista(volta: number) {
+    if (!this.temporada || volta < VOLTA_DO_DRS || volta > this.voltas) return false;
+    if (this.climaDaVolta(volta) !== 'seco' || this.climaDaVolta(volta - 1) !== 'seco') {
+      return false;
+    }
+    if (!this.incidentes) return true;
+    if (this.neutralizada(volta) || this.trocaLivre(volta)) return false;
+    const relargada = this.relargadaEm;
+    if (
+      relargada !== null &&
+      volta >= relargada &&
+      volta < relargada + VOLTAS_SEM_DRS_NA_RELARGADA
+    ) {
+      return false;
+    }
+    return !(this.vermelha !== null && volta <= this.vermelha + VOLTAS_SEM_DRS_NA_RELARGADA);
+  }
+
+  /** O DRS liberado para este carro numa volta: cruzou a detecção a menos de 1 s do da frente. */
+  drsLiberado(indice: number, volta = this.volta + 1) {
+    if (!this.drsNaPista(volta)) return false;
+    const distancia = this.distanciaAteAFrente(indice);
+    return distancia !== null && distancia <= JANELA_DO_DRS;
+  }
+
   /** Quanto a bateria gasta por volta neste modo, nesta corrida. */
   private gasto(motor: ModoDoMotor) {
     return MOTOR[motor].gasto * (12 / this.voltas);
@@ -885,7 +1111,10 @@ export class CorridaAoVivo {
   private desgastePorVolta(piloto: Piloto, composto: Composto, clima: Clima) {
     const cuidado = 1 - (piloto.notas.pneus - 50) / 500;
     return (
-      (100 / (PNEUS[composto].vida * this.voltas)) * DESGASTE_NO_CLIMA[clima][composto] * cuidado
+      (100 / (PNEUS[composto].vida * this.voltas)) *
+      DESGASTE_NO_CLIMA[clima][composto] *
+      cuidado *
+      (piloto.acerto?.desgaste ?? 1)
     );
   }
 
@@ -923,16 +1152,27 @@ export class CorridaAoVivo {
       }
     }
 
-    const sobra = piloto.bateria - this.gasto('normal') * faltam;
-    const motor: ModoDoMotor =
-      faltam <= 3 && sobra > (this.gasto('ataque') - this.gasto('normal')) * faltam
-        ? 'ataque'
-        : sobra < 0
-          ? 'economico'
-          : 'normal';
+    if (this.temporada && !box && faltam >= 1 && piloto.desgaste >= DESGASTE_DO_FURO - 2) {
+      // Regras da temporada: a equipe não deixa o pneu passar dos 100% (fura).
+      box = certo ?? this.slickPara(faltam);
+    }
+
+    let motor: ModoDoMotor;
+    if (this.temporada) {
+      motor = this.motorPelaBateria(indice, faltam);
+    } else {
+      const sobra = piloto.bateria - this.gasto('normal') * faltam;
+      motor =
+        faltam <= 3 && sobra > (this.gasto('ataque') - this.gasto('normal')) * faltam
+          ? 'ataque'
+          : sobra < 0
+            ? 'economico'
+            : 'normal';
+    }
 
     const boost = this.podeUsarBoost(indice) && sorte() < 0.45;
-    if (!this.incidentes) return { box, motor, boost };
+    const duelo = this.temporada ? this.dueloAutomatico(indice, proxima) : {};
+    if (!this.incidentes) return { box, motor, boost, ...duelo };
 
     const neutra = this.neutralizada(proxima);
     const pneuNovo = certo ?? this.slickPara(faltam);
@@ -945,7 +1185,47 @@ export class CorridaAoVivo {
       // Box barato: aproveita a neutralização.
       box = pneuNovo;
     }
-    return { box, motor, boost: boost && !neutra };
+    return { box, motor, boost: boost && !neutra, ...duelo };
+  }
+
+  /** A bateria que o carro ganha (ou perde) numa volta neste modo (regras da temporada). */
+  private saldoDaBateria(motor: ModoDoMotor) {
+    const { circuito } = this.pedido;
+    return (recargaDaBateria(circuito) - gastoDaBateria(circuito, motor)) * (12 / this.voltas);
+  }
+
+  /**
+   * O modo do motor dos carros automáticos pela bateria: econômico quando
+   * está acabando, ataque com bateria sobrando numa briga ou no fim.
+   */
+  private motorPelaBateria(indice: number, faltam: number): ModoDoMotor {
+    const piloto = this.pilotos[indice] as Piloto;
+    const carga = piloto.bateria / piloto.capacidade;
+    if (carga < 0.25 || piloto.bateria + this.saldoDaBateria('normal') * faltam < 0) {
+      return this.saldoDaBateria('normal') < 0 ? 'economico' : 'normal';
+    }
+    const ataque = piloto.bateria + this.saldoDaBateria('ataque') * Math.min(faltam, 3);
+    const briga = (this.distanciaAteAFrente(indice) ?? 9) < 0.6;
+    if (
+      ataque > piloto.capacidade * 0.2 &&
+      ((carga > 0.7 && briga) || (faltam <= 2 && carga > 0.4))
+    ) {
+      return 'ataque';
+    }
+    return 'normal';
+  }
+
+  /** O duelo de DRS dos carros automáticos: abrem a asa (bem ou não) e escolhem os lados. */
+  private dueloAutomatico(indice: number, volta: number): Partial<DecisaoDaVolta> {
+    const sorte = this.sorte(volta, indice, 14);
+    const qualidade = Math.round((0.45 + sorte() * 0.5) * 100) / 100;
+    const ataque: LadoDoDuelo = sorte() < 0.5 ? 'dentro' : 'fora';
+    const defesa: LadoDoDuelo = sorte() < 0.5 ? 'dentro' : 'fora';
+    return {
+      drs: this.drsLiberado(indice, volta) ? qualidade : null,
+      ataque,
+      defesa,
+    };
   }
 
   /**
@@ -1013,6 +1293,14 @@ export class CorridaAoVivo {
     const podeBoost = this.pilotos.map((_, indice) => !neutra && this.podeUsarBoost(indice));
     const distancias = this.pilotos.map((_, indice) => this.distanciaAteAFrente(indice));
     const perto = this.pilotos.map((_, indice) => this.carrosPerto(indice));
+    // Duelo de DRS: quanto a asa abriu (0 = fechada) e os lados de cada carro.
+    const asas: number[] = this.pilotos.map((piloto, indice) => {
+      const qualidade = escolhas[indice]?.drs ?? 0;
+      return this.temporada && qualidade > 0 && this.drsLiberado(indice, volta)
+        ? Math.min(1, qualidade) * (piloto.acerto?.drs ?? 1)
+        : 0;
+    });
+    const clipping: boolean[] = this.pilotos.map(() => false);
     const incidentes: Incidente[] = [];
     // A fila do box de cada equipe nesta volta: até quando o box está ocupado.
     const filaDoBox = new Map<string, number>();
@@ -1080,6 +1368,56 @@ export class CorridaAoVivo {
         });
       }
 
+      // Regras da temporada: o pneu passado de 100% pode furar (volta lenta até o box).
+      if (this.temporada && !neutra && !livre && boxes[indice] === null) {
+        const sorteDoFuro = this.sorte(volta, indice, 13);
+        if (sorteDoFuro() < chanceDeFuro(piloto.desgaste)) {
+          if (sorteDoFuro() < 0.12) {
+            // O pneu se desfez e o carro não volta.
+            piloto.tempo = null;
+            eventos.push({
+              volta,
+              tipo: 'furo',
+              carro: indice,
+              forte: true,
+              ...this.local(volta, indice, 'quebra'),
+            });
+            incidentes.push({ carro: indice, tipo: 'quebra' });
+            continue;
+          }
+          const mecanicos = piloto.carro.mecanicos ?? 50;
+          const parado = tempoParado(mecanicos);
+          const novo = pneuDoClima(clima) ?? this.slickPara(this.voltas - volta + 1);
+          const perdido =
+            Math.round(
+              (VOLTA_COM_FURO + travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + parado) *
+                1000,
+            ) / 1000;
+          boxes[indice] = perdido;
+          tempo += perdido;
+          eventos.push({ volta, tipo: 'furo', carro: indice });
+          eventos.push({
+            volta,
+            tipo: 'parada',
+            carro: indice,
+            composto: novo,
+            parado: Math.round(parado * 10) / 10,
+          });
+          piloto.composto = novo;
+          piloto.desgaste = 0;
+        }
+      }
+
+      if (this.temporada && (asas[indice] ?? 0) > 0) {
+        eventos.push({
+          volta,
+          tipo: 'drs',
+          carro: indice,
+          qualidade: Math.round((escolha.drs ?? 0) * 100) / 100,
+          ...(escolha.ataque ? { ataque: escolha.ataque } : {}),
+        });
+      }
+
       if (escolha.boost && podeBoost[indice]) {
         boosts[indice] = true;
         piloto.boosts -= 1;
@@ -1101,19 +1439,43 @@ export class CorridaAoVivo {
         tempo +=
           circuito.tempoDaVolta +
           (70 - this.ritmo(piloto, clima)) * SEGUNDOS_POR_PONTO -
-          ganhoDoAcerto(piloto.carro.montagem, circuito) -
+          (piloto.acerto ? piloto.acerto.ganho : ganhoDoAcerto(piloto.carro.montagem, circuito)) -
           motor.ritmo +
           RITMO_DO_PNEU[clima][piloto.composto] +
           perdaDoDesgaste(piloto.desgaste) -
           (boosts[indice] ? 0.5 : 0) -
+          GANHO_DO_DRS * (asas[indice] ?? 0) -
           (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) -
           (volta === 1 ? efeitoDaReacao(this.reacao(indice)).ganho : 0) +
           (piloto.dano ? 0.6 : 0) +
           ruido(sorte) * 0.25;
 
         piloto.desgaste += this.desgastePorVolta(piloto, piloto.composto, clima);
-        piloto.bateria -= this.gasto(piloto.motor);
-        if (piloto.bateria <= 0) {
+        if (this.temporada) {
+          // Recarrega nas frenagens, gasta nas retas; sem carga, o motor elétrico corta (clipping).
+          piloto.bateria = Math.min(
+            piloto.capacidade,
+            piloto.bateria + this.saldoDaBateria(piloto.motor),
+          );
+          if (piloto.bateria < 0) {
+            const falta = -piloto.bateria;
+            piloto.bateria = 0;
+            tempo += PERDA_SEM_BATERIA * Math.min(1, falta / (6 * fator));
+            clipping[indice] = true;
+            if (!piloto.semBateria) {
+              piloto.semBateria = true;
+              eventos.push({ volta, tipo: 'bateria', carro: indice });
+            }
+          } else if (
+            piloto.semBateria &&
+            (piloto.bateria / piloto.capacidade) * 100 > BATERIA_RECUPERADA
+          ) {
+            piloto.semBateria = false;
+          }
+        } else {
+          piloto.bateria -= this.gasto(piloto.motor);
+        }
+        if (!this.temporada && piloto.bateria <= 0) {
           piloto.bateria = 0;
           tempo += 1.2;
           if (!piloto.semBateria) {
@@ -1196,6 +1558,13 @@ export class CorridaAoVivo {
         eventos,
         incidentes.length > 0 ? 0.4 : 0,
         incidentes,
+        this.temporada
+          ? {
+              asas,
+              ataque: escolhas.map((escolha) => escolha.ataque),
+              defesa: escolhas.map((escolha) => escolha.defesa),
+            }
+          : undefined,
       );
       const naPista = this.regulamento
         ? incidentes.filter((item) => this.gravidade(volta, item).situacao !== 'box')
@@ -1248,8 +1617,17 @@ export class CorridaAoVivo {
       });
     }
 
+    // O DRS liga e desliga para a próxima volta (avisos da direção de prova).
+    if (this.temporada && volta < this.voltas) {
+      const agora = this.drsNaPista(volta + 1);
+      if (agora !== this.drsAntes) {
+        eventos.push({ volta, tipo: agora ? 'drs-habilitado' : 'drs-desabilitado' });
+        this.drsAntes = agora;
+      }
+    }
+
     // O boost recarrega uma parte a cada volta em que não foi usado.
-    if (this.recarrega) {
+    if (this.recarrega && !this.temporada) {
       for (const [indice, piloto] of this.pilotos.entries()) {
         if (boosts[indice] || piloto.recarga === 0) continue;
         piloto.recarga -= 1;
@@ -1266,7 +1644,10 @@ export class CorridaAoVivo {
       ...(this.incidentes ? { bandeira } : {}),
       ...(trecho === undefined ? {} : { trecho }),
       carros: this.pilotos.map((_, indice) =>
-        this.estado(indice, boxes[indice] ?? null, boosts[indice] ?? false),
+        this.estado(indice, boxes[indice] ?? null, boosts[indice] ?? false, {
+          asa: Math.round((asas[indice] ?? 0) * 100) / 100,
+          clipping: clipping[indice] ?? false,
+        }),
       ),
       ordem: [...this.ordem],
       eventos,
@@ -1488,6 +1869,11 @@ export class CorridaAoVivo {
     eventos: EventoAoVivo[],
     margem = 0,
     incidentes: Incidente[] = [],
+    duelo?: {
+      asas: readonly number[];
+      ataque: readonly (LadoDoDuelo | undefined)[];
+      defesa: readonly (LadoDoDuelo | undefined)[];
+    },
   ) {
     const resolvidos: number[] = [];
 
@@ -1506,7 +1892,12 @@ export class CorridaAoVivo {
         const ganho = (tempoDaVolta[frente] ?? 0) - (tempoDaVolta[indice] ?? 0);
         const habilidade =
           (1 - (piloto.notas.ataque - 50) / 150) * (1 + (daFrente.notas.ataque - 50) / 250);
-        const precisa = (boosts[indice] ? 0.15 : 0.9) * habilidade + (sorte() - 0.5) * 0.3 + margem;
+        const precisa = duelo
+          ? this.precisaNoDuelo(indice, duelo) * habilidade +
+            this.ladoDoDuelo(indice, frente, duelo) +
+            (sorte() - 0.5) * 0.3 +
+            margem
+          : (boosts[indice] ? 0.15 : 0.9) * habilidade + (sorte() - 0.5) * 0.3 + margem;
         const passa = boxes[frente] !== null || (boxes[indice] === null && ganho > precisa);
 
         if (!passa) {
@@ -1539,6 +1930,30 @@ export class CorridaAoVivo {
     }
   }
 
+  /** Quanto o carro de trás precisa ser mais rápido para passar, com a asa aberta ou não. */
+  private precisaNoDuelo(atras: number, duelo: { asas: readonly number[] }) {
+    return 0.9 - AJUDA_DO_DRS * Math.min(1.2, duelo.asas[atras] ?? 0);
+  }
+
+  /**
+   * Os lados do duelo, só com a asa aberta: a defesa do mesmo lado do ataque
+   * segura melhor; do outro lado (ou sem defesa) a porta fica aberta.
+   */
+  private ladoDoDuelo(
+    atras: number,
+    frente: number,
+    duelo: {
+      asas: readonly number[];
+      ataque: readonly (LadoDoDuelo | undefined)[];
+      defesa: readonly (LadoDoDuelo | undefined)[];
+    },
+  ) {
+    if ((duelo.asas[atras] ?? 0) <= 0) return 0;
+    const defesa = duelo.defesa[frente];
+    if (!defesa) return -SEM_DEFESA;
+    return defesa === (duelo.ataque[atras] ?? 'dentro') ? DEFESA_CERTA : -DEFESA_ERRADA;
+  }
+
   /**
    * A tentativa de ultrapassagem que ficou por pouco: às vezes vira toque. Na
    * maioria os dois só perdem tempo; às vezes um fica com a asa danificada; e
@@ -1558,7 +1973,13 @@ export class CorridaAoVivo {
     const sorte = this.sorte(volta, atras, 7);
     const consistencia = (deTras.notas.consistencia + daFrente.notas.consistencia) / 2;
     const agressivo = 1 + (deTras.notas.ataque - daFrente.notas.ataque) / 200;
-    const chance = 0.012 * (12 / this.voltas) * (1.6 - (1.2 * consistencia) / 100) * agressivo;
+    // Nas regras da temporada há mais duelos de perto (DRS): cada um arrisca um pouco menos.
+    const chance =
+      0.012 *
+      (12 / this.voltas) *
+      (1.6 - (1.2 * consistencia) / 100) *
+      agressivo *
+      (this.temporada ? 0.6 : 1);
     if (sorte() >= chance) return;
 
     const resultado = sorte();

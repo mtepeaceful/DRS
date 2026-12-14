@@ -7,6 +7,103 @@ export interface Pista {
   desenho: string;
   /** Onde está o carro numa fração da volta (0 a 1). */
   pontoEm: (fracao: number) => readonly [number, number];
+  /**
+   * Onde o carro está (fração da distância) quando já passou esta fração do
+   * tempo da volta: nas retas ele anda mais rápido que nas curvas.
+   */
+  distanciaNoTempo: (fracaoDoTempo: number) => number;
+  /** A velocidade num ponto da volta (km/h, aproximada pela curva do traçado). */
+  velocidadeEm: (fracao: number) => number;
+  /** A zona de DRS: na maior reta, com a detecção um pouco antes. */
+  zonaDoDrs: { deteccao: number; inicio: number; fim: number };
+}
+
+const AMOSTRAS = 400;
+const MAIS_LENTO = 0.34;
+const KMH_NA_CURVA = 80;
+const KMH_NA_RETA = 330;
+
+/**
+ * O perfil de velocidade da pista pela curva do traçado: a mudança de direção
+ * em cada trecho vira a velocidade (curva fechada é lenta), suavizada para o
+ * carro frear e acelerar aos poucos. Daí sai quanto tempo leva cada trecho.
+ */
+function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
+  const direcoes: number[] = [];
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    const [x0, y0] = pontoEm(i / AMOSTRAS);
+    const [x1, y1] = pontoEm((i + 1) / AMOSTRAS);
+    direcoes.push(Math.atan2(y1 - y0, x1 - x0));
+  }
+  const giro = (a: number, b: number) => {
+    let diferenca = b - a;
+    while (diferenca > Math.PI) diferenca -= Math.PI * 2;
+    while (diferenca < -Math.PI) diferenca += Math.PI * 2;
+    return Math.abs(diferenca);
+  };
+  const em = (lista: number[], i: number) => lista[((i % AMOSTRAS) + AMOSTRAS) % AMOSTRAS] ?? 0;
+  const bruta = direcoes.map((_, i) => {
+    const curva = giro(em(direcoes, i - 4), em(direcoes, i + 4));
+    return Math.max(MAIS_LENTO, 1 / (1 + 1.6 * curva));
+  });
+  // A velocidade cai antes da curva (frenagem) e volta depois (tração): o menor valor por perto.
+  const comFrenagem = bruta.map((_, i) => {
+    let menor = 1;
+    for (let j = -6; j <= 3; j += 1) menor = Math.min(menor, em(bruta, i + j) + Math.abs(j) * 0.05);
+    return menor;
+  });
+  const velocidades = comFrenagem.map((_, i) => {
+    let soma = 0;
+    for (let j = -2; j <= 2; j += 1) soma += em(comFrenagem, i + j);
+    return Math.min(1, soma / 5);
+  });
+
+  const tempos = [0];
+  for (let i = 0; i < AMOSTRAS; i += 1) tempos.push((tempos[i] ?? 0) + 1 / (velocidades[i] ?? 1));
+  const total = tempos[AMOSTRAS] ?? 1;
+  const acumulado = tempos.map((tempo) => tempo / total);
+
+  // A maior reta (trecho seguido com velocidade alta), para a zona de DRS.
+  let melhor = { inicio: 0, tamanho: 0 };
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    if (em(velocidades, i) < 0.9 || em(velocidades, i - 1) >= 0.9) continue;
+    let tamanho = 0;
+    while (tamanho < AMOSTRAS && em(velocidades, i + tamanho) >= 0.9) tamanho += 1;
+    if (tamanho > melhor.tamanho) melhor = { inicio: i, tamanho };
+  }
+  const inicioDaReta = melhor.inicio / AMOSTRAS;
+  const tamanhoDaReta = Math.max(0.04, melhor.tamanho / AMOSTRAS);
+  const inicio = inicioDaReta + Math.min(0.03, tamanhoDaReta * 0.15);
+  const zonaDoDrs = {
+    deteccao: (((inicio - 0.06) % 1) + 1) % 1,
+    inicio: inicio % 1,
+    fim: (inicioDaReta + Math.min(0.2, tamanhoDaReta)) % 1,
+  };
+
+  function distanciaNoTempo(fracao: number) {
+    const voltas = Math.floor(fracao);
+    const parte = fracao - voltas;
+    let baixo = 0;
+    let alto = AMOSTRAS;
+    while (alto - baixo > 1) {
+      const meio = (baixo + alto) >> 1;
+      if ((acumulado[meio] ?? 0) <= parte) baixo = meio;
+      else alto = meio;
+    }
+    const a = acumulado[baixo] ?? 0;
+    const b = acumulado[alto] ?? 1;
+    return voltas + (baixo + (b > a ? (parte - a) / (b - a) : 0)) / AMOSTRAS;
+  }
+
+  function velocidadeEm(fracao: number) {
+    const i = Math.floor((((fracao % 1) + 1) % 1) * AMOSTRAS);
+    const v = em(velocidades, i);
+    return Math.round(
+      KMH_NA_CURVA + ((v - MAIS_LENTO) / (1 - MAIS_LENTO)) * (KMH_NA_RETA - KMH_NA_CURVA),
+    );
+  }
+
+  return { distanciaNoTempo, velocidadeEm, zonaDoDrs };
 }
 
 const PISTAS = new Map<string, Pista>();
@@ -48,7 +145,7 @@ export function pistaDoCircuito(id: string): Pista | null {
     return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t] as const;
   }
 
-  const pista = { pontos, desenho: texto, pontoEm };
+  const pista = { pontos, desenho: texto, pontoEm, ...perfilDaPista(pontoEm) };
   PISTAS.set(id, pista);
 
   return pista;

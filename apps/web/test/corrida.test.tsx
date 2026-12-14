@@ -45,6 +45,8 @@ function conectar(pontos = 0) {
     ),
     http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: false, ligado: false })),
     http.get('*/api/conta/garagem', () => HttpResponse.json({ vagas: [carro, null], exposto: 0 })),
+    http.get('*/api/conta/corridas/atual', () => HttpResponse.json({ corrida: null })),
+    http.get('*/api/conta/progresso', () => HttpResponse.json(progresso)),
     http.get('*/api/conta/carteira', () =>
       HttpResponse.json({
         creditos: 1500,
@@ -56,6 +58,20 @@ function conectar(pontos = 0) {
   );
 }
 
+const progresso: Contratos.ProgressoDTO = {
+  xp: 180,
+  nivel: 2,
+  noNivel: 80,
+  paraOProximo: 200,
+  sequencia: 3,
+  missoes: [
+    { id: 'ultrapassagens', meta: 5, feito: 2, cumprida: false },
+    { id: 'top-10', meta: 1, feito: 1, cumprida: true },
+    { id: 'corridas', meta: 2, feito: 1, cumprida: false },
+  ],
+  creditosDeHoje: 20,
+};
+
 const mello = {
   apelido: 'Mello',
   carro: { ...carro, nome: 'Flecha', base: { ano: 2026 as const, equipe: 'mercedes' } },
@@ -66,6 +82,8 @@ beforeEach(() => {
   // A largada automática: a equipe larga sozinha quando as luzes apagam.
   localStorage.setItem('drs:largada-automatica', '1');
   localStorage.setItem('drs:atalhos-vistos', '1');
+  // A volta anda 6× mais rápido que o tempo real, para o teste não esperar 80 s.
+  localStorage.setItem('drs:ritmo-da-tela', '6');
 });
 
 describe('corrida de treino', () => {
@@ -74,7 +92,10 @@ describe('corrida de treino', () => {
     const { usuario } = renderizar('/corrida');
 
     expect(await screen.findByRole('heading', { name: 'Corrida', level: 1 })).toBeVisible();
-    expect(screen.getByRole('radio', { name: /Vermelhinho/ })).toBeChecked();
+    expect(screen.getByText('Vermelhinho')).toBeVisible();
+    // Sem modo do motor, acerto nem plano de paradas na preparação.
+    expect(screen.queryByRole('radio', { name: /Ataque/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Plano de paradas')).not.toBeInTheDocument();
     expect(screen.getByText(/Sem conta, a corrida roda só neste navegador/)).toBeVisible();
 
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
@@ -89,8 +110,8 @@ describe('corrida de treino', () => {
       await screen.findByRole('img', { name: /Mapa de Interlagos/ }, { timeout: 8000 }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: /Box: macio/ })).toBeVisible();
-    // No lugar do boost, o Duelo de DRS (liberado só a 1 s do carro da frente).
-    expect(screen.getByRole('button', { name: /← Dentro/ })).toBeVisible();
+    // No lugar do boost, o Duelo de DRS (o botão acende só a 1 s do carro da frente).
+    expect(screen.getByRole('button', { name: /DRS/ })).toBeVisible();
     await waitFor(() =>
       expect(
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),
@@ -120,10 +141,9 @@ describe('corrida de treino', () => {
     const { usuario } = renderizar('/corrida');
 
     await usuario.selectOptions(await screen.findByLabelText('Pista'), 'monza');
-    await usuario.click(screen.getByRole('radio', { name: /Longa/ }));
-    await usuario.click(screen.getByRole('radio', { name: /12 voltas/ }));
-    await usuario.click(screen.getByRole('radio', { name: /Macio/ }));
-    await usuario.click(screen.getByRole('radio', { name: /Ataque/ }));
+    await usuario.click(screen.getByRole('radio', { name: 'Curta · 12 voltas' }));
+    await usuario.click(screen.getByRole('radio', { name: 'Padrão · 35 voltas' }));
+    await usuario.click(screen.getByRole('radio', { name: 'Macio' }));
     await usuario.click(screen.getByRole('checkbox', { name: /Largar sem classificação/ }));
     await usuario.click(await screen.findByRole('button', { name: 'Largar' }));
 
@@ -133,10 +153,9 @@ describe('corrida de treino', () => {
       circuito: 'monza',
       tamanho: 'normal',
       pneu: 'macio',
-      motor: 'ataque',
+      motor: 'normal',
       clima: 'pista',
       classificacao: false,
-      acerto: { asa: 3, altura: 3, suspensao: 3 },
     });
     await chegarNaCorrida(usuario, { classificacao: false });
     expect(corrida.pedidos.reacao).toEqual({ reacao: null, queimou: false });
@@ -165,6 +184,47 @@ describe('corrida de treino', () => {
     const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText(/^\+25 CR$/)).toBeVisible();
+  }, 20_000);
+
+  it('volta de onde parou depois de um F5 e mostra as recompensas no fim', async () => {
+    conectar();
+    const corrida = servidorDeCorrida({
+      circuito: 'monza',
+      retomar: 5,
+      fim: () => ({
+        recompensas: {
+          conquistas: [{ tipo: 'ultrapassagem', quantas: 3, xp: 75, creditos: 15 }],
+          combo: 3,
+          xp: 175,
+          creditos: 75,
+          missoes: ['ultrapassagens'],
+          sequencia: { dias: 4, creditos: 40 },
+          nivelAntes: 2,
+          progresso: { ...progresso, xp: 355, nivel: 3, noNivel: 55, paraOProximo: 300 },
+        },
+      }),
+    });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    // O progresso do dia na página: nível, sequência e as missões.
+    expect(await screen.findByText('🔥 3 dias')).toBeVisible();
+    await usuario.click(screen.getByText('Missões de hoje 1/3'));
+    expect(screen.getByText('✓ Termine no top 10')).toBeVisible();
+
+    // A corrida que ficou no meio abre sozinha, sem classificação nem luzes.
+    expect(await screen.findByText(/Continuando de onde parou/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Pular para o grid' })).toBeNull();
+    await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+    expect(corrida.pedidos.largada).toBeNull();
+
+    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
+    const resultado = manchete.closest('section') as HTMLElement;
+    expect(within(resultado).getByText('Subiu para o nível 3!')).toBeVisible();
+    expect(within(resultado).getByText(/Missão cumprida: Faça 5 ultrapassagens/)).toBeVisible();
+    expect(within(resultado).getByText(/4 dias seguidos: \+40 CR/)).toBeVisible();
+    expect(within(resultado).getByText('Combo máximo ×3')).toBeVisible();
   }, 20_000);
 
   it('a câmera solta para a pista inteira e volta (botão ou tecla Z)', async () => {
@@ -304,7 +364,6 @@ describe('desafio de amigo', () => {
       motor: 'normal',
       clima: 'pista',
       apelido: 'Mello',
-      acerto: { asa: 3, altura: 3, suspensao: 3 },
     });
     expect(await screen.findByText('Placar dos desafios: você 3 × 2 @Mello')).toBeVisible();
   });
@@ -433,7 +492,7 @@ describe('grid de pilotos e clima', () => {
     const { usuario } = renderizar('/corrida');
 
     await usuario.click(await screen.findByRole('radio', { name: /Chuva forte/ }));
-    expect(screen.getByRole('radio', { name: /Para chuva forte\. Fora dela/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Chuva' })).toBeChecked();
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
 
     await waitFor(() =>

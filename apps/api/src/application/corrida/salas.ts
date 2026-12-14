@@ -20,7 +20,7 @@ import {
   esperaDasLuzes,
   ESPERA_DA_VOLTA_NA_SALA,
   ESPERA_DE_QUEM_CAIU,
-  ESPERA_DO_FIM_NA_SALA,
+  esperaDoFimNaSala,
   type EstadoDaSalaDTO,
   type FaseDaSala,
   type FimDaCorridaDTO,
@@ -38,7 +38,7 @@ import {
   refazerCorridaDaSala,
   TEMPO_PARA_DECIDIR,
   type ResumoDaSalaDTO,
-  TAMANHOS_DA_CORRIDA,
+  voltasDaCorrida,
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { LargadaGuardada } from '../ports/corrida-repository.js';
@@ -170,7 +170,8 @@ export class Salas {
     },
     /** A espera pela próxima volta (menor nos testes). */
     private readonly esperaDaVolta = ESPERA_DA_VOLTA_NA_SALA,
-    private readonly esperaDoFim = ESPERA_DO_FIM_NA_SALA,
+    /** Quanto o resultado espera depois da última volta (ms), pelo tempo da volta. */
+    private readonly esperaDoFim: number | ((tempoDaVolta: number) => number) = esperaDoFimNaSala,
     tempos: Partial<TemposDaSala> = {},
   ) {
     this.tempos = { ...TEMPOS_DA_SALA, ...tempos };
@@ -554,7 +555,7 @@ export class Salas {
 
     const circuito = this.circuito(sala.configuracao.circuito);
     const semente = novaSemente(this.relogio.sortear);
-    const voltas = TAMANHOS_DA_CORRIDA[sala.configuracao.tamanho];
+    const voltas = voltasDaCorrida(sala.configuracao.circuito, sala.configuracao.tamanho);
     const clima = sala.configuracao.clima;
     const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
 
@@ -891,7 +892,9 @@ export class Salas {
       // O resultado espera as telas chegarem ao fim: até lá vale o boost na última volta.
       corrida.fechamento = setTimeout(
         () => void this.fecharCorrida(sala, corrida),
-        this.esperaDoFim,
+        typeof this.esperaDoFim === 'number'
+          ? this.esperaDoFim
+          : this.esperaDoFim(corrida.circuito.tempoDaVolta),
       );
       corrida.fechamento.unref?.();
     } else {

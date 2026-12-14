@@ -51,6 +51,10 @@ const TEXTOS = {
     cumpriu: 'cumprido',
     naoCumpriu: 'não cumprido',
     campeonato: 'Campeonato',
+    construtores: 'Construtores',
+    suaEquipe: 'sua equipe',
+    travado:
+      'O carro fica travado na carreira: as peças e a pintura são as do dia em que você começou.',
     pontos: 'Pontos',
     voce: 'você',
     rivalMarca: 'rival',
@@ -92,6 +96,10 @@ const TEXTOS = {
     cumpriu: 'met',
     naoCumpriu: 'missed',
     campeonato: 'Championship',
+    construtores: 'Constructors',
+    suaEquipe: 'your team',
+    travado:
+      'The car is locked for the career: parts and livery are the ones from the day you started.',
     pontos: 'Points',
     voce: 'you',
     rivalMarca: 'rival',
@@ -289,6 +297,7 @@ export function PainelDaCarreira({
       <p className={styles.detalhe}>
         {t.carroDaCarreira(ativa.carro, ativa.vaga + 1)} {t.rival(ativa.rival.nome, equipeDoRival)}
       </p>
+      {ativa.carroTravado && <p className={styles.detalhe}>🔒 {t.travado}</p>}
 
       <p className={styles.legenda}>{t.calendario}</p>
       <div className={styles.tabelaComRolagem}>
@@ -342,6 +351,21 @@ export function PainelDaCarreira({
                 <strong>{linha.nome}</strong> · {linha.pontos} {t.pontos.toLowerCase()}
                 {linha.voce && ` (${t.voce})`}
                 {linha.rival && ` (${t.rivalMarca})`}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {ativa.construtores.some((linha) => linha.pontos > 0) && (
+        <>
+          <p className={styles.legenda}>{t.construtores}</p>
+          <ol className={styles.chegadaDaSala}>
+            {ativa.construtores.slice(0, 11).map((linha) => (
+              <li key={linha.equipe} className={linha.sua ? styles.chegadaSua : undefined}>
+                <strong>{equipePorId(linha.equipe)?.nome ?? linha.equipe}</strong> · {linha.pontos}{' '}
+                {t.pontos.toLowerCase()}
+                {linha.sua && ` (${t.suaEquipe})`}
               </li>
             ))}
           </ol>

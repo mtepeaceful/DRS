@@ -7,7 +7,13 @@ import {
   type ResultadoDaCorrida,
   sorteador,
 } from './corrida.js';
-import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
+import {
+  type AcertoDoCarro,
+  acertoDoCarroSchema,
+  type Atributo,
+  ATRIBUTOS_DO_CARRO,
+  type Montagem,
+} from './garagem.js';
 import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
@@ -62,10 +68,60 @@ export const ESCOLHAS_DE_CLIMA = ['pista', 'seco', 'leve', 'forte'] as const;
 
 export type EscolhaDeClima = (typeof ESCOLHAS_DE_CLIMA)[number];
 
-/** Quantas voltas tem a corrida: cada volta dura uns 10 s na tela. */
-export const TAMANHOS_DA_CORRIDA = { normal: 12, longa: 24 } as const;
+/**
+ * Os tamanhos da corrida: a curta (um terço) e a padrão, de 30 a 50 voltas
+ * conforme a pista. "longa" é das corridas e links antigos e vale como a padrão.
+ */
+export const TAMANHOS_DA_CORRIDA = { curta: 1 / 3, normal: 1, longa: 1 } as const;
 
 export type TamanhoDaCorrida = keyof typeof TAMANHOS_DA_CORRIDA;
+
+/** Os tamanhos que aparecem para escolher. */
+export const TAMANHOS_PARA_ESCOLHER = [
+  'curta',
+  'normal',
+] as const satisfies readonly TamanhoDaCorrida[];
+
+/** A partir daqui a neutralização dura mais e cabem mais safety cars. */
+const VOLTAS_DE_CORRIDA_LONGA = 24;
+
+/** As voltas da corrida de verdade em cada pista (cerca de 305 km). */
+const VOLTAS_DE_VERDADE: Record<string, number> = {
+  albert_park: 58,
+  shanghai: 56,
+  suzuka: 53,
+  bahrain: 57,
+  jeddah: 50,
+  miami: 57,
+  villeneuve: 70,
+  monaco: 78,
+  catalunya: 66,
+  red_bull_ring: 71,
+  silverstone: 52,
+  spa: 44,
+  hungaroring: 70,
+  zandvoort: 72,
+  monza: 53,
+  madring: 57,
+  baku: 51,
+  marina_bay: 62,
+  americas: 56,
+  rodriguez: 71,
+  interlagos: 71,
+  vegas: 50,
+  losail: 57,
+  yas_marina: 58,
+};
+
+/**
+ * As voltas da corrida: na padrão, de 30 (pista longa, como Spa) a 50 (pista
+ * curta, como Mônaco), na proporção da corrida de verdade; a curta tem um terço.
+ */
+export function voltasDaCorrida(circuito: string, tamanho: TamanhoDaCorrida = 'normal') {
+  const deVerdade = VOLTAS_DE_VERDADE[circuito] ?? 57;
+  const padrao = Math.round(30 + ((Math.min(78, Math.max(44, deVerdade)) - 44) * 20) / 34);
+  return Math.max(10, Math.round(padrao * TAMANHOS_DA_CORRIDA[tamanho]));
+}
 
 /**
  * Boost de ultrapassagem: uma carga, que recarrega em algumas voltas depois de
@@ -150,20 +206,6 @@ export function gastoDaBateria(circuito: CircuitoDaCorrida, motor: ModoDoMotor) 
 export const PERDA_SEM_BATERIA = 0.8;
 /** Acima disto (% da bateria) o aviso de bateria vazia volta a valer. */
 const BATERIA_RECUPERADA = 25;
-
-/** O acerto do carro antes da corrida, de 1 a 5. */
-export const acertoDoCarroSchema = z.object({
-  /** 1 = asa baixa (reta), 5 = asa alta (curva). */
-  asa: z.number().int().min(1).max(5),
-  /** 1 = carro baixo (pista lisa), 5 = alto (zebras e ondulações). */
-  altura: z.number().int().min(1).max(5),
-  /** 1 = macia (tração, gasta menos pneu), 5 = dura (resposta, gasta mais). */
-  suspensao: z.number().int().min(1).max(5),
-});
-
-export type AcertoDoCarro = z.infer<typeof acertoDoCarroSchema>;
-
-export const ACERTO_NEUTRO: AcertoDoCarro = { asa: 3, altura: 3, suspensao: 3 };
 
 const limitarAcerto = (valor: number) => Math.min(5, Math.max(1, valor));
 
@@ -1829,7 +1871,7 @@ export class CorridaAoVivo {
     }
     if (pior === 'nada' || volta >= this.voltas) return;
 
-    const limite = this.voltas >= TAMANHOS_DA_CORRIDA.longa ? 3 : 2;
+    const limite = this.voltas >= VOLTAS_DE_CORRIDA_LONGA ? 3 : 2;
     if (this.neutralizacoes >= limite) return;
     if (volta >= this.voltas - 2) {
       pior = pior === 'vsc' ? 'nada' : 'vsc';
@@ -1846,7 +1888,7 @@ export class CorridaAoVivo {
       eventos.push({ volta, tipo: 'bandeira-vermelha', ...motivo });
       return;
     }
-    const tamanho = this.voltas >= TAMANHOS_DA_CORRIDA.longa ? 'longa' : 'normal';
+    const tamanho = this.voltas >= VOLTAS_DE_CORRIDA_LONGA ? 'longa' : 'normal';
     const fim = Math.min(this.voltas, volta + DURACAO[pior][tamanho]);
     this.neutralizacao = { tipo: pior, inicio: volta + 1, fim };
     this.relargadaEm = fim < this.voltas ? fim + 1 : null;
@@ -2052,6 +2094,7 @@ export function paraLargada(
     ...(carro.montagem ? { montagem: carro.montagem } : {}),
     pneu,
     motor,
+    ...(carro.acerto ? { acerto: carro.acerto } : {}),
     ...(extras.piloto ? { piloto: extras.piloto } : {}),
     ...(extras.mecanicos === undefined ? {} : { mecanicos: extras.mecanicos }),
   };

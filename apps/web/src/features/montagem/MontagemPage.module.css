@@ -1488,3 +1488,22 @@
     transition: none;
   }
 }
+
+/* Os controles do acerto para a corrida (aba Acerto). */
+.ajusteDaCorrida {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.ajusteDaCorrida input[type='range'] {
+  width: 100%;
+  accent-color: var(--cor-corrida);
+}
+
+.pontasDoAjuste {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+}

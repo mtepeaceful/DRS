@@ -2,6 +2,7 @@ import type { FimDaCorridaDTO } from '@drs/contracts';
 import type { ReactNode } from 'react';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
 import { formatarCreditos } from '../montagem/loja';
+import { Recompensas } from './Recompensas';
 import styles from './Corrida.module.css';
 
 const TEXTOS = {
@@ -33,6 +34,7 @@ const TEXTOS = {
       cumpriu ? 'Objetivo do chefe cumprido: +100 créditos.' : 'Objetivo do chefe não cumprido.',
     campeonato: (posicao: number, pontos: number) =>
       `No campeonato: ${posicao}º com ${pontos} pontos.`,
+    equipe: (posicao: number) => `Sua equipe nos construtores: ${posicao}º.`,
     campeao: 'Você é campeão da carreira! +1.000 créditos.',
     fimDaCarreira: (posicao: number) => `Carreira encerrada em ${posicao}º.`,
   },
@@ -64,6 +66,7 @@ const TEXTOS = {
       cumpriu ? 'Team boss objective met: +100 credits.' : 'Team boss objective missed.',
     campeonato: (posicao: number, pontos: number) =>
       `Championship: P${posicao} with ${pontos} points.`,
+    equipe: (posicao: number) => `Your team in the constructors: P${posicao}.`,
     campeao: 'You are the career champion! +1,000 credits.',
     fimDaCarreira: (posicao: number) => `Career finished in P${posicao}.`,
   },
@@ -125,6 +128,9 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           <p>{t.gp(fim.carreira.gp + 1, fim.carreira.pontos)}</p>
           <p>{t.objetivo(fim.carreira.cumpriu)}</p>
           <p>{t.campeonato(fim.carreira.posicaoNoCampeonato, fim.carreira.pontosNoCampeonato)}</p>
+          {fim.carreira.posicaoDaEquipe !== undefined && (
+            <p>{t.equipe(fim.carreira.posicaoDaEquipe)}</p>
+          )}
           {fim.carreira.terminada && (
             <p>
               <strong>
@@ -149,6 +155,7 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           </ol>
         </>
       )}
+      {comPremio && fim.recompensas && <Recompensas recompensas={fim.recompensas} />}
       {comPremio && fim.placar && fim.creditosGanhos === 0 && (
         <p className={styles.detalhe}>{t.semPremio}</p>
       )}

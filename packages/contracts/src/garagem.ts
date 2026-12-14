@@ -611,6 +611,20 @@ function notaExata(valores: Record<Atributo, number>) {
  * depois). A versão muda quando o formato mudar, para os carros antigos
  * poderem ser convertidos.
  */
+/** O acerto do carro antes da corrida, de 1 a 5. */
+export const acertoDoCarroSchema = z.object({
+  /** 1 = asa baixa (reta), 5 = asa alta (curva). */
+  asa: z.number().int().min(1).max(5),
+  /** 1 = carro baixo (pista lisa), 5 = alto (zebras e ondulações). */
+  altura: z.number().int().min(1).max(5),
+  /** 1 = macia (tração, gasta menos pneu), 5 = dura (resposta, gasta mais). */
+  suspensao: z.number().int().min(1).max(5),
+});
+
+export type AcertoDoCarro = z.infer<typeof acertoDoCarroSchema>;
+
+export const ACERTO_NEUTRO: AcertoDoCarro = { asa: 3, altura: 3, suspensao: 3 };
+
 export const carroMontadoSchema = z.object({
   versao: z.literal(1),
   nome: z.string().trim().min(1, { error: 'Dê um nome ao carro.' }).max(30),
@@ -626,6 +640,8 @@ export const carroMontadoSchema = z.object({
   volante: z.string().max(40).nullable(),
   /** Montado no god mode: qualquer peça, sem teto nem nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),
+  /** O acerto para a corrida (asa, altura e suspensão), feito na aba Acerto da garagem. */
+  acerto: acertoDoCarroSchema.optional(),
 });
 
 export type CarroMontadoDTO = z.infer<typeof carroMontadoSchema>;

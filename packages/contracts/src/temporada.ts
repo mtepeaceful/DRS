@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { CIRCUITOS_DA_CORRIDA, sorteador } from './corrida.js';
-import { ESCOLHAS_DE_CLIMA, type EscolhaDeClima, PONTOS_POR_POSICAO } from './corrida-ao-vivo.js';
+import {
+  ESCOLHAS_DE_CLIMA,
+  type EscolhaDeClima,
+  PONTOS_POR_POSICAO,
+  voltasDaCorrida,
+} from './corrida-ao-vivo.js';
 
 /**
  * A temporada: o desafio da semana (a mesma pista, o mesmo clima e a mesma
@@ -55,7 +60,8 @@ export function semanaAnterior(semana: string) {
 export const TENTATIVAS_DA_SEMANA = 3;
 /** Créditos extras para os 3 melhores da semana, pagos quando ela termina. */
 export const PREMIOS_DA_SEMANA = [500, 300, 150] as const;
-export const VOLTAS_DA_SEMANA = 12;
+/** O desafio da semana tem a corrida curta (3 tentativas). */
+export const TAMANHO_DA_SEMANA = 'curta' as const;
 
 /** A pista, o clima e a semente da semana: iguais para todo mundo. */
 export function desafioDaSemana(semana: string, segredo: string) {
@@ -66,7 +72,7 @@ export function desafioDaSemana(semana: string, segredo: string) {
     semana,
     circuito: circuito?.id ?? 'interlagos',
     clima: climas[Math.floor(sorte() * climas.length)] ?? 'seco',
-    voltas: VOLTAS_DA_SEMANA,
+    voltas: voltasDaCorrida(circuito?.id ?? 'interlagos', TAMANHO_DA_SEMANA),
     semente: 1 + Math.floor(sorte() * 2147483646),
   };
 }
@@ -212,6 +218,33 @@ export const linhaDoCampeonatoSchema = z.object({
 
 export type LinhaDoCampeonatoDTO = z.infer<typeof linhaDoCampeonatoSchema>;
 
+/** Uma equipe no campeonato de construtores da carreira (os seus pontos vão para a sua). */
+export const linhaDosConstrutoresSchema = z.object({
+  equipe: z.string(),
+  pontos: z.number().int(),
+  /** A equipe da base do seu carro: os seus pontos somam aqui. */
+  sua: z.boolean(),
+});
+
+export type LinhaDosConstrutoresDTO = z.infer<typeof linhaDosConstrutoresSchema>;
+
+/** Os construtores pela tabela de pilotos: cada equipe soma os pontos dos carros dela. */
+export function construtoresDoCampeonato(
+  campeonato: readonly LinhaDoCampeonatoDTO[],
+): LinhaDosConstrutoresDTO[] {
+  const porEquipe = new Map<string, { pontos: number; sua: boolean }>();
+  for (const linha of campeonato) {
+    const atual = porEquipe.get(linha.equipe) ?? { pontos: 0, sua: false };
+    porEquipe.set(linha.equipe, {
+      pontos: atual.pontos + linha.pontos,
+      sua: atual.sua || linha.voce,
+    });
+  }
+  return [...porEquipe.entries()]
+    .map(([equipe, { pontos, sua }]) => ({ equipe, pontos, sua }))
+    .sort((a, b) => b.pontos - a.pontos || Number(b.sua) - Number(a.sua));
+}
+
 export const carreiraDoJogoSchema = z.object({
   id: z.string(),
   vaga: z.number().int(),
@@ -224,6 +257,10 @@ export const carreiraDoJogoSchema = z.object({
   objetivo: objetivoSchema.nullable(),
   resultados: z.array(gpDaCarreiraSchema),
   campeonato: z.array(linhaDoCampeonatoSchema),
+  /** O campeonato de construtores (as equipes, com os seus pontos na sua). */
+  construtores: z.array(linhaDosConstrutoresSchema),
+  /** O carro da carreira fica travado: este é o que corre em todos os GPs. */
+  carroTravado: z.boolean(),
   terminada: z.boolean(),
   posicaoFinal: z.number().int().nullable(),
 });
@@ -270,6 +307,8 @@ export const fimDoGpSchema = z.object({
   objetivo: objetivoSchema,
   posicaoNoCampeonato: z.number().int(),
   pontosNoCampeonato: z.number().int(),
+  /** A sua equipe no campeonato de construtores. */
+  posicaoDaEquipe: z.number().int().optional(),
   terminada: z.boolean(),
   campeao: z.boolean(),
 });

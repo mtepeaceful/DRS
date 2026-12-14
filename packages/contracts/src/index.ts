@@ -24,6 +24,7 @@ export * from './painel.js';
 export * from './perfil.js';
 export * from './sala.js';
 export * from './temporada.js';
+export * from './recompensas.js';
 export * from './piloto.js';
 export * from './pilotos-da-historia.js';
 export * from './verbete.js';

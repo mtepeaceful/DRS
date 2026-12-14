@@ -1,0 +1,196 @@
+.recompensas {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  text-align: left;
+}
+
+.titulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  font-family: var(--fonte-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.ganhos {
+  display: flex;
+  gap: 0.6rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  color: var(--cor-corrida);
+}
+
+.conquistas {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.conquistas li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.valor {
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.combo,
+.missao,
+.sequencia,
+.teto {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.combo {
+  font-weight: 700;
+  color: var(--cor-corrida);
+}
+
+.missao {
+  color: #1f9d55;
+  font-weight: 600;
+}
+
+.teto {
+  color: var(--cor-texto-suave);
+}
+
+.nivel,
+.nivelSubiu {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.nivelSubiu {
+  animation: subiu 0.9s ease-out 0.3s both;
+  color: var(--cor-corrida);
+}
+
+.barra {
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--cor-linha);
+  overflow: hidden;
+}
+
+.barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cor-corrida), #ffb020);
+  transition: width 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.xpDoNivel {
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+@keyframes subiu {
+  0% {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nivelSubiu {
+    animation: none;
+  }
+
+  .barra > span {
+    transition: none;
+  }
+}
+
+/* O chip do nível, das missões e da sequência, na linha dos modos. */
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.chipNivel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.chipNivel .barra {
+  width: 4.5rem;
+}
+
+.chipMissoes {
+  position: relative;
+}
+
+.chipMissoes summary {
+  cursor: pointer;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--cor-superficie-alta);
+  font-weight: 600;
+  list-style: none;
+}
+
+.chipMissoes summary::-webkit-details-marker {
+  display: none;
+}
+
+.chipMissoes ul {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 16rem;
+  margin: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  list-style: none;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.35);
+}
+
+.chipMissoes li {
+  color: var(--cor-texto-suave);
+}
+
+.chipMissoes .feita {
+  color: #1f9d55;
+  font-weight: 600;
+}

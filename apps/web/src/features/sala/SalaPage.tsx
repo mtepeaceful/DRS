@@ -33,7 +33,7 @@ const TEXTOS = {
   pt: {
     sobretitulo: 'Sala ao vivo',
     titulo: (apelido: string) => (apelido ? `Sala de @${apelido}` : 'Sala ao vivo'),
-    resumo: `Até ${MAXIMO_DE_JOGADORES_NA_SALA} amigos correm a mesma corrida ao mesmo tempo, com os 22 pilotos oficiais no grid. Cada um escolhe o carro e decide box, motor e boost ao vivo. Vale o placar entre vocês e créditos de desafio; não mexe no ranking.`,
+    resumo: `Até ${MAXIMO_DE_JOGADORES_NA_SALA} amigos correm a mesma corrida ao mesmo tempo, com os 22 pilotos oficiais no grid. Cada um escolhe o carro e decide box, motor e DRS ao vivo. Vale o placar entre vocês e créditos de desafio; não mexe no ranking.`,
     carregando: 'Entrando na sala…',
     caiu: 'A conexão caiu. Voltando para a sala…',
     convite: 'Chame os amigos',
@@ -103,7 +103,7 @@ const TEXTOS = {
   en: {
     sobretitulo: 'Live room',
     titulo: (apelido: string) => (apelido ? `@${apelido}’s room` : 'Live room'),
-    resumo: `Up to ${MAXIMO_DE_JOGADORES_NA_SALA} friends race the same race at the same time, with the 22 official drivers on the grid. Each one picks a car and decides pit stops, engine and boost live. It counts for the score between you and challenge credits; it does not touch the ranking.`,
+    resumo: `Up to ${MAXIMO_DE_JOGADORES_NA_SALA} friends race the same race at the same time, with the 22 official drivers on the grid. Each one picks a car and decides pit stops, engine and DRS live. It counts for the score between you and challenge credits; it does not touch the ranking.`,
     carregando: 'Joining the room…',
     caiu: 'Connection lost. Getting back to the room…',
     convite: 'Invite your friends',

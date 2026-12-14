@@ -134,6 +134,13 @@
       "when": 1797249760615,
       "tag": "0018_guarda_a_temporada",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797273668153,
+      "tag": "0019_guarda_a_corrida_e_o_progresso",
+      "breakpoints": true
     }
   ]
 }

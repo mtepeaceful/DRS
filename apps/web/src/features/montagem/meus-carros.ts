@@ -1,4 +1,5 @@
 import {
+  type AcertoDoCarro,
   ANO_PADRAO,
   carroMontadoSchema,
   type CarroMontadoDTO,
@@ -19,6 +20,7 @@ import {
   type EquipeDaGaragem,
   type Montagem,
   paraParametros,
+  textoDoAcerto,
 } from './catalogo';
 
 const CHAVE = 'drs:meus-carros';
@@ -76,13 +78,14 @@ export function carroDaMontagem(
   volante: string | null,
   godMode = false,
   ajustes: Ajustes = {},
+  acerto: AcertoDoCarro | null = null,
 ): CarroMontadoDTO {
   // Os ajustes (ajuste-reta=100) vão junto com as peças; só valem no god mode.
   const parametros = paraParametros(equipe, montagem, tinta, volante, godMode ? ajustes : {});
   const pecas: Record<string, string> = {};
 
   for (const [chave, valor] of parametros) {
-    if (chave !== 'equipe' && chave !== 'pintura' && chave !== 'volante') {
+    if (chave !== 'equipe' && chave !== 'pintura' && chave !== 'volante' && chave !== 'acerto') {
       pecas[chave] = valor;
     }
   }
@@ -95,6 +98,7 @@ export function carroDaMontagem(
     pintura: parametros.get('pintura'),
     volante: parametros.get('volante'),
     ...(godMode ? { godMode: true as const } : {}),
+    ...(acerto ? { acerto } : {}),
   };
 }
 
@@ -104,6 +108,7 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
 
   if (carro.pintura) parametros.set('pintura', carro.pintura);
   if (carro.volante) parametros.set('volante', carro.volante);
+  if (carro.acerto) parametros.set('acerto', textoDoAcerto(carro.acerto));
 
   return parametros;
 }

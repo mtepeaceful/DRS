@@ -30,7 +30,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras`,
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores`,
   );
 });
 
@@ -435,5 +435,37 @@ describe('corridas no PostgreSQL', () => {
     expect(await corridas.campeoes(10)).toMatchObject([
       { apelido: 'Mello', carro: 'Vermelhinho', pontos: 150, posicao: 1, vitorias: 1 },
     ]);
+  });
+
+  it('guarda a corrida em andamento (uma por usuário) e o progresso', async () => {
+    const corridas = new CorridaRepositoryDrizzle(db);
+    const mello = await cadastrarConfirmado('Mello');
+    const id = '6f1b2a4e-1d2c-4b5a-9e8f-0a1b2c3d4e5f';
+    const outra = '7a2c3b5f-2e3d-4c6b-8f9a-1b2c3d4e5f60';
+
+    expect(await corridas.emAndamento(mello)).toBeNull();
+    await corridas.guardarEmAndamento(mello, id, { voltas: 30, decisoes: [1] });
+    await corridas.guardarEmAndamento(mello, id, { voltas: 30, decisoes: [1, 2] });
+    expect(await corridas.emAndamento(mello)).toEqual({
+      id,
+      dados: { voltas: 30, decisoes: [1, 2] },
+    });
+    // Apagar outra corrida não apaga a que está guardada.
+    await corridas.apagarEmAndamento(mello, outra);
+    expect((await corridas.emAndamento(mello))?.id).toBe(id);
+    await corridas.apagarEmAndamento(mello, id);
+    expect(await corridas.emAndamento(mello)).toBeNull();
+
+    expect(await corridas.progresso(mello)).toBeNull();
+    const progresso = {
+      xp: 140,
+      sequencia: 2,
+      ultimoDia: '2026-12-14',
+      missoes: { dia: '2026-12-14', feito: { podio: 1 }, cumpridas: ['podio'] },
+      creditosDoDia: 30,
+    };
+    await corridas.guardarProgresso(mello, progresso);
+    await corridas.guardarProgresso(mello, { ...progresso, xp: 200 });
+    expect(await corridas.progresso(mello)).toEqual({ ...progresso, xp: 200 });
   });
 });

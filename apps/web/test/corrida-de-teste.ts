@@ -18,7 +18,6 @@ import {
   type PedidoDaCorridaAoVivo,
   paraLargada,
   refazerCorridaAoVivo,
-  TAMANHOS_DA_CORRIDA,
 } from '@drs/contracts';
 import { http, HttpResponse } from 'msw';
 
@@ -36,6 +35,8 @@ interface Opcoes {
   /** O carro de outro usuário no grid (valendo ou amigo). */
   rival?: { apelido: string; carro: CarroMontadoDTO };
   semente?: number;
+  /** Uma corrida que ficou no meio, com tantas voltas andadas (o F5). */
+  retomar?: number;
 }
 
 /** O grid como o servidor monta: você, o rival (se houver) e os 22 pilotos oficiais. */
@@ -57,7 +58,7 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
     donos.push(null);
   }
 
-  const voltas = TAMANHOS_DA_CORRIDA.normal;
+  const voltas = 12;
   const pedido: PedidoDaCorridaAoVivo = {
     semente,
     circuito: pista,
@@ -137,6 +138,17 @@ export function servidorDeCorrida(
   };
 
   const rotas = [
+    http.get('*/api/conta/corridas/atual', () => {
+      if (!opcoes.retomar) return HttpResponse.json({ corrida: null });
+      for (let volta = 1; volta <= opcoes.retomar; volta += 1) {
+        const decisao: DecisaoDaVolta = { box: null, motor: 'normal', boost: false };
+        pedidos.guardadas.push(decisao);
+        atual.motor.proximaVolta(new Map([[0, decisao]]));
+      }
+      return HttpResponse.json({
+        corrida: { ...atual.corrida, id: 'c1', voltasDaCorrida: [...atual.motor.historico] },
+      });
+    }),
     http.post('*/api/conta/corridas', async ({ request }) => {
       const pedido = (await request.json()) as { modo: string; classificacao?: boolean };
       pedidos.largada = pedido;

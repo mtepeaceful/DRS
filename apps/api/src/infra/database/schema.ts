@@ -306,6 +306,8 @@ export const carreiras = pgTable(
     objetivo: jsonb(),
     terminada: boolean().notNull().default(false),
     posicaoFinal: smallint('posicao_final'),
+    /** O carro como estava quando a carreira começou: ele corre todos os GPs. */
+    carroGuardado: jsonb('carro_guardado'),
     criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
     terminadaEm: timestamp('terminada_em', { withTimezone: true }),
   },
@@ -314,3 +316,32 @@ export const carreiras = pgTable(
     index('carreiras_campeoes_idx').on(tabela.terminada, tabela.posicaoFinal),
   ],
 );
+
+/**
+ * A corrida ao vivo em andamento de cada usuário (uma por vez): a semente, os
+ * carros e as decisões. Com ela a corrida volta de onde parou depois de um F5,
+ * de sair ou de o servidor reiniciar.
+ */
+export const corridasEmAndamento = pgTable('corridas_em_andamento', {
+  usuarioId: text('usuario_id')
+    .primaryKey()
+    .references(() => usuarios.id, { onDelete: 'cascade' }),
+  id: uuid().notNull(),
+  dados: jsonb().notNull(),
+  atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** O nível, as missões do dia e a sequência de dias de cada jogador. */
+export const progressoDosJogadores = pgTable('progresso_dos_jogadores', {
+  usuarioId: text('usuario_id')
+    .primaryKey()
+    .references(() => usuarios.id, { onDelete: 'cascade' }),
+  xp: integer().notNull().default(0),
+  sequencia: integer().notNull().default(0),
+  /** O último dia (AAAA-MM-DD, Brasília) em que correu. */
+  ultimoDia: varchar('ultimo_dia', { length: 10 }),
+  /** As missões do dia: o dia, o que já contou e quais foram cumpridas. */
+  missoes: jsonb().notNull().default({}),
+  /** Créditos das conquistas no dia (com teto). */
+  creditosDoDia: integer('creditos_do_dia').notNull().default(0),
+});

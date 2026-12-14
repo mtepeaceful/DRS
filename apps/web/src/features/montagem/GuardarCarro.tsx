@@ -1,4 +1,4 @@
-import { fichaDoCarro } from '@drs/contracts';
+import { type AcertoDoCarro, fichaDoCarro } from '@drs/contracts';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -77,6 +77,8 @@ interface Props {
   tinta: string | null;
   volante: string | null;
   ajustes: Ajustes;
+  /** O acerto para a corrida (null: os engenheiros acertam em cada pista). */
+  acerto?: AcertoDoCarro | null;
   godMode: boolean;
   /** As vagas da pessoa (de useMeusCarros, na página). */
   meus: ReturnType<typeof useMeusCarros>;
@@ -170,6 +172,7 @@ export function GuardarCarro(props: Props) {
       props.volante,
       props.godMode,
       props.ajustes,
+      props.acerto ?? null,
     );
     const vaiExpor = expor || exposto === null;
     setRecusa(null);

@@ -30,7 +30,7 @@ import {
   refazerCorridaAoVivo,
   type RespostaDaVoltaDTO,
   type RespostaDoFimDTO,
-  TAMANHOS_DA_CORRIDA,
+  voltasDaCorrida as voltasNaPista,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { pedir } from '../../conta/api';
@@ -85,11 +85,25 @@ export interface FonteDaCorrida {
   fechar(): Promise<FimDaCorridaDTO | null>;
   /** No modo carreira: o GP, o objetivo do chefe de equipe e o rival. */
   carreira?: GpNaTelaDTO;
+  /** A corrida voltou do meio (depois de um F5): a tela começa da última volta. */
+  retomada?: boolean;
 }
 
 /** Larga no servidor: a semente fica lá, e as voltas chegam uma a uma. */
 export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<FonteDaCorrida> {
-  const largada = await pedir<LargadaDTO>('/corridas', pedido);
+  return fonteDoServidor(await pedir<LargadaDTO>('/corridas', pedido));
+}
+
+/**
+ * A corrida que ficou no meio (F5, saiu da página, pausou muito): continua da
+ * volta em que estava. null quando não há nenhuma.
+ */
+export async function retomarNoServidor(): Promise<FonteDaCorrida | null> {
+  const { corrida } = await pedir<{ corrida: LargadaDTO | null }>('/corridas/atual');
+  return corrida ? fonteDoServidor(corrida, true) : null;
+}
+
+function fonteDoServidor(largada: LargadaDTO, retomada = false): FonteDaCorrida {
   const { id, carreira, ...corrida } = largada;
 
   let luzes: Promise<void> | null = null;
@@ -118,8 +132,9 @@ export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<Font
 
   return {
     corrida,
-    ...(preparacao ? { preparacao } : {}),
+    ...(preparacao && !retomada ? { preparacao } : {}),
     ...(carreira ? { carreira } : {}),
+    ...(retomada ? { retomada } : {}),
     proximaVolta: (decisao) => pedir<RespostaDaVoltaDTO>(`/corridas/${id}/volta`, { decisao }),
     terminar: () => pedir<RespostaDoFimDTO>(`/corridas/${id}/fim`, {}),
     mudar: async (volta, decisao) =>
@@ -143,7 +158,7 @@ export function largarNoNavegador(
 
   const semente = novaSemente();
   const clima = pedido.clima ?? 'pista';
-  const voltasDaCorrida = TAMANHOS_DA_CORRIDA[pedido.tamanho];
+  const voltasDaCorrida = voltasNaPista(pedido.circuito, pedido.tamanho);
   const climaDaLargada = climasDaCorrida(semente, circuito, voltasDaCorrida, clima)[0] ?? 'seco';
   const carros = [
     {

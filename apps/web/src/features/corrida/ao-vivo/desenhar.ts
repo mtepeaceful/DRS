@@ -8,8 +8,10 @@ export interface CarroNoDesenho {
   /** Texto ao lado do carro (você e o adversário); null nos outros. */
   rotulo: string | null;
   destaque: 'voce' | 'rival' | null;
-  /** Usando o boost (ou com a asa aberta no DRS) nesta volta. */
+  /** Usando o boost (corridas antigas) nesta volta. */
   boost: boolean;
+  /** Com a asa aberta no DRS, só enquanto está na zona (rastro verde). */
+  drs?: boolean;
   /** Primeiro na tela agora. */
   lider?: boolean;
   /** Sigla curta, mostrada nos outros carros quando a câmera chega perto. */
@@ -194,13 +196,14 @@ export function desenharCorrida(
   for (const [indice, posicao] of posicoes.entries()) {
     const carro = carros[indice];
     if (!carro || !posicao.ativo || posicao.noBox || posicao.progresso <= 0) continue;
-    const comprimento = carro.boost ? 0.03 : 0.016;
+    const forte = carro.boost || carro.drs === true;
+    const comprimento = forte ? 0.026 : 0.016;
     const [ax, ay] = pista.pontoEm(posicao.progresso - comprimento);
     const [bx, by] = pista.pontoEm(posicao.progresso - 0.004);
     const gradiente = contexto.createLinearGradient(ax, ay, bx, by);
-    const cor = carro.boost ? '0, 210, 255' : rgb(carro.cor);
+    const cor = carro.drs ? '0, 210, 120' : carro.boost ? '0, 210, 255' : rgb(carro.cor);
     gradiente.addColorStop(0, `rgba(${cor}, 0)`);
-    gradiente.addColorStop(1, `rgba(${cor}, ${carro.boost ? 0.75 : 0.35})`);
+    gradiente.addColorStop(1, `rgba(${cor}, ${forte ? 0.7 : 0.35})`);
     contexto.beginPath();
     for (let passo = 0; passo <= 6; passo += 1) {
       const [x, y] = pista.pontoEm(
@@ -210,7 +213,7 @@ export function desenharCorrida(
       else contexto.lineTo(x, y);
     }
     contexto.strokeStyle = gradiente;
-    contexto.lineWidth = carro.boost ? 16 + onda(180) * 3 : 10;
+    contexto.lineWidth = carro.boost ? 16 + onda(180) * 3 : carro.drs ? 13 : 10;
     contexto.stroke();
   }
 

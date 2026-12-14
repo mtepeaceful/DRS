@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import {
+  type AcertoDoCarro,
   ANOS_DE_BASE,
   atributosComEvolucoes,
   baseLiberada,
@@ -55,6 +56,7 @@ import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalog
 import { EscolhaDaPintura } from './EscolhaDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
 import { MinhaGaragem } from './MinhaGaragem';
+import { AcertoParaCorrida } from './AcertoParaCorrida';
 import { GuardarCarro } from './GuardarCarro';
 import { parametrosDoCarro, useMeusCarros } from './meus-carros';
 import { PainelDoGodMode } from './PainelDoGodMode';
@@ -373,7 +375,7 @@ export function MontagemPage() {
   }, [antes]);
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem, tinta, volante, ajustes } = useMemo(() => {
+  const { equipe, montagem, tinta, volante, ajustes, acerto } = useMemo(() => {
     const pedidos = new URLSearchParams(textoDosParametros);
     const base = deParametros(pedidos, livre) ??
       lerSalva(livre) ?? {
@@ -382,6 +384,7 @@ export function MontagemPage() {
         tinta: null,
         volante: null,
         ajustes: {},
+        acerto: null,
       };
     // Da página do volante vem só ?volante=: ele entra no carro salvo.
     const soVolante = !pedidos.has('equipe') && pedidos.get('volante');
@@ -392,7 +395,13 @@ export function MontagemPage() {
 
   const listaDeEquipes = useRef<HTMLDivElement>(null);
   // Quem chega da página do volante cai direto na aba da pintura e do volante.
-  const [aba, setAba] = useState<IdDoGrupo>(() => (parametros.has('volante') ? 'pintura' : 'base'));
+  const [aba, setAba] = useState<IdDoGrupo>(() =>
+    (location.state as { aba?: unknown } | null)?.aba === 'acerto'
+      ? 'acerto'
+      : parametros.has('volante')
+        ? 'pintura'
+        : 'base',
+  );
 
   // Com a página parada, as versões leves de todas as equipes descem em
   // segundo plano (só com conexão boa): a troca de equipe fica instantânea.
@@ -452,7 +461,14 @@ export function MontagemPage() {
     notaGeral(valoresCom(categoria, peca));
 
   // Já está guardado? O carro montado é igual a algum das vagas.
-  const parametrosAtuais = paraParametros(equipe, montagem, tinta, volante, livre ? ajustes : {});
+  const parametrosAtuais = paraParametros(
+    equipe,
+    montagem,
+    tinta,
+    volante,
+    livre ? ajustes : {},
+    acerto,
+  );
   const chaveAtual = chaveDe(parametrosAtuais);
   const guardado = meus.vagas.findIndex(
     (carro) => carro !== null && chaveDe(parametrosDoCarro(carro)) === chaveAtual,
@@ -462,6 +478,7 @@ export function MontagemPage() {
   const mudado =
     tinta !== null ||
     volante !== null ||
+    acerto !== null ||
     Object.keys(livre ? ajustes : {}).length > 0 ||
     chaveDe(paraParametros(equipe, montagem)) !== chaveDe(paraParametros(equipe, montagemPadrao()));
 
@@ -498,6 +515,7 @@ export function MontagemPage() {
     novaTinta: string | null = novaEquipe.id === equipe.id ? tinta : null,
     novoVolante: string | null = volante,
     novosAjustes: Ajustes = ajustes,
+    novoAcerto: AcertoDoCarro | null = acerto,
   ) {
     const novos = paraParametros(
       novaEquipe,
@@ -505,6 +523,7 @@ export function MontagemPage() {
       novaTinta,
       novoVolante,
       livre ? novosAjustes : {},
+      novoAcerto,
     );
     if (novaEquipe.id !== equipe.id) {
       setComparando(false);
@@ -566,7 +585,7 @@ export function MontagemPage() {
 
   async function copiarLink() {
     const endereco = new URL(window.location.href);
-    endereco.search = paraParametros(equipe, montagem, tinta, volante, ajustes).toString();
+    endereco.search = paraParametros(equipe, montagem, tinta, volante, ajustes, acerto).toString();
 
     try {
       await navigator.clipboard.writeText(endereco.href);
@@ -648,6 +667,7 @@ export function MontagemPage() {
               tinta={tinta}
               volante={volante}
               ajustes={ajustes}
+              acerto={acerto}
               godMode={livre}
               meus={meus}
               vagaAberta={vagaDoCarro}
@@ -1031,6 +1051,12 @@ export function MontagemPage() {
                   }}
                 />
               </>
+            )}
+            {aba === 'acerto' && (
+              <AcertoParaCorrida
+                acerto={acerto}
+                aoMudar={(novo) => aplicar(equipe, montagem, tinta, volante, ajustes, novo)}
+              />
             )}
             {GRUPOS.find((grupo) => grupo.id === aba)?.categorias.map((id) => (
               <Categoria

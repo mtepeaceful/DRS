@@ -48,7 +48,7 @@ import {
   refazerCorridaAoVivoV2,
   refazerCorridaDaSala,
   simularCorrida,
-  TAMANHOS_DA_CORRIDA,
+  voltasDaCorrida,
   TIPO_DO_MODO,
   type TipoDeCorrida,
   voltasDaCorridaAntiga,
@@ -71,7 +71,21 @@ import {
   PREMIOS_DA_SEMANA,
   semanaAnterior,
   semanaDoDesafio,
+  BONUS_DA_SEQUENCIA,
+  conquistasDaCorrida,
+  construtoresDoCampeonato,
+  contagemDaCorrida,
+  MISSOES,
+  missoesDoDia,
+  nivelDoXp,
+  PREMIO_DA_MISSAO,
+  type ProgressoDTO,
+  type RecompensasDaCorridaDTO,
+  TETO_DE_CREDITOS_DAS_CONQUISTAS,
+  type TipoDeConquista,
+  valorDasConquistas,
   TENTATIVAS_DA_SEMANA,
+  type VoltaDaCorrida,
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { Loja } from '../garagem/loja.js';
@@ -82,6 +96,7 @@ import type {
   CorridaRepository,
   DecisoesDaSala,
   LargadaGuardada,
+  ProgressoGuardado,
 } from '../ports/corrida-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
 import { GridDaCorrida } from './grid-da-corrida.js';
@@ -161,6 +176,32 @@ interface Sessao {
   semana: string | null;
   /** Na carreira: a carreira, o objetivo do GP e o carro do rival. */
   carreira: { id: string; gp: number; objetivo: ObjetivoDTO; rival: number } | null;
+}
+
+/** O que fica guardado da corrida em andamento para ela voltar de onde parou. */
+interface SessaoGuardada {
+  id: string;
+  tipo: TipoDeCorrida;
+  circuito: string;
+  semente: number;
+  clima: EscolhaDeClima;
+  voltas: number;
+  carros: CarroNaLargada[];
+  largada: LargadaGuardada;
+  tela: CarroNaTela[];
+  rival: number | null;
+  rivalId: string | null;
+  rivalApelido: string | null;
+  decisoes: (DecisaoDaVolta | null)[];
+  semana: string | null;
+  carreira: Sessao['carreira'];
+}
+
+/** O dia antes de `dia` (AAAA-MM-DD). */
+function diaAnterior(dia: string) {
+  return new Date(new Date(`${dia}T12:00:00.000Z`).getTime() - 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
 }
 
 /** Quantas linhas do ranking da semana aparecem. */
@@ -330,6 +371,13 @@ export class Corridas {
 
     for (const sessao of [...this.sessoes.values()]) {
       if (sessao.tocadaEm < limite && !sessao.fim) {
+        // Com o banco, a corrida fica guardada e volta de onde parou quando a
+        // pessoa voltar; só sai da memória. Sem ele, termina no automático.
+        if (this.guardadas && sessao.decisoes.length > 0) {
+          await this.guardarAndamento(sessao).catch(() => undefined);
+          this.sessoes.delete(sessao.id);
+          continue;
+        }
         this.fecharClassificacao(sessao);
         sessao.corrida.terminar();
         await this.finalizar(sessao).catch(() => undefined);
@@ -341,7 +389,8 @@ export class Corridas {
   async largar(usuarioId: string, pedido: PedidoDeLargadaDTO): Promise<LargadaDTO> {
     await this.varrer();
 
-    // Uma corrida por vez: a anterior termina no piloto automático.
+    // Uma corrida por vez: a anterior (na memória ou guardada) termina no piloto automático.
+    await this.restaurar(usuarioId);
     for (const sessao of this.sessoes.values()) {
       if (sessao.usuarioId === usuarioId && !sessao.fim) {
         this.fecharClassificacao(sessao);
@@ -412,7 +461,13 @@ export class Corridas {
       rival = { ...amigo, carro: paraLargada(amigo.carro, 'medio', 'normal') };
     }
 
-    const { carro, inventario } = await this.carroDaVaga(usuarioId, vaga);
+    // Na carreira corre sempre o carro travado quando ela começou.
+    const { carro, inventario } = carreira?.carroGuardado
+      ? {
+          carro: carreira.carroGuardado,
+          inventario: (await this.loja.carteira(usuarioId)).inventario,
+        }
+      : await this.carroDaVaga(usuarioId, vaga);
     await this.conferirLimite(usuarioId);
     const meu = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
     if (!meu) {
@@ -446,7 +501,8 @@ export class Corridas {
     }
 
     const semente = semana?.semente ?? novaSemente(this.relogio.sortear);
-    const voltas = semana?.voltas ?? (carreira ? 12 : TAMANHOS_DA_CORRIDA[pedido.tamanho]);
+    const voltas =
+      semana?.voltas ?? voltasDaCorrida(circuito.id, carreira ? 'normal' : pedido.tamanho);
     const clima = semana?.clima ?? (carreira ? 'pista' : (pedido.clima ?? 'pista'));
     const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
 
@@ -563,7 +619,7 @@ export class Corridas {
    * decide). Depois do Q3, o grid muda e a largada volta nova.
    */
   async classificar(usuarioId: string, id: string, decisao: DecisaoDaClassificacao | null) {
-    const sessao = this.sessao(usuarioId, id);
+    const sessao = await this.sessao(usuarioId, id);
     const classificacao = sessao.classificacao;
 
     if (!classificacao || classificacao.terminou || sessao.decisoes.length > 0) {
@@ -600,7 +656,7 @@ export class Corridas {
    * aqui (a tela não sabe antes). A reação é medida a partir daí.
    */
   async acenderAsLuzes(usuarioId: string, id: string) {
-    const sessao = this.sessao(usuarioId, id);
+    const sessao = await this.sessao(usuarioId, id);
 
     if (sessao.decisoes.length > 0 || sessao.luzes.pedidas) {
       throw new ErroDaGaragem(409, 'LARGADA_JA_FOI', 'As luzes desta largada já apagaram.');
@@ -627,7 +683,7 @@ export class Corridas {
    * viu passar desde que as luzes apagaram.
    */
   async reagir(usuarioId: string, id: string, pedido: PedidoDaReacaoDTO) {
-    const sessao = this.sessao(usuarioId, id);
+    const sessao = await this.sessao(usuarioId, id);
 
     if (sessao.decisoes.length > 0) {
       throw new ErroDaGaragem(409, 'LARGADA_JA_FOI', 'As luzes desta largada já apagaram.');
@@ -666,8 +722,8 @@ export class Corridas {
     return { reacao: reacao !== null && reacao < 0 ? null : reacao, ...efeito };
   }
 
-  private sessao(usuarioId: string, id: string) {
-    const sessao = this.sessoes.get(id);
+  private async sessao(usuarioId: string, id: string) {
+    const sessao = this.sessoes.get(id) ?? (await this.restaurar(usuarioId, id));
 
     if (!sessao || sessao.usuarioId !== usuarioId) {
       throw new ErroDaGaragem(
@@ -681,9 +737,109 @@ export class Corridas {
     return sessao;
   }
 
+  /** Guarda a corrida em andamento (sem banco, não guarda: ela vive só na memória). */
+  private async guardarAndamento(sessao: Sessao) {
+    if (!this.guardadas || sessao.fim) return;
+    const dados: SessaoGuardada = {
+      id: sessao.id,
+      tipo: sessao.tipo,
+      circuito: sessao.circuito.id,
+      semente: sessao.semente,
+      clima: sessao.clima,
+      voltas: sessao.voltas,
+      carros: sessao.carros,
+      largada: sessao.largada,
+      tela: sessao.tela,
+      rival: sessao.rival,
+      rivalId: sessao.rivalId,
+      rivalApelido: sessao.rivalApelido,
+      decisoes: sessao.decisoes,
+      semana: sessao.semana,
+      carreira: sessao.carreira,
+    };
+    await this.guardadas.guardarEmAndamento(sessao.usuarioId, sessao.id, dados);
+  }
+
+  /**
+   * Traz de volta a corrida guardada do usuário (depois de um F5, de sair ou
+   * de o servidor reiniciar): refaz pela semente e pelas decisões até a volta
+   * em que estava. Com `id`, só se for essa corrida.
+   */
+  private async restaurar(usuarioId: string, id?: string) {
+    if (!this.guardadas) return undefined;
+    const guardada = await this.guardadas.emAndamento(usuarioId);
+    if (!guardada || (id && guardada.id !== id) || this.sessoes.has(guardada.id)) {
+      return id ? this.sessoes.get(id) : undefined;
+    }
+    const dados = guardada.dados as SessaoGuardada;
+    const circuito = circuitoDaCorrida(dados.circuito);
+    if (!circuito) return undefined;
+    const sessao: Sessao = {
+      ...dados,
+      usuarioId,
+      circuito,
+      classificacao: null,
+      decisoesDaClassificacao: [],
+      luzes: { pedidas: true, apagouEm: null, feita: true },
+      corrida: null as unknown as CorridaAoVivo,
+      tocadaEm: this.relogio.agora().getTime(),
+      fim: null,
+    };
+    sessao.corrida = refazerCorridaAoVivo(
+      this.pedidoDa(sessao),
+      0,
+      sessao.decisoes,
+      sessao.decisoes.length,
+    );
+    this.sessoes.set(sessao.id, sessao);
+    return sessao;
+  }
+
+  /**
+   * A corrida que a pessoa deixou no meio (null se não há): tudo para a tela
+   * continuar da volta em que estava, sem classificação nem luzes.
+   */
+  async retomar(usuarioId: string): Promise<LargadaDTO | null> {
+    await this.restaurar(usuarioId);
+    const sessao = [...this.sessoes.values()].find(
+      (item) => item.usuarioId === usuarioId && !item.fim && !item.corrida.terminou,
+    );
+    if (!sessao) return null;
+    sessao.tocadaEm = this.relogio.agora().getTime();
+    // A classificação e as luzes que ficaram pela metade terminam no automático.
+    this.fecharClassificacao(sessao);
+    if (!sessao.luzes.feita) {
+      sessao.luzes.feita = true;
+      sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
+      sessao.corrida.largada();
+    }
+    const gp = sessao.carreira;
+    return {
+      id: sessao.id,
+      circuito: sessao.circuito.id,
+      voltas: sessao.voltas,
+      tempoDaVolta: sessao.circuito.tempoDaVolta,
+      clima: sessao.clima,
+      carros: sessao.tela,
+      voce: 0,
+      rival: sessao.rival,
+      voltasDaCorrida: [...sessao.corrida.historico],
+      ...(gp
+        ? {
+            carreira: {
+              gp: gp.gp,
+              objetivo: gp.objetivo,
+              rival: gp.rival,
+              total: GPS_DA_CARREIRA,
+            } satisfies GpNaTelaDTO,
+          }
+        : {}),
+    };
+  }
+
   /** Anda uma volta com a sua decisão. Na última, devolve também o resultado. */
   async volta(usuarioId: string, id: string, decisao: DecisaoDaVolta) {
-    const sessao = this.sessao(usuarioId, id);
+    const sessao = await this.sessao(usuarioId, id);
 
     if (sessao.corrida.terminou) {
       return {
@@ -702,6 +858,7 @@ export class Corridas {
     sessao.luzes.feita = true;
     sessao.decisoes.push(decisao);
     const volta = sessao.corrida.proximaVolta(new Map([[0, decisao]]));
+    await this.guardarAndamento(sessao);
 
     // A última volta não fecha a corrida: até ela acabar na tela ainda dá para
     // usar o boost nela. O resultado vem no /fim, quando a tela chega ao fim.
@@ -715,7 +872,7 @@ export class Corridas {
    * nova muda.
    */
   async mudar(usuarioId: string, id: string, mudanca: MudancaDaVoltaDTO) {
-    const sessao = this.sessao(usuarioId, id);
+    const sessao = await this.sessao(usuarioId, id);
     const andadas = sessao.decisoes.length;
 
     if (sessao.fim || mudanca.volta > andadas || mudanca.volta < Math.max(1, andadas - 1)) {
@@ -731,13 +888,14 @@ export class Corridas {
 
     sessao.corrida = refazerCorridaAoVivo(this.pedidoDa(sessao), 0, decisoes, andadas);
     sessao.decisoes = decisoes;
+    await this.guardarAndamento(sessao);
 
     return { voltas: sessao.corrida.historico.slice(mudanca.volta) };
   }
 
   /** Pula para o fim: as voltas que faltam andam no piloto automático. */
   async terminar(usuarioId: string, id: string) {
-    const sessao = this.sessao(usuarioId, id);
+    const sessao = await this.sessao(usuarioId, id);
     this.fecharClassificacao(sessao);
     sessao.luzes.feita = true;
     const voltas = sessao.corrida.terminar();
@@ -747,6 +905,7 @@ export class Corridas {
   /** Fecha a corrida uma vez só: prêmio, pontos, placar e replay guardado. */
   private finalizar(sessao: Sessao) {
     sessao.fim ??= this.fechar(sessao).finally(() => {
+      void this.guardadas?.apagarEmAndamento(sessao.usuarioId, sessao.id).catch(() => undefined);
       setTimeout(() => this.sessoes.delete(sessao.id), 60_000).unref?.();
     });
     return sessao.fim;
@@ -817,17 +976,19 @@ export class Corridas {
     }
 
     const semana = sessao.semana ? await this.guardarTentativa(sessao, posicao) : null;
+    const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
 
     return {
       id,
       tipo,
+      ...(recompensas ? { recompensas } : {}),
       posicao,
       total,
       venceu,
       ...(semana ? { semana } : {}),
       ...(gp ? { carreira: gp.fim } : {}),
       creditosGanhos: premio.ganho,
-      creditos: premio.creditos,
+      creditos: premio.creditos + (recompensas?.creditos ?? 0),
       pontosGanhos: premio.pontosGanhos,
       adversario: sessao.rivalApelido,
       placar: dupla
@@ -836,6 +997,133 @@ export class Corridas {
             adversario: dupla.vitoriasDeB + (venceu ? 0 : 1),
           }
         : null,
+    };
+  }
+
+  /** O progresso como aparece na tela (nível, missões do dia, sequência). */
+  private progressoParaTela(guardado: ProgressoGuardado, hoje: string): ProgressoDTO {
+    const doDia = guardado.missoes.dia === hoje ? guardado.missoes : { feito: {}, cumpridas: [] };
+    const sequenciaViva = guardado.ultimoDia === hoje || guardado.ultimoDia === diaAnterior(hoje);
+    return {
+      xp: guardado.xp,
+      ...nivelDoXp(guardado.xp),
+      sequencia: sequenciaViva ? guardado.sequencia : 0,
+      missoes: missoesDoDia(hoje).map((missao) => {
+        const meta = MISSOES[missao].meta;
+        const feito = Math.min(meta, doDia.feito?.[missao] ?? 0);
+        return { id: missao, meta, feito, cumprida: feito >= meta };
+      }),
+      creditosDeHoje: guardado.ultimoDia === hoje ? guardado.creditosDoDia : 0,
+    };
+  }
+
+  /** O nível, as missões do dia e a sequência de quem entrou. */
+  async progresso(usuarioId: string): Promise<ProgressoDTO> {
+    const hoje = diaDaCorrida(this.relogio.agora());
+    const guardado = (await this.guardadas?.progresso(usuarioId)) ?? null;
+    return this.progressoParaTela(
+      guardado ?? { xp: 0, sequencia: 0, ultimoDia: null, missoes: {}, creditosDoDia: 0 },
+      hoje,
+    );
+  }
+
+  /**
+   * As recompensas pequenas da corrida: os acertos (com combo, créditos com
+   * teto por dia), as missões do dia que se cumpriram e o bônus da sequência
+   * na primeira corrida do dia. Soma XP e créditos na conta.
+   */
+  private async recompensar(
+    usuarioId: string,
+    historico: readonly VoltaDaCorrida[],
+    posicao: number,
+  ): Promise<RecompensasDaCorridaDTO | null> {
+    const repositorio = this.guardadas;
+    if (!repositorio) return null;
+    const hoje = diaDaCorrida(this.relogio.agora());
+    const guardado = (await repositorio.progresso(usuarioId)) ?? {
+      xp: 0,
+      sequencia: 0,
+      ultimoDia: null,
+      missoes: {},
+      creditosDoDia: 0,
+    };
+
+    const conquistas = conquistasDaCorrida(historico, 0);
+    const valor = valorDasConquistas(conquistas);
+    const novoDia = guardado.ultimoDia !== hoje;
+    const creditosDoDia = novoDia ? 0 : guardado.creditosDoDia;
+    const creditosDasConquistas = Math.max(
+      0,
+      Math.min(valor.creditos, TETO_DE_CREDITOS_DAS_CONQUISTAS - creditosDoDia),
+    );
+
+    let sequencia = guardado.sequencia;
+    let bonusDaSequencia: { dias: number; creditos: number } | null = null;
+    if (novoDia) {
+      sequencia = guardado.ultimoDia === diaAnterior(hoje) ? sequencia + 1 : 1;
+      bonusDaSequencia = { dias: sequencia, creditos: BONUS_DA_SEQUENCIA * Math.min(7, sequencia) };
+    }
+
+    const estado =
+      guardado.missoes.dia === hoje
+        ? {
+            dia: hoje,
+            feito: { ...guardado.missoes.feito },
+            cumpridas: [...(guardado.missoes.cumpridas ?? [])],
+          }
+        : { dia: hoje, feito: {} as Record<string, number>, cumpridas: [] as string[] };
+    const contagem = contagemDaCorrida(conquistas, posicao);
+    const cumpridasAgora: (keyof typeof MISSOES)[] = [];
+    for (const missao of missoesDoDia(hoje)) {
+      const { meta, conta } = MISSOES[missao];
+      const feito = Math.min(meta, (estado.feito[missao] ?? 0) + (contagem[conta] ?? 0));
+      estado.feito[missao] = feito;
+      if (feito >= meta && !estado.cumpridas.includes(missao)) {
+        estado.cumpridas.push(missao);
+        cumpridasAgora.push(missao);
+      }
+    }
+
+    const xp = valor.xp + cumpridasAgora.length * PREMIO_DA_MISSAO.xp;
+    const creditos =
+      creditosDasConquistas +
+      cumpridasAgora.length * PREMIO_DA_MISSAO.creditos +
+      (bonusDaSequencia?.creditos ?? 0);
+    const novo: ProgressoGuardado = {
+      xp: guardado.xp + xp,
+      sequencia,
+      ultimoDia: hoje,
+      missoes: estado,
+      creditosDoDia: creditosDoDia + creditosDasConquistas,
+    };
+    await repositorio.guardarProgresso(usuarioId, novo);
+    if (creditos > 0) {
+      await this.loja.alterar(usuarioId, (atual) => ({
+        carteira: { ...atual, creditos: atual.creditos + creditos },
+        resultado: null,
+      }));
+    }
+
+    const porTipo = new Map<TipoDeConquista, { quantas: number; xp: number; creditos: number }>();
+    for (const conquista of conquistas) {
+      const um = valorDasConquistas([conquista]);
+      const atual = porTipo.get(conquista.tipo) ?? { quantas: 0, xp: 0, creditos: 0 };
+      porTipo.set(conquista.tipo, {
+        quantas: atual.quantas + 1,
+        xp: atual.xp + um.xp,
+        creditos: atual.creditos + um.creditos,
+      });
+    }
+
+    return {
+      conquistas: [...porTipo.entries()].map(([tipo, valores]) => ({ tipo, ...valores })),
+      combo: Math.max(1, ...conquistas.map((conquista) => conquista.combo)),
+      xp,
+      creditos,
+      missoes: cumpridasAgora,
+      sequencia: bonusDaSequencia,
+      nivelAntes: nivelDoXp(guardado.xp).nivel,
+      progresso: this.progressoParaTela(novo, hoje),
     };
   }
 
@@ -933,6 +1221,7 @@ export class Corridas {
       posicaoDoRival: resultado.posicaoDoRival,
     });
     await repositorio.atualizarCarreira(carreira);
+    const posicaoDaEquipe = this.construtores(carreira).findIndex((linha) => linha.sua) + 1;
 
     return {
       bonus,
@@ -943,6 +1232,7 @@ export class Corridas {
         objetivo: dados.objetivo,
         posicaoNoCampeonato,
         pontosNoCampeonato: carreira.pontos.voce ?? 0,
+        ...(posicaoDaEquipe > 0 ? { posicaoDaEquipe } : {}),
         terminada,
         campeao: terminada && posicaoNoCampeonato === 1,
       },
@@ -963,7 +1253,7 @@ export class Corridas {
             : (carreira.nomes[id]?.nome ?? (id === carreira.rival.id ? carreira.rival.nome : id)),
         equipe:
           id === 'voce'
-            ? ''
+            ? (carreira.carroGuardado?.base.equipe ?? '')
             : (carreira.nomes[id]?.equipe ??
               (id === carreira.rival.id ? carreira.rival.equipe : '')),
         pontos: carreira.pontos[id] ?? 0,
@@ -974,6 +1264,13 @@ export class Corridas {
         (a, b) =>
           b.pontos - a.pontos || vitorias(b.id) - vitorias(a.id) || Number(b.voce) - Number(a.voce),
       );
+  }
+
+  /** Os construtores da carreira: as equipes, com os seus pontos na equipe do seu carro. */
+  private construtores(carreira: CarreiraGuardada) {
+    return construtoresDoCampeonato(
+      this.campeonato(carreira).filter((linha) => linha.equipe !== ''),
+    );
   }
 
   private carreiraParaTela(carreira: CarreiraGuardada): CarreiraDoJogoDTO {
@@ -987,6 +1284,8 @@ export class Corridas {
       objetivo: carreira.terminada ? null : carreira.objetivo,
       resultados: carreira.resultados,
       campeonato: this.campeonato(carreira),
+      construtores: this.construtores(carreira),
+      carroTravado: Boolean(carreira.carroGuardado),
       terminada: carreira.terminada,
       posicaoFinal: carreira.posicaoFinal,
     };
@@ -1049,6 +1348,8 @@ export class Corridas {
       semente,
       calendario,
       rival: { id: rival.piloto.id, nome: rival.piloto.nome, equipe: rival.equipe },
+      // O carro fica travado: os GPs correm com ele, mesmo que a vaga mude.
+      carroGuardado: carro,
     });
     return this.carreiraParaTela(criada);
   }

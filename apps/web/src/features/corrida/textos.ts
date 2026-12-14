@@ -45,8 +45,9 @@ export const TEXTOS_DA_CORRIDA = {
       },
     } satisfies Record<ModoDoMotor, { nome: string; descricao: string }>,
     tamanhos: {
-      normal: { nome: 'Normal', descricao: '12 voltas, uns 2 minutos.' },
-      longa: { nome: 'Longa', descricao: '24 voltas, uns 4 minutos.' },
+      curta: { nome: 'Curta', descricao: 'Um terço da corrida.' },
+      normal: { nome: 'Padrão', descricao: 'De 30 a 50 voltas, conforme a pista.' },
+      longa: { nome: 'Padrão', descricao: 'De 30 a 50 voltas, conforme a pista.' },
     } satisfies Record<TamanhoDaCorrida, { nome: string; descricao: string }>,
     composto: {
       macio: 'macio',
@@ -169,8 +170,9 @@ export const TEXTOS_DA_CORRIDA = {
       ataque: { nome: 'Attack', descricao: 'Faster, but drains the battery and risks breaking.' },
     } satisfies Record<ModoDoMotor, { nome: string; descricao: string }>,
     tamanhos: {
-      normal: { nome: 'Normal', descricao: '12 laps, about 2 minutes.' },
-      longa: { nome: 'Long', descricao: '24 laps, about 4 minutes.' },
+      curta: { nome: 'Short', descricao: 'A third of the race.' },
+      normal: { nome: 'Standard', descricao: '30 to 50 laps, depending on the track.' },
+      longa: { nome: 'Standard', descricao: '30 to 50 laps, depending on the track.' },
     } satisfies Record<TamanhoDaCorrida, { nome: string; descricao: string }>,
     composto: {
       macio: 'soft',

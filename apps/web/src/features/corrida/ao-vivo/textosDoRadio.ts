@@ -25,8 +25,8 @@ export const TEXTOS_DO_RADIO = {
     queimou: 'Você queimou a largada. São 5 s no fim: ataque para compensar.',
     punicao: (tempo: number) => `Punição de ${tempo} s cumprida.`,
     drsLiberado: (distancia: string) =>
-      `DRS liberado, ${distancia}! Abra na zona: ← dentro, → fora.`,
-    atacado: (quem: string) => `${quem} está a menos de 1 s com DRS. Defenda: A dentro, D fora.`,
+      `DRS liberado, ${distancia}! Aperte o DRS (ou Espaço) na reta.`,
+    atacado: (quem: string) => `${quem} está a menos de 1 s com DRS. A equipe cuida da defesa.`,
     furo: 'Furou! Volta devagar para o box, vamos trocar.',
     pneuNoLimite: (desgaste: number) =>
       desgaste >= 95
@@ -58,8 +58,8 @@ export const TEXTOS_DO_RADIO = {
     queimou: 'You jumped the start. That is 5 s at the finish: push to make it up.',
     punicao: (tempo: number) => `${tempo} s penalty served.`,
     drsLiberado: (distancia: string) =>
-      `DRS enabled, ${distancia}! Open it in the zone: ← inside, → outside.`,
-    atacado: (quem: string) => `${quem} is within 1 s with DRS. Defend: A inside, D outside.`,
+      `DRS enabled, ${distancia}! Press DRS (or Space) on the straight.`,
+    atacado: (quem: string) => `${quem} is within 1 s with DRS. The team handles the defence.`,
     furo: 'Puncture! Bring it back slowly, we will change it.',
     pneuNoLimite: (desgaste: number) =>
       desgaste >= 95

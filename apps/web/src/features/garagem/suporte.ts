@@ -24,6 +24,16 @@ export function aparelhoForte() {
 }
 
 let porSoftware: boolean | undefined;
+let nomeDaPlacaGuardado: string | undefined;
+
+/**
+ * O nome da placa de vídeo que o navegador informa (ex.: "ANGLE (Intel, Intel(R)
+ * UHD Graphics 620 ...)"). Vazio quando o navegador esconde.
+ */
+export function nomeDaPlaca() {
+  desenhoPorSoftware();
+  return nomeDaPlacaGuardado ?? '';
+}
 
 /**
  * Sem placa de vídeo (ou com ela bloqueada), o navegador desenha o WebGL no
@@ -43,6 +53,7 @@ export function desenhoPorSoftware() {
     if (gl) {
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       const nome: unknown = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+      nomeDaPlacaGuardado = String(nome);
       porSoftware = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(nome));
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }

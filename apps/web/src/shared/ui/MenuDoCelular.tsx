@@ -96,7 +96,7 @@ export function MenuDoCelular() {
           </section>
         ))}
         <div className={styles.sessao}>
-          <LinkDaConta className={styles.link} />
+          <LinkDaConta className={styles.link} emLista />
         </div>
       </nav>
     </div>

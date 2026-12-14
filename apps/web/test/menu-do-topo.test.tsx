@@ -33,6 +33,40 @@ describe('Menu do topo', () => {
       .toBe('false');
   });
 
+  it('separa o jogo do dicionário: garagem, corrida e ranking ficam só em Jogar', async () => {
+    const { usuario } = renderizar('/glossario');
+    const menu = within(await screen.findByRole('navigation', { name: 'Principal' }));
+
+    const aprenda = menu.getByRole('button', { name: 'Aprenda F1' });
+    await usuario.click(aprenda);
+    const painelDoAprenda = within(
+      document.getElementById(aprenda.getAttribute('aria-controls') ?? '') as HTMLElement,
+    );
+    expect(painelDoAprenda.queryByRole('link', { name: /^Garagem com peças/ })).toBeNull();
+    expect(painelDoAprenda.queryByRole('link', { name: /^Corrida/ })).toBeNull();
+
+    const jogar = menu.getByRole('button', { name: 'Jogar' });
+    await usuario.click(jogar);
+    const painelDoJogo = within(
+      document.getElementById(jogar.getAttribute('aria-controls') ?? '') as HTMLElement,
+    );
+    expect(painelDoJogo.getByRole('link', { name: /^Tudo do jogo/ })).toHaveAttribute(
+      'href',
+      '/jogar',
+    );
+    for (const [nome, para] of [
+      ['Garagem com peças', '/garagem'],
+      ['Meu carro', '/meu-carro'],
+      ['Corrida', '/corrida'],
+      ['Ranking', '/ranking'],
+    ] as const) {
+      expect(painelDoJogo.getByRole('link', { name: new RegExp(`^${nome}`) })).toHaveAttribute(
+        'href',
+        para,
+      );
+    }
+  });
+
   it('mostra em que parte do site a página fica', async () => {
     renderizar('/glossario');
 

@@ -134,11 +134,17 @@ describe('conta', () => {
     await expect.poll(() => router.state.location.pathname).toBe('/conta');
     expect(await screen.findByRole('heading', { name: '@Mello' })).toBeInTheDocument();
     expect(screen.getByText(/^Você recebe a newsletter./)).toBeInTheDocument();
-    expect(
-      within(screen.getAllByRole('banner')[0] as HTMLElement).getByRole('link', {
-        name: 'Sua conta, @Mello',
-      }),
-    ).toHaveAttribute('href', '/conta');
+    // O apelido no topo abre o menu da conta: o perfil público vem primeiro.
+    const topo = within(screen.getAllByRole('banner')[0] as HTMLElement);
+    await pessoa.click(topo.getByRole('button', { name: 'Menu da conta de @Mello' }));
+    expect(topo.getByRole('link', { name: /Meu perfil/ })).toHaveAttribute(
+      'href',
+      '/perfil/@Mello',
+    );
+    expect(topo.getByRole('link', { name: 'Configurações da conta' })).toHaveAttribute(
+      'href',
+      '/conta',
+    );
     expect(pedidos[0]).toEqual({
       caminho: '/sign-up/email',
       corpo: expect.objectContaining({

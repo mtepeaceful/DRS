@@ -3,6 +3,8 @@ import type { Garagem, Pintura } from '../garagem/cena';
 import styles from './MontagemPage.module.css';
 import { quandoO3dPuderComecar } from '../garagem/suporte';
 import { adiantarCarroDoPalco, lerCarro, useFotoNoPalco } from '../garagem/adiantar';
+import { AvisoDaFoto, EscolhaDaQualidade } from '../garagem/ProtecaoDo3d';
+import { fotoFixa, useProtecaoDo3d } from '../garagem/protecao-do-3d';
 
 interface Props {
   pintura: Pintura;
@@ -34,6 +36,8 @@ export function Montagem3D({
   children,
 }: Props) {
   const foto = useFotoNoPalco(pintura.modelo);
+  const protecao = useProtecaoDo3d();
+  const { soFoto, versao, aoPerderAPlaca } = protecao;
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
   const atual = useRef({ pintura, girando, pertoDoVolante, aoFicarParado, aoMontar });
@@ -43,6 +47,9 @@ export function Montagem3D({
   });
 
   useEffect(() => {
+    if (soFoto) {
+      return;
+    }
     let cancelado = false;
     // O carro desce junto com o motor 3D, e não depois dele.
     adiantarCarroDoPalco(atual.current.pintura.modelo);
@@ -60,6 +67,7 @@ export function Montagem3D({
         garagem.current = montarGaragem(recipiente.current, atual.current.pintura, {
           girando: atual.current.girando,
           aoPararDeGirar: () => atual.current.aoFicarParado?.(),
+          aoPerderAPlaca,
         });
 
         garagem.current.aproximarDoVolante(atual.current.pertoDoVolante);
@@ -76,7 +84,9 @@ export function Montagem3D({
       garagem.current?.destruir();
       garagem.current = null;
     };
-  }, []);
+    // aoPerderAPlaca só muda o estado; não remonta o palco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soFoto, versao]);
 
   useEffect(() => {
     garagem.current?.pintar(pintura);
@@ -96,11 +106,19 @@ export function Montagem3D({
       className={telaCheia ? `${styles.palco} ${styles.palcoNaTelaCheia}` : styles.palco}
       data-fundo={telaCheia ?? undefined}
       data-foto-do-carro=""
-      style={foto}
-      role="img"
+      style={soFoto ? fotoFixa(pintura.modelo) : foto}
+      // Grupo, e não imagem: dentro dele fica a escolha da qualidade.
+      role="group"
       aria-label={descricao}
     >
-      {children}
+      {soFoto ? (
+        <AvisoDaFoto protecao={protecao} />
+      ) : (
+        <>
+          {children}
+          {!telaCheia && <EscolhaDaQualidade protecao={protecao} />}
+        </>
+      )}
     </div>
   );
 }

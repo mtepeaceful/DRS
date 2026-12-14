@@ -1,11 +1,12 @@
 import {
   Box3,
   DirectionalLight,
-  type Group,
+  Group,
   NeutralToneMapping,
   type Object3D,
   PerspectiveCamera,
   PMREMGenerator,
+  type Mesh,
   Raycaster,
   Scene,
   SRGBColorSpace,
@@ -52,9 +53,65 @@ interface Opcoes {
 
 const TEMPO_DO_FOCO = 600;
 
-// A câmera de frente (vista do piloto) e a de costas (borboletas e engate).
-const DE_FRENTE = new Vector3(-1, 0.12, 0).normalize();
-const DE_COSTAS = new Vector3(1, 0.12, 0).normalize();
+// A câmera de frente (vista do piloto) e a de costas (borboletas e engate),
+// retas: o volante é endireitado antes (veja endireitar).
+const DE_FRENTE = new Vector3(-1, 0, 0);
+const DE_COSTAS = new Vector3(1, 0, 0);
+const EIXO_Z = new Vector3(0, 0, 1);
+
+/**
+ * Dentro do carro, o volante fica inclinado para o piloto (cada equipe num
+ * ângulo). Visto reto de frente, ele parecia achatado e com as manoplas
+ * fugindo para trás. Este é o ângulo que o deixa em pé: o eixo mais fino da
+ * nuvem de vértices (a espessura do volante) vira o eixo da câmera.
+ */
+export function anguloParaEndireitar(objeto: Object3D) {
+  objeto.updateMatrixWorld(true);
+  const ponto = new Vector3();
+  let n = 0;
+  let mx = 0;
+  let my = 0;
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  objeto.traverse((filho) => {
+    const malha = filho as Mesh;
+    const posicoes = malha.isMesh ? malha.geometry.getAttribute('position') : undefined;
+    if (!posicoes) {
+      return;
+    }
+    // Uma amostra basta: o volante tem dezenas de milhares de vértices.
+    const passo = Math.max(1, Math.floor(posicoes.count / 4000));
+    for (let i = 0; i < posicoes.count; i += passo) {
+      ponto.fromBufferAttribute(posicoes, i).applyMatrix4(malha.matrixWorld);
+      n += 1;
+      mx += ponto.x;
+      my += ponto.y;
+      xx += ponto.x * ponto.x;
+      yy += ponto.y * ponto.y;
+      xy += ponto.x * ponto.y;
+    }
+  });
+  if (n < 3) {
+    return 0;
+  }
+  mx /= n;
+  my /= n;
+  const cxx = xx / n - mx * mx;
+  const cyy = yy / n - my * my;
+  const cxy = xy / n - mx * my;
+  // Direção de menor variação no plano XY (a espessura); o ângulo dela com o
+  // eixo X é o quanto girar, para trás, em torno de Z.
+  const principal = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  let fina = principal + Math.PI / 2;
+  // Fica com a direção mais perto do eixo X (giro de no máximo 45°).
+  while (fina > Math.PI / 2) fina -= Math.PI;
+  while (fina < -Math.PI / 2) fina += Math.PI;
+  if (Math.abs(fina) > Math.PI / 4) {
+    fina = fina > 0 ? fina - Math.PI / 2 : fina + Math.PI / 2;
+  }
+  return fina;
+}
 
 const suave = (t: number) => t * t * (3 - 2 * t);
 
@@ -210,14 +267,32 @@ export function montarVolante(
       cena.remove(volante);
     }
 
-    volante = original.clone(true);
-    cena.add(volante);
+    const copia = original.clone(true);
+    copia.updateMatrixWorld(true);
+    caixa = new Box3().setFromObject(copia);
+    caixa.getCenter(centro);
+    caixa.getSize(metade).multiplyScalar(0.5);
+
+    // Os botões são achados na posição de origem (onde as âncoras foram
+    // medidas) e giram junto com o volante.
+    medirBotoes(modelo, copia);
+
+    const angulo = anguloParaEndireitar(copia);
+    const suporte = new Group();
+    suporte.position.copy(centro);
+    copia.position.sub(centro);
+    suporte.add(copia);
+    suporte.rotation.z = angulo;
+    cena.add(suporte);
+    volante = suporte;
+    for (const ponto of naSuperficie.values()) {
+      ponto.sub(centro).applyAxisAngle(EIXO_Z, angulo).add(centro);
+    }
+
     volante.updateMatrixWorld(true);
     caixa = new Box3().setFromObject(volante);
     caixa.getCenter(centro);
     caixa.getSize(metade).multiplyScalar(0.5);
-
-    medirBotoes(modelo);
 
     controles.target.copy(centro);
     ajustar();
@@ -232,11 +307,8 @@ export function montarVolante(
   }
 
   // Um raio de frente (ou de trás) acha onde cada botão está na superfície.
-  function medirBotoes(modelo: ModeloDoSite) {
+  function medirBotoes(modelo: ModeloDoSite, alvo: Object3D) {
     naSuperficie.clear();
-    if (!volante) {
-      return;
-    }
     const raio = new Raycaster();
     for (const { id, ponto } of opcoes.pontos ?? []) {
       const medidas = ancorasDe(modelo, id);
@@ -249,7 +321,7 @@ export function montarVolante(
           centro.z + u * metade.z,
         );
         raio.set(origem, new Vector3(costas ? -1 : 1, 0, 0));
-        const [toque] = raio.intersectObject(volante as Object3D, true);
+        const [toque] = raio.intersectObject(alvo, true);
         if (toque) {
           naSuperficie.set(chaveDoPino(id, indice), toque.point.clone());
         }
@@ -297,9 +369,25 @@ export function montarVolante(
       // Um ponto das costas (borboletas, engate) vira o volante; a câmera
       // chega perto de frente para o botão, um pouco de lado.
       costas = ponto[2] > 0.3;
+      // Um botão que aparece em vários lugares (ajustes por curva, +1 e +10):
+      // a câmera fica longe o bastante para mostrar todos eles de uma vez.
+      const espalhados = [...naSuperficie.entries()]
+        .filter(([chave]) => chave === id || chave.startsWith(`${id}~`))
+        .map(([, posicao]) => posicao);
+      if (espalhados.length > 1) {
+        const meio = espalhados
+          .reduce((soma, posicao) => soma.add(posicao), new Vector3())
+          .divideScalar(espalhados.length);
+        moverPara(
+          new Vector3(centro.x, meio.y * 0.3 + centro.y * 0.7, centro.z),
+          distanciaBase,
+          vista(),
+        );
+        return;
+      }
       const alvo = noMundo(ponto, id);
       const lado = (alvo.z - centro.z) / metade.z;
-      const direcao = new Vector3(costas ? 1 : -1, 0.12, lado * 0.25).normalize();
+      const direcao = new Vector3(costas ? 1 : -1, 0.04, lado * 0.25).normalize();
       moverPara(alvo, distanciaBase * 0.7, direcao);
     },
     projetar(id, ponto) {

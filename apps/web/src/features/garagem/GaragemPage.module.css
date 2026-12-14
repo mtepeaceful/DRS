@@ -47,6 +47,7 @@
 }
 
 .palco {
+  position: relative;
   width: 100%;
   height: clamp(320px, 56vw, 560px);
   border-radius: var(--raio);

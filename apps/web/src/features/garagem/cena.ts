@@ -34,7 +34,8 @@ import type { Efeitos } from './efeitos';
 import { estudioDeFoto, liberarEstudio } from './estudio';
 import { trocarPor4k } from './texturas-4k';
 import { conexaoBoa } from './arquivos';
-import { aparelhoForte, desenhoPorSoftware, preferePoucoMovimento } from './suporte';
+import { preferePoucoMovimento } from './suporte';
+import { desmarcarAbrindo, marcarAbrindo, marcarComoPesado, nivelDo3d } from './nivel-do-3d';
 import { resolucaoCheia, resolucaoNoDegrau, DEGRAUS, ULTIMO_DEGRAU } from './qualidade';
 import { seloDeQualidade } from './selo-de-qualidade';
 import {
@@ -139,6 +140,11 @@ export interface OpcoesDaGaragem {
   aoDesenhar?: () => void;
   /** Chamada quando o giro automático do começo termina a volta e para. */
   aoPararDeGirar?: () => void;
+  /**
+   * Chamada quando a placa de vídeo desiste do 3D (perda de contexto): o
+   * palco deve voltar para a foto do carro.
+   */
+  aoPerderAPlaca?: () => void;
 }
 
 const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
@@ -407,6 +413,10 @@ function liberar(raiz: Object3D) {
 // degrau: primeiro saem os efeitos, depois a resolução cai até 1x.
 const QUADRO_LENTO_MS = 25;
 const QUADROS_PARA_AVALIAR = 45;
+/** Uma amostra da imagem parada que leva mais que isso é sinal de placa fraca. */
+const REFINO_LENTO_MS = 120;
+/** Depois de tanto tempo desenhando sem cair, o 3D é dado como estável. */
+const TEMPO_ESTAVEL_MS = 6000;
 
 /** Campo de visão vertical do palco largo do computador. */
 const CAMPO_DE_VISAO = 35;
@@ -431,14 +441,19 @@ export function campoDeVisao(proporcao: number) {
 export function montarGaragem(
   recipiente: HTMLElement,
   pintura: Pintura,
-  { girando, aoDesenhar, aoPararDeGirar }: OpcoesDaGaragem,
+  { girando, aoDesenhar, aoPararDeGirar, aoPerderAPlaca }: OpcoesDaGaragem,
 ): Garagem {
   performance.mark('drs:3d:montando');
+  // Nível do aparelho (nivel-do-3d.ts): leve, médio ou máximo. O máximo só
+  // entra sozinho com placa de vídeo dedicada.
+  const nivel = nivelDo3d();
+  const leve = nivel === 'leve';
+  // Se o navegador cair daqui até o 3D ficar estável, a próxima visita abre a foto.
+  marcarAbrindo();
   const renderizador = new WebGLRenderer({ antialias: true, alpha: true });
-  const leve = desenhoPorSoftware();
   const aparelho = {
     densidade: window.devicePixelRatio || 1,
-    forte: !leve && aparelhoForte(),
+    forte: nivel === 'maximo',
     leve,
   };
   renderizador.outputColorSpace = SRGBColorSpace;
@@ -477,7 +492,7 @@ export function montarGaragem(
   sol.castShadow = !leve;
   // Aparelho forte: sombra com o dobro de definição e borda mais macia (a
   // imagem parada soma várias amostras dela).
-  const ladoDaSombra = aparelho.forte ? 4096 : 2048;
+  const ladoDaSombra = aparelho.forte ? 4096 : 1024 * (nivel === 'medio' ? 2 : 1);
   sol.shadow.mapSize.set(ladoDaSombra, ladoDaSombra);
   sol.shadow.radius = aparelho.forte ? 9 : 6;
   sol.shadow.bias = -0.0004;
@@ -662,6 +677,35 @@ export function montarGaragem(
     }
   }
 
+  // A imagem parada do modo máximo soma várias amostras. Se cada uma leva
+  // tempo demais (placa fraca que passou como forte), os efeitos de estúdio
+  // saem de vez e o navegador lembra: da próxima vez já abre no médio.
+  let ultimoRefino = 0;
+  let refinosLentos = 0;
+
+  function vigiarRefino(agora: number) {
+    const intervalo = ultimoRefino ? agora - ultimoRefino : 0;
+    ultimoRefino = agora;
+    refinosLentos = intervalo > REFINO_LENTO_MS ? refinosLentos + 1 : 0;
+    if (refinosLentos >= 3) {
+      desligarModoMaximo();
+    }
+  }
+
+  function desligarModoMaximo() {
+    if (!aparelho.forte) {
+      return;
+    }
+    marcarComoPesado();
+    aparelho.forte = false;
+    efeitos?.destruir();
+    efeitos = null;
+    if (espelho) {
+      espelho.visible = false;
+    }
+    ajustar();
+  }
+
   function quadro(agora: number) {
     escorrer(agora);
     animarExplosao(agora);
@@ -714,8 +758,9 @@ export function montarGaragem(
         }
       } else if (efeitos) {
         const antes = efeitos.amostras();
-        efeitos.refinar();
-        if (efeitos.amostras() !== antes) {
+        vigiarRefino(agora);
+        efeitos?.refinar();
+        if (efeitos?.amostras() !== antes) {
           aoDesenhar?.();
         }
       } else if (mudou) {
@@ -728,6 +773,8 @@ export function montarGaragem(
 
     pedido = false;
     mudarParado(false);
+    ultimoRefino = 0;
+    refinosLentos = 0;
 
     if (ultimoQuadro > 0) {
       medir(agora);
@@ -772,6 +819,8 @@ export function montarGaragem(
   observador.observe(recipiente);
   ajustar();
 
+  let estavel = 0;
+
   // Os shaders são compilados em segundo plano quando o navegador deixa
   // (KHR_parallel_shader_compile); a página não congela enquanto o 3D chega.
   void renderizador
@@ -783,7 +832,20 @@ export function montarGaragem(
       if (!destruida && naTela) {
         renderizador.setAnimationLoop(quadro);
       }
+      estavel = window.setTimeout(desmarcarAbrindo, TEMPO_ESTAVEL_MS);
     });
+
+  // A placa de vídeo desistiu (memória acabou, driver reiniciou): nada de
+  // tentar de novo no mesmo nível. O palco volta para a foto do carro.
+  const aoPerderContexto = (evento: Event) => {
+    evento.preventDefault();
+    marcarComoPesado();
+    renderizador.setAnimationLoop(null);
+    aoPerderAPlaca?.();
+  };
+  renderizador.domElement.addEventListener('webglcontextlost', aoPerderContexto);
+  // Sair da página normalmente não é queda.
+  window.addEventListener('pagehide', desmarcarAbrindo);
 
   // Comparação: um segundo carro com a outra pintura. O palco é desenhado
   // duas vezes, cada uma cortada de um lado da linha. A sombra não é cortada
@@ -872,7 +934,7 @@ export function montarGaragem(
       const completo = parado || DEGRAUS[degrau]?.efeitosAoMexer;
       // No último degrau, o reflexo do piso também fica de fora em movimento.
       if (espelho && fundoAtual === 'estudio') {
-        espelho.visible = Boolean(completo);
+        espelho.visible = Boolean(completo) && aparelho.forte;
       }
       if (efeitos && completo) {
         efeitos.renderizar();
@@ -1005,13 +1067,13 @@ export function montarGaragem(
 
   // De perto, num aparelho forte e com boa conexão, a pintura e os logos do
   // carro passam para 4K. O download começa só na primeira aproximação.
-  const aguenta4k = !leve && aparelhoForte() && renderizador.capabilities.maxTextureSize >= 4096;
+  const aguenta4k = () => aparelho.forte && renderizador.capabilities.maxTextureSize >= 4096;
   const com4k = new Set<ModeloDoSite>();
 
   function verSe4k() {
     const modelo = pinturaAtual.modelo;
     if (
-      !aguenta4k ||
+      !aguenta4k() ||
       com4k.has(modelo) ||
       camera.position.distanceTo(controles.target) > DISTANCIA_DO_4K ||
       !conexaoBoa()
@@ -1382,6 +1444,10 @@ export function montarGaragem(
       observador.disconnect();
       controles.removeEventListener('change', pedirQuadro);
       renderizador.domElement.removeEventListener('dblclick', aoDuploClique);
+      renderizador.domElement.removeEventListener('webglcontextlost', aoPerderContexto);
+      window.removeEventListener('pagehide', desmarcarAbrindo);
+      window.clearTimeout(estavel);
+      desmarcarAbrindo();
       controles.dispose();
       paraLiberar.forEach(liberar);
       liberar(cena);

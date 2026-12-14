@@ -21,7 +21,7 @@ export const ULTIMO_DEGRAU = DEGRAUS.length - 1;
 export interface Aparelho {
   /** window.devicePixelRatio */
   densidade: number;
-  /** aparelhoForte(): sobra GPU para os efeitos e o supersampling. */
+  /** nivelDo3d() === "maximo": sobra GPU para os efeitos e o supersampling. */
   forte: boolean;
   /** Desenho por software: sempre 1x, sem efeitos. */
   leve: boolean;

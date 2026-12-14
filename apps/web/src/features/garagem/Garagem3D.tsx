@@ -4,6 +4,8 @@ import styles from './GaragemPage.module.css';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 import { quandoO3dPuderComecar } from './suporte';
 import { adiantarCarroDoPalco, lerCarro, useFotoNoPalco } from './adiantar';
+import { AvisoDaFoto, EscolhaDaQualidade } from './ProtecaoDo3d';
+import { fotoFixa, useProtecaoDo3d } from './protecao-do-3d';
 
 interface Props extends Pintura {
   numero: number;
@@ -15,6 +17,8 @@ interface Props extends Pintura {
 
 export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }: Props) {
   const foto = useFotoNoPalco(modelo);
+  const protecao = useProtecaoDo3d();
+  const { soFoto, versao, aoPerderAPlaca } = protecao;
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
   const estado = useRef({ asaAberta, girando, aoFicarParado });
@@ -24,6 +28,9 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
   });
 
   useEffect(() => {
+    if (soFoto) {
+      return;
+    }
     let cancelado = false;
     // O carro desce junto com o motor 3D, e não depois dele.
     adiantarCarroDoPalco(modelo);
@@ -44,6 +51,7 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
           {
             girando: estado.current.girando,
             aoPararDeGirar: () => estado.current.aoFicarParado?.(),
+            aoPerderAPlaca,
           },
         );
         garagem.current.abrirAsa(estado.current.asaAberta);
@@ -58,7 +66,9 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
       garagem.current?.destruir();
       garagem.current = null;
     };
-  }, [modelo]);
+    // aoPerderAPlaca só muda o estado; não remonta o palco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelo, soFoto, versao]);
 
   useEffect(() => {
     garagem.current?.abrirAsa(asaAberta);
@@ -73,13 +83,15 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
       ref={recipiente}
       className={styles.palco}
       data-foto-do-carro=""
-      style={foto}
+      style={soFoto ? fotoFixa(modelo) : foto}
       role="img"
       aria-label={
         idiomaAtual() === 'en'
           ? `Car number ${numero} in 3D. Drag to rotate, double-click a part to get close.`
           : `Carro número ${numero} em 3D. Arraste para girar e dê dois cliques numa peça para chegar perto.`
       }
-    />
+    >
+      {soFoto ? <AvisoDaFoto protecao={protecao} /> : <EscolhaDaQualidade protecao={protecao} />}
+    </div>
   );
 }

@@ -84,7 +84,8 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
       className={styles.palco}
       data-foto-do-carro=""
       style={soFoto ? fotoFixa(modelo) : foto}
-      role="img"
+      // Grupo, e não imagem: dentro dele fica a escolha da qualidade.
+      role="group"
       aria-label={
         idiomaAtual() === 'en'
           ? `Car number ${numero} in 3D. Drag to rotate, double-click a part to get close.`

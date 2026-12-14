@@ -107,7 +107,8 @@ export function Montagem3D({
       data-fundo={telaCheia ?? undefined}
       data-foto-do-carro=""
       style={soFoto ? fotoFixa(pintura.modelo) : foto}
-      role="img"
+      // Grupo, e não imagem: dentro dele fica a escolha da qualidade.
+      role="group"
       aria-label={descricao}
     >
       {soFoto ? (

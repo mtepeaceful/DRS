@@ -75,7 +75,16 @@ export function mensagensDoRadio(
   nome: (indice?: number) => string,
   t: TextosDoRadio,
   terminou = false,
-  extras: { objetivo?: string | undefined; rival?: number | null | undefined } = {},
+  extras: {
+    objetivo?: string | undefined;
+    rival?: number | null | undefined;
+    /**
+     * Onde o seu carro está agora (voltas com fração). Com isto, a ultrapassagem
+     * sua só vai ao rádio quando o seu carro termina o setor dela, junto com a
+     * tabela (sem isto, sai no começo da volta).
+     */
+    progresso?: number | undefined;
+  } = {},
 ): MensagemDoRadio[] {
   const mensagens: MensagemDoRadio[] = [];
   const ultima = Math.min(ate, voltas.length - 1);
@@ -105,6 +114,16 @@ export function mensagensDoRadio(
           corrente.splice(de, 1);
           corrente.splice(para, 0, evento.carro);
         }
+      }
+      if (
+        evento.tipo === 'ultrapassagem' &&
+        evento.setor !== undefined &&
+        extras.progresso !== undefined &&
+        voce !== null &&
+        (evento.carro === voce || evento.alvo === voce) &&
+        extras.progresso < numero - 1 + evento.setor / 3
+      ) {
+        return;
       }
       const id = `${numero}-${evento.tipo}-${ordem}`;
       if (evento.tipo === 'volta-mais-rapida' && !terminou) return;

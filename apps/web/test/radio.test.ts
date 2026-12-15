@@ -107,4 +107,19 @@ describe('rádio da corrida', () => {
       'passou c2 P2',
     ]);
   });
+
+  it('a sua ultrapassagem só vai ao rádio quando o seu carro termina o setor dela', () => {
+    const volta = (ordem: number[], eventos: object[]) =>
+      ({ numero: 1, ordem, eventos, carros: [] }) as never;
+    const voltas = [
+      volta([1, 0, 2], []),
+      volta([0, 1, 2], [{ volta: 1, tipo: 'ultrapassagem', carro: 0, alvo: 1, setor: 2 }]),
+    ];
+    const daEquipe = (progresso: number) =>
+      mensagensDoRadio(voltas, 1, 0, (i) => `c${i}`, textos, false, { progresso })
+        .filter((m) => m.quem === 'equipe')
+        .map((m) => m.texto);
+    expect(daEquipe(0.5)).toEqual([]);
+    expect(daEquipe(0.7)).toEqual(['passou c1 P1']);
+  });
 });

@@ -1348,7 +1348,11 @@ export function CorridaAoVivoTela({
     nome,
     textosDoRadio,
     terminou,
-    { objetivo: textoDoObjetivo, rival: carreira?.rival },
+    {
+      objetivo: textoDoObjetivo,
+      rival: carreira?.rival,
+      progresso: fonte && voce !== null ? quadro.posicoes[voce]?.progresso : undefined,
+    },
   );
   const todosOsMomentos = conhecidas
     .slice(0, quadro.voltaDoLider + 1)
@@ -1626,18 +1630,19 @@ export function CorridaAoVivoTela({
       </header>
 
       <Radio mensagens={mensagensNoRadio} />
+      {/* O mini-mapa fica na coluna do rádio, fora da pista: não cobre carro nenhum. */}
+      {seguindo && (
+        <canvas
+          ref={miniMapa}
+          className={st.miniMapa}
+          width={300}
+          height={300}
+          aria-hidden="true"
+        />
+      )}
 
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
-        {seguindo && (
-          <canvas
-            ref={miniMapa}
-            className={st.miniMapa}
-            width={300}
-            height={300}
-            aria-hidden="true"
-          />
-        )}
         {!leve && (
           <div className={st.replay} data-visivel={replayNaTela ? 'sim' : 'nao'} aria-hidden="true">
             <canvas ref={telaDoReplay} width={640} height={400} />
@@ -1810,7 +1815,7 @@ export function CorridaAoVivoTela({
             )}
           </div>
 
-          <fieldset className={st.cartaoDoDock}>
+          <fieldset className={`${st.cartaoDoDock} ${st.cartaoDoMotor}`}>
             <legend className={st.rotulo}>
               {t.motor} <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>
             </legend>

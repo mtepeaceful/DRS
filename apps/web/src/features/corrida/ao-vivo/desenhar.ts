@@ -191,17 +191,18 @@ export function desenharCorrida(
   const agora = prova.parado ? 0 : (prova.agora ?? 0);
   const onda = (periodo: number) => (prova.parado ? 0 : Math.sin((agora / periodo) * Math.PI * 2));
 
-  // Rastro de velocidade atrás de quem está andando (ciano e mais longo no boost).
+  // Rastro de velocidade atrás de quem está andando (verde e mais longo no DRS).
+  // O boost não pisca mais: o brilho ciano aparecia do nada e confundia.
   contexto.lineCap = 'round';
   for (const [indice, posicao] of posicoes.entries()) {
     const carro = carros[indice];
     if (!carro || !posicao.ativo || posicao.noBox || posicao.progresso <= 0) continue;
-    const forte = carro.boost || carro.drs === true;
+    const forte = carro.drs === true;
     const comprimento = forte ? 0.026 : 0.016;
     const [ax, ay] = pista.pontoEm(posicao.progresso - comprimento);
     const [bx, by] = pista.pontoEm(posicao.progresso - 0.004);
     const gradiente = contexto.createLinearGradient(ax, ay, bx, by);
-    const cor = carro.drs ? '0, 210, 120' : carro.boost ? '0, 210, 255' : rgb(carro.cor);
+    const cor = carro.drs ? '0, 210, 120' : rgb(carro.cor);
     gradiente.addColorStop(0, `rgba(${cor}, 0)`);
     gradiente.addColorStop(1, `rgba(${cor}, ${forte ? 0.7 : 0.35})`);
     contexto.beginPath();
@@ -213,7 +214,7 @@ export function desenharCorrida(
       else contexto.lineTo(x, y);
     }
     contexto.strokeStyle = gradiente;
-    contexto.lineWidth = carro.boost ? 16 + onda(180) * 3 : carro.drs ? 13 : 10;
+    contexto.lineWidth = carro.drs ? 13 : 10;
     contexto.stroke();
   }
 
@@ -246,13 +247,12 @@ export function desenharCorrida(
 
     contexto.globalAlpha = posicao.ativo ? 1 : 0.45;
 
-    // Brilho embaixo: pulsando no seu carro, dourado no líder, ciano no boost.
+    // Brilho embaixo: pulsando no seu carro, dourado no líder, ciano fixo no rival.
     if (posicao.ativo) {
       const brilhos: [string, number][] = [];
       if (carro.destaque === 'voce') brilhos.push(['255, 255, 255', 0.22 + onda(1400) * 0.08]);
       if (carro.destaque === 'rival') brilhos.push(['0, 210, 255', 0.2]);
       if (carro.lider) brilhos.push(['255, 200, 40', 0.28 + onda(2000) * 0.08]);
-      if (carro.boost && !posicao.noBox) brilhos.push(['0, 210, 255', 0.35 + onda(250) * 0.1]);
       for (const [cor, forca] of brilhos) {
         const raio = 40 + (carro.destaque === 'voce' ? onda(1400) * 5 : 0);
         const luz = contexto.createRadialGradient(x, y, 4, x, y, raio);

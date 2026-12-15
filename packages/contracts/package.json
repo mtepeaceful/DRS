@@ -12,7 +12,8 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "provas": "tsc -p tsconfig.build.json && node scripts/provas.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

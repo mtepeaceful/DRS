@@ -656,7 +656,7 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     await usuario.click(within(janela).getByRole('button', { name: 'Guardar carro' }));
     expect(within(janela).getByRole('alert')).toHaveTextContent('Escolha uma vaga.');
     await usuario.click(within(janela).getByRole('radio', { name: /^Vaga 1 · Ferrari/ }));
-    expect(janela).toHaveTextContent('Ferrari (nota 68) sai da vaga 1');
+    expect(janela).toHaveTextContent('Ferrari (nota 73) sai da vaga 1');
     await usuario.click(within(janela).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await expect
@@ -691,7 +691,7 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     const { usuario, router } = renderizar('/garagem?equipe=mercedes');
 
     await usuario.click(await screen.findByRole('button', { name: 'Melhor nota' }));
-    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 76.')).toBeVisible();
+    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 81.')).toBeVisible();
     expect(router.state.location.search).not.toBe('?equipe=mercedes');
     expect(screen.getByText(/^Sobram US\$ \d+ mi/)).toBeVisible();
   });

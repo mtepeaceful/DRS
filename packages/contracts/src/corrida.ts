@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
+import { pinturaGuardavel } from './sua-pintura.js';
 
 /**
  * A corrida da garagem: uma simulação volta a volta, com semente. A mesma
@@ -19,6 +20,8 @@ export interface CircuitoDaCorrida {
   voltas: number;
   /** Tempo de uma volta média, em segundos. */
   tempoDaVolta: number;
+  /** Comprimento real da pista, em km (a velocidade média sai daqui e do tempo da volta). */
+  comprimento?: number;
   /** O que mais conta nesta pista (somam 1). */
   pesos: Pesos;
   /** Chance de chover (0 a 1). */
@@ -45,6 +48,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Albert Park',
     voltas: 19,
     tempoDaVolta: 80,
+    comprimento: 5.278,
     pesos: pesos(0.22, 0.24, 0.16, 0.16, 0.1, 0.12),
     chanceDeChuva: 0.15,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -54,6 +58,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Xangai',
     voltas: 19,
     tempoDaVolta: 94,
+    comprimento: 5.451,
     pesos: pesos(0.22, 0.24, 0.16, 0.14, 0.12, 0.12),
     chanceDeChuva: 0.2,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -63,6 +68,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Suzuka',
     voltas: 18,
     tempoDaVolta: 91,
+    comprimento: 5.807,
     pesos: pesos(0.16, 0.34, 0.14, 0.12, 0.1, 0.14),
     chanceDeChuva: 0.25,
     acerto: { altura: 'baixa', asas: 'carga' },
@@ -72,6 +78,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Bahrein',
     voltas: 19,
     tempoDaVolta: 92,
+    comprimento: 5.412,
     pesos: pesos(0.2, 0.16, 0.22, 0.2, 0.12, 0.1),
     chanceDeChuva: 0.02,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -81,6 +88,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Jidá',
     voltas: 17,
     tempoDaVolta: 89,
+    comprimento: 6.174,
     pesos: pesos(0.3, 0.22, 0.1, 0.12, 0.14, 0.12),
     chanceDeChuva: 0.02,
     acerto: { altura: 'baixa', asas: 'arrasto' },
@@ -90,6 +98,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Miami',
     voltas: 19,
     tempoDaVolta: 89,
+    comprimento: 5.412,
     pesos: pesos(0.24, 0.2, 0.18, 0.16, 0.12, 0.1),
     chanceDeChuva: 0.25,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -99,6 +108,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Gilles-Villeneuve',
     voltas: 23,
     tempoDaVolta: 74,
+    comprimento: 4.361,
     pesos: pesos(0.24, 0.12, 0.2, 0.24, 0.1, 0.1),
     chanceDeChuva: 0.25,
     acerto: { altura: 'media', asas: 'arrasto' },
@@ -108,6 +118,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Mônaco',
     voltas: 26,
     tempoDaVolta: 72,
+    comprimento: 3.337,
     pesos: pesos(0.06, 0.34, 0.28, 0.14, 0.06, 0.12),
     chanceDeChuva: 0.15,
     acerto: { altura: 'alta', asas: 'carga' },
@@ -117,6 +128,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Barcelona',
     voltas: 22,
     tempoDaVolta: 76,
+    comprimento: 4.657,
     pesos: pesos(0.16, 0.32, 0.16, 0.12, 0.1, 0.14),
     chanceDeChuva: 0.1,
     acerto: { altura: 'baixa', asas: 'carga' },
@@ -126,6 +138,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Red Bull Ring',
     voltas: 24,
     tempoDaVolta: 66,
+    comprimento: 4.318,
     pesos: pesos(0.26, 0.16, 0.2, 0.18, 0.1, 0.1),
     chanceDeChuva: 0.25,
     acerto: { altura: 'media', asas: 'arrasto' },
@@ -135,6 +148,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Silverstone',
     voltas: 17,
     tempoDaVolta: 88,
+    comprimento: 5.891,
     pesos: pesos(0.2, 0.34, 0.1, 0.1, 0.12, 0.14),
     chanceDeChuva: 0.35,
     acerto: { altura: 'baixa', asas: 'carga' },
@@ -144,6 +158,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Spa-Francorchamps',
     voltas: 15,
     tempoDaVolta: 106,
+    comprimento: 7.004,
     pesos: pesos(0.28, 0.22, 0.1, 0.12, 0.16, 0.12),
     chanceDeChuva: 0.4,
     acerto: { altura: 'media', asas: 'arrasto' },
@@ -153,6 +168,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Hungaroring',
     voltas: 23,
     tempoDaVolta: 78,
+    comprimento: 4.381,
     pesos: pesos(0.1, 0.32, 0.22, 0.14, 0.08, 0.14),
     chanceDeChuva: 0.2,
     acerto: { altura: 'baixa', asas: 'carga' },
@@ -162,6 +178,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Zandvoort',
     voltas: 24,
     tempoDaVolta: 72,
+    comprimento: 4.259,
     pesos: pesos(0.12, 0.34, 0.18, 0.12, 0.1, 0.14),
     chanceDeChuva: 0.3,
     acerto: { altura: 'baixa', asas: 'carga' },
@@ -171,6 +188,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Monza',
     voltas: 18,
     tempoDaVolta: 81,
+    comprimento: 5.793,
     pesos: pesos(0.38, 0.1, 0.14, 0.18, 0.1, 0.1),
     chanceDeChuva: 0.15,
     acerto: { altura: 'baixa', asas: 'arrasto' },
@@ -180,6 +198,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Madring',
     voltas: 19,
     tempoDaVolta: 88,
+    comprimento: 5.474,
     pesos: pesos(0.22, 0.22, 0.18, 0.16, 0.12, 0.1),
     chanceDeChuva: 0.1,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -189,6 +208,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Baku',
     voltas: 17,
     tempoDaVolta: 104,
+    comprimento: 6.003,
     pesos: pesos(0.32, 0.14, 0.16, 0.18, 0.1, 0.1),
     chanceDeChuva: 0.05,
     acerto: { altura: 'media', asas: 'arrasto' },
@@ -198,6 +218,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Marina Bay',
     voltas: 21,
     tempoDaVolta: 93,
+    comprimento: 4.927,
     pesos: pesos(0.08, 0.28, 0.26, 0.16, 0.08, 0.14),
     chanceDeChuva: 0.3,
     acerto: { altura: 'alta', asas: 'carga' },
@@ -207,6 +228,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Circuito das Américas',
     voltas: 19,
     tempoDaVolta: 96,
+    comprimento: 5.513,
     pesos: pesos(0.2, 0.26, 0.18, 0.14, 0.1, 0.12),
     chanceDeChuva: 0.15,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -216,6 +238,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Hermanos Rodríguez',
     voltas: 24,
     tempoDaVolta: 78,
+    comprimento: 4.304,
     pesos: pesos(0.3, 0.16, 0.16, 0.16, 0.08, 0.14),
     chanceDeChuva: 0.15,
     acerto: { altura: 'media', asas: 'carga' },
@@ -225,6 +248,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Interlagos',
     voltas: 24,
     tempoDaVolta: 71,
+    comprimento: 4.309,
     pesos: pesos(0.18, 0.2, 0.2, 0.16, 0.12, 0.14),
     chanceDeChuva: 0.35,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -234,6 +258,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Las Vegas',
     voltas: 17,
     tempoDaVolta: 94,
+    comprimento: 6.201,
     pesos: pesos(0.36, 0.1, 0.14, 0.2, 0.12, 0.08),
     chanceDeChuva: 0.02,
     acerto: { altura: 'baixa', asas: 'arrasto' },
@@ -243,6 +268,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Lusail',
     voltas: 19,
     tempoDaVolta: 84,
+    comprimento: 5.419,
     pesos: pesos(0.2, 0.32, 0.1, 0.1, 0.12, 0.16),
     chanceDeChuva: 0.02,
     acerto: { altura: 'baixa', asas: 'carga' },
@@ -252,6 +278,7 @@ export const CIRCUITOS_DA_CORRIDA: readonly CircuitoDaCorrida[] = [
     nome: 'Yas Marina',
     voltas: 19,
     tempoDaVolta: 86,
+    comprimento: 5.281,
     pesos: pesos(0.22, 0.2, 0.2, 0.18, 0.1, 0.1),
     chanceDeChuva: 0.02,
     acerto: { altura: 'media', asas: 'equilibrio' },
@@ -321,6 +348,11 @@ export interface CarroNaCorrida {
   estrategia: EstrategiaDTO;
   /** O acerto feito na garagem (asa, altura e suspensão, de 1 a 5); sem ele, a equipe acerta. */
   acerto?: { asa: number; altura: number; suspensao: number } | undefined;
+  /**
+   * A pintura da garagem (id especial ou "sua pintura"), só para a tela: não
+   * muda a simulação. Sem ela, o carro sai com a cor da equipe.
+   */
+  pintura?: string | undefined;
 }
 
 export type TipoDeEvento =
@@ -620,6 +652,7 @@ export const carroDaCorridaSchema = z.object({
   atributos: z.record(z.enum(ATRIBUTOS_DO_CARRO), z.number()),
   montagem: z.record(z.string(), z.string()).optional(),
   estrategia: estrategiaSchema,
+  pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
 });
 
 export const eventoDaCorridaSchema = z.object({

@@ -959,7 +959,7 @@ export class Corridas {
     if ((tipo === 'ranking' || tipo === 'desafio') && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 10,
+        versao: 12,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -1442,7 +1442,8 @@ export class Corridas {
       guardada.versao === 5 ||
       guardada.versao === 7 ||
       guardada.versao === 9 ||
-      guardada.versao === 11
+      guardada.versao === 11 ||
+      guardada.versao === 13
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -1457,7 +1458,8 @@ export class Corridas {
       guardada.versao === 4 ||
       guardada.versao === 6 ||
       guardada.versao === 8 ||
-      guardada.versao === 10
+      guardada.versao === 10 ||
+      guardada.versao === 12
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -1479,6 +1481,7 @@ export class Corridas {
                 boostQueRecarrega: guardada.versao >= 6,
                 bandeirasPeloRegulamento: guardada.versao >= 8,
                 regras2026: guardada.versao >= 10,
+                realista: guardada.versao >= 12,
                 ...largadaDoReplay(guardada.largada),
               },
               0,
@@ -1610,7 +1613,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 11,
+            versao: 13,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -1699,6 +1702,7 @@ export class Corridas {
         boostQueRecarrega: guardada.versao >= 7,
         bandeirasPeloRegulamento: guardada.versao >= 9,
         regras2026: guardada.versao >= 11,
+        realista: guardada.versao >= 13,
         ...largadaDoReplay(guardada.largada),
       },
       sala.porCarro,

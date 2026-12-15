@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { pistaDoCircuito } from '../pista';
 import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import { quadroDaVoltaRapida } from './quadro';
 import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
 import type { MensagemDoRadio } from './radio';
@@ -414,19 +415,13 @@ export function ClassificacaoNaTela({
       const anim = animacao.current;
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
-      const naPista: number[] = [];
-      const progresso = new Map<number, number>();
+      const espaco = anim
+        ? (ANIMACAO_DA_SESSAO - VOLTA_NA_TELA - 300) / Math.max(1, anim.ordem.length)
+        : 0;
+      const { naPista, progresso, cruzaram } = anim
+        ? quadroDaVoltaRapida(anim.ordem, agora - anim.inicio, espaco, VOLTA_NA_TELA)
+        : { naPista: [], progresso: new Map<number, number>(), cruzaram: [] };
       if (anim) {
-        const espaco = (ANIMACAO_DA_SESSAO - VOLTA_NA_TELA - 300) / Math.max(1, anim.ordem.length);
-        const cruzaram: number[] = [];
-        anim.ordem.forEach((carro, ordem) => {
-          const fracao = (agora - anim.inicio - ordem * espaco) / VOLTA_NA_TELA;
-          if (fracao >= 1) cruzaram.push(carro);
-          else if (fracao > 0) {
-            naPista.push(carro);
-            progresso.set(carro, fracao);
-          }
-        });
         setRevelados((atual) => (atual.size === cruzaram.length ? atual : new Set(cruzaram)));
       }
       if (elemento && contexto && pista) {

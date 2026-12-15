@@ -1,5 +1,6 @@
 import './sem-eval.js';
 
+export * from './banco-de-provas.js';
 export * from './calendario.js';
 export * from './circuitos.js';
 export * from './classificacao.js';

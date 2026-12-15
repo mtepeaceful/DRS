@@ -40,10 +40,11 @@ export interface NovaCorrida {
    * decisões; 3 = corrida ao vivo com os pilotos de verdade e o clima;
    * 4 = com incidentes; 5 = corrida da sala ao vivo (vários jogadores);
    * 6/7 = boost que recarrega; 8/9 = bandeiras pelo regulamento; 10/11 =
-   * regras da temporada (Duelo de DRS, bateria por volta, furo e acerto).
+   * regras da temporada (Duelo de DRS, bateria por volta, furo e acerto);
+   * 12/13 = motor realista (bateria 2026, Overtake Mode, km/h real, ultrapassagem por setores).
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
-  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

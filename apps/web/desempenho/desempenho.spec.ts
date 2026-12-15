@@ -62,7 +62,7 @@ test('o carro 3D aparece rápido, sem violar a CSP e sem congelar na troca de eq
   const violacoes = await vigiarPagina(page);
   await page.goto('/garagem');
 
-  const palco = page.locator('main [role=img][data-foto-do-carro]');
+  const palco = page.locator('main [role=group][data-foto-do-carro]');
 
   // Sem placa de vídeo, o 3D (e a foto no palco) só começa quando a pessoa
   // mexe na página.

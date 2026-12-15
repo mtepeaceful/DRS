@@ -67,7 +67,11 @@ export const TEXTOS_DA_CORRIDA = {
         case 'largada':
           return `${nome(evento.carro)} larga na pole.`;
         case 'ultrapassagem':
-          return `${nome(evento.carro)} passa ${nome(evento.alvo)}.`;
+          return `${nome(evento.carro)} passa ${nome(evento.alvo)}${noSetorPt(evento)}.`;
+        case 'tentativa':
+          return `${nome(evento.carro)} tenta passar ${nome(evento.alvo)}${noSetorPt(evento)}, mas não dá.`;
+        case 'overtake':
+          return `${nome(evento.carro)} liga o Overtake Mode: mais potência elétrica nesta volta.`;
         case 'parada':
           return `${nome(evento.carro)} para no box e põe pneu ${COMPOSTO_PT[evento.composto ?? 'duro']}${evento.lenta ? ': parada lenta, pneu preso' : ''}${evento.espera ? `, esperou ${evento.espera.toFixed(1)} s o colega` : ''}.`;
         case 'bateria':
@@ -192,7 +196,11 @@ export const TEXTOS_DA_CORRIDA = {
         case 'largada':
           return `${nome(evento.carro)} starts on pole.`;
         case 'ultrapassagem':
-          return `${nome(evento.carro)} passes ${nome(evento.alvo)}.`;
+          return `${nome(evento.carro)} passes ${nome(evento.alvo)}${noSetorEn(evento)}.`;
+        case 'tentativa':
+          return `${nome(evento.carro)} tries to pass ${nome(evento.alvo)}${noSetorEn(evento)}, but can't.`;
+        case 'overtake':
+          return `${nome(evento.carro)} turns on Overtake Mode: more electric power this lap.`;
         case 'parada':
           return `${nome(evento.carro)} pits for ${COMPOSTO_EN[evento.composto ?? 'duro']} tyres${evento.lenta ? ': slow stop, stuck wheel' : ''}${evento.espera ? `, waited ${evento.espera.toFixed(1)} s for the team-mate` : ''}.`;
         case 'bateria':
@@ -301,6 +309,17 @@ export function tempoDaVolta(segundos: number | undefined, idioma: 'pt' | 'en') 
 /** O setor (1 a 3) de onde foi o incidente, como a direção de prova avisa. */
 export function setorDoIncidente(onde: number | undefined) {
   return onde === undefined ? null : Math.min(3, Math.max(1, Math.floor(onde * 3) + 1));
+}
+
+/** O setor da ultrapassagem (motor realista): o 1º é a reta principal. */
+function noSetorPt(evento: EventoAoVivo) {
+  if (!evento.setor) return '';
+  return evento.setor === 1 ? ' na reta' : ` na freada do setor ${evento.setor}`;
+}
+
+function noSetorEn(evento: EventoAoVivo) {
+  if (!evento.setor) return '';
+  return evento.setor === 1 ? ' on the straight' : ` under braking in sector ${evento.setor}`;
 }
 
 function setorPt(evento: EventoAoVivo) {

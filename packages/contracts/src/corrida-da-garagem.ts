@@ -96,6 +96,7 @@ export function carroParaCorrida(
       montagem: ficha.montagem,
       estrategia,
       ...(carro.acerto ? { acerto: carro.acerto } : {}),
+      ...(carro.pintura ? { pintura: carro.pintura } : {}),
     }
   );
 }

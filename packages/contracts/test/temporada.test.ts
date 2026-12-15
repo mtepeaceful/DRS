@@ -23,7 +23,11 @@ function existe<T>(valor: T | null | undefined): T {
 const reserva = gridDeReserva();
 const pista = (id: string) => existe(CIRCUITOS_DA_CORRIDA.find((c) => c.id === id));
 
-function correr(semente: number, id = 'interlagos', extras: { voltas?: number } = {}) {
+function correr(
+  semente: number,
+  id = 'interlagos',
+  extras: { voltas?: number; realista?: boolean } = {},
+) {
   const circuito = pista(id);
   const carros = carrosOficiais(reserva, circuito, semente, 'seco', 0);
   const corrida = new CorridaAoVivo({
@@ -32,6 +36,7 @@ function correr(semente: number, id = 'interlagos', extras: { voltas?: number } 
     voltas: extras.voltas ?? 12,
     carros,
     clima: 'seco',
+    ...(extras.realista === undefined ? {} : { realista: extras.realista }),
   });
   corrida.largada();
   return { corrida, carros, circuito, voltas: corrida.terminar() };
@@ -58,11 +63,19 @@ describe('regras da temporada', () => {
     }
   });
 
-  it('em ataque o tempo todo em Monza a bateria acaba e o carro perde tempo (clipping)', () => {
+  it('(até a versão 11) em ataque o tempo todo em Monza a bateria acaba (clipping)', () => {
     const circuito = pista('monza');
     const carros = carrosOficiais(reserva, circuito, 5, 'seco', 0);
     const ataque = refazerCorridaAoVivo(
-      { semente: 5, circuito, voltas: 12, carros, clima: 'seco', incidentes: false },
+      {
+        semente: 5,
+        circuito,
+        voltas: 12,
+        carros,
+        clima: 'seco',
+        incidentes: false,
+        realista: false,
+      },
       0,
       Array.from({ length: 12 }, () => parado('ataque')),
     );
@@ -81,6 +94,7 @@ describe('regras da temporada', () => {
         carros: carrosOficiais(reserva, monaco, 5, 'seco', 0),
         clima: 'seco',
         incidentes: false,
+        realista: false,
       },
       0,
       Array.from({ length: 12 }, () => parado('ataque')),
@@ -232,8 +246,8 @@ describe('regras da temporada', () => {
     expect(a.historico).toEqual(b.historico);
   });
 
-  it('o boost não existe mais nas regras da temporada', () => {
-    const { corrida, voltas } = correr(2);
+  it('(até a versão 11) o boost não existe nas regras da temporada', () => {
+    const { corrida, voltas } = correr(2, 'interlagos', { realista: false });
     expect(corrida.podeUsarBoost(0)).toBe(false);
     expect(voltas.flatMap((v) => v.eventos).some((e) => e.tipo === 'boost')).toBe(false);
     expect(voltas[0]?.carros[0]?.boosts).toBe(0);

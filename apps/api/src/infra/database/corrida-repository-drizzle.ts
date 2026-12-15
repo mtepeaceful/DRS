@@ -39,7 +39,7 @@ import {
 } from './schema.js';
 
 type VersaoDaCorrida = CorridaGuardada['versao'];
-const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const VERSOES: readonly VersaoDaCorrida[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
 const piloto = alias(usuarios, 'piloto');
 const adversario = alias(usuarios, 'adversario');

@@ -82,10 +82,7 @@ export function TelaDaCorrida({
     };
   }, []);
 
-  const cores = useMemo(
-    () => coresDosCarros(corrida.carros.map((carro) => carro.equipe)),
-    [corrida],
-  );
+  const cores = useMemo(() => coresDosCarros(corrida.carros), [corrida]);
   const nome = useCallback(
     (indice?: number) => {
       const carro = corrida.carros[indice ?? -1];

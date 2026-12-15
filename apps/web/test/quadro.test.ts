@@ -1,0 +1,162 @@
+import type { VoltaDaCorrida } from '@drs/contracts';
+import { describe, expect, it } from 'vitest';
+import { faseDoSafetyCar } from '../src/features/corrida/ao-vivo/desenhar';
+import { janelaDoDrs, temDueloDeDrs } from '../src/features/corrida/ao-vivo/duelo';
+import { quadroDaCorrida, quadroDaVoltaRapida } from '../src/features/corrida/ao-vivo/quadro';
+import {
+  fimDoRelogio,
+  ordemNaTela,
+  posicaoNoRelogio,
+} from '../src/features/corrida/ao-vivo/relogio';
+import { pistaDoCircuito } from '../src/features/corrida/pista';
+import { corridaTerminada } from './corrida-de-teste';
+
+/**
+ * O desenho de antes, como estava dentro do laço da CorridaAoVivoTela: o
+ * quadro tem de dar exatamente o mesmo para cada carro e para a pista.
+ */
+function desenhoAntigo(
+  corrida: ReturnType<typeof corridaTerminada>,
+  voltas: readonly VoltaDaCorrida[],
+  t: number,
+  voce: number | null,
+  rivais: ReadonlySet<number>,
+) {
+  const pista = pistaDoCircuito(corrida.circuito);
+  if (!pista) throw new Error('sem pista');
+  const mapa = pista.distanciaNoTempo;
+  const total = corrida.voltas;
+  const posicoes = corrida.carros.map((_, indice) =>
+    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa),
+  );
+  const ordemAgora = ordemNaTela(posicoes);
+  const voltaDoCarro = (indice: number) =>
+    voltas[Math.max(1, Math.floor(posicoes[indice]?.progresso ?? 0) + 1)];
+  const carros = corrida.carros.map((_, indice) => ({
+    destaque: indice === voce ? 'voce' : rivais.has(indice) ? 'rival' : null,
+    boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
+    drs:
+      Boolean(voltaDoCarro(indice)?.carros[indice]?.asaAberta) &&
+      janelaDoDrs(pista.zonaDoDrs, posicoes[indice]?.progresso ?? 0).fase === 'zona',
+    lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
+  }));
+  const progressoDoLider = Math.max(...posicoes.map((posicao) => posicao.progresso));
+  const lider = Math.floor(progressoDoLider) + 1;
+  const voltaDoLider = voltas[Math.min(lider, voltas.length - 1)];
+  return {
+    posicoes,
+    ordemAgora,
+    carros,
+    chuva: Boolean(voltaDoLider?.chuva),
+    bandeira: lider > total ? undefined : voltaDoLider?.bandeira,
+    trecho: voltaDoLider?.trecho,
+    lider: progressoDoLider,
+    safetyCar: faseDoSafetyCar(voltas, lider),
+    drs: temDueloDeDrs(voltas)
+      ? Boolean(
+          voltas[lider - 1]?.carros.some((carro) => carro.drs) &&
+          (voltaDoLider?.bandeira ?? 'verde') === 'verde',
+        )
+      : undefined,
+  };
+}
+
+describe('quadro único da corrida', () => {
+  for (const circuito of ['monza', 'monaco', 'interlagos']) {
+    it(`dá o mesmo que o desenho atual em ${circuito}, do começo ao fim`, () => {
+      const corrida = corridaTerminada({
+        circuito,
+        semente: 9,
+        rival: {
+          apelido: 'amigo',
+          carro: {
+            versao: 1,
+            nome: 'Amigo',
+            base: { ano: 2026, equipe: 'mclaren' },
+            pecas: {},
+            pintura: 'sua.22e0ff.111114.f2f2f2.x.m.li.ffffff',
+            volante: null,
+          },
+        },
+      });
+      const pista = pistaDoCircuito(circuito);
+      if (!pista) throw new Error('sem pista');
+      const voltas = corrida.voltasDaCorrida;
+      const rivais = new Set([1]);
+      const fim = fimDoRelogio(voltas);
+      let comparados = 0;
+
+      for (let t = -2; t <= fim + 5; t += corrida.tempoDaVolta / 7) {
+        const antigo = desenhoAntigo(corrida, voltas, t, 0, rivais);
+        const quadro = quadroDaCorrida(corrida, voltas, t, pista, pista.distanciaNoTempo, {
+          voce: 0,
+          rivais,
+        });
+        expect(quadro.posicoes).toEqual(antigo.posicoes);
+        expect(quadro.ordem).toEqual(antigo.ordemAgora);
+        expect(quadro.chuva).toBe(antigo.chuva);
+        expect(quadro.bandeira).toBe(antigo.bandeira);
+        expect(quadro.trecho).toBe(antigo.trecho);
+        expect(quadro.lider).toBe(antigo.lider);
+        expect(quadro.safetyCar?.fase).toBe(antigo.safetyCar);
+        expect(quadro.drsAtivo).toBe(antigo.drs);
+        quadro.carros.forEach((carro, indice) => {
+          const velho = antigo.carros[indice];
+          expect(carro.destaque).toBe(velho?.destaque);
+          expect(carro.boost).toBe(velho?.boost);
+          expect(carro.drs === 'aberto').toBe(velho?.drs);
+          expect(antigo.ordemAgora[0] === indice && carro.ativo).toBe(velho?.lider);
+          expect(carro.posicao).toBe(antigo.ordemAgora.indexOf(indice) + 1);
+          expect(carro.fracao).toBeGreaterThanOrEqual(0);
+          expect(carro.fracao).toBeLessThan(1);
+          expect(Number.isFinite(carro.direcao)).toBe(true);
+        });
+        comparados += 1;
+      }
+      expect(comparados).toBeGreaterThan(50);
+    });
+  }
+
+  it('leva a pintura, o pneu e a diferença para o líder de cada carro', () => {
+    const corrida = corridaTerminada({
+      rival: {
+        apelido: 'amigo',
+        carro: {
+          versao: 1,
+          nome: 'Amigo',
+          base: { ano: 2026, equipe: 'mclaren' },
+          pecas: {},
+          pintura: 'sua.22e0ff.111114.f2f2f2.x.m.li.ffffff',
+          volante: null,
+        },
+      },
+    });
+    const pista = pistaDoCircuito(corrida.circuito);
+    if (!pista) throw new Error('sem pista');
+    const quadro = quadroDaCorrida(
+      corrida,
+      corrida.voltasDaCorrida,
+      corrida.tempoDaVolta * 3.5,
+      pista,
+      pista.distanciaNoTempo,
+      { voce: 0, rivais: new Set([1]) },
+    );
+    expect(quadro.carros[1]?.pintura).toBe('sua.22e0ff.111114.f2f2f2.x.m.li.ffffff');
+    expect(quadro.carros[0]?.pintura).toBeUndefined();
+    expect(quadro.carros[quadro.ordem[0] ?? 0]?.diferenca).toBe(0);
+    expect(quadro.carros.every((carro) => carro.composto !== null)).toBe(true);
+    expect(
+      quadro.carros.filter((carro) => carro.ativo && !carro.noBox).every((c) => c.kmh > 0),
+    ).toBe(true);
+    expect(quadro.volta).toBeGreaterThanOrEqual(4);
+  });
+
+  it('a volta rápida da classificação: quem está na pista e quem já cruzou', () => {
+    const { naPista, progresso, cruzaram } = quadroDaVoltaRapida([5, 2, 9, 4], 1200, 500, 1000);
+    expect(cruzaram).toEqual([5]);
+    expect(naPista).toEqual([2, 9]);
+    expect(progresso.get(2)).toBeCloseTo(0.7);
+    expect(progresso.get(9)).toBeCloseTo(0.2);
+    expect(progresso.has(4)).toBe(false);
+  });
+});

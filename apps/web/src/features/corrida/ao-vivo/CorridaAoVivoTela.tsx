@@ -31,13 +31,14 @@ import { coresDosCarros } from '../cores';
 import { pistaDoCircuito } from '../pista';
 import { COR_DO_PNEU, objetivoNoTexto, TEXTOS_DA_CORRIDA, tempoDaVolta } from '../textos';
 import styles from '../Corrida.module.css';
-import { type CarroNoDesenho, desenharCorrida, faseDoSafetyCar } from './desenhar';
+import { type CarroNoDesenho, desenharCorrida } from './desenhar';
 import { atacanteNa, drsLiberadoNa, janelaDoDrs, temDueloDeDrs } from './duelo';
 import { EfeitosDaCorrida } from './efeitos';
 import { type Estouro, estouroDaVolta, tocarPlim } from './estouros';
 import { NOMES_DAS_CONQUISTAS } from '../textosDasRecompensas';
 import type { FonteDaCorrida } from './fonte';
 import { type ParadaPlanejada, paradaDoPlano, pneuDoPlano, proximaDoPlano } from './plano';
+import { quadroDaCorrida } from './quadro';
 import { Radio } from './Radio';
 import { useTextosDoRadio } from './textosDoRadio';
 import { mensagensDoRadio } from './radio';
@@ -628,9 +629,15 @@ export function CorridaAoVivoTela({
         void pedirVolta();
       }
 
-      const posicoes = corrida.carros.map((_, indice) =>
-        posicaoNoRelogio(voltas.current, indice, relogio.current, corrida.tempoDaVolta, mapa),
-      );
+      // O quadro da corrida: o mesmo que a futura cena 3D vai ler (quadro.ts).
+      const quadroAgora = pista
+        ? quadroDaCorrida(corrida, voltas.current, relogio.current, pista, mapa, { voce, rivais })
+        : null;
+      const posicoes =
+        quadroAgora?.posicoes ??
+        corrida.carros.map((_, indice) =>
+          posicaoNoRelogio(voltas.current, indice, relogio.current, corrida.tempoDaVolta, mapa),
+        );
       // A barra do DRS anda a cada quadro (a janela perfeita é curta demais para a lista).
       const barra = barraDoDrs.current;
       if (barra && pista && voce !== null) {
@@ -642,7 +649,7 @@ export function CorridaAoVivoTela({
       const parado =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const ordemAgora = ordemNaTela(posicoes);
+      const ordemAgora = quadroAgora?.ordem ?? ordemNaTela(posicoes);
       const destaques = new Set(voce === null ? rivais : [voce, ...rivais]);
       efeitos.current.atualizar(ordemAgora, posicoes, agora, destaques);
       const chegou = todas && relogio.current >= limite;
@@ -653,9 +660,7 @@ export function CorridaAoVivoTela({
 
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
-      if (elemento && contexto && pista) {
-        const voltaDoCarro = (indice: number) =>
-          voltas.current[Math.max(1, Math.floor(posicoes[indice]?.progresso ?? 0) + 1)];
+      if (elemento && contexto && pista && quadroAgora) {
         const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
           cor: cores[indice] ?? '#fff',
           rotulo:
@@ -666,12 +671,10 @@ export function CorridaAoVivoTela({
               : ehRival(indice)
                 ? nome(indice)
                 : null,
-          destaque: indice === voce ? 'voce' : ehRival(indice) ? 'rival' : null,
-          boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
+          destaque: quadroAgora.carros[indice]?.destaque ?? null,
+          boost: Boolean(quadroAgora.carros[indice]?.boost),
           // A asa aberta aparece só na reta do DRS, não na volta inteira.
-          drs:
-            Boolean(voltaDoCarro(indice)?.carros[indice]?.asaAberta) &&
-            janelaDoDrs(pista.zonaDoDrs, posicoes[indice]?.progresso ?? 0).fase === 'zona',
+          drs: quadroAgora.carros[indice]?.drs === 'aberto',
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
         }));
@@ -691,9 +694,6 @@ export function CorridaAoVivoTela({
           y: atual.y + (alvo.y - atual.y) * suave,
           zoom: atual.zoom + (alvo.zoom - atual.zoom) * suave,
         };
-        const progressoDoLider = Math.max(...posicoes.map((posicao) => posicao.progresso));
-        const lider = Math.floor(progressoDoLider) + 1;
-        const voltaDoLider = voltas.current[Math.min(lider, voltas.current.length - 1)];
         desenharCorrida(
           contexto,
           elemento.width,
@@ -701,26 +701,21 @@ export function CorridaAoVivoTela({
           pista,
           carrosNoDesenho,
           posicoes,
-          Boolean(voltaDoLider?.chuva),
+          quadroAgora.chuva,
           {
-            bandeira: lider > total ? undefined : voltaDoLider?.bandeira,
-            trecho: voltaDoLider?.trecho,
-            lider: progressoDoLider,
-            safetyCar: faseDoSafetyCar(voltas.current, lider),
+            bandeira: quadroAgora.bandeira,
+            trecho: quadroAgora.trecho,
+            lider: quadroAgora.lider,
+            safetyCar: quadroAgora.safetyCar?.fase,
             agora,
             efeitos: efeitos.current,
             parado,
             camera: camera.current,
-            drs: temDueloDeDrs(voltas.current)
-              ? {
-                  ...pista.zonaDoDrs,
-                  // Liberado nesta volta para alguém (pelo fim da anterior).
-                  ativa: Boolean(
-                    voltas.current[lider - 1]?.carros.some((carro) => carro.drs) &&
-                    (voltaDoLider?.bandeira ?? 'verde') === 'verde',
-                  ),
-                }
-              : undefined,
+            // Liberado nesta volta para alguém (pelo fim da anterior).
+            drs:
+              quadroAgora.drsAtivo === undefined
+                ? undefined
+                : { ...pista.zonaDoDrs, ativa: quadroAgora.drsAtivo },
           },
         );
       }

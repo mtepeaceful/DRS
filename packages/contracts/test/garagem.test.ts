@@ -228,13 +228,13 @@ describe('acerto pronto', () => {
         expect(montagemValida(equipe(id), montagem)).toEqual(montagem);
       }
     }
-    // Máximos da busca completa dentro do teto: Mercedes 76, Audi 68 (o pneu não conta mais).
+    // Máximos da busca completa dentro do teto: Mercedes 81, Audi 78 (base 73 e 70).
     expect(
       notaGeral(atributosDoCarro(equipe('mercedes'), montagemDoEstilo(equipe('mercedes'), 'nota'))),
-    ).toBe(76);
+    ).toBe(81);
     expect(
       notaGeral(atributosDoCarro(equipe('audi'), montagemDoEstilo(equipe('audi'), 'nota'))),
-    ).toBe(68);
+    ).toBe(78);
     const rapida = atributosDoCarro(
       equipe('mercedes'),
       montagemDoEstilo(equipe('mercedes'), 'reta'),
@@ -273,7 +273,7 @@ describe('god mode', () => {
       volante: null,
       ...(godMode ? { godMode } : {}),
     });
-    // A melhor Mercedes dentro do teto (busca completa): nota 77.
+    // A melhor Mercedes dentro do teto (busca completa): nota 81.
     const melhorMercedes = carro(
       'mercedes',
       pecas(
@@ -282,11 +282,11 @@ describe('god mode', () => {
     );
 
     expect(carroDentroDaRegra(melhorMercedes)).toBe(true);
-    expect(fichaDoCarro(melhorMercedes)?.nota).toBe(76);
+    expect(fichaDoCarro(melhorMercedes)?.nota).toBe(81);
 
     for (const equipe of ['audi', 'cadillac', 'mercedes']) {
-      // Sem o pneu valendo atributo, o máximo das peças no god mode fica em 82.
-      expect(fichaDoCarro(carro(equipe, { ...montagemMaxima() }, true))?.nota).toBe(82);
+      // Sem o pneu valendo atributo, o máximo das peças no god mode fica em 87.
+      expect(fichaDoCarro(carro(equipe, { ...montagemMaxima() }, true))?.nota).toBe(87);
     }
   });
 

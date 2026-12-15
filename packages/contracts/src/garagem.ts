@@ -79,7 +79,7 @@ export const ANO_PADRAO: AnoDeBase = 2026;
 
 export const TETO_DE_GASTOS = 15;
 
-export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 52, 2: 60, 3: 68 };
+export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 68, 2: 70, 3: 73 };
 
 /** Quantos carros cada pessoa pode guardar na garagem dela. */
 export const LIMITE_DE_CARROS = 5;

@@ -316,3 +316,43 @@ export function tabelaDoBanco(linhas: readonly LinhaDoBanco[]) {
       .map((linha) => `| ${linha} |`),
   ].join('\n');
 }
+
+/** Como um carro se sai contra o grid: posição média, vitórias, top 10 e abandonos (%). */
+export interface Competitividade {
+  equipe: string;
+  posicao: number;
+  vitoria: number;
+  top10: number;
+  abandono: number;
+}
+
+/** O carro padrão (sem peças) de cada equipe contra o grid de reserva. */
+export function medirCompetitividade(
+  equipes: readonly string[],
+  opcoes: OpcoesDaProva,
+): Competitividade[] {
+  return equipes.map((equipe) => {
+    const corridas = provarCarro({ equipe, montagem: montagemPadrao() }, opcoes);
+    const parte = (filtro: (c: CorridaDeProva) => boolean) =>
+      (corridas.filter(filtro).length / Math.max(1, corridas.length)) * 100;
+    return {
+      equipe,
+      posicao: media(corridas.map((c) => c.posicao)),
+      vitoria: parte((c) => c.posicao === 1 && !c.abandonou),
+      top10: parte((c) => c.posicao <= 10 && !c.abandonou),
+      abandono: parte((c) => c.abandonou),
+    };
+  });
+}
+
+/** A tabela da competitividade em Markdown. */
+export function tabelaDaCompetitividade(linhas: readonly Competitividade[]) {
+  return [
+    '| Carro padrão | Posição média | Vitória % | Top 10 % | Abandono % |',
+    '|---|---|---|---|---|',
+    ...linhas.map(
+      (l) =>
+        `| ${l.equipe} | ${l.posicao.toFixed(1)} | ${l.vitoria.toFixed(0)} | ${l.top10.toFixed(0)} | ${l.abandono.toFixed(0)} |`,
+    ),
+  ].join('\n');
+}

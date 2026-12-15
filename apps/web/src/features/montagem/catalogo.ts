@@ -278,8 +278,20 @@ const TEXTOS_DAS_CATEGORIAS: Record<
       duro: {
         nome: 'Duro',
         descricao:
-          'Faixa branca. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
+          'Faixa branca quadriculada. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
         visual: 'duro',
+      },
+      intermediario: {
+        nome: 'Intermediário',
+        descricao:
+          'Faixa verde, Cinturato. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
+        visual: 'intermediario',
+      },
+      chuva: {
+        nome: 'Chuva',
+        descricao:
+          'Faixa azul, Cinturato. Só a cor no carro: o composto da corrida você escolhe na largada e no box.',
+        visual: 'chuva',
       },
     },
   },

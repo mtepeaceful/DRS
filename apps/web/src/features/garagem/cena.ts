@@ -52,6 +52,7 @@ import {
   volantePronto,
 } from './modelo';
 import { aplicarTinta, revelado } from './tinta';
+import type { CompostoDoPneu } from './pneu';
 import type { Tinta } from './tintas';
 import { tintaDoCarro } from './sua-pintura';
 import type { ModeloDoSite } from './modelos';
@@ -59,7 +60,7 @@ import { idiomaAtual } from '../../shared/i18n/idioma';
 
 export type VariacaoDeAsa = 'padrao' | 'carga' | 'arrasto' | 'evolucao';
 export type VariacaoDeAssoalho = 'padrao' | 'canais' | 'borda';
-export type Composto = 'macio' | 'medio' | 'duro';
+export type Composto = CompostoDoPneu;
 
 export interface Visual {
   asaDianteira: VariacaoDeAsa;
@@ -265,12 +266,6 @@ const VISUAL_PADRAO: Visual = {
   pneus: null,
 };
 
-const COR_DO_COMPOSTO: Record<Composto, string> = {
-  macio: '#ff2a14',
-  medio: '#ffd100',
-  duro: '#f4f4f5',
-};
-
 /**
  * O carro baixado com as peças da montagem. Enquanto o modelo não chega, o
  * conjunto fica vazio: o palco mostra o aviso de carregamento.
@@ -287,7 +282,7 @@ function carro(pintura: Pintura, baixado: Group | null) {
     {
       asaDianteira: visual.asaDianteira,
       asaTraseira: visual.asaTraseira,
-      corDoComposto: visual.pneus ? COR_DO_COMPOSTO[visual.pneus] : null,
+      composto: visual.pneus,
       volante: volanteDe(pintura) ? volantePronto(volanteDe(pintura) ?? pintura.modelo) : null,
     },
     FLAP_FECHADO,

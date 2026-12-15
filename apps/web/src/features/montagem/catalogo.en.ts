@@ -174,7 +174,17 @@ export const PECAS_EN: Record<string, { nome: string; descricao: string }> = {
   'pneus:duro': {
     nome: 'Hard',
     descricao:
-      'White stripe. Just the colour on the car: you pick the race compound at the start and in the pits.',
+      'Chequered white stripe. Just the colour on the car: you pick the race compound at the start and in the pits.',
+  },
+  'pneus:intermediario': {
+    nome: 'Intermediate',
+    descricao:
+      'Green stripe, Cinturato. Just the colour on the car: you pick the race compound at the start and in the pits.',
+  },
+  'pneus:chuva': {
+    nome: 'Wet',
+    descricao:
+      'Blue stripe, Cinturato. Just the colour on the car: you pick the race compound at the start and in the pits.',
   },
   'bateria:padrao': {
     nome: 'Homologated battery',

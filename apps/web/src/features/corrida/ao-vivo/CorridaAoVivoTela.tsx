@@ -31,7 +31,7 @@ import { useMensagemDaConta } from '../../conta/mensagens';
 import { termosNoIdioma } from '../../glossario/noIdioma';
 import { equipePorId } from '../../montagem/catalogo';
 import { coresDosCarros } from '../cores';
-import { pistaDoCircuito } from '../pista';
+import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
 import { COR_DO_PNEU, objetivoNoTexto, TEXTOS_DA_CORRIDA, tempoDaVolta } from '../textos';
 import styles from '../Corrida.module.css';
 import { type CarroNoDesenho, desenharCorrida } from './desenhar';
@@ -62,8 +62,13 @@ import { useApelido } from '../../conta/api';
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
-/** O zoom pequeno da câmera que segue o seu carro. */
-const ZOOM_DA_CAMERA = 1.7;
+/**
+ * O zoom da câmera que segue o seu carro: perto, como na TV, para a reta
+ * passar rápido na tela (a 1,7 o carro parecia parado a 300 km/h).
+ */
+const ZOOM_DA_CAMERA = 3;
+/** Quanto a câmera olha à frente do carro (fração da volta), mais na reta. */
+const OLHAR_A_FRENTE = 0.012;
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
 const COMPRIMENTO_MEDIO = 5.3;
 
@@ -123,6 +128,10 @@ const TEXTOS = {
     pausado: 'Pausado',
     atalhos:
       'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · Esc pausa.',
+    atalhosDaAsaAtiva: 'Atalhos: O liga o Overtake · P box · 1 2 3 motor · Z câmera · Esc pausa.',
+    asaAtiva: 'Asa ativa',
+    asaAtivaDica:
+      'Regra de 2026: a asa abre sozinha nas retas e fecha nas curvas, para todos. Não tem mais DRS: para passar, use o Overtake.',
     drs: 'DRS',
     drsAntesDaVolta: (volta: number) => `O DRS libera na volta ${volta}.`,
     drsDesabilitado: 'DRS desabilitado agora (bandeira, chuva ou relargada).',
@@ -246,6 +255,11 @@ const TEXTOS = {
     pausado: 'Paused',
     atalhos:
       'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · Esc pause.',
+    atalhosDaAsaAtiva:
+      'Shortcuts: O turns on Overtake · P pit · 1 2 3 engine · Z camera · Esc pause.',
+    asaAtiva: 'Active aero',
+    asaAtivaDica:
+      '2026 rule: the wing opens by itself on the straights and closes in the corners, for everyone. No more DRS: to pass, use Overtake.',
     drs: 'DRS',
     drsAntesDaVolta: (volta: number) => `DRS is enabled from lap ${volta}.`,
     drsDesabilitado: 'DRS disabled now (flag, rain or restart).',
@@ -704,20 +718,26 @@ export function CorridaAoVivoTela({
           boost: Boolean(quadroAgora.carros[indice]?.boost),
           // A asa aberta aparece só na reta do DRS, não na volta inteira.
           drs: quadroAgora.carros[indice]?.drs === 'aberto',
+          kmh: quadroAgora.carros[indice]?.kmh ?? 0,
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
         }));
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
         const meuNaPista = voce !== null ? posicoes[voce] : undefined;
+        // Olha um pouco à frente, mais quanto mais rápido: a pista vem ao encontro do carro.
+        const aFrente =
+          OLHAR_A_FRENTE * Math.min(1, (quadroAgora.carros[voce ?? -1]?.kmh ?? 0) / 300);
         const [alvoX, alvoY] =
-          seguindo && meuNaPista?.ativo ? pista.pontoEm(meuNaPista.progresso) : [500, 500];
+          seguindo && meuNaPista?.ativo
+            ? pista.pontoEm(meuNaPista.progresso + aFrente)
+            : [500, 500];
         const alvo = {
           x: alvoX,
           y: alvoY,
           zoom: seguindo && meuNaPista?.ativo ? zoomDaPista : 1,
         };
         const atual = camera.current ?? alvo;
-        const suave = parado ? 1 : 1 - Math.exp(-segundos * 3);
+        const suave = parado ? 1 : 1 - Math.exp(-segundos * 5);
         camera.current = {
           x: atual.x + (alvo.x - atual.x) * suave,
           y: atual.y + (alvo.y - atual.y) * suave,
@@ -947,8 +967,11 @@ export function CorridaAoVivoTela({
 
   // O Duelo de DRS na volta em que o seu carro passa pela zona.
   const temporada = temDueloDeDrs(conhecidas);
+  // Asa ativa de 2026 (versão 14 em diante): sem DRS, a largada já avisa.
+  const asaAtiva = conhecidas[0]?.asaAtiva === true;
   // Motor realista (versão 12 em diante): a volta traz a velocidade média e o Overtake Mode vale.
-  const realista = Boolean(conhecidas[1]?.carros.some((carro) => carro.kmh !== undefined));
+  const realista =
+    asaAtiva || Boolean(conhecidas[1]?.carros.some((carro) => carro.kmh !== undefined));
   const podeOvertake = Boolean(
     realista &&
     fonte &&
@@ -1007,7 +1030,9 @@ export function CorridaAoVivoTela({
         ? 80
         : circuitoReal?.comprimento
           ? // A velocidade de verdade: o comprimento real da pista e o tempo desta volta.
-            pista.velocidadeNaVolta(
+            velocidadeDeVerdade(
+              pista,
+              circuitoReal,
               meuNaTela.progresso,
               conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.kmh ??
                 velocidadeMedia(circuitoReal, duracaoDaVolta),
@@ -1268,7 +1293,7 @@ export function CorridaAoVivoTela({
       if (temporada && ['arrowleft', 'arrowright', 'arrowup', 'd'].includes(tecla)) {
         evento.preventDefault();
         void abrirDrs();
-      } else if (!temporada && tecla === 'b' && podeBoost && !boostLigado) {
+      } else if (!temporada && !realista && tecla === 'b' && podeBoost && !boostLigado) {
         void usarBoost();
       } else if (realista && tecla === 'o' && podeOvertake && !boostLigado) {
         void usarBoost();
@@ -1539,7 +1564,7 @@ export function CorridaAoVivoTela({
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
         {dica && fonte && !terminou && (
           <div className={st.dicaDosAtalhos} role="note">
-            <p>{t.atalhos}</p>
+            <p>{asaAtiva ? t.atalhosDaAsaAtiva : t.atalhos}</p>
             <button type="button" className={styles.botaoLink} onClick={fecharDica}>
               {t.entendi}
             </button>
@@ -1810,6 +1835,26 @@ export function CorridaAoVivoTela({
                   )}
                 </>
               )}
+            </div>
+          ) : asaAtiva ? (
+            <div className={st.cartaoDoBoost}>
+              <span className={st.rotulo}>{t.asaAtiva}</span>
+              <p className={st.detalheDoDock}>{t.asaAtivaDica}</p>
+              <span className={st.rotulo} title={t.overtakeDica}>
+                {t.overtake}
+              </span>
+              <button
+                type="button"
+                aria-pressed={boostLigado}
+                className={boostLigado ? st.botaoDoBoostLigado : st.botaoDoBoost}
+                disabled={boostLigado || !podeOvertake}
+                onClick={() => void usarBoost()}
+              >
+                {boostLigado ? t.overtakeAgora : t.usarOvertake} <kbd>O</kbd>
+              </button>
+              <p className={st.detalheDoDock} role="status">
+                {aviso ?? (!podeOvertake && !boostLigado ? t.overtakeLonge : '')}
+              </p>
             </div>
           ) : (
             <div className={st.cartaoDoBoost}>

@@ -12,6 +12,8 @@ export interface CarroNoDesenho {
   boost: boolean;
   /** Com a asa aberta no DRS, só enquanto está na zona (rastro verde). */
   drs?: boolean;
+  /** A velocidade agora (km/h): o vento em volta do seu carro cresce com ela. */
+  kmh?: number;
   /** Primeiro na tela agora. */
   lider?: boolean;
   /** Sigla curta, mostrada nos outros carros quando a câmera chega perto. */
@@ -216,6 +218,32 @@ export function desenharCorrida(
     contexto.strokeStyle = gradiente;
     contexto.lineWidth = carro.drs ? 13 : 10;
     contexto.stroke();
+
+    // Vento: riscos passando pelo seu carro, mais fortes perto da velocidade máxima.
+    const vento = carro.destaque === 'voce' ? Math.min(1, ((carro.kmh ?? 0) - 200) / 130) : 0;
+    if (vento > 0 && !prova.parado) {
+      const [cx, cy] = pista.pontoEm(posicao.progresso);
+      const [fx, fy] = pista.pontoEm(posicao.progresso + 0.003);
+      const angulo = Math.atan2(fy - cy, fx - cx);
+      const [ux, uy] = [Math.cos(angulo), Math.sin(angulo)];
+      contexto.save();
+      contexto.lineWidth = 1.6;
+      for (let risco = 0; risco < 7; risco += 1) {
+        // Cada risco corre de frente para trás, num lado do carro.
+        const fase = (((agora / (260 - vento * 120) + risco * 0.37) % 1) + 1) % 1;
+        const lado = (risco % 2 === 0 ? 1 : -1) * (14 + ((risco * 7) % 13));
+        const longe = 60 - fase * 120;
+        const comprimentoDoRisco = 18 + vento * 26;
+        const ox = cx + ux * longe - uy * lado;
+        const oy = cy + uy * longe + ux * lado;
+        contexto.strokeStyle = `rgba(255, 255, 255, ${0.35 * vento * Math.sin(fase * Math.PI)})`;
+        contexto.beginPath();
+        contexto.moveTo(ox, oy);
+        contexto.lineTo(ox - ux * comprimentoDoRisco, oy - uy * comprimentoDoRisco);
+        contexto.stroke();
+      }
+      contexto.restore();
+    }
   }
 
   // Os de trás primeiro; você e o adversário por cima de todos.

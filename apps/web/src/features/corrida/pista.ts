@@ -1,4 +1,16 @@
+import { type CircuitoDaCorrida, velocidadeMedia } from '@drs/contracts';
 import { TRACADOS } from './tracados';
+
+/**
+ * A velocidade máxima deste carro nesta volta: a de verdade da pista, um
+ * pouco mais para quem anda mais rápido que a volta média (até ±4%).
+ */
+export function maximaNaVolta(circuito: CircuitoDaCorrida, media: number) {
+  if (!circuito.velocidadeMaxima) return undefined;
+  const referencia = velocidadeMedia(circuito, circuito.tempoDaVolta);
+  const fator = referencia > 0 ? Math.min(1.04, Math.max(0.96, media / referencia)) : 1;
+  return Math.round(circuito.velocidadeMaxima * fator);
+}
 
 export interface Pista {
   /** Os pontos do traçado, para desenhar. */
@@ -16,9 +28,10 @@ export interface Pista {
   velocidadeEm: (fracao: number) => number;
   /**
    * A velocidade de verdade num ponto da volta (km/h): o perfil do traçado
-   * escalado para que a média da volta dê `media` (comprimento real ÷ tempo).
+   * escalado para que a média da volta dê `media` (comprimento real ÷ tempo)
+   * e, com `maxima`, o fim da maior reta dê a velocidade máxima de verdade.
    */
-  velocidadeNaVolta: (fracao: number, media: number) => number;
+  velocidadeNaVolta: (fracao: number, media: number, maxima?: number) => number;
   /** A zona de DRS: na maior reta, com a detecção um pouco antes. */
   zonaDoDrs: { deteccao: number; inicio: number; fim: number };
 }
@@ -27,6 +40,8 @@ const AMOSTRAS = 400;
 const MAIS_LENTO = 0.34;
 const KMH_NA_CURVA = 80;
 const KMH_NA_RETA = 330;
+/** A curva mais lenta do calendário (o grampo de Mônaco) passa disso. */
+const KMH_MINIMO = 50;
 
 /**
  * O perfil de velocidade da pista pela curva do traçado: a mudança de direção
@@ -110,9 +125,17 @@ function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
 
   // Média do perfil no tempo (a distância dividida pelo tempo de percorrer).
   const mediaDoPerfil = AMOSTRAS / total;
-  function velocidadeNaVolta(fracao: number, media: number) {
+  function velocidadeNaVolta(fracao: number, media: number, maxima?: number) {
     const i = Math.floor((((fracao % 1) + 1) % 1) * AMOSTRAS);
-    return Math.round((em(velocidades, i) / mediaDoPerfil) * media);
+    const perfil = em(velocidades, i);
+    if (!maxima || maxima <= media || mediaDoPerfil >= 1) {
+      return Math.round((perfil / mediaDoPerfil) * media);
+    }
+    // Reta: a média no meio do perfil e a máxima de verdade no topo (sem passar dela).
+    const inclinacao = (maxima - media) / (1 - mediaDoPerfil);
+    return Math.round(
+      Math.min(maxima, Math.max(KMH_MINIMO, media + (perfil - mediaDoPerfil) * inclinacao)),
+    );
   }
 
   return { distanciaNoTempo, velocidadeEm, velocidadeNaVolta, zonaDoDrs };
@@ -161,4 +184,14 @@ export function pistaDoCircuito(id: string): Pista | null {
   PISTAS.set(id, pista);
 
   return pista;
+}
+
+/** O km/h de verdade num ponto da volta: a média da volta e a máxima da pista. */
+export function velocidadeDeVerdade(
+  pista: Pick<Pista, 'velocidadeNaVolta'>,
+  circuito: CircuitoDaCorrida,
+  fracao: number,
+  media: number,
+) {
+  return pista.velocidadeNaVolta(fracao, media, maximaNaVolta(circuito, media));
 }

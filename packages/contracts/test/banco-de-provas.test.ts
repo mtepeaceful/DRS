@@ -19,26 +19,7 @@ import {
  * quebra, então as perdas de confiabilidade não pesam. A lista só pode
  * encolher: a tarefa 9 (peças com mecânica concreta) tem de zerá-la.
  */
-const PROBLEMAS_CONHECIDOS = [
-  'asa-dianteira/evolucao: dominante',
-  'asa-traseira/evolucao: dominante',
-  'assoalho/canais: dominante',
-  'assoalho/borda: dominante',
-  'laterais/rebaixo: dominante',
-  'suspensao-dianteira/pull-rod: dominante',
-  'suspensao-dianteira/anti-mergulho: dominante',
-  'suspensao-traseira/dura: dominante',
-  'suspensao-traseira/pull-rod: dominante',
-  'freios/ventilados: inutil',
-  'freios/pincas: dominante',
-  'freios/brake-by-wire: dominante',
-  'cambio/carbono: dominante',
-  'motor/evolucao: dominante',
-  'bateria/recarga: dominante',
-  'altura/baixa: dominante',
-  'balanco-de-freio/tras: inutil',
-  'diferencial/aberto: inutil',
-];
+const PROBLEMAS_CONHECIDOS: string[] = [];
 
 const neutro: EfeitoMedido = {
   segundos: { reta: 0, mista: 0, travada: 0 },

@@ -43,9 +43,10 @@ export interface NovaCorrida {
    * regras da temporada (Duelo de DRS, bateria por volta, furo e acerto);
    * 12/13 = motor realista (bateria 2026, Overtake Mode, km/h real, ultrapassagem por setores).
    * 14/15 = asa ativa de 2026: sai o DRS, a asa abre sozinha na reta.
+   * 16/17 = peças com custo: quebra pela confiabilidade mais forte, Overtake ajuda mais.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
-  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

@@ -198,7 +198,7 @@ export function CorridaPage() {
   const t = useTextos(TEXTOS);
   const id = useId();
   const conectado = Boolean(useUsuario().data);
-  const { vagas } = useMeusCarros();
+  const { vagas, carregando: carregandoCarros } = useMeusCarros();
   const primeira = Math.max(0, vagas.findIndex(Boolean));
   const [vaga, setVaga] = useState<number | null>(null);
   const [circuito, setCircuito] = useState('interlagos');
@@ -513,6 +513,7 @@ export function CorridaPage() {
 
         <Preparacao
           vagas={vagasNaLargada}
+          carregando={carregandoCarros}
           travado={Boolean(carroDaCarreira)}
           vaga={vagaEscolhida}
           aoEscolherVaga={modo === 'carreira' && carreiraAtiva ? undefined : setVaga}

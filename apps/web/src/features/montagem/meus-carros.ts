@@ -242,7 +242,8 @@ export function useMeusCarros() {
   return {
     ...carros,
     naConta: conectado,
-    carregando: conectado && daConta.isPending,
+    // Enquanto a sessão não responde, ainda não dá para saber se há carro na conta.
+    carregando: usuario.isPending || (conectado && daConta.isPending),
     erro: salvar.error,
     guardar: useCallback(
       (vaga: number, carro: CarroMontadoDTO, expor = false) =>

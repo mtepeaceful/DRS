@@ -92,6 +92,11 @@ function centroNoLimite(centro: number, metade: number) {
 
 const AMBAR = '#f5c400';
 
+/** Distância (em voltas) em que o carro de trás já sai para o lado. */
+const COLADO_NA_TELA = 0.008;
+/** Quanto o carro sai para o lado (a pista tem 40 de largura). */
+const DESVIO_LATERAL = 10;
+
 export function desenharCorrida(
   contexto: CanvasRenderingContext2D,
   largura: number,
@@ -273,6 +278,23 @@ export function desenharCorrida(
       return pa - pb || a.posicao.progresso - b.posicao.progresso;
     });
 
+  // Lado na pista: carro colado no da frente vai para o lado oposto ao dele
+  // (sai do vácuo), em vez de ficar todo mundo em fila no mesmo traço.
+  const lados = new Map<number, number>();
+  const naPista = posicoes
+    .map((posicao, indice) => ({ indice, posicao }))
+    .filter(({ posicao }) => posicao.ativo && !posicao.noBox)
+    .sort((a, b) => b.posicao.progresso - a.posicao.progresso);
+  let ladoAnterior = 0;
+  naPista.forEach(({ indice, posicao }, i) => {
+    const frente = naPista[i - 1];
+    const distancia = frente ? frente.posicao.progresso - posicao.progresso : Infinity;
+    const perto = Math.max(0, 1 - distancia / COLADO_NA_TELA);
+    const lado = perto > 0 ? (ladoAnterior >= 0 ? -1 : 1) : 0;
+    lados.set(indice, lado * perto * DESVIO_LATERAL);
+    ladoAnterior = perto > 0 ? lado : 0;
+  });
+
   contexto.textBaseline = 'middle';
   // As siglas não se atropelam: num bolo de carros, só a do primeiro aparece.
   const siglas: [number, number][] = [];
@@ -284,6 +306,11 @@ export function desenharCorrida(
     let [x, y] = pista.pontoEm(posicao.progresso);
     const [fx, fy] = pista.pontoEm(posicao.progresso + 0.003);
     let direcao = Math.atan2(fy - y, fx - x);
+    const desvio = lados.get(indice) ?? 0;
+    if (desvio) {
+      x += -Math.sin(direcao) * desvio;
+      y += Math.cos(direcao) * desvio;
+    }
     if (posicao.noBox) {
       // No box: um pouco para dentro da pista, perto da linha, de lado.
       x += Math.cos(angulo) * 38;

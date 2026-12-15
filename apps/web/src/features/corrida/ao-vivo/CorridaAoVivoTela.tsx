@@ -14,8 +14,11 @@ import {
   type FimDaCorridaDTO,
   type MudancaDaVoltaDTO,
   JANELA_DO_BOOST,
+  circuitoDaCorrida,
   MODOS_DO_MOTOR,
   multiplicadorDeRisco,
+  OVERTAKE_MODE,
+  velocidadeMedia,
   nivelDeRisco,
   VOLTA_DO_DRS,
   type VoltaDaCorrida,
@@ -61,6 +64,8 @@ const VELOCIDADES = [1, 2, 4, 8] as const;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
 /** O zoom pequeno da câmera que segue o seu carro. */
 const ZOOM_DA_CAMERA = 1.7;
+/** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
+const COMPRIMENTO_MEDIO = 5.3;
 
 type BandeiraNaTela = Exclude<BandeiraDaCorrida, 'verde'> | 'verde' | 'quadriculada';
 
@@ -170,6 +175,14 @@ const TEXTOS = {
     boostLonge: `Chegue a ${JANELA_DO_BOOST} s do carro da frente para usar.`,
     boostAcabou: 'As cargas acabaram.',
     boostPronto: 'Pronto',
+    overtake: 'Overtake Mode',
+    usarOvertake: 'Ligar Overtake',
+    overtakeAgora: 'Overtake ligado nesta volta',
+    overtakeLonge: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente, com bateria, para ligar.`,
+    overtakeNaoPegou:
+      'O Overtake não ligou: ele só vale a até 1 s do carro da frente, com bateria, fora das bandeiras.',
+    overtakeDica:
+      'Mais potência elétrica por 1 volta: ganha na reta e ajuda a passar, mas gasta bateria.',
     recarregando: (voltas: number) =>
       `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
@@ -286,6 +299,14 @@ const TEXTOS = {
     boostLonge: `Get within ${JANELA_DO_BOOST} s of the car ahead to use it.`,
     boostAcabou: 'No charges left.',
     boostPronto: 'Ready',
+    overtake: 'Overtake Mode',
+    usarOvertake: 'Turn on Overtake',
+    overtakeAgora: 'Overtake on for this lap',
+    overtakeLonge: `Get within ${OVERTAKE_MODE.janela} s of the car ahead, with battery, to use it.`,
+    overtakeNaoPegou:
+      'Overtake did not kick in: it only works within 1 s of the car ahead, with battery, under green flag.',
+    overtakeDica:
+      'More electric power for 1 lap: faster on the straight and easier to pass, but it drains the battery.',
     recarregando: (voltas: number) =>
       `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
@@ -397,6 +418,14 @@ export function CorridaAoVivoTela({
   const locale = useLocale();
   const mensagem = useMensagemDaConta();
   const pista = pistaDoCircuito(corrida.circuito);
+  const circuitoReal = circuitoDaCorrida(corrida.circuito);
+  // A câmera chega mais perto nas pistas longas: Spa parece maior que Mônaco.
+  const zoomDaPista =
+    ZOOM_DA_CAMERA *
+    Math.min(
+      1.35,
+      Math.max(0.75, (circuitoReal?.comprimento ?? COMPRIMENTO_MEDIO) / COMPRIMENTO_MEDIO),
+    );
   const { voce } = corrida;
   const carreira = fonte?.carreira;
   // O destaque de adversário: o rival (o da carreira também), ou todos os outros jogadores da sala.
@@ -685,7 +714,7 @@ export function CorridaAoVivoTela({
         const alvo = {
           x: alvoX,
           y: alvoY,
-          zoom: seguindo && meuNaPista?.ativo ? ZOOM_DA_CAMERA : 1,
+          zoom: seguindo && meuNaPista?.ativo ? zoomDaPista : 1,
         };
         const atual = camera.current ?? alvo;
         const suave = parado ? 1 : 1 - Math.exp(-segundos * 3);
@@ -759,6 +788,7 @@ export function CorridaAoVivoTela({
     meuNome,
     seguindo,
     mapa,
+    zoomDaPista,
   ]);
 
   // O canvas acompanha o tamanho da caixa (e a densidade da tela).
@@ -917,6 +947,20 @@ export function CorridaAoVivoTela({
 
   // O Duelo de DRS na volta em que o seu carro passa pela zona.
   const temporada = temDueloDeDrs(conhecidas);
+  // Motor realista (versão 12 em diante): a volta traz a velocidade média e o Overtake Mode vale.
+  const realista = Boolean(conhecidas[1]?.carros.some((carro) => carro.kmh !== undefined));
+  const podeOvertake = Boolean(
+    realista &&
+    fonte &&
+    antes &&
+    antes.tempo !== null &&
+    antes.bateria >= OVERTAKE_MODE.gasto &&
+    distanciaNaVolta !== null &&
+    distanciaNaVolta <= OVERTAKE_MODE.janela &&
+    voltaDoMeu >= 2 &&
+    (conhecidas[voltaDoMeu - 1]?.bandeira ?? 'verde') === 'verde' &&
+    voltaDoMeu >= Math.max(1, andadas - 1),
+  );
   const janela =
     temporada && pista && voce !== null
       ? janelaDoDrs(pista.zonaDoDrs, quadro.posicoes[voce]?.progresso ?? 0)
@@ -961,10 +1005,17 @@ export function CorridaAoVivoTela({
     pista && meuNaTela?.ativo
       ? meuNaTela.noBox
         ? 80
-        : Math.round(
-            pista.velocidadeEm(meuNaTela.progresso) *
-              Math.min(1.05, corrida.tempoDaVolta / Math.max(1, duracaoDaVolta)),
-          )
+        : circuitoReal?.comprimento
+          ? // A velocidade de verdade: o comprimento real da pista e o tempo desta volta.
+            pista.velocidadeNaVolta(
+              meuNaTela.progresso,
+              conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.kmh ??
+                velocidadeMedia(circuitoReal, duracaoDaVolta),
+            )
+          : Math.round(
+              pista.velocidadeEm(meuNaTela.progresso) *
+                Math.min(1.05, corrida.tempoDaVolta / Math.max(1, duracaoDaVolta)),
+            )
       : 0;
   const voltaCorrendo =
     typeof tempoAntes === 'number' ? Math.max(0, quadro.relogio - tempoAntes) : null;
@@ -1023,7 +1074,9 @@ export function CorridaAoVivoTela({
       return;
     }
     const refeitas = await mudarVolta(volta, { boost: true });
-    if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) setAviso(t.boostNaoPegou);
+    if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) {
+      setAviso(realista ? t.overtakeNaoPegou : t.boostNaoPegou);
+    }
   }
 
   async function confirmarBox(composto: Composto) {
@@ -1148,6 +1201,15 @@ export function CorridaAoVivoTela({
     .slice(0, quadro.voltaDoLider + 1)
     .flatMap((volta) => volta.eventos)
     .filter((evento) => terminou || evento.tipo !== 'volta-mais-rapida')
+    // Tentativas e Overtake de todo mundo enchem o registro: ficam só os seus e os do rival.
+    .filter(
+      (evento) =>
+        (evento.tipo !== 'tentativa' && evento.tipo !== 'overtake') ||
+        evento.carro === voce ||
+        evento.alvo === voce ||
+        ehRival(evento.carro ?? -1) ||
+        ehRival(evento.alvo ?? -1),
+    )
     .reverse();
   const podePausar = !sincronizada && !terminou;
 
@@ -1207,6 +1269,8 @@ export function CorridaAoVivoTela({
         evento.preventDefault();
         void abrirDrs();
       } else if (!temporada && tecla === 'b' && podeBoost && !boostLigado) {
+        void usarBoost();
+      } else if (realista && tecla === 'o' && podeOvertake && !boostLigado) {
         void usarBoost();
       } else if (tecla === 'p' && !ultimaVolta && !confirmandoBox) {
         primeiroPneu.current?.focus();
@@ -1727,6 +1791,25 @@ export function CorridaAoVivoTela({
                   ? t.defenda(nome(atacante))
                   : textoDoDrs}
               </p>
+              {realista && (
+                <>
+                  <span className={st.rotulo} title={t.overtakeDica}>
+                    {t.overtake}
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={boostLigado}
+                    className={boostLigado ? st.botaoDoBoostLigado : st.botaoDoBoost}
+                    disabled={boostLigado || !podeOvertake}
+                    onClick={() => void usarBoost()}
+                  >
+                    {boostLigado ? t.overtakeAgora : t.usarOvertake} <kbd>O</kbd>
+                  </button>
+                  {!podeOvertake && !boostLigado && (
+                    <p className={st.detalheDoDock}>{t.overtakeLonge}</p>
+                  )}
+                </>
+              )}
             </div>
           ) : (
             <div className={st.cartaoDoBoost}>

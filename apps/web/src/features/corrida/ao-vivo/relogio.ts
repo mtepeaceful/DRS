@@ -74,8 +74,13 @@ export function posicaoNoRelogio(
       if (box !== null && decorrido < box) {
         return { progresso: volta - 1, noBox: true, ativo: true };
       }
-      const andando = fim - inicio - (box ?? 0);
-      const parte = andando > 0 ? (decorrido - (box ?? 0)) / andando : 1;
+      const parciais = voltas[volta]?.carros[carro]?.parciais;
+      const parte = parciais
+        ? parteNosSetores(t, inicio + (box ?? 0), parciais, fim)
+        : (() => {
+            const andando = fim - inicio - (box ?? 0);
+            return andando > 0 ? (decorrido - (box ?? 0)) / andando : 1;
+          })();
       return naPista(volta - 1, Math.min(1, Math.max(0, parte)), { noBox: false, ativo: true });
     }
   }
@@ -95,6 +100,29 @@ export function posicaoNoRelogio(
     noBox: false,
     ativo: ultima === voltas.length - 1,
   };
+}
+
+/**
+ * Motor realista: a volta tem 3 setores de mesmo tempo nominal e o motor
+ * manda o tempo de corrida ao fim do 1º e do 2º. O carro anda cada setor no
+ * seu tempo, então quem passa no meio da volta aparece passando ali.
+ */
+export function parteNosSetores(
+  t: number,
+  saida: number,
+  parciais: readonly number[],
+  fim: number,
+) {
+  const marcos = [saida, parciais[0] ?? saida, parciais[1] ?? fim, fim];
+  for (let setor = 0; setor < 3; setor += 1) {
+    const de = marcos[setor] as number;
+    const ate = marcos[setor + 1] as number;
+    if (t < ate || setor === 2) {
+      const dentro = ate > de ? (t - de) / (ate - de) : 1;
+      return (setor + Math.min(1, Math.max(0, dentro))) / 3;
+    }
+  }
+  return 1;
 }
 
 /** Até onde o relógio pode andar: o primeiro carro na pista a ficar sem voltas conhecidas. */

@@ -1,9 +1,11 @@
-import type {
-  BandeiraDaCorrida,
-  Clima,
-  Composto,
-  CorridaAoVivoDTO,
-  VoltaDaCorrida,
+import {
+  type BandeiraDaCorrida,
+  circuitoDaCorrida,
+  type Clima,
+  type Composto,
+  type CorridaAoVivoDTO,
+  velocidadeMedia,
+  type VoltaDaCorrida,
 } from '@drs/contracts';
 import type { Pista } from '../pista';
 import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
@@ -36,7 +38,10 @@ export interface CarroNoQuadro {
   direcao: number;
   /** Lado na pista, de −1 a 1. Fica em 0 até o motor mandar o lado. */
   faixa: number;
-  /** Velocidade na tela (km/h), pelo traçado. */
+  /**
+   * Velocidade na tela (km/h): o perfil do traçado escalado pela média real
+   * da volta (comprimento da pista ÷ tempo da volta do motor).
+   */
   kmh: number;
   noBox: boolean;
   ativo: boolean;
@@ -87,7 +92,7 @@ export interface OpcoesDoQuadro {
 
 /** O quadro da corrida no relógio `t`. */
 export function quadroDaCorrida(
-  corrida: Pick<CorridaAoVivoDTO, 'carros' | 'voltas' | 'tempoDaVolta'>,
+  corrida: Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta'>,
   voltas: readonly VoltaDaCorrida[],
   t: number,
   pista: Pista,
@@ -104,6 +109,7 @@ export function quadroDaCorrida(
   const fase = faseDoSafetyCar(voltas, volta);
   const duelo = temDueloDeDrs(voltas);
   const primeiro = ordem[0] ?? 0;
+  const circuito = circuitoDaCorrida(corrida.circuito);
 
   const carros = corrida.carros.map((carro, indice): CarroNoQuadro => {
     const posicao = posicoes[indice] as PosicaoNaTela;
@@ -124,7 +130,15 @@ export function quadroDaCorrida(
       ponto: [x, y],
       direcao: Math.atan2(fy - y, fx - x),
       faixa: 0,
-      kmh: posicao.ativo && !posicao.noBox ? pista.velocidadeEm(fracao) : 0,
+      kmh:
+        posicao.ativo && !posicao.noBox
+          ? circuito?.comprimento
+            ? pista.velocidadeNaVolta(
+                fracao,
+                daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
+              )
+            : pista.velocidadeEm(fracao)
+          : 0,
       noBox: posicao.noBox,
       ativo: posicao.ativo,
       composto: pneu?.composto ?? null,

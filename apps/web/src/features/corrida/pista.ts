@@ -14,6 +14,11 @@ export interface Pista {
   distanciaNoTempo: (fracaoDoTempo: number) => number;
   /** A velocidade num ponto da volta (km/h, aproximada pela curva do traçado). */
   velocidadeEm: (fracao: number) => number;
+  /**
+   * A velocidade de verdade num ponto da volta (km/h): o perfil do traçado
+   * escalado para que a média da volta dê `media` (comprimento real ÷ tempo).
+   */
+  velocidadeNaVolta: (fracao: number, media: number) => number;
   /** A zona de DRS: na maior reta, com a detecção um pouco antes. */
   zonaDoDrs: { deteccao: number; inicio: number; fim: number };
 }
@@ -103,7 +108,14 @@ function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
     );
   }
 
-  return { distanciaNoTempo, velocidadeEm, zonaDoDrs };
+  // Média do perfil no tempo (a distância dividida pelo tempo de percorrer).
+  const mediaDoPerfil = AMOSTRAS / total;
+  function velocidadeNaVolta(fracao: number, media: number) {
+    const i = Math.floor((((fracao % 1) + 1) % 1) * AMOSTRAS);
+    return Math.round((em(velocidades, i) / mediaDoPerfil) * media);
+  }
+
+  return { distanciaNoTempo, velocidadeEm, velocidadeNaVolta, zonaDoDrs };
 }
 
 const PISTAS = new Map<string, Pista>();

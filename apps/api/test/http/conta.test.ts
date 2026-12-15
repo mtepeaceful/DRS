@@ -1357,6 +1357,29 @@ describe('corridas ao vivo', () => {
     expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas);
   });
 
+  it('o carro do god mode corre, mas fica fora da economia', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const cookie = await piloto('mello');
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/god-mode',
+      payload: { ligado: true },
+      headers: { origin: SITE, cookie },
+    });
+    const semLimite = { ...carro, nome: 'Sem limite', godMode: true };
+    const guardado = await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: { vagas: [semLimite, null], exposto: 0 },
+      headers: { origin: SITE, cookie },
+    });
+    expect(guardado.statusCode).toBe(200);
+
+    const fim = await correr(cookie);
+    expect(fim.fim).toMatchObject({ godMode: true, creditosGanhos: 0, pontosGanhos: null });
+    expect(fim.fim.recompensas).toBeUndefined();
+  });
+
   it('não acha corrida que não existe', async () => {
     await criarApp();
 

@@ -58,9 +58,9 @@ function conectar(pontos = 0) {
 }
 
 describe('Duelo de DRS na tela da corrida', () => {
-  it('o botão aceso do DRS (ou Espaço) abre a asa na hora e mostra o resultado', async () => {
+  it('o botão aceso do DRS (ou Espaço) abre a asa na hora e mostra o resultado (até a versão 13)', async () => {
     conectar();
-    const corrida = servidorDeCorrida({ circuito: 'monza' });
+    const corrida = servidorDeCorrida({ circuito: 'monza', asaAtiva: false });
     servidor.use(...corrida.rotas);
     const { usuario } = renderizar('/corrida');
 

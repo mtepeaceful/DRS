@@ -1334,7 +1334,7 @@ describe('corridas ao vivo', () => {
     expect(segunda.fim.recompensas.sequencia).toBeNull();
   });
 
-  it('o Duelo de DRS e o acerto chegam ao motor e o replay refaz igual', async () => {
+  it('a asa ativa (sem DRS) e o acerto chegam ao motor e o replay refaz igual', async () => {
     await criarApp();
     await piloto('Gabi', 'mercedes');
     const mello = await piloto('Mello');
@@ -1349,7 +1349,9 @@ describe('corridas ao vivo', () => {
       voltas.push((await postar(`/corridas/${id}/volta`, { decisao: comDrs }, mello)).json().volta);
     }
     expect(voltas.every((volta) => volta.carros[0].boosts === 0)).toBe(true);
-    expect(voltas.some((volta) => typeof volta.carros[0].drs === 'boolean')).toBe(true);
+    // Versão 14: asa ativa de 2026. O DRS pedido é ignorado e nem aparece nas voltas.
+    expect(voltas.every((volta) => volta.carros[0].drs === undefined)).toBe(true);
+    expect(voltas.some((volta) => volta.carros[0].kmh !== undefined)).toBe(true);
     const { fim } = (await postar(`/corridas/${id}/fim`, {}, mello)).json();
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
     expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas);

@@ -4,7 +4,7 @@ import type { IdDaMissao, TipoDeConquista } from '@drs/contracts';
 export const NOMES_DAS_CONQUISTAS = {
   pt: {
     ultrapassagem: 'Ultrapassagem',
-    'drs-perfeito': 'DRS perfeito',
+    'drs-perfeito': 'Na hora certa',
     'box-rapido': 'Box rápido',
     'volta-mais-rapida': 'Volta mais rápida',
     'largada-boa': 'Largada boa',
@@ -12,7 +12,7 @@ export const NOMES_DAS_CONQUISTAS = {
   },
   en: {
     ultrapassagem: 'Overtake',
-    'drs-perfeito': 'Perfect DRS',
+    'drs-perfeito': 'Perfect timing',
     'box-rapido': 'Fast pit stop',
     'volta-mais-rapida': 'Fastest lap',
     'largada-boa': 'Great start',
@@ -23,7 +23,8 @@ export const NOMES_DAS_CONQUISTAS = {
 export const NOMES_DAS_MISSOES = {
   pt: {
     ultrapassagens: (meta: number) => `Faça ${meta} ultrapassagens`,
-    'drs-perfeito': (meta: number) => `Abra o DRS na hora ${meta} vezes`,
+    'drs-perfeito': (meta: number) =>
+      `Passe ${meta} vezes no Overtake (ou no DRS, nas corridas antigas)`,
     'box-rapido': () => 'Faça um box rápido',
     posicoes: (meta: number) => `Ganhe ${meta} posições`,
     'top-10': () => 'Termine no top 10',
@@ -32,7 +33,7 @@ export const NOMES_DAS_MISSOES = {
   },
   en: {
     ultrapassagens: (meta: number) => `Make ${meta} overtakes`,
-    'drs-perfeito': (meta: number) => `Open DRS on time ${meta} times`,
+    'drs-perfeito': (meta: number) => `Pass ${meta} times with Overtake (or DRS, in older races)`,
     'box-rapido': () => 'Make a fast pit stop',
     posicoes: (meta: number) => `Gain ${meta} places`,
     'top-10': () => 'Finish in the top 10',

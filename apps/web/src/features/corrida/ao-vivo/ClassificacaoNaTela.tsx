@@ -7,8 +7,11 @@ import {
   type ResultadoDaSessao,
   SESSOES_DA_CLASSIFICACAO,
   TEMPO_PARA_DECIDIR,
+  circuitoDaCorrida,
 } from '@drs/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
+import { cenarioDaPista } from './cenario';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { pistaDoCircuito } from '../pista';
 import { type CarroNoDesenho, desenharCorrida } from './desenhar';
@@ -408,6 +411,22 @@ export function ClassificacaoNaTela({
     if (fase === 'decidindo') prontoRef.current?.focus({ preventScroll: true });
   }, [fase]);
 
+  // O mesmo cenário da corrida (zebras, brita, arquibancadas…); no PC fraco, só o essencial.
+  const leve = useMemo(
+    () =>
+      escolhaDeQualidade() === 'leve' ||
+      (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 4) <= 2),
+    [],
+  );
+  const cenario = useMemo(() => {
+    // Sem Path2D (fora do navegador), fica a pista simples.
+    if (typeof Path2D === 'undefined') return undefined;
+    const real = circuitoDaCorrida(corrida.circuito);
+    return pista && real
+      ? cenarioDaPista(pista, corrida.circuito, real.comprimento ?? 5, leve)
+      : undefined;
+  }, [pista, corrida.circuito, leve]);
+
   // A volta rápida de todos no mapa: cada carro dá uma volta e o tempo aparece quando cruza a linha.
   useEffect(() => {
     let quadro = 0;
@@ -444,14 +463,14 @@ export function ClassificacaoNaTela({
             ativo: true,
           })),
           false,
-          { agora, parado: reduzido() },
+          { agora, parado: reduzido(), ...(cenario ? { cenario } : {}) },
         );
       }
       quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [pista, cores, voce, corrida.carros, meuNome]);
+  }, [pista, cores, voce, corrida.carros, meuNome, cenario]);
 
   useEffect(() => {
     const elemento = canvas.current;

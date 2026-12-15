@@ -87,9 +87,25 @@ export function mensagensDoRadio(
   for (let numero = 0; numero <= ultima; numero += 1) {
     const volta = voltas[numero];
     if (!volta) continue;
-    const posicaoNa = (indice: number) => volta.ordem.indexOf(indice) + 1;
+    // A ordem no momento de cada evento: começa na da volta anterior e anda a
+    // cada ultrapassagem (a ordem do fim da volta já conta as que vêm depois).
+    const corrente = [...(voltas[numero - 1]?.ordem ?? volta.ordem)];
+    const posicaoNa = (indice: number) =>
+      (corrente.includes(indice) ? corrente.indexOf(indice) : volta.ordem.indexOf(indice)) + 1;
 
     volta.eventos.forEach((evento, ordem) => {
+      if (
+        evento.tipo === 'ultrapassagem' &&
+        evento.carro !== undefined &&
+        evento.alvo !== undefined
+      ) {
+        const de = corrente.indexOf(evento.carro);
+        const para = corrente.indexOf(evento.alvo);
+        if (de > para && para >= 0) {
+          corrente.splice(de, 1);
+          corrente.splice(para, 0, evento.carro);
+        }
+      }
       const id = `${numero}-${evento.tipo}-${ordem}`;
       if (evento.tipo === 'volta-mais-rapida' && !terminou) return;
       const meu = voce !== null && evento.carro === voce;

@@ -94,6 +94,12 @@ export function materialRealista(material: Material): Material {
     }
   }
 
+  // Logos recortados (alphaMode MASK): o recorte usa o antisserrilhado que a
+  // tela já faz (MSAA), e a borda do logo sai lisa em vez de em degraus.
+  if (novo.alphaTest > 0) {
+    novo.alphaToCoverage = true;
+  }
+
   acertados.set(material, novo);
   return novo;
 }

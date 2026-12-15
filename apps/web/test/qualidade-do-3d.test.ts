@@ -4,6 +4,7 @@ import {
   ULTIMO_DEGRAU,
   resolucaoCheia,
   resolucaoNoDegrau,
+  resolucaoParada,
 } from '../src/features/garagem/qualidade';
 
 const forte = { densidade: 1, forte: true, leve: false };
@@ -33,5 +34,15 @@ describe('resolução do palco 3D', () => {
     expect(resolucaoNoDegrau(2, 2)).toBe(1);
     expect(resolucaoNoDegrau(2, ULTIMO_DEGRAU)).toBe(1);
     expect(resolucaoNoDegrau(1, 1)).toBe(1);
+  });
+
+  it('no médio, parado, desenha 1,5x mais nítido dentro do orçamento; leve e forte não mudam', () => {
+    expect(resolucaoParada(800, 450, comum)).toBe(1.5);
+    expect(resolucaoParada(800, 450, { ...comum, densidade: 2 })).toBe(2);
+    expect(resolucaoParada(800, 450, forte)).toBe(2);
+    expect(resolucaoParada(800, 450, { ...comum, leve: true })).toBe(1);
+    const grande = resolucaoParada(1920, 1080, comum);
+    expect(1920 * 1080 * grande * grande).toBeLessThanOrEqual(ORCAMENTO_DE_PIXELS + 1);
+    expect(grande).toBeGreaterThanOrEqual(1);
   });
 });

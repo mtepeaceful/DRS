@@ -37,10 +37,12 @@ interface Opcoes {
   semente?: number;
   /** Uma corrida que ficou no meio, com tantas voltas andadas (o F5). */
   retomar?: number;
+  /** false: corrida com DRS (até a versão 13); padrão: asa ativa de 2026. */
+  asaAtiva?: boolean;
 }
 
 /** O grid como o servidor monta: você, o rival (se houver) e os 22 pilotos oficiais. */
-function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
+function montar({ circuito = 'monza', rival, semente = 3, asaAtiva }: Opcoes) {
   const pista = circuitoDaCorrida(circuito);
   const meu = carroParaCorrida('voce', carroDeTeste, null, ESTRATEGIA_PADRAO);
   if (!pista || !meu) throw new Error('dados de teste');
@@ -65,6 +67,7 @@ function montar({ circuito = 'monza', rival, semente = 3 }: Opcoes) {
     voltas,
     carros,
     clima: 'seco' as const,
+    ...(asaAtiva === undefined ? {} : { asaAtiva }),
   };
   const motor = new CorridaAoVivo(pedido);
   const largada = motor.largada();

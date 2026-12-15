@@ -110,8 +110,9 @@ describe('corrida de treino', () => {
       await screen.findByRole('img', { name: /Mapa de Interlagos/ }, { timeout: 8000 }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: /Box: macio/ })).toBeVisible();
-    // No lugar do boost, o Duelo de DRS (o botão acende só a 1 s do carro da frente).
-    expect(screen.getByRole('button', { name: /DRS/ })).toBeVisible();
+    // Regras de 2026: sem DRS (a asa ativa é sozinha); para passar, o Overtake Mode.
+    expect(screen.queryByRole('button', { name: /DRS/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Ligar Overtake/ })).toBeVisible();
     await waitFor(() =>
       expect(
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),

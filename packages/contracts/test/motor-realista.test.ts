@@ -11,6 +11,7 @@ import {
   gridDeReserva,
   montagemPadrao,
   OVERTAKE_MODE,
+  retaComAsaAtiva,
   paraLargada,
   perdaDoClipping,
   saldoRealista,
@@ -43,7 +44,11 @@ function voce(valor = 73) {
   );
 }
 
-function nova(id: string, semente: number, extras: { incidentes?: boolean } = {}) {
+function nova(
+  id: string,
+  semente: number,
+  extras: { incidentes?: boolean; asaAtiva?: boolean } = {},
+) {
   const circuito = pista(id);
   return new CorridaAoVivo({
     semente,
@@ -188,4 +193,38 @@ describe('motor realista (versão 12)', () => {
     expect(parte).toBeLessThan(0.11);
     expect(posicaoAtaque / corridas - posicaoAuto / corridas).toBeGreaterThan(1.5);
   }, 120_000);
+
+  it('asa ativa (versão 14): sem DRS, a largada avisa e as ultrapassagens continuam', () => {
+    let passesComAsa = 0;
+    let passesComDrs = 0;
+    for (const circuito of ['monza', 'interlagos', 'bahrain', 'hungaroring']) {
+      for (const semente of [11, 23, 37]) {
+        const comAsa = nova(circuito, semente);
+        const largada = comAsa.largada();
+        expect(largada.asaAtiva).toBe(true);
+        const voltas = comAsa.terminar();
+        for (const volta of voltas) {
+          for (const carro of volta.carros) expect(carro.drs).toBeUndefined();
+          expect(volta.eventos.some((e) => e.tipo === 'drs' || e.tipo === 'drs-habilitado')).toBe(
+            false,
+          );
+          passesComAsa += volta.eventos.filter((e) => e.tipo === 'ultrapassagem').length;
+        }
+        const comDrs = nova(circuito, semente, { asaAtiva: false });
+        expect(comDrs.largada().asaAtiva).toBeUndefined();
+        for (const volta of comDrs.terminar()) {
+          passesComDrs += volta.eventos.filter((e) => e.tipo === 'ultrapassagem').length;
+        }
+      }
+    }
+    // Sem DRS passa menos, mas não some: o Overtake Mode segura a briga.
+    expect(passesComAsa).toBeGreaterThan(passesComDrs * 0.65);
+    expect(passesComAsa).toBeLessThan(passesComDrs);
+  });
+
+  it('asa ativa: a reta de quem tem asa de muita carga perde menos', () => {
+    expect(retaComAsaAtiva(60, false)).toBe(60);
+    expect(retaComAsaAtiva(60, true)).toBeCloseTo(63.2);
+    expect(retaComAsaAtiva(60, true) - 60).toBeGreaterThan(retaComAsaAtiva(80, true) - 80);
+  });
 });

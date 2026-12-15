@@ -26,7 +26,7 @@ const pista = (id: string) => existe(CIRCUITOS_DA_CORRIDA.find((c) => c.id === i
 function correr(
   semente: number,
   id = 'interlagos',
-  extras: { voltas?: number; realista?: boolean } = {},
+  extras: { voltas?: number; realista?: boolean; asaAtiva?: boolean } = {},
 ) {
   const circuito = pista(id);
   const carros = carrosOficiais(reserva, circuito, semente, 'seco', 0);
@@ -37,6 +37,7 @@ function correr(
     carros,
     clima: 'seco',
     ...(extras.realista === undefined ? {} : { realista: extras.realista }),
+    ...(extras.asaAtiva === undefined ? {} : { asaAtiva: extras.asaAtiva }),
   });
   corrida.largada();
   return { corrida, carros, circuito, voltas: corrida.terminar() };
@@ -136,8 +137,8 @@ describe('regras da temporada', () => {
     expect(furosOficiais).toBe(0);
   });
 
-  it('o DRS só abre da 3ª volta em diante, a menos de 1 s do carro da frente', () => {
-    const { corrida, voltas } = correr(9);
+  it('o DRS só abre da 3ª volta em diante, a menos de 1 s do carro da frente (até a versão 13)', () => {
+    const { corrida, voltas } = correr(9, 'interlagos', { asaAtiva: false });
     for (const volta of voltas) {
       for (const evento of volta.eventos.filter((e) => e.tipo === 'drs')) {
         expect(evento.volta).toBeGreaterThanOrEqual(VOLTA_DO_DRS);
@@ -155,16 +156,23 @@ describe('regras da temporada', () => {
     expect(primeiro).toBeGreaterThan(habilitado);
   });
 
-  it('não tem DRS na chuva nem com a pista neutralizada', () => {
+  it('não tem DRS na chuva nem com a pista neutralizada (até a versão 13)', () => {
     const circuito = pista('spa');
     const carros = carrosOficiais(reserva, circuito, 3, 'leve', 0);
-    const corrida = new CorridaAoVivo({ semente: 3, circuito, voltas: 12, carros, clima: 'leve' });
+    const corrida = new CorridaAoVivo({
+      semente: 3,
+      circuito,
+      voltas: 12,
+      carros,
+      clima: 'leve',
+      asaAtiva: false,
+    });
     corrida.largada();
     const voltas = corrida.terminar();
     expect(voltas.flatMap((v) => v.eventos).some((e) => e.tipo === 'drs')).toBe(false);
 
     for (let semente = 1; semente <= 80; semente += 1) {
-      const { voltas: seco } = correr(semente, 'interlagos');
+      const { voltas: seco } = correr(semente, 'interlagos', { asaAtiva: false });
       for (const volta of seco) {
         if (volta.bandeira === 'sc' || volta.bandeira === 'vsc') {
           expect(volta.eventos.some((e) => e.tipo === 'drs')).toBe(false);
@@ -181,12 +189,19 @@ describe('regras da temporada', () => {
     expect(qualidadeDoDrs(0.2)).toBe(0.3);
   });
 
-  it('com o DRS bem aberto e a defesa do lado errado passa mais do que sem abrir', () => {
+  it('com o DRS bem aberto e a defesa do lado errado passa mais do que sem abrir (até a versão 13)', () => {
     let comDrs = 0;
     let semDrs = 0;
     for (let semente = 1; semente <= 60; semente += 1) {
       const { carros, circuito } = correr(semente, 'monza');
-      const pedido = { semente, circuito, voltas: 12, carros, clima: 'seco' as const };
+      const pedido = {
+        semente,
+        circuito,
+        voltas: 12,
+        carros,
+        clima: 'seco' as const,
+        asaAtiva: false,
+      };
       const contar = (decisao: DecisaoDaVolta) => {
         const corrida = refazerCorridaAoVivo(
           pedido,

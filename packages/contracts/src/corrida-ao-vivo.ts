@@ -206,7 +206,7 @@ export function gastoDaBateria(circuito: CircuitoDaCorrida, motor: ModoDoMotor) 
 /** Sem bateria (clipping): perde até 0,8 s por volta, até recarregar. */
 export const PERDA_SEM_BATERIA = 0.8;
 /**
- * Motor realista (versões 12 e 13). A bateria é um orçamento por volta, como
+ * Motor realista (versões 12 a 15). A bateria é um orçamento por volta, como
  * na F1 de 2026: 100 ≈ 4 MJ. Recarrega nas frenagens (com a eficiência do
  * atributo energia) e gasta nas retas. Econômico recarrega (lift and coast,
  * super clipping) e perde ~0,3 s; normal empata na pista média, esvazia nas
@@ -256,6 +256,19 @@ export function perdaDoClipping(falta: number) {
 export const OVERTAKE_MODE = { janela: 1, gasto: 8, ganho: 0.35, ajuda: 0.3 } as const;
 
 /** O comprimento da pista em km (sem o dado: uma pista média). */
+/**
+ * Asa ativa de 2026 (versões 14 e 15): na reta as asas abrem sozinhas e o
+ * arrasto cai, então quem tem asa de muita carga perde menos ali. A reta do
+ * carro recupera esta parte do que falta para 100. Sem DRS, o Overtake Mode
+ * ajuda mais a passar e os bots usam mais (mesmo assim, uns 20% menos ultrapassagens que com DRS).
+ */
+export const ASA_ATIVA = { recupera: 0.08, ajudaDoOvertake: 0.75, usoDosBots: 0.8 } as const;
+
+/** A nota de reta com a asa ativa (sem ela, igual). */
+export function retaComAsaAtiva(reta: number, asaAtiva: boolean) {
+  return asaAtiva ? reta + (100 - reta) * ASA_ATIVA.recupera : reta;
+}
+
 export function comprimentoDaPista(circuito: CircuitoDaCorrida) {
   return circuito.comprimento ?? 5.3;
 }
@@ -687,6 +700,8 @@ export const voltaDaCorridaSchema = z.object({
   bandeira: z.enum(BANDEIRAS_DA_CORRIDA).optional(),
   /** Onde foi o incidente da amarela, de 0 a 1 na volta. */
   trecho: z.number().optional(),
+  /** Só na largada (volta 0): corrida com a asa ativa de 2026, sem DRS (versões 14 e 15). */
+  asaAtiva: z.literal(true).optional(),
   carros: z.array(estadoDoCarroSchema),
   /** Índices dos carros na ordem ao fim da volta. */
   ordem: z.array(z.number().int()),
@@ -889,6 +904,12 @@ export interface PedidoDaCorridaAoVivo {
    * ultrapassagem por setores (padrão: sim; as versões até 11 não têm).
    */
   realista?: boolean | undefined;
+  /**
+   * Asa ativa de 2026 (com o motor realista): sem DRS. Todo carro abre a asa
+   * sozinho nas retas e fecha nas curvas; para passar, só o Overtake Mode
+   * (padrão: sim; as versões 12 e 13 ainda têm o DRS).
+   */
+  asaAtiva?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -939,8 +960,10 @@ export class CorridaAoVivo {
   private readonly regulamento: boolean;
   /** Regras da temporada (Duelo de DRS, bateria por volta, furo e acerto). */
   readonly temporada: boolean;
-  /** Motor realista (versões 12 e 13). */
+  /** Motor realista (versões 12 a 15). */
   readonly realista: boolean;
+  /** Asa ativa de 2026, sem DRS (versões 14 e 15). */
+  readonly asaAtiva: boolean;
   /** Se o DRS valia na volta anterior (para avisar quando liga e desliga). */
   private drsAntes = false;
   /** A neutralização marcada (VSC ou safety car) e as voltas em que vale. */
@@ -958,6 +981,7 @@ export class CorridaAoVivo {
     this.regulamento = pedido.bandeirasPeloRegulamento ?? true;
     this.temporada = pedido.regras2026 ?? true;
     this.realista = this.temporada && (pedido.realista ?? true);
+    this.asaAtiva = this.realista && (pedido.asaAtiva ?? true);
     this.climas = climasDaCorrida(
       pedido.semente,
       pedido.circuito,
@@ -1123,7 +1147,8 @@ export class CorridaAoVivo {
       ...(piloto.dano ? { dano: true } : {}),
       ...(this.temporada
         ? {
-            drs: this.drsLiberado(indice, this.historico.length + 1),
+            // Com a asa ativa não há DRS: o campo some (a tela sabe que é 2026).
+            ...(this.asaAtiva ? {} : { drs: this.drsLiberado(indice, this.historico.length + 1) }),
             ...(temporada && temporada.asa > 0 ? { asaAberta: temporada.asa } : {}),
             ...(temporada?.clipping ? { clipping: true } : {}),
             ...(temporada?.parciais
@@ -1160,7 +1185,10 @@ export class CorridaAoVivo {
     const naReta = this.realista
       ? {
           ...atributos,
-          reta: atributos.reta * (1 - PARTE_ELETRICA) + atributos.energia * PARTE_ELETRICA,
+          reta: retaComAsaAtiva(
+            atributos.reta * (1 - PARTE_ELETRICA) + atributos.energia * PARTE_ELETRICA,
+            this.asaAtiva,
+          ),
         }
       : atributos;
     const carro = ritmoDoCarro(naReta, pesosDeRitmo(this.pedido.circuito, clima));
@@ -1199,6 +1227,7 @@ export class CorridaAoVivo {
       volta: 0,
       chuva: clima !== 'seco',
       clima,
+      ...(this.asaAtiva ? { asaAtiva: true as const } : {}),
       carros: this.pilotos.map((_, indice) => this.estado(indice, null, false)),
       ordem: [...grid],
       eventos: [{ volta: 0, tipo: 'largada', carro: grid[0] ?? 0 }],
@@ -1252,6 +1281,7 @@ export class CorridaAoVivo {
    * volta, sem chuva, sem bandeira e só 2 voltas depois de uma relargada.
    */
   drsNaPista(volta: number) {
+    if (this.asaAtiva) return false;
     if (!this.temporada || volta < VOLTA_DO_DRS || volta > this.voltas) return false;
     if (this.climaDaVolta(volta) !== 'seco' || this.climaDaVolta(volta - 1) !== 'seco') {
       return false;
@@ -1345,7 +1375,9 @@ export class CorridaAoVivo {
     }
 
     const boost = this.realista
-      ? this.podeUsarBoost(indice) && piloto.bateria / piloto.capacidade > 0.35 && sorte() < 0.5
+      ? this.podeUsarBoost(indice) &&
+        piloto.bateria / piloto.capacidade > 0.35 &&
+        sorte() < (this.asaAtiva ? ASA_ATIVA.usoDosBots : 0.5)
       : this.podeUsarBoost(indice) && sorte() < 0.45;
     const duelo = this.temporada ? this.dueloAutomatico(indice, proxima) : {};
     if (!this.incidentes) return { box, motor, boost, ...duelo };
@@ -2261,7 +2293,11 @@ export class CorridaAoVivo {
           const precisa =
             ((0.9 -
               (naReta ? AJUDA_DO_DRS * Math.min(1.2, duelo.asas[indice] ?? 0) : 0) -
-              (naReta && boosts[indice] ? OVERTAKE_MODE.ajuda : 0)) *
+              (naReta && boosts[indice]
+                ? this.asaAtiva
+                  ? ASA_ATIVA.ajudaDoOvertake
+                  : OVERTAKE_MODE.ajuda
+                : 0)) *
               habilidade +
               (naReta ? this.ladoDoDuelo(indice, frente, duelo) : 0) -
               (naReta && clipping[frente] ? VULNERAVEL_NO_CLIPPING : 0) +

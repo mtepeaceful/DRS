@@ -60,7 +60,14 @@ export function conquistasDaVolta(
     }
   }
   const estado = volta.carros[carro];
-  if (estado?.asaAberta !== undefined && estado.asaAberta >= 0.95) lista.push('drs-perfeito');
+  // Na hora: o DRS perfeito (até a versão 13) ou, com a asa ativa, o Overtake que deu ultrapassagem.
+  const meus = volta.eventos.filter((evento) => evento.carro === carro);
+  const overtakeQuePassou =
+    meus.some((evento) => evento.tipo === 'overtake') &&
+    meus.some((evento) => evento.tipo === 'ultrapassagem');
+  if ((estado?.asaAberta !== undefined && estado.asaAberta >= 0.95) || overtakeQuePassou) {
+    lista.push('drs-perfeito');
+  }
   if (volta.volta === 1 && anterior) {
     const largou = anterior.ordem.indexOf(carro);
     const agora = volta.ordem.indexOf(carro);

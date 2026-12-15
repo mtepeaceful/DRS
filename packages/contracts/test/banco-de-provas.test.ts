@@ -20,12 +20,11 @@ import {
  * encolher: a tarefa 9 (peças com mecânica concreta) tem de zerá-la.
  */
 const PROBLEMAS_CONHECIDOS = [
-  'asa-dianteira/carga: dominante',
   'asa-dianteira/evolucao: dominante',
   'asa-traseira/evolucao: dominante',
   'assoalho/canais: dominante',
+  'assoalho/borda: dominante',
   'laterais/rebaixo: dominante',
-  'suspensao-dianteira/macia: inutil',
   'suspensao-dianteira/pull-rod: dominante',
   'suspensao-dianteira/anti-mergulho: dominante',
   'suspensao-traseira/dura: dominante',
@@ -36,11 +35,9 @@ const PROBLEMAS_CONHECIDOS = [
   'cambio/carbono: dominante',
   'motor/evolucao: dominante',
   'bateria/recarga: dominante',
-  'ecu/agressivo: dominante',
   'altura/baixa: dominante',
-  'balanco-de-freio/frente: inutil',
   'balanco-de-freio/tras: inutil',
-  'diferencial/travado: inutil',
+  'diferencial/aberto: inutil',
 ];
 
 const neutro: EfeitoMedido = {

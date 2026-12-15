@@ -7,7 +7,7 @@ import {
   velocidadeMedia,
   type VoltaDaCorrida,
 } from '@drs/contracts';
-import type { Pista } from '../pista';
+import { type Pista, velocidadeDeVerdade } from '../pista';
 import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
 import { janelaDoDrs, temDueloDeDrs } from './duelo';
 import {
@@ -133,7 +133,9 @@ export function quadroDaCorrida(
       kmh:
         posicao.ativo && !posicao.noBox
           ? circuito?.comprimento
-            ? pista.velocidadeNaVolta(
+            ? velocidadeDeVerdade(
+                pista,
+                circuito,
                 fracao,
                 daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
               )

@@ -176,6 +176,8 @@ interface Sessao {
   semana: string | null;
   /** Na carreira: a carreira, o objetivo do GP e o carro do rival. */
   carreira: { id: string; gp: number; objetivo: ObjetivoDTO; rival: number } | null;
+  /** Carro do god mode: corre, mas fica fora da economia (sem créditos, pontos nem missões). */
+  godMode?: boolean;
 }
 
 /** O que fica guardado da corrida em andamento para ela voltar de onde parou. */
@@ -195,6 +197,7 @@ interface SessaoGuardada {
   decisoes: (DecisaoDaVolta | null)[];
   semana: string | null;
   carreira: Sessao['carreira'];
+  godMode?: boolean;
 }
 
 /** O dia antes de `dia` (AAAA-MM-DD). */
@@ -562,6 +565,7 @@ export class Corridas {
       fim: null,
       semana: semana?.semana ?? null,
       carreira: carreira && gp ? { id: carreira.id, ...gp } : null,
+      ...(carro.godMode ? { godMode: true } : {}),
     };
     if (classificar) sessao.classificacao = new Classificacao(this.pedidoDa(sessao));
     sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
@@ -756,6 +760,7 @@ export class Corridas {
       decisoes: sessao.decisoes,
       semana: sessao.semana,
       carreira: sessao.carreira,
+      ...(sessao.godMode ? { godMode: true } : {}),
     };
     await this.guardadas.guardarEmAndamento(sessao.usuarioId, sessao.id, dados);
   }
@@ -923,14 +928,17 @@ export class Corridas {
       tipo === 'desafio' && rivalId
         ? await this.repositorio().dupla(usuarioId, rivalId, this.comecoDoDia())
         : null;
-    const premiada = !dupla || dupla.recentes < DESAFIOS_PREMIADOS_POR_DUPLA;
+    // God mode fica fora da economia: corre, mas não ganha créditos, pontos nem missões.
+    const godMode = sessao.godMode === true;
+    const premiada = !godMode && (!dupla || dupla.recentes < DESAFIOS_PREMIADOS_POR_DUPLA);
     const gp = sessao.carreira ? await this.fecharGp(sessao) : null;
-    const extra = gp?.bonus ?? 0;
+    const extra = godMode ? 0 : (gp?.bonus ?? 0);
 
     const premio = await this.loja.alterar(usuarioId, (atual) => {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
       const ganho = (premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje) : 0) + extra;
-      const pontosGanhos = tipo === 'ranking' ? pontosDaCorrida(atual.pontos, venceu) : null;
+      const pontosGanhos =
+        tipo === 'ranking' && !godMode ? pontosDaCorrida(atual.pontos, venceu) : null;
       const carteira = {
         ...atual,
         creditos: atual.creditos + ganho,
@@ -975,12 +983,15 @@ export class Corridas {
       }));
     }
 
-    const semana = sessao.semana ? await this.guardarTentativa(sessao, posicao) : null;
-    const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
+    const semana = sessao.semana && !godMode ? await this.guardarTentativa(sessao, posicao) : null;
+    const recompensas = godMode
+      ? null
+      : await this.recompensar(usuarioId, corrida.historico, posicao);
 
     return {
       id,
       tipo,
+      ...(godMode ? { godMode: true as const } : {}),
       ...(recompensas ? { recompensas } : {}),
       posicao,
       total,

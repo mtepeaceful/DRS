@@ -12,7 +12,7 @@ describe('cor dos carros na corrida 2D', () => {
       { equipe: 'mclaren' },
     ]);
     expect(voce).toBe('#2255ee');
-    expect(oficial).not.toBe('#2255ee');
+    expect(oficial).toBe('#ff8000');
   });
 
   it('a pintura especial usa a 1ª cor da amostra, só na equipe dela', () => {
@@ -26,6 +26,17 @@ describe('cor dos carros na corrida 2D', () => {
     expect(
       coresDosCarros([{ equipe: 'ferrari', pintura: 'nao-existe' }, { equipe: 'mclaren' }]),
     ).toEqual(semPintura);
+  });
+
+  it('os bots têm a cor da equipe, os dois carros iguais', () => {
+    expect(
+      coresDosCarros([
+        { equipe: 'ferrari' },
+        { equipe: 'ferrari' },
+        { equipe: 'mclaren' },
+        { equipe: 'mclaren' },
+      ]),
+    ).toEqual(['#dc0000', '#dc0000', '#ff8000', '#ff8000']);
   });
 
   it('pintura escura demais é clareada para aparecer na pista', () => {

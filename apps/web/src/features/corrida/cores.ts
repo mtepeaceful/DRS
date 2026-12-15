@@ -21,28 +21,14 @@ export function corDaPintura(pintura: string | undefined, equipe: string) {
 }
 
 /**
- * A cor de cada carro na pista. Carro com pintura da garagem: a cor dela.
- * Mais de um carro da mesma equipe: os outros usam a cor secundária.
+ * A cor de cada carro na pista: a da pintura da garagem, se tiver; senão, a
+ * cor principal da equipe (os dois carros da McLaren laranja, os dois da
+ * Ferrari vermelhos). A sigla e o número separam os companheiros de equipe.
  */
 export function coresDosCarros(carros: readonly CarroColorido[]) {
-  const usadas = new Set<string>();
-
-  return carros.map(({ equipe: id, pintura }) => {
-    const propria = corDaPintura(pintura, id);
-    if (propria) {
-      const cor = legivel(propria);
-      usadas.add(cor);
-      return cor;
-    }
-    const equipe = equipePorId(id);
-    const principal = equipe?.cor ?? '#e10600';
-    const cor = legivel(usadas.has(principal) ? (equipe?.corSecundaria ?? '#ffffff') : principal);
-    // Se a secundária também já está na pista, clareia mais um pouco.
-    const final = usadas.has(cor) ? clarear(cor, 0.45) : cor;
-    usadas.add(principal);
-    usadas.add(final);
-    return final;
-  });
+  return carros.map(({ equipe, pintura }) =>
+    legivel(corDaPintura(pintura, equipe) ?? equipePorId(equipe)?.cor ?? '#e10600'),
+  );
 }
 
 function canais(cor: string) {

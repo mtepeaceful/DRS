@@ -280,8 +280,12 @@ function borrachaComFaixa(original: Material, cor: string): Material {
             vec3 cor = diffuseColor.rgb;
             float maior = max(cor.r, max(cor.g, cor.b));
             float menor = min(cor.r, min(cor.g, cor.b));
-            float marca = smoothstep(0.3, 0.55, (maior - menor) / max(maior, 0.001)) * step(0.08, maior);
-            diffuseColor.rgb = mix(cor, corDaFaixa, max(faixa, marca));
+            // Letras e tracinhos coloridos da Pirelli: a cor do composto entra
+            // aos poucos na borda (sem corte duro) e guarda o claro e escuro do
+            // desenho original.
+            float marca = smoothstep(0.2, 0.6, (maior - menor) / max(maior, 0.001)) * smoothstep(0.04, 0.12, maior);
+            vec3 tingida = corDaFaixa * clamp(maior / 0.6, 0.55, 1.15);
+            diffuseColor.rgb = mix(mix(cor, tingida, marca), corDaFaixa, faixa);
           }`,
         );
     };

@@ -36,7 +36,13 @@ import { trocarPor4k } from './texturas-4k';
 import { conexaoBoa } from './arquivos';
 import { preferePoucoMovimento } from './suporte';
 import { desmarcarAbrindo, marcarAbrindo, marcarComoPesado, nivelDo3d } from './nivel-do-3d';
-import { resolucaoCheia, resolucaoNoDegrau, DEGRAUS, ULTIMO_DEGRAU } from './qualidade';
+import {
+  resolucaoCheia,
+  resolucaoNoDegrau,
+  resolucaoParada,
+  DEGRAUS,
+  ULTIMO_DEGRAU,
+} from './qualidade';
 import { seloDeQualidade } from './selo-de-qualidade';
 import {
   carregarModelo,
@@ -550,8 +556,10 @@ export function montarGaragem(
     if (resolucaoDaFoto !== null) {
       return resolucaoDaFoto;
     }
-    const cheia = resolucaoCheia(largura, altura, aparelho);
-    return parado ? cheia : resolucaoNoDegrau(cheia, degrau);
+    if (parado) {
+      return resolucaoParada(largura, altura, aparelho);
+    }
+    return resolucaoNoDegrau(resolucaoCheia(largura, altura, aparelho), degrau);
   }
 
   function ajustar(redesenhar = true) {

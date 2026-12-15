@@ -41,6 +41,24 @@ export function resolucaoCheia(largura: number, altura: number, aparelho: Aparel
   return Math.max(1, Math.min(desejada, cabe));
 }
 
+/** Nitidez extra do nível médio com o carro parado (só o quadro parado pesa). */
+export const NITIDEZ_PARADA_DO_MEDIO = 1.5;
+
+/**
+ * A resolução com o carro parado. No médio, sobe para 1,5x mesmo num monitor
+ * comum: parado, o palco só desenha um quadro, então o custo é de um quadro
+ * só, e bordas finas (halo, barbatana, faixas) deixam de serrilhar. Girando,
+ * volta para a cheia.
+ */
+export function resolucaoParada(largura: number, altura: number, aparelho: Aparelho) {
+  const cheia = resolucaoCheia(largura, altura, aparelho);
+  if (aparelho.leve || aparelho.forte) {
+    return cheia;
+  }
+  const cabe = Math.sqrt(ORCAMENTO_DE_PIXELS / Math.max(largura * altura, 1));
+  return Math.max(cheia, Math.min(NITIDEZ_PARADA_DO_MEDIO, cabe));
+}
+
 /**
  * A resolução com o carro em movimento, num degrau: o 1º desce um quarto, o
  * 2º vai a 1x (o mínimo). Parado, o palco volta para a cheia.

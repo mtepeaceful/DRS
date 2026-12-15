@@ -287,6 +287,21 @@ const CORPO = /* glsl */ `
   vec3 original = diffuseColor.rgb;
   vec3 nova = original;
   float trocado = 0.0;
+  // Na divisa entre duas cores da pintura, o pixel é uma mistura das duas
+  // (a textura é filtrada). A mistura é reconhecida e vira a mesma mistura
+  // das cores novas: a borda continua lisa, sem degrau nem fio da cor antiga.
+  for (int i = 0; i < ${MAXIMO_DE_CORES}; i++) {
+    if (i >= uCores) break;
+    for (int j = 0; j < ${MAXIMO_DE_CORES}; j++) {
+      if (j <= i) continue;
+      if (j >= uCores) break;
+      vec3 trecho = uDe[j] - uDe[i];
+      float quanto = clamp(dot(original - uDe[i], trecho) / max(dot(trecho, trecho), 1e-5), 0.0, 1.0);
+      float naLinha = 1.0 - smoothstep(0.03, 0.08, distance(original, uDe[i] + trecho * quanto));
+      nova = mix(nova, mix(uPara[i], uPara[j], quanto), naLinha);
+      trocado = max(trocado, naLinha);
+    }
+  }
   for (int i = 0; i < ${MAXIMO_DE_CORES}; i++) {
     if (i >= uCores) break;
     float igual = 1.0 - smoothstep(0.03, 0.08, distance(original, uDe[i]));
@@ -335,7 +350,7 @@ const LOGOS = /* glsl */ `
 {
   vec3 c = diffuseColor.rgb;
   float escuro = 1.0 - smoothstep(0.07, 0.12, dot(c, vec3(0.2126, 0.7152, 0.0722)));
-  float vermelho = step(0.3, c.r) * step(c.g, 0.17);
+  float vermelho = smoothstep(0.25, 0.35, c.r) * (1.0 - smoothstep(0.13, 0.21, c.g));
   // uAlvo: 0 os dois, 1 só os escuros, 2 só os vermelhos.
   float alvo = uAlvo < 0.5 ? max(escuro, vermelho) : uAlvo < 1.5 ? escuro : vermelho;
   diffuseColor.rgb = mix(c, uCor, alvo * tintaRevelada());

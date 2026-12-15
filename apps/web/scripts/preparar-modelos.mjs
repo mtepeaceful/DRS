@@ -173,6 +173,116 @@ function separarVolante(documento, carro) {
  * O volante sozinho, num .glb: centrado na origem, nas medidas do site
  * (1 unidade = 1 metro), com a frente do carro para +x e texturas de até 1024 px.
  */
+// A barbatana em cima da tampa do motor: a crista fica no meio do carro
+// (z perto de 0), atrás do cockpit. Medidas do site (metros).
+const CRISTA = { meiaLargura: 0.012, alturaMinima: 0.85, deX: -2.4, ateX: 0 };
+// Um degrau sobe entre 8 mm e 3 cm; menos que isso é a curva da própria peça.
+const DEGRAU = { minimo: 0.008, maximo: 0.03, juntar: 0.004, encaixe: 0.006 };
+
+/**
+ * Alisa a barbatana da tampa do motor quando ela vem em degraus. No SF-26 do
+ * Sketchfab cada estação da crista tem dois pontos na mesma posição, um
+ * embaixo e um em cima: a borda sobe em escada. Aqui os dois pontos de cada
+ * degrau vão para a altura do meio, e a borda vira uma rampa lisa. Só mexe
+ * quando acha pelo menos três degraus seguidos; os outros carros ficam iguais.
+ */
+function alisarCrista(documento) {
+    const carroceria = documento
+        .getRoot()
+        .listNodes()
+        .find((no) => no.getName() === 'carroceria');
+    if (!carroceria) return 0;
+    const m = carroceria.getWorldMatrix();
+    // A carroceria só tem escala e deslocamento; com rotação, fica como está.
+    if ([1, 2, 4, 6, 8, 9].some((i) => Math.abs(m[i]) > 1e-6)) return 0;
+    const mundo = (ponto) => [0, 1, 2].map((eixo) => ponto[eixo] * m[eixo * 5] + m[12 + eixo]);
+
+    // Pontos da crista, agrupados por estação (a cada 5 mm no comprimento).
+    const estacoes = new Map();
+    const ponto = [0, 0, 0];
+    for (const parte of carroceria.getMesh().listPrimitives()) {
+        const posicao = parte.getAttribute('POSITION');
+        for (let i = 0; i < posicao.getCount(); i++) {
+            posicao.getElement(i, ponto);
+            const [x, y, z] = mundo(ponto);
+            if (
+                Math.abs(z) > CRISTA.meiaLargura ||
+                y < CRISTA.alturaMinima ||
+                x < CRISTA.deX ||
+                x > CRISTA.ateX
+            ) {
+                continue;
+            }
+            const chave = Math.round(x * 200);
+            const lista = estacoes.get(chave) ?? [];
+            lista.push({ posicao, i, y });
+            estacoes.set(chave, lista);
+        }
+    }
+
+    // Em cada estação: a altura mais alta (topo) e a de baixo dela (segundo).
+    const ordem = [...estacoes.keys()].sort((a, b) => a - b);
+    const info = ordem.map((chave) => {
+        const alturas = [...new Set(estacoes.get(chave).map(({ y }) => y))].sort((a, b) => b - a);
+        const topo = alturas[0];
+        const segundo = alturas.find((y) => topo - y > DEGRAU.juntar);
+        return { chave, topo, segundo };
+    });
+
+    // Um degrau de verdade encaixa no anterior: a parte de baixo dele fica na
+    // altura do topo do degrau de trás. Só conta uma escada de três ou mais.
+    const candidatos = info.filter(({ topo, segundo }) => {
+        const subida = topo - (segundo ?? topo);
+        return subida > DEGRAU.minimo && subida < DEGRAU.maximo;
+    });
+    const degraus = [];
+    let escada = [];
+    for (const atual of candidatos) {
+        const ultimo = escada.at(-1);
+        const encaixa =
+            ultimo &&
+            atual.chave - ultimo.chave <= 30 &&
+            Math.abs(atual.segundo - ultimo.topo) < DEGRAU.encaixe;
+        if (!encaixa) {
+            if (escada.length >= 3) degraus.push(...escada);
+            escada = [];
+        }
+        escada.push(atual);
+    }
+    if (escada.length >= 3) degraus.push(...escada);
+    if (degraus.length === 0) return 0;
+
+    for (const { chave, topo, segundo } of degraus) {
+        const meio = (topo + segundo) / 2;
+        for (const { posicao, i, y } of estacoes.get(chave)) {
+            let nova;
+            if (y > topo - DEGRAU.juntar) nova = y - (topo - meio);
+            else if (y > segundo - DEGRAU.juntar) nova = y + (meio - segundo);
+            else continue;
+            posicao.getElement(i, ponto);
+            ponto[1] = (nova - m[13]) / m[5];
+            posicao.setElement(i, ponto);
+        }
+    }
+    return degraus.length;
+}
+
+/**
+ * Os modelos do Sketchfab chegam com o relevo (normal map) de todas as peças
+ * em força 0: o arquivo vem junto, mas não aparece. Liga em força 1: as
+ * letras e frisos dos pneus, a trama do carbono e as lanternas ganham relevo.
+ */
+function ligarRelevo(documento) {
+    let ligados = 0;
+    for (const material of documento.getRoot().listMaterials()) {
+        if (material.getNormalTexture() && material.getNormalScale() === 0) {
+            material.setNormalScale(1);
+            ligados++;
+        }
+    }
+    return ligados;
+}
+
 async function volante(documento, arquivos) {
     const copia = cloneDocument(documento);
     const cena = copia.getRoot().listScenes()[0];
@@ -250,6 +360,13 @@ const malhas = new Map();
 async function completa(carro, arquivos) {
     const { documento, preparado } = lidos.get(carro);
     const separado = separarVolante(documento, carro);
+    const degraus = alisarCrista(documento);
+    const relevos = ligarRelevo(documento);
+    if (degraus || relevos) {
+        console.log(
+            `${carro}: ${degraus} degraus alisados na barbatana; relevo ligado em ${relevos} materiais`,
+        );
+    }
     if (separado && preparado) {
         // Os triângulos que saíram do lugar voltam para a ordem que o meshopt
         // comprime melhor.

@@ -1,10 +1,39 @@
+import { ehSuaPintura, suaPinturaDeTexto } from '@drs/contracts';
+import { tintaPorId } from '../garagem/tintas';
 import { equipePorId } from '../montagem/catalogo';
 
-/** A cor de cada carro na pista. Mais de um carro da mesma equipe: os outros usam a cor secundária. */
-export function coresDosCarros(equipes: readonly string[]) {
+/** O que a tela sabe de um carro para dar a cor dele. */
+interface CarroColorido {
+  equipe: string;
+  /** A pintura da garagem (id especial ou "sua pintura"). */
+  pintura?: string | undefined;
+}
+
+/**
+ * A cor principal de uma pintura da garagem: a 1ª cor da amostra da pintura
+ * especial (só se for da mesma equipe) ou a principal da "sua pintura".
+ */
+export function corDaPintura(pintura: string | undefined, equipe: string) {
+  if (!pintura) return null;
+  if (ehSuaPintura(pintura)) return suaPinturaDeTexto(pintura)?.principal ?? null;
+  const tinta = tintaPorId(pintura);
+  return tinta?.equipe === equipe ? (tinta.amostra[0] ?? null) : null;
+}
+
+/**
+ * A cor de cada carro na pista. Carro com pintura da garagem: a cor dela.
+ * Mais de um carro da mesma equipe: os outros usam a cor secundária.
+ */
+export function coresDosCarros(carros: readonly CarroColorido[]) {
   const usadas = new Set<string>();
 
-  return equipes.map((id) => {
+  return carros.map(({ equipe: id, pintura }) => {
+    const propria = corDaPintura(pintura, id);
+    if (propria) {
+      const cor = legivel(propria);
+      usadas.add(cor);
+      return cor;
+    }
     const equipe = equipePorId(id);
     const principal = equipe?.cor ?? '#e10600';
     const cor = legivel(usadas.has(principal) ? (equipe?.corSecundaria ?? '#ffffff') : principal);

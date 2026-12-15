@@ -3,6 +3,7 @@ import {
   type Atributo,
   ATRIBUTOS_DO_CARRO,
   type CarroMontadoDTO,
+  comRetornoDecrescente,
   fichaDoCarro,
   type IdDaCategoria,
   type Montagem,
@@ -12,6 +13,7 @@ import {
   type RegraDaPeca,
   regraDaCategoria,
   regraDaPeca,
+  semRetornoDecrescente,
 } from './garagem.js';
 
 /**
@@ -177,7 +179,10 @@ export function atributosComEvolucoes(
     const nivel = nivelDaPeca(inventario, id, peca.id);
 
     if (principal && !pecaGratis(peca) && nivel > 1) {
-      valores[principal] += bonusDaEvolucao(nivel);
+      // A evolução também passa pelo retorno decrescente.
+      valores[principal] = comRetornoDecrescente(
+        semRetornoDecrescente(valores[principal]) + bonusDaEvolucao(nivel),
+      );
     }
   }
 

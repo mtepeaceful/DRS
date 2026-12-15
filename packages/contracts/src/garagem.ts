@@ -107,9 +107,9 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'asa-dianteira',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 6, reta: -3 } },
+      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 6, reta: -5 } },
       { id: 'arrasto', nivel: 2, custo: 3, efeito: { reta: 5, curva: -2 } },
-      { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 8, reta: 1 } },
+      { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 7, reta: 1, confiabilidade: -4 } },
     ],
   },
   {
@@ -118,15 +118,15 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
       { id: 'arrasto', nivel: 1, custo: 2, efeito: { reta: 7, curva: -5 } },
       { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 7, reta: -6 } },
-      { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 5, reta: 4 } },
+      { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 5, reta: 3, confiabilidade: -4 } },
     ],
   },
   {
     id: 'assoalho',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'canais', nivel: 2, custo: 3, efeito: { curva: 6, tracao: 2 } },
-      { id: 'borda', nivel: 3, custo: 5, efeito: { curva: 9, confiabilidade: -3 } },
+      { id: 'canais', nivel: 2, custo: 3, efeito: { curva: 6, tracao: 2, energia: -6 } },
+      { id: 'borda', nivel: 3, custo: 5, efeito: { curva: 8, confiabilidade: -5 } },
     ],
   },
   {
@@ -134,7 +134,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
       { id: 'refrigeracao', nivel: 1, custo: 1, efeito: { confiabilidade: 6, reta: -3 } },
-      { id: 'rebaixo', nivel: 2, custo: 3, efeito: { reta: 4, curva: 2, confiabilidade: -3 } },
+      { id: 'rebaixo', nivel: 2, custo: 3, efeito: { reta: 4, curva: 2, confiabilidade: -4 } },
     ],
   },
   {
@@ -142,12 +142,12 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
       { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 4, curva: -2 } },
-      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { curva: 4, tracao: 1, confiabilidade: -2 } },
+      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { curva: 4, tracao: 1, confiabilidade: -4 } },
       {
         id: 'anti-mergulho',
         nivel: 3,
         custo: 4,
-        efeito: { curva: 3, frenagem: 4, confiabilidade: -2 },
+        efeito: { curva: 3, frenagem: 4, confiabilidade: -4 },
       },
     ],
   },
@@ -155,21 +155,21 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'suspensao-traseira',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'dura', nivel: 1, custo: 1, efeito: { curva: 4, tracao: -3 } },
-      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { tracao: 6, curva: 2, confiabilidade: -2 } },
+      { id: 'dura', nivel: 1, custo: 1, efeito: { curva: 5, tracao: -5 } },
+      { id: 'pull-rod', nivel: 2, custo: 3, efeito: { tracao: 6, curva: 2, confiabilidade: -4 } },
     ],
   },
   {
     id: 'freios',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'ventilados', nivel: 1, custo: 2, efeito: { confiabilidade: 6, reta: -1 } },
-      { id: 'pincas', nivel: 2, custo: 3, efeito: { frenagem: 6, confiabilidade: -2 } },
+      { id: 'ventilados', nivel: 1, custo: 2, efeito: { confiabilidade: 10, reta: -2 } },
+      { id: 'pincas', nivel: 2, custo: 3, efeito: { frenagem: 7, confiabilidade: -4 } },
       {
         id: 'brake-by-wire',
         nivel: 3,
         custo: 4,
-        efeito: { frenagem: 5, energia: 3, confiabilidade: -2 },
+        efeito: { frenagem: 5, energia: 3, confiabilidade: -4 },
       },
     ],
   },
@@ -179,7 +179,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
       { id: 'curtas', nivel: 1, custo: 1, efeito: { tracao: 5, reta: -4 } },
       { id: 'longas', nivel: 1, custo: 1, efeito: { reta: 5, tracao: -4 } },
-      { id: 'carbono', nivel: 3, custo: 4, efeito: { curva: 3, tracao: 3, confiabilidade: -3 } },
+      { id: 'carbono', nivel: 3, custo: 4, efeito: { curva: 3, tracao: 3, confiabilidade: -4 } },
     ],
   },
   {
@@ -201,7 +201,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
         id: 'evolucao',
         nivel: 2,
         custo: 5,
-        efeito: { reta: 8, confiabilidade: 2 },
+        efeito: { reta: 8, confiabilidade: -4 },
         apenasMotorProprio: true,
       },
     ],
@@ -210,7 +210,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'bateria',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'recarga', nivel: 1, custo: 2, efeito: { energia: 5, confiabilidade: -3 } },
+      { id: 'recarga', nivel: 1, custo: 2, efeito: { energia: 6, confiabilidade: -5 } },
       { id: 'carga', nivel: 2, custo: 3, efeito: { energia: 7, curva: -2 } },
     ],
   },
@@ -218,8 +218,8 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'ecu',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'economico', nivel: 1, custo: 0, efeito: { confiabilidade: 5, energia: 3, reta: -4 } },
-      { id: 'agressivo', nivel: 2, custo: 3, efeito: { reta: 6, confiabilidade: -6 } },
+      { id: 'economico', nivel: 1, custo: 0, efeito: { confiabilidade: 6, energia: 6, reta: -4 } },
+      { id: 'agressivo', nivel: 2, custo: 3, efeito: { reta: 8, confiabilidade: -5 } },
     ],
   },
   {
@@ -235,15 +235,15 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     pecas: [
       { id: 'equilibrado', nivel: 1, custo: 0, efeito: {} },
       { id: 'frente', nivel: 1, custo: 0, efeito: { frenagem: 3, curva: -2 } },
-      { id: 'tras', nivel: 1, custo: 0, efeito: { energia: 2, frenagem: -2 } },
+      { id: 'tras', nivel: 1, custo: 0, efeito: { energia: 6, frenagem: -5 } },
     ],
   },
   {
     id: 'diferencial',
     pecas: [
       { id: 'medio', nivel: 1, custo: 0, efeito: {} },
-      { id: 'aberto', nivel: 1, custo: 0, efeito: { curva: 3, tracao: -3 } },
-      { id: 'travado', nivel: 1, custo: 0, efeito: { tracao: 4, curva: -3 } },
+      { id: 'aberto', nivel: 1, custo: 0, efeito: { curva: 5, tracao: -4 } },
+      { id: 'travado', nivel: 1, custo: 0, efeito: { tracao: 6, reta: 3, curva: -5 } },
     ],
   },
 ];
@@ -582,6 +582,24 @@ export function pecasDeLinksAntigos(pedida: Partial<Record<string, string>>) {
   return convertida;
 }
 
+/**
+ * Retorno decrescente: acima de 85, cada ponto a mais vale metade. Empilhar
+ * peças no mesmo atributo rende cada vez menos (a montagem que chegava a
+ * curva 98 fica em ~91). O god mode não passa por aqui.
+ */
+export const INICIO_DO_RETORNO_DECRESCENTE = 85;
+
+export function comRetornoDecrescente(valor: number) {
+  const inicio = INICIO_DO_RETORNO_DECRESCENTE;
+  return valor <= inicio ? valor : inicio + (valor - inicio) / 2;
+}
+
+/** O contrário de `comRetornoDecrescente`: o valor cru que deu este número. */
+export function semRetornoDecrescente(valor: number) {
+  const inicio = INICIO_DO_RETORNO_DECRESCENTE;
+  return valor <= inicio ? valor : inicio + (valor - inicio) * 2;
+}
+
 export function atributosDoCarro(
   equipe: RegraDaEquipe,
   montagem: Montagem,
@@ -591,7 +609,8 @@ export function atributosDoCarro(
   const valores = atributosCrus(equipe, montagem, livre, ajustes);
 
   for (const id of ATRIBUTOS_DO_CARRO) {
-    valores[id] = Math.min(100, Math.max(0, valores[id]));
+    const valor = livre ? valores[id] : comRetornoDecrescente(valores[id]);
+    valores[id] = Math.min(100, Math.max(0, valor));
   }
 
   return valores;

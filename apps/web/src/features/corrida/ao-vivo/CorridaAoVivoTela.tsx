@@ -31,10 +31,13 @@ import { useMensagemDaConta } from '../../conta/mensagens';
 import { termosNoIdioma } from '../../glossario/noIdioma';
 import { equipePorId } from '../../montagem/catalogo';
 import { coresDosCarros } from '../cores';
+import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
+import { cenarioDaPista } from './cenario';
+import { desenharMiniMapa } from './miniMapa';
 import { COR_DO_PNEU, objetivoNoTexto, TEXTOS_DA_CORRIDA, tempoDaVolta } from '../textos';
 import styles from '../Corrida.module.css';
-import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import { type CameraDaCorrida, type CarroNoDesenho, desenharCorrida } from './desenhar';
 import { atacanteNa, drsLiberadoNa, janelaDoDrs, temDueloDeDrs } from './duelo';
 import { EfeitosDaCorrida } from './efeitos';
 import { type Estouro, estouroDaVolta, tocarPlim } from './estouros';
@@ -500,7 +503,24 @@ export function CorridaAoVivoTela({
   const [fechado, setFechado] = useState(false);
   // O zoom acompanha o seu carro (dá para ver a pista inteira).
   const [seguindo, setSeguindo] = useState(voce !== null);
-  const camera = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  const camera = useRef<CameraDaCorrida | null>(null);
+  // O mini-mapa e o replay da ultrapassagem: dois canvas pequenos em cima da pista.
+  const miniMapa = useRef<HTMLCanvasElement | null>(null);
+  const telaDoReplay = useRef<HTMLCanvasElement | null>(null);
+  const gravacao = useRef<{ agora: number; posicoes: PosicaoNaTela[] }[]>([]);
+  const replay = useRef<{
+    inicio: number;
+    quadros: { agora: number; posicoes: PosicaoNaTela[] }[];
+  } | null>(null);
+  const minhaPosicaoAntes = useRef<number | null>(null);
+  const [replayNaTela, setReplayNaTela] = useState(false);
+  // PC fraco (a qualidade "leve" escolhida, ou poucos núcleos): pista sem cenário pesado nem câmera viva.
+  const leve = useMemo(
+    () =>
+      escolhaDeQualidade() === 'leve' ||
+      (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 4) <= 2),
+    [],
+  );
   // As conversas com a fonte vão uma de cada vez, na ordem (volta nova e mudanças).
   const fila = useRef<Promise<unknown>>(Promise.resolve());
   const [quadro, setQuadro] = useState<Quadro>(() => ({
@@ -724,25 +744,57 @@ export function CorridaAoVivoTela({
         }));
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
         const meuNaPista = voce !== null ? posicoes[voce] : undefined;
+        const kmhAgora = quadroAgora.carros[voce ?? -1]?.kmh ?? 0;
         // Olha um pouco à frente, mais quanto mais rápido: a pista vem ao encontro do carro.
-        const aFrente =
-          OLHAR_A_FRENTE * Math.min(1, (quadroAgora.carros[voce ?? -1]?.kmh ?? 0) / 300);
+        const aFrente = OLHAR_A_FRENTE * Math.min(1, kmhAgora / 300);
         const [alvoX, alvoY] =
           seguindo && meuNaPista?.ativo
             ? pista.pontoEm(meuNaPista.progresso + aFrente)
             : [500, 500];
+        // Câmera viva (fora do PC fraco): inclina na curva, chega perto na briga e treme no fim da reta.
+        const viva = Boolean(seguindo && meuNaPista?.ativo && !parado && !leve);
+        let giroAlvo = 0;
+        let naBriga = false;
+        if (viva && meuNaPista) {
+          const p = meuNaPista.progresso;
+          const [ax, ay] = pista.pontoEm(p - 0.006);
+          const [bx, by] = pista.pontoEm(p);
+          const [cx, cy] = pista.pontoEm(p + 0.006);
+          let curva = Math.atan2(cy - by, cx - bx) - Math.atan2(by - ay, bx - ax);
+          if (curva > Math.PI) curva -= Math.PI * 2;
+          if (curva < -Math.PI) curva += Math.PI * 2;
+          giroAlvo = Math.max(-0.06, Math.min(0.06, -curva * 0.35));
+          naBriga = posicoes.some(
+            (outra, indice) =>
+              indice !== voce &&
+              outra.ativo &&
+              !outra.noBox &&
+              Math.abs(outra.progresso - p) < 0.0045,
+          );
+        }
         const alvo = {
           x: alvoX,
           y: alvoY,
-          zoom: seguindo && meuNaPista?.ativo ? zoomDaPista : 1,
+          zoom: seguindo && meuNaPista?.ativo ? zoomDaPista * (naBriga ? 1.18 : 1) : 1,
+          giro: giroAlvo,
         };
         const atual = camera.current ?? alvo;
         const suave = parado ? 1 : 1 - Math.exp(-segundos * 5);
+        const tremida = viva ? Math.max(0, (kmhAgora - 280) / 70) * 0.8 : 0;
         camera.current = {
           x: atual.x + (alvo.x - atual.x) * suave,
           y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: atual.zoom + (alvo.zoom - atual.zoom) * suave,
+          zoom: atual.zoom + (alvo.zoom - atual.zoom) * (1 - Math.exp(-segundos * 2.5)),
+          giro: (atual.giro ?? 0) + (alvo.giro - (atual.giro ?? 0)) * (1 - Math.exp(-segundos * 2)),
+          ...(tremida > 0
+            ? {
+                tremor: [Math.sin(agora / 31) * tremida, Math.cos(agora / 47) * tremida] as const,
+              }
+            : {}),
         };
+        const cenario = circuitoReal
+          ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)
+          : undefined;
         desenharCorrida(
           contexto,
           elemento.width,
@@ -760,6 +812,7 @@ export function CorridaAoVivoTela({
             efeitos: efeitos.current,
             parado,
             camera: camera.current,
+            cenario,
             // Liberado nesta volta para alguém (pelo fim da anterior).
             drs:
               quadroAgora.drsAtivo === undefined
@@ -767,6 +820,79 @@ export function CorridaAoVivoTela({
                 : { ...pista.zonaDoDrs, ativa: quadroAgora.drsAtivo },
           },
         );
+
+        // O mini-mapa: a pista inteira, os setores e os carros.
+        const mini = miniMapa.current;
+        const contextoDoMini = mini?.getContext?.('2d') ?? null;
+        if (mini && contextoDoMini && seguindo) {
+          desenharMiniMapa(
+            contextoDoMini,
+            mini.width,
+            mini.height,
+            pista,
+            cores,
+            posicoes,
+            voce,
+            cenario?.setores,
+          );
+        }
+
+        // Replay da sua ultrapassagem: guarda os últimos 3 s e, quando você ganha posição, repassa.
+        if (!leve && !parado && voce !== null) {
+          const lista = gravacao.current;
+          lista.push({ agora, posicoes: posicoes.map((posicao) => ({ ...posicao })) });
+          while (lista.length > 0 && agora - (lista[0]?.agora ?? agora) > 3000) lista.shift();
+          const minha = ordemAgora.indexOf(voce);
+          const antes = minhaPosicaoAntes.current;
+          minhaPosicaoAntes.current = minha;
+          const passado = ordemAgora[minha + 1];
+          if (
+            antes !== null &&
+            minha >= 0 &&
+            minha < antes &&
+            !replay.current &&
+            velocidade <= 2 &&
+            meuNaPista?.ativo &&
+            !meuNaPista.noBox &&
+            passado !== undefined &&
+            !posicoes[passado]?.noBox &&
+            lista.length > 30
+          ) {
+            replay.current = { inicio: agora, quadros: lista.slice() };
+            setReplayNaTela(true);
+          }
+        }
+        const emReplay = replay.current;
+        const telaR = telaDoReplay.current;
+        const contextoR = telaR?.getContext?.('2d') ?? null;
+        if (emReplay && telaR && contextoR) {
+          const primeiro = emReplay.quadros[0]?.agora ?? emReplay.inicio;
+          const duracao = emReplay.inicio - primeiro;
+          // Em câmera um pouco lenta (0,7×), e some meio segundo depois do fim.
+          const decorrido = (agora - emReplay.inicio) * 0.7;
+          if (decorrido > duracao + 350) {
+            replay.current = null;
+            setReplayNaTela(false);
+          } else {
+            const momento = primeiro + Math.min(duracao, decorrido);
+            const quadroDoReplay =
+              emReplay.quadros.find((item) => item.agora >= momento) ?? emReplay.quadros.at(-1);
+            const meu = quadroDoReplay?.posicoes[voce ?? -1];
+            if (quadroDoReplay && meu) {
+              const [rx, ry] = pista.pontoEm(meu.progresso);
+              desenharCorrida(
+                contextoR,
+                telaR.width,
+                telaR.height,
+                pista,
+                carrosNoDesenho.map((carro) => ({ ...carro, rotulo: null })),
+                quadroDoReplay.posicoes,
+                quadroAgora.chuva,
+                { agora: momento, parado, cenario, camera: { x: rx, y: ry, zoom: 5 } },
+              );
+            }
+          }
+        }
       }
 
       const acabou = todas && relogio.current >= limite;
@@ -809,6 +935,8 @@ export function CorridaAoVivoTela({
     seguindo,
     mapa,
     zoomDaPista,
+    circuitoReal,
+    leve,
   ]);
 
   // O canvas acompanha o tamanho da caixa (e a densidade da tela).
@@ -1501,6 +1629,21 @@ export function CorridaAoVivoTela({
 
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
+        {seguindo && (
+          <canvas
+            ref={miniMapa}
+            className={st.miniMapa}
+            width={300}
+            height={300}
+            aria-hidden="true"
+          />
+        )}
+        {!leve && (
+          <div className={st.replay} data-visivel={replayNaTela ? 'sim' : 'nao'} aria-hidden="true">
+            <canvas ref={telaDoReplay} width={640} height={400} />
+            <span>REPLAY</span>
+          </div>
+        )}
         <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
         {voce !== null && (
           <button

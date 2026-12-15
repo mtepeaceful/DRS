@@ -1,0 +1,1044 @@
+import type { Pista } from '../pista';
+
+/**
+ * O cenário da pista na corrida 2D: zebras, brita, asfalto com borracha,
+ * faixas, setores, placas de freada, pit lane, arquibancadas, o que marca
+ * cada circuito (árvores de Monza, mar de Mônaco, neon de Las Vegas…) e a
+ * hora do dia. Tudo vira grupos de Path2D montados uma vez por pista: cada
+ * quadro só pinta alguns grupos. No PC fraco ("leve") fica só o essencial.
+ */
+
+export type HoraDaCorrida = 'dia' | 'entardecer' | 'noite';
+
+type Marca = 'parque' | 'floresta' | 'campo' | 'cidade' | 'neon' | 'deserto' | 'dunas' | 'marina';
+
+type Lado = 'fora' | 'dentro';
+
+interface Agua {
+  /** Onde fica (fração da volta) e de que lado do traçado. */
+  fracao: number;
+  lado: Lado;
+  /** Raio e distância da pista (no mundo de 0 a 1000). */
+  raio: number;
+  distancia: number;
+}
+
+interface Extra {
+  tipo: 'roda-gigante' | 'torre' | 'estadio' | 'esfera' | 'predio-sobre-a-pista' | 'tunel';
+  fracao: number;
+  lado?: Lado;
+  distancia?: number;
+  /** Até onde vai (túnel): fração da volta. */
+  ate?: number;
+}
+
+interface DadosDoCenario {
+  hora: HoraDaCorrida;
+  marca: Marca;
+  agua?: Agua[];
+  /** Lago no meio do traçado (Albert Park, Interlagos). */
+  lagoNoMeio?: boolean;
+  extras?: Extra[];
+  /** As curvas famosas: nome e onde ficam (fração da volta, aproximada; o ponto vai para a curva mais perto). */
+  curvas: (readonly [string, number])[];
+}
+
+/**
+ * Cada circuito como ele é: corridas de noite (Bahrein, Jidá, Singapura, Las
+ * Vegas, Catar), o entardecer de Abu Dhabi, o que tem em volta e os nomes das
+ * curvas famosas, na ordem da volta.
+ */
+export const CENARIOS: Record<string, DadosDoCenario> = {
+  albert_park: {
+    hora: 'dia',
+    marca: 'parque',
+    lagoNoMeio: true,
+    curvas: [
+      ['Jones', 0.04],
+      ['Lauda', 0.33],
+      ['Clark', 0.48],
+      ['Waite', 0.7],
+    ],
+  },
+  shanghai: {
+    hora: 'dia',
+    marca: 'campo',
+    curvas: [
+      ['Caracol (T1)', 0.08],
+      ['Hairpin (T14)', 0.86],
+    ],
+  },
+  suzuka: {
+    hora: 'dia',
+    marca: 'parque',
+    extras: [{ tipo: 'roda-gigante', fracao: 0.03, lado: 'fora', distancia: 120 }],
+    curvas: [
+      ['S Curves', 0.12],
+      ['Dunlop', 0.22],
+      ['Degner', 0.3],
+      ['Hairpin', 0.4],
+      ['Spoon', 0.6],
+      ['130R', 0.83],
+      ['Casio Triangle', 0.93],
+    ],
+  },
+  bahrain: {
+    hora: 'noite',
+    marca: 'deserto',
+    extras: [{ tipo: 'torre', fracao: 0.02, lado: 'fora', distancia: 90 }],
+    curvas: [
+      ['Curva 1', 0.1],
+      ['Curva 4', 0.27],
+      ['Curva 10', 0.6],
+    ],
+  },
+  jeddah: {
+    hora: 'noite',
+    marca: 'cidade',
+    agua: [{ fracao: 0.5, lado: 'fora', raio: 260, distancia: 230 }],
+    curvas: [
+      ['Curva 1', 0.06],
+      ['Curva 13', 0.62],
+      ['Curva 27', 0.97],
+    ],
+  },
+  miami: {
+    hora: 'dia',
+    marca: 'cidade',
+    agua: [{ fracao: 0.62, lado: 'dentro', raio: 70, distancia: 110 }],
+    extras: [{ tipo: 'estadio', fracao: 0.3, lado: 'dentro', distancia: 150 }],
+    curvas: [
+      ['Curva 1', 0.05],
+      ['Curva 11', 0.6],
+      ['Curva 17', 0.88],
+    ],
+  },
+  villeneuve: {
+    hora: 'dia',
+    marca: 'parque',
+    agua: [
+      { fracao: 0.5, lado: 'fora', raio: 220, distancia: 180 },
+      { fracao: 0.0, lado: 'fora', raio: 160, distancia: 150 },
+    ],
+    curvas: [
+      ['Senna', 0.06],
+      ['Hairpin', 0.66],
+      ['Muro dos Campeões', 0.97],
+    ],
+  },
+  monaco: {
+    hora: 'dia',
+    marca: 'cidade',
+    agua: [{ fracao: 0.78, lado: 'fora', raio: 230, distancia: 160 }],
+    extras: [{ tipo: 'tunel', fracao: 0.52, ate: 0.6 }],
+    curvas: [
+      ['Sainte Dévote', 0.07],
+      ['Massenet', 0.24],
+      ['Casino', 0.29],
+      ['Mirabeau', 0.36],
+      ['Grand Hotel', 0.42],
+      ['Portier', 0.49],
+      ['Nouvelle Chicane', 0.65],
+      ['Tabac', 0.72],
+      ['Piscine', 0.8],
+      ['Rascasse', 0.92],
+    ],
+  },
+  catalunya: {
+    hora: 'dia',
+    marca: 'campo',
+    curvas: [
+      ['Elf', 0.11],
+      ['Repsol', 0.33],
+      ['Campsa', 0.55],
+      ['La Caixa', 0.66],
+    ],
+  },
+  red_bull_ring: {
+    hora: 'dia',
+    marca: 'floresta',
+    curvas: [
+      ['Niki Lauda', 0.1],
+      ['Remus', 0.3],
+      ['Schlossgold', 0.48],
+      ['Rindt', 0.82],
+    ],
+  },
+  silverstone: {
+    hora: 'dia',
+    marca: 'campo',
+    extras: [{ tipo: 'predio-sobre-a-pista', fracao: 0.985, lado: 'fora', distancia: 70 }],
+    curvas: [
+      ['Abbey', 0.04],
+      ['Village', 0.12],
+      ['Brooklands', 0.28],
+      ['Luffield', 0.31],
+      ['Copse', 0.4],
+      ['Maggotts', 0.47],
+      ['Becketts', 0.5],
+      ['Chapel', 0.54],
+      ['Stowe', 0.71],
+      ['Vale', 0.8],
+      ['Club', 0.85],
+    ],
+  },
+  spa: {
+    hora: 'dia',
+    marca: 'floresta',
+    curvas: [
+      ['La Source', 0.03],
+      ['Eau Rouge', 0.09],
+      ['Les Combes', 0.3],
+      ['Rivage', 0.4],
+      ['Pouhon', 0.55],
+      ['Stavelot', 0.72],
+      ['Blanchimont', 0.86],
+      ['Bus Stop', 0.95],
+    ],
+  },
+  hungaroring: {
+    hora: 'dia',
+    marca: 'campo',
+    curvas: [
+      ['Curva 1', 0.1],
+      ['Curva 4', 0.3],
+      ['Chicane', 0.5],
+      ['Curva 14', 0.92],
+    ],
+  },
+  zandvoort: {
+    hora: 'dia',
+    marca: 'dunas',
+    agua: [{ fracao: 0.35, lado: 'fora', raio: 320, distancia: 300 }],
+    curvas: [
+      ['Tarzan', 0.06],
+      ['Hugenholtz', 0.22],
+      ['Scheivlak', 0.45],
+      ['Hans Ernst', 0.82],
+      ['Arie Luyendyk', 0.95],
+    ],
+  },
+  monza: {
+    hora: 'dia',
+    marca: 'parque',
+    curvas: [
+      ['Rettifilo', 0.11],
+      ['Curva Grande', 0.2],
+      ['Roggia', 0.33],
+      ['Lesmo 1', 0.42],
+      ['Lesmo 2', 0.46],
+      ['Ascari', 0.67],
+      ['Parabolica', 0.87],
+    ],
+  },
+  madring: {
+    hora: 'dia',
+    marca: 'cidade',
+    curvas: [
+      ['Curva 1', 0.08],
+      ['La Monumental', 0.5],
+    ],
+  },
+  baku: {
+    hora: 'dia',
+    marca: 'cidade',
+    agua: [{ fracao: 0.88, lado: 'fora', raio: 260, distancia: 190 }],
+    curvas: [
+      ['Curva 1', 0.07],
+      ['Cidade Velha', 0.36],
+      ['Castelo', 0.42],
+      ['Curva 16', 0.6],
+    ],
+  },
+  marina_bay: {
+    hora: 'noite',
+    marca: 'cidade',
+    agua: [{ fracao: 0.62, lado: 'fora', raio: 180, distancia: 160 }],
+    extras: [{ tipo: 'roda-gigante', fracao: 0.1, lado: 'fora', distancia: 110 }],
+    curvas: [
+      ['Curva 1', 0.06],
+      ['Anderson Bridge', 0.55],
+      ['Curva 14', 0.68],
+    ],
+  },
+  americas: {
+    hora: 'dia',
+    marca: 'campo',
+    extras: [{ tipo: 'torre', fracao: 0.9, lado: 'dentro', distancia: 80 }],
+    curvas: [
+      ['Curva 1', 0.06],
+      ['Esses', 0.17],
+      ['Curva 11', 0.48],
+      ['Estádio', 0.85],
+    ],
+  },
+  rodriguez: {
+    hora: 'dia',
+    marca: 'cidade',
+    extras: [{ tipo: 'estadio', fracao: 0.86, lado: 'dentro', distancia: 70 }],
+    curvas: [
+      ['Curva 1', 0.24],
+      ['Esses', 0.5],
+      ['Foro Sol', 0.86],
+      ['Peraltada', 0.95],
+    ],
+  },
+  interlagos: {
+    hora: 'dia',
+    marca: 'cidade',
+    lagoNoMeio: true,
+    curvas: [
+      ['S do Senna', 0.05],
+      ['Curva do Sol', 0.12],
+      ['Descida do Lago', 0.32],
+      ['Ferradura', 0.45],
+      ['Pinheirinho', 0.58],
+      ['Bico de Pato', 0.63],
+      ['Mergulho', 0.7],
+      ['Junção', 0.76],
+    ],
+  },
+  vegas: {
+    hora: 'noite',
+    marca: 'neon',
+    extras: [{ tipo: 'esfera', fracao: 0.22, lado: 'dentro', distancia: 90 }],
+    curvas: [
+      ['Curva 1', 0.05],
+      ['Sphere', 0.22],
+      ['Strip', 0.7],
+      ['Curva 14', 0.82],
+    ],
+  },
+  losail: {
+    hora: 'noite',
+    marca: 'deserto',
+    curvas: [
+      ['Curva 1', 0.08],
+      ['Curva 6', 0.33],
+      ['Curva 16', 0.93],
+    ],
+  },
+  yas_marina: {
+    hora: 'entardecer',
+    marca: 'marina',
+    agua: [{ fracao: 0.62, lado: 'fora', raio: 150, distancia: 120 }],
+    extras: [{ tipo: 'predio-sobre-a-pista', fracao: 0.9, lado: 'fora', distancia: 0 }],
+    curvas: [
+      ['Curva 1', 0.07],
+      ['Hairpin (T5)', 0.2],
+      ['Marina', 0.62],
+      ['Hotel', 0.9],
+    ],
+  },
+};
+
+/** Um grupo do desenho: um caminho, pintado de um jeito só. */
+interface Grupo {
+  caminho: Path2D;
+  preencher?: string;
+  contorno?: string;
+  largura?: number;
+  tracejado?: number[];
+  /** Pula no PC fraco. */
+  pesado?: boolean;
+}
+
+export interface NomeDaCurva {
+  nome: string;
+  x: number;
+  y: number;
+}
+
+export interface PlacaDeFreada {
+  texto: string;
+  x: number;
+  y: number;
+  angulo: number;
+}
+
+export interface CenarioDesenhavel {
+  hora: HoraDaCorrida;
+  /** A cor do chão (o fundo). */
+  chao: string;
+  /** Embaixo do asfalto: chão, água, cenário, brita. */
+  embaixo: Grupo[];
+  /** Por cima do asfalto, embaixo dos carros: borracha, faixas, zebras, setores. */
+  naPista: Grupo[];
+  /** Por cima dos carros: túnel e prédio sobre a pista. */
+  porCima: Grupo[];
+  curvas: NomeDaCurva[];
+  placas: PlacaDeFreada[];
+  /** Onde começa o 2º e o 3º setor (fração da volta), para o mini-mapa. */
+  setores: readonly [number, number];
+  leve: boolean;
+}
+
+const AMOSTRAS = 720;
+const MEIA_PISTA = 20;
+export const CORES_DOS_SETORES = ['#e10600', '#00a3ff', '#f5c400'] as const;
+const CORES_DOS_BOXES = [
+  '#00d2be',
+  '#e8002d',
+  '#3671c6',
+  '#ff8000',
+  '#229971',
+  '#ff87bc',
+  '#64c4ff',
+  '#b6babd',
+  '#52e252',
+  '#6692ff',
+  '#c8c8c8',
+];
+
+function sorteador(texto: string) {
+  let semente = 2166136261;
+  for (const letra of texto) semente = Math.imul(semente ^ letra.charCodeAt(0), 16777619);
+  return () => {
+    semente = (semente + 0x6d2b79f5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const em = (lista: ArrayLike<number>, i: number) =>
+  lista[((i % lista.length) + lista.length) % lista.length] ?? 0;
+
+/** O traçado amostrado: pontos, direção, normal (à esquerda), curva e velocidade. */
+function amostrar(pista: Pista) {
+  const x = new Float64Array(AMOSTRAS);
+  const y = new Float64Array(AMOSTRAS);
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    const [px, py] = pista.pontoEm(i / AMOSTRAS);
+    x[i] = px;
+    y[i] = py;
+  }
+  const tx = new Float64Array(AMOSTRAS);
+  const ty = new Float64Array(AMOSTRAS);
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    const dx = em(x, i + 1) - em(x, i - 1);
+    const dy = em(y, i + 1) - em(y, i - 1);
+    const tamanho = Math.hypot(dx, dy) || 1;
+    tx[i] = dx / tamanho;
+    ty[i] = dy / tamanho;
+  }
+  // Curva com sinal: positivo vira para o lado da normal.
+  const curva = new Float64Array(AMOSTRAS);
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    let soma = 0;
+    for (let j = -3; j <= 3; j += 1) {
+      const a = Math.atan2(em(ty, i + j), em(tx, i + j));
+      const b = Math.atan2(em(ty, i + j + 1), em(tx, i + j + 1));
+      let giro = b - a;
+      while (giro > Math.PI) giro -= Math.PI * 2;
+      while (giro < -Math.PI) giro += Math.PI * 2;
+      soma += giro;
+    }
+    curva[i] = soma / 7;
+  }
+  const velocidade = new Float64Array(AMOSTRAS);
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    velocidade[i] = (pista.velocidadeEm(i / AMOSTRAS) - 80) / 250;
+  }
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    cx += em(x, i);
+    cy += em(y, i);
+  }
+  cx /= AMOSTRAS;
+  cy /= AMOSTRAS;
+  // A normal (à esquerda da direção) aponta para fora do traçado?
+  const fora = new Int8Array(AMOSTRAS);
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    const nx = -em(ty, i);
+    const ny = em(tx, i);
+    fora[i] = nx * (em(x, i) - cx) + ny * (em(y, i) - cy) >= 0 ? 1 : -1;
+  }
+  return { x, y, tx, ty, curva, velocidade, cx, cy, fora };
+}
+
+type Amostras = ReturnType<typeof amostrar>;
+
+/** O ponto a `distancia` da pista na amostra `i`, pela normal (positivo = esquerda). */
+function aoLado(a: Amostras, i: number, distancia: number): [number, number] {
+  return [em(a.x, i) - em(a.ty, i) * distancia, em(a.y, i) + em(a.tx, i) * distancia];
+}
+
+/** O sinal da normal que aponta para o lado pedido na amostra `i`. */
+const sinalDoLado = (a: Amostras, i: number, lado: Lado) =>
+  lado === 'fora' ? em(a.fora, i) : -em(a.fora, i);
+
+/** Uma linha paralela ao traçado, de `inicio` a `fim` (amostras), deslocada. */
+function paralela(
+  caminho: Path2D,
+  a: Amostras,
+  inicio: number,
+  fim: number,
+  deslocamento: (i: number) => number,
+) {
+  for (let i = inicio; i <= fim; i += 1) {
+    const [px, py] = aoLado(a, i, deslocamento(i));
+    if (i === inicio) caminho.moveTo(px, py);
+    else caminho.lineTo(px, py);
+  }
+}
+
+/** Um retângulo girado (sem DOMMatrix): centro, ângulo, largura e altura. */
+function retanguloGirado(
+  caminho: Path2D,
+  cx: number,
+  cy: number,
+  angulo: number,
+  largo: number,
+  alto: number,
+) {
+  const c = Math.cos(angulo);
+  const s = Math.sin(angulo);
+  const cantos: [number, number][] = [
+    [-largo / 2, -alto / 2],
+    [largo / 2, -alto / 2],
+    [largo / 2, alto / 2],
+    [-largo / 2, alto / 2],
+  ];
+  cantos.forEach(([dx, dy], k) => {
+    const px = cx + dx * c - dy * s;
+    const py = cy + dx * s + dy * c;
+    if (k === 0) caminho.moveTo(px, py);
+    else caminho.lineTo(px, py);
+  });
+  caminho.closePath();
+}
+
+/** Os trechos de curva: amostras seguidas com velocidade baixa. */
+function trechosDeCurva(a: Amostras) {
+  const lenta = (i: number) => em(a.velocidade, i) < 0.6;
+  // Começa num ponto rápido para não cortar uma curva no meio.
+  let partida = 0;
+  while (partida < AMOSTRAS && lenta(partida)) partida += 1;
+  const trechos: { inicio: number; fim: number; apice: number }[] = [];
+  for (let passo = 0; passo < AMOSTRAS; passo += 1) {
+    const i = partida + passo;
+    if (!lenta(i) || lenta(i - 1)) continue;
+    let fim = i;
+    while (fim - i < AMOSTRAS && lenta(fim + 1)) fim += 1;
+    let apice = i;
+    for (let j = i; j <= fim; j += 1) if (em(a.velocidade, j) < em(a.velocidade, apice)) apice = j;
+    trechos.push({ inicio: i, fim, apice });
+  }
+  return trechos;
+}
+
+/** A distância de um ponto até o traçado (grade de 12 unidades, feita uma vez por pista). */
+function mapaDeDistancia(a: Amostras) {
+  const passo = 12;
+  const minimo = -160;
+  const lado = Math.ceil(1320 / passo);
+  const grade = new Float32Array(lado * lado);
+  for (let gy = 0; gy < lado; gy += 1) {
+    for (let gx = 0; gx < lado; gx += 1) {
+      const px = minimo + gx * passo;
+      const py = minimo + gy * passo;
+      let melhor = Infinity;
+      for (let i = 0; i < AMOSTRAS; i += 3) {
+        const d = (em(a.x, i) - px) ** 2 + (em(a.y, i) - py) ** 2;
+        if (d < melhor) melhor = d;
+      }
+      grade[gy * lado + gx] = Math.sqrt(melhor);
+    }
+  }
+  return (px: number, py: number) => {
+    const gx = Math.round((px - minimo) / passo);
+    const gy = Math.round((py - minimo) / passo);
+    if (gx < 0 || gy < 0 || gx >= lado || gy >= lado) return Infinity;
+    return grade[gy * lado + gx] ?? Infinity;
+  };
+}
+
+const CHAO: Record<Marca, string> = {
+  parque: '#1c3320',
+  floresta: '#17301b',
+  campo: '#21391f',
+  cidade: '#1f2024',
+  neon: '#18161f',
+  deserto: '#3d3122',
+  dunas: '#3a3a28',
+  marina: '#2a2a25',
+};
+
+const escurecer = (hex: string, fator: number) => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const c = (v: number) =>
+    Math.round(v * fator)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
+};
+
+/**
+ * Monta o cenário de uma pista (uma vez: guarde o resultado). `comprimento`
+ * em km, para as placas de 100, 200 e 300 m; `leve` para o PC fraco.
+ */
+export function montarCenario(
+  pista: Pista,
+  id: string,
+  comprimento: number,
+  leve: boolean,
+): CenarioDesenhavel {
+  const dados = CENARIOS[id] ?? { hora: 'dia', marca: 'campo', curvas: [] };
+  const a = amostrar(pista);
+  const sorte = sorteador(id);
+  const noite = dados.hora === 'noite';
+  const tom = noite ? 0.55 : dados.hora === 'entardecer' ? 0.85 : 1;
+  const chao = escurecer(CHAO[dados.marca], tom);
+  const longe = leve ? () => Infinity : mapaDeDistancia(a);
+  const trechos = trechosDeCurva(a);
+  const indice = (fracao: number) => Math.round((((fracao % 1) + 1) % 1) * AMOSTRAS);
+
+  const embaixo: Grupo[] = [];
+  const naPista: Grupo[] = [];
+  const porCima: Grupo[] = [];
+
+  // Água (mar, lago, marina): embaixo de tudo.
+  const agua = new Path2D();
+  const ondas = new Path2D();
+  const iates = new Path2D();
+  const centrosDaAgua: [number, number, number][] = [];
+  for (const lago of dados.agua ?? []) {
+    const i = indice(lago.fracao);
+    const [px, py] = aoLado(a, i, sinalDoLado(a, i, lago.lado) * lago.distancia);
+    centrosDaAgua.push([px, py, lago.raio]);
+  }
+  if (dados.lagoNoMeio) {
+    let raio = Infinity;
+    for (let i = 0; i < AMOSTRAS; i += 4) {
+      raio = Math.min(raio, Math.hypot(em(a.x, i) - a.cx, em(a.y, i) - a.cy));
+    }
+    centrosDaAgua.push([a.cx, a.cy, Math.max(30, raio * 0.6)]);
+  }
+  for (const [px, py, raio] of centrosDaAgua) {
+    agua.moveTo(px + raio, py);
+    agua.ellipse(px, py, raio, raio * 0.8, 0.3, 0, Math.PI * 2);
+    for (let k = 0; k < 18; k += 1) {
+      const ox = px + (sorte() - 0.5) * raio * 1.4;
+      const oy = py + (sorte() - 0.5) * raio * 1.1;
+      if (longe(ox, oy) < 50) continue;
+      ondas.moveTo(ox, oy);
+      ondas.quadraticCurveTo(ox + 6, oy - 3, ox + 12, oy);
+      if (k % 3 === 0 && dados.marca !== 'parque') {
+        iates.moveTo(ox + 8, oy + 8);
+        iates.ellipse(ox, oy + 8, 8, 3, 0.2, 0, Math.PI * 2);
+      }
+    }
+  }
+  const dentroDaAgua = (px: number, py: number) =>
+    centrosDaAgua.some(([cx, cy, r]) => Math.hypot(px - cx, py - cy) < r * 0.95);
+  if (centrosDaAgua.length > 0) {
+    embaixo.push({ caminho: agua, preencher: noite ? '#0a1c2b' : '#0f3550' });
+    embaixo.push({
+      caminho: ondas,
+      contorno: 'rgba(255,255,255,0.18)',
+      largura: 1.2,
+      pesado: true,
+    });
+    embaixo.push({ caminho: iates, preencher: '#e8e8ea', pesado: true });
+  }
+
+  // O que tem em volta: árvores, prédios, dunas, palmeiras, neon.
+  if (!leve) {
+    const quantos: Record<Marca, { arvores: number; predios: number }> = {
+      parque: { arvores: 1100, predios: 20 },
+      floresta: { arvores: 1500, predios: 0 },
+      campo: { arvores: 260, predios: 25 },
+      cidade: { arvores: 90, predios: 420 },
+      neon: { arvores: 20, predios: 480 },
+      deserto: { arvores: 40, predios: 15 },
+      dunas: { arvores: 160, predios: 10 },
+      marina: { arvores: 120, predios: 140 },
+    };
+    const { arvores, predios } = quantos[dados.marca];
+    const copaEscura = new Path2D();
+    const copaClara = new Path2D();
+    for (let k = 0; k < arvores; k += 1) {
+      const px = -140 + sorte() * 1280;
+      const py = -140 + sorte() * 1280;
+      const raio = 4 + sorte() * 7;
+      if (longe(px, py) < 52 + raio || dentroDaAgua(px, py)) continue;
+      copaEscura.moveTo(px + raio, py);
+      copaEscura.arc(px, py, raio, 0, Math.PI * 2);
+      copaClara.moveTo(px - raio * 0.2 + raio * 0.5, py - raio * 0.3);
+      copaClara.arc(px - raio * 0.2, py - raio * 0.3, raio * 0.5, 0, Math.PI * 2);
+    }
+    const verde = dados.marca === 'deserto' || dados.marca === 'dunas' ? '#2f4a22' : '#0f2a14';
+    embaixo.push({ caminho: copaEscura, preencher: escurecer(verde, tom), pesado: true });
+    embaixo.push({
+      caminho: copaClara,
+      preencher: escurecer(
+        dados.marca === 'deserto' || dados.marca === 'dunas' ? '#4f6b33' : '#24502a',
+        tom,
+      ),
+      pesado: true,
+    });
+
+    if (dados.marca === 'deserto' || dados.marca === 'dunas') {
+      const dunas = new Path2D();
+      for (let k = 0; k < 60; k += 1) {
+        const px = -140 + sorte() * 1280;
+        const py = -140 + sorte() * 1280;
+        if (longe(px, py) < 70 || dentroDaAgua(px, py)) continue;
+        dunas.moveTo(px + 30, py);
+        dunas.ellipse(px, py, 30 + sorte() * 30, 10 + sorte() * 8, sorte() * 3, 0, Math.PI * 2);
+      }
+      embaixo.push({
+        caminho: dunas,
+        preencher: escurecer(dados.marca === 'dunas' ? '#4d4a33' : '#55432c', tom),
+        pesado: true,
+      });
+    }
+
+    const telhados = new Path2D();
+    const janelas = new Path2D();
+    const neon: Path2D[] = [new Path2D(), new Path2D(), new Path2D()];
+    for (let k = 0; k < predios; k += 1) {
+      const px = -140 + sorte() * 1280;
+      const py = -140 + sorte() * 1280;
+      const largo = 12 + sorte() * 26;
+      const alto = 12 + sorte() * 26;
+      if (longe(px, py) < 50 + Math.max(largo, alto) * 0.7 || dentroDaAgua(px, py)) continue;
+      telhados.rect(px - largo / 2, py - alto / 2, largo, alto);
+      if (noite || dados.marca === 'neon') {
+        for (let jx = 3; jx < largo - 2; jx += 5) {
+          for (let jy = 3; jy < alto - 2; jy += 5) {
+            if (sorte() < 0.45) janelas.rect(px - largo / 2 + jx, py - alto / 2 + jy, 1.6, 1.6);
+          }
+        }
+      }
+      if (dados.marca === 'neon' && sorte() < 0.5) {
+        neon[k % 3]?.rect(px - largo / 2, py - alto / 2, largo, alto);
+      }
+    }
+    embaixo.push({
+      caminho: telhados,
+      preencher: escurecer(dados.marca === 'marina' ? '#4a4a52' : '#34353c', tom),
+      contorno: 'rgba(0,0,0,0.35)',
+      largura: 1,
+      pesado: true,
+    });
+    if (noite || dados.marca === 'neon') {
+      embaixo.push({ caminho: janelas, preencher: 'rgba(255, 214, 120, 0.75)', pesado: true });
+    }
+    if (dados.marca === 'neon') {
+      ['#ff2bd6', '#00e5ff', '#a64dff'].forEach((cor, k) => {
+        const caminho = neon[k];
+        if (!caminho) return;
+        embaixo.push({ caminho, contorno: `${cor}33`, largura: 7, pesado: true });
+        embaixo.push({ caminho, contorno: cor, largura: 1.6, pesado: true });
+      });
+    }
+  }
+
+  // Área de escape: asfalto em volta, e brita do lado de fora das curvas.
+  const escape = new Path2D();
+  paralela(escape, a, 0, AMOSTRAS, () => 0);
+  escape.closePath();
+  embaixo.push({ caminho: escape, contorno: escurecer('#3a3b40', tom), largura: 84 });
+  const brita = new Path2D();
+  const zebras = new Path2D();
+  for (const trecho of trechos) {
+    const lado = -Math.sign(em(a.curva, trecho.apice)) || 1;
+    // Curva de verdade só onde a pista dobra forte; as de alta ficam lisas.
+    if (Math.abs(em(a.curva, trecho.apice)) < 0.02) continue;
+    // Brita: fora da curva, entre 26 e 74 do meio da pista, em volta do ápice.
+    const inicio = Math.max(trecho.inicio - 4, trecho.apice - 16);
+    const fim = Math.min(trecho.fim + 8, trecho.apice + 22);
+    paralela(brita, a, inicio, fim, () => lado * 26);
+    for (let i = fim; i >= inicio; i -= 1) {
+      const [px, py] = aoLado(
+        a,
+        i,
+        lado * (26 + 48 * Math.sin(((i - inicio) / (fim - inicio)) * Math.PI)),
+      );
+      brita.lineTo(px, py);
+    }
+    brita.closePath();
+    // Zebras: por dentro no ápice e por fora na saída.
+    paralela(zebras, a, trecho.apice - 9, trecho.apice + 6, () => -lado * (MEIA_PISTA + 1.5));
+    paralela(zebras, a, trecho.apice + 3, trecho.apice + 15, () => lado * (MEIA_PISTA + 1.5));
+  }
+  embaixo.push({ caminho: brita, preencher: escurecer('#a08a62', tom) });
+
+  // Arquibancadas: na reta dos boxes (do lado oposto) e por fora das curvas famosas.
+  const arquibancadas = new Path2D();
+  const torcida = new Path2D();
+  const arquibancada = (i: number, lado: number, comprimentoEmAmostras: number) => {
+    const inicio = i - Math.floor(comprimentoEmAmostras / 2);
+    const fim = inicio + comprimentoEmAmostras;
+    paralela(arquibancadas, a, inicio, fim, () => lado * 52);
+    for (let j = fim; j >= inicio; j -= 1) {
+      const [px, py] = aoLado(a, j, lado * 72);
+      arquibancadas.lineTo(px, py);
+    }
+    arquibancadas.closePath();
+    if (!leve) {
+      for (let j = inicio; j <= fim; j += 1) {
+        for (let fila = 0; fila < 4; fila += 1) {
+          if (sorte() < 0.3) continue;
+          const [px, py] = aoLado(a, j, lado * (55 + fila * 4.5));
+          torcida.rect(px - 0.9, py - 0.9, 1.8, 1.8);
+        }
+      }
+    }
+  };
+  const ladoDosBoxes = 1;
+  arquibancada(0, -ladoDosBoxes, 40);
+
+  // Nomes das curvas: no ápice mais perto da fração dada.
+  const curvas: NomeDaCurva[] = [];
+  for (const [nome, fracao] of dados.curvas) {
+    const alvo = indice(fracao);
+    let melhor = alvo;
+    for (let d = -36; d <= 36; d += 1) {
+      if (em(a.velocidade, alvo + d) < em(a.velocidade, melhor)) melhor = alvo + d;
+    }
+    const lado = -Math.sign(em(a.curva, melhor)) || 1;
+    const [px, py] = aoLado(a, melhor, lado * 64);
+    // Duas curvas no mesmo ápice (Massenet e Casino): o segundo nome vai um pouco adiante.
+    if (curvas.some((outra) => Math.hypot(outra.x - px, outra.y - py) < 45)) {
+      const [qx, qy] = aoLado(a, alvo, lado * 64);
+      if (curvas.some((outra) => Math.hypot(outra.x - qx, outra.y - qy) < 45)) continue;
+      curvas.push({ nome, x: qx, y: qy });
+      continue;
+    }
+    curvas.push({ nome, x: px, y: py });
+    arquibancada(melhor, lado, 16);
+  }
+  embaixo.push({ caminho: arquibancadas, preencher: escurecer('#4b4d55', tom) });
+  embaixo.push({
+    caminho: torcida,
+    preencher: noite ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.55)',
+    pesado: true,
+  });
+
+  // Pit lane e boxes, do lado do box na reta de chegada.
+  const pitLane = new Path2D();
+  const meia = Math.round(AMOSTRAS * 0.035);
+  paralela(pitLane, a, -meia, meia, (i) => {
+    const parte = Math.abs(i) / meia;
+    return ladoDosBoxes * (parte > 0.8 ? 26 + 18 * ((1 - parte) / 0.2) : 44);
+  });
+  embaixo.push({ caminho: pitLane, contorno: escurecer('#2f2f35', tom), largura: 11 });
+  const boxes = CORES_DOS_BOXES.map(() => new Path2D());
+  const garagens = new Path2D();
+  for (let k = 0; k < 22; k += 1) {
+    const i = -Math.round(meia * 0.7) + Math.round((k / 21) * meia * 1.4);
+    const [px, py] = aoLado(a, i, ladoDosBoxes * 56);
+    const angulo = Math.atan2(em(a.ty, i), em(a.tx, i));
+    retanguloGirado(garagens, px, py, angulo, 6, 8);
+    const daEquipe = boxes[Math.floor(k / 2) % CORES_DOS_BOXES.length];
+    if (daEquipe) retanguloGirado(daEquipe, px, py, angulo, 6, 8);
+  }
+  embaixo.push({ caminho: garagens, preencher: '#55565e' });
+  boxes.forEach((caminho, k) =>
+    embaixo.push({ caminho, contorno: CORES_DOS_BOXES[k] ?? '#fff', largura: 1.2, pesado: true }),
+  );
+
+  // Luzes de noite: postes dos dois lados, com o brilho no chão.
+  if (noite) {
+    const brilho = new Path2D();
+    const postes = new Path2D();
+    for (let i = 0; i < AMOSTRAS; i += 9) {
+      for (const lado of [-1, 1]) {
+        const [px, py] = aoLado(a, i, lado * 34);
+        brilho.moveTo(px + 14, py);
+        brilho.arc(px, py, 14, 0, Math.PI * 2);
+        postes.moveTo(px + 1.8, py);
+        postes.arc(px, py, 1.8, 0, Math.PI * 2);
+      }
+    }
+    embaixo.push({ caminho: brilho, preencher: 'rgba(255, 236, 190, 0.05)', pesado: true });
+    naPista.push({ caminho: postes, preencher: '#fff3cf' });
+  }
+
+  // Na pista: borracha no traçado ideal, faixas brancas, zebras e setores.
+  const borracha = new Path2D();
+  const deslocamento = new Float64Array(AMOSTRAS);
+  for (let i = 0; i < AMOSTRAS; i += 1) {
+    let soma = 0;
+    for (let j = -12; j <= 12; j += 1) soma += em(a.curva, i + j);
+    deslocamento[i] = Math.max(-12, Math.min(12, (soma / 25) * 900));
+  }
+  paralela(borracha, a, 0, AMOSTRAS, (i) => em(deslocamento, i));
+  naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.45)', largura: 9, pesado: true });
+  const faixas = new Path2D();
+  paralela(faixas, a, 0, AMOSTRAS, () => MEIA_PISTA - 1.2);
+  paralela(faixas, a, 0, AMOSTRAS, () => -(MEIA_PISTA - 1.2));
+  naPista.push({ caminho: faixas, contorno: 'rgba(255,255,255,0.75)', largura: 1.4 });
+  naPista.push({ caminho: zebras, contorno: '#f2f2f2', largura: 4.5 });
+  naPista.push({ caminho: zebras, contorno: '#d71920', largura: 4.5, tracejado: [5, 5] });
+
+  // Setores (tempo igual, como no motor): a faixa de fora pintada e a linha de cada começo.
+  const setores = [pista.distanciaNoTempo(1 / 3) % 1, pista.distanciaNoTempo(2 / 3) % 1] as const;
+  const limites = [0, indice(setores[0]), indice(setores[1]), AMOSTRAS];
+  CORES_DOS_SETORES.forEach((cor, s) => {
+    const caminho = new Path2D();
+    paralela(caminho, a, limites[s] ?? 0, limites[s + 1] ?? AMOSTRAS, () => 26);
+    naPista.push({ caminho, contorno: cor, largura: 2.4 });
+    if (s > 0) {
+      const i = limites[s] ?? 0;
+      const linha = new Path2D();
+      const [ax, ay] = aoLado(a, i, -MEIA_PISTA);
+      const [bx, by] = aoLado(a, i, MEIA_PISTA);
+      linha.moveTo(ax, ay);
+      linha.lineTo(bx, by);
+      naPista.push({ caminho: linha, contorno: cor, largura: 2, tracejado: [4, 3] });
+    }
+  });
+
+  // Placas de 300, 200 e 100 m antes das freadas fortes (vindo de uma reta).
+  const placas: PlacaDeFreada[] = [];
+  const amostrasPorMetro = AMOSTRAS / Math.max(1, comprimento * 1000);
+  for (const trecho of trechos) {
+    let maisRapida = 0;
+    for (let j = 1; j <= 40; j += 1) {
+      maisRapida = Math.max(maisRapida, em(a.velocidade, trecho.inicio - j));
+    }
+    if (maisRapida < 0.85 || em(a.velocidade, trecho.apice) > 0.45) continue;
+    const lado = -Math.sign(em(a.curva, trecho.apice)) || 1;
+    for (const metros of [300, 200, 100]) {
+      const i = trecho.inicio - Math.round(metros * amostrasPorMetro);
+      const [px, py] = aoLado(a, i, lado * 31);
+      placas.push({
+        texto: String(metros / 100),
+        x: px,
+        y: py,
+        angulo: Math.atan2(em(a.ty, i), em(a.tx, i)),
+      });
+    }
+  }
+
+  // Marcas de cada circuito: roda-gigante, torre, estádio, Sphere, prédio sobre a pista, túnel.
+  for (const extra of dados.extras ?? []) {
+    const i = indice(extra.fracao);
+    const sinal = sinalDoLado(a, i, extra.lado ?? 'fora');
+    const [px, py] = aoLado(a, i, sinal * (extra.distancia ?? 100));
+    if (extra.tipo === 'roda-gigante') {
+      const aro = new Path2D();
+      aro.arc(px, py, 30, 0, Math.PI * 2);
+      for (let k = 0; k < 12; k += 1) {
+        const ang = (k / 12) * Math.PI * 2;
+        aro.moveTo(px, py);
+        aro.lineTo(px + Math.cos(ang) * 30, py + Math.sin(ang) * 30);
+      }
+      embaixo.push({ caminho: aro, contorno: noite ? '#7fd7ff' : '#e6e6ea', largura: 1.6 });
+      const gondolas = new Path2D();
+      for (let k = 0; k < 12; k += 1) {
+        const ang = (k / 12) * Math.PI * 2;
+        gondolas.rect(px + Math.cos(ang) * 30 - 2, py + Math.sin(ang) * 30 - 2, 4, 4);
+      }
+      embaixo.push({ caminho: gondolas, preencher: '#e10600' });
+    } else if (extra.tipo === 'torre') {
+      const torre = new Path2D();
+      torre.arc(px, py, 12, 0, Math.PI * 2);
+      embaixo.push({ caminho: torre, preencher: '#8a8d96', contorno: '#1a1a1e', largura: 2 });
+      const topo = new Path2D();
+      topo.arc(px, py, 6, 0, Math.PI * 2);
+      embaixo.push({ caminho: topo, preencher: noite ? '#ffd36b' : '#c9ccd2' });
+    } else if (extra.tipo === 'estadio') {
+      const anel = new Path2D();
+      anel.ellipse(px, py, 58, 40, 0.4, 0, Math.PI * 2);
+      embaixo.push({ caminho: anel, preencher: '#5a5c66', contorno: '#2a2b30', largura: 2 });
+      const campo = new Path2D();
+      campo.ellipse(px, py, 36, 22, 0.4, 0, Math.PI * 2);
+      embaixo.push({ caminho: campo, preencher: '#2f6a32' });
+    } else if (extra.tipo === 'esfera') {
+      const cores = ['#ffd400', '#ff2bd6', '#00e5ff'];
+      cores.forEach((cor, k) => {
+        const esfera = new Path2D();
+        esfera.arc(px, py, 34 - k * 10, 0, Math.PI * 2);
+        embaixo.push({ caminho: esfera, preencher: cor });
+      });
+    } else if (extra.tipo === 'predio-sobre-a-pista') {
+      // O hotel de Yas Marina passa por cima da pista; em Silverstone, o prédio "Wing" ao lado.
+      const angulo = Math.atan2(em(a.ty, i), em(a.tx, i));
+      const caminho = new Path2D();
+      retanguloGirado(caminho, px, py, angulo, 52, 100);
+      (extra.distancia === 0 ? porCima : embaixo).push({
+        caminho,
+        preencher: dados.hora === 'entardecer' ? 'rgba(90, 120, 170, 0.55)' : '#cfd3da',
+        contorno: dados.hora === 'entardecer' ? '#9be7ff' : '#3a3b40',
+        largura: 1.6,
+      });
+    } else {
+      // O túnel (Mônaco): um teto escuro por cima dos carros.
+      const teto = new Path2D();
+      const fim = indice(extra.ate ?? extra.fracao + 0.05);
+      paralela(teto, a, i, fim < i ? fim + AMOSTRAS : fim, () => 30);
+      for (let j = fim < i ? fim + AMOSTRAS : fim; j >= i; j -= 1) {
+        const [qx, qy] = aoLado(a, j, -30);
+        teto.lineTo(qx, qy);
+      }
+      teto.closePath();
+      porCima.push({ caminho: teto, preencher: 'rgba(40, 40, 46, 0.78)' });
+      const lampadas = new Path2D();
+      paralela(lampadas, a, i, fim < i ? fim + AMOSTRAS : fim, () => 0);
+      porCima.push({
+        caminho: lampadas,
+        contorno: 'rgba(255, 230, 170, 0.6)',
+        largura: 1.5,
+        tracejado: [3, 9],
+      });
+    }
+  }
+
+  return {
+    hora: dados.hora,
+    chao,
+    embaixo,
+    naPista,
+    porCima,
+    curvas,
+    placas,
+    setores,
+    leve,
+  };
+}
+
+/** Pinta uma camada do cenário (os grupos pesados ficam de fora no PC fraco). */
+export function pintarGrupos(
+  contexto: CanvasRenderingContext2D,
+  grupos: readonly Grupo[],
+  leve: boolean,
+) {
+  for (const grupo of grupos) {
+    if (leve && grupo.pesado) continue;
+    if (grupo.preencher) {
+      contexto.fillStyle = grupo.preencher;
+      contexto.fill(grupo.caminho);
+    }
+    if (grupo.contorno) {
+      contexto.strokeStyle = grupo.contorno;
+      contexto.lineWidth = grupo.largura ?? 1;
+      contexto.setLineDash(grupo.tracejado ?? []);
+      contexto.stroke(grupo.caminho);
+    }
+  }
+  contexto.setLineDash([]);
+}
+
+const GUARDADOS = new WeakMap<Pista, Map<string, CenarioDesenhavel>>();
+
+/** O cenário guardado da pista (monta na primeira vez). */
+export function cenarioDaPista(pista: Pista, id: string, comprimento: number, leve: boolean) {
+  let daPista = GUARDADOS.get(pista);
+  if (!daPista) {
+    daPista = new Map();
+    GUARDADOS.set(pista, daPista);
+  }
+  const chave = `${id}:${leve ? 'leve' : 'cheio'}`;
+  let cenario = daPista.get(chave);
+  if (!cenario) {
+    cenario = montarCenario(pista, id, comprimento, leve);
+    daPista.set(chave, cenario);
+  }
+  return cenario;
+}

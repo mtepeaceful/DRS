@@ -190,6 +190,8 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
       { id: 'medio', nivel: 1, custo: 0, efeito: {} },
       { id: 'macio', nivel: 1, custo: 0, efeito: {} },
       { id: 'duro', nivel: 1, custo: 0, efeito: {} },
+      { id: 'intermediario', nivel: 1, custo: 0, efeito: {} },
+      { id: 'chuva', nivel: 1, custo: 0, efeito: {} },
     ],
   },
   {

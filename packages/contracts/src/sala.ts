@@ -40,6 +40,14 @@ export const ESPERA_DA_VOLTA_NA_SALA = 8000;
  */
 export const ESPERA_DO_FIM_NA_SALA = 26_000;
 
+/**
+ * Com as voltas no tempo real, o resultado espera a última volta inteira na
+ * tela (mais a folga de quem pediu a volta antes): pelo tempo da volta da pista.
+ */
+export function esperaDoFimNaSala(tempoDaVolta: number) {
+  return Math.max(ESPERA_DO_FIM_NA_SALA, Math.round(tempoDaVolta * 1000 * 1.7) + 6000);
+}
+
 /** Quem caiu tem este tempo para voltar antes de o carro seguir no automático (ms). */
 export const ESPERA_DE_QUEM_CAIU = 30_000;
 

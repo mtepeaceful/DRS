@@ -18,6 +18,8 @@ interface Props {
   aoMontar?: (garagem: Garagem | null) => void;
   /** O palco ocupa a tela inteira (modo foto), com este fundo. */
   telaCheia?: 'estudio' | 'claro' | 'transparente' | null;
+  /** Classe a mais no palco (outro tamanho, fora da garagem). */
+  className?: string | undefined;
   /**
    * O que vai por cima do carro, dentro do palco: as etiquetas da vista
    * explodida, só visuais (o palco é uma imagem para o leitor de tela).
@@ -33,6 +35,7 @@ export function Montagem3D({
   aoFicarParado,
   aoMontar,
   telaCheia = null,
+  className,
   children,
 }: Props) {
   const foto = useFotoNoPalco(pintura.modelo);
@@ -103,7 +106,9 @@ export function Montagem3D({
   return (
     <div
       ref={recipiente}
-      className={telaCheia ? `${styles.palco} ${styles.palcoNaTelaCheia}` : styles.palco}
+      className={[styles.palco, telaCheia ? styles.palcoNaTelaCheia : null, className]
+        .filter(Boolean)
+        .join(' ')}
       data-fundo={telaCheia ?? undefined}
       data-foto-do-carro=""
       style={soFoto ? fotoFixa(pintura.modelo) : foto}

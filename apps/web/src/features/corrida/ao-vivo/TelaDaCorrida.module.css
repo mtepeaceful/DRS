@@ -1327,3 +1327,125 @@ kbd {
 .carroNoTrilho[data-fase='longe'] {
   opacity: 0.35;
 }
+
+/* O botão do DRS: apagado até liberar; aceso, verde e pulsando, durante a reta. */
+.botaoDoDrs,
+.botaoDoDrsAceso {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  border: 2px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-family: var(--fonte-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: not-allowed;
+}
+
+.botaoDoDrsAceso {
+  border-color: #00d278;
+  background: #00d278;
+  color: #04140c;
+  cursor: pointer;
+  animation: drsAceso 0.8s ease-in-out infinite alternate;
+}
+
+.botaoDoDrs kbd,
+.botaoDoDrsAceso kbd {
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+@keyframes drsAceso {
+  from {
+    box-shadow: 0 0 0 0 rgba(0, 210, 120, 0.6);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgba(0, 210, 120, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botaoDoDrsAceso {
+    animation: none;
+  }
+}
+
+/* O registro da corrida fica fechado num botão: abre só se a pessoa quiser. */
+.registro > summary {
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.registro[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+.avisoDeFora {
+  margin: 0 0 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 4px solid var(--cor-perigo);
+  border-radius: 8px;
+  background: var(--cor-superficie-alta);
+  font-weight: 700;
+}
+
+/* Os estouros das recompensas: cada acerto do seu carro, com combo. */
+.estouro {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.6rem 1.2rem;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgb(255 176 32 / 0.95), rgb(225 6 0 / 0.95));
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  animation: estoura 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.estouro strong {
+  font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+  letter-spacing: 0.04em;
+}
+
+.comboDoEstouro {
+  font-family: var(--fonte-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.xpDoEstouro {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes estoura {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estouro {
+    animation: none;
+  }
+}

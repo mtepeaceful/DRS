@@ -319,6 +319,8 @@ export interface CarroNaCorrida {
   /** As peças, para o acerto (altura e asas) contar na pista certa. */
   montagem?: Montagem;
   estrategia: EstrategiaDTO;
+  /** O acerto feito na garagem (asa, altura e suspensão, de 1 a 5); sem ele, a equipe acerta. */
+  acerto?: { asa: number; altura: number; suspensao: number } | undefined;
 }
 
 export type TipoDeEvento =

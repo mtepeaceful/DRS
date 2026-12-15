@@ -11,6 +11,7 @@ import type {
   NovaCarreira,
   NovaCorrida,
   NovoDesafio,
+  ProgressoGuardado,
   TentativaDaSemana,
 } from '../../application/ports/corrida-repository.js';
 import type {
@@ -299,6 +300,8 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
   readonly tentativasDaSemana: (TentativaDaSemana & { criadaEm: Date })[] = [];
   readonly semanasPremiadas = new Set<string>();
   readonly carreiras: CarreiraGuardada[] = [];
+  readonly emAndamentoPorUsuario = new Map<string, { id: string; dados: unknown }>();
+  readonly progressos = new Map<string, ProgressoGuardado>();
 
   constructor(
     private readonly usuarios: () => UsuarioEmMemoria[],
@@ -514,6 +517,30 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
   async atualizarCarreira(carreira: CarreiraGuardada) {
     const indice = this.carreiras.findIndex((item) => item.id === carreira.id);
     if (indice >= 0) this.carreiras[indice] = structuredClone(carreira);
+  }
+
+  async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {
+    this.emAndamentoPorUsuario.set(usuarioId, { id, dados: structuredClone(dados) });
+  }
+
+  async emAndamento(usuarioId: string) {
+    const guardada = this.emAndamentoPorUsuario.get(usuarioId);
+    return guardada ? structuredClone(guardada) : null;
+  }
+
+  async apagarEmAndamento(usuarioId: string, id: string) {
+    if (this.emAndamentoPorUsuario.get(usuarioId)?.id === id) {
+      this.emAndamentoPorUsuario.delete(usuarioId);
+    }
+  }
+
+  async progresso(usuarioId: string) {
+    const guardado = this.progressos.get(usuarioId);
+    return guardado ? structuredClone(guardado) : null;
+  }
+
+  async guardarProgresso(usuarioId: string, progresso: ProgressoGuardado) {
+    this.progressos.set(usuarioId, structuredClone(progresso));
   }
 
   async campeoes(limite: number) {

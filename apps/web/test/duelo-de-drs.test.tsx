@@ -28,6 +28,7 @@ vi.mock('../src/features/corrida/ao-vivo/duelo', async (original) => {
 
 function conectar(pontos = 0) {
   localStorage.setItem('drs:conectado', '1');
+  localStorage.setItem('drs:ritmo-da-tela', '6');
   servidor.use(
     http.get('*/api/conta/get-session', () =>
       HttpResponse.json({
@@ -57,7 +58,7 @@ function conectar(pontos = 0) {
 }
 
 describe('Duelo de DRS na tela da corrida', () => {
-  it('a seta abre a asa na hora, com o lado do ataque, e mostra o resultado', async () => {
+  it('o botão aceso do DRS (ou Espaço) abre a asa na hora e mostra o resultado', async () => {
     conectar();
     const corrida = servidorDeCorrida({ circuito: 'monza' });
     servidor.use(...corrida.rotas);
@@ -68,24 +69,24 @@ describe('Duelo de DRS na tela da corrida', () => {
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
 
-    expect(await screen.findByRole('button', { name: /Fora →/ })).toBeVisible();
-    await usuario.keyboard('{ArrowRight}');
+    expect(await screen.findByRole('button', { name: /DRS/ })).toBeEnabled();
+    await usuario.keyboard(' ');
     await waitFor(
       () => {
         const pela = corrida.pedidos.mudancas.some(
-          (mudanca) => mudanca.decisao.drs === 1 && mudanca.decisao.ataque === 'fora',
+          (mudanca) => mudanca.decisao.drs === 1 && mudanca.decisao.ataque !== undefined,
         );
         const na = corrida.pedidos.decisoes.some(
-          (decisao) => decisao.drs === 1 && decisao.ataque === 'fora',
+          (decisao) => decisao.drs === 1 && decisao.ataque !== undefined,
         );
         expect(pela || na).toBe(true);
       },
       { timeout: 8000 },
     );
     expect(await screen.findByText(/Perfeito! Asa aberta/)).toBeVisible();
-    // Uma vez por volta: a segunda seta na mesma volta não manda nada.
+    // Uma vez por volta: apertar de novo na mesma volta não manda nada.
     const antes = corrida.pedidos.mudancas.length;
-    await usuario.keyboard('{ArrowLeft}');
+    await usuario.keyboard('{ArrowUp}');
     expect(corrida.pedidos.mudancas.length).toBe(antes);
   }, 20_000);
 });

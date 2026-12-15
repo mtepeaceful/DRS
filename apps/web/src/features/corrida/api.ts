@@ -4,6 +4,7 @@ import {
   type DesafioDaSemanaDTO,
   type PedidoDeCarreiraDTO,
   type PedidoDeSalaDTO,
+  type ProgressoDTO,
   type SalaCriadaDTO,
   type DesafioDTO,
   desafioSchema,
@@ -114,6 +115,19 @@ export function useCarreira(conectado: boolean) {
   });
 }
 
+const CHAVE_DO_PROGRESSO = ['conta', 'progresso'] as const;
+
+/** O nível, a sequência de dias e as missões do dia (só com conta). */
+export function useProgresso(conectado: boolean) {
+  return useQuery({
+    queryKey: CHAVE_DO_PROGRESSO,
+    queryFn: () => pedir<ProgressoDTO>('/progresso'),
+    enabled: conectado,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
 /** Começa uma carreira com o carro da vaga (recomecar abandona a que estiver em andamento). */
 export function useCriarCarreira() {
   const queryClient = useQueryClient();
@@ -129,6 +143,7 @@ export function useAtualizarTemporada() {
   return useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: CHAVE_DA_SEMANA });
     void queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARREIRA });
+    void queryClient.invalidateQueries({ queryKey: CHAVE_DO_PROGRESSO });
     void queryClient.invalidateQueries({ queryKey: ['carreira', 'campeoes'] });
   }, [queryClient]);
 }

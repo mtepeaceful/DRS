@@ -11,6 +11,7 @@ import type { FonteDaCorrida } from './fonte';
 import type { ParadaPlanejada } from './plano';
 import { Luzes } from './Luzes';
 import styles from './TelaDaCorrida.module.css';
+import { useApelido } from '../../conta/api';
 
 const TEXTOS = {
   pt: {
@@ -61,6 +62,9 @@ export function TelaDaCorrida({
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
+  // O seu carro aparece com o seu apelido (sem conta, "Você").
+  const apelido = useApelido();
+  const meuNome = apelido ? `@${apelido}` : tc.voce;
   const { corrida, preparacao } = fonte;
   const [etapa, setEtapa] = useState<Etapa>(() =>
     preparacao?.classificacao ? 'classificacao' : preparacao?.luzes ? 'luzes' : 'corrida',
@@ -86,14 +90,14 @@ export function TelaDaCorrida({
     (indice?: number) => {
       const carro = corrida.carros[indice ?? -1];
       if (!carro) return '';
-      if (indice === voce) return tc.voce;
+      if (indice === voce) return meuNome;
       if (carro.dono) return `@${carro.dono}`;
       if (carro.piloto) return carro.piloto.nome.split(' ').at(-1) ?? carro.piloto.sigla;
       return carro.id.startsWith('oficial:')
         ? (equipePorId(carro.equipe)?.nome ?? carro.equipe)
         : carro.nome;
     },
-    [corrida, voce, tc.voce],
+    [corrida, voce, meuNome],
   );
 
   const aposClassificacao = useCallback(

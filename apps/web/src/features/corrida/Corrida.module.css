@@ -88,7 +88,263 @@
 
 .preparacao {
   display: grid;
-  gap: 18px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 980px) {
+  .preparacao {
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+  }
+}
+
+.ladoDoCarro,
+.ladoDasEscolhas {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.carroDaLargada {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: radial-gradient(120% 90% at 50% 0%, #26262b, #0d0d0f);
+  overflow: hidden;
+}
+
+/* O palco 3D da garagem, mais baixo para caber tudo sem rolar. */
+.palcoDaLargada.palcoDaLargada {
+  height: clamp(220px, 36vh, 400px);
+  border-radius: 0;
+}
+
+.fotoDaLargada img {
+  margin: 12px auto;
+}
+
+.fichaDaLargada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 14px;
+  color: #f4f4f1;
+}
+
+.fichaDaLargada > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.fichaDaLargada .detalhe,
+.fichaDaLargada .link {
+  color: #c9c9c4;
+}
+
+.faixaDaEquipe {
+  align-self: stretch;
+  width: 5px;
+  border-radius: 3px;
+}
+
+.nomeDoCarro {
+  font-family: var(--fonte-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.notaDaLargada {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+
+.notaDaLargada strong {
+  font-family: var(--fonte-display);
+  font-size: 2.2rem;
+}
+
+.notaDaLargada span {
+  color: #c9c9c4;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.semCarro {
+  display: grid;
+  place-content: center;
+  min-height: 220px;
+  padding: 20px;
+  border: 1px dashed var(--cor-linha-forte);
+  border-radius: var(--raio);
+  color: var(--cor-texto-suave);
+  text-align: center;
+}
+
+/* As vagas da garagem embaixo do carro: um toque troca. */
+.vagas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vaga,
+.vagaAtiva {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.vaga input,
+.vagaAtiva input,
+.segmento input,
+.segmentoAtivo input,
+.pneu input,
+.pneuAtivo input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vaga:hover,
+.segmento:hover,
+.pneu:hover {
+  border-color: var(--cor-linha-forte);
+}
+
+.vagaAtiva,
+.segmentoAtivo,
+.pneuAtivo {
+  border-color: var(--cor-corrida);
+  background: var(--cor-superficie-alta);
+}
+
+.vaga:focus-within,
+.vagaAtiva:focus-within,
+.segmento:focus-within,
+.segmentoAtivo:focus-within,
+.pneu:focus-within,
+.pneuAtivo:focus-within {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.nomeDaVaga {
+  font-weight: 700;
+}
+
+.notaDaVaga {
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.pistaDaLargada {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.tracado {
+  width: 96px;
+  height: 96px;
+}
+
+.tracado polygon {
+  fill: none;
+  stroke: var(--cor-texto);
+  stroke-width: 34;
+  stroke-linejoin: round;
+}
+
+.nomeDaPista {
+  font-family: var(--fonte-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.linhaDeEscolhas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+}
+
+.segmentos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.segmento,
+.segmentoAtivo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pneus {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.pneu,
+.pneuAtivo {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pequeno);
+  cursor: pointer;
+}
+
+.desenhoDoPneu {
+  width: min(84px, 100%);
+  height: auto;
+  transition: transform 0.25s ease;
+}
+
+.pneuAtivo .desenhoDoPneu {
+  transform: rotate(40deg) scale(1.06);
+}
+
+.nomeDoPneu {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* O botão de largar fica sempre à vista, preso no pé da tela. */
+.largadaFixa {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  margin: 0 -20px -20px;
+  padding: 14px 20px 20px;
+  border-top: 1px solid var(--cor-linha);
+  background: var(--cor-superficie);
+}
+
+.largadaFixa > button {
+  min-height: 48px;
+  font-size: 1.05rem;
 }
 
 .grupo {
@@ -825,44 +1081,55 @@
   gap: 0.15rem;
 }
 
-/* O acerto do carro: um deslizante por ajuste, com as duas pontas explicadas. */
-.ajuste {
+/* A página da corrida: título curto e o saldo na mesma linha. */
+.topoDaLargada {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.ajuste input[type='range'] {
-  width: 100%;
-  accent-color: var(--cor-corrida);
-}
-
-.nomeDoAjuste {
-  font-size: 0.9rem;
-}
-
-.pontasDoAjuste {
-  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
   justify-content: space-between;
-  color: var(--cor-texto-suave);
-  font-size: 0.75rem;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-/* Uma parada do plano: a volta e o pneu. */
-.paradaDoPlano {
+.tituloDaLargada {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* As abas dos modos numa linha só (rola de lado no celular). */
+.linhaDosModos {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 0.9rem;
+  justify-content: space-between;
+  gap: 10px 16px;
 }
 
-.campoCurto {
-  width: 4.5rem;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--cor-linha);
-  border-radius: 8px;
-  background: var(--cor-fundo);
-  color: inherit;
-  font: inherit;
+.modosNumaLinha {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 20px;
+  background: var(--cor-superficie-alta);
+  justify-self: start;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.modosNumaLinha > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.sobreOModo {
+  display: grid;
+  gap: 4px;
+}
+
+.abaixoDaLargada {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
 }

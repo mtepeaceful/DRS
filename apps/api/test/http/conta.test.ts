@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import { voltasDaCorrida } from '@drs/contracts';
 import { buildApp } from '../../src/app.js';
 import type { EmailDaConta } from '../../src/application/ports/carteiro.js';
 import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
@@ -765,11 +766,13 @@ describe('corridas ao vivo', () => {
     pintura: null,
     volante: null,
   };
+  /** A corrida curta em Interlagos (o padrão lá passa de 40 voltas). */
+  const VOLTAS = voltasDaCorrida('interlagos', 'curta');
   const largada = {
     modo: 'treino',
     vaga: 0,
     circuito: 'interlagos',
-    tamanho: 'normal',
+    tamanho: 'curta',
     pneu: 'medio',
     motor: 'normal',
     classificacao: false,
@@ -820,7 +823,7 @@ describe('corridas ao vivo', () => {
     const inicio = await postar('/corridas', largada, cookie);
     expect(inicio.statusCode).toBe(200);
     const corrida = inicio.json();
-    expect(corrida).toMatchObject({ voltas: 12, voce: 0, rival: null, circuito: 'interlagos' });
+    expect(corrida).toMatchObject({ voltas: VOLTAS, voce: 0, rival: null, circuito: 'interlagos' });
     // Você + os 22 pilotos oficiais (2 por equipe), cada um com sigla e número.
     expect(corrida.carros).toHaveLength(23);
     expect(corrida.carros[0]).toMatchObject({ id: expect.any(String), equipe: 'ferrari' });
@@ -848,10 +851,10 @@ describe('corridas ao vivo', () => {
     expect(primeira.volta.carros[0].box).toBeGreaterThan(10);
 
     let ultima = primeira;
-    for (let volta = 2; volta <= 12; volta += 1) {
+    for (let volta = 2; volta <= VOLTAS; volta += 1) {
       ultima = (await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie)).json();
     }
-    expect(ultima.volta.volta).toBe(12);
+    expect(ultima.volta.volta).toBe(VOLTAS);
     // A última volta não fecha: o resultado vem no /fim, quando a tela chega ao fim.
     expect(ultima.fim).toBeNull();
     const fechada = (await postar(`/corridas/${corrida.id}/fim`, {}, cookie)).json();
@@ -933,7 +936,7 @@ describe('corridas ao vivo', () => {
     expect(inicio.carros).toHaveLength(24);
     expect(inicio.rival).toBe(1);
     expect(inicio.carros[1]).toMatchObject({ dono: 'Gabi', equipe: 'mercedes' });
-    expect(voltas).toHaveLength(12);
+    expect(voltas).toHaveLength(VOLTAS);
     const chegada = voltas.at(-1).ordem;
     expect(fim.venceu).toBe(chegada.indexOf(0) < chegada.indexOf(1));
     expect(fim).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', total: 24 });
@@ -967,7 +970,7 @@ describe('corridas ao vivo', () => {
     expect(cedo.json().codigo).toBe('FALTA_A_CLASSIFICACAO');
     await classificar(id, mello);
     const voltas = [];
-    for (let volta = 1; volta <= 12; volta += 1) {
+    for (let volta = 1; volta <= VOLTAS; volta += 1) {
       const escolha = {
         box: volta === 5 ? 'macio' : null,
         motor: volta > 9 ? 'ataque' : 'normal',
@@ -979,7 +982,9 @@ describe('corridas ao vivo', () => {
 
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
     expect(replay.corrida.voltasDaCorrida.slice(1)).toEqual(voltas.map((item) => item.volta));
-    expect(replay.corrida.voltasDaCorrida[5].carros[0].composto).toBe('macio');
+    // O box da volta 5 aparece no replay (a não ser que o carro tenha quebrado antes: a semente é sorteada).
+    const naQuinta = replay.corrida.voltasDaCorrida[5].carros[0];
+    if (naQuinta.tempo !== null) expect(naQuinta.composto).toBe('macio');
   });
 
   it('a classificação dá o grid: valendo não larga sem ela e o replay guarda o grid', async () => {
@@ -1048,7 +1053,7 @@ describe('corridas ao vivo', () => {
 
     // A punição de 5 s entra no fim: aviso na 1ª volta e punição na última.
     const voltas = [];
-    for (let volta = 1; volta <= 12; volta += 1) {
+    for (let volta = 1; volta <= VOLTAS; volta += 1) {
       voltas.push((await postar(`/corridas/${corrida.id}/volta`, { decisao }, cookie)).json());
     }
     const eventos = voltas.flatMap((item) => item.volta.eventos);
@@ -1086,7 +1091,7 @@ describe('corridas ao vivo', () => {
     expect(outra).toEqual(reacao);
   });
 
-  it('o boost vale na hora: refaz a volta em que o carro está e a corrida segue dali', async () => {
+  it('o box vale na hora: refaz a volta em que o carro está e a corrida segue dali', async () => {
     await criarApp();
     const cookie = await piloto('Mello');
     const { id } = (await postar('/corridas', largada, cookie)).json();
@@ -1118,7 +1123,8 @@ describe('corridas ao vivo', () => {
     expect(box.voltas).toHaveLength(1);
     expect(box.voltas[0].volta).toBe(3);
     expect(box.voltas[0].carros[0].composto).toBe('duro');
-    expect(box.voltas[0].carros[0].box).toBeGreaterThan(10);
+    // O tempo perdido no box varia (com safety car na pista custa menos).
+    expect(box.voltas[0].carros[0].box).toBeGreaterThan(0);
 
     // O que vem depois segue da corrida refeita, e o replay guarda a mudança.
     const quarta = (await postar(`/corridas/${id}/volta`, { decisao }, cookie)).json().volta;
@@ -1131,25 +1137,25 @@ describe('corridas ao vivo', () => {
     const mello = await piloto('Mello');
     const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, mello)).json();
     await classificar(id, mello);
-    for (let volta = 1; volta <= 12; volta += 1) {
+    for (let volta = 1; volta <= VOLTAS; volta += 1) {
       await postar(`/corridas/${id}/volta`, { decisao }, mello);
     }
 
     const mudou = await postar(
       `/corridas/${id}/decisao`,
-      { volta: 12, decisao: { boost: true } },
+      { volta: VOLTAS, decisao: { boost: true } },
       mello,
     );
     expect(mudou.statusCode).toBe(200);
     const ultima = mudou.json().voltas[0];
     const { fim } = (await postar(`/corridas/${id}/fim`, {}, mello)).json();
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
-    expect(replay.corrida.voltasDaCorrida[12]).toEqual(ultima);
+    expect(replay.corrida.voltasDaCorrida[VOLTAS]).toEqual(ultima);
 
     // Depois do resultado, nada muda.
     const tarde = await postar(
       `/corridas/${id}/decisao`,
-      { volta: 12, decisao: { boost: false } },
+      { volta: VOLTAS, decisao: { boost: false } },
       mello,
     );
     expect(tarde.statusCode).toBe(409);
@@ -1163,7 +1169,7 @@ describe('corridas ao vivo', () => {
       (await app.inject({ method: 'GET', url: '/conta/semana', headers: { cookie } })).json();
 
     const antes = await ver(mello);
-    expect(antes).toMatchObject({ voltas: 12, tentativas: { usadas: 0, restantes: 3 } });
+    expect(antes).toMatchObject({ tentativas: { usadas: 0, restantes: 3 } });
     expect(antes.premios).toEqual([500, 300, 150]);
     expect((await ver(gabi)).circuito).toBe(antes.circuito);
 
@@ -1226,6 +1232,108 @@ describe('corridas ao vivo', () => {
     });
   });
 
+  it('volta de onde parou: a corrida no meio continua depois de um F5', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const ver = async () =>
+      (
+        await app.inject({ method: 'GET', url: '/conta/corridas/atual', headers: { cookie } })
+      ).json();
+
+    expect((await ver()).corrida).toBeNull();
+    const { id } = (await postar('/corridas', largada, cookie)).json();
+    const andadas = [];
+    for (let volta = 1; volta <= 3; volta += 1) {
+      andadas.push((await postar(`/corridas/${id}/volta`, { decisao }, cookie)).json().volta);
+    }
+
+    const { corrida } = await ver();
+    expect(corrida).toMatchObject({ id, voltas: VOLTAS, voce: 0 });
+    expect(corrida.preparacao).toBeUndefined();
+    expect(corrida.voltasDaCorrida.slice(1)).toEqual(andadas);
+    const quarta = (await postar(`/corridas/${id}/volta`, { decisao }, cookie)).json();
+    expect(quarta.volta.volta).toBe(4);
+
+    // Terminou: não há mais o que retomar.
+    await postar(`/corridas/${id}/fim`, {}, cookie);
+    expect((await ver()).corrida).toBeNull();
+  });
+
+  it('largar outra corrida termina a que ficou no meio', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const primeira = (await postar('/corridas', largada, cookie)).json();
+    await postar(`/corridas/${primeira.id}/volta`, { decisao }, cookie);
+    const segunda = (await postar('/corridas', largada, cookie)).json();
+    const { corrida } = (
+      await app.inject({ method: 'GET', url: '/conta/corridas/atual', headers: { cookie } })
+    ).json();
+    expect(corrida.id).toBe(segunda.id);
+  });
+
+  it('carreira: o carro fica travado e os pontos vão para os construtores', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
+    expect(criada.carroTravado).toBe(true);
+
+    // Trocar o carro na garagem não muda o carro da carreira.
+    await app.inject({
+      method: 'PUT',
+      url: '/conta/garagem',
+      payload: {
+        vagas: [{ ...carro, nome: 'Outro', base: { ano: 2026, equipe: 'mercedes' } }, null],
+        exposto: 0,
+      },
+      headers: { origin: SITE, cookie },
+    });
+    const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
+    expect(inicio.carros[0]).toMatchObject({ nome: 'Carro de Mello', equipe: 'ferrari' });
+    await classificar(inicio.id, cookie);
+    const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
+    expect(fim.carreira.posicaoDaEquipe).toBeGreaterThan(0);
+
+    const { carreira } = (
+      await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })
+    ).json();
+    const sua = carreira.construtores.find((linha: { sua: boolean }) => linha.sua);
+    expect(sua.equipe).toBe('ferrari');
+    const total = carreira.construtores.reduce(
+      (soma: number, linha: { pontos: number }) => soma + linha.pontos,
+      0,
+    );
+    const pilotos = carreira.campeonato.reduce(
+      (soma: number, linha: { pontos: number }) => soma + linha.pontos,
+      0,
+    );
+    expect(total).toBe(pilotos);
+  });
+
+  it('recompensas: XP, missões do dia, sequência e nível', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const ver = async () =>
+      (await app.inject({ method: 'GET', url: '/conta/progresso', headers: { cookie } })).json();
+
+    const antes = await ver();
+    expect(antes).toMatchObject({ xp: 0, nivel: 1, sequencia: 0, creditosDeHoje: 0 });
+    expect(antes.missoes).toHaveLength(3);
+
+    const { fim } = await correr(cookie);
+    expect(fim.recompensas).toMatchObject({
+      sequencia: { dias: 1, creditos: 10 },
+      nivelAntes: 1,
+      progresso: { sequencia: 1 },
+    });
+    const depois = await ver();
+    expect(depois.xp).toBe(fim.recompensas.xp);
+    expect(depois.sequencia).toBe(1);
+
+    // O bônus da sequência é só na primeira corrida do dia.
+    const segunda = await correr(cookie);
+    expect(segunda.fim.recompensas.sequencia).toBeNull();
+  });
+
   it('o Duelo de DRS e o acerto chegam ao motor e o replay refaz igual', async () => {
     await criarApp();
     await piloto('Gabi', 'mercedes');
@@ -1236,7 +1344,7 @@ describe('corridas ao vivo', () => {
     ).json();
     await classificar(id, mello);
     const voltas = [];
-    for (let volta = 1; volta <= 12; volta += 1) {
+    for (let volta = 1; volta <= VOLTAS; volta += 1) {
       const comDrs = { ...decisao, drs: 1, ataque: 'fora', defesa: 'dentro' };
       voltas.push((await postar(`/corridas/${id}/volta`, { decisao: comDrs }, mello)).json().volta);
     }

@@ -145,6 +145,17 @@ export interface NovaCarreira {
   semente: number;
   calendario: string[];
   rival: { id: string; nome: string; equipe: string };
+  /** O carro travado da carreira (null nas carreiras antigas: vale o da vaga). */
+  carroGuardado?: CarroMontadoDTO | null;
+}
+
+/** O progresso de quem joga: XP, sequência de dias, missões do dia e créditos do dia. */
+export interface ProgressoGuardado {
+  xp: number;
+  sequencia: number;
+  ultimoDia: string | null;
+  missoes: { dia?: string; feito?: Record<string, number>; cumpridas?: string[] };
+  creditosDoDia: number;
 }
 
 export interface CarreiraGuardada extends NovaCarreira {
@@ -186,6 +197,14 @@ export interface CorridaRepository {
   atualizarCarreira(carreira: CarreiraGuardada): Promise<void>;
   /** As carreiras terminadas, dos campeões para baixo. */
   campeoes(limite: number): Promise<CampeaoGuardado[]>;
+
+  /** Guarda a corrida ao vivo em andamento do usuário (uma por vez). */
+  guardarEmAndamento(usuarioId: string, id: string, dados: unknown): Promise<void>;
+  emAndamento(usuarioId: string): Promise<{ id: string; dados: unknown } | null>;
+  /** Apaga a corrida em andamento, se ainda for a `id`. */
+  apagarEmAndamento(usuarioId: string, id: string): Promise<void>;
+  progresso(usuarioId: string): Promise<ProgressoGuardado | null>;
+  guardarProgresso(usuarioId: string, progresso: ProgressoGuardado): Promise<void>;
 
   guardar(corrida: NovaCorrida): Promise<{ id: string; criadaEm: Date }>;
   buscar(id: string): Promise<CorridaGuardada | null>;

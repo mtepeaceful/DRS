@@ -16,6 +16,7 @@ import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
 import type { MensagemDoRadio } from './radio';
 import styles from './TelaDaCorrida.module.css';
+import { useApelido } from '../../conta/api';
 
 const TEXTOS = {
   pt: {
@@ -176,6 +177,9 @@ export function ClassificacaoNaTela({
   aoTerminar,
 }: Props) {
   const t = useTextos(TEXTOS);
+  // O seu carro aparece com o seu apelido (sem conta, "Você").
+  const apelido = useApelido();
+  const meuNome = apelido ? `@${apelido}` : t.voce;
   const locale = useLocale();
   const voce = corrida.voce ?? 0;
   const pista = pistaDoCircuito(corrida.circuito);
@@ -428,7 +432,7 @@ export function ClassificacaoNaTela({
       if (elemento && contexto && pista) {
         const carros: CarroNoDesenho[] = naPista.map((carro) => ({
           cor: cores[carro] ?? '#fff',
-          rotulo: carro === voce ? t.voce.toUpperCase() : null,
+          rotulo: carro === voce ? meuNome.toUpperCase() : null,
           destaque: carro === voce ? 'voce' : null,
           boost: false,
           curto: corrida.carros[carro]?.piloto?.sigla ?? null,
@@ -452,7 +456,7 @@ export function ClassificacaoNaTela({
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [pista, cores, voce, corrida.carros, t.voce]);
+  }, [pista, cores, voce, corrida.carros, meuNome]);
 
   useEffect(() => {
     const elemento = canvas.current;
@@ -577,7 +581,7 @@ export function ClassificacaoNaTela({
                   aria-hidden="true"
                 />
                 <span className={styles.nomeNaTorre}>
-                  {linha.carro === voce ? t.voce : nome(linha.carro)}
+                  {linha.carro === voce ? meuNome : nome(linha.carro)}
                 </span>
                 <span className={styles.tempoNaTorre}>
                   {linha.tempo
@@ -609,7 +613,7 @@ export function ClassificacaoNaTela({
                   aria-hidden="true"
                 />
                 <span className={styles.nomeNaTorre}>
-                  {linha.carro === voce ? t.voce : nome(linha.carro)}
+                  {linha.carro === voce ? meuNome : nome(linha.carro)}
                 </span>
                 <span className={styles.tempoNaTorre}>{t.fora}</span>
               </div>

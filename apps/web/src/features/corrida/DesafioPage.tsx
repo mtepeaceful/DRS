@@ -30,7 +30,8 @@ const TEXTOS = {
       'Não mexe no ranking: vale o placar entre vocês e 20 créditos para cada um nos 3 primeiros desafios do dia.',
     aceitar: 'Aceitar e largar',
     correndo: 'Preparando o grid…',
-    deNovo: 'Correr de novo',
+    deNovo: 'Tentar este desafio de novo',
+    devolver: (apelido: string) => `Desafiar @${apelido} de volta`,
     entrar: 'Entre para aceitar o desafio',
     precisaConta: 'Para aceitar, entre na sua conta (ou crie uma: é grátis).',
     carregando: 'Carregando o desafio…',
@@ -52,7 +53,8 @@ const TEXTOS = {
       'It does not touch the ranking: it counts for the score between you two and 20 credits each for the first 3 challenges of the day.',
     aceitar: 'Accept and start',
     correndo: 'Setting up the grid…',
-    deNovo: 'Race again',
+    deNovo: 'Try this challenge again',
+    devolver: (apelido: string) => `Challenge @${apelido} back`,
     entrar: 'Sign in to accept the challenge',
     precisaConta: 'To accept, sign in to your account (or create one: it is free).',
     carregando: 'Loading the challenge…',
@@ -235,9 +237,15 @@ export function DesafioPage() {
                   </p>
                 )}
                 <div className={styles.acoes}>
+                  <Link
+                    to={`/corrida?modo=amigo&contra=${encodeURIComponent(criador)}`}
+                    className={botao.primario}
+                  >
+                    {t.devolver(criador)}
+                  </Link>
                   <button
                     type="button"
-                    className={botao.primario}
+                    className={botao.secundario}
                     disabled={largando}
                     onClick={() => void largar()}
                   >

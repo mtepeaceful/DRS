@@ -1,7 +1,7 @@
+import { recompensasDaCorridaSchema } from './recompensas.js';
 import { z } from 'zod';
 import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
 import {
-  acertoDoCarroSchema,
   type CarroNaLargada,
   type Clima,
   COMPOSTOS_DA_CORRIDA,
@@ -23,6 +23,7 @@ import {
 } from './corrida.js';
 import { fichaComInventario, type InventarioDTO } from './economia.js';
 import {
+  acertoDoCarroSchema,
   ANO_PADRAO,
   type CarroMontadoDTO,
   LIMITE_DE_CARROS,
@@ -94,6 +95,7 @@ export function carroParaCorrida(
       atributos: ficha.atributos,
       montagem: ficha.montagem,
       estrategia,
+      ...(carro.acerto ? { acerto: carro.acerto } : {}),
     }
   );
 }
@@ -255,6 +257,8 @@ export const fimDaCorridaSchema = z.object({
   semana: fimDaSemanaSchema.optional(),
   /** Na carreira: os pontos do GP, o objetivo e o campeonato. */
   carreira: fimDoGpSchema.optional(),
+  /** Os acertos da corrida, o nível, as missões e a sequência (com conta). */
+  recompensas: recompensasDaCorridaSchema.optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;

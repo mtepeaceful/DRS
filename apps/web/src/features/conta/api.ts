@@ -269,3 +269,9 @@ export function useGodMode() {
     trocar,
   };
 }
+
+/** O apelido de quem entrou (como escreveu, com maiúsculas), ou null sem conta. */
+export function useApelido() {
+  const usuario = useUsuario().data;
+  return usuario ? (usuario.displayUsername ?? usuario.username) : null;
+}

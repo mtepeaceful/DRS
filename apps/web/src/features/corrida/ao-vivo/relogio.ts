@@ -199,3 +199,17 @@ export function pneuNaTela(
     desgaste: Math.round(antes.desgaste + (agora.desgaste - antes.desgaste) * parte),
   };
 }
+
+/**
+ * Quantas vezes o relógio da tela anda mais rápido que o da pista, além da
+ * velocidade escolhida: 1 (o tempo real). A chave drs:ritmo-da-tela muda isso
+ * para testar sem esperar a volta inteira.
+ */
+export function ritmoDaTela() {
+  try {
+    const valor = Number(localStorage.getItem('drs:ritmo-da-tela'));
+    return Number.isFinite(valor) && valor > 0 ? valor : 1;
+  } catch {
+    return 1;
+  }
+}

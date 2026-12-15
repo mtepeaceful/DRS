@@ -20,6 +20,7 @@ import {
   carreiraDoJogoSchema,
   desafioDaSemanaSchema,
   pedidoDeCarreiraSchema,
+  progressoSchema,
 } from '@drs/contracts';
 import { z } from 'zod';
 import type { CorridaRepository } from '../../application/ports/corrida-repository.js';
@@ -290,6 +291,36 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
 
       try {
         return await corridas.desafioDaSemana(usuario.id);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.get(
+    '/conta/corridas/atual',
+    { schema: { response: { 200: z.object({ corrida: largadaSchema.nullable() }), ...erros } } },
+    async (request, reply) => {
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return { corrida: await corridas.retomar(usuario.id) };
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.get(
+    '/conta/progresso',
+    { schema: { response: { 200: progressoSchema, ...erros } } },
+    async (request, reply) => {
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.progresso(usuario.id);
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }

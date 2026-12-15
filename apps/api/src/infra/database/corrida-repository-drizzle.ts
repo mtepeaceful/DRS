@@ -14,6 +14,7 @@ import type {
   CarreiraGuardada,
   CorridaGuardada,
   NovaCarreira,
+  ProgressoGuardado,
   TentativaDaSemana,
   CorridaRepository,
   FiltroDeCandidatos,
@@ -28,7 +29,9 @@ import {
   carreiras,
   carteiras,
   corridas,
+  corridasEmAndamento,
   desafios,
+  progressoDosJogadores,
   garagens,
   semanasPremiadas,
   tentativasDaSemana,
@@ -104,6 +107,7 @@ function paraCarreira(linha: LinhaDaCarreira): CarreiraGuardada {
     objetivo: (linha.objetivo as CarreiraGuardada['objetivo']) ?? null,
     terminada: linha.terminada,
     posicaoFinal: linha.posicaoFinal,
+    carroGuardado: (linha.carroGuardado as CarreiraGuardada['carroGuardado']) ?? null,
     criadaEm: linha.criadaEm,
     terminadaEm: linha.terminadaEm,
   };
@@ -212,6 +216,54 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
         terminadaEm: carreira.terminadaEm,
       })
       .where(eq(carreiras.id, carreira.id));
+  }
+
+  async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {
+    const agora = new Date();
+    await this.db
+      .insert(corridasEmAndamento)
+      .values({ usuarioId, id, dados, atualizadaEm: agora })
+      .onConflictDoUpdate({
+        target: corridasEmAndamento.usuarioId,
+        set: { id, dados, atualizadaEm: agora },
+      });
+  }
+
+  async emAndamento(usuarioId: string) {
+    const [linha] = await this.db
+      .select({ id: corridasEmAndamento.id, dados: corridasEmAndamento.dados })
+      .from(corridasEmAndamento)
+      .where(eq(corridasEmAndamento.usuarioId, usuarioId));
+    return linha ?? null;
+  }
+
+  async apagarEmAndamento(usuarioId: string, id: string) {
+    await this.db
+      .delete(corridasEmAndamento)
+      .where(and(eq(corridasEmAndamento.usuarioId, usuarioId), eq(corridasEmAndamento.id, id)));
+  }
+
+  async progresso(usuarioId: string) {
+    const [linha] = await this.db
+      .select()
+      .from(progressoDosJogadores)
+      .where(eq(progressoDosJogadores.usuarioId, usuarioId));
+    return linha
+      ? {
+          xp: linha.xp,
+          sequencia: linha.sequencia,
+          ultimoDia: linha.ultimoDia,
+          missoes: linha.missoes as ProgressoGuardado['missoes'],
+          creditosDoDia: linha.creditosDoDia,
+        }
+      : null;
+  }
+
+  async guardarProgresso(usuarioId: string, progresso: ProgressoGuardado) {
+    await this.db
+      .insert(progressoDosJogadores)
+      .values({ usuarioId, ...progresso })
+      .onConflictDoUpdate({ target: progressoDosJogadores.usuarioId, set: progresso });
   }
 
   async campeoes(limite: number) {

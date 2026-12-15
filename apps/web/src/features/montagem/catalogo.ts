@@ -1,4 +1,6 @@
 import {
+  type AcertoDoCarro,
+  acertoDoCarroSchema,
   type Atributo,
   atributosDoCarro,
   bloqueioDaPeca,
@@ -485,9 +487,14 @@ export function paraParametros(
   tinta: string | null = null,
   volante: string | null = null,
   ajustes: Ajustes = {},
+  acerto: AcertoDoCarro | null = null,
 ) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
+
+  if (acerto) {
+    parametros.set('acerto', textoDoAcerto(acerto));
+  }
 
   if (volante && volante !== equipe.id && equipePorId(volante)) {
     parametros.set('volante', volante);
@@ -540,7 +547,20 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
     tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
     volante: volanteDaEquipe(equipe, parametros.get('volante')),
     ajustes: livre ? ajustesDe(Object.fromEntries(parametros)) : {},
+    acerto: acertoDeTexto(parametros.get('acerto')),
   };
+}
+
+/** O acerto para a corrida no link da garagem: acerto=4-2-3 (asa, altura, suspensão). */
+export function textoDoAcerto(acerto: AcertoDoCarro) {
+  return `${acerto.asa}-${acerto.altura}-${acerto.suspensao}`;
+}
+
+/** Lê o acerto=4-2-3 do link (null quando falta ou não vale: os engenheiros acertam). */
+export function acertoDeTexto(texto: string | null): AcertoDoCarro | null {
+  const [asa, altura, suspensao] = (texto ?? '').split('-').map(Number);
+  const lido = acertoDoCarroSchema.safeParse({ asa, altura, suspensao });
+  return lido.success ? lido.data : null;
 }
 
 /**

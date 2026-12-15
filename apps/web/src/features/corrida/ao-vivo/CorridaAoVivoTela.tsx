@@ -1152,7 +1152,7 @@ export function CorridaAoVivoTela({
     typeof tempoAntes === 'number' && typeof tempoDepois === 'number'
       ? tempoDepois - tempoAntes
       : corrida.tempoDaVolta;
-  const kmh =
+  const kmhNaPista =
     pista && meuNaTela?.ativo
       ? meuNaTela.noBox
         ? 80
@@ -1172,6 +1172,11 @@ export function CorridaAoVivoTela({
       : 0;
   const voltaCorrendo =
     typeof tempoAntes === 'number' ? Math.max(0, quadro.relogio - tempoAntes) : null;
+  // Na largada o carro sai parado: o velocímetro sobe ~45 km/h por segundo, sem pular para a reta.
+  const kmh =
+    voltaDoMeu === 1 && voltaCorrendo !== null
+      ? Math.min(kmhNaPista, Math.round(voltaCorrendo * 45))
+      : kmhNaPista;
   const fechouAntes = voce !== null ? conhecidas[voltaDoMeu - 1]?.carros[voce]?.tempo : null;
   const fechouAntesDela = voce !== null ? conhecidas[voltaDoMeu - 2]?.carros[voce]?.tempo : null;
   const ultimaFechada =

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
+import { pinturaGuardavel } from './sua-pintura.js';
 
 /**
  * A corrida da garagem: uma simulação volta a volta, com semente. A mesma
@@ -321,6 +322,11 @@ export interface CarroNaCorrida {
   estrategia: EstrategiaDTO;
   /** O acerto feito na garagem (asa, altura e suspensão, de 1 a 5); sem ele, a equipe acerta. */
   acerto?: { asa: number; altura: number; suspensao: number } | undefined;
+  /**
+   * A pintura da garagem (id especial ou "sua pintura"), só para a tela: não
+   * muda a simulação. Sem ela, o carro sai com a cor da equipe.
+   */
+  pintura?: string | undefined;
 }
 
 export type TipoDeEvento =
@@ -620,6 +626,7 @@ export const carroDaCorridaSchema = z.object({
   atributos: z.record(z.enum(ATRIBUTOS_DO_CARRO), z.number()),
   montagem: z.record(z.string(), z.string()).optional(),
   estrategia: estrategiaSchema,
+  pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
 });
 
 export const eventoDaCorridaSchema = z.object({

@@ -14,6 +14,7 @@ import {
   ATRIBUTOS_DO_CARRO,
   type Montagem,
 } from './garagem.js';
+import { pinturaGuardavel } from './sua-pintura.js';
 import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
@@ -496,6 +497,8 @@ export interface CarroNaLargada {
   mecanicos?: number | undefined;
   /** O acerto escolhido antes da corrida (regras da temporada; sem: vale a montagem). */
   acerto?: AcertoDoCarro | undefined;
+  /** A pintura da garagem (só para a tela; não muda a simulação). */
+  pintura?: string | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -509,6 +512,7 @@ export const carroNaLargadaSchema = z.object({
   piloto: pilotoNaCorridaSchema.optional(),
   mecanicos: z.number().int().min(0).max(100).optional(),
   acerto: acertoDoCarroSchema.optional(),
+  pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
 });
 
 /** Como cada carro termina uma volta. */
@@ -624,6 +628,8 @@ export const carroNaTelaSchema = z.object({
     .object({ id: z.string(), nome: z.string(), sigla: z.string(), numero: z.number().int() })
     .nullable()
     .optional(),
+  /** A pintura da garagem do dono (sem: a cor da equipe). */
+  pintura: z.string().max(60).optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -671,6 +677,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
           numero: carro.piloto.numero,
         }
       : null,
+    ...(carro.pintura ? { pintura: carro.pintura } : {}),
   };
 }
 
@@ -2097,6 +2104,7 @@ export function paraLargada(
     ...(carro.acerto ? { acerto: carro.acerto } : {}),
     ...(extras.piloto ? { piloto: extras.piloto } : {}),
     ...(extras.mecanicos === undefined ? {} : { mecanicos: extras.mecanicos }),
+    ...(carro.pintura ? { pintura: carro.pintura } : {}),
   };
 }
 

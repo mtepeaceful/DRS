@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { carroMontadoSchema } from './garagem.js';
 import { CIRCUITOS_DA_CORRIDA, sorteador } from './corrida.js';
 import {
   ESCOLHAS_DE_CLIMA,
@@ -261,6 +262,8 @@ export const carreiraDoJogoSchema = z.object({
   construtores: z.array(linhaDosConstrutoresSchema),
   /** O carro da carreira fica travado: este é o que corre em todos os GPs. */
   carroTravado: z.boolean(),
+  /** O carro travado (as peças, a pintura e o acerto do dia em que a carreira começou). */
+  carroMontado: carroMontadoSchema.optional(),
   terminada: z.boolean(),
   posicaoFinal: z.number().int().nullable(),
 });

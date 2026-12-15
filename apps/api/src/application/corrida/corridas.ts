@@ -1286,6 +1286,7 @@ export class Corridas {
       campeonato: this.campeonato(carreira),
       construtores: this.construtores(carreira),
       carroTravado: Boolean(carreira.carroGuardado),
+      ...(carreira.carroGuardado ? { carroMontado: carreira.carroGuardado } : {}),
       terminada: carreira.terminada,
       posicaoFinal: carreira.posicaoFinal,
     };

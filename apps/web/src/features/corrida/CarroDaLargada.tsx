@@ -18,6 +18,7 @@ const TEXTOS = {
     meu: (asa: number, altura: number, suspensao: number) =>
       `asa ${asa} · altura ${altura} · suspensão ${suspensao}`,
     mudar: 'Mudar na garagem',
+    travado: '🔒 travado na carreira',
     descricao: (nome: string, equipe: string) => `${nome}, carro montado sobre a ${equipe}.`,
   },
   en: {
@@ -27,12 +28,22 @@ const TEXTOS = {
     meu: (asa: number, altura: number, suspensao: number) =>
       `wing ${asa} · height ${altura} · suspension ${suspensao}`,
     mudar: 'Change in the garage',
+    travado: '🔒 locked for the career',
     descricao: (nome: string, equipe: string) => `${nome}, a car built on the ${equipe}.`,
   },
 };
 
 /** O carro escolhido para a largada, grande, em 3D com a pintura (ou a foto, sem 3D). */
-export function CarroDaLargada({ carro, vaga }: { carro: CarroMontadoDTO; vaga: number }) {
+export function CarroDaLargada({
+  carro,
+  vaga,
+  travado = false,
+}: {
+  carro: CarroMontadoDTO;
+  vaga: number;
+  /** O carro da carreira: não muda na garagem. */
+  travado?: boolean;
+}) {
   const t = useTextos(TEXTOS);
   const [com3d] = useState(temWebgl);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
@@ -67,14 +78,23 @@ export function CarroDaLargada({ carro, vaga }: { carro: CarroMontadoDTO; vaga: 
             {' · '}
             {t.acerto}:{' '}
             {acerto ? t.meu(acerto.asa, acerto.altura, acerto.suspensao) : t.dosEngenheiros}
-            {' · '}
-            <Link
-              to={`/garagem?${parametrosDoCarro(carro).toString()}`}
-              state={{ vaga, aba: 'acerto' }}
-              className={styles.link}
-            >
-              {t.mudar} →
-            </Link>
+            {travado ? (
+              <>
+                {' · '}
+                {t.travado}
+              </>
+            ) : (
+              <>
+                {' · '}
+                <Link
+                  to={`/garagem?${parametrosDoCarro(carro).toString()}`}
+                  state={{ vaga, aba: 'acerto' }}
+                  className={styles.link}
+                >
+                  {t.mudar} →
+                </Link>
+              </>
+            )}
           </p>
         </div>
         {ficha && (

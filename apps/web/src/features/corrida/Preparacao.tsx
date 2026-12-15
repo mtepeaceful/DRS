@@ -89,6 +89,8 @@ interface Props {
   semClima?: boolean | undefined;
   /** O que vem no fim da coluna das escolhas: o botão de largar fica sempre à vista. */
   children?: ReactNode;
+  /** O carro travado da carreira (não muda na garagem). */
+  travado?: boolean;
 }
 
 /**
@@ -128,6 +130,7 @@ export function Preparacao({
   soLeitura = false,
   semClima = false,
   children,
+  travado = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -145,7 +148,7 @@ export function Preparacao({
         aria-label={idioma === 'en' ? 'Your car' : 'Seu carro'}
       >
         {carro ? (
-          <CarroDaLargada carro={carro} vaga={vaga} />
+          <CarroDaLargada carro={carro} vaga={vaga} travado={travado} />
         ) : (
           <p className={styles.semCarro}>
             {t.semCarro}{' '}

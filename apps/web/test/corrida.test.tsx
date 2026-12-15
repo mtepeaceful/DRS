@@ -227,6 +227,70 @@ describe('corrida de treino', () => {
     expect(within(resultado).getByText('Combo máximo ×3')).toBeVisible();
   }, 20_000);
 
+  it('no fim de um GP da carreira, o botão leva para o próximo GP (mesmo voltando de um F5)', async () => {
+    conectar();
+    const corrida = servidorDeCorrida({
+      circuito: 'monza',
+      retomar: 3,
+      fim: () => ({
+        tipo: 'carreira',
+        carreira: {
+          gp: 1,
+          pontos: 8,
+          cumpriu: true,
+          objetivo: { tipo: 'top', alvo: 10 },
+          posicaoNoCampeonato: 7,
+          posicaoDaEquipe: 3,
+          pontosNoCampeonato: 20,
+          terminada: false,
+          campeao: false,
+        },
+      }),
+    });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    await screen.findByText(/Continuando de onde parou/);
+    await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    expect(await screen.findByText('Sua equipe nos construtores: 3º.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Correr de novo' })).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: 'Ir para o GP 3' }));
+    await waitFor(() => expect(corrida.pedidos.largada).toMatchObject({ modo: 'carreira' }));
+  }, 20_000);
+
+  it('no desafio da semana, o fim mostra a próxima tentativa e, sem tentativas, o ranking', async () => {
+    conectar();
+    let restantes = 1;
+    const corrida = servidorDeCorrida({
+      circuito: 'monza',
+      retomar: 3,
+      fim: () => ({
+        tipo: 'semana',
+        semana: {
+          tentativa: 3 - restantes,
+          restantes,
+          melhor: { posicao: 5, diferenca: 12.3 },
+          noRanking: 2,
+        },
+      }),
+    });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    expect(await screen.findByRole('button', { name: 'Próxima tentativa (última)' })).toBeVisible();
+
+    restantes = 0;
+    await usuario.click(screen.getByRole('button', { name: 'Próxima tentativa (última)' }));
+    await waitFor(() => expect(corrida.pedidos.largada).toMatchObject({ modo: 'semana' }));
+    await usuario.click(await screen.findByRole('button', { name: 'Pular para o grid' }));
+    await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    expect(await screen.findByRole('button', { name: 'Ver o ranking da semana' })).toBeVisible();
+  }, 30_000);
+
   it('a câmera solta para a pista inteira e volta (botão ou tecla Z)', async () => {
     conectar();
     const corrida = servidorDeCorrida({ circuito: 'monza' });

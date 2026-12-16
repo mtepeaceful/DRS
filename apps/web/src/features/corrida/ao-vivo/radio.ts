@@ -75,7 +75,16 @@ export function mensagensDoRadio(
   nome: (indice?: number) => string,
   t: TextosDoRadio,
   terminou = false,
-  extras: { objetivo?: string | undefined; rival?: number | null | undefined } = {},
+  extras: {
+    objetivo?: string | undefined;
+    rival?: number | null | undefined;
+    /**
+     * Onde o seu carro está agora (voltas com fração). Com isto, a ultrapassagem
+     * sua só vai ao rádio quando o seu carro termina o setor dela, junto com a
+     * tabela (sem isto, sai no começo da volta).
+     */
+    progresso?: number | undefined;
+  } = {},
 ): MensagemDoRadio[] {
   const mensagens: MensagemDoRadio[] = [];
   const ultima = Math.min(ate, voltas.length - 1);
@@ -87,9 +96,46 @@ export function mensagensDoRadio(
   for (let numero = 0; numero <= ultima; numero += 1) {
     const volta = voltas[numero];
     if (!volta) continue;
-    const posicaoNa = (indice: number) => volta.ordem.indexOf(indice) + 1;
+    // A ordem no momento de cada evento: começa na da volta anterior e anda a
+    // cada ultrapassagem (a ordem do fim da volta já conta as que vêm depois).
+    const corrente = [...(voltas[numero - 1]?.ordem ?? volta.ordem)];
+    const posicaoNa = (indice: number) =>
+      (corrente.includes(indice) ? corrente.indexOf(indice) : volta.ordem.indexOf(indice)) + 1;
 
     volta.eventos.forEach((evento, ordem) => {
+      if (
+        evento.tipo === 'ultrapassagem' &&
+        evento.carro !== undefined &&
+        evento.alvo !== undefined
+      ) {
+        const de = corrente.indexOf(evento.carro);
+        const para = corrente.indexOf(evento.alvo);
+        if (de > para && para >= 0) {
+          corrente.splice(de, 1);
+          corrente.splice(para, 0, evento.carro);
+        }
+      }
+      if (
+        evento.tipo === 'ultrapassagem' &&
+        evento.setor !== undefined &&
+        extras.progresso !== undefined &&
+        voce !== null &&
+        (evento.carro === voce || evento.alvo === voce) &&
+        extras.progresso < numero - 1 + evento.setor / 3
+      ) {
+        return;
+      }
+      // A sua parada só vem no rádio depois de o carro sair do box (o Pit Pop mostra o tempo antes).
+      if (
+        evento.tipo === 'parada' &&
+        voce !== null &&
+        evento.carro === voce &&
+        (evento.parado ?? 0) > 0 &&
+        extras.progresso !== undefined &&
+        extras.progresso <= numero - 1 + 1e-4
+      ) {
+        return;
+      }
       const id = `${numero}-${evento.tipo}-${ordem}`;
       if (evento.tipo === 'volta-mais-rapida' && !terminou) return;
       const meu = voce !== null && evento.carro === voce;

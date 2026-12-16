@@ -80,4 +80,46 @@ describe('rádio da corrida', () => {
     expect(cedo.every((m) => m.volta <= 3)).toBe(true);
     expect(cedo.some((m) => m.texto === 'evento:volta-mais-rapida')).toBe(false);
   });
+  it('a posição no rádio é a do momento da ultrapassagem, não a do fim da volta', () => {
+    const volta = (ordem: number[], eventos: object[]) =>
+      ({ numero: 1, ordem, eventos, carros: [] }) as never;
+    const voltas = [
+      volta([1, 2, 0, 3, 4], []),
+      volta(
+        [1, 0, 4, 2, 3],
+        [
+          { volta: 1, tipo: 'ultrapassagem', carro: 3, alvo: 0 },
+          { volta: 1, tipo: 'ultrapassagem', carro: 4, alvo: 0 },
+          { volta: 1, tipo: 'ultrapassagem', carro: 0, alvo: 4 },
+          { volta: 1, tipo: 'ultrapassagem', carro: 0, alvo: 3 },
+          { volta: 1, tipo: 'ultrapassagem', carro: 0, alvo: 2 },
+        ],
+      ),
+    ];
+    const textosDaEquipe = mensagensDoRadio(voltas, 1, 0, (i) => `c${i}`, textos)
+      .filter((m) => m.quem === 'equipe')
+      .map((m) => m.texto);
+    expect(textosDaEquipe).toEqual([
+      'passado por c3 P4',
+      'passado por c4 P5',
+      'passou c4 P4',
+      'passou c3 P3',
+      'passou c2 P2',
+    ]);
+  });
+
+  it('a sua ultrapassagem só vai ao rádio quando o seu carro termina o setor dela', () => {
+    const volta = (ordem: number[], eventos: object[]) =>
+      ({ numero: 1, ordem, eventos, carros: [] }) as never;
+    const voltas = [
+      volta([1, 0, 2], []),
+      volta([0, 1, 2], [{ volta: 1, tipo: 'ultrapassagem', carro: 0, alvo: 1, setor: 2 }]),
+    ];
+    const daEquipe = (progresso: number) =>
+      mensagensDoRadio(voltas, 1, 0, (i) => `c${i}`, textos, false, { progresso })
+        .filter((m) => m.quem === 'equipe')
+        .map((m) => m.texto);
+    expect(daEquipe(0.5)).toEqual([]);
+    expect(daEquipe(0.7)).toEqual(['passou c1 P1']);
+  });
 });

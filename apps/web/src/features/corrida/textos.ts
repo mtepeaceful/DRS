@@ -300,9 +300,11 @@ export const COR_DO_PNEU: Record<Composto, string> = {
 /** Tempo de volta como no cronômetro da F1: 1:08,322 (pt) ou 1:08.322 (en). */
 export function tempoDaVolta(segundos: number | undefined, idioma: 'pt' | 'en') {
   if (segundos === undefined) return '';
-  const minutos = Math.floor(segundos / 60);
-  const resto = (segundos - minutos * 60).toFixed(3).padStart(6, '0');
-  const texto = minutos > 0 ? `${minutos}:${resto}` : `${resto} s`;
+  // Sempre como no cronômetro da F1: 0:05,144 · 1:21,305.
+  const milesimos = Math.round(segundos * 1000);
+  const minutos = Math.floor(milesimos / 60000);
+  const resto = ((milesimos - minutos * 60000) / 1000).toFixed(3).padStart(6, '0');
+  const texto = `${minutos}:${resto}`;
   return idioma === 'pt' ? texto.replace('.', ',') : texto;
 }
 

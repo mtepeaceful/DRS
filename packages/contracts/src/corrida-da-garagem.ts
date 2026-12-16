@@ -260,6 +260,8 @@ export const fimDaCorridaSchema = z.object({
   carreira: fimDoGpSchema.optional(),
   /** Os acertos da corrida, o nível, as missões e a sequência (com conta). */
   recompensas: recompensasDaCorridaSchema.optional(),
+  /** Correu com carro do god mode: fora da economia (sem créditos, pontos nem missões). */
+  godMode: z.literal(true).optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;
@@ -304,6 +306,7 @@ export function juntarDecisao(
         : {}),
     ...((mudanca.ataque ?? base.ataque) ? { ataque: mudanca.ataque ?? base.ataque } : {}),
     ...((mudanca.defesa ?? base.defesa) ? { defesa: mudanca.defesa ?? base.defesa } : {}),
+    ...((mudanca.parada ?? base.parada) ? { parada: mudanca.parada ?? base.parada } : {}),
   };
 }
 

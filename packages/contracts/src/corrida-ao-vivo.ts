@@ -13,8 +13,10 @@ import {
   type Atributo,
   ATRIBUTOS_DO_CARRO,
   type Montagem,
+  REGRAS_DAS_CATEGORIAS,
 } from './garagem.js';
 import { pinturaGuardavel } from './sua-pintura.js';
+import { paradaJogadaSchema, tempoDaParadaJogada } from './pit-pop.js';
 import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
@@ -263,6 +265,40 @@ export const OVERTAKE_MODE = { janela: 1, gasto: 8, ganho: 0.35, ajuda: 0.3 } as
  * ajuda mais a passar e os bots usam mais (mesmo assim, uns 20% menos ultrapassagens que com DRS).
  */
 export const ASA_ATIVA = { recupera: 0.08, ajudaDoOvertake: 0.75, usoDosBots: 0.8 } as const;
+
+/**
+ * Peças com custo (versões 16 e 17). Peça que tira confiabilidade deixa o
+ * carro frágil de verdade: cada ponto que as peças tiram multiplica a chance
+ * de quebra (−4 ≈ +55%), até 3 vezes. Peça que dá confiabilidade faz o
+ * contrário. E o Overtake Mode ajuda mais a passar e os bots usam mais.
+ */
+export const PECAS_COM_CUSTO = {
+  passoDaQuebra: 9,
+  quebraMaxima: 3,
+  ajudaDoOvertake: 0.95,
+  usoDosBots: 0.9,
+  /** O que o carro de trás precisa ganhar para passar (era 0,9): o vácuo sem DRS ajuda. */
+  precisaParaPassar: 0.78,
+} as const;
+
+/** Quanto as peças da montagem somam (ou tiram) de confiabilidade. */
+export function confiabilidadeDasPecas(montagem: Partial<Montagem> | undefined) {
+  if (!montagem) return 0;
+  let soma = 0;
+  for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
+    soma += pecas.find((peca) => peca.id === montagem[id])?.efeito.confiabilidade ?? 0;
+  }
+  return soma;
+}
+
+/** O peso da quebra por volta (versões até 15: só a curva da confiabilidade). */
+export function fragilidadeDaQuebra(carro: CarroNaLargada, comCusto: boolean) {
+  const base = Math.max(0, 100 - carro.atributos.confiabilidade) / 40;
+  if (!comCusto) return base * base;
+  const pecas = confiabilidadeDasPecas(carro.montagem);
+  const c = PECAS_COM_CUSTO;
+  return base * base * Math.min(c.quebraMaxima, Math.exp(-pecas / c.passoDaQuebra));
+}
 
 /** A nota de reta com a asa ativa (sem ela, igual). */
 export function retaComAsaAtiva(reta: number, asaAtiva: boolean) {
@@ -561,6 +597,11 @@ export const decisaoDaVoltaSchema = z.object({
   drs: z.number().min(0).max(1).nullable().optional(),
   ataque: z.enum(LADOS_DO_DUELO).optional(),
   defesa: z.enum(LADOS_DO_DUELO).optional(),
+  /**
+   * Pit Pop: o erro de cada aperto de porca na parada desta volta (sem: a
+   * equipe fez sozinha). O tempo parado sai das notas, não da sorte.
+   */
+  parada: paradaJogadaSchema.optional(),
 });
 
 export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
@@ -671,6 +712,8 @@ export const eventoAoVivoSchema = z.object({
   parado: z.number().optional(),
   lenta: z.boolean().optional(),
   espera: z.number().optional(),
+  /** Pit Pop: foi você que apertou as porcas. */
+  jogada: z.boolean().optional(),
   /** Na chuva: a intensidade. */
   clima: z.enum(CLIMAS).optional(),
   /** Na batida: forte (pode parar a corrida). */
@@ -723,6 +766,8 @@ export const carroNaTelaSchema = z.object({
     .optional(),
   /** A pintura da garagem do dono (sem: a cor da equipe). */
   pintura: z.string().max(60).optional(),
+  /** A nota dos mecânicos (o ritmo do Pit Pop). */
+  mecanicos: z.number().int().min(0).max(100).optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -771,6 +816,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
         }
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
+    ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
   };
 }
 
@@ -910,6 +956,11 @@ export interface PedidoDaCorridaAoVivo {
    * (padrão: sim; as versões 12 e 13 ainda têm o DRS).
    */
   asaAtiva?: boolean | undefined;
+  /**
+   * Peças com custo (com a asa ativa): a quebra pesa mais com pouca
+   * confiabilidade e o Overtake ajuda mais (padrão: sim; as versões até 15 não têm).
+   */
+  pecasComCusto?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -964,6 +1015,9 @@ export class CorridaAoVivo {
   readonly realista: boolean;
   /** Asa ativa de 2026, sem DRS (versões 14 e 15). */
   readonly asaAtiva: boolean;
+  /** Peças com custo: quebra pela confiabilidade e Overtake mais forte (versões 16 e 17). */
+  readonly pecasComCusto: boolean;
+  private readonly precisaParaPassar: number;
   /** Se o DRS valia na volta anterior (para avisar quando liga e desliga). */
   private drsAntes = false;
   /** A neutralização marcada (VSC ou safety car) e as voltas em que vale. */
@@ -982,6 +1036,8 @@ export class CorridaAoVivo {
     this.temporada = pedido.regras2026 ?? true;
     this.realista = this.temporada && (pedido.realista ?? true);
     this.asaAtiva = this.realista && (pedido.asaAtiva ?? true);
+    this.pecasComCusto = this.asaAtiva && (pedido.pecasComCusto ?? true);
+    this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.climas = climasDaCorrida(
       pedido.semente,
       pedido.circuito,
@@ -1377,7 +1433,12 @@ export class CorridaAoVivo {
     const boost = this.realista
       ? this.podeUsarBoost(indice) &&
         piloto.bateria / piloto.capacidade > 0.35 &&
-        sorte() < (this.asaAtiva ? ASA_ATIVA.usoDosBots : 0.5)
+        sorte() <
+          (this.pecasComCusto
+            ? PECAS_COM_CUSTO.usoDosBots
+            : this.asaAtiva
+              ? ASA_ATIVA.usoDosBots
+              : 0.5)
       : this.podeUsarBoost(indice) && sorte() < 0.45;
     const duelo = this.temporada ? this.dueloAutomatico(indice, proxima) : {};
     if (!this.incidentes) return { box, motor, boost, ...duelo };
@@ -1550,8 +1611,8 @@ export class CorridaAoVivo {
       const motor = MOTOR[piloto.motor];
 
       // Quebra: cai com a confiabilidade e sobe no modo de ataque.
-      const fragilidade = Math.max(0, 100 - piloto.carro.atributos.confiabilidade) / 40;
-      if (sorte() < 0.0035 * fator * fragilidade * fragilidade * motor.risco) {
+      const fragilidade = fragilidadeDaQuebra(piloto.carro, this.pecasComCusto);
+      if (sorte() < 0.0035 * fator * fragilidade * motor.risco) {
         piloto.tempo = null;
         eventos.push({
           volta,
@@ -1576,11 +1637,12 @@ export class CorridaAoVivo {
         const sorteDoBox = this.sorte(volta, indice, 10);
         const mecanicos = piloto.carro.mecanicos ?? 50;
         const espera = filaDoBox.get(piloto.box) ?? 0;
-        const lenta = sorteDoBox() < chanceDeErroNoBox(mecanicos);
-        const parado =
-          tempoParado(mecanicos) +
-          Math.abs(ruido(sorteDoBox)) * 0.15 +
-          (lenta ? 3 + sorteDoBox() * 7 : 0);
+        const base = tempoParado(mecanicos);
+        const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
+        const lenta = !jogada && sorteDoBox() < chanceDeErroNoBox(mecanicos);
+        const parado = jogada
+          ? jogada.parado
+          : base + Math.abs(ruido(sorteDoBox)) * 0.15 + (lenta ? 3 + sorteDoBox() * 7 : 0);
         const perdido =
           Math.round(
             (travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + espera + parado) * 1000,
@@ -1597,6 +1659,7 @@ export class CorridaAoVivo {
           carro: indice,
           composto: escolha.box,
           parado: Math.round(parado * 10) / 10,
+          ...(jogada ? { jogada: true } : {}),
           ...(lenta ? { lenta: true } : {}),
           ...(espera > 0 ? { espera: Math.round(espera * 10) / 10 } : {}),
         });
@@ -1620,7 +1683,9 @@ export class CorridaAoVivo {
             continue;
           }
           const mecanicos = piloto.carro.mecanicos ?? 50;
-          const parado = tempoParado(mecanicos);
+          const base = tempoParado(mecanicos);
+          const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
+          const parado = jogada ? jogada.parado : base;
           const novo = pneuDoClima(clima) ?? this.slickPara(this.voltas - volta + 1);
           const perdido =
             Math.round(
@@ -1636,6 +1701,7 @@ export class CorridaAoVivo {
             carro: indice,
             composto: novo,
             parado: Math.round(parado * 10) / 10,
+            ...(jogada ? { jogada: true } : {}),
           });
           piloto.composto = novo;
           piloto.desgaste = 0;
@@ -2291,12 +2357,14 @@ export class CorridaAoVivo {
             (1 - (piloto.notas.ataque - 50) / 150) * (1 + (daFrente.notas.ataque - 50) / 250);
           const naReta = setor === 1;
           const precisa =
-            ((0.9 -
+            ((this.precisaParaPassar -
               (naReta ? AJUDA_DO_DRS * Math.min(1.2, duelo.asas[indice] ?? 0) : 0) -
               (naReta && boosts[indice]
-                ? this.asaAtiva
-                  ? ASA_ATIVA.ajudaDoOvertake
-                  : OVERTAKE_MODE.ajuda
+                ? this.pecasComCusto
+                  ? PECAS_COM_CUSTO.ajudaDoOvertake
+                  : this.asaAtiva
+                    ? ASA_ATIVA.ajudaDoOvertake
+                    : OVERTAKE_MODE.ajuda
                 : 0)) *
               habilidade +
               (naReta ? this.ladoDoDuelo(indice, frente, duelo) : 0) -

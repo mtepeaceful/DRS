@@ -26,6 +26,7 @@ import styles from './Corrida.module.css';
 const TEXTOS = {
   pt: {
     semCarro: 'Você ainda não guardou nenhum carro.',
+    carregando: 'Buscando seus carros…',
     montar: 'Monte e guarde um na garagem',
     pista: 'Pista',
     conta: (atributos: string) => `Aqui conta mais: ${atributos}.`,
@@ -40,6 +41,7 @@ const TEXTOS = {
   },
   en: {
     semCarro: 'You have not kept any car yet.',
+    carregando: 'Loading your cars…',
     montar: 'Build and keep one in the garage',
     pista: 'Track',
     conta: (atributos: string) => `What matters most here: ${atributos}.`,
@@ -91,6 +93,8 @@ interface Props {
   children?: ReactNode;
   /** O carro travado da carreira (não muda na garagem). */
   travado?: boolean;
+  /** Os carros da conta ainda estão chegando: sem o aviso de "nenhum carro". */
+  carregando?: boolean;
 }
 
 /**
@@ -131,6 +135,7 @@ export function Preparacao({
   semClima = false,
   children,
   travado = false,
+  carregando = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -149,6 +154,10 @@ export function Preparacao({
       >
         {carro ? (
           <CarroDaLargada carro={carro} vaga={vaga} travado={travado} />
+        ) : carregando ? (
+          <p className={styles.semCarro} aria-busy="true">
+            {t.carregando}
+          </p>
         ) : (
           <p className={styles.semCarro}>
             {t.semCarro}{' '}

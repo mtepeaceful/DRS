@@ -9,6 +9,9 @@ import {
   type Composto,
   type DecisaoDaClassificacao,
   efeitoDaReacao,
+  semAParada,
+  duracaoMinimaDasPorcas,
+  tempoParado,
   esperaDasLuzes,
   type PedidoDaCorridaAoVivo,
   type PedidoDaReacaoDTO,
@@ -170,12 +173,16 @@ interface Sessao {
   rivalId: string | null;
   rivalApelido: string | null;
   decisoes: (DecisaoDaVolta | null)[];
+  /** Pit Pop: quando cada volta saiu daqui (relógio do servidor), para conferir a jogada. */
+  entregues?: Map<number, number>;
   tocadaEm: number;
   fim: Promise<FimDaCorridaDTO> | null;
   /** No desafio da semana: a semana. */
   semana: string | null;
   /** Na carreira: a carreira, o objetivo do GP e o carro do rival. */
   carreira: { id: string; gp: number; objetivo: ObjetivoDTO; rival: number } | null;
+  /** Carro do god mode: corre, mas fica fora da economia (sem créditos, pontos nem missões). */
+  godMode?: boolean;
 }
 
 /** O que fica guardado da corrida em andamento para ela voltar de onde parou. */
@@ -195,6 +202,7 @@ interface SessaoGuardada {
   decisoes: (DecisaoDaVolta | null)[];
   semana: string | null;
   carreira: Sessao['carreira'];
+  godMode?: boolean;
 }
 
 /** O dia antes de `dia` (AAAA-MM-DD). */
@@ -562,6 +570,7 @@ export class Corridas {
       fim: null,
       semana: semana?.semana ?? null,
       carreira: carreira && gp ? { id: carreira.id, ...gp } : null,
+      ...(carro.godMode ? { godMode: true } : {}),
     };
     if (classificar) sessao.classificacao = new Classificacao(this.pedidoDa(sessao));
     sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
@@ -756,6 +765,7 @@ export class Corridas {
       decisoes: sessao.decisoes,
       semana: sessao.semana,
       carreira: sessao.carreira,
+      ...(sessao.godMode ? { godMode: true } : {}),
     };
     await this.guardadas.guardarEmAndamento(sessao.usuarioId, sessao.id, dados);
   }
@@ -856,8 +866,11 @@ export class Corridas {
       );
     }
     sessao.luzes.feita = true;
-    sessao.decisoes.push(decisao);
-    const volta = sessao.corrida.proximaVolta(new Map([[0, decisao]]));
+    // A parada jogada só vale depois de a volta chegar na tela (pelo /decisao).
+    const semParada = semAParada(decisao);
+    sessao.decisoes.push(semParada);
+    const volta = sessao.corrida.proximaVolta(new Map([[0, semParada]]));
+    this.entregue(sessao, [volta]);
     await this.guardarAndamento(sessao);
 
     // A última volta não fecha a corrida: até ela acabar na tela ainda dá para
@@ -883,6 +896,8 @@ export class Corridas {
       );
     }
 
+    if (mudanca.decisao.parada) this.conferirParada(sessao, mudanca.volta);
+
     const decisoes = [...sessao.decisoes];
     decisoes[mudanca.volta - 1] = juntarDecisao(decisoes[mudanca.volta - 1], mudanca.decisao);
 
@@ -890,7 +905,39 @@ export class Corridas {
     sessao.decisoes = decisoes;
     await this.guardarAndamento(sessao);
 
-    return { voltas: sessao.corrida.historico.slice(mudanca.volta) };
+    const voltas = sessao.corrida.historico.slice(mudanca.volta);
+    // Uma parada nova (box na hora) chega agora: o relógio do Pit Pop começa daqui.
+    if (mudanca.decisao.box !== undefined) this.entregue(sessao, voltas);
+    return { voltas };
+  }
+
+  /**
+   * Pit Pop: a jogada das porcas só vale uma vez por parada, numa volta em que
+   * você parou mesmo, e não antes de dar tempo de jogar (como a reação da
+   * largada, o servidor confere o que viu passar).
+   */
+  private conferirParada(sessao: Sessao, volta: number) {
+    if (sessao.decisoes[volta - 1]?.parada) {
+      throw new ErroDaGaragem(409, 'PARADA_JA_FOI', 'Essa parada já foi jogada.');
+    }
+    const parou = sessao.corrida.historico[volta]?.eventos.some(
+      (evento) => evento.tipo === 'parada' && evento.carro === 0 && (evento.parado ?? 0) > 0,
+    );
+    if (!parou) {
+      throw new ErroDaGaragem(409, 'SEM_PARADA', 'Seu carro não parou no box nessa volta.');
+    }
+    const chegou = sessao.entregues?.get(volta);
+    const minimo = duracaoMinimaDasPorcas(tempoParado(sessao.carros[0]?.mecanicos ?? 50));
+    if (chegou !== undefined && this.relogio.agora().getTime() - chegou < minimo * 1000) {
+      throw new ErroDaGaragem(409, 'PARADA_CEDO_DEMAIS', 'A parada ainda nem começou.');
+    }
+  }
+
+  /** Marca quando as voltas saíram para a tela. */
+  private entregue(sessao: Sessao, voltas: readonly VoltaDaCorrida[]) {
+    sessao.entregues ??= new Map();
+    const agora = this.relogio.agora().getTime();
+    for (const volta of voltas) sessao.entregues.set(volta.volta, agora);
   }
 
   /** Pula para o fim: as voltas que faltam andam no piloto automático. */
@@ -923,14 +970,17 @@ export class Corridas {
       tipo === 'desafio' && rivalId
         ? await this.repositorio().dupla(usuarioId, rivalId, this.comecoDoDia())
         : null;
-    const premiada = !dupla || dupla.recentes < DESAFIOS_PREMIADOS_POR_DUPLA;
+    // God mode fica fora da economia: corre, mas não ganha créditos, pontos nem missões.
+    const godMode = sessao.godMode === true;
+    const premiada = !godMode && (!dupla || dupla.recentes < DESAFIOS_PREMIADOS_POR_DUPLA);
     const gp = sessao.carreira ? await this.fecharGp(sessao) : null;
-    const extra = gp?.bonus ?? 0;
+    const extra = godMode ? 0 : (gp?.bonus ?? 0);
 
     const premio = await this.loja.alterar(usuarioId, (atual) => {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
       const ganho = (premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje) : 0) + extra;
-      const pontosGanhos = tipo === 'ranking' ? pontosDaCorrida(atual.pontos, venceu) : null;
+      const pontosGanhos =
+        tipo === 'ranking' && !godMode ? pontosDaCorrida(atual.pontos, venceu) : null;
       const carteira = {
         ...atual,
         creditos: atual.creditos + ganho,
@@ -959,7 +1009,7 @@ export class Corridas {
     if ((tipo === 'ranking' || tipo === 'desafio') && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 14,
+        versao: 16,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -975,12 +1025,15 @@ export class Corridas {
       }));
     }
 
-    const semana = sessao.semana ? await this.guardarTentativa(sessao, posicao) : null;
-    const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
+    const semana = sessao.semana && !godMode ? await this.guardarTentativa(sessao, posicao) : null;
+    const recompensas = godMode
+      ? null
+      : await this.recompensar(usuarioId, corrida.historico, posicao);
 
     return {
       id,
       tipo,
+      ...(godMode ? { godMode: true as const } : {}),
       ...(recompensas ? { recompensas } : {}),
       posicao,
       total,
@@ -1444,7 +1497,8 @@ export class Corridas {
       guardada.versao === 9 ||
       guardada.versao === 11 ||
       guardada.versao === 13 ||
-      guardada.versao === 15
+      guardada.versao === 15 ||
+      guardada.versao === 17
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -1461,7 +1515,8 @@ export class Corridas {
       guardada.versao === 8 ||
       guardada.versao === 10 ||
       guardada.versao === 12 ||
-      guardada.versao === 14
+      guardada.versao === 14 ||
+      guardada.versao === 16
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -1485,6 +1540,7 @@ export class Corridas {
                 regras2026: guardada.versao >= 10,
                 realista: guardada.versao >= 12,
                 asaAtiva: guardada.versao >= 14,
+                pecasComCusto: guardada.versao >= 16,
                 ...largadaDoReplay(guardada.largada),
               },
               0,
@@ -1616,7 +1672,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 15,
+            versao: 17,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -1707,6 +1763,7 @@ export class Corridas {
         regras2026: guardada.versao >= 11,
         realista: guardada.versao >= 13,
         asaAtiva: guardada.versao >= 15,
+        pecasComCusto: guardada.versao >= 17,
         ...largadaDoReplay(guardada.largada),
       },
       sala.porCarro,

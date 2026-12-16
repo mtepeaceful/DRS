@@ -87,6 +87,8 @@ export interface FonteDaCorrida {
   carreira?: GpNaTelaDTO;
   /** A corrida voltou do meio (depois de um F5): a tela começa da última volta. */
   retomada?: boolean;
+  /** Dá para jogar a parada no box (Pit Pop): o servidor ou o navegador conferem a jogada. */
+  pitPop?: boolean;
 }
 
 /** Larga no servidor: a semente fica lá, e as voltas chegam uma a uma. */
@@ -135,6 +137,7 @@ function fonteDoServidor(largada: LargadaDTO, retomada = false): FonteDaCorrida 
     ...(preparacao && !retomada ? { preparacao } : {}),
     ...(carreira ? { carreira } : {}),
     ...(retomada ? { retomada } : {}),
+    pitPop: true,
     proximaVolta: (decisao) => pedir<RespostaDaVoltaDTO>(`/corridas/${id}/volta`, { decisao }),
     terminar: () => pedir<RespostaDoFimDTO>(`/corridas/${id}/fim`, {}),
     mudar: async (volta, decisao) =>
@@ -253,6 +256,7 @@ export function largarNoNavegador(
         };
       },
     },
+    pitPop: true,
     proximaVolta: async (decisao) => {
       decisoes.push(decisao);
       // A última volta não fecha: até ela acabar na tela ainda vale o boost nela.

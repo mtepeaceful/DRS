@@ -36,6 +36,8 @@
 
 .cartao {
   display: grid;
+  /* Uma coluna que não cresce com o conteúdo: no celular, as abas rolam em vez de alargar a página. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   padding: 20px;
@@ -1100,6 +1102,7 @@
 /* As abas dos modos numa linha só (rola de lado no celular). */
 .linhaDosModos {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;

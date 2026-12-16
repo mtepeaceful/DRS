@@ -1,0 +1,162 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: system-ui, sans-serif;
+}
+canvas {
+  display: block;
+}
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 1px 3px #000a;
+}
+#topo {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.etq {
+  background: #0b0d12cc;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: 14px;
+}
+#pos {
+  font-size: 22px;
+  background: #e10600;
+}
+#cam {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+#painel {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  transition: 0.3s;
+  background: #0b0d12d9;
+  border-radius: 12px;
+  padding: 10px 18px 12px;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 4px 18px;
+  align-items: center;
+  min-width: 280px;
+}
+#leds {
+  grid-column: 1/4;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #1fd655 0 40%, #e10600 40% 75%, #4b7bff 75%);
+  mask: linear-gradient(90deg, #000 calc(var(--rpm, 0) * 100%), #0003 0);
+}
+#kmh {
+  font: 800 40px/1 system-ui;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 3ch;
+}
+.un {
+  font-size: 11px;
+  opacity: 0.7;
+}
+#marcha {
+  font: 800 40px/1 system-ui;
+  color: #f5c400;
+  text-align: center;
+  min-width: 1ch;
+}
+#asa {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #fff4;
+  opacity: 0.55;
+}
+#asa.aberta {
+  background: #1fd655;
+  color: #04140a;
+  border-color: #1fd655;
+  opacity: 1;
+  text-shadow: none;
+}
+#dica {
+  position: absolute;
+  bottom: 18px;
+  right: 16px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+body[data-camera='cockpit'] #painel {
+  left: 24px;
+  transform: none;
+}
+#mini {
+  position: absolute;
+  top: 56px;
+  left: 12px;
+  width: 170px;
+  height: 170px;
+  background: #0b0d1299;
+  border-radius: 10px;
+}
+#lim {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1c3fae;
+  font-size: 16px;
+}
+#setores {
+  position: absolute;
+  top: 50px;
+  right: 16px;
+  display: flex;
+  gap: 4px;
+}
+#setores i {
+  width: 46px;
+  height: 8px;
+  border-radius: 3px;
+  background: #ffffff33;
+}
+#setores i.roxo {
+  background: #a742f5;
+}
+#setores i.amarelo {
+  background: #f5c400;
+}
+#setores i.agora {
+  background: #fff;
+}
+[hidden] {
+  display: none !important;
+}
+#pitpop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+  z-index: 5;
+}
+.dir {
+  text-align: right;
+}

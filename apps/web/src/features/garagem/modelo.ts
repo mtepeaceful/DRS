@@ -1,10 +1,11 @@
-import { Box3, Color, Group, type Material, Mesh, type Object3D, Vector3 } from 'three';
+import { Box3, Group, Mesh, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
 import type { ModeloDoSite } from './modelos';
 import { materialRealista } from './materiais';
 import { desenhoPorSoftware } from './suporte';
+import { type CompostoDoPneu, materialDoPneu } from './pneu';
 
 /**
  * Os carros 2026 baixados do Sketchfab (série de Dave Love, licença CC BY 4.0;
@@ -179,7 +180,8 @@ export interface CarroDoModelo {
 export interface PecasDoModelo {
   asaDianteira: 'padrao' | 'carga' | 'arrasto' | 'evolucao';
   asaTraseira: 'padrao' | 'carga' | 'arrasto' | 'evolucao';
-  corDoComposto: string | null;
+  /** O composto desenhado nos pneus (null = o pneu original do modelo). */
+  composto: CompostoDoPneu | null;
   /** O volante de outro carro, já baixado, no lugar do original. */
   volante?: Group | null;
 }
@@ -224,75 +226,18 @@ export function carroDoModelo(
     trocarVolante(copia, pecas.volante);
   }
 
-  // Pneus: a faixa do composto faz parte da borracha (desenhada no material
-  // do pneu), igual nas quatro rodas e rente ao flanco.
-  if (pecas.corDoComposto) {
+  // Pneus: o desenho do composto (faixa, P ZERO e PIRELLI) no flanco das
+  // quatro rodas; a roda e a tampa continuam com a cor da equipe.
+  const composto = pecas.composto;
+  if (composto) {
     for (const nome of ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD']) {
       copia.getObjectByName(`${nome}-eixo`)?.traverse((objeto) => {
         if (objeto instanceof Mesh && !Array.isArray(objeto.material)) {
-          objeto.material = borrachaComFaixa(objeto.material, pecas.corDoComposto ?? '');
+          objeto.material = materialDoPneu(objeto.material, composto);
         }
       });
     }
   }
 
   return { conjunto, dobradica };
-}
-
-const PNEU = /sidewall|tread|tyre|tire/i;
-const borrachas = new Map<string, Material>();
-
-/**
- * O material do pneu com a faixa do composto pintada no flanco. A malha dos
- * pneus vem normalizada nos 11 modelos (centro no cubo, eixo z, raio 1 na
- * banda de rodagem), então a faixa sai do raio da própria malha. As marcas
- * coloridas que vêm desenhadas na textura (letras da Pirelli) tomam a cor do
- * composto escolhido. Um material por composto, reaproveitado entre os carros.
- */
-function borrachaComFaixa(original: Material, cor: string): Material {
-  if (!PNEU.test(original.name)) {
-    return original;
-  }
-
-  const chave = `${original.uuid}:${cor}`;
-  let pronto = borrachas.get(chave);
-
-  if (!pronto) {
-    const novo = original.clone();
-    const corDaFaixa = { value: new Color(cor) };
-    novo.onBeforeCompile = (shader) => {
-      shader.uniforms.corDaFaixa = corDaFaixa;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vNoPneu;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNoPneu = position;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          '#include <common>\nvarying vec3 vNoPneu;\nuniform vec3 corDaFaixa;',
-        )
-        .replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
-          {
-            float raio = length(vNoPneu.xy);
-            float borda = fwidth(raio) + 0.004;
-            float faixa = smoothstep(0.80 - borda, 0.80, raio) * (1.0 - smoothstep(0.845, 0.845 + borda, raio));
-            vec3 cor = diffuseColor.rgb;
-            float maior = max(cor.r, max(cor.g, cor.b));
-            float menor = min(cor.r, min(cor.g, cor.b));
-            // Letras e tracinhos coloridos da Pirelli: a cor do composto entra
-            // aos poucos na borda (sem corte duro) e guarda o claro e escuro do
-            // desenho original.
-            float marca = smoothstep(0.2, 0.6, (maior - menor) / max(maior, 0.001)) * smoothstep(0.04, 0.12, maior);
-            vec3 tingida = corDaFaixa * clamp(maior / 0.6, 0.55, 1.15);
-            diffuseColor.rgb = mix(mix(cor, tingida, marca), corDaFaixa, faixa);
-          }`,
-        );
-    };
-    novo.customProgramCacheKey = () => 'borracha-com-faixa';
-    pronto = novo;
-    borrachas.set(chave, pronto);
-  }
-
-  return pronto;
 }

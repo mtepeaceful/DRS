@@ -7,11 +7,15 @@ import {
   type ResultadoDaSessao,
   SESSOES_DA_CLASSIFICACAO,
   TEMPO_PARA_DECIDIR,
+  circuitoDaCorrida,
 } from '@drs/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
+import { boxDaEquipe, equipesNaOrdem, naVoltaRapida, pontoNoPit } from './box';
+import { cenarioDaPista } from './cenario';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { pistaDoCircuito } from '../pista';
-import { type CarroNoDesenho, desenharCorrida } from './desenhar';
+import { type CarroNoDesenho, type CarroNoPit, desenharCorrida } from './desenhar';
 import { quadroDaVoltaRapida } from './quadro';
 import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
@@ -408,6 +412,23 @@ export function ClassificacaoNaTela({
     if (fase === 'decidindo') prontoRef.current?.focus({ preventScroll: true });
   }, [fase]);
 
+  // O mesmo cenário da corrida (zebras, brita, arquibancadas…); no PC fraco, só o essencial.
+  const leve = useMemo(
+    () =>
+      escolhaDeQualidade() === 'leve' ||
+      (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 4) <= 2),
+    [],
+  );
+  const equipes = useMemo(() => equipesNaOrdem(corrida.carros), [corrida.carros]);
+  const cenario = useMemo(() => {
+    // Sem Path2D (fora do navegador), fica a pista simples.
+    if (typeof Path2D === 'undefined') return undefined;
+    const real = circuitoDaCorrida(corrida.circuito);
+    return pista && real
+      ? cenarioDaPista(pista, corrida.circuito, real.comprimento ?? 5, leve)
+      : undefined;
+  }, [pista, corrida.circuito, leve]);
+
   // A volta rápida de todos no mapa: cada carro dá uma volta e o tempo aparece quando cruza a linha.
   useEffect(() => {
     let quadro = 0;
@@ -418,9 +439,32 @@ export function ClassificacaoNaTela({
       const espaco = anim
         ? (ANIMACAO_DA_SESSAO - VOLTA_NA_TELA - 300) / Math.max(1, anim.ordem.length)
         : 0;
-      const { naPista, progresso, cruzaram } = anim
+      const { cruzaram } = anim
         ? quadroDaVoltaRapida(anim.ordem, agora - anim.inicio, espaco, VOLTA_NA_TELA)
-        : { naPista: [], progresso: new Map<number, number>(), cruzaram: [] };
+        : { cruzaram: [] };
+      // Cada carro sai do box da equipe pelo pit lane, faz a volta que vale e desacelera depois da linha.
+      const naPista: number[] = [];
+      const progresso = new Map<number, number>();
+      const noPit = new Map<number, CarroNoPit>();
+      anim?.ordem.forEach((carro, posicao) => {
+        const fracao = (agora - anim.inicio - posicao * espaco) / VOLTA_NA_TELA;
+        const onde = naVoltaRapida(
+          fracao,
+          boxDaEquipe(equipes, corrida.carros[carro]?.equipe ?? ''),
+        );
+        if (!onde) return;
+        naPista.push(carro);
+        progresso.set(carro, onde.progresso);
+        if (onde.pit && pista) {
+          noPit.set(naPista.length - 1, {
+            ...pontoNoPit(pista, 1, onde.pit.s),
+            trabalho: null,
+            parado: false,
+            pneuNovo: '#fff',
+            lenta: false,
+          });
+        }
+      });
       if (anim) {
         setRevelados((atual) => (atual.size === cruzaram.length ? atual : new Set(cruzaram)));
       }
@@ -444,14 +488,14 @@ export function ClassificacaoNaTela({
             ativo: true,
           })),
           false,
-          { agora, parado: reduzido() },
+          { agora, parado: reduzido(), pit: noPit, ...(cenario ? { cenario } : {}) },
         );
       }
       quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [pista, cores, voce, corrida.carros, meuNome]);
+  }, [pista, cores, voce, corrida.carros, meuNome, cenario, equipes]);
 
   useEffect(() => {
     const elemento = canvas.current;

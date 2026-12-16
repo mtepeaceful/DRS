@@ -819,7 +819,7 @@ export function CorridaAoVivoTela({
       }
 
       const elemento = canvas.current;
-      const contexto = elemento?.getContext?.('2d') ?? null;
+      const contexto = elemento?.getContext?.('2d', { alpha: false }) ?? null;
       if (elemento && contexto && pista && quadroAgora) {
         const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
           cor: cores[indice] ?? '#fff',
@@ -1099,7 +1099,7 @@ export function CorridaAoVivoTela({
       }
 
       const acabou = todas && relogio.current >= limite;
-      if (agora - ultimaLista > 200 || acabou) {
+      if (agora - ultimaLista > 300 || acabou) {
         ultimaLista = agora;
         const ordem = acabou ? (voltas.current.at(-1)?.ordem ?? []) : ordemNaTela(posicoes);
         setQuadro({

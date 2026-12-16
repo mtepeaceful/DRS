@@ -42,6 +42,100 @@ function tracado(pista: Pista) {
   return caminho;
 }
 
+/** O que não muda de um quadro para o outro: o chão, o asfalto, as faixas, as placas. */
+function pintarFundo(
+  contexto: CanvasRenderingContext2D,
+  pista: Pista,
+  cenario: CenarioDesenhavel,
+  chuva: boolean,
+  zoom: number,
+  letra: number,
+) {
+  contexto.lineJoin = 'round';
+  contexto.lineCap = 'round';
+  pintarGrupos(contexto, cenario.embaixo, cenario.leve);
+  contexto.strokeStyle = chuva ? '#24303a' : cenario.hora === 'noite' ? '#34343b' : '#2b2b30';
+  contexto.lineWidth = 40;
+  contexto.stroke(tracado(pista));
+  pintarGrupos(contexto, cenario.naPista, cenario.leve);
+  desenharPlacasENomes(contexto, cenario, zoom, letra);
+}
+
+interface FundoGuardado {
+  imagem: HTMLCanvasElement;
+  pista: Pista;
+  cenario: CenarioDesenhavel;
+  chuva: boolean;
+  escala: number;
+  /** O pedaço do mundo guardado. */
+  x0: number;
+  y0: number;
+  largura: number;
+  altura: number;
+}
+
+const FUNDOS = new WeakMap<CanvasRenderingContext2D, FundoGuardado>();
+/** Quanto o zoom pode mudar antes de refazer o fundo (fora disso ficaria borrado). */
+const FOLGA_DO_ZOOM = 0.12;
+
+function fundoGuardado(
+  contexto: CanvasRenderingContext2D,
+  vista: {
+    pista: Pista;
+    cenario: CenarioDesenhavel;
+    chuva: boolean;
+    escala: number;
+    centroX: number;
+    centroY: number;
+    largura: number;
+    altura: number;
+    zoom: number;
+    letra: number;
+    giro: boolean;
+  },
+): FundoGuardado | null {
+  if (typeof document === 'undefined') return null;
+  const { pista, cenario, chuva, escala, centroX, centroY, largura, altura } = vista;
+  // Metade da vista no mundo (com a câmera inclinada, a diagonal).
+  const meiaL = (vista.giro ? Math.hypot(largura, altura) : largura) / (2 * escala);
+  const meiaA = (vista.giro ? Math.hypot(largura, altura) : altura) / (2 * escala);
+  const atual = FUNDOS.get(contexto);
+  if (
+    atual &&
+    atual.pista === pista &&
+    atual.cenario === cenario &&
+    atual.chuva === chuva &&
+    Math.abs(escala / atual.escala - 1) < FOLGA_DO_ZOOM &&
+    centroX - meiaL >= atual.x0 &&
+    centroY - meiaA >= atual.y0 &&
+    centroX + meiaL <= atual.x0 + atual.largura &&
+    centroY + meiaA <= atual.y0 + atual.altura
+  ) {
+    return atual;
+  }
+  // Guarda a vista com uma margem de 60% para cada lado (a câmera anda sem refazer).
+  const x0 = centroX - meiaL * 1.6;
+  const y0 = centroY - meiaA * 1.6;
+  const w = meiaL * 3.2;
+  const h = meiaA * 3.2;
+  const px = Math.ceil(w * escala);
+  const py = Math.ceil(h * escala);
+  if (px * py > 24_000_000) return null;
+  const imagem = atual?.imagem ?? document.createElement('canvas');
+  if (imagem.width !== px) imagem.width = px;
+  if (imagem.height !== py) imagem.height = py;
+  const pincel = imagem.getContext('2d');
+  if (!pincel) return null;
+  pincel.setTransform(1, 0, 0, 1, 0, 0);
+  pincel.fillStyle = cenario.chao;
+  pincel.fillRect(0, 0, px, py);
+  pincel.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala);
+  pintarFundo(pincel, pista, cenario, chuva, vista.zoom, vista.letra);
+  const novo = { imagem, pista, cenario, chuva, escala, x0, y0, largura: w, altura: h };
+  FUNDOS.set(contexto, novo);
+  return novo;
+}
+
 /** A bandeira na pista: muda a cor do traçado e põe o safety car à frente do líder. */
 export interface EstadoDaProva {
   bandeira?: BandeiraDaCorrida | undefined;
@@ -134,11 +228,9 @@ export function desenharCorrida(
 
   const { cenario } = prova;
   contexto.setTransform(1, 0, 0, 1, 0, 0);
-  contexto.clearRect(0, 0, largura, altura);
-  if (cenario) {
-    contexto.fillStyle = cenario.chao;
-    contexto.fillRect(0, 0, largura, altura);
-  }
+  // Fundo opaco (o canvas da corrida não é transparente: fica mais leve de compor).
+  contexto.fillStyle = cenario?.chao ?? '#0a0a0b';
+  contexto.fillRect(0, 0, largura, altura);
   const [tremorX, tremorY] = camera.tremor ?? [0, 0];
   contexto.translate(largura / 2, altura / 2);
   if (camera.giro) contexto.rotate(camera.giro);
@@ -148,13 +240,51 @@ export function desenharCorrida(
   const caminho = tracado(pista);
   contexto.lineJoin = 'round';
   contexto.lineCap = 'round';
-  if (cenario) pintarGrupos(contexto, cenario.embaixo, cenario.leve);
-  contexto.strokeStyle = chuva ? '#24303a' : cenario?.hora === 'noite' ? '#34343b' : '#2b2b30';
-  contexto.lineWidth = 40;
-  contexto.stroke(caminho);
   if (cenario) {
-    pintarGrupos(contexto, cenario.naPista, cenario.leve);
-    desenharPlacasENomes(contexto, cenario, zoom, letra);
+    // O cenário não muda de um quadro para o outro: vem pronto de uma imagem
+    // guardada (refeita só quando a câmera sai dela ou o zoom muda bastante).
+    // Pintar tudo a cada quadro derrubava o PC fraco para ~24 quadros/s.
+    const fundo = fundoGuardado(contexto, {
+      pista,
+      cenario,
+      chuva,
+      escala,
+      centroX,
+      centroY,
+      largura,
+      altura,
+      zoom,
+      letra,
+      giro: Boolean(camera.giro),
+    });
+    if (fundo) {
+      // Só o pedaço que aparece (a imagem guardada é bem maior que a tela).
+      const meia =
+        (camera.giro ? Math.hypot(largura, altura) : Math.max(largura, altura)) / (2 * escala);
+      const x0 = Math.max(fundo.x0, centroX - meia - 2);
+      const y0 = Math.max(fundo.y0, centroY - meia - 2);
+      const x1 = Math.min(fundo.x0 + fundo.largura, centroX + meia + 2);
+      const y1 = Math.min(fundo.y0 + fundo.altura, centroY + meia + 2);
+      const k = fundo.imagem.width / fundo.largura;
+      contexto.imageSmoothingQuality = 'low';
+      contexto.drawImage(
+        fundo.imagem,
+        (x0 - fundo.x0) * k,
+        (y0 - fundo.y0) * k,
+        (x1 - x0) * k,
+        (y1 - y0) * k,
+        x0,
+        y0,
+        x1 - x0,
+        y1 - y0,
+      );
+    } else {
+      pintarFundo(contexto, pista, cenario, chuva, zoom, letra);
+    }
+  } else {
+    contexto.strokeStyle = chuva ? '#24303a' : '#2b2b30';
+    contexto.lineWidth = 40;
+    contexto.stroke(caminho);
   }
   // A linha do meio mostra a bandeira: âmbar no safety car (tracejada no VSC), vermelha na vermelha.
   const { bandeira } = prova;

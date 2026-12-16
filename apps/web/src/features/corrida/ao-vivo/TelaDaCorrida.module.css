@@ -886,7 +886,7 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 1.25rem;
   padding: 2rem 1rem;
   overflow: auto;
@@ -1568,4 +1568,91 @@ kbd {
 
 .escolhaDoBox[aria-pressed='true'] {
   border-color: #22c55e;
+}
+
+/* ---------- pré-corrida (junto com as luzes) ---------- */
+
+.preCorrida {
+  display: grid;
+  gap: 0.9rem;
+  width: min(640px, 94vw);
+  text-align: left;
+}
+
+.dicasDaPista {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+}
+
+.dicasDaPista p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.vizinhos {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.vizinhos caption {
+  margin-bottom: 0.4rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.vizinhos th,
+.vizinhos td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--cor-linha);
+}
+
+.vizinhos th {
+  color: var(--cor-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.vizinhos td:nth-child(n + 3),
+.vizinhos th:nth-child(n + 3) {
+  text-align: right;
+}
+
+.vizinhoVoce td {
+  background: color-mix(in srgb, var(--cor-texto) 8%, transparent);
+  font-weight: 800;
+}
+
+.corDoVizinho {
+  display: inline-block;
+  width: 4px;
+  height: 1em;
+  margin-right: 0.5rem;
+  border-radius: 2px;
+  vertical-align: -0.15em;
+}
+
+.etiquetaDoVizinho {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-linha);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.botaoDoGrid {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }

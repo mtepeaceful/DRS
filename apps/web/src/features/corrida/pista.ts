@@ -100,6 +100,17 @@ function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
     fim: (inicioDaReta + Math.min(0.2, tamanhoDaReta)) % 1,
   };
 
+  // Inclinação (tempo → distância) em cada marco, para a curva passar suave por
+  // eles: sem isso a velocidade muda em degraus a cada amostra e o carro dá
+  // trancos na tela. Fritsch–Carlson: a curva nunca volta para trás.
+  const inclinacoes = acumulado.map((_, i) => {
+    const antes = (acumulado[i] ?? 0) - (acumulado[i - 1] ?? (acumulado[AMOSTRAS - 1] ?? 1) - 1);
+    const depois = (acumulado[i + 1] ?? 1 + (acumulado[1] ?? 0)) - (acumulado[i] ?? 0);
+    const a = antes > 0 ? 1 / AMOSTRAS / antes : 0;
+    const b = depois > 0 ? 1 / AMOSTRAS / depois : 0;
+    return a > 0 && b > 0 ? (2 * a * b) / (a + b) : 0;
+  });
+
   function distanciaNoTempo(fracao: number) {
     const voltas = Math.floor(fracao);
     const parte = fracao - voltas;
@@ -112,12 +123,30 @@ function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
     }
     const a = acumulado[baixo] ?? 0;
     const b = acumulado[alto] ?? 1;
-    return voltas + (baixo + (b > a ? (parte - a) / (b - a) : 0)) / AMOSTRAS;
+    const h = b - a;
+    if (h <= 0) return voltas + baixo / AMOSTRAS;
+    const t = (parte - a) / h;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const d = 1 / AMOSTRAS;
+    const valor =
+      (2 * t3 - 3 * t2 + 1) * (baixo * d) +
+      (t3 - 2 * t2 + t) * h * (inclinacoes[baixo] ?? 0) +
+      (-2 * t3 + 3 * t2) * (alto * d) +
+      (t3 - t2) * h * (inclinacoes[alto] ?? 0);
+    return voltas + Math.min(alto * d, Math.max(baixo * d, valor));
+  }
+
+  /** O perfil de velocidade (0 a 1) num ponto, sem degraus entre as amostras. */
+  function perfilEm(fracao: number) {
+    const x = (((fracao % 1) + 1) % 1) * AMOSTRAS;
+    const i = Math.floor(x);
+    const t = x - i;
+    return em(velocidades, i) * (1 - t) + em(velocidades, i + 1) * t;
   }
 
   function velocidadeEm(fracao: number) {
-    const i = Math.floor((((fracao % 1) + 1) % 1) * AMOSTRAS);
-    const v = em(velocidades, i);
+    const v = perfilEm(fracao);
     return Math.round(
       KMH_NA_CURVA + ((v - MAIS_LENTO) / (1 - MAIS_LENTO)) * (KMH_NA_RETA - KMH_NA_CURVA),
     );
@@ -126,8 +155,7 @@ function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
   // Média do perfil no tempo (a distância dividida pelo tempo de percorrer).
   const mediaDoPerfil = AMOSTRAS / total;
   function velocidadeNaVolta(fracao: number, media: number, maxima?: number) {
-    const i = Math.floor((((fracao % 1) + 1) % 1) * AMOSTRAS);
-    const perfil = em(velocidades, i);
+    const perfil = perfilEm(fracao);
     if (!maxima || maxima <= media || mediaDoPerfil >= 1) {
       return Math.round((perfil / mediaDoPerfil) * media);
     }
@@ -143,6 +171,61 @@ function perfilDaPista(pontoEm: (fracao: number) => readonly [number, number]) {
 
 const PISTAS = new Map<string, Pista>();
 
+/** Distância entre os pontos da curva suave (no quadro de 1000). */
+const PASSO_DA_CURVA = 2;
+
+/**
+ * A linha fechada vira uma curva Catmull-Rom centrípeta (passa por todos os
+ * pontos, sem laçadas), amostrada a cada PASSO_DA_CURVA.
+ */
+export function suavizar(
+  pontos: readonly (readonly [number, number])[],
+): (readonly [number, number])[] {
+  const n = pontos.length;
+  if (n < 4) return [...pontos];
+  const p = (i: number) => pontos[((i % n) + n) % n] ?? ([0, 0] as const);
+  const saida: (readonly [number, number])[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const p0 = p(i - 1);
+    const p1 = p(i);
+    const p2 = p(i + 1);
+    const p3 = p(i + 2);
+    const nos = [0, 0, 0, 0];
+    for (let k = 1; k < 4; k += 1) {
+      const a = [p0, p1, p2, p3][k - 1] as readonly [number, number];
+      const b = [p0, p1, p2, p3][k] as readonly [number, number];
+      nos[k] = (nos[k - 1] ?? 0) + Math.max(1e-4, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    }
+    const [t0, t1, t2, t3] = nos as [number, number, number, number];
+    const passos = Math.max(
+      1,
+      Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / PASSO_DA_CURVA),
+    );
+    for (let k = 0; k < passos; k += 1) {
+      const t = t1 + ((t2 - t1) * k) / passos;
+      const mistura = (
+        a: readonly [number, number],
+        b: readonly [number, number],
+        ta: number,
+        tb: number,
+      ) =>
+        [
+          ((tb - t) / (tb - ta)) * a[0] + ((t - ta) / (tb - ta)) * b[0],
+          ((tb - t) / (tb - ta)) * a[1] + ((t - ta) / (tb - ta)) * b[1],
+        ] as const;
+      const a1 = mistura(p0, p1, t0, t1);
+      const a2 = mistura(p1, p2, t1, t2);
+      const a3 = mistura(p2, p3, t2, t3);
+      const b1 = mistura(a1, a2, t0, t2);
+      const b2 = mistura(a2, a3, t1, t3);
+      const [x, y] = mistura(b1, b2, t1, t2);
+      // A curva lisa pode passar um tiquinho do quadro: fica dentro dele.
+      saida.push([Math.min(1000, Math.max(0, x)), Math.min(1000, Math.max(0, y))] as const);
+    }
+  }
+  return saida;
+}
+
 /** O traçado da pista pronto para o replay, ou null se não houver. */
 export function pistaDoCircuito(id: string): Pista | null {
   const guardada = PISTAS.get(id);
@@ -151,10 +234,13 @@ export function pistaDoCircuito(id: string): Pista | null {
   const texto = TRACADOS[id];
   if (!texto) return null;
 
-  const pontos = texto.split(' ').map((par) => {
+  const originais = texto.split(' ').map((par) => {
     const [x, y] = par.split(',').map(Number);
     return [x ?? 0, y ?? 0] as const;
   });
+  // O traçado vira uma curva suave (Catmull-Rom), com pontos a cada ~2 unidades:
+  // nas quinas da linha original o carro virava de uma vez (dava um "tranco").
+  const pontos = suavizar(originais);
   const fechada = [...pontos, pontos[0] ?? ([0, 0] as const)];
   const acumulado = [0];
 
@@ -168,8 +254,15 @@ export function pistaDoCircuito(id: string): Pista | null {
 
   function pontoEm(fracao: number) {
     const alvo = (((fracao % 1) + 1) % 1) * total;
-    let indice = 1;
-    while (indice < acumulado.length - 1 && (acumulado[indice] ?? 0) < alvo) indice += 1;
+    // Busca binária: chamado muitas vezes por quadro, para cada carro.
+    let baixo = 0;
+    let alto = acumulado.length - 1;
+    while (alto - baixo > 1) {
+      const meio = (baixo + alto) >> 1;
+      if ((acumulado[meio] ?? 0) < alvo) baixo = meio;
+      else alto = meio;
+    }
+    const indice = alto;
 
     const inicio = acumulado[indice - 1] ?? 0;
     const trecho = (acumulado[indice] ?? total) - inicio || 1;

@@ -195,7 +195,6 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
                     {ficha && <span className={styles.preco}> · {t.nota(ficha.nota)}</span>}
                     {exposto === indice && <span className={styles.selo}>{t.exposto}</span>}
                     {vagaAberta === indice && <span className={styles.seloSuave}>{t.aberto}</span>}
-                    {carro.godMode && <span className={styles.seloGodMode}>God mode</span>}
                   </>
                 ) : (
                   <span className={styles.preco}>{t.livre}</span>

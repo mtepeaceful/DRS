@@ -5,7 +5,7 @@ import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
 import { nomeDaPintura } from '../montagem/pintura-do-carro';
-import { useUsuario } from '../conta/api';
+import { useGodMode, useUsuario } from '../conta/api';
 import { CarroExposto } from '../montagem/CarroExposto';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
@@ -33,6 +33,7 @@ const TEXTOS = {
     montarIgual: 'Montar um igual',
     desafiar: 'Desafiar para uma corrida',
     titulo: (apelido: string) => `@${apelido}`,
+    godMode: '⚡ God mode ligado',
   },
   en: {
     sobretitulo: 'Profile',
@@ -49,6 +50,7 @@ const TEXTOS = {
     montarIgual: 'Build one like it',
     desafiar: 'Challenge to a race',
     titulo: (apelido: string) => `@${apelido}`,
+    godMode: '⚡ God mode on',
   },
 };
 
@@ -85,6 +87,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const idioma = useIdioma();
   const perfil = useQuery(perfilPublico(apelido));
   const usuario = useUsuario();
+  const godMode = useGodMode().ligado;
 
   if (perfil.isPending) {
     return (
@@ -117,7 +120,10 @@ function Perfil({ apelido }: { apelido: string }) {
       <title>{`${t.titulo(nome)} · DRS`}</title>
       <header className={montagem.topo}>
         <p className={montagem.sobretitulo}>{t.sobretitulo}</p>
-        <h1 className={montagem.titulo}>{t.titulo(nome)}</h1>
+        <h1 className={montagem.titulo}>
+          {t.titulo(nome)}
+          {meu && godMode && <span className={montagem.seloGodMode}>{t.godMode}</span>}
+        </h1>
         <p className={montagem.resumo}>{t.desde(mesEAno().format(new Date(desde)))}</p>
       </header>
       {carro && lido ? (

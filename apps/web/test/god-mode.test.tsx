@@ -86,7 +86,8 @@ describe('god mode', () => {
     expect(gravacoes[0]?.vagas[0]?.godMode).toBe(true);
     expect(gravacoes[0]?.vagas[0]?.pecas['ajuste-curva']).toBe('37');
     const minhaGaragem = screen.getByRole('region', { name: 'Minha garagem' });
-    expect(await within(minhaGaragem).findByText('God mode')).toBeVisible();
+    // O selo saiu da garagem: agora aparece só no perfil, com a chave ligada.
+    expect(within(minhaGaragem).queryByText('God mode')).toBeNull();
 
     await usuario.click(chave);
     await expect.poll(() => chave.getAttribute('aria-checked')).toBe('false');

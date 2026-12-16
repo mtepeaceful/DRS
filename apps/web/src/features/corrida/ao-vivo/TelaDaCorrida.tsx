@@ -10,6 +10,7 @@ import { CorridaAoVivoTela } from './CorridaAoVivoTela';
 import type { FonteDaCorrida } from './fonte';
 import type { ParadaPlanejada } from './plano';
 import { Luzes } from './Luzes';
+import { PreCorrida } from './PreCorrida';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
 
@@ -19,12 +20,16 @@ const TEXTOS = {
     sairDica: 'Sair da corrida (ela termina no piloto automático)',
     classificacao: 'Classificação',
     luzes: 'Largada',
+    verGrid: 'Ver grid inteiro (G)',
+    fecharGrid: 'Só meus vizinhos (G)',
   },
   en: {
     sair: 'Leave',
     sairDica: 'Leave the race (it finishes on autopilot)',
     classificacao: 'Qualifying',
     luzes: 'Start',
+    verGrid: 'See full grid (G)',
+    fecharGrid: 'Only my neighbours (G)',
   },
 };
 
@@ -102,7 +107,20 @@ export function TelaDaCorrida({
     [preparacao],
   );
   const aposLuzes = useCallback(() => setEtapa('corrida'), []);
-  const posicaoNoGrid = (corrida.voltasDaCorrida[0]?.ordem.indexOf(voce) ?? 0) + 1;
+  const ordemDaLargada = corrida.voltasDaCorrida[0]?.ordem ?? [];
+  const posicaoNoGrid = ordemDaLargada.indexOf(voce) + 1 || 1;
+  const [gridInteiro, setGridInteiro] = useState(false);
+
+  // G abre e fecha o grid inteiro na tela das luzes.
+  useEffect(() => {
+    if (etapa !== 'luzes') return;
+    const tecla = (evento: KeyboardEvent) => {
+      if (evento.key !== 'g' && evento.key !== 'G') return;
+      setGridInteiro((aberto) => !aberto);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [etapa]);
 
   const tela = (
     <div
@@ -140,7 +158,25 @@ export function TelaDaCorrida({
           nomeDaPista={nomeDaPista}
           posicao={posicaoNoGrid}
           aoTerminar={aposLuzes}
-        />
+        >
+          <PreCorrida
+            circuito={corrida.circuito}
+            carros={corrida.carros}
+            ordem={ordemDaLargada}
+            voce={voce}
+            cores={cores}
+            nome={nome}
+            gridInteiro={gridInteiro}
+          />
+          <button
+            type="button"
+            className={styles.botaoDoGrid}
+            aria-pressed={gridInteiro}
+            onClick={() => setGridInteiro((aberto) => !aberto)}
+          >
+            {gridInteiro ? t.fecharGrid : t.verGrid}
+          </button>
+        </Luzes>
       )}
       {etapa === 'corrida' && (
         <CorridaAoVivoTela

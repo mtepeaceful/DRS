@@ -75,6 +75,7 @@ import {
   ritmoDaTela,
 } from './relogio';
 import { useApelido } from '../../conta/api';
+import { guardarFotoDaCorrida } from '../primeira-pessoa/fotoDaCorrida';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
@@ -236,6 +237,8 @@ const TEXTOS = {
     esperando: 'Esperando a próxima volta…',
     esperandoSala: 'Esperando os outros jogadores…',
     sairDaSala: 'Sair da corrida',
+    primeiraPessoa: '1ª pessoa',
+    primeiraPessoaDica: 'Abre esta corrida em 3D, de dentro do seu carro, numa aba nova (beta).',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
     chuva: 'Chuva',
@@ -365,6 +368,8 @@ const TEXTOS = {
     esperando: 'Waiting for the next lap…',
     esperandoSala: 'Waiting for the other players…',
     sairDaSala: 'Leave the race',
+    primeiraPessoa: 'Cockpit view',
+    primeiraPessoaDica: 'Opens this race in 3D, from inside your car, in a new tab (beta).',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
     chuva: 'Rain',
@@ -1830,6 +1835,33 @@ export function CorridaAoVivoTela({
               onClick={() => void pularParaOFim()}
             >
               {pulando ? t.pulando : t.pular}
+            </button>
+          )}
+          {voce !== null && pista && (
+            <button
+              type="button"
+              className={st.botaoDaBarra}
+              title={t.primeiraPessoaDica}
+              onClick={() => {
+                const ok = guardarFotoDaCorrida({
+                  corrida: {
+                    circuito: corrida.circuito,
+                    carros: corrida.carros,
+                    voltas: corrida.voltas,
+                    tempoDaVolta: corrida.tempoDaVolta,
+                  },
+                  voltas: voltas.current,
+                  voce,
+                  relogio: relogio.current,
+                });
+                if (ok)
+                  window.open(
+                    `/primeira-pessoa.html?de=corrida${chovendo ? '&chuva=1' : ''}`,
+                    '_blank',
+                  );
+              }}
+            >
+              {t.primeiraPessoa}
             </button>
           )}
           {terminou && !fonte && (

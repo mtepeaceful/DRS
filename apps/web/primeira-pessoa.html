@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="theme-color" content="#000000" />
+        <meta name="robots" content="noindex" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <title>DRS · 1ª pessoa</title>
+    </head>
+    <body>
+        <div id="hud" hidden>
+            <div id="topo">
+                <span class="etq" id="pos">P1</span><span class="etq" id="volta">VOLTA 1/53</span>
+            </div>
+            <span class="etq" id="cam">CÂMERA</span>
+            <div id="painel">
+                <div id="leds"></div>
+                <div>
+                    <div id="kmh">0</div>
+                    <div class="un dir">km/h</div>
+                </div>
+                <div id="marcha">N</div>
+                <div id="asa">ASA ATIVA</div>
+            </div>
+            <span class="etq" id="dica">C: trocar câmera · Espaço: Pit Pop</span>
+            <canvas id="mini" width="220" height="220"></canvas>
+            <span class="etq" id="lim" hidden>LIMITADOR</span>
+            <div id="setores"></div>
+        </div>
+        <canvas id="pitpop" hidden></canvas>
+        <script type="module" src="/src/features/corrida/primeira-pessoa/motor.ts"></script>
+    </body>
+</html>

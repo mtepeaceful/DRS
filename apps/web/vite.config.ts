@@ -116,6 +116,13 @@ export default defineConfig(({ mode }) => {
       expect: { poll: { timeout: 10_000 } },
     },
     build: {
+      // Duas páginas: o site (index.html) e a corrida em 1ª pessoa (3D, página própria).
+      rollupOptions: {
+        input: {
+          site: 'index.html',
+          primeiraPessoa: 'primeira-pessoa.html',
+        },
+      },
       // Fontes nunca viram data: no CSS: a CSP do site (font-src 'self') bloqueia.
       assetsInlineLimit: (arquivo) =>
         arquivo.includes('country-flag-icons') || /\.(woff2?|ttf|otf)$/.test(arquivo)

@@ -83,20 +83,11 @@ import {
 import { useApelido } from '../../conta/api';
 import { abrirPonte } from '../primeira-pessoa/ponte';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
+import { passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
-/**
- * O zoom da câmera que segue o seu carro (o carro tem a escala de um F1 na
- * pista): ela respira, longe na reta para ver o que vem e perto na curva
- * lenta para ver as rodas e a pintura.
- */
-const ZOOM_NA_RETA = 4.6;
-const ZOOM_NA_CURVA = 7.6;
-/** Abaixo disso (km/h) a câmera está no mais perto; acima de RETA, no mais longe. */
-const KMH_DA_CURVA = 110;
-const KMH_DA_RETA = 290;
 /** Quanto a câmera olha à frente do carro (fração da volta), mais na reta. */
 const OLHAR_A_FRENTE = 0.012;
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
@@ -631,7 +622,7 @@ export function CorridaAoVivoTela({
         : null,
     [corrida, voce],
   );
-  // PC fraco (a qualidade "leve" escolhida, ou poucos núcleos): pista sem cenário pesado nem câmera viva.
+  // PC fraco (a qualidade "leve" escolhida, ou poucos núcleos): pista sem cenário pesado.
   const leve = useMemo(
     () =>
       escolhaDeQualidade() === 'leve' ||
@@ -962,56 +953,18 @@ export function CorridaAoVivoTela({
               ? [meuNoPit.x, meuNoPit.y]
               : pista.pontoEm(meuNaPista.progresso + aFrente)
             : [500, 500];
-        // Câmera viva (fora do PC fraco): inclina na curva, chega perto na briga e treme no fim da reta.
-        const viva = Boolean(seguindo && meuNaPista?.ativo && !parado && !leve);
-        let giroAlvo = 0;
-        let naBriga = false;
-        if (viva && meuNaPista) {
-          const p = meuNaPista.progresso;
-          const [ax, ay] = pista.pontoEm(p - 0.006);
-          const [bx, by] = pista.pontoEm(p);
-          const [cx, cy] = pista.pontoEm(p + 0.006);
-          let curva = Math.atan2(cy - by, cx - bx) - Math.atan2(by - ay, bx - ax);
-          if (curva > Math.PI) curva -= Math.PI * 2;
-          if (curva < -Math.PI) curva += Math.PI * 2;
-          giroAlvo = Math.max(-0.06, Math.min(0.06, -curva * 0.35));
-          naBriga = posicoes.some(
-            (outra, indice) =>
-              indice !== voce &&
-              outra.ativo &&
-              !outra.noBox &&
-              Math.abs(outra.progresso - p) < 0.0045,
-          );
-        }
+        // Câmera calma: segue o seu carro sem girar nem tremer, com zoom em faixa estreita.
         const alvo = {
           x: alvoX,
           y: alvoY,
-          zoom:
-            seguindo && meuNaPista?.ativo
-              ? zoomDaPista *
-                (naBriga ? 1.1 : 1) *
-                (ZOOM_NA_CURVA +
-                  (ZOOM_NA_RETA - ZOOM_NA_CURVA) *
-                    Math.min(
-                      1,
-                      Math.max(0, (kmhAgora - KMH_DA_CURVA) / (KMH_DA_RETA - KMH_DA_CURVA)),
-                    ))
-              : 1,
-          giro: giroAlvo,
+          zoom: seguindo && meuNaPista?.ativo ? zoomPelaVelocidade(kmhAgora, zoomDaPista) : 1,
         };
         const atual = camera.current ?? alvo;
-        const suave = parado ? 1 : 1 - Math.exp(-segundos * 5);
-        const tremida = viva ? Math.max(0, (kmhAgora - 280) / 70) * 0.8 : 0;
+        const suave = parado ? 1 : 1 - Math.exp(-segundos * 4);
         camera.current = {
           x: atual.x + (alvo.x - atual.x) * suave,
           y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: atual.zoom + (alvo.zoom - atual.zoom) * (1 - Math.exp(-segundos * 1.4)),
-          giro: (atual.giro ?? 0) + (alvo.giro - (atual.giro ?? 0)) * (1 - Math.exp(-segundos * 2)),
-          ...(tremida > 0
-            ? {
-                tremor: [Math.sin(agora / 31) * tremida, Math.cos(agora / 47) * tremida] as const,
-              }
-            : {}),
+          zoom: passoDoZoom(atual.zoom, alvo.zoom, segundos),
         };
         const cenario = circuitoReal
           ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)

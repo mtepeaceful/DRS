@@ -31,6 +31,7 @@ import type { MensagemDoRadio } from './radio';
 import { DICAS_DAS_PISTAS } from './dicasDasPistas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
+import { passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
 
 const TEXTOS = {
   pt: {
@@ -535,18 +536,16 @@ export function ClassificacaoNaTela({
           const [x, y] = noPitDoSeguido
             ? [noPitDoSeguido.x, noPitDoSeguido.y]
             : pista.pontoEm(p + 0.008);
-          // Respira como na corrida: longe na reta, perto na curva lenta.
+          // Calma como na corrida: zoom em faixa estreita, mudando devagar.
           const kmh = noPitDoSeguido ? 80 : pista.velocidadeEm(p);
-          const t = Math.min(1, Math.max(0, (kmh - 110) / 180));
-          alvo = { x, y, zoom: 7.2 + (4.4 - 7.2) * t };
+          alvo = { x, y, zoom: zoomPelaVelocidade(kmh) };
         }
         const atual = camera.current ?? alvo;
         const suave = segundos ? 1 - Math.exp(-segundos * 4) : 1;
-        const suaveDoZoom = segundos ? 1 - Math.exp(-segundos * 1.4) : 1;
         camera.current = {
           x: atual.x + (alvo.x - atual.x) * suave,
           y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: atual.zoom + (alvo.zoom - atual.zoom) * suaveDoZoom,
+          zoom: segundos ? passoDoZoom(atual.zoom, alvo.zoom, segundos) : alvo.zoom,
         };
         desenharCorrida(
           contexto,

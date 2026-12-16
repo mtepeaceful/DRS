@@ -124,3 +124,61 @@ export function fotoComTinta(modelo: ModeloDoSite, tinta: string): Promise<strin
 
   return foto;
 }
+
+/** Lado maior da foto de cima (as fotos prontas do Pit Pop têm 600 px). */
+const CIMA = 600;
+
+async function fotografarDeCima(modelo: ModeloDoSite, idDaTinta: string): Promise<string | null> {
+  const tinta = tintaDoCarro(idDaTinta, modelo);
+  if (!tinta) return null;
+  const baixado = await carregarModelo(modelo, 'leve');
+  const { renderizador, cena } = oEstudio();
+  const carro = baixado.clone(true);
+  aplicarTinta(carro, tinta);
+  cena.add(carro);
+  carro.updateMatrixWorld(true);
+  // Igual a scripts/fotos-de-cima.mjs: sem as rodas (o Pit Pop desenha os pneus girando),
+  // a caixa inclui as rodas, de cima, frente (+x) para a direita.
+  const rodas = ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD'].map((nome) => carro.getObjectByName(nome));
+  const caixas = rodas.map((no) => (no ? new Box3().setFromObject(no) : null));
+  for (const no of rodas) if (no) no.visible = false;
+  carro.traverse((m) => {
+    const malha = m as { isMesh?: boolean; material?: { name?: string } };
+    if (malha.isMesh && /tyre|tire|pneu|rubber/i.test(malha.material?.name ?? ''))
+      m.visible = false;
+  });
+  const caixa = new Box3().setFromObject(carro);
+  for (const c of caixas) if (c) caixa.union(c);
+  const tamanho = caixa.getSize(new Vector3());
+  const centro = caixa.getCenter(new Vector3());
+  const L = tamanho.x / 2,
+    A = tamanho.z / 2;
+  const camera = new OrthographicCamera(-L, L, A, -A, 0.01, 1000);
+  camera.position.set(centro.x, centro.y + 50, centro.z);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(centro);
+  camera.updateProjectionMatrix();
+  const altura = Math.round((CIMA * tamanho.z) / tamanho.x);
+  renderizador.setSize(CIMA, altura, false);
+  renderizador.render(cena, camera);
+  const foto = renderizador.domElement.toDataURL('image/webp', 0.86);
+  renderizador.setSize(LARGURA, ALTURA, false);
+  cena.remove(carro);
+  return foto;
+}
+
+/**
+ * A foto de cima do carro com a pintura da garagem, para o Pit Pop (as fotos
+ * prontas só têm a pintura da equipe). Mesmo enquadramento das prontas: as
+ * rodas ficam no mesmo lugar.
+ */
+export function fotoDeCimaComTinta(modelo: ModeloDoSite, tinta: string): Promise<string | null> {
+  const chave = `cima:${modelo}:${tinta}`;
+  let foto = fotos.get(chave);
+  if (!foto) {
+    foto = fila.then(() => fotografarDeCima(modelo, tinta)).catch(() => null);
+    fila = foto;
+    fotos.set(chave, foto);
+  }
+  return foto;
+}

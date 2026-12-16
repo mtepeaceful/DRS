@@ -1,5 +1,5 @@
 import { PUNICAO_DA_LARGADA, type RespostaDaReacaoDTO } from '@drs/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { PreparacaoDaCorrida } from './fonte';
 import styles from './TelaDaCorrida.module.css';
@@ -72,12 +72,14 @@ interface Props {
   nomeDaPista: string;
   posicao: number;
   aoTerminar: () => void;
+  /** A pré-corrida (dica da pista e vizinhos de grid), embaixo das luzes. */
+  children?: ReactNode;
 }
 
 type Etapa = 'esperando' | 'acendendo' | 'apagou' | 'resultado';
 
 /** O mini game das luzes: 5 luzes vermelhas, uma por segundo; aperte quando apagarem. */
-export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar }: Props) {
+export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar, children }: Props) {
   const t = useTextos(TEXTOS);
   const locale = useLocale();
   const [etapa, setEtapa] = useState<Etapa>('esperando');
@@ -165,6 +167,8 @@ export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar }: Props) {
   useEffect(() => {
     const tecla = (evento: KeyboardEvent) => {
       if (evento.code !== 'Space' && evento.key !== ' ') return;
+      // Com a pergunta de sair aberta, o Espaço é dos botões dela.
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog')) return;
       evento.preventDefault();
       if (!evento.repeat) apertar();
     };
@@ -247,6 +251,8 @@ export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar }: Props) {
           <small>{t.automaticaDica}</small>
         </span>
       </label>
+
+      {children}
 
       <ul className={styles.regrasDasLuzes}>
         {t.regras.map(([titulo, texto]) => (

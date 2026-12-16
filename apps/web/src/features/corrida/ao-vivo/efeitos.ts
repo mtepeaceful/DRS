@@ -28,6 +28,9 @@ const DURACAO: Record<Tipo, number> = {
 
 const CORES_DO_CONFETE = ['#e10600', '#f5c400', '#00d2ff', '#2ee59d', '#ffffff', '#ff8000'];
 
+/** Os efeitos em volta do carro acompanham a escala nova dele. */
+const ESCALA_DOS_EFEITOS = 0.6;
+
 export class EfeitosDaCorrida {
   private anterior: number[] = [];
   private naPista = new Set<number>();
@@ -117,6 +120,10 @@ export class EfeitosDaCorrida {
       const t = Math.min(1, (agora - efeito.inicio) / DURACAO[efeito.tipo]);
       const [x, y] = pista.pontoEm(efeito.progresso ?? posicoes[efeito.carro]?.progresso ?? 0);
       contexto.save();
+      // Na escala do carro novo (menor na pista), os efeitos encolhem junto.
+      contexto.translate(x, y);
+      contexto.scale(ESCALA_DOS_EFEITOS, ESCALA_DOS_EFEITOS);
+      contexto.translate(-x, -y);
       switch (efeito.tipo) {
         case 'subiu':
         case 'caiu': {

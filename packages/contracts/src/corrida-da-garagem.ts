@@ -228,6 +228,8 @@ export const largadaSchema = corridaAoVivoSchema.extend({
   id: z.string(),
   /** No modo carreira: o GP, o objetivo do chefe de equipe e o rival. */
   carreira: gpNaTelaSchema.optional(),
+  /** O tipo da corrida (vem na retomada, para o cartão de corrida pausada). */
+  tipo: z.enum(TIPOS_DE_CORRIDA).optional(),
 });
 
 export type LargadaDTO = z.infer<typeof largadaSchema>;
@@ -260,8 +262,6 @@ export const fimDaCorridaSchema = z.object({
   carreira: fimDoGpSchema.optional(),
   /** Os acertos da corrida, o nível, as missões e a sequência (com conta). */
   recompensas: recompensasDaCorridaSchema.optional(),
-  /** Correu com carro do god mode: fora da economia (sem créditos, pontos nem missões). */
-  godMode: z.literal(true).optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;
@@ -307,6 +307,9 @@ export function juntarDecisao(
     ...((mudanca.ataque ?? base.ataque) ? { ataque: mudanca.ataque ?? base.ataque } : {}),
     ...((mudanca.defesa ?? base.defesa) ? { defesa: mudanca.defesa ?? base.defesa } : {}),
     ...((mudanca.parada ?? base.parada) ? { parada: mudanca.parada ?? base.parada } : {}),
+    ...((mudanca.conserto ?? base.conserto) !== undefined
+      ? { conserto: (mudanca.conserto ?? base.conserto) as boolean }
+      : {}),
   };
 }
 

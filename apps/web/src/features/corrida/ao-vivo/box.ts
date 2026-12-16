@@ -202,7 +202,7 @@ export function pontoNoPit(pista: Pista, volta: number, s: number) {
     const angulo = Math.atan2(fy - y, fx - x);
     const parte = Math.abs(valor * 2 - 1);
     const k = Math.min(1, Math.max(0, (1 - parte) / 0.2));
-    const lado = LADO_DO_PIT * k * k * (3 - 2 * k);
+    const lado = (LADO_DO_PIT + (pista.largura - 40) / 2) * k * k * (3 - 2 * k);
     return [x - Math.sin(angulo) * lado, y + Math.cos(angulo) * lado, angulo] as const;
   };
   const [x, y, angulo] = ponto(s);

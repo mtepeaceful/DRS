@@ -1,6 +1,8 @@
 import { carroDaEquipe } from '../../garagem/modelos';
 import type { FotoDoCarro, TextosDoPitPop } from './pitPop';
 import fotos from './pit-pop-fotos.json';
+import fotosDoSol from './fotos-do-sol.json';
+import type { HoraDaCorrida } from './cenario';
 
 /**
  * O que o Pit Pop precisa da tela: as fotos de cima dos carros (feitas do 3D
@@ -19,8 +21,12 @@ const RODAS_DE_RESERVA: readonly Caixa[] = [
 
 const carregadas = new Map<string, HTMLImageElement>();
 
-/** A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB). */
-export function fotoDoCarro(equipe: string): FotoDoCarro {
+/**
+ * A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB).
+ * Com a pintura da garagem, a foto é tirada no navegador e troca a da equipe
+ * assim que fica pronta.
+ */
+export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarro {
   const modelo = carroDaEquipe(equipe);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
@@ -39,7 +45,50 @@ export function fotoDoCarro(equipe: string): FotoDoCarro {
       ? [caixa[0] ?? 0, caixa[1] ?? 0, caixa[2] ?? 0, caixa[3] ?? 0]
       : reserva;
   });
-  return { imagem, proporcao: dados.proporcao, rodas };
+  const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas };
+  if (pintura && typeof Image !== 'undefined') {
+    void import('../../garagem/fotografo')
+      .then(({ fotoDeCimaComTinta }) => fotoDeCimaComTinta(modelo, pintura))
+      .then((url) => {
+        if (!url) return;
+        const pintada = new Image();
+        pintada.decoding = 'async';
+        pintada.onload = () => {
+          foto.imagem = pintada;
+        };
+        pintada.src = url;
+      });
+  }
+  return foto;
+}
+
+const HORA_DAS_FOTOS: Record<HoraDaCorrida, 'dia' | 'tarde' | 'noite'> = {
+  dia: 'dia',
+  entardecer: 'tarde',
+  noite: 'noite',
+};
+const doSol = new Map<string, HTMLImageElement>();
+
+/**
+ * As 8 fotos de cima do carro da equipe com a luz do horário, o sol a cada
+ * 45° (scripts/fotos-do-sol.mjs). Baixam só as do horário da pista (~15 KB cada).
+ */
+export function fotosDoSolDoCarro(equipe: string, hora: HoraDaCorrida): HTMLImageElement[] | null {
+  if (typeof Image === 'undefined') return null;
+  const nomes = (fotosDoSol as Record<string, Record<string, string[]>>)[carroDaEquipe(equipe)]?.[
+    HORA_DAS_FOTOS[hora]
+  ];
+  if (!nomes || nomes.length !== 8) return null;
+  return nomes.map((nome) => {
+    let imagem = doSol.get(nome);
+    if (!imagem) {
+      imagem = new Image();
+      imagem.decoding = 'async';
+      imagem.src = `/corrida-sol/${nome}`;
+      doSol.set(nome, imagem);
+    }
+    return imagem;
+  });
 }
 
 const CHAVE = 'drs:parada';

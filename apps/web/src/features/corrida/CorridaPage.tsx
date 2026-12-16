@@ -34,12 +34,11 @@ import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
 import { caminhoDoPerfil } from '../perfil/api';
 import { TelaDaCorrida } from './ao-vivo/TelaDaCorrida';
-import {
-  type FonteDaCorrida,
-  largarNoNavegador,
-  largarNoServidor,
-  retomarNoServidor,
-} from './ao-vivo/fonte';
+import { type FonteDaCorrida, largarNoNavegador, largarNoServidor } from './ao-vivo/fonte';
+import { useProtegerCorrida } from './ao-vivo/protegerCorrida';
+import { CartaoDaCorridaPausada } from './CorridaPausada';
+import { resumoDaPausada, useCorridaPausada } from './pausada';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { ChipDoProgresso } from './Recompensas';
 import { type Largada, Preparacao } from './Preparacao';
 import { ResultadoFinal } from './ResultadoFinal';
@@ -110,6 +109,11 @@ const TEXTOS = {
     carreira: 'Modo carreira',
     carreiraResumo: `6 GPs, pontos da F1 e um rival fixo. Créditos por GP: de ${PREMIOS.carreira.primeiro} (1º) a ${PREMIOS.carreira.ultimo} (último), mais o bônus do objetivo.`,
     correrGp: 'Largar o GP',
+    novaPorCima: 'Largar uma corrida nova?',
+    novaPorCimaTexto: (pista: string, volta: number, total: number) =>
+      `A corrida pausada em ${pista}${volta > 0 ? ` (volta ${volta}/${total})` : ''} vai terminar no piloto automático, e o resultado dela conta: créditos, pontos, tentativa da semana ou GP da carreira.`,
+    novaPorCimaSim: 'Largar a nova',
+    novaPorCimaNao: 'Voltar',
   },
   en: {
     sobretitulo: 'Garage with parts',
@@ -175,12 +179,19 @@ const TEXTOS = {
     carreira: 'Career mode',
     carreiraResumo: `6 GPs, F1 points and a fixed rival. Credits per GP: from ${PREMIOS.carreira.primeiro} (P1) to ${PREMIOS.carreira.ultimo} (last), plus the objective bonus.`,
     correrGp: 'Start the GP',
+    novaPorCima: 'Start a new race?',
+    novaPorCimaTexto: (pista: string, volta: number, total: number) =>
+      `The paused race at ${pista}${volta > 0 ? ` (lap ${volta}/${total})` : ''} will finish on autopilot, and its result counts: credits, points, weekly try or career GP.`,
+    novaPorCimaSim: 'Start the new one',
+    novaPorCimaNao: 'Go back',
   },
 };
 
 interface NaPista {
   fonte: FonteDaCorrida;
   chave: number;
+  /** Abre já terminando no automático (o "Terminar" da corrida pausada). */
+  terminar?: boolean;
 }
 
 type ModoDaPagina = 'treino' | 'valendo' | 'amigo' | 'semana' | 'carreira';
@@ -253,19 +264,55 @@ export function CorridaPage() {
     ? vagas.map((item, indice) => (indice === vagaEscolhida ? carroDaCarreira : item))
     : vagas;
 
-  // Uma corrida que ficou no meio (F5, saiu, pausou muito) volta sozinha, uma vez por visita.
-  const procurou = useRef(false);
+  // A corrida que ficou no meio (saiu, F5, fechou a aba) não abre sozinha: vira o
+  // cartão "corrida pausada", com retomar, terminar no automático ou nova corrida.
+  const consultaDaPausada = useCorridaPausada(conectado && !naPista);
+  // Enquanto pergunta de novo (voltou de uma corrida), não mostra o cartão velho.
+  const pausada = consultaDaPausada.isFetching ? null : (consultaDaPausada.data ?? null);
+  const [novaEscolhida, setNovaEscolhida] = useState(false);
+  const [janela, confirmar] = useConfirmar();
+  const chaves = useRef(0);
+  function abrirPausada(fonte: FonteDaCorrida, terminar = false) {
+    chaves.current += 1;
+    setFim(null);
+    setNovaEscolhida(false);
+    setNaPista({ fonte, chave: chaves.current, ...(terminar ? { terminar } : {}) });
+  }
+
+  // Vindo do cartão em Jogar: ?pausada=retomar, terminar ou nova.
+  const pedidoDaPausada = parametros.get('pausada');
   useEffect(() => {
-    if (!conectado || procurou.current) return;
-    procurou.current = true;
-    retomarNoServidor()
-      .then((fonte) => {
-        if (fonte) setNaPista((atual) => atual ?? { fonte, chave: 1 });
-      })
-      .catch(() => undefined);
-  }, [conectado]);
+    if (!pedidoDaPausada || !conectado) return;
+    // Segue o pedido que veio na URL (de Jogar) uma vez, e tira ele da URL.
+    if (pausada) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (pedidoDaPausada === 'retomar') abrirPausada(pausada);
+      if (pedidoDaPausada === 'terminar') abrirPausada(pausada, true);
+      if (pedidoDaPausada === 'nova') setNovaEscolhida(true);
+    }
+    const sem = new URLSearchParams(parametros);
+    sem.delete('pausada');
+    setParametros(sem, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoDaPausada, pausada, conectado]);
+
+  const pedidoDeSaida = useProtegerCorrida(
+    Boolean(naPista) && !fim,
+    Boolean(naPista?.fonte.guardada),
+  );
 
   async function largar(modoDaVez: ModoDaPagina = modo, apelidoDaVez = apelidoDoAmigo) {
+    // Uma corrida por vez: largar outra fecha a pausada no automático, então pergunta antes.
+    if (pausada && conectado && !naPista) {
+      const r = resumoDaPausada(pausada);
+      const sim = await confirmar({
+        titulo: t.novaPorCima,
+        texto: <p>{t.novaPorCimaTexto(r.pista, r.volta, r.total)}</p>,
+        confirmar: t.novaPorCimaSim,
+        cancelar: t.novaPorCimaNao,
+      });
+      if (!sim) return;
+    }
     setFim(null);
     setErro(null);
     setLargando(true);
@@ -294,7 +341,11 @@ export function CorridaPage() {
             },
             await queryClient.fetchQuery(gridDaCorrida),
           );
-      if (fonte) setNaPista((atual) => ({ fonte, chave: (atual?.chave ?? 0) + 1 }));
+      if (fonte) {
+        setNovaEscolhida(false);
+        chaves.current += 1;
+        setNaPista({ fonte, chave: chaves.current });
+      }
     } catch (falha) {
       setErro(falha);
     } finally {
@@ -316,13 +367,18 @@ export function CorridaPage() {
   const nomeDaPista = naPista
     ? (circuitoDaCorrida(naPista.fonte.corrida.circuito)?.nome ?? '')
     : '';
-  const nomeDoModo = {
+  const nomesDosModos = {
     treino: t.abaTreino,
     valendo: t.abaValendo,
     amigo: t.abaAmigo,
     semana: t.abaSemana,
     carreira: t.abaCarreira,
-  }[modo];
+  };
+  const nomeDoModo = nomesDosModos[modo];
+  // A retomada diz o modo dela (pode ser outro que o da aba aberta).
+  const modoDaRetomada = naPista?.fonte.tipo
+    ? nomesDosModos[MODO_DO_TIPO[naPista.fonte.tipo]]
+    : null;
 
   // O botão do fim leva para a próxima: o próximo GP, a próxima tentativa, outra corrida.
   const seguir = ((): { modo: ModoDaPagina; largar: boolean; texto: string } => {
@@ -441,6 +497,17 @@ export function CorridaPage() {
         </div>
         <SaldoDaGaragem />
       </header>
+
+      {janela}
+      {pausada && !naPista && (
+        <CartaoDaCorridaPausada
+          fonte={pausada}
+          compacta={novaEscolhida}
+          aoRetomar={() => abrirPausada(pausada)}
+          aoTerminar={() => abrirPausada(pausada, true)}
+          aoNova={() => setNovaEscolhida(true)}
+        />
+      )}
 
       <section className={styles.cartao} aria-labelledby={`${id}-modo`}>
         <div className={styles.linhaDosModos}>
@@ -626,7 +693,9 @@ export function CorridaPage() {
           <TelaDaCorrida
             key={naPista.chave}
             fonte={naPista.fonte}
-            titulo={`${naPista.fonte.retomada ? t.retomada : nomeDoModo} · ${nomeDaPista}`}
+            titulo={`${naPista.fonte.retomada ? (modoDaRetomada ?? t.retomada) : nomeDoModo} · ${nomeDaPista}`}
+            pedidoDeSaida={pedidoDeSaida}
+            terminarAoAbrir={naPista.terminar}
             nomeDaPista={nomeDaPista}
             aoTerminar={aoTerminar}
             aoSair={() => {

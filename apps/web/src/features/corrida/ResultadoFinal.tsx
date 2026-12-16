@@ -37,7 +37,6 @@ const TEXTOS = {
     equipe: (posicao: number) => `Sua equipe nos construtores: ${posicao}º.`,
     campeao: 'Você é campeão da carreira! +1.000 créditos.',
     fimDaCarreira: (posicao: number) => `Carreira encerrada em ${posicao}º.`,
-    godMode: 'God mode: esta corrida não vale créditos, pontos nem missões.',
   },
   en: {
     venceuTreino: 'You won!',
@@ -70,7 +69,6 @@ const TEXTOS = {
     equipe: (posicao: number) => `Your team in the constructors: P${posicao}.`,
     campeao: 'You are the career champion! +1,000 credits.',
     fimDaCarreira: (posicao: number) => `Career finished in P${posicao}.`,
-    godMode: 'God mode: this race does not count for credits, points or missions.',
   },
 };
 
@@ -114,7 +112,6 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           {fim.pontosGanhos !== null && <span>{t.pontos(fim.pontosGanhos)}</span>}
         </p>
       )}
-      {fim.godMode && <p className={styles.placar}>{t.godMode}</p>}
       {fim.placar && adversario && (
         <p className={styles.placar}>
           {t.placar(fim.placar.voce, fim.placar.adversario, adversario)}

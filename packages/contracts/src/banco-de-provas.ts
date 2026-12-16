@@ -58,6 +58,8 @@ export interface CorridaDeProva {
   /** Posição de chegada (1 = venceu). */
   posicao: number;
   abandonou: boolean;
+  /** Integridade média das peças no fim, em % (motor v18; 100 nos antigos). */
+  pecas?: number;
   /** Tempo total ao fim da corrida (null se abandonou). */
   tempo: number | null;
   /**
@@ -156,12 +158,19 @@ export function correrNaProva(
     voltas,
     posicao: corrida.chegada.indexOf(0) + 1,
     abandonou: fim === null,
+    pecas: integridadeMedia(historico.at(-1)?.carros[0]?.pecas),
     tempo: fim,
     ritmo,
     desgaste: andadas ? gasto / andadas : 0,
     bateria: andadas ? bateria / andadas : 0,
     clipping: andadas ? clipping / andadas : 0,
   };
+}
+
+function integridadeMedia(pecas: Record<string, number> | undefined) {
+  if (!pecas) return 100;
+  const valores = Object.values(pecas);
+  return valores.reduce((a, b) => a + b, 0) / (valores.length || 1);
 }
 
 export function provarCarro(carro: CarroDeProva, opcoes: OpcoesDaProva) {
@@ -178,6 +187,8 @@ export interface EfeitoMedido {
   posicoes: number;
   /** Pontos de % de abandono (positivo = quebra mais). */
   quebra: number;
+  /** Pontos de % de integridade das peças no fim (negativo = gasta mais peça). */
+  pecas: number;
   /** Pontos de % de desgaste por volta (positivo = gasta mais pneu). */
   desgaste: number;
   /** Pontos de % de bateria média (positivo = sobra mais). */
@@ -212,6 +223,7 @@ export function compararProvas(
     segundos,
     posicoes: -diferenca((c) => c.posicao),
     quebra: diferenca((c) => (c.abandonou ? 100 : 0)),
+    pecas: diferenca((c) => c.pecas ?? 100),
     desgaste: diferenca((c) => c.desgaste),
     bateria: diferenca((c) => c.bateria),
     clipping: diferenca((c) => c.clipping * 100),
@@ -226,6 +238,7 @@ export function compararProvas(
 export const LIMIARES_DA_PROVA = {
   segundos: 0.03,
   quebra: 1,
+  pecas: 1,
   desgaste: 0.2,
   bateria: 3,
   clipping: 1,
@@ -242,12 +255,14 @@ export function veredicto(efeito: EfeitoMedido): VeredictoDaPeca {
   const tempos = TIPOS_DE_PISTA.map((tipo) => efeito.segundos[tipo]);
   const piora =
     efeito.quebra >= l.quebra ||
+    efeito.pecas <= -l.pecas ||
     efeito.desgaste >= l.desgaste ||
     efeito.bateria <= -l.bateria ||
     efeito.clipping >= l.clipping;
   const mexe =
     tempos.some((s) => Math.abs(s) >= l.segundos) ||
     Math.abs(efeito.quebra) >= l.quebra ||
+    Math.abs(efeito.pecas) >= l.pecas ||
     Math.abs(efeito.desgaste) >= l.desgaste ||
     Math.abs(efeito.bateria) >= l.bateria ||
     Math.abs(efeito.clipping) >= l.clipping;

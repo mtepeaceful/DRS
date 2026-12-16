@@ -4,8 +4,47 @@ import type {
   EscolhaDeClima,
   EventoAoVivo,
   ModoDoMotor,
+  PecaDoCarro,
   TamanhoDaCorrida,
 } from '@drs/contracts';
+
+/** O nome de cada peça do carro, nos dois idiomas (integridade das peças). */
+export const NOME_DA_PECA: Record<'pt' | 'en', Record<PecaDoCarro, string>> = {
+  pt: {
+    motor: 'motor',
+    cambio: 'câmbio',
+    ers: 'parte elétrica',
+    asaDianteira: 'asa dianteira',
+    asaTraseira: 'asa traseira',
+    freios: 'freios',
+    suspensao: 'suspensão',
+  },
+  en: {
+    motor: 'engine',
+    cambio: 'gearbox',
+    ers: 'ERS',
+    asaDianteira: 'front wing',
+    asaTraseira: 'rear wing',
+    freios: 'brakes',
+    suspensao: 'suspension',
+  },
+};
+
+function pecaPt(evento: EventoAoVivo) {
+  const peca = NOME_DA_PECA.pt[evento.peca ?? 'motor'];
+  const valor = evento.integridade ?? 0;
+  if (evento.defeito) return `Defeito no ${peca} de NOME: caiu para ${valor}%.`;
+  if (valor <= 0) return `NOME quebrou: ${peca}! Se arrasta até o box para consertar.`;
+  return `NOME com ${peca} crítico, ${valor}%. Precisa poupar ou ir ao box.`;
+}
+
+function pecaEn(evento: EventoAoVivo) {
+  const peca = NOME_DA_PECA.en[evento.peca ?? 'motor'];
+  const valor = evento.integridade ?? 0;
+  if (evento.defeito) return `Sudden ${peca} problem for NOME: down to ${valor}%.`;
+  if (valor <= 0) return `NOME's ${peca} is broken! Limping back to the pits for repairs.`;
+  return `NOME's ${peca} is critical, ${valor}%. Needs saving or a pit stop.`;
+}
 
 const COMPOSTO_PT: Record<Composto, string> = {
   macio: 'macio',
@@ -73,10 +112,15 @@ export const TEXTOS_DA_CORRIDA = {
         case 'overtake':
           return `${nome(evento.carro)} liga o Overtake Mode: mais potência elétrica nesta volta.`;
         case 'parada':
-          return `${nome(evento.carro)} para no box e põe pneu ${COMPOSTO_PT[evento.composto ?? 'duro']}${evento.lenta ? ': parada lenta, pneu preso' : ''}${evento.espera ? `, esperou ${evento.espera.toFixed(1)} s o colega` : ''}.`;
+          return `${nome(evento.carro)} para no box e põe pneu ${COMPOSTO_PT[evento.composto ?? 'duro']}${evento.lenta ? ': parada lenta, pneu preso' : ''}${evento.espera ? `, esperou ${evento.espera.toFixed(1)} s o colega` : ''}${evento.conserto ? ', e conserta as peças' : ''}.`;
         case 'bateria':
           return `${nome(evento.carro)} fica sem bateria: o motor elétrico corta nas retas (clipping).`;
+        case 'peca':
+          return pecaPt(evento).replace('NOME', nome(evento.carro));
         case 'quebra':
+          if (evento.peca) {
+            return `${nome(evento.carro)} abandona: ${NOME_DA_PECA.pt[evento.peca]} quebrou${evento.situacao === 'pista' ? `, parado na pista${setorPt(evento)}!` : '.'}`;
+          }
           return evento.situacao === 'box'
             ? `${nome(evento.carro)} quebra e leva o carro até a garagem. Sem bandeira.`
             : evento.situacao === 'escape'
@@ -202,10 +246,15 @@ export const TEXTOS_DA_CORRIDA = {
         case 'overtake':
           return `${nome(evento.carro)} turns on Overtake Mode: more electric power this lap.`;
         case 'parada':
-          return `${nome(evento.carro)} pits for ${COMPOSTO_EN[evento.composto ?? 'duro']} tyres${evento.lenta ? ': slow stop, stuck wheel' : ''}${evento.espera ? `, waited ${evento.espera.toFixed(1)} s for the team-mate` : ''}.`;
+          return `${nome(evento.carro)} pits for ${COMPOSTO_EN[evento.composto ?? 'duro']} tyres${evento.lenta ? ': slow stop, stuck wheel' : ''}${evento.espera ? `, waited ${evento.espera.toFixed(1)} s for the team-mate` : ''}${evento.conserto ? ', with repairs' : ''}.`;
         case 'bateria':
           return `${nome(evento.carro)} is out of battery: the electric motor cuts out on the straights (clipping).`;
+        case 'peca':
+          return pecaEn(evento).replace('NOME', nome(evento.carro));
         case 'quebra':
+          if (evento.peca) {
+            return `${nome(evento.carro)} retires: ${NOME_DA_PECA.en[evento.peca]} failure${evento.situacao === 'pista' ? `, stopped on track${setorEn(evento)}!` : '.'}`;
+          }
           return evento.situacao === 'box'
             ? `${nome(evento.carro)} breaks down and takes the car back to the garage. No flag.`
             : evento.situacao === 'escape'

@@ -1,0 +1,223 @@
+/* O painel do carro no canto de baixo da pista: nome, ficha e as 7 peças. */
+.painel {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 2;
+  width: min(240px, calc(100% - 1.5rem));
+  padding: 0.55rem 0.7rem 0.6rem;
+  border: 1px solid var(--cor-linha-forte, #3a3a3f);
+  border-radius: 12px;
+  background: rgb(19 19 21 / 0.92);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.painelSeu {
+  border-color: var(--cor-corrida, #ff2a14);
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cor {
+  flex: none;
+  width: 6px;
+  height: 2rem;
+  border-radius: 3px;
+}
+
+.nomes {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.nome {
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitulo {
+  overflow: hidden;
+  color: var(--cor-texto-suave, #a1a1aa);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alternar {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid var(--cor-linha-forte, #3a3a3f);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.alternar:focus-visible,
+.voltar:focus-visible {
+  outline: 2px solid var(--cor-corrida, #ff2a14);
+  outline-offset: 2px;
+}
+
+.voltar {
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-texto-suave, #a1a1aa);
+  font-size: 0.75rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ficha {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3rem;
+  margin: 0.5rem 0 0.45rem;
+}
+
+.itemDaFicha {
+  padding: 0.2rem 0;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  text-align: center;
+}
+
+.itemDaFicha dt {
+  color: var(--cor-texto-suave, #a1a1aa);
+  font-size: 0.65rem;
+}
+
+.itemDaFicha dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pecas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.peca {
+  display: grid;
+  grid-template-columns: 5.6rem 1fr 2.4rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.nomeDaPeca {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+/* Motor e câmbio: um pontinho de cadeado (não se trocam na corrida). */
+.cadeado {
+  width: 0.4rem;
+  height: 0.4rem;
+  border: 1px solid var(--cor-texto-suave, #a1a1aa);
+  border-radius: 1px;
+}
+
+.barra {
+  position: relative;
+  height: 0.42rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.preenchido {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.4s ease;
+}
+
+.marca {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+.valor {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pisca {
+  animation: pisca 1s ease-in-out infinite;
+}
+
+@keyframes pisca {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.bolinhas {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bolinha {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+
+.aviso {
+  margin: 0.35rem 0;
+  color: var(--cor-texto-suave, #a1a1aa);
+}
+
+.dica {
+  margin: 0.45rem 0 0;
+  color: var(--cor-texto-suave, #a1a1aa);
+  font-size: 0.68rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preenchido {
+    transition: none;
+  }
+
+  .pisca {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .painel {
+    width: min(210px, calc(100% - 1.5rem));
+    font-size: 0.72rem;
+  }
+
+  .peca {
+    grid-template-columns: 5rem 1fr 2.2rem;
+  }
+}

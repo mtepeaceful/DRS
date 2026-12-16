@@ -1,0 +1,111 @@
+.janela {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio, 16px);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
+}
+
+.janela::backdrop {
+  background: rgb(0 0 0 / 0.66);
+  backdrop-filter: blur(2px);
+}
+
+.janela[open] {
+  animation: entrar 160ms ease-out;
+}
+
+.conteudo {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+.texto {
+  display: grid;
+  gap: 8px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.texto p {
+  margin: 0;
+}
+
+.dica {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.botoes {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.botoes > button {
+  width: 100%;
+  min-height: 46px;
+  justify-content: center;
+}
+
+.perigo {
+  composes: base from '../../../shared/ui/botao.module.css';
+  background: #c62828;
+  color: #fff;
+}
+
+.perigo:hover:not(:disabled) {
+  background: #a51f1f;
+}
+
+/* No celular: uma folha que sobe de baixo, com os botões ao alcance do polegar. */
+@media (max-width: 600px) {
+  .janela {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+  }
+
+  .conteudo {
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .botoes > button {
+    min-height: 52px;
+  }
+
+  .janela[open] {
+    animation: subir 200ms ease-out;
+  }
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .janela[open] {
+    animation: none;
+  }
+}

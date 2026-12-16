@@ -12,14 +12,21 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { boxDaEquipe, equipesNaOrdem, naVoltaRapida, pontoNoPit } from './box';
-import { cenarioDaPista } from './cenario';
+import { cenarioDaPista, horaDaPista } from './cenario';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { pistaDoCircuito } from '../pista';
-import { type CarroNoDesenho, type CarroNoPit, desenharCorrida } from './desenhar';
+import {
+  type CameraDaCorrida,
+  type CarroNoDesenho,
+  type CarroNoPit,
+  desenharCorrida,
+} from './desenhar';
+import { fotoDoCarro, fotosDoSolDoCarro } from './pitPopNaTela';
 import { quadroDaVoltaRapida } from './quadro';
 import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
 import type { MensagemDoRadio } from './radio';
+import { DICAS_DAS_PISTAS } from './dicasDasPistas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
 
@@ -66,6 +73,10 @@ const TEXTOS = {
     voceFora: (posicao: number) => `Você está fora e larga em ${posicao}º. Acompanhe a disputa.`,
     voce: 'Você',
     mapa: (pista: string) => `Volta rápida em ${pista}: carros na pista`,
+    pistaInteira: 'Ver a pista inteira',
+    seguirAVolta: 'Seguir a volta rápida',
+    pertoDoCorte: 'Perto da linha de corte',
+    marcaDoCorte: 'corte',
     // Narração
     inicio: [
       'Q1: cada piloto tem uma volta rápida. Os 7 mais lentos ficam de fora.',
@@ -129,6 +140,10 @@ const TEXTOS = {
     voceFora: (posicao: number) => `You are out and start P${posicao}. Watch the fight.`,
     voce: 'You',
     mapa: (pista: string) => `Flying lap at ${pista}: cars on track`,
+    pistaInteira: 'See the whole track',
+    seguirAVolta: 'Follow the flying lap',
+    pertoDoCorte: 'Near the cut line',
+    marcaDoCorte: 'cut',
     inicio: [
       'Q1: every driver gets one flying lap. The 7 slowest are out.',
       'Q2: one more flying lap. The top 10 go to Q3.',
@@ -182,6 +197,7 @@ export function ClassificacaoNaTela({
   aoTerminar,
 }: Props) {
   const t = useTextos(TEXTOS);
+  const dicas = useTextos(DICAS_DAS_PISTAS);
   // O seu carro aparece com o seu apelido (sem conta, "Você").
   const apelido = useApelido();
   const meuNome = apelido ? `@${apelido}` : t.voce;
@@ -210,6 +226,23 @@ export function ClassificacaoNaTela({
     null,
   );
   const prontoRef = useRef<HTMLButtonElement | null>(null);
+  // A câmera segue quem está na volta rápida (você, quando é a sua vez); Z mostra a pista inteira.
+  const camera = useRef<CameraDaCorrida | null>(null);
+  const [pistaInteira, setPistaInteira] = useState(false);
+  const pistaInteiraAtual = useRef(pistaInteira);
+  useEffect(() => {
+    pistaInteiraAtual.current = pistaInteira;
+  }, [pistaInteira]);
+  useEffect(() => {
+    const tecla = (evento: KeyboardEvent) => {
+      if (evento.key !== 'z' && evento.key !== 'Z') return;
+      const alvo = evento.target as HTMLElement | null;
+      if (alvo?.closest('input, textarea, select')) return;
+      setPistaInteira((atual) => !atual);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
 
   useEffect(() => {
     escolhaAtual.current = escolha;
@@ -429,10 +462,23 @@ export function ClassificacaoNaTela({
       : undefined;
   }, [pista, corrida.circuito, leve]);
 
+  const fotos = useMemo(
+    () =>
+      corrida.carros.map((carro) => ({
+        // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
+        foto: fotoDoCarro(carro.equipe, carro.pintura),
+        sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+      })),
+    [corrida.carros, corrida.circuito],
+  );
+
   // A volta rápida de todos no mapa: cada carro dá uma volta e o tempo aparece quando cruza a linha.
   useEffect(() => {
     let quadro = 0;
+    let antes = 0;
     const passo = (agora: number) => {
+      const segundos = antes ? Math.min(0.1, (agora - antes) / 1000) : 0;
+      antes = agora;
       const anim = animacao.current;
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
@@ -475,7 +521,33 @@ export function ClassificacaoNaTela({
           destaque: carro === voce ? 'voce' : null,
           boost: false,
           curto: corrida.carros[carro]?.piloto?.sigla ?? null,
+          foto: fotos[carro]?.foto ?? null,
+          sol: fotos[carro]?.sol ?? null,
+          kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
         }));
+        // Quem a câmera segue: você na sua volta; senão, o último que saiu para a volta.
+        const seguido = naPista.includes(voce) ? voce : naPista.at(-1);
+        const indiceDoSeguido = seguido === undefined ? -1 : naPista.indexOf(seguido);
+        const noPitDoSeguido = noPit.get(indiceDoSeguido);
+        let alvo: CameraDaCorrida = { x: 500, y: 500, zoom: 1 };
+        if (seguido !== undefined && !pistaInteiraAtual.current && !reduzido()) {
+          const p = progresso.get(seguido) ?? 0;
+          const [x, y] = noPitDoSeguido
+            ? [noPitDoSeguido.x, noPitDoSeguido.y]
+            : pista.pontoEm(p + 0.008);
+          // Respira como na corrida: longe na reta, perto na curva lenta.
+          const kmh = noPitDoSeguido ? 80 : pista.velocidadeEm(p);
+          const t = Math.min(1, Math.max(0, (kmh - 110) / 180));
+          alvo = { x, y, zoom: 7.2 + (4.4 - 7.2) * t };
+        }
+        const atual = camera.current ?? alvo;
+        const suave = segundos ? 1 - Math.exp(-segundos * 4) : 1;
+        const suaveDoZoom = segundos ? 1 - Math.exp(-segundos * 1.4) : 1;
+        camera.current = {
+          x: atual.x + (alvo.x - atual.x) * suave,
+          y: atual.y + (alvo.y - atual.y) * suave,
+          zoom: atual.zoom + (alvo.zoom - atual.zoom) * suaveDoZoom,
+        };
         desenharCorrida(
           contexto,
           elemento.width,
@@ -488,14 +560,22 @@ export function ClassificacaoNaTela({
             ativo: true,
           })),
           false,
-          { agora, parado: reduzido(), pit: noPit, ...(cenario ? { cenario } : {}) },
+          {
+            agora,
+            parado: reduzido(),
+            pit: noPit,
+            camera: camera.current,
+            // Volta sozinho: a linha ideal fica ligada.
+            linhaIdeal: true,
+            ...(cenario ? { cenario } : {}),
+          },
         );
       }
       quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [pista, cores, voce, corrida.carros, meuNome, cenario, equipes]);
+  }, [pista, cores, voce, corrida.carros, meuNome, cenario, equipes, fotos]);
 
   useEffect(() => {
     const elemento = canvas.current;
@@ -515,6 +595,7 @@ export function ClassificacaoNaTela({
   // Esc pausa o prazo (fora da sala).
   useEffect(() => {
     const tecla = (evento: KeyboardEvent) => {
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog')) return;
       if (evento.key === 'Escape' && fase === 'decidindo' && !preparacao.sincronizada) {
         setPausado((valor) => !valor);
       }
@@ -601,6 +682,40 @@ export function ClassificacaoNaTela({
           role="img"
           aria-label={t.mapa(nomeDaPista)}
         />
+        <div className={styles.vinheta} aria-hidden="true" />
+        {fase === 'decidindo' && numero > 0 && estouNaDisputa && (
+          <aside className={styles.quemEstaPertoDoCorte} aria-label={t.pertoDoCorte}>
+            <h3>{t.pertoDoCorte}</h3>
+            <ol>
+              {naDisputa.map((carro, posicao) => {
+                const minha = naDisputa.indexOf(voce);
+                if (Math.abs(posicao - minha) > 2) return null;
+                return (
+                  <li
+                    key={carro}
+                    className={carro === voce ? styles.vizinhoVoce : undefined}
+                    value={posicao + 1}
+                  >
+                    {posicao === passam && (
+                      <span className={styles.marcaDoCorte}>{t.marcaDoCorte}</span>
+                    )}
+                    <span className={styles.corDoVizinho} style={{ background: cores[carro] }} />
+                    {nome(carro)}
+                  </li>
+                );
+              })}
+            </ol>
+            {dicas[corrida.circuito] && <p>💡 {dicas[corrida.circuito]?.[0]}</p>}
+          </aside>
+        )}
+        <button
+          type="button"
+          className={styles.botaoDaCamera}
+          aria-pressed={pistaInteira}
+          onClick={() => setPistaInteira((atual) => !atual)}
+        >
+          {pistaInteira ? t.seguirAVolta : t.pistaInteira} <kbd>Z</kbd>
+        </button>
       </div>
 
       <section className={styles.torre} aria-label={t.tempos(nomeDaSessao)}>

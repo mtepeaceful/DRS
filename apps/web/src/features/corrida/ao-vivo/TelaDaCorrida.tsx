@@ -9,22 +9,28 @@ import { ClassificacaoNaTela } from './ClassificacaoNaTela';
 import { CorridaAoVivoTela } from './CorridaAoVivoTela';
 import type { FonteDaCorrida } from './fonte';
 import type { ParadaPlanejada } from './plano';
+import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
 import { Luzes } from './Luzes';
+import { PreCorrida } from './PreCorrida';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
 
 const TEXTOS = {
   pt: {
     sair: 'Sair',
-    sairDica: 'Sair da corrida (ela termina no piloto automático)',
+    sairDica: 'Sair da corrida (ela fica pausada no grid)',
     classificacao: 'Classificação',
     luzes: 'Largada',
+    verGrid: 'Ver grid inteiro (G)',
+    fecharGrid: 'Só meus vizinhos (G)',
   },
   en: {
     sair: 'Leave',
-    sairDica: 'Leave the race (it finishes on autopilot)',
+    sairDica: 'Leave the race (it stays paused on the grid)',
     classificacao: 'Qualifying',
     luzes: 'Start',
+    verGrid: 'See full grid (G)',
+    fecharGrid: 'Only my neighbours (G)',
   },
 };
 
@@ -44,6 +50,10 @@ interface Props {
   children?: ReactNode;
   /** O plano de paradas da preparação. */
   plano?: readonly ParadaPlanejada[] | undefined;
+  /** O Voltar do navegador (ou um link) quer sair: a tela pergunta antes. */
+  pedidoDeSaida?: PedidoDeSaida | null | undefined;
+  /** Abre já terminando no automático (o "Terminar" da corrida pausada). */
+  terminarAoAbrir?: boolean | undefined;
 }
 
 /**
@@ -59,6 +69,8 @@ export function TelaDaCorrida({
   sincronizada = false,
   children,
   plano,
+  pedidoDeSaida = null,
+  terminarAoAbrir = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -102,7 +114,31 @@ export function TelaDaCorrida({
     [preparacao],
   );
   const aposLuzes = useCallback(() => setEtapa('corrida'), []);
-  const posicaoNoGrid = (corrida.voltasDaCorrida[0]?.ordem.indexOf(voce) ?? 0) + 1;
+  const ordemDaLargada = corrida.voltasDaCorrida[0]?.ordem ?? [];
+  const posicaoNoGrid = ordemDaLargada.indexOf(voce) + 1 || 1;
+  const [gridInteiro, setGridInteiro] = useState(false);
+
+  // Na classificação e nas luzes, sair também pergunta antes.
+  const [saida, setSaida] = useState<{ sair: () => void; cancelar?: () => void } | null>(null);
+  // O Voltar do navegador abre a mesma pergunta (ajustado no render, sem efeito).
+  const [pedidoVisto, setPedidoVisto] = useState(pedidoDeSaida);
+  if (pedidoDeSaida !== pedidoVisto) {
+    setPedidoVisto(pedidoDeSaida);
+    if (pedidoDeSaida && etapa !== 'corrida') {
+      setSaida({ sair: pedidoDeSaida.aoConfirmar, cancelar: pedidoDeSaida.aoCancelar });
+    }
+  }
+
+  // G abre e fecha o grid inteiro na tela das luzes.
+  useEffect(() => {
+    if (etapa !== 'luzes') return;
+    const tecla = (evento: KeyboardEvent) => {
+      if (evento.key !== 'g' && evento.key !== 'G') return;
+      setGridInteiro((aberto) => !aberto);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [etapa]);
 
   const tela = (
     <div
@@ -115,7 +151,12 @@ export function TelaDaCorrida({
     >
       {etapa !== 'corrida' && (
         <header className={styles.barra}>
-          <button type="button" className={styles.botaoDaBarra} title={t.sairDica} onClick={aoSair}>
+          <button
+            type="button"
+            className={styles.botaoDaBarra}
+            title={t.sairDica}
+            onClick={() => setSaida({ sair: aoSair })}
+          >
             ← {t.sair}
           </button>
           <p className={styles.tituloDaBarra}>
@@ -140,7 +181,26 @@ export function TelaDaCorrida({
           nomeDaPista={nomeDaPista}
           posicao={posicaoNoGrid}
           aoTerminar={aposLuzes}
-        />
+        >
+          <PreCorrida
+            circuito={corrida.circuito}
+            carros={corrida.carros}
+            ordem={ordemDaLargada}
+            voce={voce}
+            rival={corrida.rival ?? null}
+            cores={cores}
+            nome={nome}
+            gridInteiro={gridInteiro}
+          />
+          <button
+            type="button"
+            className={styles.botaoDoGrid}
+            aria-pressed={gridInteiro}
+            onClick={() => setGridInteiro((aberto) => !aberto)}
+          >
+            {gridInteiro ? t.fecharGrid : t.verGrid}
+          </button>
+        </Luzes>
       )}
       {etapa === 'corrida' && (
         <CorridaAoVivoTela
@@ -153,6 +213,25 @@ export function TelaDaCorrida({
           sincronizada={sincronizada ? { aoSair } : undefined}
           resultado={children}
           plano={plano}
+          pedidoDeSaida={pedidoDeSaida}
+          terminarAoAbrir={terminarAoAbrir}
+        />
+      )}
+      {saida && etapa !== 'corrida' && (
+        <JanelaDeSair
+          volta={0}
+          total={corrida.voltas}
+          guardada={Boolean(fonte.guardada)}
+          sala={sincronizada}
+          preparacao
+          aoContinuar={() => {
+            setSaida(null);
+            saida.cancelar?.();
+          }}
+          aoSair={() => {
+            setSaida(null);
+            saida.sair();
+          }}
         />
       )}
     </div>

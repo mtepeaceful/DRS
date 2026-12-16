@@ -76,7 +76,10 @@ export function posicaoNoRelogio(
       }
       const parciais = voltas[volta]?.carros[carro]?.parciais;
       const parte = parciais
-        ? parteNosSetores(t, inicio + (box ?? 0), parciais, fim)
+        ? parteNosSetores(t, inicio + (box ?? 0), parciais, fim, {
+            antes: box === null ? ritmoDoSetor(voltas, carro, volta - 1, 2) : undefined,
+            depois: ritmoDoSetor(voltas, carro, volta + 1, 0),
+          })
         : (() => {
             const andando = fim - inicio - (box ?? 0);
             return andando > 0 ? (decorrido - (box ?? 0)) / andando : 1;
@@ -112,20 +115,63 @@ export function parteNosSetores(
   saida: number,
   parciais: readonly number[],
   fim: number,
+  /** Ritmo (fração da volta por segundo) logo antes da saída e logo depois do fim. */
+  vizinhos: { antes?: number | undefined; depois?: number | undefined } = {},
 ) {
-  const marcos = [saida, parciais[0] ?? saida, parciais[1] ?? fim, fim];
+  const marcos = [saida, parciais[0] ?? saida, parciais[1] ?? fim, fim] as const;
+  // Ritmo médio em cada setor (um terço da volta em cada).
+  const ritmos = [0, 1, 2].map((setor) => {
+    const duracao = (marcos[setor + 1] as number) - (marcos[setor] as number);
+    return duracao > 0 ? 1 / 3 / duracao : 0;
+  });
+  // O ritmo em cada marco: a média harmônica dos dois lados (Fritsch–Carlson),
+  // para o carro não mudar de velocidade de uma vez na troca de setor nem de volta.
+  const junta = (a: number, b: number) => (a > 0 && b > 0 ? (2 * a * b) / (a + b) : 0);
+  const [r0, r1, r2] = ritmos as [number, number, number];
+  const nos = [
+    vizinhos.antes !== undefined ? junta(vizinhos.antes, r0) : r0,
+    junta(r0, r1),
+    junta(r1, r2),
+    vizinhos.depois !== undefined ? junta(r2, vizinhos.depois) : r2,
+  ];
   for (let setor = 0; setor < 3; setor += 1) {
     const de = marcos[setor] as number;
     const ate = marcos[setor + 1] as number;
     if (t < ate || setor === 2) {
-      const dentro = ate > de ? (t - de) / (ate - de) : 1;
-      return (setor + Math.min(1, Math.max(0, dentro))) / 3;
+      const h = ate - de;
+      if (h <= 0) return (setor + 1) / 3;
+      const x = Math.min(1, Math.max(0, (t - de) / h));
+      const x2 = x * x;
+      const x3 = x2 * x;
+      const valor =
+        (2 * x3 - 3 * x2 + 1) * (setor / 3) +
+        (x3 - 2 * x2 + x) * h * (nos[setor] ?? 0) +
+        (-2 * x3 + 3 * x2) * ((setor + 1) / 3) +
+        (x3 - x2) * h * (nos[setor + 1] ?? 0);
+      return Math.min((setor + 1) / 3, Math.max(setor / 3, valor));
     }
   }
   return 1;
 }
 
-/** Até onde o relógio pode andar: o primeiro carro na pista a ficar sem voltas conhecidas. */
+/** O ritmo médio (fração da volta por segundo) de um setor de uma volta, se der para saber. */
+function ritmoDoSetor(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  setor: 0 | 2,
+) {
+  const inicio = tempoEm(voltas, carro, volta - 1);
+  const fim = tempoEm(voltas, carro, volta);
+  const dados = voltas[volta]?.carros[carro];
+  const parciais = dados?.parciais;
+  if (inicio === null || fim === null || !parciais || (dados?.box ?? null) !== null)
+    return undefined;
+  const de = setor === 0 ? inicio : (parciais[1] ?? fim);
+  const ate = setor === 0 ? (parciais[0] ?? fim) : fim;
+  return ate > de ? 1 / 3 / (ate - de) : undefined;
+}
+
 export function limiteDoRelogio(voltas: readonly VoltaDaCorrida[]) {
   const ultima = voltas.at(-1);
   if (!ultima) return 0;

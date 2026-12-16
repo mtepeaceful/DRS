@@ -35,7 +35,7 @@ import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
 import { boxDaEquipe, equipesNaOrdem, ondeNoPit, paradaNoRelogio, pontoNoPit } from './box';
 import { cenarioDaPista } from './cenario';
-import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from './pitPop';
+import { ANTES_DO_PIT_POP, CenaDoPitPop, COR_DO_COMPOSTO, DEPOIS_DO_PIT_POP } from './pitPop';
 import {
   type EscolhaDaParada,
   escolhaDaParada,
@@ -82,10 +82,15 @@ import { nivelDo3d } from '../../garagem/nivel-do-3d';
 const VELOCIDADES = [1, 2, 4, 8] as const;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
 /**
- * O zoom da câmera que segue o seu carro: perto, como na TV, para a reta
- * passar rápido na tela (a 1,7 o carro parecia parado a 300 km/h).
+ * O zoom da câmera que segue o seu carro (o carro tem a escala de um F1 na
+ * pista): ela respira, longe na reta para ver o que vem e perto na curva
+ * lenta para ver as rodas e a pintura.
  */
-const ZOOM_DA_CAMERA = 3;
+const ZOOM_NA_RETA = 4.6;
+const ZOOM_NA_CURVA = 7.6;
+/** Abaixo disso (km/h) a câmera está no mais perto; acima de RETA, no mais longe. */
+const KMH_DA_CURVA = 110;
+const KMH_DA_RETA = 290;
 /** Quanto a câmera olha à frente do carro (fração da volta), mais na reta. */
 const OLHAR_A_FRENTE = 0.012;
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
@@ -463,12 +468,15 @@ export function CorridaAoVivoTela({
   const pista = pistaDoCircuito(corrida.circuito);
   const circuitoReal = circuitoDaCorrida(corrida.circuito);
   // A câmera chega mais perto nas pistas longas: Spa parece maior que Mônaco.
-  const zoomDaPista =
-    ZOOM_DA_CAMERA *
-    Math.min(
-      1.35,
-      Math.max(0.75, (circuitoReal?.comprimento ?? COMPRIMENTO_MEDIO) / COMPRIMENTO_MEDIO),
-    );
+  const zoomDaPista = Math.min(
+    1.15,
+    Math.max(0.88, Math.sqrt((circuitoReal?.comprimento ?? COMPRIMENTO_MEDIO) / COMPRIMENTO_MEDIO)),
+  );
+  // As fotos de cima dos carros (uma por modelo; começam a baixar agora).
+  const fotosDosCarros = useMemo(
+    () => corrida.carros.map((carro) => fotoDoCarro(carro.equipe)),
+    [corrida],
+  );
   const { voce } = corrida;
   const carreira = fonte?.carreira;
   // O destaque de adversário: o rival (o da carreira também), ou todos os outros jogadores da sala.
@@ -849,6 +857,11 @@ export function CorridaAoVivoTela({
           kmh: quadroAgora.carros[indice]?.kmh ?? 0,
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
+          foto: fotosDosCarros[indice] ?? null,
+          corDoPneu: (() => {
+            const composto = quadroAgora.carros[indice]?.composto;
+            return composto ? COR_DO_COMPOSTO[composto] : null;
+          })(),
         }));
         // Quem está no pit lane: entra, para no box da equipe e volta (só o desenho).
         const noPit = new Map<number, CarroNoPit>();
@@ -917,7 +930,17 @@ export function CorridaAoVivoTela({
         const alvo = {
           x: alvoX,
           y: alvoY,
-          zoom: seguindo && meuNaPista?.ativo ? zoomDaPista * (naBriga ? 1.18 : 1) : 1,
+          zoom:
+            seguindo && meuNaPista?.ativo
+              ? zoomDaPista *
+                (naBriga ? 1.1 : 1) *
+                (ZOOM_NA_CURVA +
+                  (ZOOM_NA_RETA - ZOOM_NA_CURVA) *
+                    Math.min(
+                      1,
+                      Math.max(0, (kmhAgora - KMH_DA_CURVA) / (KMH_DA_RETA - KMH_DA_CURVA)),
+                    ))
+              : 1,
           giro: giroAlvo,
         };
         const atual = camera.current ?? alvo;
@@ -926,7 +949,7 @@ export function CorridaAoVivoTela({
         camera.current = {
           x: atual.x + (alvo.x - atual.x) * suave,
           y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: atual.zoom + (alvo.zoom - atual.zoom) * (1 - Math.exp(-segundos * 2.5)),
+          zoom: atual.zoom + (alvo.zoom - atual.zoom) * (1 - Math.exp(-segundos * 1.4)),
           giro: (atual.giro ?? 0) + (alvo.giro - (atual.giro ?? 0)) * (1 - Math.exp(-segundos * 2)),
           ...(tremida > 0
             ? {
@@ -1152,6 +1175,7 @@ export function CorridaAoVivoTela({
     seguindo,
     mapa,
     zoomDaPista,
+    fotosDosCarros,
     circuitoReal,
     leve,
     equipes,

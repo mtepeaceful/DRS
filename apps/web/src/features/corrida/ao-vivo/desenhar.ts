@@ -2,6 +2,7 @@ import type { BandeiraDaCorrida, VoltaDaCorrida } from '@drs/contracts';
 import type { Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
 import type { EfeitosDaCorrida } from './efeitos';
+import type { FotoDoCarro } from './pitPop';
 import type { PosicaoNaTela } from './relogio';
 
 export interface CarroNoDesenho {
@@ -19,7 +20,20 @@ export interface CarroNoDesenho {
   lider?: boolean;
   /** Sigla curta, mostrada nos outros carros quando a câmera chega perto. */
   curto?: string | null;
+  /** A foto de cima do carro (feita do 3D); sem ela, o desenho na cor da equipe. */
+  foto?: FotoDoCarro | null;
+  /** Cor da faixa do pneu (o composto) na lateral que a câmera vê. */
+  corDoPneu?: string | null;
 }
+
+/**
+ * O carro na escala da pista: um F1 tem ~5,6 m e a pista ~13 m, então o carro
+ * (44 no desenho) fica com ~20 unidades numa pista de 40. A câmera chega mais
+ * perto para ele continuar grande na tela.
+ */
+export const ESCALA_DO_CARRO = 0.46;
+/** Comprimento do carro no desenho, antes da escala. */
+const COMPRIMENTO_DO_CARRO = 44;
 
 const MARGEM = 60;
 
@@ -28,6 +42,23 @@ const MARGEM = 60;
  * cria nada caro: o traçado fica num Path2D guardado por pista.
  */
 const TRACADOS = new WeakMap<Pista, Path2D>();
+const COMPRIMENTOS = new WeakMap<Pista, number>();
+
+/** O comprimento do traçado no mundo (para as rodas girarem na velocidade certa). */
+function comprimentoDaPista(pista: Pista) {
+  let total = COMPRIMENTOS.get(pista);
+  if (total === undefined) {
+    total = 0;
+    const { pontos } = pista;
+    for (let i = 0; i < pontos.length; i += 1) {
+      const a = pontos[i] ?? [0, 0];
+      const b = pontos[(i + 1) % pontos.length] ?? [0, 0];
+      total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    COMPRIMENTOS.set(pista, total);
+  }
+  return total;
+}
 
 function tracado(pista: Pista) {
   let caminho = TRACADOS.get(pista);
@@ -67,6 +98,8 @@ interface FundoGuardado {
   cenario: CenarioDesenhavel;
   chuva: boolean;
   escala: number;
+  /** Grande demais para a nitidez da tela: guardada com menos pixels. */
+  reduzida: boolean;
   /** O pedaço do mundo guardado. */
   x0: number;
   y0: number;
@@ -75,8 +108,11 @@ interface FundoGuardado {
 }
 
 const FUNDOS = new WeakMap<CanvasRenderingContext2D, FundoGuardado>();
-/** Quanto o zoom pode mudar antes de refazer o fundo (fora disso ficaria borrado). */
-const FOLGA_DO_ZOOM = 0.12;
+/** A imagem guardada serve enquanto a escala dela fica entre 0,8× e 1,3× a da tela. */
+const ESCALA_MENOR = 0.8;
+const ESCALA_MAIOR = 1.3;
+/** Teto de pixels da imagem guardada (acima disso ela fica com menos resolução). */
+const PIXELS_DO_FUNDO = 14_000_000;
 
 function fundoGuardado(
   contexto: CanvasRenderingContext2D,
@@ -105,7 +141,8 @@ function fundoGuardado(
     atual.pista === pista &&
     atual.cenario === cenario &&
     atual.chuva === chuva &&
-    Math.abs(escala / atual.escala - 1) < FOLGA_DO_ZOOM &&
+    atual.escala >= escala * (atual.reduzida ? 0.5 : ESCALA_MENOR) &&
+    atual.escala <= escala * ESCALA_MAIOR &&
     centroX - meiaL >= atual.x0 &&
     centroY - meiaA >= atual.y0 &&
     centroX + meiaL <= atual.x0 + atual.largura &&
@@ -113,14 +150,17 @@ function fundoGuardado(
   ) {
     return atual;
   }
-  // Guarda a vista com uma margem de 60% para cada lado (a câmera anda sem refazer).
+  // Guarda a vista com uma margem de 60% para cada lado (a câmera anda sem
+  // refazer), um pouco mais nítida que a tela (a câmera chega perto na curva).
   const x0 = centroX - meiaL * 1.6;
   const y0 = centroY - meiaA * 1.6;
   const w = meiaL * 3.2;
   const h = meiaA * 3.2;
-  const px = Math.ceil(w * escala);
-  const py = Math.ceil(h * escala);
-  if (px * py > 24_000_000) return null;
+  let escalaGuardada = escala * 1.15;
+  const reduzida = w * h * escalaGuardada * escalaGuardada > PIXELS_DO_FUNDO;
+  if (reduzida) escalaGuardada = Math.sqrt(PIXELS_DO_FUNDO / (w * h));
+  const px = Math.ceil(w * escalaGuardada);
+  const py = Math.ceil(h * escalaGuardada);
   const imagem = atual?.imagem ?? document.createElement('canvas');
   if (imagem.width !== px) imagem.width = px;
   if (imagem.height !== py) imagem.height = py;
@@ -129,9 +169,27 @@ function fundoGuardado(
   pincel.setTransform(1, 0, 0, 1, 0, 0);
   pincel.fillStyle = cenario.chao;
   pincel.fillRect(0, 0, px, py);
-  pincel.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala);
+  pincel.setTransform(
+    escalaGuardada,
+    0,
+    0,
+    escalaGuardada,
+    -x0 * escalaGuardada,
+    -y0 * escalaGuardada,
+  );
   pintarFundo(pincel, pista, cenario, chuva, vista.zoom, vista.letra);
-  const novo = { imagem, pista, cenario, chuva, escala, x0, y0, largura: w, altura: h };
+  const novo = {
+    imagem,
+    pista,
+    cenario,
+    chuva,
+    escala: escalaGuardada,
+    reduzida,
+    x0,
+    y0,
+    largura: w,
+    altura: h,
+  };
   FUNDOS.set(contexto, novo);
   return novo;
 }
@@ -206,7 +264,7 @@ const AMBAR = '#f5c400';
 /** Distância (em voltas) em que o carro de trás já sai para o lado. */
 const COLADO_NA_TELA = 0.008;
 /** Quanto o carro sai para o lado (a pista tem 40 de largura). */
-const DESVIO_LATERAL = 10;
+const DESVIO_LATERAL = 7;
 
 export function desenharCorrida(
   contexto: CanvasRenderingContext2D,
@@ -223,8 +281,9 @@ export function desenharCorrida(
   const escala = (Math.min(largura, altura) / (1000 + MARGEM * 2)) * zoom;
   const centroX = centroNoLimite(camera.x, largura / (2 * escala));
   const centroY = centroNoLimite(camera.y, altura / (2 * escala));
-  // Os textos crescem menos que a pista no zoom, para não tapar os carros.
-  const letra = 1 / Math.sqrt(zoom);
+  // Os textos crescem menos que a pista no zoom, para não tapar os carros; de
+  // perto (zoom acima de 3) ficam do mesmo tamanho na tela.
+  const letra = zoom <= 3 ? 1 / Math.sqrt(zoom) : Math.sqrt(3) / zoom;
 
   const { cenario } = prova;
   contexto.setTransform(1, 0, 0, 1, 0, 0);
@@ -387,7 +446,7 @@ export function desenharCorrida(
       else contexto.lineTo(x, y);
     }
     contexto.strokeStyle = gradiente;
-    contexto.lineWidth = carro.drs ? 13 : 10;
+    contexto.lineWidth = (carro.drs ? 13 : 10) * ESCALA_DO_CARRO;
     contexto.stroke();
 
     // Vento: riscos passando pelo seu carro, mais fortes perto da velocidade máxima.
@@ -454,6 +513,13 @@ export function desenharCorrida(
     let [x, y] = pista.pontoEm(posicao.progresso);
     const [fx, fy] = pista.pontoEm(posicao.progresso + 0.003);
     let direcao = Math.atan2(fy - y, fx - x);
+    // O volante: quanto a pista vira logo à frente.
+    const [gx, gy] = pista.pontoEm(posicao.progresso + 0.006);
+    let virada = Math.atan2(gy - fy, gx - fx) - direcao;
+    if (virada > Math.PI) virada -= Math.PI * 2;
+    if (virada < -Math.PI) virada += Math.PI * 2;
+    let esterco = Math.max(-0.35, Math.min(0.35, virada * 2.5));
+    const tamanho = (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) * ESCALA_DO_CARRO;
     const desvio = lados.get(indice) ?? 0;
     if (desvio) {
       x += -Math.sin(direcao) * desvio;
@@ -465,6 +531,7 @@ export function desenharCorrida(
       x = noPit.x;
       y = noPit.y;
       direcao = noPit.direcao;
+      esterco = 0;
     } else if (posicao.noBox) {
       // No box: um pouco para dentro da pista, perto da linha, de lado.
       x += Math.cos(angulo) * 38;
@@ -479,6 +546,7 @@ export function desenharCorrida(
       contexto.save();
       contexto.translate(x, y);
       contexto.rotate(direcao);
+      contexto.scale(tamanho, tamanho);
       contexto.fillStyle = 'rgba(200, 220, 255, 0.10)';
       contexto.beginPath();
       contexto.ellipse(-4, 0, 26, 9, 0, 0, Math.PI * 2);
@@ -508,7 +576,7 @@ export function desenharCorrida(
       if (carro.destaque === 'rival') brilhos.push(['0, 210, 255', 0.2]);
       if (carro.lider) brilhos.push(['255, 200, 40', 0.28 + onda(2000) * 0.08]);
       for (const [cor, forca] of brilhos) {
-        const raio = 40 + (carro.destaque === 'voce' ? onda(1400) * 5 : 0);
+        const raio = (40 + (carro.destaque === 'voce' ? onda(1400) * 5 : 0)) * tamanho;
         const luz = contexto.createRadialGradient(x, y, 4, x, y, raio);
         luz.addColorStop(0, `rgba(${cor}, ${forca})`);
         luz.addColorStop(1, `rgba(${cor}, 0)`);
@@ -531,21 +599,39 @@ export function desenharCorrida(
       contexto.strokeStyle = '#f5c400';
       contexto.lineWidth = 4;
       contexto.beginPath();
-      contexto.arc(0, 0, 30, 0, Math.PI * 2);
+      contexto.arc(0, 0, 30 * tamanho, 0, Math.PI * 2);
       contexto.stroke();
       contexto.restore();
     }
 
-    const tamanho = carro.destaque === 'voce' ? 1.35 : carro.destaque ? 1.2 : 1;
-    desenharCarro(
-      contexto,
-      x,
-      y,
-      direcao,
-      tamanho,
-      posicao.ativo ? carro.cor : '#5a5a60',
-      carro.destaque,
-    );
+    const foto = posicao.ativo ? carro.foto?.imagem : null;
+    if (carro.foto && foto?.complete && foto.naturalWidth > 0) {
+      desenharCarroComFoto(contexto, {
+        x,
+        y,
+        direcao,
+        tamanho,
+        foto: carro.foto,
+        destaque: carro.destaque,
+        esterco,
+        // Quanto o carro andou (no mundo): as rodas giram com ele.
+        andou: posicao.progresso * comprimentoDaPista(pista),
+        kmh: posicao.noBox || noPit?.parado ? 0 : (carro.kmh ?? 0),
+        corDoPneu: carro.corDoPneu ?? null,
+        giroDaCamera: camera.giro ?? 0,
+        leve: Boolean(cenario?.leve),
+      });
+    } else {
+      desenharCarro(
+        contexto,
+        x,
+        y,
+        direcao,
+        tamanho,
+        posicao.ativo ? carro.cor : '#5a5a60',
+        carro.destaque,
+      );
+    }
     if (noPit?.parado && posicao.ativo) {
       desenharEquipeDoBox(contexto, noPit, carro.cor, zoom, Boolean(cenario?.leve), agora, tamanho);
     }
@@ -557,7 +643,7 @@ export function desenharCorrida(
       contexto.arc(
         x - Math.cos(direcao) * atras,
         y - Math.sin(direcao) * atras,
-        2.6,
+        1.6,
         0,
         Math.PI * 2,
       );
@@ -573,7 +659,7 @@ export function desenharCorrida(
         contexto.arc(
           x - Math.cos(direcao) * atras,
           y - Math.sin(direcao) * atras,
-          2.4,
+          1.5,
           0,
           Math.PI * 2,
         );
@@ -603,7 +689,7 @@ export function desenharCorrida(
       carro.curto &&
       zoom > 1.2 &&
       posicao.ativo &&
-      !siglas.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 34)
+      !siglas.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 20)
     ) {
       siglas.push([x, y]);
       // De perto, os outros também ganham nome (a sigla, pequena).
@@ -774,7 +860,7 @@ function desenharSafetyCar(
   contexto.save();
   contexto.translate(x, y);
   contexto.rotate(direcao);
-  contexto.scale(1.25, 1.25);
+  contexto.scale(1.25 * ESCALA_DO_CARRO, 1.25 * ESCALA_DO_CARRO);
   // Sombra.
   contexto.fillStyle = 'rgba(0,0,0,0.5)';
   contexto.beginPath();
@@ -817,6 +903,140 @@ function desenharSafetyCar(
 function rgb(cor: string) {
   const hex = /^#([0-9a-f]{6})$/i.exec(cor)?.[1] ?? 'ffffff';
   return [0, 2, 4].map((inicio) => Number.parseInt(hex.slice(inicio, inicio + 2), 16)).join(', ');
+}
+
+interface CarroComFoto {
+  x: number;
+  y: number;
+  direcao: number;
+  tamanho: number;
+  foto: FotoDoCarro;
+  destaque: CarroNoDesenho['destaque'];
+  esterco: number;
+  andou: number;
+  kmh: number;
+  corDoPneu: string | null;
+  giroDaCamera: number;
+  leve: boolean;
+}
+
+/** Riscos na banda de rodagem e letras na lateral por volta do pneu. */
+const RISCOS_DO_PNEU = 4;
+
+/**
+ * O carro de verdade: a foto de cima (feita do 3D com a luz da pista), com as
+ * rodas girando por cima. A câmera é tratada como um drone um pouco atrás e
+ * acima: de cada pneu só aparece a lateral virada para ela (a de baixo da
+ * tela), mais larga quanto mais o pneu está de frente para a câmera. Rápido,
+ * os riscos viram borrão, como numa foto de verdade.
+ */
+function desenharCarroComFoto(contexto: CanvasRenderingContext2D, carro: CarroComFoto) {
+  const { foto, tamanho } = carro;
+  const imagem = foto.imagem;
+  if (!imagem) return;
+  const comprimento = COMPRIMENTO_DO_CARRO;
+  const altura = comprimento * foto.proporcao;
+  contexto.save();
+  contexto.translate(carro.x, carro.y);
+  contexto.rotate(carro.direcao);
+  contexto.scale(tamanho, tamanho);
+
+  // Sombra macia embaixo.
+  contexto.fillStyle = 'rgba(0,0,0,0.38)';
+  contexto.beginPath();
+  contexto.ellipse(1.5, 2, comprimento * 0.47, altura * 0.42, 0, 0, Math.PI * 2);
+  contexto.fill();
+
+  contexto.drawImage(imagem, -comprimento / 2, -altura / 2, comprimento, altura);
+
+  // O borrão: acima de ~120 km/h os riscos somem num cinza liso.
+  const borrao = Math.min(1, carro.kmh / 140);
+  // Para que lado fica "baixo da tela" no desenho do carro.
+  const baixo = Math.PI / 2 - carro.giroDaCamera;
+  for (const [x0, x1, y0, y1] of foto.rodas) {
+    const rx = ((x0 + x1) / 2) * comprimento - comprimento / 2;
+    const ry = ((y0 + y1) / 2) * altura - altura / 2;
+    const w = (x1 - x0) * comprimento * 1.04;
+    const h = (y1 - y0) * altura * 1.06;
+    const frente = x0 > 0.5;
+    const giro = frente ? carro.esterco : 0;
+    // Diâmetro do pneu = o comprimento dele visto de cima.
+    const voltas = carro.andou / (Math.PI * w * tamanho);
+    contexto.save();
+    contexto.translate(rx, ry);
+    contexto.rotate(giro);
+    if (frente && Math.abs(giro) > 0.02) {
+      // Esterçando, a roda sai um pouco da carenagem: redesenha o pneu por cima.
+      contexto.fillStyle = '#141417';
+      contexto.beginPath();
+      contexto.roundRect(-w / 2, -h / 2, w, h, h * 0.28);
+      contexto.fill();
+    }
+    contexto.beginPath();
+    contexto.roundRect(-w / 2, -h / 2, w, h, h * 0.28);
+    contexto.save();
+    contexto.clip();
+    if (!carro.leve && borrao < 1) {
+      // Riscos da banda de rodagem andando para trás.
+      const fase = (((voltas * RISCOS_DO_PNEU) % 1) + 1) % 1;
+      contexto.fillStyle = `rgba(255,255,255,${0.16 * (1 - borrao)})`;
+      for (let k = -1; k <= RISCOS_DO_PNEU; k += 1) {
+        const px = w / 2 - ((k + fase) / RISCOS_DO_PNEU) * w;
+        contexto.fillRect(px - w * 0.05, -h / 2, w * 0.1, h);
+      }
+    } else if (borrao >= 1) {
+      contexto.fillStyle = 'rgba(255,255,255,0.05)';
+      contexto.fillRect(-w / 2, -h / 2, w, h);
+    }
+    // A lateral virada para a câmera: só a de fora, e só se olha para baixo.
+    const fora = ry > 0 ? 1 : -1;
+    const vis = Math.cos(carro.direcao + giro + (fora > 0 ? Math.PI / 2 : -Math.PI / 2) - baixo);
+    if (vis >= 0.2) {
+      const sw = h * 0.32 * vis;
+      const sy = fora > 0 ? h / 2 - sw : -h / 2;
+      contexto.fillStyle = '#202024';
+      contexto.fillRect(-w / 2, sy, w, sw);
+      if (carro.corDoPneu) {
+        contexto.globalAlpha = 0.9;
+        contexto.fillStyle = carro.corDoPneu;
+        contexto.fillRect(-w / 2, sy + sw * 0.35, w, sw * 0.3);
+        contexto.globalAlpha = 1;
+      }
+      if (!carro.leve) {
+        // As letras da lateral passam com o giro; rápido, viram um risco claro.
+        const fase = (((voltas * 2) % 1) + 1) % 1;
+        if (borrao < 1) {
+          contexto.fillStyle = `rgba(245,245,245,${0.75 * (1 - borrao)})`;
+          for (let k = -1; k <= 1; k += 1) {
+            const px = w / 2 - (k + fase) * w;
+            contexto.fillRect(px - w * 0.22, sy + sw * 0.4, w * 0.44, Math.max(0.25, sw * 0.2));
+          }
+        }
+        if (borrao > 0) {
+          contexto.fillStyle = `rgba(245,245,245,${0.22 * borrao})`;
+          contexto.fillRect(-w / 2, sy + sw * 0.4, w, Math.max(0.25, sw * 0.2));
+        }
+      }
+    }
+    contexto.restore();
+    contexto.restore();
+  }
+
+  // O seu carro e o rival ganham um contorno fino (achar o carro em 2 s).
+  if (carro.destaque) {
+    contexto.strokeStyle = carro.destaque === 'voce' ? 'rgba(255,255,255,0.9)' : '#00d2ff';
+    contexto.lineWidth = 1.4;
+    contexto.beginPath();
+    contexto.roundRect(
+      -comprimento / 2 - 2,
+      -altura / 2 - 2,
+      comprimento + 4,
+      altura + 4,
+      altura * 0.5,
+    );
+    contexto.stroke();
+  }
+  contexto.restore();
 }
 
 /**

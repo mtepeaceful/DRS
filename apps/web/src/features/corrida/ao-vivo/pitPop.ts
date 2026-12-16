@@ -64,7 +64,7 @@ export interface DadosDoPitPop {
   textos: TextosDoPitPop;
 }
 
-const COMPOSTO: Record<Composto, string> = {
+export const COR_DO_COMPOSTO: Record<Composto, string> = {
   macio: '#e10600',
   medio: '#f5c400',
   duro: '#f2f2f2',
@@ -610,7 +610,7 @@ export class CenaDoPitPop {
     esterco: number,
     gasto: number,
   ) {
-    const cor = COMPOSTO[composto];
+    const cor = COR_DO_COMPOSTO[composto];
     c.save();
     c.translate(x, y);
     c.rotate(esterco);

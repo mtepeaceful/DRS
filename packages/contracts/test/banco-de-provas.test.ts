@@ -25,6 +25,7 @@ const neutro: EfeitoMedido = {
   segundos: { reta: 0, mista: 0, travada: 0 },
   posicoes: 0,
   quebra: 0,
+  pecas: 0,
   desgaste: 0,
   bateria: 0,
   clipping: 0,
@@ -73,7 +74,9 @@ describe('banco de provas', () => {
     // No motor v12 a reta depende também da energia: a asa de carga quase não
     // perde na reta. Ela ainda ganha bem menos lá do que na pista travada.
     expect(carga?.reta).toBeGreaterThan(carga?.travada ?? 0);
-    expect(peca('motor/evolucao')?.efeito.segundos.reta).toBeLessThan(-0.1);
+    // Motor v18: o motor evolução gasta a peça mais rápido (perde um pouco no fim),
+    // mas ainda ganha bem na reta.
+    expect(peca('motor/evolucao')?.efeito.segundos.reta).toBeLessThan(-0.07);
 
     // Peças de aparência (pneus) ficam de fora.
     expect(linhas.some((l) => l.categoria === 'pneus')).toBe(false);

@@ -28,6 +28,8 @@ export interface TextosDoRadio {
   bateriaBaixa: (bateria: number) => string;
   boostLiberado: (distancia: string) => string;
   dano: string;
+  /** Integridade das peças: o aviso da peça do seu carro (crítica, quebrada ou defeito). */
+  peca?: (evento: EventoAoVivo) => string;
   semBateria: string;
   chuva: string;
   chuvaForte: string;
@@ -219,6 +221,17 @@ export function mensagensDoRadio(
           break;
         case 'bateria':
           if (meu) mensagens.push({ id, quem: 'equipe', volta: numero, texto: t.semBateria });
+          break;
+        case 'peca':
+          if (meu && t.peca) {
+            mensagens.push({
+              id,
+              quem: 'equipe',
+              volta: numero,
+              texto: t.peca(evento),
+              urgente: true,
+            });
+          }
           break;
         case 'toque':
           if (meu || evento.alvo === voce) {

@@ -1,6 +1,6 @@
-import type { EventoAoVivo } from '@drs/contracts';
+import { type EventoAoVivo, PECAS_CONSERTAVEIS } from '@drs/contracts';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
-import { TEXTOS_DA_CORRIDA } from '../textos';
+import { NOME_DA_PECA, TEXTOS_DA_CORRIDA } from '../textos';
 import type { QuemFala, TextosDoRadio } from './radio';
 
 export const TEXTOS_DO_RADIO = {
@@ -28,6 +28,14 @@ export const TEXTOS_DO_RADIO = {
       `DRS liberado, ${distancia}! Aperte o DRS (ou Espaço) na reta.`,
     atacado: (quem: string) => `${quem} está a menos de 1 s com DRS. A equipe cuida da defesa.`,
     furo: 'Furou! Volta devagar para o box, vamos trocar.',
+    peca: (peca: string, valor: number, defeito: boolean, consertavel: boolean) =>
+      defeito
+        ? `Problema de repente: ${peca} caiu para ${valor}%.${consertavel ? ' Dá para consertar no box.' : ' Poupe o carro.'}`
+        : valor <= 0
+          ? `${peca} quebrou! Box, box: vamos consertar.`
+          : consertavel
+            ? `${peca} em ${valor}%, crítico. Box para consertar.`
+            : `${peca} em ${valor}%, crítico. Poupe no econômico ou ele quebra.`,
     pneuNoLimite: (desgaste: number) =>
       desgaste >= 95
         ? `Pneu em ${desgaste}%! Passou de 100% pode furar. Box agora!`
@@ -61,6 +69,14 @@ export const TEXTOS_DO_RADIO = {
       `DRS enabled, ${distancia}! Press DRS (or Space) on the straight.`,
     atacado: (quem: string) => `${quem} is within 1 s with DRS. The team handles the defence.`,
     furo: 'Puncture! Bring it back slowly, we will change it.',
+    peca: (peca: string, valor: number, defeito: boolean, consertavel: boolean) =>
+      defeito
+        ? `Sudden problem: ${peca} down to ${valor}%.${consertavel ? ' We can fix it in the pits.' : ' Look after the car.'}`
+        : valor <= 0
+          ? `${peca} is broken! Box, box: we will repair it.`
+          : consertavel
+            ? `${peca} at ${valor}%, critical. Box to repair it.`
+            : `${peca} at ${valor}%, critical. Save it in economy or it will fail.`,
     pneuNoLimite: (desgaste: number) =>
       desgaste >= 95
         ? `Tyres at ${desgaste}%! Past 100% they can puncture. Box now!`
@@ -94,6 +110,16 @@ export function useTextosDoRadio(): TextosDoRadio {
     drsLiberado: t.drsLiberado,
     atacado: t.atacado,
     furo: t.furo,
+    peca: (evento) => {
+      const peca = evento.peca ?? 'motor';
+      const nomeDaPeca = NOME_DA_PECA[locale.startsWith('en') ? 'en' : 'pt'][peca];
+      return t.peca(
+        nomeDaPeca.charAt(0).toUpperCase() + nomeDaPeca.slice(1),
+        evento.integridade ?? 0,
+        Boolean(evento.defeito),
+        PECAS_CONSERTAVEIS.includes(peca),
+      );
+    },
     pneuNoLimite: t.pneuNoLimite,
     paradaDeOutro: t.paradaDeOutro,
     chefe: t.chefe,

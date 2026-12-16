@@ -18,6 +18,24 @@ import {
 import { pinturaGuardavel } from './sua-pintura.js';
 import { paradaJogadaSchema, tempoDaParadaJogada } from './pit-pop.js';
 import {
+  chanceDeQuebrarAPeca,
+  DESGASTE_DAS_PECAS,
+  fatorDaPista,
+  fatorDoModo,
+  fragilidadeDasPecas,
+  type IntegridadeDasPecas,
+  integridadeDasPecasSchema,
+  PECAS_CONSERTAVEIS,
+  PECAS_CRITICAS,
+  PECAS_DO_CARRO,
+  type PecaDoCarro,
+  pecaDoDefeito,
+  pecasNovas,
+  perdaDasPecas,
+  piorConsertavel,
+  tempoDoConserto,
+} from './pecas-na-corrida.js';
+import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
   type NotasDoPiloto,
@@ -602,6 +620,11 @@ export const decisaoDaVoltaSchema = z.object({
    * equipe fez sozinha). O tempo parado sai das notas, não da sorte.
    */
   parada: paradaJogadaSchema.optional(),
+  /**
+   * Integridade das peças (versões 18 e 19): consertar as peças no box nesta
+   * parada (sem: a equipe conserta o que estiver abaixo de 70%).
+   */
+  conserto: z.boolean().optional(),
 });
 
 export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
@@ -667,6 +690,8 @@ export const estadoDoCarroSchema = z.object({
   parciais: z.array(z.number()).length(2).optional(),
   /** Motor realista: velocidade média da volta (km/h), do comprimento real da pista. */
   kmh: z.number().int().optional(),
+  /** Integridade das peças, em % (versões 18 e 19). */
+  pecas: integridadeDasPecasSchema.optional(),
 });
 
 export type EstadoDoCarro = z.infer<typeof estadoDoCarroSchema>;
@@ -699,6 +724,7 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'furo',
   'tentativa',
   'overtake',
+  'peca',
 ] as const;
 
 export const eventoAoVivoSchema = z.object({
@@ -730,6 +756,14 @@ export const eventoAoVivoSchema = z.object({
   defesa: z.enum(LADOS_DO_DUELO).optional(),
   /** Motor realista: o setor da tentativa e da ultrapassagem (1 = reta principal). */
   setor: z.number().int().min(1).max(3).optional(),
+  /**
+   * Integridade das peças: a peça do aviso (ou da quebra), como ficou, se foi
+   * um defeito de repente; na parada, se consertou as peças.
+   */
+  peca: z.enum(PECAS_DO_CARRO).optional(),
+  integridade: z.number().int().optional(),
+  defeito: z.boolean().optional(),
+  conserto: z.boolean().optional(),
 });
 
 export type EventoAoVivo = z.infer<typeof eventoAoVivoSchema>;
@@ -768,6 +802,16 @@ export const carroNaTelaSchema = z.object({
   pintura: z.string().max(60).optional(),
   /** A nota dos mecânicos (o ritmo do Pit Pop). */
   mecanicos: z.number().int().min(0).max(100).optional(),
+  /** A ficha resumida do carro (0 a 100), para o painel da corrida. */
+  ficha: z
+    .object({
+      reta: z.number().int(),
+      curva: z.number().int(),
+      tracao: z.number().int(),
+      energia: z.number().int(),
+      confiabilidade: z.number().int(),
+    })
+    .optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -817,6 +861,13 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
     ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
+    ficha: {
+      reta: Math.round(carro.atributos.reta ?? 0),
+      curva: Math.round(carro.atributos.curva ?? 0),
+      tracao: Math.round(carro.atributos.tracao ?? 0),
+      energia: Math.round(carro.atributos.energia ?? 0),
+      confiabilidade: Math.round(carro.atributos.confiabilidade ?? 0),
+    },
   };
 }
 
@@ -912,6 +963,10 @@ interface Piloto {
   /** Eficiência da recarga (motor realista; 1 nos outros). */
   eficiencia: number;
   dano: boolean;
+  /** Integridade das peças (versões 18 e 19). */
+  pecas: IntegridadeDasPecas;
+  /** O quanto este carro gasta cada peça (fragilidade × um pouco de sorte da largada). */
+  gastoDasPecas: Record<PecaDoCarro, number>;
   /** O efeito do acerto escolhido (regras da temporada). */
   acerto: ReturnType<typeof efeitoDoAcerto> | null;
 }
@@ -961,6 +1016,12 @@ export interface PedidoDaCorridaAoVivo {
    * confiabilidade e o Overtake ajuda mais (padrão: sim; as versões até 15 não têm).
    */
   pecasComCusto?: boolean | undefined;
+  /**
+   * Integridade das peças (com as peças com custo): 7 peças que se gastam,
+   * têm defeito, se machucam em incidentes e se consertam no box; a quebra
+   * vem delas (padrão: sim; as versões até 17 não têm).
+   */
+  desgasteDasPecas?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -1017,6 +1078,8 @@ export class CorridaAoVivo {
   readonly asaAtiva: boolean;
   /** Peças com custo: quebra pela confiabilidade e Overtake mais forte (versões 16 e 17). */
   readonly pecasComCusto: boolean;
+  /** Integridade das peças: desgaste, defeito, dano em incidente e conserto (versões 18 e 19). */
+  readonly desgasteDasPecas: boolean;
   private readonly precisaParaPassar: number;
   /** Se o DRS valia na volta anterior (para avisar quando liga e desliga). */
   private drsAntes = false;
@@ -1037,6 +1100,7 @@ export class CorridaAoVivo {
     this.realista = this.temporada && (pedido.realista ?? true);
     this.asaAtiva = this.realista && (pedido.asaAtiva ?? true);
     this.pecasComCusto = this.asaAtiva && (pedido.pecasComCusto ?? true);
+    this.desgasteDasPecas = this.pecasComCusto && (pedido.desgasteDasPecas ?? true);
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.climas = climasDaCorrida(
       pedido.semente,
@@ -1044,7 +1108,7 @@ export class CorridaAoVivo {
       pedido.voltas,
       pedido.clima ?? 'pista',
     );
-    this.pilotos = pedido.carros.map((carro) => {
+    this.pilotos = pedido.carros.map((carro, indiceDoCarro) => {
       const capacidade = this.realista
         ? capacidadeRealista(carro.atributos.energia)
         : capacidadeDaBateria(carro.atributos.energia);
@@ -1063,6 +1127,8 @@ export class CorridaAoVivo {
         semBateria: false,
         eficiencia: this.realista ? eficienciaDaRecarga(carro.atributos.energia) : 1,
         dano: false,
+        pecas: pecasNovas(),
+        gastoDasPecas: this.gastoDasPecasDoCarro(carro, indiceDoCarro),
         acerto: this.temporada ? efeitoDoAcerto(this.acertoDoCarro(carro), pedido.circuito) : null,
       };
     });
@@ -1110,6 +1176,174 @@ export class CorridaAoVivo {
   pneuDoCarro(indice: number) {
     const piloto = this.pilotos[indice];
     return piloto ? { composto: piloto.composto, desgaste: piloto.desgaste } : null;
+  }
+
+  /** A integridade das peças de um carro (null fora das versões 18 e 19). */
+  pecasDoCarro(indice: number): IntegridadeDasPecas | null {
+    const piloto = this.pilotos[indice];
+    return piloto && this.desgasteDasPecas ? this.pecasNaTela(piloto) : null;
+  }
+
+  private pecasNaTela(piloto: Piloto): IntegridadeDasPecas {
+    return Object.fromEntries(
+      PECAS_DO_CARRO.map((peca) => [
+        peca,
+        Math.min(100, Math.max(0, Math.round(piloto.pecas[peca]))),
+      ]),
+    ) as IntegridadeDasPecas;
+  }
+
+  /** O gasto de cada peça deste carro por volta: fragilidade e um pouco de sorte (±20%). */
+  private gastoDasPecasDoCarro(carro: CarroNaLargada, indice: number) {
+    // As peças da garagem pesam pouco no desgaste: o custo delas vem nos defeitos e na quebra.
+    const fragil = fragilidadeDasPecas(
+      carro.atributos.confiabilidade ?? 50,
+      confiabilidadeDasPecas(carro.montagem),
+      0.3,
+    );
+    const sorte = this.sorte(0, indice, 20);
+    return Object.fromEntries(
+      PECAS_DO_CARRO.map((peca) => [
+        peca,
+        DESGASTE_DAS_PECAS.porVolta[peca] * fragil * (0.8 + sorte() * 0.4),
+      ]),
+    ) as Record<PecaDoCarro, number>;
+  }
+
+  /** Tira integridade de uma peça e avisa no rádio quando ela fica crítica ou quebra. */
+  private machucar(
+    volta: number,
+    indice: number,
+    peca: PecaDoCarro,
+    perda: number,
+    eventos: EventoAoVivo[],
+    defeito = false,
+  ) {
+    const piloto = this.pilotos[indice] as Piloto;
+    const antes = piloto.pecas[peca];
+    const depois = Math.max(0, antes - perda);
+    piloto.pecas[peca] = depois;
+    if (piloto.tempo === null) return;
+    const critica = DESGASTE_DAS_PECAS.critica;
+    const consertavel = PECAS_CONSERTAVEIS.includes(peca);
+    if (
+      defeito ||
+      (antes >= critica && depois < critica) ||
+      (consertavel && antes > 0 && depois <= 0)
+    ) {
+      eventos.push({
+        volta,
+        tipo: 'peca',
+        carro: indice,
+        peca,
+        integridade: Math.round(depois),
+        ...(defeito ? { defeito: true } : {}),
+      });
+    }
+  }
+
+  /**
+   * Começo da volta (versões 18 e 19): um defeito de repente e a chance de a
+   * peça crítica quebrar. Devolve a peça que tirou o carro (motor ou câmbio).
+   */
+  private pecasNoComeco(
+    volta: number,
+    indice: number,
+    eventos: EventoAoVivo[],
+    fator: number,
+    neutra: Neutralizacao | null,
+  ): PecaDoCarro | null {
+    const piloto = this.pilotos[indice] as Piloto;
+    const sorte = this.sorte(volta, indice, 21);
+    const risco = neutra ? 0.3 : MOTOR[piloto.motor].risco;
+    const fragil = fragilidadeDasPecas(
+      piloto.carro.atributos.confiabilidade ?? 50,
+      confiabilidadeDasPecas(piloto.carro.montagem),
+    );
+    if (sorte() < DESGASTE_DAS_PECAS.defeito * fator * fragil * risco) {
+      const peca = pecaDoDefeito(sorte());
+      const { minimo, variacao } = DESGASTE_DAS_PECAS.perdaDoDefeito;
+      this.machucar(volta, indice, peca, minimo + sorte() * variacao, eventos, true);
+    }
+    for (const peca of PECAS_DO_CARRO) {
+      const valor = piloto.pecas[peca];
+      const sorteio = sorte();
+      if (valor <= 0 && !PECAS_CRITICAS.includes(peca)) continue;
+      if (sorteio >= chanceDeQuebrarAPeca(valor, fator, fragil)) continue;
+      if (PECAS_CRITICAS.includes(peca)) {
+        piloto.pecas[peca] = 0;
+        return peca;
+      }
+      this.machucar(volta, indice, peca, valor, eventos);
+    }
+    return null;
+  }
+
+  /** O gasto das peças na volta, pelo carro, modo do motor, pista, clima e Overtake. */
+  private gastarPecas(
+    volta: number,
+    indice: number,
+    clima: Clima,
+    neutra: Neutralizacao | null,
+    overtake: boolean,
+    eventos: EventoAoVivo[],
+  ) {
+    const piloto = this.pilotos[indice] as Piloto;
+    const pesos = pesosDeRitmo(this.pedido.circuito, clima);
+    const fator = (12 / this.voltas) * (neutra ? DESGASTE_DAS_PECAS.neutralizada : 1);
+    for (const peca of PECAS_DO_CARRO) {
+      let gasto =
+        piloto.gastoDasPecas[peca] *
+        fatorDaPista(peca, pesos) *
+        fatorDoModo(peca, piloto.motor, clima !== 'seco') *
+        fator;
+      if (overtake && peca === 'ers') gasto += 1.5 * (12 / this.voltas);
+      this.machucar(volta, indice, peca, gasto, eventos);
+    }
+  }
+
+  /** O que cada incidente machuca (versões 18 e 19), com a sorte de um canal só dele. */
+  private pecasNoIncidente(
+    volta: number,
+    indice: number,
+    tipo: 'erro' | 'dano' | 'toque' | 'batida' | 'furo',
+    eventos: EventoAoVivo[],
+  ) {
+    if (!this.desgasteDasPecas) return;
+    const piloto = this.pilotos[indice] as Piloto;
+    const sorte = this.sorte(volta, indice, 22);
+    const machucar = (peca: PecaDoCarro, perda: number) =>
+      this.machucar(volta, indice, peca, perda, eventos);
+    switch (tipo) {
+      case 'erro':
+        // Rodada: a suspensão sente e, às vezes, a asa de trás raspa.
+        machucar('suspensao', 8 + sorte() * 22);
+        if (sorte() < 0.4) machucar('asaTraseira', 10 + sorte() * 20);
+        break;
+      case 'dano':
+        // Asa perdida (bandeira preta e laranja): a dianteira fica no chão.
+        machucar('asaDianteira', Math.max(0, piloto.pecas.asaDianteira - (10 + sorte() * 20)));
+        break;
+      case 'toque':
+        machucar('asaDianteira', 5 + sorte() * 20);
+        if (sorte() < 0.35) machucar('suspensao', 5 + sorte() * 15);
+        break;
+      case 'furo':
+        machucar('suspensao', 10 + sorte() * 15);
+        if (sorte() < 0.5) machucar('asaTraseira', 5 + sorte() * 15);
+        break;
+      case 'batida':
+        // O carro sai da corrida; as peças ficam como na foto do acidente.
+        for (const peca of ['asaDianteira', 'suspensao', 'asaTraseira', 'freios'] as const) {
+          piloto.pecas[peca] = Math.min(piloto.pecas[peca], sorte() * 30);
+        }
+        break;
+    }
+  }
+
+  /** Conserta as peças consertáveis (no box ou na bandeira vermelha). */
+  private consertar(piloto: Piloto) {
+    for (const peca of PECAS_CONSERTAVEIS) piloto.pecas[peca] = 100;
   }
 
   /** A sorte de uma volta, de um carro e de um canal. */
@@ -1201,6 +1435,7 @@ export class CorridaAoVivo {
       box,
       boost,
       ...(piloto.dano ? { dano: true } : {}),
+      ...(this.desgasteDasPecas ? { pecas: this.pecasNaTela(piloto) } : {}),
       ...(this.temporada
         ? {
             // Com a asa ativa não há DRS: o campo some (a tela sabe que é 2026).
@@ -1430,6 +1665,21 @@ export class CorridaAoVivo {
             : 'normal';
     }
 
+    let conserto: boolean | undefined;
+    if (this.desgasteDasPecas) {
+      // Peça consertável crítica: a equipe chama para o box.
+      const pior = piorConsertavel(piloto.pecas);
+      if (!box && faltam >= 1 && pior < DESGASTE_DAS_PECAS.critica) {
+        box = certo ?? this.slickPara(faltam);
+      }
+      conserto = pior < DESGASTE_DAS_PECAS.consertaAbaixoDe;
+      // Motor ou câmbio cansados: a equipe poupa.
+      const cansado = Math.min(piloto.pecas.motor, piloto.pecas.cambio);
+      if (cansado < 20) motor = 'economico';
+      else if (cansado < 35 && motor === 'ataque') motor = 'normal';
+    }
+    const comConserto = conserto === undefined ? {} : { conserto };
+
     const boost = this.realista
       ? this.podeUsarBoost(indice) &&
         piloto.bateria / piloto.capacidade > 0.35 &&
@@ -1441,7 +1691,7 @@ export class CorridaAoVivo {
               : 0.5)
       : this.podeUsarBoost(indice) && sorte() < 0.45;
     const duelo = this.temporada ? this.dueloAutomatico(indice, proxima) : {};
-    if (!this.incidentes) return { box, motor, boost, ...duelo };
+    if (!this.incidentes) return { box, motor, boost, ...duelo, ...comConserto };
 
     const neutra = this.neutralizada(proxima);
     const pneuNovo = certo ?? this.slickPara(faltam);
@@ -1454,7 +1704,7 @@ export class CorridaAoVivo {
       // Box barato: aproveita a neutralização.
       box = pneuNovo;
     }
-    return { box, motor, boost: boost && !neutra, ...duelo };
+    return { box, motor, boost: boost && !neutra, ...duelo, ...comConserto };
   }
 
   /** A bateria que o carro ganha (ou perde) numa volta neste modo (regras da temporada). */
@@ -1610,14 +1860,22 @@ export class CorridaAoVivo {
       piloto.motor = escolha.motor;
       const motor = MOTOR[piloto.motor];
 
-      // Quebra: cai com a confiabilidade e sobe no modo de ataque.
+      // Quebra: cai com a confiabilidade e sobe no modo de ataque. Com a
+      // integridade das peças, a quebra vem delas (o sorteio antigo só gira a sorte).
       const fragilidade = fragilidadeDaQuebra(piloto.carro, this.pecasComCusto);
-      if (sorte() < 0.0035 * fator * fragilidade * motor.risco) {
+      const sorteDaQuebra = sorte();
+      const quebrou = this.desgasteDasPecas
+        ? this.pecasNoComeco(volta, indice, eventos, fator, neutra)
+        : sorteDaQuebra < 0.0035 * fator * fragilidade * motor.risco
+          ? true
+          : null;
+      if (quebrou) {
         piloto.tempo = null;
         eventos.push({
           volta,
           tipo: 'quebra',
           carro: indice,
+          ...(typeof quebrou === 'string' ? { peca: quebrou } : {}),
           ...this.local(volta, indice, 'quebra'),
         });
         incidentes.push({ carro: indice, tipo: 'quebra' });
@@ -1632,7 +1890,15 @@ export class CorridaAoVivo {
         boxes[indice] = 0;
         piloto.composto = escolha.box;
         piloto.desgaste = 0;
-        eventos.push({ volta, tipo: 'parada', carro: indice, composto: escolha.box, parado: 0 });
+        if (this.desgasteDasPecas) this.consertar(piloto);
+        eventos.push({
+          volta,
+          tipo: 'parada',
+          carro: indice,
+          composto: escolha.box,
+          parado: 0,
+          ...(this.desgasteDasPecas ? { conserto: true } : {}),
+        });
       } else if (escolha.box) {
         const sorteDoBox = this.sorte(volta, indice, 10);
         const mecanicos = piloto.carro.mecanicos ?? 50;
@@ -1640,9 +1906,16 @@ export class CorridaAoVivo {
         const base = tempoParado(mecanicos);
         const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
         const lenta = !jogada && sorteDoBox() < chanceDeErroNoBox(mecanicos);
-        const parado = jogada
-          ? jogada.parado
-          : base + Math.abs(ruido(sorteDoBox)) * 0.15 + (lenta ? 3 + sorteDoBox() * 7 : 0);
+        const consertou =
+          this.desgasteDasPecas &&
+          (escolha.conserto ?? piorConsertavel(piloto.pecas) < DESGASTE_DAS_PECAS.consertaAbaixoDe);
+        const conserto = consertou ? tempoDoConserto(piloto.pecas) : 0;
+        const parado =
+          (jogada
+            ? jogada.parado
+            : base + Math.abs(ruido(sorteDoBox)) * 0.15 + (lenta ? 3 + sorteDoBox() * 7 : 0)) +
+          conserto;
+        if (consertou) this.consertar(piloto);
         const perdido =
           Math.round(
             (travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + espera + parado) * 1000,
@@ -1662,6 +1935,7 @@ export class CorridaAoVivo {
           ...(jogada ? { jogada: true } : {}),
           ...(lenta ? { lenta: true } : {}),
           ...(espera > 0 ? { espera: Math.round(espera * 10) / 10 } : {}),
+          ...(consertou ? { conserto: true } : {}),
         });
       }
 
@@ -1672,6 +1946,7 @@ export class CorridaAoVivo {
           if (sorteDoFuro() < 0.12) {
             // O pneu se desfez e o carro não volta.
             piloto.tempo = null;
+            this.pecasNoIncidente(volta, indice, 'batida', eventos);
             eventos.push({
               volta,
               tipo: 'furo',
@@ -1695,6 +1970,7 @@ export class CorridaAoVivo {
           boxes[indice] = perdido;
           tempo += perdido;
           eventos.push({ volta, tipo: 'furo', carro: indice });
+          this.pecasNoIncidente(volta, indice, 'furo', eventos);
           eventos.push({
             volta,
             tipo: 'parada',
@@ -1733,6 +2009,12 @@ export class CorridaAoVivo {
       if (neutra) {
         // Todos no mesmo ritmo lento: o VSC mantém as distâncias, o safety car junta o pelotão.
         tempo += circuito.tempoDaVolta * LENTIDAO[neutra];
+        if (this.desgasteDasPecas) {
+          // Com peça quebrada o carro nem acompanha o safety car.
+          tempo +=
+            PECAS_CONSERTAVEIS.filter((peca) => piloto.pecas[peca] <= 0).length *
+            DESGASTE_DAS_PECAS.arrastando;
+        }
         piloto.desgaste +=
           this.desgastePorVolta(piloto, piloto.composto, clima) * (neutra === 'sc' ? 0.4 : 0.5);
         piloto.bateria = Math.min(
@@ -1751,7 +2033,8 @@ export class CorridaAoVivo {
           GANHO_DO_DRS * (asas[indice] ?? 0) -
           (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) -
           (volta === 1 ? efeitoDaReacao(this.reacao(indice)).ganho : 0) +
-          (piloto.dano ? 0.6 : 0) +
+          (piloto.dano && !this.desgasteDasPecas ? 0.6 : 0) +
+          (this.desgasteDasPecas ? perdaDasPecas(piloto.pecas, pesosDeRitmo(circuito, clima)) : 0) +
           ruido(sorte) * 0.25;
 
         piloto.desgaste += this.desgastePorVolta(piloto, piloto.composto, clima);
@@ -1809,6 +2092,10 @@ export class CorridaAoVivo {
         }
       }
 
+      if (this.desgasteDasPecas) {
+        this.gastarPecas(volta, indice, clima, neutra, boosts[indice] ?? false, eventos);
+      }
+
       if (this.incidentes) {
         const risco =
           CHANCE_DE_INCIDENTE *
@@ -1838,6 +2125,7 @@ export class CorridaAoVivo {
               ...this.local(volta, indice, 'erro'),
             });
             incidentes.push({ carro: indice, tipo: 'erro' });
+            this.pecasNoIncidente(volta, indice, 'erro', eventos);
           } else if (tipo < 0.82 && !piloto.dano) {
             tempo += 1 + sorteDoIncidente() * 2;
             piloto.dano = true;
@@ -1848,9 +2136,11 @@ export class CorridaAoVivo {
               ...this.local(volta, indice, 'dano'),
             });
             incidentes.push({ carro: indice, tipo: 'dano' });
+            this.pecasNoIncidente(volta, indice, 'dano', eventos);
           } else {
             const forte = sorteDoIncidente() < 0.2;
             piloto.tempo = null;
+            this.pecasNoIncidente(volta, indice, 'batida', eventos);
             eventos.push({
               volta,
               tipo: 'batida',
@@ -2023,6 +2313,7 @@ export class CorridaAoVivo {
       const piloto = this.pilotos[indice] as Piloto;
       piloto.tempo = base + posicao * 0.4;
       piloto.dano = false;
+      if (this.desgasteDasPecas) this.consertar(piloto);
     }
     eventos.push({ volta, tipo: 'relargada' });
   }
@@ -2500,6 +2791,7 @@ export class CorridaAoVivo {
     const vitima = sorte() < 0.5 ? atras : frente;
     const alvo = this.pilotos[vitima] as Piloto;
     eventos.push({ volta, tipo: 'toque', carro: atras, alvo: frente });
+    for (const indice of [atras, frente]) this.pecasNoIncidente(volta, indice, 'toque', eventos);
 
     if (resultado < 0.6) {
       for (const indice of [atras, frente]) {
@@ -2514,8 +2806,10 @@ export class CorridaAoVivo {
       tempoDaVolta[vitima] = alvo.tempo - (antes[vitima] ?? 0);
       eventos.push({ volta, tipo: 'dano', carro: vitima, ...this.local(volta, vitima, 'dano') });
       incidentes.push({ carro: vitima, tipo: 'dano' });
+      this.pecasNoIncidente(volta, vitima, 'dano', eventos);
     } else {
       alvo.tempo = null;
+      this.pecasNoIncidente(volta, vitima, 'batida', eventos);
       tempoDaVolta[vitima] = null;
       eventos.push({
         volta,

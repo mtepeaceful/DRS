@@ -22,6 +22,7 @@ import {
   nivelDeRisco,
   VOLTA_DO_DRS,
   type VoltaDaCorrida,
+  tempoDoConserto,
 } from '@drs/contracts';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
@@ -65,6 +66,7 @@ import { useTextosDoRadio } from './textosDoRadio';
 import { mensagensDoRadio } from './radio';
 import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
+import { PainelDoCarro } from './PainelDoCarro';
 import {
   diferencaParaOLider,
   distanciaAteAFrente,
@@ -230,6 +232,8 @@ const TEXTOS = {
       `Parar no box no fim da volta ${volta} e pôr ${composto}?`,
     pararNoBox: 'Parar no box',
     naoParar: 'Não parar',
+    consertar: (segundos: number) =>
+      `Consertar as peças (+${segundos.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s parado)`,
     cancelarBox: 'Cancelar o box',
     semBox: 'Última volta: não dá mais para parar no box.',
     seguir: 'Seguir meu carro',
@@ -364,6 +368,8 @@ const TEXTOS = {
       `Pit at the end of lap ${volta} for ${composto}?`,
     pararNoBox: 'Pit now',
     naoParar: 'Stay out',
+    consertar: (segundos: number) =>
+      `Repair the parts (+${segundos.toLocaleString('en', { maximumFractionDigits: 1 })} s stopped)`,
     cancelarBox: 'Cancel the pit stop',
     semBox: 'Last lap: no more pit stops.',
     seguir: 'Follow my car',
@@ -414,7 +420,22 @@ const TEXTOS = {
 
 /** A decisão sem o Duelo de DRS (ele vale só na volta em que foi usado). */
 function semDuelo(decisao: DecisaoDaVolta): DecisaoDaVolta {
-  return { box: decisao.box, motor: decisao.motor, boost: decisao.boost };
+  return {
+    box: decisao.box,
+    motor: decisao.motor,
+    boost: decisao.boost,
+    ...(decisao.conserto === undefined ? {} : { conserto: decisao.conserto }),
+  };
+}
+
+/** O estado de um carro na volta em que ele está na tela (sem adiantar o que vem). */
+function estadoNaTela(
+  conhecidas: readonly VoltaDaCorrida[],
+  indice: number,
+  progresso: number | undefined,
+) {
+  const volta = Math.min(conhecidas.length - 1, Math.max(0, Math.floor(progresso ?? 0)));
+  return conhecidas[volta]?.carros[indice];
 }
 
 interface Quadro {
@@ -537,6 +558,10 @@ export function CorridaAoVivoTela({
   );
   // O box pede confirmação: o pneu escolhido espera o "Parar no box".
   const [confirmandoBox, setConfirmandoBox] = useState<Composto | null>(null);
+  // Integridade das peças: consertar na parada (padrão: sim) e o carro do painel.
+  const [consertar, setConsertar] = useState(true);
+  const [carroDoPainel, setCarroDoPainel] = useState<number | null>(null);
+  const [painelAberto, setPainelAberto] = useState(true);
   const [aviso, setAviso] = useState<string | null>(null);
   // O Duelo de DRS: a qualidade de cada volta em que você abriu a asa.
   const [drsUsado, setDrsUsado] = useState<Record<number, number>>({});
@@ -1285,6 +1310,13 @@ export function CorridaAoVivoTela({
   const lider = quadro.ordem[0] ?? 0;
   const meu = voce !== null ? ultima?.carros[voce] : undefined;
   const pneu = voce !== null ? pneuNaTela(conhecidas, voce, quadro.posicoes[voce]) : null;
+  const indiceDoPainel = carroDoPainel ?? voce ?? lider;
+  const estadoDoPainel = estadoNaTela(
+    conhecidas,
+    indiceDoPainel,
+    quadro.posicoes[indiceDoPainel]?.progresso,
+  );
+  const pecasNaParada = meu?.pecas ? tempoDoConserto(meu.pecas) : 0;
   const minhaPosicao = voce !== null ? quadro.ordem.indexOf(voce) + 1 : 0;
   const distancia = voce !== null ? distanciaAteAFrente(conhecidas, voce) : null;
   const cargas = meu?.boosts ?? CARGAS_DE_BOOST;
@@ -1508,8 +1540,9 @@ export function CorridaAoVivoTela({
     const alvo = volta + 1;
     setBoxAgendado({ volta, composto });
     ultimaParada.current = volta;
-    if (alvo <= voltas.current.length - 1) await mudarVolta(alvo, { box: composto });
-    else setDecisao((atual) => ({ ...atual, box: composto }));
+    const conserto = meu?.pecas ? { conserto: consertar } : {};
+    if (alvo <= voltas.current.length - 1) await mudarVolta(alvo, { box: composto, ...conserto });
+    else setDecisao((atual) => ({ ...atual, box: composto, ...conserto }));
   }
 
   async function cancelarBox() {
@@ -1758,7 +1791,22 @@ export function CorridaAoVivoTela({
             <div
               className={`${st.linhaDaTorre} ${
                 indice === voce ? st.linhaSua : ehRival(indice) ? st.linhaRival : ''
-              } ${naTela && !naTela.ativo ? st.linhaFora : ''}`}
+              } ${naTela && !naTela.ativo ? st.linhaFora : ''} ${
+                indice === indiceDoPainel ? st.linhaNoPainel : ''
+              }`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={indice === indiceDoPainel}
+              onClick={() => {
+                setCarroDoPainel(indice === voce ? null : indice);
+                setPainelAberto(true);
+              }}
+              onKeyDown={(evento) => {
+                if (evento.key !== 'Enter' && evento.key !== ' ') return;
+                evento.preventDefault();
+                setCarroDoPainel(indice === voce ? null : indice);
+                setPainelAberto(true);
+              }}
             >
               <span className={st.posicaoNaTorre}>{posicao + 1}</span>
               <span
@@ -1954,6 +2002,21 @@ export function CorridaAoVivoTela({
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
+        {corrida.carros[indiceDoPainel] && (
+          <PainelDoCarro
+            carro={corrida.carros[indiceDoPainel]}
+            estado={estadoDoPainel}
+            nome={nome(indiceDoPainel)}
+            cor={cores[indiceDoPainel] ?? 'var(--cor-corrida)'}
+            ehVoce={indiceDoPainel === voce}
+            aberto={painelAberto}
+            idioma={locale.startsWith('en') ? 'en' : 'pt'}
+            aoAlternar={() => setPainelAberto((valor) => !valor)}
+            aoVoltarAoSeu={
+              voce !== null && indiceDoPainel !== voce ? () => setCarroDoPainel(null) : undefined
+            }
+          />
+        )}
         {primeiraPessoa && (
           <iframe
             className={st.primeiraPessoa}
@@ -2226,6 +2289,16 @@ export function CorridaAoVivoTela({
                   />
                   {t.confirmarBox(voltaDoMeu, tc.composto[confirmandoBox])}
                 </p>
+                {meu?.pecas && pecasNaParada > 0.05 && (
+                  <label className={st.consertoDoBox}>
+                    <input
+                      type="checkbox"
+                      checked={consertar}
+                      onChange={(evento) => setConsertar(evento.target.checked)}
+                    />
+                    {t.consertar(pecasNaParada)}
+                  </label>
+                )}
                 <div className={st.botoesDaConfirmacao}>
                   <button
                     ref={pararNoBox}

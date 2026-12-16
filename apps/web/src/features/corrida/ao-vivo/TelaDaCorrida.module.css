@@ -1844,3 +1844,25 @@ kbd {
   font-weight: 800;
   text-transform: uppercase;
 }
+
+/* Integridade das peças: a linha da torre que está no painel do carro e o conserto no box. */
+.linhaDaTorre[role='button'] {
+  cursor: pointer;
+}
+
+.linhaDaTorre[role='button']:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: -2px;
+}
+
+.linhaNoPainel {
+  box-shadow: inset 3px 0 0 var(--cor-texto-suave);
+}
+
+.consertoDoBox {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+}

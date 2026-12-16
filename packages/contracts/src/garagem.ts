@@ -107,7 +107,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'asa-dianteira',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 6, reta: -5 } },
+      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 6, reta: -7 } },
       { id: 'arrasto', nivel: 2, custo: 3, efeito: { reta: 5, curva: -2 } },
       { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 7, reta: 1, confiabilidade: -4 } },
     ],

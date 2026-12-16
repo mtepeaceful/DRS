@@ -1527,3 +1527,45 @@ kbd {
   font-weight: 800;
   letter-spacing: 0.08em;
 }
+
+/* Pit Pop: a sua parada no box vista de perto, por cima da pista. */
+.pitPop {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 3;
+  background: #1d1e22;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pitPop[data-visivel='sim'] {
+  display: block;
+}
+
+.pitPop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.escolhaDoBox {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(10, 10, 11, 0.8);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.escolhaDoBox[aria-pressed='true'] {
+  border-color: #22c55e;
+}

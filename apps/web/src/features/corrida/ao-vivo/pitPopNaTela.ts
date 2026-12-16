@@ -1,0 +1,100 @@
+import { carroDaEquipe } from '../../garagem/modelos';
+import type { FotoDoCarro, TextosDoPitPop } from './pitPop';
+import fotos from './pit-pop-fotos.json';
+
+/**
+ * O que o Pit Pop precisa da tela: as fotos de cima dos carros (feitas do 3D
+ * por scripts/fotos-de-cima.mjs), os textos e a opção "Parada: eu aperto /
+ * automática".
+ */
+
+type Caixa = readonly [number, number, number, number];
+
+const RODAS_DE_RESERVA: readonly Caixa[] = [
+  [0.7, 0.83, 0.8, 1],
+  [0.7, 0.83, 0, 0.2],
+  [0.07, 0.2, 0.79, 0.99],
+  [0.07, 0.2, 0.01, 0.21],
+];
+
+const carregadas = new Map<string, HTMLImageElement>();
+
+/** A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB). */
+export function fotoDoCarro(equipe: string): FotoDoCarro {
+  const modelo = carroDaEquipe(equipe);
+  const dados = (
+    fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
+  )[modelo];
+  if (!dados) return { imagem: null, proporcao: 0.36, rodas: RODAS_DE_RESERVA };
+  let imagem = carregadas.get(dados.foto) ?? null;
+  if (!imagem && typeof Image !== 'undefined') {
+    imagem = new Image();
+    imagem.decoding = 'async';
+    imagem.src = `/pit-pop/${dados.foto}`;
+    carregadas.set(dados.foto, imagem);
+  }
+  const rodas = dados.rodas.map((caixa, i): Caixa => {
+    const reserva = RODAS_DE_RESERVA[i] ?? [0, 0, 0, 0];
+    return caixa && caixa.length === 4
+      ? [caixa[0] ?? 0, caixa[1] ?? 0, caixa[2] ?? 0, caixa[3] ?? 0]
+      : reserva;
+  });
+  return { imagem, proporcao: dados.proporcao, rodas };
+}
+
+const CHAVE = 'drs:parada';
+
+export type EscolhaDaParada = 'jogar' | 'automatica';
+
+/** "Eu aperto" (padrão: a equipe faz até você apertar) ou "automática" (só assistir). */
+export function escolhaDaParada(): EscolhaDaParada {
+  try {
+    return window.localStorage.getItem(CHAVE) === 'automatica' ? 'automatica' : 'jogar';
+  } catch {
+    return 'jogar';
+  }
+}
+
+export function escolherParada(escolha: EscolhaDaParada) {
+  try {
+    if (escolha === 'jogar') window.localStorage.removeItem(CHAVE);
+    else window.localStorage.setItem(CHAVE, escolha);
+  } catch {
+    // Sem armazenamento: vale só agora.
+  }
+}
+
+export const TEXTOS_DO_PIT_POP: Record<
+  'pt' | 'en',
+  TextosDoPitPop & {
+    escolha: Record<EscolhaDaParada, string>;
+    rotulo: string;
+  }
+> = {
+  pt: {
+    notas: { perfeito: 'PERFEITO', bom: 'BOM', ok: 'OK', espanou: 'ESPANOU!' },
+    parada: { perfeita: 'PERFEITA', rapida: 'RÁPIDA', boa: 'BOA', lenta: 'LENTA' },
+    perfeitas: (quantas) => `${quantas}/4 perfeitas`,
+    automatico: 'Equipe no automático · Espaço ou toque para jogar',
+    jogar: 'Espaço ou toque quando o anel encostar',
+    soAssistir: 'Parada automática',
+    presoTexto: 'PNEU PRESO!',
+    limitador: 'LIMITADOR',
+    combo: (vezes) => `COMBO x${vezes}`,
+    escolha: { jogar: 'Parada: eu aperto', automatica: 'Parada: automática' },
+    rotulo: 'Parada no box: aperte as porcas quando o anel encostar',
+  },
+  en: {
+    notas: { perfeito: 'PERFECT', bom: 'GOOD', ok: 'OK', espanou: 'STRIPPED!' },
+    parada: { perfeita: 'PERFECT', rapida: 'FAST', boa: 'GOOD', lenta: 'SLOW' },
+    perfeitas: (quantas) => `${quantas}/4 perfect`,
+    automatico: 'Crew on auto · Space or tap to play',
+    jogar: 'Space or tap when the ring touches',
+    soAssistir: 'Automatic pit stop',
+    presoTexto: 'STUCK WHEEL!',
+    limitador: 'PIT LIMITER',
+    combo: (vezes) => `COMBO x${vezes}`,
+    escolha: { jogar: 'Pit stop: I play', automatica: 'Pit stop: automatic' },
+    rotulo: 'Pit stop: tighten the wheel nuts when the ring touches',
+  },
+};

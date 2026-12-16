@@ -47,7 +47,10 @@ import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from '../ao-vivo/pi
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
 import { coresDosCarros } from '../cores';
-import { lerFotoDaCorrida } from './fotoDaCorrida';
+import { lerPonte } from './ponte';
+import { aplicarTinta } from '../../garagem/tinta';
+import { tintaDoCarro } from '../../garagem/sua-pintura';
+import type { ModeloDoSite } from '../../garagem/modelos';
 import './estilo.css';
 // A corrida em 1ª pessoa (página própria: primeira-pessoa.html).
 // Lê o mesmo traçado (pista.ts), o mesmo cenário (cenario.ts) e os mesmos
@@ -56,13 +59,23 @@ import './estilo.css';
 corrigirTracados();
 
 const q = new URLSearchParams(location.search);
-const FOTO = q.get('de') === 'corrida' ? lerFotoDaCorrida() : null;
+// Dentro da tela da corrida (iframe): o 3D lê o relógio e as voltas do 2D a cada quadro.
+const DA_TELA = q.get('de') === 'tela' ? lerPonte() : null;
+const FOTO = DA_TELA
+  ? {
+      corrida: DA_TELA.corrida,
+      voltas: DA_TELA.voltas() as VoltaDaCorrida[],
+      voce: DA_TELA.voce,
+      relogio: DA_TELA.relogio(),
+    }
+  : null;
+if (DA_TELA) document.body.classList.add('na-tela');
 const ID = FOTO?.corrida.circuito ?? q.get('pista') ?? 'monza';
 /** Índice do seu carro na corrida (0 na corrida montada aqui). */
 const VOCE = FOTO?.voce ?? 0;
 let CAMERA = (q.get('camera') ?? 'cockpit') as 'cockpit' | 'halo' | 'tcam' | 'chase' | 'cima';
 const NIVEL = (q.get('nivel') ?? 'medio') as 'leve' | 'medio';
-const CHUVA = q.get('chuva') === '1';
+const CHUVA = DA_TELA ? DA_TELA.chuva() : q.get('chuva') === '1';
 const MEDIR = q.get('medir') === '1';
 
 const pista = pistaDoCircuito(ID)!;
@@ -2212,6 +2225,48 @@ const cor = new ShaderPass({
 });
 compositor.addPass(cor);
 
+// ---------- PC lento: a qualidade se ajusta sozinha ----------
+// Mede o tempo de cada quadro; abaixo de ~40 quadros por segundo baixa a resolução aos
+// poucos, depois tira a sombra e os efeitos de lente. Sobrando folga, volta a subir.
+const ESCALA_BASE = renderer.getPixelRatio();
+let escalaAgora = ESCALA_BASE;
+let posLigado = true;
+let mediaDoQuadro = 16;
+let ultimoAjuste = 0;
+let ultimoQuadroReal = 0;
+let degrau = 0; // 0 normal · 1 sem sombra · 2 sem efeitos de lente
+function trocarEscala(nova: number) {
+  escalaAgora = nova;
+  renderer.setPixelRatio(nova);
+  compositor.setPixelRatio(nova);
+  renderer.setSize(innerWidth, innerHeight);
+  compositor.setSize(innerWidth, innerHeight);
+}
+function ajustarQualidade(agora: number) {
+  const passo = ultimoQuadroReal ? agora - ultimoQuadroReal : 16;
+  ultimoQuadroReal = agora;
+  if (passo > 1500) return; // aba escondida ou pausa longa: não conta
+  mediaDoQuadro += (Math.min(100, passo) - mediaDoQuadro) * 0.05;
+  if (agora - ultimoAjuste < 1500) return;
+  if (mediaDoQuadro > 25) {
+    ultimoAjuste = agora;
+    if (escalaAgora > 0.55) trocarEscala(Math.max(0.5, escalaAgora * 0.85));
+    else if (degrau === 0) {
+      degrau = 1;
+      sol.castShadow = false;
+    } else if (degrau === 1) {
+      degrau = 2;
+      posLigado = false;
+    }
+  } else if (mediaDoQuadro < 14 && agora - ultimoAjuste > 6000) {
+    ultimoAjuste = agora;
+    if (degrau === 2) {
+      degrau = 1;
+      posLigado = true;
+    } else if (escalaAgora < ESCALA_BASE) trocarEscala(Math.min(ESCALA_BASE, escalaAgora / 0.85));
+  }
+}
+
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   compositor.setSize(innerWidth, innerHeight);
@@ -2319,7 +2374,7 @@ const classificacao = new Classificacao(pedidoBase);
 const SESSOES: ResultadoDaSessao[] = [];
 while (!classificacao.terminou) SESSOES.push(classificacao.proximaSessao());
 const motor = new CorridaAoVivo({ ...pedidoBase, grid: classificacao.grid() });
-const VOLTAS: VoltaDaCorrida[] = FOTO ? FOTO.voltas : [motor.largada()];
+let VOLTAS: VoltaDaCorrida[] = FOTO ? FOTO.voltas : [motor.largada()];
 if (!FOTO) while (!motor.terminou) VOLTAS.push(motor.proximaVolta());
 const DTO = FOTO
   ? FOTO.corrida
@@ -2330,43 +2385,56 @@ const DTO = FOTO
       carros: largadores.map((c) => carroNaTela(c, null)),
     } as Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta'>);
 // Corrida de verdade (vinda do 2D): pode estar no meio; o relógio para na última volta pronta.
-const FIM_DAS_VOLTAS = FOTO ? (tempoEm(VOLTAS, VOCE, VOLTAS.length - 1) ?? Infinity) : Infinity;
+let FIM_DAS_VOLTAS = FOTO ? (tempoEm(VOLTAS, VOCE, VOLTAS.length - 1) ?? Infinity) : Infinity;
 const EQUIPES = equipesNaOrdem(DTO.carros);
 const CORES = coresDosCarros(DTO.carros);
 const mapa = (f: number) => pista.distanciaNoTempo(f);
 
 // As paradas de cada carro (uma vez só: a mesma conta do 2D, box.ts).
-const PARADAS: ParadaNaTela[][] = DTO.carros.map((c, k) => {
-  const lista: ParadaNaTela[] = [];
-  for (let v = 1; v < VOLTAS.length; v += 1) {
-    if (!(VOLTAS[v]?.carros[k]?.box ?? 0)) continue;
-    const inicio = tempoEm(VOLTAS, k, v - 1);
-    if (inicio === null) continue;
-    const p = paradaNoRelogio(
-      VOLTAS,
-      k,
-      inicio,
-      circuito.tempoDaVolta,
-      boxDaEquipe(EQUIPES, c.equipe),
-      mapa,
-    );
-    if (p) lista.push(p);
-  }
-  return lista;
-});
+const paradasDe = (): ParadaNaTela[][] =>
+  DTO.carros.map((c, k) => {
+    const lista: ParadaNaTela[] = [];
+    for (let v = 1; v < VOLTAS.length; v += 1) {
+      if (!(VOLTAS[v]?.carros[k]?.box ?? 0)) continue;
+      const inicio = tempoEm(VOLTAS, k, v - 1);
+      if (inicio === null) continue;
+      const p = paradaNoRelogio(
+        VOLTAS,
+        k,
+        inicio,
+        circuito.tempoDaVolta,
+        boxDaEquipe(EQUIPES, c.equipe),
+        mapa,
+      );
+      if (p) lista.push(p);
+    }
+    return lista;
+  });
+let PARADAS = paradasDe();
+/** Corrida ao vivo: chegaram voltas novas no 2D? Refaz as paradas e o fim do relógio. */
+function acompanharVoltas() {
+  if (!DA_TELA) return;
+  const novas = DA_TELA.voltas() as VoltaDaCorrida[];
+  if (novas === VOLTAS && novas.length === VOLTAS_LIDAS) return;
+  VOLTAS = novas;
+  VOLTAS_LIDAS = novas.length;
+  PARADAS = paradasDe();
+  FIM_DAS_VOLTAS = Infinity;
+}
+let VOLTAS_LIDAS = VOLTAS.length;
 
 // ---------- caminho no pit lane (o mesmo do 2D: ±MEIA_DO_PIT em volta da linha, entra e sai em rampa) ----------
 const LADO_PIT = MEIA + 15; // o meio do pit lane do cenário 3D (pitDist)
 const PIT_M = MEIA_DO_PIT * 2 * COMPRIMENTO;
 const suave = (k: number) => k * k * (3 - 2 * k);
-function noPitLane(u: number, garagem: number, lado: number) {
+function noPitLane(u: number, garagem: number, lado: number, fundo = 0) {
   const f = (u * 2 - 1) * MEIA_DO_PIT;
   const s = f * COMPRIMENTO;
   const parte = Math.abs(u * 2 - 1);
   const k = suave(Math.min(1, Math.max(0, (1 - parte) / 0.2)));
   // Perto do box, passa da faixa rápida para a faixa de trabalho (4 m mais perto das garagens).
   const trabalho = suave(Math.max(0, 1 - (Math.abs(u - garagem) * PIT_M) / 22));
-  const desvio = -(LADO_PIT + 4 * trabalho);
+  const desvio = -(LADO_PIT + (4 + fundo) * trabalho);
   const linha = linhaEm(s) + lado;
   const d = linha + (desvio - linha) * k;
   const p = noTracado(s, d);
@@ -2602,7 +2670,11 @@ function colocar(
   c.esterco += Math.max(-passo, Math.min(passo, suave - c.esterco));
   // Giro das rodas no eixo delas. Roda leve que não é redonda (malha simplificada) fica parada:
   // girando ela "bambeia" como empenada.
-  const giraRoda = Math.min(GIRO_MAX, Math.abs(ds) / c.raioRoda);
+  // Acima de ~0,25 rad por quadro o olho vê a roda "voltar" ou tremer (efeito estroboscópio,
+  // pior em PC lento, que pula quadros). Como numa câmera de TV, a roda rápida parece girar
+  // devagar e para a frente.
+  const real = Math.abs(ds) / c.raioRoda;
+  const giraRoda = real <= 0.25 ? real : 0.25 * Math.max(0.45, 1 - (real - 0.25) / 1.2);
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
   for (const r of c.rodas) {
     if (!r.userData.redonda) continue;
@@ -2615,7 +2687,6 @@ function colocar(
   c.sombra.rotation.order = 'YZX';
   c.sombra.rotation.set(0, rumo + c.deriva, inclina);
 }
-const GIRO_MAX = 0.42;
 const PILOTO = q.get('piloto') !== '0';
 
 // ---------- piloto: escolhe o lado na pista ----------
@@ -2699,6 +2770,7 @@ function ladosDoQuadro(Q: QuadroDaCorrida, noPit: Set<number>) {
 // ---------- o relógio ----------
 let relogio = 0;
 let decorrido = 0;
+let dtCorrida = 0;
 const largadaDe = (k: number) => tempoEm(VOLTAS, k, 0) ?? 0;
 function relogioInicial() {
   if (FOTO) return FOTO.relogio;
@@ -2721,36 +2793,199 @@ function relogioInicial() {
   return inicio + Number(q.get('t') ?? '0') * circuito.tempoDaVolta;
 }
 
-// ---------- classificação: a sua volta rápida em tempo real ----------
+// ---------- classificação: a sessão inteira, como na F1 ----------
+// Todo mundo vai para a pista: sai do box no limitador, volta de saída devagar, volta
+// rápida (o tempo do resultado), volta de desaceleração e box. Duas tentativas: uma no
+// começo e outra no fim da sessão (a que vale é a última, a mais rápida).
 const RES = SESSOES[SESSAO]!;
-const ORDEM_Q = RES.tempos.map((x) => x.carro).sort((a, b) => a - b);
 const tempoQ = new Map(RES.tempos.map((x) => [x.carro, x.tempo] as const));
 const MELHOR_Q = Math.min(...RES.tempos.map((x) => x.tempo));
-const ESPACO_Q = 9; // s entre um carro e outro na pista (o 2D usa a mesma ordem, comprimida em 7 s)
-const SAIDA_Q = 0.07; // a volta de saída aparece só no último pedaço (corte)
-/** Onde o carro k está na volta rápida: progresso (voltas) e km/h; null fora da pista. */
-function naVoltaRapida3D(k: number, t: number) {
-  const T = tempoQ.get(k);
-  if (T === undefined) return null;
-  const inicio = ORDEM_Q.indexOf(k) * ESPACO_Q;
-  const f = (t - inicio) / T;
-  if (f < -SAIDA_Q || f > 1.12) return null;
+const DURACAO_Q = [18, 15, 12][SESSAO]! * 60;
+const LIM_PIT = 80 / 3.6;
+const fracao = (x: number) => x - Math.floor(x);
+/** Distância (voltas) para um "tempo de volta rápida" u (voltas): passa de 1 sem problema. */
+const distU = (u: number) => Math.floor(u) + mapa(fracao(u));
+function tempoDaDistancia(d: number) {
+  let a = 0,
+    b = 1;
+  for (let k = 0; k < 40; k += 1) {
+    const m = (a + b) / 2;
+    if (mapa(m) < d) a = m;
+    else b = m;
+  }
+  return (a + b) / 2;
+}
+interface Amostras {
+  h: number;
+  tipo: Uint8Array; // 0 pit (saindo), 1 pista, 2 pit (entrando)
+  valor: Float32Array; // pit: posição no pit lane (0–1); pista: u
+  kmh: Float32Array;
+  push: number; // segundos do começo da tentativa até a volta rápida começar
+  T: number;
+  dur: number;
+}
+const U_SAIDA = tempoDaDistancia(MEIA_DO_PIT) - 1;
+const U_ENTRADA = 1 + tempoDaDistancia(1 - MEIA_DO_PIT);
+function tentativa(T: number, garagem: number): Amostras {
+  const h = 0.05;
   const media = (COMPRIMENTO / T) * 3.6;
-  if (f > 1) {
-    // Volta de desaceleração: o ritmo cai para 65% aos poucos (sem degrau na velocidade).
-    const fator = (x: number) => 1 - 0.35 * suave(Math.min(1, (x - 1) / 0.08));
-    let andou = 1;
-    const passos = 24;
-    for (let j = 0; j < passos; j += 1)
-      andou += ((f - 1) / passos) * fator(1 + ((j + 0.5) / passos) * (f - 1));
-    const pr = mapa(andou);
-    return { progresso: pr, kmh: pista.velocidadeNaVolta(pr % 1, media) * fator(f) };
+  const vNa = (u: number) => pista.velocidadeNaVolta(fracao(distU(u)), media);
+  const r0 = Math.min(0.72, (LIM_PIT * 3.6) / vNa(U_SAIDA));
+  const r1 = Math.min(0.62, (LIM_PIT * 3.6) / vNa(U_ENTRADA));
+  const fator = (u: number) => {
+    if (u < 0) {
+      let f = r0 + (0.72 - r0) * suave(Math.min(1, (u - U_SAIDA) / 0.05));
+      if (u > -0.07) f += (1 - f) * suave((u + 0.07) / 0.07);
+      return f;
+    }
+    if (u <= 1) return 1;
+    let f = 1 - 0.38 * suave(Math.min(1, (u - 1) / 0.06));
+    if (u > U_ENTRADA - 0.05) f += (r1 - f) * suave(Math.min(1, (u - (U_ENTRADA - 0.05)) / 0.05));
+    return f;
+  };
+  const tipo: number[] = [],
+    valor: number[] = [],
+    kmh: number[] = [];
+  // Saindo do box: acelera até o limitador e anda até o fim do pit lane.
+  let pu = garagem,
+    v = 0;
+  while (pu < 1) {
+    tipo.push(0);
+    valor.push(pu);
+    kmh.push(v * 3.6);
+    v = Math.min(LIM_PIT, v + 8 * h);
+    pu += (v * h) / PIT_M;
+  }
+  // Na pista: volta de saída, volta rápida, desaceleração.
+  let u = U_SAIDA,
+    push = 0;
+  while (u < U_ENTRADA) {
+    tipo.push(1);
+    valor.push(u);
+    kmh.push(vNa(u) * fator(u));
+    const antes = u;
+    u += (fator(u) / T) * h;
+    if (antes < 0 && u >= 0) push = (tipo.length - 1 + -antes / (u - antes)) * h;
+  }
+  // Entrando: limitador até perto da garagem, freia e para.
+  pu = 0;
+  v = LIM_PIT;
+  while (v > 0.05) {
+    tipo.push(2);
+    valor.push(Math.min(pu, garagem));
+    kmh.push(v * 3.6);
+    const falta = (garagem - pu) * PIT_M;
+    if (falta < (v * v) / 20) v = Math.max(0, v - 10 * h);
+    pu += (v * h) / PIT_M;
   }
   return {
-    progresso: mapa(f + 1) - 1,
-    kmh: pista.velocidadeNaVolta((((mapa(f + 1) - 1) % 1) + 1) % 1, media),
+    h,
+    tipo: Uint8Array.from(tipo),
+    valor: Float32Array.from(valor),
+    kmh: Float32Array.from(kmh),
+    push,
+    T,
+    dur: tipo.length * h,
   };
 }
+interface Programa {
+  garagem: number;
+  fundo: number;
+  voltas: { saida: number; a: Amostras }[];
+}
+const PROGRAMA = new Map<number, Programa>();
+{
+  let semente = (SEMENTE * 7919 + SESSAO * 104729) >>> 0;
+  const acaso = () => {
+    semente = (semente * 1664525 + 1013904223) >>> 0;
+    return semente / 2 ** 32;
+  };
+  // Ordem de saída na tentativa final: espalhada nos últimos minutos, sem fila em cima da linha.
+  const ordem = RES.tempos.map((x) => x.carro).sort(() => acaso() - 0.5);
+  ordem.forEach((k, i) => {
+    const T = tempoQ.get(k)!;
+    // Os dois carros da equipe dividem a garagem: o segundo fica mais para dentro (lado a lado).
+    const equipe = DTO.carros[k]!.equipe;
+    const segundo = DTO.carros.findIndex((c) => c.equipe === equipe) !== k;
+    const garagem = boxDaEquipe(EQUIPES, equipe);
+    const a1 = tentativa(T * (1.004 + acaso() * 0.01), garagem);
+    const a2 = tentativa(T, garagem);
+    // A volta rápida final acaba antes da bandeira: saem em fila, ~4 s um do outro.
+    const saida2 = DURACAO_Q - 6 - a2.push - a2.T - (ordem.length - 1 - i) * 4 - acaso() * 2;
+    // A primeira tentativa acaba (carro de volta no box) pelo menos 1 min antes da segunda.
+    const ultimaSaida1 = saida2 - a1.dur - 60;
+    const voltas = [{ saida: saida2, a: a2 }];
+    if (ultimaSaida1 > 10)
+      voltas.unshift({ saida: 10 + acaso() * Math.min(ultimaSaida1 - 10, DURACAO_Q * 0.3), a: a1 });
+    PROGRAMA.set(k, { garagem, fundo: segundo ? 2.8 : 0, voltas });
+  });
+}
+type NaSessao =
+  | { tipo: 'box'; garagem: number; fundo: number }
+  | { tipo: 'pit'; u: number; garagem: number; fundo: number; kmh: number; saindo: boolean }
+  | {
+      tipo: 'pista';
+      s: number;
+      kmh: number;
+      fase: 'saida' | 'rapida' | 'desacelerando';
+      passou: number;
+      T: number;
+    };
+/** Onde o carro k está na sessão no tempo t. */
+function naSessao(k: number, t: number): NaSessao | null {
+  const pr = PROGRAMA.get(k);
+  if (!pr) return null;
+  for (const { saida, a } of pr.voltas) {
+    const x = t - saida;
+    if (x < 0 || x >= a.dur) continue;
+    let i = Math.min(a.tipo.length - 3, Math.floor(x / a.h));
+    // Sem misturar amostras de pit lane e de pista (são medidas diferentes).
+    let w = x / a.h - i;
+    let val = a.valor[i]! + (a.valor[i + 1]! - a.valor[i]!) * w;
+    if (a.tipo[i + 1] !== a.tipo[i]) {
+      // Na troca pit lane ↔ pista: anda pela amostra seguinte, para trás (sem parar um quadro).
+      const v1 = a.valor[i + 1]!,
+        v2 = a.valor[i + 2] ?? v1;
+      val = v1 - (1 - w) * (v2 - v1);
+      i += 1;
+      w = 0;
+    }
+    const kmh = a.kmh[i]! + (a.kmh[i + 1]! - a.kmh[i]!) * w;
+    if (a.tipo[i] !== 1)
+      return {
+        tipo: 'pit',
+        u: val,
+        garagem: pr.garagem,
+        fundo: pr.fundo,
+        kmh,
+        saindo: a.tipo[i] === 0,
+      };
+    const fase = val < 0 ? 'saida' : val <= 1 ? 'rapida' : 'desacelerando';
+    return { tipo: 'pista', s: distU(val) * COMPRIMENTO, kmh, fase, passou: x - a.push, T: a.T };
+  }
+  return { tipo: 'box', garagem: pr.garagem, fundo: pr.fundo };
+}
+/** Melhor volta de cada carro até o tempo t (a classificação provisória). */
+function melhoresAte(t: number) {
+  const lista: { k: number; tempo: number }[] = [];
+  for (const [k, pr] of PROGRAMA) {
+    let melhor = Infinity;
+    for (const { saida, a } of pr.voltas)
+      if (t >= saida + a.push + a.T) melhor = Math.min(melhor, a.T);
+    lista.push({ k, tempo: melhor });
+  }
+  return lista.sort((x, y) => x.tempo - y.tempo);
+}
+/** Compatível com o resto: progresso e km/h quando o carro está na pista. */
+function naVoltaRapida3D(k: number, t: number) {
+  const r = naSessao(k, t);
+  return r && r.tipo === 'pista' ? { progresso: r.s / COMPRIMENTO, kmh: r.kmh } : null;
+}
+const INICIO_Q = (() => {
+  const pr = PROGRAMA.get(VOCE) ?? PROGRAMA.get(0);
+  const final = pr?.voltas.at(-1);
+  return final ? final.saida - Number(q.get('antes') ?? '3') : 0;
+})();
 
 // ---------- painel ----------
 const el = (id: string) => document.getElementById(id)!;
@@ -2762,12 +2997,17 @@ const RPM_SOBE = 11600;
 let marcha = 1;
 let trocando = 0;
 const rpmDe = (kmh: number, m: number) => Math.max(4200, (kmh / CORTE[m]!) * RPM_MAX);
+/** Tranco da troca de marcha (1 na hora da troca, some em ~0,2 s). */
+let tranco = 0;
+let gLong = 0;
+let cabeca = 0;
 function cambio(kmh: number, dt: number) {
   trocando = Math.max(0, trocando - dt);
   if (trocando > 0) return;
   if (marcha < 8 && rpmDe(kmh, marcha) > RPM_SOBE) {
     marcha += 1;
     trocando = 0.05;
+    tranco = 1;
   } else if (marcha > 1 && rpmDe(kmh, marcha - 1) < RPM_SOBE * 0.86) {
     marcha -= 1;
     trocando = 0.08;
@@ -2866,6 +3106,8 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ' && pop) pop.cena.apertar(relogio - pop.trabalho);
 });
 function pitPop(p: ParadaNaTela | undefined) {
+  // Na tela da corrida o Pit Pop é o do 2D (por cima do 3D).
+  if (DA_TELA) return;
   // A equipe começa quando o carro do 3D chega ao box (e espera o colega, se houver).
   const trabalho = p ? planoDe(VOCE, p).chegou + p.espera : 0;
   if (p && relogio >= trabalho - ANTES_DO_PIT_POP && (!pop || pop.volta !== p.volta)) {
@@ -2873,7 +3115,7 @@ function pitPop(p: ParadaNaTela | undefined) {
       volta: p.volta,
       trabalho,
       cena: new CenaDoPitPop({
-        foto: fotoDoCarro(EQUIPE),
+        foto: fotoDoCarro(EQUIPE, DTO.carros[VOCE]?.pintura ?? q.get('pintura')),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',
         base: p.parado,
@@ -2924,7 +3166,7 @@ function moverCarro(
   lado: number,
   kmh: number,
   dt: number,
-  pit: { u: number; garagem: number } | null,
+  pit: { u: number; garagem: number; fundo?: number } | null,
 ) {
   let x: number, z: number, sPista: number, rumo: number | null;
   // Lado: mola amortecida (vai e assenta sem tranco), no máximo 4 m/s e 0,6 g de lado.
@@ -2939,8 +3181,8 @@ function moverCarro(
   }
   const v = Math.max(1, kmh / 3.6);
   if (pit) {
-    const a = noPitLane(pit.u, pit.garagem, c.lado);
-    const b = noPitLane(pit.u + 0.002, pit.garagem, c.lado);
+    const a = noPitLane(pit.u, pit.garagem, c.lado, pit.fundo);
+    const b = noPitLane(pit.u + 0.002, pit.garagem, c.lado, pit.fundo);
     x = a.x;
     z = a.z;
     sPista = a.s;
@@ -2977,6 +3219,124 @@ function moverCarro(
   }
 }
 
+interface NaPista {
+  c: Carro3D;
+  s: number;
+  lado: number;
+  kmh: number;
+  devagar?: boolean;
+}
+/** Lados de todos os carros na pista: piloto, espaço entre eles e o "tirar o pé" sem tranco. */
+function resolverPista(pendentes: NaPista[], dt: number) {
+  // Dois carros nunca no mesmo lugar: o 2D deixa encostar (carros colados a 0,1 s se sobrepõem
+  // em 3D). Quem está até 7,5 m atrás e na mesma faixa vai para o lado com espaço.
+  pendentes.sort((a, b) => b.s - a.s);
+  if (PILOTO) {
+    const dist = (de: number, para: number) => {
+      const d = para - de;
+      return (((d % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
+    };
+    const base = pendentes.map((x) => ({ s: x.s, lado: linhaEm(x.s) + (x.c.lado ?? 0) }));
+    for (let i = 0; i < pendentes.length; i += 1) {
+      const a = pendentes[i]!;
+      let frente: { d: number; lado: number } | undefined,
+        atras: { d: number; lado: number } | undefined;
+      let lado_a_lado = false;
+      for (let j = 0; j < pendentes.length; j += 1) {
+        if (j === i) continue;
+        const d = dist(a.s, base[j]!.s);
+        if (Math.abs(d) < 7 && Math.abs(base[j]!.lado - base[i]!.lado) < 4) lado_a_lado = true;
+        if (d > 0.5 && d < 60 && (!frente || d < frente.d)) frente = { d, lado: base[j]!.lado };
+        if (d < -0.5 && d > -40 && (!atras || -d < atras.d)) atras = { d: -d, lado: base[j]!.lado };
+      }
+      // Roda com roda: ninguém joga o carro em cima do outro, cada um segura a sua linha.
+      // Quem está devagar (volta de saída ou de desaceleração, na classificação) fica fora da linha.
+      if (a.devagar) continue;
+      a.lado =
+        lado_a_lado && a.c.sAnterior !== undefined
+          ? a.c.lado
+          : ladoDoPiloto(a.c.k, a.s, a.lado, frente, atras);
+    }
+  }
+  const lim = MEIA - 1.3;
+  for (let i = 1; i < pendentes.length; i += 1) {
+    const a = pendentes[i]!;
+    for (let j = 0; j < i; j += 1) {
+      const b = pendentes[j]!;
+      let ds = b.s - a.s;
+      ds = (((ds % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
+      if (ds < -1 || ds > 14) continue;
+      const la = linhaEm(a.s) + a.lado,
+        lb = linhaEm(b.s) + b.lado;
+      // Também olha onde os dois ESTÃO agora (o lado anda com mola e leva ~1 s para chegar).
+      const agoraA = linhaEm(a.s) + a.c.lado,
+        agoraB = linhaEm(b.s) + b.c.lado;
+      if (
+        Math.abs(la - lb) >= 2.6 &&
+        Math.abs(la - agoraB) >= 2.6 &&
+        (ds > 7.5 || Math.abs(agoraA - agoraB) >= 2.4)
+      )
+        continue;
+      const opcoes = [Math.max(lb, agoraB) + 2.6, Math.min(lb, agoraB) - 2.6].filter(
+        (x) => Math.abs(x) <= lim,
+      );
+      if (!opcoes.length) continue;
+      const melhor = opcoes.sort((x, y) => Math.abs(x - la) - Math.abs(y - la))[0]!;
+      a.lado = melhor - linhaEm(a.s);
+    }
+  }
+  // O "tirar o pé" é suave: o atraso segue o alvo com mola (no máximo 0,8 g a mais de freada).
+  for (const x of pendentes) {
+    const c = x.c;
+    c.atrasoAlvo = Math.max(0, (c.atrasoAlvo ?? 0) - 1.2 * dt);
+    if (dt > 0) {
+      const w = 4;
+      const acc = Math.max(
+        -12,
+        Math.min(12, w * w * (c.atrasoAlvo - (c.atraso ?? 0)) - 2 * w * (c.va ?? 0)),
+      );
+      c.va = Math.max(-5, Math.min(5, (c.va ?? 0) + acc * dt));
+      c.atraso = Math.max(0, (c.atraso ?? 0) + c.va * dt);
+    }
+  }
+  for (const x of pendentes) moverCarro(x.c, x.s - (x.c.atraso ?? 0), x.lado, x.kmh, dt, null);
+  // Encostou mesmo assim (no 2D dá para andar a 0,2 s, que na chicane lenta é menos que um
+  // carro)? Quem vem atrás abre de lado (até 12 cm por quadro) e, se não couber, tira o pé
+  // um pouco (até 6 m atrás do 2D, devolvidos devagar quando abre espaço).
+  for (let i = 1; i < pendentes.length; i += 1) {
+    const a = pendentes[i]!;
+    for (let j = 0; j < i; j += 1) {
+      const b = pendentes[j]!;
+      let ds = b.s - a.s;
+      ds = (((ds % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
+      if (ds < -1 || ds > 20) continue;
+      const pa = a.c.raiz.position,
+        pb = b.c.raiz.position;
+      const dx = pb.x - pa.x,
+        dz = pb.z - pa.z,
+        r = a.c.raiz.rotation.y;
+      const lon = dx * Math.cos(r) - dz * Math.sin(r);
+      const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
+      if (Math.abs(lon) >= 11 || Math.abs(lat) >= 2.4) continue;
+      // Vai encostar: pede para tirar o pé já (a mola leva uns 0,5 s).
+      a.c.atrasoAlvo = Math.min(
+        6,
+        (a.c.atrasoAlvo ?? 0) + Math.min(0.4, 11 - Math.abs(lon)) * (Math.abs(lat) < 1.9 ? 1 : 0.3),
+      );
+      if (Math.abs(lon) >= 5.6 || Math.abs(lat) >= 2.1) continue;
+      const la = linhaEm(a.s) + a.c.lado,
+        lb = linhaEm(b.s) + b.c.lado;
+      let lado = la >= lb ? 1 : -1;
+      const lim2 = MEIA - 1.3;
+      if (Math.abs(la + lado * 0.2) > lim2) lado = -lado;
+      // Abre de lado empurrando a velocidade de lado (sem pulo de posição).
+      if (Math.abs(la + lado) <= lim2)
+        a.c.vl = Math.max(-4, Math.min(4, (a.c.vl ?? 0) + lado * 0.5));
+      moverCarro(a.c, a.s - (a.c.atraso ?? 0), a.lado, a.kmh, 0, null);
+    }
+  }
+}
+
 function quadro(agora: number) {
   const dt = GRAVAR
     ? Number(q.get('acelera') ?? '1') / 30
@@ -2984,7 +3344,17 @@ function quadro(agora: number) {
   tempos.push(agora - ultimo);
   ultimo = agora;
   decorrido += dt;
-  relogio = Math.min(relogio + dt, FIM_DAS_VOLTAS);
+  if (DA_TELA) {
+    acompanharVoltas();
+    const antes = relogio;
+    relogio = DA_TELA.relogio();
+    // Quanto a corrida andou neste quadro (0 em pausa, 8× no 8×).
+    dtCorrida = Math.max(0, Math.min(2, relogio - antes));
+  } else {
+    const antes = relogio;
+    relogio = Math.min(relogio + dt, FIM_DAS_VOLTAS);
+    dtCorrida = relogio - antes;
+  }
   pontosDoMini.length = 0;
 
   let kmh = 0;
@@ -3009,7 +3379,7 @@ function quadro(agora: number) {
       }
     });
     const lados = ladosDoQuadro(Q, noPit);
-    const pendentes: { c: Carro3D; s: number; lado: number; kmh: number }[] = [];
+    const pendentes: NaPista[] = [];
     for (const c of [eu, ...outros]) {
       const qc = Q.carros[c.k]!;
       const p = paradaDe.get(c.k);
@@ -3043,8 +3413,8 @@ function quadro(agora: number) {
           c.v3 = v2;
         } else {
           c.v3 = v2;
-          c.p3 += c.v3 * dt;
-          c.p3 += (p2 - c.p3) * Math.min(1, 3 * dt);
+          c.p3 += c.v3 * dtCorrida;
+          c.p3 += (p2 - c.p3) * Math.min(1, 3 * dtCorrida);
         }
         // km/h de verdade: o perfil com a média do trecho que o carro está andando agora.
         const rate =
@@ -3066,113 +3436,7 @@ function quadro(agora: number) {
         eu: c === eu,
       });
     }
-    // Dois carros nunca no mesmo lugar: o 2D deixa encostar (carros colados a 0,1 s se sobrepõem
-    // em 3D). Quem está até 7,5 m atrás e na mesma faixa vai para o lado com espaço.
-    pendentes.sort((a, b) => b.s - a.s);
-    if (PILOTO) {
-      const dist = (de: number, para: number) => {
-        const d = para - de;
-        return (((d % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
-      };
-      const base = pendentes.map((x) => ({ s: x.s, lado: linhaEm(x.s) + (x.c.lado ?? 0) }));
-      for (let i = 0; i < pendentes.length; i += 1) {
-        const a = pendentes[i]!;
-        let frente: { d: number; lado: number } | undefined,
-          atras: { d: number; lado: number } | undefined;
-        let lado_a_lado = false;
-        for (let j = 0; j < pendentes.length; j += 1) {
-          if (j === i) continue;
-          const d = dist(a.s, base[j]!.s);
-          if (Math.abs(d) < 7 && Math.abs(base[j]!.lado - base[i]!.lado) < 4) lado_a_lado = true;
-          if (d > 0.5 && d < 60 && (!frente || d < frente.d)) frente = { d, lado: base[j]!.lado };
-          if (d < -0.5 && d > -40 && (!atras || -d < atras.d))
-            atras = { d: -d, lado: base[j]!.lado };
-        }
-        // Roda com roda: ninguém joga o carro em cima do outro, cada um segura a sua linha.
-        a.lado =
-          lado_a_lado && a.c.sAnterior !== undefined
-            ? a.c.lado
-            : ladoDoPiloto(a.c.k, a.s, a.lado, frente, atras);
-      }
-    }
-    const lim = MEIA - 1.3;
-    for (let i = 1; i < pendentes.length; i += 1) {
-      const a = pendentes[i]!;
-      for (let j = 0; j < i; j += 1) {
-        const b = pendentes[j]!;
-        let ds = b.s - a.s;
-        ds = (((ds % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
-        if (ds < -1 || ds > 14) continue;
-        const la = linhaEm(a.s) + a.lado,
-          lb = linhaEm(b.s) + b.lado;
-        // Também olha onde os dois ESTÃO agora (o lado anda com mola e leva ~1 s para chegar).
-        const agoraA = linhaEm(a.s) + a.c.lado,
-          agoraB = linhaEm(b.s) + b.c.lado;
-        if (
-          Math.abs(la - lb) >= 2.6 &&
-          Math.abs(la - agoraB) >= 2.6 &&
-          (ds > 7.5 || Math.abs(agoraA - agoraB) >= 2.4)
-        )
-          continue;
-        const opcoes = [Math.max(lb, agoraB) + 2.6, Math.min(lb, agoraB) - 2.6].filter(
-          (x) => Math.abs(x) <= lim,
-        );
-        if (!opcoes.length) continue;
-        const melhor = opcoes.sort((x, y) => Math.abs(x - la) - Math.abs(y - la))[0]!;
-        a.lado = melhor - linhaEm(a.s);
-      }
-    }
-    // O "tirar o pé" é suave: o atraso segue o alvo com mola (no máximo 0,8 g a mais de freada).
-    for (const x of pendentes) {
-      const c = x.c;
-      c.atrasoAlvo = Math.max(0, (c.atrasoAlvo ?? 0) - 1.2 * dt);
-      if (dt > 0) {
-        const w = 4;
-        const acc = Math.max(
-          -12,
-          Math.min(12, w * w * (c.atrasoAlvo - (c.atraso ?? 0)) - 2 * w * (c.va ?? 0)),
-        );
-        c.va = Math.max(-5, Math.min(5, (c.va ?? 0) + acc * dt));
-        c.atraso = Math.max(0, (c.atraso ?? 0) + c.va * dt);
-      }
-    }
-    for (const x of pendentes) moverCarro(x.c, x.s - (x.c.atraso ?? 0), x.lado, x.kmh, dt, null);
-    // Encostou mesmo assim (no 2D dá para andar a 0,2 s, que na chicane lenta é menos que um
-    // carro)? Quem vem atrás abre de lado (até 12 cm por quadro) e, se não couber, tira o pé
-    // um pouco (até 6 m atrás do 2D, devolvidos devagar quando abre espaço).
-    for (let i = 1; i < pendentes.length; i += 1) {
-      const a = pendentes[i]!;
-      for (let j = 0; j < i; j += 1) {
-        const b = pendentes[j]!;
-        let ds = b.s - a.s;
-        ds = (((ds % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
-        if (ds < -1 || ds > 20) continue;
-        const pa = a.c.raiz.position,
-          pb = b.c.raiz.position;
-        const dx = pb.x - pa.x,
-          dz = pb.z - pa.z,
-          r = a.c.raiz.rotation.y;
-        const lon = dx * Math.cos(r) - dz * Math.sin(r);
-        const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
-        if (Math.abs(lon) >= 11 || Math.abs(lat) >= 2.4) continue;
-        // Vai encostar: pede para tirar o pé já (a mola leva uns 0,5 s).
-        a.c.atrasoAlvo = Math.min(
-          6,
-          (a.c.atrasoAlvo ?? 0) +
-            Math.min(0.4, 11 - Math.abs(lon)) * (Math.abs(lat) < 1.9 ? 1 : 0.3),
-        );
-        if (Math.abs(lon) >= 5.6 || Math.abs(lat) >= 2.1) continue;
-        const la = linhaEm(a.s) + a.c.lado,
-          lb = linhaEm(b.s) + b.c.lado;
-        let lado = la >= lb ? 1 : -1;
-        const lim2 = MEIA - 1.3;
-        if (Math.abs(la + lado * 0.2) > lim2) lado = -lado;
-        // Abre de lado empurrando a velocidade de lado (sem pulo de posição).
-        if (Math.abs(la + lado) <= lim2)
-          a.c.vl = Math.max(-4, Math.min(4, (a.c.vl ?? 0) + lado * 0.5));
-        moverCarro(a.c, a.s - (a.c.atraso ?? 0), a.lado, a.kmh, 0, null);
-      }
-    }
+    resolverPista(pendentes, dt);
     // Rivais: só os que estão perto aparecem (os outros não pesam na placa de vídeo).
     for (const c of outros) {
       let d = (Q.carros[c.k]!.progresso - Q.carros[VOCE]!.progresso) * COMPRIMENTO;
@@ -3198,33 +3462,73 @@ function quadro(agora: number) {
         ),
     );
   } else {
-    // Classificação: cada carro na sua volta rápida, no tempo de verdade da volta.
+    // Classificação: a sessão inteira, todo mundo na pista ao mesmo tempo.
+    const pendentes: NaPista[] = [];
+    const naPistaAgora = new Map<number, Extract<NaSessao, { tipo: 'pista' }>>();
     for (const c of [eu, ...outros]) {
-      const r = naVoltaRapida3D(c.k, relogio);
+      const r = naSessao(c.k, relogio);
       if (!r) {
-        c.raiz.visible = c.sombra.visible = c === eu;
+        c.raiz.visible = c.sombra.visible = false;
         continue;
       }
       c.raiz.visible = c.sombra.visible = true;
-      moverCarro(
-        c,
-        r.progresso * COMPRIMENTO,
-        PILOTO ? ladoDoPiloto(c.k, r.progresso * COMPRIMENTO, 0) : 0,
-        r.kmh,
-        dt,
-        null,
-      );
-      if (c === eu) kmh = r.kmh;
-      const [x, y] = pista.pontoEm(r.progresso);
+      if (r.tipo === 'pista') {
+        naPistaAgora.set(c.k, r);
+        continue;
+      }
+      // No box (parado) ou no pit lane, no limitador.
+      const u = r.tipo === 'box' ? r.garagem : r.u;
+      const kmhPit = r.tipo === 'box' ? 0 : r.kmh;
+      delete c.p3;
+      moverCarro(c, 0, 0, kmhPit, dt, { u, garagem: r.garagem, fundo: r.fundo });
+      if (c === eu) {
+        kmh = kmhPit;
+        parado = kmhPit < 0.5;
+        limitador = r.tipo === 'pit' && kmhPit > 1 ? 80 : 0;
+      }
+      const [x, y] = pista.pontoEm(((((u * 2 - 1) * MEIA_DO_PIT) % 1) + 1) % 1);
       pontosDoMini.push({ x, y, cor: CORES[c.k] ?? '#fff', eu: c === eu });
     }
-    const T = tempoQ.get(0)!;
-    const inicio = ORDEM_Q.indexOf(0) * ESPACO_Q;
-    const passou = relogio - inicio;
+    // Quem está devagar abre a linha quando vem alguém em volta rápida até 250 m atrás:
+    // vai para o lado de FORA da próxima curva e deixa o de dentro livre.
+    const rapidos = [...naPistaAgora.values()].filter((r) => r.fase === 'rapida').map((r) => r.s);
+    for (const c of [eu, ...outros]) {
+      const r = naPistaAgora.get(c.k);
+      if (!r) continue;
+      const devagar = r.fase !== 'rapida';
+      let lado = 0;
+      if (devagar) {
+        const vem = rapidos.some((s2) => {
+          const d = (((r.s - s2) % COMPRIMENTO) + COMPRIMENTO) % COMPRIMENTO;
+          return d > 1 && d < 250;
+        });
+        const dentro = DENTRO[idx(r.s)] || (c.k % 2 ? 1 : -1);
+        if (vem) lado = -dentro * (MEIA - 2) - linhaEm(r.s);
+      }
+      pendentes.push({
+        c,
+        s: r.s,
+        lado: devagar ? lado : 0,
+        kmh: r.kmh,
+        devagar: devagar && lado !== 0,
+      });
+      if (c === eu) kmh = r.kmh;
+      const [x, y] = pista.pontoEm((((r.s / COMPRIMENTO) % 1) + 1) % 1);
+      pontosDoMini.push({ x, y, cor: CORES[c.k] ?? '#fff', eu: c === eu });
+    }
+    resolverPista(pendentes, dt);
+    // Painel: sessão, posição provisória e o tempo que falta.
     const nome = ['Q1', 'Q2', 'Q3'][SESSAO]!;
-    textoPos = nome;
-    if (passou < 0) textoVolta = 'VOLTA DE SAÍDA';
-    else if (passou < T) {
+    const falta = Math.max(0, DURACAO_Q - relogio);
+    const relogioQ = `${Math.floor(falta / 60)}:${String(Math.floor(falta % 60)).padStart(2, '0')}`;
+    const tabela = melhoresAte(relogio);
+    const minha = tabela.findIndex((x) => x.k === eu.k);
+    const tenho = tabela[minha] && Number.isFinite(tabela[minha].tempo);
+    textoPos = tenho ? `${nome} · P${minha + 1}` : nome;
+    const eu3 = naSessao(eu.k, relogio);
+    if (eu3?.tipo === 'pista' && eu3.fase === 'rapida') {
+      const T = eu3.T;
+      const passou = Math.max(0, eu3.passou);
       const delta = passou * (1 - MELHOR_Q / T);
       textoVolta = `${fmt(passou)} · ${delta <= 0.0005 ? 'MELHOR' : '+' + delta.toFixed(3)}`;
       const setor = Math.min(2, Math.floor((passou / T) * 3));
@@ -3234,19 +3538,31 @@ function quadro(agora: number) {
             `<i class="${k < setor ? (T <= MELHOR_Q ? 'roxo' : 'amarelo') : k === setor ? 'agora' : ''}"></i>`,
         )
         .join('');
+    } else if (eu3?.tipo === 'pista' && eu3.fase === 'saida') {
+      textoVolta = `VOLTA DE SAÍDA · ${relogioQ}`;
+      el('setores').innerHTML = '';
+    } else if (
+      falta <= 0 ||
+      (eu3?.tipo === 'pista' && eu3.fase === 'desacelerando') ||
+      (eu3?.tipo === 'pit' && !eu3.saindo) ||
+      (eu3?.tipo === 'box' && tenho)
+    ) {
+      const T = tabela[minha]?.tempo ?? Infinity;
+      const corte =
+        falta > 0
+          ? ''
+          : RES.eliminados.includes(eu.k)
+            ? 'FORA'
+            : SESSAO < 2
+              ? 'PASSA'
+              : minha === 0
+                ? 'POLE!'
+                : '';
+      textoVolta = Number.isFinite(T)
+        ? `${fmt(T)} · P${minha + 1} ${corte}${falta > 0 ? ' · ' + relogioQ : ''}`
+        : relogioQ;
     } else {
-      const pos = RES.tempos.findIndex((x) => x.carro === 0) + 1;
-      const corte = RES.eliminados.includes(0)
-        ? 'FORA'
-        : SESSAO < 2
-          ? 'PASSA'
-          : pos === 1
-            ? 'POLE!'
-            : '';
-      textoVolta = `${fmt(T)} · P${pos} ${corte}`;
-      el('setores').innerHTML = [0, 1, 2]
-        .map(() => `<i class="${T <= MELHOR_Q ? 'roxo' : 'amarelo'}"></i>`)
-        .join('');
+      textoVolta = `SAINDO DO BOX · ${relogioQ}`;
     }
   }
   spray?.passo(dt);
@@ -3277,16 +3593,26 @@ function quadro(agora: number) {
   rolagem +=
     ((calmo ? 0 : Math.max(-0.05, Math.min(0.05, lateral * 0.0012))) - rolagem) *
     Math.min(1, dt * 4);
+  // Força de aceleração (g): a cabeça vai para trás quando acelera e para a frente na freada,
+  // e cada troca de marcha dá um tranco curto (como na câmera onboard).
+  gLong += (Math.max(-6, Math.min(2.5, aceleracao / 9.81)) - gLong) * Math.min(1, dt * 6);
+  tranco *= Math.exp(-dt * 12);
+  const cabecaAlvo = calmo ? 0 : Math.max(-0.09, Math.min(0.18, -gLong * 0.035)) + tranco * 0.035;
+  cabeca += (cabecaAlvo - cabeca) * Math.min(1, dt * 7);
   arfagem +=
     ((calmo ? 0 : Math.max(-0.04, Math.min(0.03, aceleracao * 0.0012))) - arfagem) *
     Math.min(1, dt * 4);
-  giro += dt * 38;
+  const rpmAgora = rpmDe(kmh, marcha) / RPM_MAX;
+  giro += dt * (20 + 45 * rpmAgora);
+  // Vibração do motor: cresce com o giro (não só com a velocidade).
   const tremor =
-    calmo || CAMERA === 'chase' ? 0 : (kmh / 340) * 0.004 * Math.sin(giro) * Math.sin(giro * 1.7);
+    calmo || CAMERA === 'chase'
+      ? 0
+      : (0.0012 + 0.004 * rpmAgora * rpmAgora) * Math.sin(giro) * Math.sin(giro * 1.7);
   eu.raiz.updateMatrixWorld(true);
   camera.position
     .copy(pose.pos)
-    .add(new THREE.Vector3(0, tremor, 0))
+    .add(new THREE.Vector3(cabeca, tremor, 0))
     .applyMatrix4(eu.raiz.matrixWorld);
   camera.up
     .set(0, 1, 0)
@@ -3295,16 +3621,20 @@ function quadro(agora: number) {
   camera.lookAt(
     pose.olha
       .clone()
-      .add(new THREE.Vector3(0, arfagem * 10, 0))
+      .add(new THREE.Vector3(0, arfagem * 10 - (calmo ? 0 : tranco * 0.06), 0))
       .applyMatrix4(eu.raiz.matrixWorld),
   );
   ceu.position.copy(camera.position);
-  const fov = pose.fov + (calmo ? 0 : (kmh / 340) * 4);
+  // Campo de visão abre com a velocidade e mais um pouco enquanto acelera forte.
+  const fov =
+    pose.fov + (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
-  lente.uniforms.velocidade!.value = calmo ? 0 : Math.max(0, (kmh - 120) / 220);
+  lente.uniforms.velocidade!.value = calmo
+    ? 0
+    : Math.max(0, (kmh - 120) / 220) + Math.max(0, gLong) * 0.08;
   lente.uniforms.tempo!.value = decorrido;
 
   const rpm = rpmDe(kmh, marcha);
@@ -3331,7 +3661,8 @@ function quadro(agora: number) {
   pintarTela(eu, kmh, Boolean(limitador));
   desenharMini(pontosDoMini);
 
-  if (POS) compositor.render(dt);
+  if (!GRAVAR) ajustarQualidade(agora);
+  if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);
   if (MEDIR) medir();
   if (!GRAVAR) requestAnimationFrame(quadro);
@@ -3353,15 +3684,16 @@ function medir() {
 }
 
 (async () => {
-  relogio =
-    MODO === 'corrida'
-      ? relogioInicial()
-      : ORDEM_Q.indexOf(0) * ESPACO_Q - Number(q.get('antes') ?? '4');
+  relogio = MODO === 'corrida' ? relogioInicial() : INICIO_Q;
   const montar = async (k: number) => {
     const modelo =
       k === VOCE ? (q.get('carro') ?? carroDaEquipe(EQUIPE)) : carroDaEquipe(DTO.carros[k]!.equipe);
     const c = (await montarCarro(modelo, 0, 1, k === VOCE)) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
+    // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
+    const pintura = DTO.carros[k]?.pintura ?? (k === VOCE ? q.get('pintura') : null);
+    const tinta = pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null;
+    if (tinta) aplicarTinta(c.raiz, tinta);
     return c;
   };
   eu = await montar(MODO === 'corrida' ? VOCE : 0);
@@ -3383,6 +3715,9 @@ function medir() {
 })();
 
 (window as unknown as { DBG: unknown }).DBG = {
+  get qualidade() {
+    return { escala: escalaAgora, degrau, media: mediaDoQuadro };
+  },
   THREE,
   cena,
   camera,

@@ -75,7 +75,8 @@ import {
   ritmoDaTela,
 } from './relogio';
 import { useApelido } from '../../conta/api';
-import { guardarFotoDaCorrida } from '../primeira-pessoa/fotoDaCorrida';
+import { abrirPonte } from '../primeira-pessoa/ponte';
+import { nivelDo3d } from '../../garagem/nivel-do-3d';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
@@ -238,7 +239,9 @@ const TEXTOS = {
     esperandoSala: 'Esperando os outros jogadores…',
     sairDaSala: 'Sair da corrida',
     primeiraPessoa: '1ª pessoa',
-    primeiraPessoaDica: 'Abre esta corrida em 3D, de dentro do seu carro, numa aba nova (beta).',
+    primeiraPessoaDica: 'Mostra esta corrida em 3D, de dentro do seu carro, no mesmo tempo (beta).',
+    voltarAo2d: 'Visão 2D',
+    primeiraPessoaRotulo: 'A corrida em 3D, de dentro do seu carro',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
     chuva: 'Chuva',
@@ -369,7 +372,9 @@ const TEXTOS = {
     esperandoSala: 'Waiting for the other players…',
     sairDaSala: 'Leave the race',
     primeiraPessoa: 'Cockpit view',
-    primeiraPessoaDica: 'Opens this race in 3D, from inside your car, in a new tab (beta).',
+    primeiraPessoaDica: 'Shows this race in 3D, from inside your car, at the same time (beta).',
+    voltarAo2d: '2D view',
+    primeiraPessoaRotulo: 'The race in 3D, from inside your car',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
     chuva: 'Rain',
@@ -538,6 +543,9 @@ export function CorridaAoVivoTela({
   // Pit Pop: a sua parada vista de perto, com o minigame das porcas.
   const tp = useTextos(TEXTOS_DO_PIT_POP);
   const telaDoPitPop = useRef<HTMLCanvasElement | null>(null);
+  // A 1ª pessoa (3D) aparece no lugar da pista, no mesmo relógio do 2D.
+  const [primeiraPessoa, setPrimeiraPessoa] = useState(false);
+  const emPrimeiraPessoa = useRef(false);
   const pitPopVisivel = useRef(false);
   const quadroDoPit = useRef<number | null>(null);
   const pitPop = useRef<{
@@ -556,7 +564,10 @@ export function CorridaAoVivoTela({
   const ultimoQuadro = useRef({ agora: 0, ritmo: 0 });
   const equipes = useMemo(() => equipesNaOrdem(corrida.carros), [corrida]);
   const fotoDoMeu = useMemo(
-    () => (voce !== null && corrida.carros[voce] ? fotoDoCarro(corrida.carros[voce].equipe) : null),
+    () =>
+      voce !== null && corrida.carros[voce]
+        ? fotoDoCarro(corrida.carros[voce].equipe, corrida.carros[voce].pintura)
+        : null,
     [corrida, voce],
   );
   // PC fraco (a qualidade "leve" escolhida, ou poucos núcleos): pista sem cenário pesado nem câmera viva.
@@ -926,32 +937,34 @@ export function CorridaAoVivoTela({
         const cenario = circuitoReal
           ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)
           : undefined;
-        desenharCorrida(
-          contexto,
-          elemento.width,
-          elemento.height,
-          pista,
-          carrosNoDesenho,
-          posicoes,
-          quadroAgora.chuva,
-          {
-            bandeira: quadroAgora.bandeira,
-            trecho: quadroAgora.trecho,
-            lider: quadroAgora.lider,
-            safetyCar: quadroAgora.safetyCar?.fase,
-            agora,
-            efeitos: efeitos.current,
-            parado,
-            camera: camera.current,
-            cenario,
-            pit: noPit,
-            // Liberado nesta volta para alguém (pelo fim da anterior).
-            drs:
-              quadroAgora.drsAtivo === undefined
-                ? undefined
-                : { ...pista.zonaDoDrs, ativa: quadroAgora.drsAtivo },
-          },
-        );
+        // Com a 1ª pessoa na tela, o 2D só conta o tempo (não desenha: alivia o PC lento).
+        if (!emPrimeiraPessoa.current)
+          desenharCorrida(
+            contexto,
+            elemento.width,
+            elemento.height,
+            pista,
+            carrosNoDesenho,
+            posicoes,
+            quadroAgora.chuva,
+            {
+              bandeira: quadroAgora.bandeira,
+              trecho: quadroAgora.trecho,
+              lider: quadroAgora.lider,
+              safetyCar: quadroAgora.safetyCar?.fase,
+              agora,
+              efeitos: efeitos.current,
+              parado,
+              camera: camera.current,
+              cenario,
+              pit: noPit,
+              // Liberado nesta volta para alguém (pelo fim da anterior).
+              drs:
+                quadroAgora.drsAtivo === undefined
+                  ? undefined
+                  : { ...pista.zonaDoDrs, ativa: quadroAgora.drsAtivo },
+            },
+          );
 
         // Pit Pop: a sua parada de perto, em cima da pista.
         if (
@@ -1486,6 +1499,27 @@ export function CorridaAoVivoTela({
       : [];
   const voltaNaTela = conhecidas[Math.min(quadro.voltaDoLider, conhecidas.length - 1)];
   const chovendo = Boolean(voltaNaTela?.chuva);
+  const chuvaAgora = useRef(chovendo);
+  useEffect(() => {
+    chuvaAgora.current = chovendo;
+  }, [chovendo]);
+  // A 1ª pessoa lê o relógio e as voltas daqui, a cada quadro (sincronia com o 2D).
+  useEffect(() => {
+    emPrimeiraPessoa.current = primeiraPessoa;
+    if (!primeiraPessoa || voce === null) return;
+    return abrirPonte({
+      corrida: {
+        circuito: corrida.circuito,
+        carros: corrida.carros,
+        voltas: corrida.voltas,
+        tempoDaVolta: corrida.tempoDaVolta,
+      },
+      voce,
+      voltas: () => voltas.current,
+      relogio: () => relogio.current,
+      chuva: () => chuvaAgora.current,
+    });
+  }, [primeiraPessoa, corrida, voce]);
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
@@ -1842,26 +1876,10 @@ export function CorridaAoVivoTela({
               type="button"
               className={st.botaoDaBarra}
               title={t.primeiraPessoaDica}
-              onClick={() => {
-                const ok = guardarFotoDaCorrida({
-                  corrida: {
-                    circuito: corrida.circuito,
-                    carros: corrida.carros,
-                    voltas: corrida.voltas,
-                    tempoDaVolta: corrida.tempoDaVolta,
-                  },
-                  voltas: voltas.current,
-                  voce,
-                  relogio: relogio.current,
-                });
-                if (ok)
-                  window.open(
-                    `/primeira-pessoa.html?de=corrida${chovendo ? '&chuva=1' : ''}`,
-                    '_blank',
-                  );
-              }}
+              aria-pressed={primeiraPessoa}
+              onClick={() => setPrimeiraPessoa((valor) => !valor)}
             >
-              {t.primeiraPessoa}
+              {primeiraPessoa ? t.voltarAo2d : t.primeiraPessoa}
             </button>
           )}
           {terminou && !fonte && (
@@ -1886,6 +1904,13 @@ export function CorridaAoVivoTela({
 
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
+        {primeiraPessoa && (
+          <iframe
+            className={st.primeiraPessoa}
+            src={`/primeira-pessoa.html?de=tela&nivel=${nivelDo3d() === 'leve' ? 'leve' : 'medio'}`}
+            title={t.primeiraPessoaRotulo}
+          />
+        )}
         {!leve && (
           <div className={st.replay} data-visivel={replayNaTela ? 'sim' : 'nao'} aria-hidden="true">
             <canvas ref={telaDoReplay} width={640} height={400} />

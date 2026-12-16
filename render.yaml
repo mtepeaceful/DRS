@@ -84,7 +84,7 @@ services:
           font-src 'self';
           img-src 'self' data: blob: https://thumb.wikimedia.org https://upload.wikimedia.org;
           connect-src 'self' blob: https://drs-api-s9e1.onrender.com wss://drs-api-s9e1.onrender.com;
-          frame-ancestors 'none';
+          frame-ancestors 'self';
           base-uri 'self';
           form-action 'self';
           object-src 'none'

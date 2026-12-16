@@ -19,8 +19,12 @@ const RODAS_DE_RESERVA: readonly Caixa[] = [
 
 const carregadas = new Map<string, HTMLImageElement>();
 
-/** A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB). */
-export function fotoDoCarro(equipe: string): FotoDoCarro {
+/**
+ * A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB).
+ * Com a pintura da garagem, a foto é tirada no navegador e troca a da equipe
+ * assim que fica pronta.
+ */
+export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarro {
   const modelo = carroDaEquipe(equipe);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
@@ -39,7 +43,21 @@ export function fotoDoCarro(equipe: string): FotoDoCarro {
       ? [caixa[0] ?? 0, caixa[1] ?? 0, caixa[2] ?? 0, caixa[3] ?? 0]
       : reserva;
   });
-  return { imagem, proporcao: dados.proporcao, rodas };
+  const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas };
+  if (pintura && typeof Image !== 'undefined') {
+    void import('../../garagem/fotografo')
+      .then(({ fotoDeCimaComTinta }) => fotoDeCimaComTinta(modelo, pintura))
+      .then((url) => {
+        if (!url) return;
+        const pintada = new Image();
+        pintada.decoding = 'async';
+        pintada.onload = () => {
+          foto.imagem = pintada;
+        };
+        pintada.src = url;
+      });
+  }
+  return foto;
 }
 
 const CHAVE = 'drs:parada';

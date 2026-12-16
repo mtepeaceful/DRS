@@ -160,3 +160,10 @@ body[data-camera='cockpit'] #painel {
 .dir {
   text-align: right;
 }
+/* Dentro da tela da corrida: o 2D já mostra posição, volta, mapa e dicas. */
+body.na-tela #topo,
+body.na-tela #mini,
+body.na-tela #dica,
+body.na-tela #cam {
+  display: none;
+}

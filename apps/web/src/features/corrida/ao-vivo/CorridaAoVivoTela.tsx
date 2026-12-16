@@ -36,6 +36,8 @@ import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
 import { boxDaEquipe, equipesNaOrdem, ondeNoPit, paradaNoRelogio, pontoNoPit } from './box';
 import { cenarioDaPista, horaDaPista } from './cenario';
+import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
+import botao from '../../../shared/ui/botao.module.css';
 import { ANTES_DO_PIT_POP, CenaDoPitPop, COR_DO_COMPOSTO, DEPOIS_DO_PIT_POP } from './pitPop';
 import {
   type EscolhaDaParada,
@@ -245,6 +247,9 @@ const TEXTOS = {
     fora: 'Fora',
     pausar: 'Pausar',
     continuar: 'Continuar',
+    terminarNoAutomatico: 'Terminar no automático',
+    menuDaPausa: (volta: number, total: number, posicao: number) =>
+      `Volta ${volta}/${total}${posicao > 0 ? ` · você em ${posicao}º` : ''}`,
     pular: 'Pular para o fim',
     pulando: 'Terminando…',
     deNovo: 'Assistir de novo',
@@ -260,7 +265,7 @@ const TEXTOS = {
     chuva: 'Chuva',
     chuvaForte: 'Chuva forte',
     velocidade: 'Velocidade',
-    pilotoAutomatico: 'Se você sair, a corrida termina no piloto automático.',
+    pilotoAutomatico: 'Sair da corrida (ela fica pausada e você volta depois)',
     bandeiras: {
       verde: 'Verde',
       amarela: 'Amarela',
@@ -381,6 +386,9 @@ const TEXTOS = {
     fora: 'Out',
     pausar: 'Pause',
     continuar: 'Resume',
+    terminarNoAutomatico: 'Finish on autopilot',
+    menuDaPausa: (volta: number, total: number, posicao: number) =>
+      `Lap ${volta}/${total}${posicao > 0 ? ` · you are P${posicao}` : ''}`,
     pular: 'Skip to the end',
     pulando: 'Finishing…',
     deNovo: 'Watch again',
@@ -396,7 +404,7 @@ const TEXTOS = {
     chuva: 'Rain',
     chuvaForte: 'Heavy rain',
     velocidade: 'Speed',
-    pilotoAutomatico: 'If you leave, the race finishes on autopilot.',
+    pilotoAutomatico: 'Leave the race (it stays paused and you can come back)',
     bandeiras: {
       verde: 'Green',
       amarela: 'Yellow',
@@ -469,6 +477,10 @@ interface Props {
   resultado?: ReactNode;
   /** O plano de paradas da tela de preparação: a equipe para se você não mexer. */
   plano?: readonly ParadaPlanejada[] | undefined;
+  /** O Voltar do navegador (ou um link) quer sair: pergunta antes. */
+  pedidoDeSaida?: PedidoDeSaida | null | undefined;
+  /** Abre já terminando no automático (o "Terminar" da corrida pausada). */
+  terminarAoAbrir?: boolean | undefined;
 }
 
 /** A corrida na tela: pista com os carros andando, posições, momentos e as suas decisões. */
@@ -482,6 +494,8 @@ export function CorridaAoVivoTela({
   aoSair,
   resultado,
   plano = [],
+  pedidoDeSaida = null,
+  terminarAoAbrir = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -691,6 +705,8 @@ export function CorridaAoVivoTela({
   useEffect(() => {
     const ouvir = (evento: KeyboardEvent) => {
       if (evento.key !== ' ' || evento.repeat || !pitPopVisivel.current) return;
+      // Com a pergunta de sair aberta, o Espaço é dos botões dela.
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog')) return;
       // Na sua parada, o Espaço é da porca (não pausa nem abre o DRS).
       evento.preventDefault();
       evento.stopImmediatePropagation();
@@ -1694,6 +1710,48 @@ export function CorridaAoVivoTela({
     .reverse();
   const podePausar = !sincronizada && !terminou;
 
+  // Sair pergunta antes: a corrida pausa enquanto a pergunta está aberta.
+  const [saida, setSaida] = useState<{
+    sair: () => void;
+    cancelar?: () => void;
+    pausadoAntes: boolean;
+  } | null>(null);
+  function pedirSair(sair: () => void, cancelar?: () => void) {
+    if (!fonte || terminou) {
+      sair();
+      return;
+    }
+    if (podePausar) setPausado(true);
+    setSaida({ sair, pausadoAntes: pausado, ...(cancelar ? { cancelar } : {}) });
+  }
+  const sairDaTela = sincronizada ? sincronizada.aoSair : aoSair;
+
+  // O Voltar do navegador abre a mesma pergunta (ajustado no render, sem efeito).
+  const [pedidoVisto, setPedidoVisto] = useState(pedidoDeSaida);
+  if (pedidoDeSaida !== pedidoVisto) {
+    setPedidoVisto(pedidoDeSaida);
+    if (pedidoDeSaida) pedirSair(pedidoDeSaida.aoConfirmar, pedidoDeSaida.aoCancelar);
+  }
+
+  // "Terminar no automático" da corrida pausada: abre já pulando para o fim.
+  const terminouAoAbrir = useRef(false);
+  useEffect(() => {
+    if (!terminarAoAbrir || !fonte || terminouAoAbrir.current) return;
+    terminouAoAbrir.current = true;
+    void pularParaOFim();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terminarAoAbrir, fonte]);
+
+  // Trocou de aba, minimizou ou bloqueou o celular: a corrida pausa sozinha.
+  useEffect(() => {
+    if (!podePausar || !fonte) return;
+    const aoEsconder = () => {
+      if (document.visibilityState === 'hidden') setPausado(true);
+    };
+    document.addEventListener('visibilitychange', aoEsconder);
+    return () => document.removeEventListener('visibilitychange', aoEsconder);
+  }, [podePausar, fonte]);
+
   // Quantas vezes cada carro já parou no box (até a volta do líder na tela).
   const paradasPorCarro = new Map<number, number>();
   for (const volta of conhecidas.slice(0, quadro.voltaDoLider + 1)) {
@@ -1719,7 +1777,9 @@ export function CorridaAoVivoTela({
         evento.ctrlKey ||
         evento.metaKey ||
         evento.altKey ||
-        (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName))
+        (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)) ||
+        // A pergunta de sair aberta: as teclas são dela (Esc continua a corrida).
+        alvo?.closest?.('dialog')
       ) {
         return;
       }
@@ -1869,7 +1929,7 @@ export function CorridaAoVivoTela({
             type="button"
             className={st.botaoDaBarra}
             title={t.pilotoAutomatico}
-            onClick={sincronizada ? sincronizada.aoSair : aoSair}
+            onClick={() => sairDaTela && pedirSair(sairDaTela)}
           >
             ← {sincronizada ? t.sairDaSala : t.sair}
           </button>
@@ -2128,10 +2188,62 @@ export function CorridaAoVivoTela({
             )}
           </div>
         )}
-        {pausado && !terminou && (
-          <p className={st.pausado} role="status">
-            {t.pausado}
-          </p>
+        {pausado && !terminou && !saida && (
+          <div className={st.menuDaPausa} role="group" aria-label={t.pausado}>
+            <p className={st.tituloDaPausa} role="status">
+              {t.pausado}
+            </p>
+            <p className={st.voltaDaPausa}>{t.menuDaPausa(voltaDoMeu, total, minhaPosicao)}</p>
+            <button type="button" className={botao.primario} onClick={() => setPausado(false)}>
+              {t.continuar} <kbd>Esc</kbd>
+            </button>
+            {fonte && (
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={pulando}
+                onClick={() => void pularParaOFim().then(() => setPausado(false))}
+              >
+                {pulando ? t.pulando : t.terminarNoAutomatico}
+              </button>
+            )}
+            {sairDaTela && (
+              <button
+                type="button"
+                className={botao.secundario}
+                onClick={() => pedirSair(sairDaTela)}
+              >
+                ← {t.sair}
+              </button>
+            )}
+          </div>
+        )}
+        {saida && (
+          <JanelaDeSair
+            volta={Math.min(voltaDoMeu, total)}
+            total={total}
+            guardada={Boolean(fonte?.guardada)}
+            sala={Boolean(sincronizada)}
+            preparacao={false}
+            aoContinuar={() => {
+              setSaida(null);
+              setPausado(saida.pausadoAntes);
+              saida.cancelar?.();
+            }}
+            aoSair={() => {
+              setSaida(null);
+              saida.sair();
+            }}
+            aoTerminar={
+              podePausar
+                ? () => {
+                    setSaida(null);
+                    saida.cancelar?.();
+                    void pularParaOFim().then(() => setPausado(false));
+                  }
+                : undefined
+            }
+          />
         )}
         {quadro.esperando && !erro && (
           <p className={st.esperando} role="status">

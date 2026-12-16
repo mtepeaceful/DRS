@@ -821,6 +821,7 @@ export class Corridas {
     const gp = sessao.carreira;
     return {
       id: sessao.id,
+      tipo: sessao.tipo,
       circuito: sessao.circuito.id,
       voltas: sessao.voltas,
       tempoDaVolta: sessao.circuito.tempoDaVolta,

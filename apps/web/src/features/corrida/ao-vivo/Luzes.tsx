@@ -167,6 +167,8 @@ export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar, children }
   useEffect(() => {
     const tecla = (evento: KeyboardEvent) => {
       if (evento.code !== 'Space' && evento.key !== ' ') return;
+      // Com a pergunta de sair aberta, o Espaço é dos botões dela.
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog')) return;
       evento.preventDefault();
       if (!evento.repeat) apertar();
     };

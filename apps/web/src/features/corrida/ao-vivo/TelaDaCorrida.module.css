@@ -1803,7 +1803,7 @@ kbd {
 }
 
 /* Classificação: quem está perto da linha de corte, antes do Q2 e do Q3. */
-.linhaDeCorte {
+.quemEstaPertoDoCorte {
   position: absolute;
   top: 12px;
   left: 12px;
@@ -1815,21 +1815,21 @@ kbd {
   background: rgba(10, 10, 11, 0.9);
 }
 
-.linhaDeCorte h3 {
+.quemEstaPertoDoCorte h3 {
   margin: 0 0 0.4rem;
   font-size: 0.9rem;
 }
 
-.linhaDeCorte ol {
+.quemEstaPertoDoCorte ol {
   margin: 0;
   padding-left: 1.6rem;
 }
 
-.linhaDeCorte li {
+.quemEstaPertoDoCorte li {
   padding: 0.15rem 0;
 }
 
-.linhaDeCorte p {
+.quemEstaPertoDoCorte p {
   margin: 0.5rem 0 0;
   font-size: 0.85rem;
   color: var(--cor-texto-suave);
@@ -1865,4 +1865,42 @@ kbd {
   gap: 0.4rem;
   margin: 0 0 0.5rem;
   font-size: 0.8rem;
+}
+
+/* O menu da pausa (Esc): continuar, terminar no automático ou sair. */
+.menuDaPausa {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  display: grid;
+  gap: 0.55rem;
+  width: min(300px, calc(100% - 2rem));
+  padding: 1.1rem 1.1rem 1.2rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 14px;
+  background: rgb(10 10 11 / 0.9);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.55);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.menuDaPausa > button {
+  width: 100%;
+  min-height: 44px;
+}
+
+.tituloDaPausa {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.voltaDaPausa {
+  margin: 0 0 0.3rem;
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
 }

@@ -13,6 +13,7 @@ import { useMeusCarros } from '../montagem/meus-carros';
 import { caminhoDoPerfil } from '../perfil/api';
 import { desafio, useAtualizarCarteira } from './api';
 import { TelaDaCorrida } from './ao-vivo/TelaDaCorrida';
+import { useProtegerCorrida } from './ao-vivo/protegerCorrida';
 import { type FonteDaCorrida, largarNoServidor } from './ao-vivo/fonte';
 import { type Largada, Preparacao } from './Preparacao';
 import { ResultadoFinal } from './ResultadoFinal';
@@ -90,6 +91,10 @@ export function DesafioPage() {
   const atualizarCarteira = useAtualizarCarteira();
   const mensagem = useMensagemDaConta();
   const vagaEscolhida = vaga ?? primeira;
+  const pedidoDeSaida = useProtegerCorrida(
+    Boolean(naPista) && !fim,
+    Boolean(naPista?.fonte.guardada),
+  );
   const aoTerminar = useCallback(
     (resultado: FimDaCorridaDTO | null, abandonou: boolean) => {
       if (!resultado) return;
@@ -221,6 +226,7 @@ export function DesafioPage() {
             fonte={naPista.fonte}
             titulo={`${t.sobretitulo} · ${pista}`}
             nomeDaPista={pista}
+            pedidoDeSaida={pedidoDeSaida}
             aoTerminar={aoTerminar}
             aoSair={() => {
               setNaPista(null);

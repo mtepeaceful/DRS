@@ -89,6 +89,13 @@ export interface FonteDaCorrida {
   retomada?: boolean;
   /** Dá para jogar a parada no box (Pit Pop): o servidor ou o navegador conferem a jogada. */
   pitPop?: boolean;
+  /**
+   * A corrida fica guardada no servidor: sair só pausa, e ela volta depois.
+   * Sem isso (treino sem conta), sair ou fechar a aba perde a corrida.
+   */
+  guardada?: boolean;
+  /** O tipo da corrida (treino, valendo...), quando se sabe (na retomada). */
+  tipo?: FimDaCorridaDTO['tipo'];
 }
 
 /** Larga no servidor: a semente fica lá, e as voltas chegam uma a uma. */
@@ -106,7 +113,7 @@ export async function retomarNoServidor(): Promise<FonteDaCorrida | null> {
 }
 
 function fonteDoServidor(largada: LargadaDTO, retomada = false): FonteDaCorrida {
-  const { id, carreira, ...corrida } = largada;
+  const { id, carreira, tipo, ...corrida } = largada;
 
   let luzes: Promise<void> | null = null;
   const preparacao: PreparacaoDaCorrida | undefined = corrida.preparacao && {
@@ -137,6 +144,8 @@ function fonteDoServidor(largada: LargadaDTO, retomada = false): FonteDaCorrida 
     ...(preparacao && !retomada ? { preparacao } : {}),
     ...(carreira ? { carreira } : {}),
     ...(retomada ? { retomada } : {}),
+    ...(tipo ? { tipo } : {}),
+    guardada: true,
     pitPop: true,
     proximaVolta: (decisao) => pedir<RespostaDaVoltaDTO>(`/corridas/${id}/volta`, { decisao }),
     terminar: () => pedir<RespostaDoFimDTO>(`/corridas/${id}/fim`, {}),

@@ -595,6 +595,7 @@ export function ClassificacaoNaTela({
   // Esc pausa o prazo (fora da sala).
   useEffect(() => {
     const tecla = (evento: KeyboardEvent) => {
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog')) return;
       if (evento.key === 'Escape' && fase === 'decidindo' && !preparacao.sincronizada) {
         setPausado((valor) => !valor);
       }
@@ -683,7 +684,7 @@ export function ClassificacaoNaTela({
         />
         <div className={styles.vinheta} aria-hidden="true" />
         {fase === 'decidindo' && numero > 0 && estouNaDisputa && (
-          <aside className={styles.linhaDeCorte} aria-label={t.pertoDoCorte}>
+          <aside className={styles.quemEstaPertoDoCorte} aria-label={t.pertoDoCorte}>
             <h3>{t.pertoDoCorte}</h3>
             <ol>
               {naDisputa.map((carro, posicao) => {

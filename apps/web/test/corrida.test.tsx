@@ -213,7 +213,11 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByText('Missões de hoje 1/3'));
     expect(screen.getByText('✓ Termine no top 10')).toBeVisible();
 
-    // A corrida que ficou no meio abre sozinha, sem classificação nem luzes.
+    // A corrida que ficou no meio não abre sozinha: o cartão pergunta antes.
+    expect(await screen.findByText(/^Pausada na volta 5 de \d+$/)).toBeVisible();
+    expect(screen.queryByRole('img', { name: /Mapa de/ })).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: /Retomar corrida/ }));
+    // Retomada sem classificação nem luzes.
     expect(await screen.findByText(/Continuando de onde parou/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Pular para o grid' })).toBeNull();
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
@@ -251,6 +255,7 @@ describe('corrida de treino', () => {
     servidor.use(...corrida.rotas);
     const { usuario } = renderizar('/corrida');
 
+    await usuario.click(await screen.findByRole('button', { name: /Retomar corrida/ }));
     await screen.findByText(/Continuando de onde parou/);
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
     await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
@@ -279,6 +284,7 @@ describe('corrida de treino', () => {
     servidor.use(...corrida.rotas);
     const { usuario } = renderizar('/corrida');
 
+    await usuario.click(await screen.findByRole('button', { name: /Retomar corrida/ }));
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
     await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
     expect(await screen.findByRole('button', { name: 'Próxima tentativa (última)' })).toBeVisible();
@@ -291,6 +297,79 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
     expect(await screen.findByRole('button', { name: 'Ver o ranking da semana' })).toBeVisible();
   }, 30_000);
+
+  it('sair pergunta antes: continuar fica na corrida; sair pausa e o cartão pergunta se quer voltar', async () => {
+    conectar();
+    const corrida = servidorDeCorrida({ circuito: 'monza', retomar: 3 });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.click(await screen.findByRole('button', { name: /Retomar corrida/ }));
+    await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+
+    // Sair abre a pergunta e pausa; "Continuar correndo" volta para a corrida.
+    await usuario.click(screen.getByRole('button', { name: '← Sair' }));
+    const pergunta = await screen.findByRole('dialog', { name: 'Sair da corrida?' });
+    expect(within(pergunta).getByText(/Ela fica pausada na volta \d+\/\d+/)).toBeVisible();
+    await usuario.click(within(pergunta).getByRole('button', { name: 'Continuar correndo' }));
+    expect(screen.queryByRole('dialog', { name: 'Sair da corrida?' })).toBeNull();
+    expect(screen.getByRole('img', { name: /Mapa de/ })).toBeVisible();
+
+    // Esc abre o menu da pausa, com sair dentro dele.
+    await usuario.keyboard('{Escape}');
+    const menu = await screen.findByRole('group', { name: 'Pausado' });
+    await usuario.click(within(menu).getByRole('button', { name: '← Sair' }));
+    await usuario.click(
+      within(await screen.findByRole('dialog', { name: 'Sair da corrida?' })).getByRole('button', {
+        name: 'Sair e pausar',
+      }),
+    );
+
+    // De volta na página, o cartão da corrida pausada (sem abrir sozinha).
+    expect(await screen.findByText('Corrida pausada')).toBeVisible();
+    expect(screen.queryByRole('img', { name: /Mapa de/ })).toBeNull();
+    expect(corrida.pedidos.largada).toBeNull();
+  }, 30_000);
+
+  it('corrida pausada: terminar no automático mostra o resultado; nova corrida pergunta antes de largar', async () => {
+    conectar();
+    const corrida = servidorDeCorrida({ circuito: 'monza', retomar: 4 });
+    servidor.use(...corrida.rotas);
+    const { usuario } = renderizar('/corrida');
+
+    // "Nova corrida" vira uma linha e o Largar pergunta, porque a pausada termina no automático.
+    await usuario.click(await screen.findByRole('button', { name: 'Nova corrida' }));
+    expect(screen.getByText(/Você tem uma corrida pausada em/)).toBeVisible();
+    await usuario.click(screen.getByRole('button', { name: 'Largar' }));
+    const pergunta = await screen.findByRole('dialog', { name: 'Largar uma corrida nova?' });
+    expect(within(pergunta).getByText(/vai terminar no piloto automático/)).toBeVisible();
+    await usuario.click(within(pergunta).getByRole('button', { name: 'Voltar' }));
+    expect(corrida.pedidos.largada).toBeNull();
+
+    // "Terminar no automático" abre já pulando para o fim, com o resultado.
+    await usuario.click(screen.getByRole('button', { name: /Retomar corrida/ }));
+    await usuario.click(await screen.findByRole('button', { name: '← Sair' }));
+    await usuario.click(
+      within(await screen.findByRole('dialog', { name: 'Sair da corrida?' })).getByRole('button', {
+        name: 'Sair e pausar',
+      }),
+    );
+    await usuario.click(await screen.findByRole('button', { name: 'Terminar no automático' }));
+    expect(await screen.findByText(/Você venceu!|Não foi desta vez/)).toBeVisible();
+  }, 30_000);
+
+  it('sem conta, sair avisa que a corrida se perde', async () => {
+    guardarNoNavegador();
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Largar' }));
+    await usuario.click(await screen.findByRole('button', { name: /Sair/ }));
+    const pergunta = await screen.findByRole('dialog', { name: 'Sair da corrida?' });
+    expect(within(pergunta).getByText(/se sair agora, ela se perde/)).toBeVisible();
+    await usuario.click(within(pergunta).getByRole('button', { name: 'Sair e perder a corrida' }));
+    expect(await screen.findByRole('button', { name: 'Largar' })).toBeVisible();
+    expect(screen.queryByText('Corrida pausada')).toBeNull();
+  }, 20_000);
 
   it('a câmera solta para a pista inteira e volta (botão ou tecla Z)', async () => {
     conectar();

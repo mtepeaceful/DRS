@@ -1,9 +1,11 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import { Icone } from '../../shared/ui/Icone';
 import { useGrupos } from '../../shared/ui/navegacao';
 import { useUsuario } from '../conta/api';
 import { caminhoDoPerfil } from '../perfil/api';
+import { CartaoDaCorridaPausada } from '../corrida/CorridaPausada';
+import { useCorridaPausada } from '../corrida/pausada';
 import styles from './JogarPage.module.css';
 
 const TEXTOS = {
@@ -36,6 +38,11 @@ export function JogarPage() {
       .find((grupo) => grupo.id === 'jogar')
       ?.paginas.filter((pagina) => pagina.para !== '/jogar') ?? [];
   const apelido = usuario.data ? usuario.data.displayUsername || usuario.data.username : null;
+  // Uma corrida que ficou no meio aparece aqui primeiro, com a pergunta de voltar.
+  const pausada = useCorridaPausada(Boolean(usuario.data)).data ?? null;
+  const navigate = useNavigate();
+  const irPara = (pedido: 'retomar' | 'terminar' | 'nova') =>
+    void navigate(`/corrida?pausada=${pedido}`);
 
   return (
     <>
@@ -44,6 +51,15 @@ export function JogarPage() {
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
       </header>
+
+      {pausada && (
+        <CartaoDaCorridaPausada
+          fonte={pausada}
+          aoRetomar={() => irPara('retomar')}
+          aoTerminar={() => irPara('terminar')}
+          aoNova={() => irPara('nova')}
+        />
+      )}
 
       <ul className={styles.cartoes}>
         {paginas.map((pagina) => (

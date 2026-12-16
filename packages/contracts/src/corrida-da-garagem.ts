@@ -228,6 +228,8 @@ export const largadaSchema = corridaAoVivoSchema.extend({
   id: z.string(),
   /** No modo carreira: o GP, o objetivo do chefe de equipe e o rival. */
   carreira: gpNaTelaSchema.optional(),
+  /** O tipo da corrida (vem na retomada, para o cartão de corrida pausada). */
+  tipo: z.enum(TIPOS_DE_CORRIDA).optional(),
 });
 
 export type LargadaDTO = z.infer<typeof largadaSchema>;

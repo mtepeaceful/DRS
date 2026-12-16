@@ -1966,8 +1966,23 @@ function eixoDaRoda(pivo: THREE.Object3D) {
     let soma = 0;
     for (let d = 0; d < 6; d += 1)
       soma += Math.max(...ext.map((x) => x[d]!)) - Math.min(...ext.map((x) => x[d]!));
+    // Deriva: quanto o MEIO da caixa anda girando (roda fora do centro ou torta). A malha
+    // leve tem poucos lados e a caixa muda de tamanho girando, mas o meio fica parado.
+    let deriva = 0;
+    for (const x of ext)
+      for (const y of ext)
+        deriva = Math.max(
+          deriva,
+          Math.hypot(
+            (x[0]! + x[3]! - y[0]! - y[3]!) / 2,
+            (x[1]! + x[4]! - y[1]! - y[4]!) / 2,
+            (x[2]! + x[5]! - y[2]! - y[5]!) / 2,
+          ),
+        );
+    derivas.set(e, deriva);
     return soma;
   };
+  const derivas = new Map<THREE.Vector3, number>();
   const centroZ = new THREE.Vector3(centro.x, centro.y, 0);
   const candidatos = [
     { centro: new THREE.Vector3(), eixo: new THREE.Vector3(0, 0, 1) },
@@ -1984,6 +1999,7 @@ function eixoDaRoda(pivo: THREE.Object3D) {
     }
   }
   (pivo.userData as { balanco?: number }).balanco = Number.isFinite(nota) ? nota : 1;
+  (pivo.userData as { deriva?: number }).deriva = derivas.get(melhor.eixo) ?? 1;
   return melhor;
 }
 const cache = new Map<string, Promise<THREE.Group>>();
@@ -2062,11 +2078,19 @@ async function montarCarro(modelo: string, s: number, ritmo: number, meu: boolea
     // cambagem (frente ~5°) e algumas malhas leves vêm tortas (até ~35°). Girar em z
     // fazia a roda "balançar" como se estivesse empenada.
     const { centro, eixo } = eixoDaRoda(pivo);
+    // Gira quando o meio da roda anda menos de 4 cm numa volta (a malha leve, de poucos
+    // lados, anda 1–3 cm: de longe não se vê). Antes o teste era o tamanho da caixa, que na
+    // malha leve sempre falhava e deixava as rodas dos rivais paradas.
+    const redonda = ((pivo.userData as { deriva?: number }).deriva ?? 1) < 0.04;
+    // O pivô vai para o centro de verdade da roda: a dianteira esterça em volta de si mesma
+    // (no ponto do modelo ela girava em volta de um ponto fora do centro e "andava").
+    pivo.position.add(centro);
+    peca.position.sub(centro);
+    pivo.updateMatrixWorld(true);
     const giro = new THREE.Group();
-    giro.position.copy(centro);
     giro.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), eixo);
     giro.userData.base = giro.quaternion.clone();
-    giro.userData.redonda = ((pivo.userData as { balanco?: number }).balanco ?? 1) < 0.02;
+    giro.userData.redonda = redonda;
     pivo.add(giro);
     pivo.updateMatrixWorld(true);
     giro.attach(peca);
@@ -2608,11 +2632,11 @@ const VER_FRENTE = leve ? 300 : 800;
 
 /** Rumo do caminho (rad) com o carro num lado fixo: base para a curvatura que o piloto vê à frente. */
 const rumoNo = (s: number, lado: number) => noCaminho(s, lado).rumo;
-function curvaturaEm(s: number, lado: number) {
-  let d = rumoNo(s + 3, lado) - rumoNo(s - 3, lado);
+function curvaturaEm(s: number, lado: number, meia = 3) {
+  let d = rumoNo(s + meia, lado) - rumoNo(s - meia, lado);
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
-  return d / 6;
+  return d / (meia * 2);
 }
 const EIXOS = 3.6; // entre-eixos de um F1 (m)
 const Z0 = new THREE.Vector3(0, 0, 1);
@@ -2663,13 +2687,15 @@ function colocar(
       Math.min(1, dt * 4);
   c.raiz.rotation.order = 'YZX';
   c.raiz.rotation.set(c.inclinaChassi, rumo + c.deriva, inclina + c.arfaChassi);
-  // Roda da frente: geometria da curva menos a deriva (o contra-esterço vem daqui).
-  const alvo = Math.max(-0.38, Math.min(0.38, Math.atan(EIXOS * emCurva) - c.deriva * 0.8));
-  const suave = c.esterco + (alvo - c.esterco) * Math.min(1, dt * 8);
-  const passo = 2.5 * dt; // velocidade máxima de giro da roda (rad/s), como uma caixa de direção
+  // Roda da frente: só a geometria da curva (a curvatura já vem média de um trecho). Sem o
+  // contra-esterço da deriva, que fazia a roda ir e voltar; reta = roda reta.
+  const geometria = Math.atan(EIXOS * emCurva);
+  const alvo = Math.abs(geometria) < 0.006 ? 0 : Math.max(-0.38, Math.min(0.38, geometria));
+  const suave = c.esterco + (alvo - c.esterco) * Math.min(1, dt * 4);
+  const passo = 1.2 * dt; // velocidade máxima de giro da roda (rad/s), como uma caixa de direção
   c.esterco += Math.max(-passo, Math.min(passo, suave - c.esterco));
-  // Giro das rodas no eixo delas. Roda leve que não é redonda (malha simplificada) fica parada:
-  // girando ela "bambeia" como empenada.
+  // Giro das rodas no eixo delas. Roda de malha torta demais (o meio anda > 4 cm) fica
+  // parada: girando ela "bambeia" como empenada.
   // Acima de ~0,25 rad por quadro o olho vê a roda "voltar" ou tremer (efeito estroboscópio,
   // pior em PC lento, que pula quadros). Como numa câmera de TV, a roda rápida parece girar
   // devagar e para a frente.
@@ -3201,9 +3227,10 @@ function moverCarro(
   const ds =
     c.sAnterior === undefined ? 0 : Math.hypot(x - c.raiz.position.x, z - c.raiz.position.z);
   c.sAnterior = sPista;
-  // Curva que o piloto vê ~0,15 s à frente (com o lado em que ele está).
-  const olhar = Math.max(2, Math.min(20, v * 0.15));
-  const emCurva = pit ? 0 : curvaturaEm(sAlvo + olhar, c.lado);
+  // Curva que o piloto vê ~0,15 s à frente (com o lado em que ele está), média de ~16 m
+  // de pista: um ponto só tinha ruído e a roda tremia.
+  const olhar = Math.max(4, Math.min(20, v * 0.15));
+  const emCurva = pit ? 0 : curvaturaEm(sAlvo + olhar, c.lado, 8);
   colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva);
   c.kmh = kmh;
   c.noPit = Boolean(pit);
@@ -3338,6 +3365,12 @@ function resolverPista(pendentes: NaPista[], dt: number) {
 }
 
 function quadro(agora: number) {
+  // Escondido na tela da corrida (vista de cima): fica vivo, sem desenhar.
+  if (!GRAVAR && DA_TELA?.visivel && !DA_TELA.visivel()) {
+    ultimo = agora;
+    requestAnimationFrame(quadro);
+    return;
+  }
   const dt = GRAVAR
     ? Number(q.get('acelera') ?? '1') / 30
     : Math.min(0.05, (agora - ultimo) / 1000);
@@ -3696,19 +3729,27 @@ function medir() {
     if (tinta) aplicarTinta(c.raiz, tinta);
     return c;
   };
-  eu = await montar(MODO === 'corrida' ? VOCE : 0);
+  const meuK = MODO === 'corrida' ? VOCE : 0;
   // Todos os 21 rivais (modelo leve); no PC fraco só os que largam perto de você.
   const quantos = leve ? 8 : DTO.carros.length - 1;
   const perto = [...DTO.carros.keys()]
-    .filter((k) => k !== eu.k)
-    .sort((a, b) => Math.abs(a - eu.k) - Math.abs(b - eu.k))
+    .filter((k) => k !== meuK)
+    .sort((a, b) => Math.abs(a - meuK) - Math.abs(b - meuK))
     .slice(0, quantos);
-  for (const k of perto) outros.push(await montar(k));
+  // O seu carro primeiro; os modelos dos rivais já baixam junto, em paralelo (cada modelo uma vez).
+  const meu = montar(meuK);
+  const rivais = Promise.all(perto.map((k) => meu.then(() => montar(k))));
+  for (const k of perto) void baixar(carroDaEquipe(DTO.carros[k]!.equipe), 'leve').catch(() => {});
+  eu = await meu;
+  outros.push(...(await rivais));
   const Q0 =
     MODO === 'corrida' ? quadroDaCorrida(DTO, VOLTAS, relogio, pista, mapa, { voce: VOCE }) : null;
   marcha = marchaCerta(Q0?.carros[VOCE]?.kmh ?? naVoltaRapida3D(0, relogio)?.kmh ?? 120);
   hud.hidden = false;
+  // Compila os materiais agora: a primeira troca para o 3D não engasga.
+  renderer.compile(cena, camera);
   document.body.dataset.pronto = '1';
+  DA_TELA?.aoFicarPronto?.();
   ultimo = performance.now();
   if (GRAVAR) (window as unknown as { passo: () => void }).passo = () => quadro(performance.now());
   else requestAnimationFrame(quadro);

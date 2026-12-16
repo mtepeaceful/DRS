@@ -11,6 +11,10 @@ export interface PonteDaPrimeiraPessoa {
   voltas: () => readonly VoltaDaCorrida[];
   relogio: () => number;
   chuva: () => boolean;
+  /** O 3D está na tela? Escondido, ele fica carregado e não desenha. */
+  visivel?: () => boolean;
+  /** O 3D avisa quando os carros carregaram. */
+  aoFicarPronto?: () => void;
 }
 
 export const PONTE_DA_PRIMEIRA_PESSOA = 'drsPrimeiraPessoa';

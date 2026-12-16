@@ -1768,6 +1768,25 @@ kbd {
   background: #000;
 }
 
+/* Escondido: continua carregado (sem desenhar) para a troca ser na hora. */
+.primeiraPessoa[data-visivel='nao'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.carregando3d {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 /* O grid durante a corrida (tecla G). */
 .botaoDoGridNaCorrida {
   position: absolute;

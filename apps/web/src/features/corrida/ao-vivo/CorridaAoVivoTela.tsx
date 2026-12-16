@@ -250,6 +250,7 @@ const TEXTOS = {
     primeiraPessoa: '1ª pessoa',
     primeiraPessoaDica: 'Mostra esta corrida em 3D, de dentro do seu carro, no mesmo tempo (beta).',
     voltarAo2d: 'Visão 2D',
+    carregando3d: 'Carregando 3D…',
     primeiraPessoaRotulo: 'A corrida em 3D, de dentro do seu carro',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
@@ -389,6 +390,7 @@ const TEXTOS = {
     primeiraPessoa: 'Cockpit view',
     primeiraPessoaDica: 'Shows this race in 3D, from inside your car, at the same time (beta).',
     voltarAo2d: '2D view',
+    carregando3d: 'Loading 3D…',
     primeiraPessoaRotulo: 'The race in 3D, from inside your car',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
@@ -598,6 +600,9 @@ export function CorridaAoVivoTela({
   // A 1ª pessoa (3D) aparece no lugar da pista, no mesmo relógio do 2D.
   const [primeiraPessoa, setPrimeiraPessoa] = useState(false);
   const emPrimeiraPessoa = useRef(false);
+  // O 3D fica montado (escondido) depois de carregar uma vez: a troca não recarrega tudo.
+  const [montar3d, setMontar3d] = useState(false);
+  const [pronto3d, setPronto3d] = useState(false);
   const pitPopVisivel = useRef(false);
   const quadroDoPit = useRef<number | null>(null);
   const pitPop = useRef<{
@@ -1549,7 +1554,15 @@ export function CorridaAoVivoTela({
   // A 1ª pessoa lê o relógio e as voltas daqui, a cada quadro (sincronia com o 2D).
   useEffect(() => {
     emPrimeiraPessoa.current = primeiraPessoa;
-    if (!primeiraPessoa || voce === null) return;
+  }, [primeiraPessoa]);
+  // Fora do PC leve, o 3D já começa a carregar escondido logo depois que a corrida abre.
+  useEffect(() => {
+    if (voce === null || !pista || nivelDo3d() === 'leve') return;
+    const espera = window.setTimeout(() => setMontar3d(true), 2500);
+    return () => window.clearTimeout(espera);
+  }, [voce, pista]);
+  useEffect(() => {
+    if (!montar3d || voce === null) return;
     return abrirPonte({
       corrida: {
         circuito: corrida.circuito,
@@ -1561,8 +1574,10 @@ export function CorridaAoVivoTela({
       voltas: () => voltas.current,
       relogio: () => relogio.current,
       chuva: () => chuvaAgora.current,
+      visivel: () => emPrimeiraPessoa.current,
+      aoFicarPronto: () => setPronto3d(true),
     });
-  }, [primeiraPessoa, corrida, voce]);
+  }, [montar3d, corrida, voce]);
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
@@ -1987,7 +2002,10 @@ export function CorridaAoVivoTela({
               className={st.botaoDaBarra}
               title={t.primeiraPessoaDica}
               aria-pressed={primeiraPessoa}
-              onClick={() => setPrimeiraPessoa((valor) => !valor)}
+              onClick={() => {
+                setMontar3d(true);
+                setPrimeiraPessoa((valor) => !valor);
+              }}
             >
               {primeiraPessoa ? t.voltarAo2d : t.primeiraPessoa}
             </button>
@@ -2030,12 +2048,20 @@ export function CorridaAoVivoTela({
             }
           />
         )}
-        {primeiraPessoa && (
+        {montar3d && voce !== null && (
           <iframe
             className={st.primeiraPessoa}
+            data-visivel={primeiraPessoa ? 'sim' : 'nao'}
+            aria-hidden={!primeiraPessoa}
+            tabIndex={primeiraPessoa ? 0 : -1}
             src={`/primeira-pessoa.html?de=tela&nivel=${nivelDo3d() === 'leve' ? 'leve' : 'medio'}`}
             title={t.primeiraPessoaRotulo}
           />
+        )}
+        {primeiraPessoa && !pronto3d && (
+          <p className={st.carregando3d} role="status">
+            {t.carregando3d}
+          </p>
         )}
         {!leve && (
           <div className={st.replay} data-visivel={replayNaTela ? 'sim' : 'nao'} aria-hidden="true">

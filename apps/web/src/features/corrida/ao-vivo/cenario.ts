@@ -370,7 +370,7 @@ export interface CenarioDesenhavel {
   luzesDaNoite: [number, number][] | null;
   /** Embaixo do asfalto: chão, água, cenário, brita. */
   embaixo: Grupo[];
-  /** Por cima do asfalto, embaixo dos carros: borracha, faixas, zebras, setores. */
+  /** Por cima do asfalto, embaixo dos carros: borracha, faixas e zebras. */
   naPista: Grupo[];
   /** Por cima dos carros: túnel e prédio sobre a pista. */
   porCima: Grupo[];
@@ -893,11 +893,13 @@ export function montarCenario(
     naPista.push({ caminho: postes, preencher: '#fff3cf' });
   }
 
-  // Na pista: borracha no traçado ideal, faixas brancas, zebras e setores.
+  // Na pista: borracha no traçado ideal, faixas brancas e zebras.
   const borracha = new Path2D();
   // Na linha ideal, a mesma que os carros seguem.
   paralela(borracha, a, 0, AMOSTRAS, (i) => ladoNaLinhaIdeal(pista, i / AMOSTRAS));
-  naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.45)', largura: 9, pesado: true });
+  // Bem fraca e espalhada: só escurece de leve, sem virar um risco preto.
+  naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.05)', largura: 22, pesado: true });
+  naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.06)', largura: 12, pesado: true });
   const faixas = new Path2D();
   paralela(faixas, a, 0, AMOSTRAS, () => MEIA_PISTA - 1.2);
   paralela(faixas, a, 0, AMOSTRAS, () => -(MEIA_PISTA - 1.2));
@@ -911,24 +913,8 @@ export function montarCenario(
     tracejado: [7, 7],
   });
 
-  // Setores (tempo igual, como no motor): a faixa de fora pintada e a linha de cada começo.
+  // Setores (tempo igual, como no motor): as cores ficam só no mini-mapa, nada pintado na pista.
   const setores = [pista.distanciaNoTempo(1 / 3) % 1, pista.distanciaNoTempo(2 / 3) % 1] as const;
-  const limites = [0, indice(setores[0]), indice(setores[1]), AMOSTRAS];
-  CORES_DOS_SETORES.forEach((cor, s) => {
-    const caminho = new Path2D();
-    // Fina e por fora da zebra: marca o setor sem parecer outra zebra.
-    paralela(caminho, a, limites[s] ?? 0, limites[s + 1] ?? AMOSTRAS, () => MEIA_PISTA + 10);
-    naPista.push({ caminho, contorno: `${cor}99`, largura: 1 });
-    if (s > 0) {
-      const i = limites[s] ?? 0;
-      const linha = new Path2D();
-      const [ax, ay] = aoLado(a, i, -MEIA_PISTA);
-      const [bx, by] = aoLado(a, i, MEIA_PISTA);
-      linha.moveTo(ax, ay);
-      linha.lineTo(bx, by);
-      naPista.push({ caminho: linha, contorno: cor, largura: 2, tracejado: [4, 3] });
-    }
-  });
 
   // Placas de 300, 200 e 100 m antes das freadas fortes (vindo de uma reta).
   const placas: PlacaDeFreada[] = [];

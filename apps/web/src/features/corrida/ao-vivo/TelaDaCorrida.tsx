@@ -11,7 +11,6 @@ import type { FonteDaCorrida } from './fonte';
 import type { ParadaPlanejada } from './plano';
 import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
 import { Luzes } from './Luzes';
-import { PreCorrida } from './PreCorrida';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
 
@@ -20,17 +19,11 @@ const TEXTOS = {
     sair: 'Sair',
     sairDica: 'Sair da corrida (ela fica pausada no grid)',
     classificacao: 'Classificação',
-    luzes: 'Largada',
-    verGrid: 'Ver grid inteiro (G)',
-    fecharGrid: 'Só meus vizinhos (G)',
   },
   en: {
     sair: 'Leave',
     sairDica: 'Leave the race (it stays paused on the grid)',
     classificacao: 'Qualifying',
-    luzes: 'Start',
-    verGrid: 'See full grid (G)',
-    fecharGrid: 'Only my neighbours (G)',
   },
 };
 
@@ -114,31 +107,24 @@ export function TelaDaCorrida({
     [preparacao],
   );
   const aposLuzes = useCallback(() => setEtapa('corrida'), []);
+  // As luzes ficam por cima da pista: os carros esperam no grid até apagarem.
+  const [arrancou, setArrancou] = useState(false);
+  const [reagiu, setReagiu] = useState(false);
+  const aoArrancar = useCallback(() => setArrancou(true), []);
+  const aoReagir = useCallback(() => setReagiu(true), []);
   const ordemDaLargada = corrida.voltasDaCorrida[0]?.ordem ?? [];
   const posicaoNoGrid = ordemDaLargada.indexOf(voce) + 1 || 1;
-  const [gridInteiro, setGridInteiro] = useState(false);
 
-  // Na classificação e nas luzes, sair também pergunta antes.
+  // Na classificação, sair também pergunta antes (nas luzes, a tela da corrida pergunta).
   const [saida, setSaida] = useState<{ sair: () => void; cancelar?: () => void } | null>(null);
   // O Voltar do navegador abre a mesma pergunta (ajustado no render, sem efeito).
   const [pedidoVisto, setPedidoVisto] = useState(pedidoDeSaida);
   if (pedidoDeSaida !== pedidoVisto) {
     setPedidoVisto(pedidoDeSaida);
-    if (pedidoDeSaida && etapa !== 'corrida') {
+    if (pedidoDeSaida && etapa === 'classificacao') {
       setSaida({ sair: pedidoDeSaida.aoConfirmar, cancelar: pedidoDeSaida.aoCancelar });
     }
   }
-
-  // G abre e fecha o grid inteiro na tela das luzes.
-  useEffect(() => {
-    if (etapa !== 'luzes') return;
-    const tecla = (evento: KeyboardEvent) => {
-      if (evento.key !== 'g' && evento.key !== 'G') return;
-      setGridInteiro((aberto) => !aberto);
-    };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [etapa]);
 
   const tela = (
     <div
@@ -149,7 +135,7 @@ export function TelaDaCorrida({
       aria-label={titulo}
       tabIndex={-1}
     >
-      {etapa !== 'corrida' && (
+      {etapa === 'classificacao' && (
         <header className={styles.barra}>
           <button
             type="button"
@@ -161,7 +147,7 @@ export function TelaDaCorrida({
           </button>
           <p className={styles.tituloDaBarra}>
             {titulo}
-            <span> · {etapa === 'classificacao' ? t.classificacao : t.luzes}</span>
+            <span> · {t.classificacao}</span>
           </p>
         </header>
       )}
@@ -175,34 +161,7 @@ export function TelaDaCorrida({
           aoTerminar={aposClassificacao}
         />
       )}
-      {etapa === 'luzes' && preparacao && (
-        <Luzes
-          preparacao={preparacao}
-          nomeDaPista={nomeDaPista}
-          posicao={posicaoNoGrid}
-          aoTerminar={aposLuzes}
-        >
-          <PreCorrida
-            circuito={corrida.circuito}
-            carros={corrida.carros}
-            ordem={ordemDaLargada}
-            voce={voce}
-            rival={corrida.rival ?? null}
-            cores={cores}
-            nome={nome}
-            gridInteiro={gridInteiro}
-          />
-          <button
-            type="button"
-            className={styles.botaoDoGrid}
-            aria-pressed={gridInteiro}
-            onClick={() => setGridInteiro((aberto) => !aberto)}
-          >
-            {gridInteiro ? t.fecharGrid : t.verGrid}
-          </button>
-        </Luzes>
-      )}
-      {etapa === 'corrida' && (
+      {etapa !== 'classificacao' && (
         <CorridaAoVivoTela
           corrida={corrida}
           fonte={fonte}
@@ -215,9 +174,27 @@ export function TelaDaCorrida({
           plano={plano}
           pedidoDeSaida={pedidoDeSaida}
           terminarAoAbrir={terminarAoAbrir}
+          largada={
+            etapa === 'luzes' && preparacao
+              ? {
+                  arrancou,
+                  reagiu,
+                  painel: (
+                    <Luzes
+                      preparacao={preparacao}
+                      nomeDaPista={nomeDaPista}
+                      posicao={posicaoNoGrid}
+                      aoTerminar={aposLuzes}
+                      aoArrancar={aoArrancar}
+                      aoReagir={aoReagir}
+                    />
+                  ),
+                }
+              : undefined
+          }
         />
       )}
-      {saida && etapa !== 'corrida' && (
+      {saida && etapa === 'classificacao' && (
         <JanelaDeSair
           volta={0}
           total={corrida.voltas}

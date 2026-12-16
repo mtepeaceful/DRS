@@ -888,50 +888,85 @@ kbd {
   font-size: 1rem;
 }
 
-/* Luzes */
+/* Luzes: por cima da pista, com os carros parados no grid aparecendo no meio. */
 
 .luzes {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: safe center;
-  gap: 1.25rem;
-  padding: 2rem 1rem;
-  overflow: auto;
+  justify-content: space-between;
+  padding: 0.75rem 0.75rem 1rem;
   text-align: center;
+  pointer-events: none;
+}
+
+.topoDasLuzes,
+.baseDasLuzes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+.topoDasLuzes {
+  padding: 0.6rem 0.9rem 0.7rem;
+  border-radius: 16px;
+  background: rgb(5 5 6 / 0.82);
+  border: 1px solid var(--cor-linha);
+  backdrop-filter: blur(4px);
+}
+
+.baseDasLuzes {
+  padding: 0.6rem 0.8rem;
+  border-radius: 16px;
+  background: rgb(5 5 6 / 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.cabecalhoDasLuzes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
 }
 
 .cabecalhoDasLuzes h2 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 0.95rem;
+  color: var(--cor-texto);
 }
 
 .cabecalhoDasLuzes p {
-  margin: 0.25rem 0 0;
-  color: var(--cor-texto-suave);
+  margin: 0;
 }
 
 .painelDeLuzes {
   display: flex;
-  gap: clamp(0.5rem, 2vw, 1.25rem);
-  padding: 1rem 1.25rem;
-  border-radius: 16px;
+  gap: clamp(0.35rem, 1.4vw, 0.8rem);
+  padding: 0.5rem 0.7rem;
+  border-radius: 12px;
   background: #050506;
-  border: 1px solid var(--cor-linha);
 }
 
 .coluna {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.6rem;
-  border-radius: 10px;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border-radius: 8px;
   background: #18181b;
 }
 
 .luz,
 .luzAcesa {
-  width: clamp(36px, 8vw, 64px);
+  width: clamp(22px, 4.2vw, 40px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #2a0b08;
@@ -941,18 +976,19 @@ kbd {
 .luzAcesa {
   background: radial-gradient(circle at 35% 35%, #ff8a75, #ff1e00 60%, #a10f00);
   border-color: #ff3b1f;
-  box-shadow: 0 0 24px rgb(255 40 10 / 0.75);
+  box-shadow: 0 0 18px rgb(255 40 10 / 0.75);
 }
 
 .estadoDasLuzes {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.15rem;
   font-weight: 700;
 }
 
 .resultadoDasLuzes,
 .resultadoRuim {
   margin: 0;
+  font-size: 0.9rem;
   color: var(--cor-sucesso);
 }
 
@@ -965,15 +1001,15 @@ kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  min-width: min(320px, 90vw);
-  min-height: 88px;
+  gap: 0.25rem;
+  min-width: min(240px, 80vw);
+  min-height: 60px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #fff;
   color: #000;
   font-family: inherit;
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -981,7 +1017,7 @@ kbd {
 }
 
 .botaoDeLargar span {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   letter-spacing: 0.15em;
   opacity: 0.6;
 }
@@ -994,16 +1030,17 @@ kbd {
 .automatica {
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
-  max-width: 420px;
+  gap: 0.5rem;
+  max-width: 380px;
   text-align: left;
+  font-size: 0.85rem;
   cursor: pointer;
 }
 
 .automatica input {
-  width: 20px;
-  height: 20px;
-  margin-top: 0.15rem;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.1rem;
 }
 
 .automatica small {
@@ -1012,28 +1049,27 @@ kbd {
 }
 
 .regrasDasLuzes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  max-width: 760px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.9rem;
+  max-width: 720px;
   margin: 0;
   padding: 0;
   list-style: none;
-  text-align: left;
-  font-size: 0.85rem;
+  font-size: 0.72rem;
   color: var(--cor-texto-suave);
 }
 
-.regrasDasLuzes li {
-  padding: 0.75rem;
-  border: 1px solid var(--cor-linha);
-  border-radius: 12px;
+.regrasDasLuzes strong {
+  margin-right: 0.3rem;
+  color: var(--cor-texto);
 }
 
-.regrasDasLuzes strong {
-  display: block;
-  margin-bottom: 0.25rem;
-  color: var(--cor-texto);
+@media (max-width: 640px) {
+  .regrasDasLuzes {
+    display: none;
+  }
 }
 
 /* Celular: pista em cima, rádio numa linha, torre rolando e o painel fixo embaixo. */
@@ -1178,10 +1214,6 @@ kbd {
   .prazo {
     flex-direction: row;
     align-items: center;
-  }
-
-  .regrasDasLuzes {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .corridaDoReplay {
@@ -1745,16 +1777,6 @@ kbd {
   border: 1px solid var(--cor-linha);
   font-size: 0.72rem;
   font-weight: 600;
-}
-
-.botaoDoGrid {
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--cor-linha-forte);
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
 }
 
 /* 1ª pessoa: o 3D no lugar da pista, abaixo do Pit Pop. */

@@ -2,10 +2,16 @@ import type { VoltaDaCorrida } from '@drs/contracts';
 import { describe, expect, it } from 'vitest';
 import { faseDoSafetyCar } from '../src/features/corrida/ao-vivo/desenhar';
 import { janelaDoDrs, temDueloDeDrs } from '../src/features/corrida/ao-vivo/duelo';
-import { quadroDaCorrida, quadroDaVoltaRapida } from '../src/features/corrida/ao-vivo/quadro';
+import {
+  gridDaPista,
+  quadroDaCorrida,
+  quadroDaVoltaRapida,
+} from '../src/features/corrida/ao-vivo/quadro';
 import {
   fimDoRelogio,
   ordemNaTela,
+  type PosicaoNaTela,
+  ARRANQUE,
   posicaoNoRelogio,
 } from '../src/features/corrida/ao-vivo/relogio';
 import { pistaDoCircuito } from '../src/features/corrida/pista';
@@ -27,7 +33,7 @@ function desenhoAntigo(
   const mapa = pista.distanciaNoTempo;
   const total = corrida.voltas;
   const posicoes = corrida.carros.map((_, indice) =>
-    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa),
+    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa, gridDaPista(pista)),
   );
   const ordemAgora = ordemNaTela(posicoes);
   const voltaDoCarro = (indice: number) =>
@@ -159,4 +165,56 @@ describe('quadro único da corrida', () => {
     expect(progresso.get(9)).toBeCloseTo(0.2);
     expect(progresso.has(4)).toBe(false);
   });
+});
+
+describe('largada de F1 no grid', () => {
+  for (const circuito of ['monza', 'monaco', 'interlagos']) {
+    it(`em ${circuito}, os carros esperam nas vagas e saem sem se cruzar`, () => {
+      const corrida = corridaTerminada({ circuito, semente: 4 });
+      const pista = pistaDoCircuito(circuito);
+      if (!pista) throw new Error('sem pista');
+      const voltas = corrida.voltasDaCorrida;
+      const grid = gridDaPista(pista);
+      const ordem = voltas[0]?.ordem ?? [];
+      const em = (indice: number, t: number) =>
+        posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, pista.distanciaNoTempo, grid);
+
+      // Parados antes do arranque: cada um na sua vaga, alternando os lados, atrás da linha.
+      for (const t of [-50, -ARRANQUE]) {
+        ordem.forEach((indice, posicao) => {
+          const agora = em(indice, t);
+          expect(agora.progresso).toBeCloseTo(-(posicao + 0.5) * grid.vaga, 9);
+          expect(agora.noGrid).toBe(posicao % 2 === 0 ? 1 : -1);
+        });
+      }
+
+      // Da arrancada até a linha: a fila não se inverte e, no mesmo lado, ninguém encosta.
+      const passo = 0.02;
+      const comprimento = 30 / grid.vaga;
+      for (let t = -ARRANQUE; t < 12; t += passo) {
+        const posicoes = ordem.map((indice) => em(indice, t));
+        for (let i = 1; i < posicoes.length; i += 1) {
+          const frente = posicoes[i - 1] as PosicaoNaTela;
+          const tras = posicoes[i] as PosicaoNaTela;
+          if (tras.progresso < 0 && frente.progresso < 0) {
+            expect(frente.progresso).toBeGreaterThan(tras.progresso);
+          }
+          const mesmoLado = posicoes[i + 1];
+          if (
+            mesmoLado &&
+            Math.abs(frente.noGrid ?? 0) > 0.5 &&
+            Math.abs(mesmoLado.noGrid ?? 0) > 0.5
+          ) {
+            expect((frente.progresso - mesmoLado.progresso) * comprimento).toBeGreaterThan(22);
+          }
+        }
+        // Sem pulo: ninguém anda mais que uma vaga num quadro.
+        for (const indice of ordem) {
+          const delta = em(indice, t + passo).progresso - em(indice, t).progresso;
+          expect(delta).toBeGreaterThanOrEqual(0);
+          expect(delta).toBeLessThan(grid.vaga);
+        }
+      }
+    });
+  }
 });

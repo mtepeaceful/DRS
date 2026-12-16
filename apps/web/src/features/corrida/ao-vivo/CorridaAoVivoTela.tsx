@@ -70,6 +70,7 @@ import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
 import {
+  ARRANQUE,
   diferencaParaOLider,
   distanciaAteAFrente,
   fimDoRelogio,
@@ -474,6 +475,17 @@ interface Props {
   pedidoDeSaida?: PedidoDeSaida | null | undefined;
   /** Abre já terminando no automático (o "Terminar" da corrida pausada). */
   terminarAoAbrir?: boolean | undefined;
+  /**
+   * As luzes da largada por cima da pista: os carros esperam no grid até
+   * `arrancou`, e a 1ª volta só é pedida depois da sua reação (`reagiu`).
+   */
+  largada?: LargadaNaTela | undefined;
+}
+
+export interface LargadaNaTela {
+  painel: ReactNode;
+  arrancou: boolean;
+  reagiu: boolean;
 }
 
 /** A corrida na tela: pista com os carros andando, posições, momentos e as suas decisões. */
@@ -489,6 +501,7 @@ export function CorridaAoVivoTela({
   plano = [],
   pedidoDeSaida = null,
   terminarAoAbrir = false,
+  largada,
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
@@ -534,6 +547,7 @@ export function CorridaAoVivoTela({
 
   const voltas = useRef<VoltaDaCorrida[]>([...corrida.voltasDaCorrida]);
   // Quem volta no meio da corrida (sala ou F5) começa no fim da penúltima volta que já andou.
+  // Do começo, os carros esperam parados nas vagas do grid (relógio antes do zero).
   const relogio = useRef(
     (sincronizada || fonte?.retomada) && corrida.voltasDaCorrida.length > 2
       ? Math.min(
@@ -542,8 +556,17 @@ export function CorridaAoVivoTela({
             ?.carros.map((carro) => carro.tempo)
             .filter((tempo): tempo is number => tempo !== null) ?? [0]),
         )
-      : 0,
+      : fonte?.retomada
+        ? 0
+        : -ARRANQUE,
   );
+  // Com as luzes na tela: o relógio só anda quando elas apagam, e a 1ª volta espera a reação.
+  const esperandoAsLuzes = Boolean(largada && !largada.arrancou);
+  const esperandoAReacao = Boolean(largada && !largada.reagiu);
+  const noGrid = useRef({ parado: esperandoAsLuzes, semReacao: esperandoAReacao });
+  useEffect(() => {
+    noGrid.current = { parado: esperandoAsLuzes, semReacao: esperandoAReacao };
+  }, [esperandoAsLuzes, esperandoAReacao]);
   const pedindo = useRef(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const caixa = useRef<HTMLDivElement | null>(null);
@@ -847,7 +870,7 @@ export function CorridaAoVivoTela({
         relogio.current >= comecoDaCena - 0.01 &&
         (fimDaCena === null || relogio.current < fimDaCena);
       const ritmoAgora = tempoReal ? ritmo : ritmo * velocidade;
-      if (!pausado && !erro) {
+      if (!pausado && !erro && !noGrid.current.parado) {
         let proximo = relogio.current + segundos * ritmoAgora;
         // Acelerada, a corrida não pula a chegada no box: para no começo da cena.
         if (comecoDaCena !== null && relogio.current < comecoDaCena && proximo > comecoDaCena) {
@@ -855,9 +878,17 @@ export function CorridaAoVivoTela({
         }
         relogio.current = Math.min(limite, proximo);
       }
-      ultimoQuadro.current = { agora, ritmo: pausado || erro ? 0 : ritmoAgora };
+      ultimoQuadro.current = {
+        agora,
+        ritmo: pausado || erro || noGrid.current.parado ? 0 : ritmoAgora,
+      };
 
-      if (!todas && !erro && limite - relogio.current < corrida.tempoDaVolta * 0.6) {
+      if (
+        !todas &&
+        !erro &&
+        !noGrid.current.semReacao &&
+        limite - relogio.current < corrida.tempoDaVolta * 0.6
+      ) {
         void pedirVolta();
       }
 
@@ -1273,7 +1304,7 @@ export function CorridaAoVivoTela({
   }
 
   function assistirDeNovo() {
-    relogio.current = 0;
+    relogio.current = -ARRANQUE;
     efeitos.current.limpar();
     comemorou.current = false;
     setTerminou(false);
@@ -1676,7 +1707,8 @@ export function CorridaAoVivoTela({
         ehRival(evento.alvo ?? -1),
     )
     .reverse();
-  const podePausar = !sincronizada && !terminou;
+  // Nas luzes não dá para pausar nem pular: a largada é na hora.
+  const podePausar = !sincronizada && !terminou && !largada;
 
   // Sair pergunta antes: a corrida pausa enquanto a pergunta está aberta.
   const [saida, setSaida] = useState<{
@@ -2095,6 +2127,7 @@ export function CorridaAoVivoTela({
           )}
         </div>
         <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
+        {largada?.painel}
         {voce !== null && (
           <button
             type="button"

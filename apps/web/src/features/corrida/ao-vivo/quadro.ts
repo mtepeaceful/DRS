@@ -12,6 +12,7 @@ import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
 import { janelaDoDrs, temDueloDeDrs } from './duelo';
 import {
   diferencaParaOLider,
+  type GridNaPista,
   type MapaDaVolta,
   ordemNaTela,
   type PosicaoNaTela,
@@ -90,6 +91,27 @@ export interface OpcoesDoQuadro {
   rivais?: ReadonlySet<number> | undefined;
 }
 
+/** A distância entre duas vagas do grid no mundo (~8 m na escala do carro, que tem ~20). */
+const VAGA_NO_MUNDO = 30;
+const GRIDS = new WeakMap<Pista, GridNaPista>();
+
+/** O grid de largada desta pista: a distância entre vagas em voltas. */
+export function gridDaPista(pista: Pick<Pista, 'pontos'>): GridNaPista {
+  let grid = GRIDS.get(pista as Pista);
+  if (!grid) {
+    let total = 0;
+    const { pontos } = pista;
+    for (let i = 0; i < pontos.length; i += 1) {
+      const a = pontos[i] ?? [0, 0];
+      const b = pontos[(i + 1) % pontos.length] ?? [0, 0];
+      total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    grid = { vaga: total > 0 ? VAGA_NO_MUNDO / total : 0.006 };
+    GRIDS.set(pista as Pista, grid);
+  }
+  return grid;
+}
+
 /** O quadro da corrida no relógio `t`. */
 export function quadroDaCorrida(
   corrida: Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta'>,
@@ -100,7 +122,7 @@ export function quadroDaCorrida(
   { voce, rivais = new Set() }: OpcoesDoQuadro,
 ): QuadroDaCorrida {
   const posicoes = corrida.carros.map((_, indice) =>
-    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa),
+    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa, gridDaPista(pista)),
   );
   const ordem = ordemNaTela(posicoes);
   const lider = Math.max(...posicoes.map((posicao) => posicao.progresso));

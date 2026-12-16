@@ -125,6 +125,17 @@ export function mensagensDoRadio(
       ) {
         return;
       }
+      // A sua parada só vem no rádio depois de o carro sair do box (o Pit Pop mostra o tempo antes).
+      if (
+        evento.tipo === 'parada' &&
+        voce !== null &&
+        evento.carro === voce &&
+        (evento.parado ?? 0) > 0 &&
+        extras.progresso !== undefined &&
+        extras.progresso <= numero - 1 + 1e-4
+      ) {
+        return;
+      }
       const id = `${numero}-${evento.tipo}-${ordem}`;
       if (evento.tipo === 'volta-mais-rapida' && !terminou) return;
       const meu = voce !== null && evento.carro === voce;

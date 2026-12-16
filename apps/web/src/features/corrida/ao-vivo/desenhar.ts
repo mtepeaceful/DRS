@@ -66,6 +66,23 @@ export interface EstadoDaProva {
   drs?: { deteccao: number; inicio: number; fim: number; ativa: boolean } | undefined;
   /** O cenário da pista (zebras, brita, arquibancadas, hora do dia); sem ele, a pista lisa. */
   cenario?: CenarioDesenhavel | undefined;
+  /** Quem está no pit lane agora, pelo índice do carro (box.ts). */
+  pit?: ReadonlyMap<number, CarroNoPit> | undefined;
+}
+
+/** Um carro no pit lane: onde, para onde aponta e o que a equipe está fazendo. */
+export interface CarroNoPit {
+  x: number;
+  y: number;
+  direcao: number;
+  /** A direção do lado das garagens. */
+  lado: number;
+  /** A equipe trabalhando: de 0 a 1 da parada (null fora dela). */
+  trabalho: number | null;
+  parado: boolean;
+  /** A cor do pneu novo e se travou (pneu preso). */
+  pneuNovo: string;
+  lenta: boolean;
 }
 
 export type FaseDoSafetyCar = 'entra' | 'na-pista' | 'sai';
@@ -222,6 +239,7 @@ export function desenharCorrida(
   for (const [indice, posicao] of posicoes.entries()) {
     const carro = carros[indice];
     if (!carro || !posicao.ativo || posicao.noBox || posicao.progresso <= 0) continue;
+    if (prova.pit?.has(indice)) continue;
     const forte = carro.drs === true;
     const comprimento = forte ? 0.026 : 0.016;
     const [ax, ay] = pista.pontoEm(posicao.progresso - comprimento);
@@ -283,7 +301,7 @@ export function desenharCorrida(
   const lados = new Map<number, number>();
   const naPista = posicoes
     .map((posicao, indice) => ({ indice, posicao }))
-    .filter(({ posicao }) => posicao.ativo && !posicao.noBox)
+    .filter(({ indice, posicao }) => posicao.ativo && !posicao.noBox && !prova.pit?.has(indice))
     .sort((a, b) => b.posicao.progresso - a.posicao.progresso);
   let ladoAnterior = 0;
   naPista.forEach(({ indice, posicao }, i) => {
@@ -311,7 +329,13 @@ export function desenharCorrida(
       x += -Math.sin(direcao) * desvio;
       y += Math.cos(direcao) * desvio;
     }
-    if (posicao.noBox) {
+    const noPit = prova.pit?.get(indice);
+    if (noPit) {
+      // No pit lane: anda pela faixa, para no box da equipe e volta (box.ts).
+      x = noPit.x;
+      y = noPit.y;
+      direcao = noPit.direcao;
+    } else if (posicao.noBox) {
       // No box: um pouco para dentro da pista, perto da linha, de lado.
       x += Math.cos(angulo) * 38;
       y += Math.sin(angulo) * 38;
@@ -365,8 +389,11 @@ export function desenharCorrida(
       }
     }
 
-    // Box: anel girando enquanto os mecânicos trabalham.
-    if (posicao.noBox && posicao.ativo) {
+    // A equipe de box em volta do carro parado (de perto), ou bolinhas (PC fraco e de longe).
+    if (noPit?.parado && posicao.ativo) {
+      // A equipe vem depois do carro (por cima), mais abaixo.
+    } else if (posicao.noBox && posicao.ativo && !noPit) {
+      // Box sem o caminho do pit lane (sem dados): anel girando enquanto os mecânicos trabalham.
       contexto.save();
       contexto.translate(x, y);
       contexto.rotate(agora / 160);
@@ -389,6 +416,23 @@ export function desenharCorrida(
       posicao.ativo ? carro.cor : '#5a5a60',
       carro.destaque,
     );
+    if (noPit?.parado && posicao.ativo) {
+      desenharEquipeDoBox(contexto, noPit, carro.cor, zoom, Boolean(cenario?.leve), agora, tamanho);
+    }
+    // No pit lane, a luz de trás pisca (limitador de velocidade).
+    if (noPit && !noPit.parado && posicao.ativo && Math.floor(agora / 125) % 2 === 0) {
+      const atras = 20 * tamanho;
+      contexto.fillStyle = 'rgba(255, 42, 42, 0.95)';
+      contexto.beginPath();
+      contexto.arc(
+        x - Math.cos(direcao) * atras,
+        y - Math.sin(direcao) * atras,
+        2.6,
+        0,
+        Math.PI * 2,
+      );
+      contexto.fill();
+    }
     // Luz de trás: piscando na chuva, acesa de noite.
     if (posicao.ativo && (chuva || cenario?.hora === 'noite')) {
       const acesa = !chuva || prova.parado || Math.floor(agora / 220) % 2 === 0;
@@ -408,7 +452,7 @@ export function desenharCorrida(
     }
 
     if (carro.rotulo) {
-      const texto = posicao.noBox ? `${carro.rotulo} · BOX` : carro.rotulo;
+      const texto = posicao.noBox || noPit?.parado ? `${carro.rotulo} · BOX` : carro.rotulo;
       contexto.save();
       contexto.translate(x + 30 * tamanho * letra, y - 26 * letra);
       contexto.scale(letra, letra);
@@ -721,5 +765,100 @@ function desenharCarro(
   contexto.arc(-3, 0, 3.4, -Math.PI * 0.6, Math.PI * 0.6);
   contexto.stroke();
 
+  contexto.restore();
+}
+
+/**
+ * A equipe de box vista de longe (a de perto é o Pit Pop): 2 macacos e 4
+ * pistolas na cor da equipe, os pneus novos chegando e o semáforo. No PC
+ * fraco ou com a câmera longe, só bolinhas.
+ */
+function desenharEquipeDoBox(
+  contexto: CanvasRenderingContext2D,
+  noPit: CarroNoPit,
+  cor: string,
+  zoom: number,
+  leve: boolean,
+  agora: number,
+  tamanho: number,
+) {
+  const { x, y, direcao, trabalho } = noPit;
+  const andamento = trabalho ?? 0;
+  const perto = !leve && zoom >= 2;
+  contexto.save();
+  contexto.translate(x, y);
+  contexto.rotate(direcao);
+  contexto.scale(tamanho, tamanho);
+  // Antes de começar (na fila), a equipe espera ao lado; depois, cola no carro.
+  const dentro = trabalho === null ? 0 : Math.min(1, andamento / 0.08);
+  const sai = trabalho !== null && andamento > 0.9 ? (andamento - 0.9) / 0.1 : 0;
+  const junto = dentro * (1 - sai);
+  const lugares: [number, number, number][] = [
+    [31 - 4 * junto, 0, Math.PI],
+    [-31 + 4 * junto, 0, 0],
+    [10, -20 + 4 * junto, Math.PI / 2],
+    [-12, -21 + 4 * junto, Math.PI / 2],
+    [10, 20 - 4 * junto, -Math.PI / 2],
+    [-12, 21 - 4 * junto, -Math.PI / 2],
+  ];
+  lugares.forEach(([px, py, olhar], k) => {
+    if (perto) {
+      contexto.save();
+      contexto.translate(px, py);
+      contexto.rotate(olhar);
+      contexto.fillStyle = '#1b1b20';
+      contexto.beginPath();
+      contexto.ellipse(-0.6, 0, 2.6, 4, 0, 0, Math.PI * 2);
+      contexto.fill();
+      // Pistola pronta: capacete verde (preso: vermelho piscando).
+      const pronta = k >= 2 && andamento > 0.62 + (k - 2) * 0.06;
+      const presa = noPit.lenta && k === 5 && andamento < 0.95;
+      contexto.fillStyle = presa
+        ? Math.floor(agora / 150) % 2 === 0
+          ? '#ff3b3b'
+          : cor
+        : pronta
+          ? '#22c55e'
+          : cor;
+      contexto.beginPath();
+      contexto.arc(0.8, 0, 2.3, 0, Math.PI * 2);
+      contexto.fill();
+      contexto.restore();
+    } else {
+      contexto.fillStyle = cor;
+      contexto.beginPath();
+      contexto.arc(px, py, 2.4, 0, Math.PI * 2);
+      contexto.fill();
+    }
+  });
+  // Os pneus novos, na cor do composto, chegando nas rodas.
+  if (perto && trabalho !== null) {
+    const chega = Math.min(1, Math.max(0, (andamento - 0.2) / 0.3));
+    contexto.fillStyle = noPit.pneuNovo;
+    for (const [rx, ry] of [
+      [-12, -10],
+      [-12, 10],
+      [10, -9],
+      [10, 9],
+    ] as const) {
+      contexto.globalAlpha = chega < 1 ? 0.9 : 0;
+      contexto.fillRect(rx - 4, ry + Math.sign(ry) * 8 * (1 - chega) - 1, 8, 2);
+    }
+    contexto.globalAlpha = 1;
+  }
+  // O semáforo do box: vermelho trabalhando, verde liberado.
+  const verde = trabalho !== null && andamento > 0.94;
+  contexto.fillStyle = '#0c0c0e';
+  contexto.beginPath();
+  contexto.roundRect(30, -28, 10, 5, 1.5);
+  contexto.fill();
+  contexto.fillStyle = verde ? '#3a1010' : '#ff2a2a';
+  contexto.beginPath();
+  contexto.arc(32.6, -25.5, 1.6, 0, Math.PI * 2);
+  contexto.fill();
+  contexto.fillStyle = verde ? '#22ff66' : '#0f2a17';
+  contexto.beginPath();
+  contexto.arc(37.4, -25.5, 1.6, 0, Math.PI * 2);
+  contexto.fill();
   contexto.restore();
 }

@@ -26,6 +26,7 @@ import {
   type FimDaCorridaDTO,
   JANELA_DA_REACAO,
   juntarDecisao,
+  semAParada,
   MAXIMO_DE_JOGADORES_NA_SALA,
   MINUTOS_DA_SALA_PARADA,
   type MensagemDaSala,
@@ -415,11 +416,14 @@ export class Salas {
         return;
       }
       case 'volta': {
-        this.pedirVolta(sala, jogador, mensagem.numero, mensagem.decisao);
+        // O Pit Pop é só da corrida sozinho (o servidor não confere a jogada na sala).
+        const decisao = semAParada(mensagem.decisao);
+        this.pedirVolta(sala, jogador, mensagem.numero, decisao);
         return;
       }
       case 'decisao': {
-        this.mudarDecisao(sala, jogador, mensagem);
+        const decisao = semAParada(mensagem.decisao);
+        this.mudarDecisao(sala, jogador, { ...mensagem, decisao });
         return;
       }
       case 'sair': {

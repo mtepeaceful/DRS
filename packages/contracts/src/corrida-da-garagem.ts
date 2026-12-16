@@ -306,6 +306,7 @@ export function juntarDecisao(
         : {}),
     ...((mudanca.ataque ?? base.ataque) ? { ataque: mudanca.ataque ?? base.ataque } : {}),
     ...((mudanca.defesa ?? base.defesa) ? { defesa: mudanca.defesa ?? base.defesa } : {}),
+    ...((mudanca.parada ?? base.parada) ? { parada: mudanca.parada ?? base.parada } : {}),
   };
 }
 

@@ -16,6 +16,7 @@ import {
   REGRAS_DAS_CATEGORIAS,
 } from './garagem.js';
 import { pinturaGuardavel } from './sua-pintura.js';
+import { paradaJogadaSchema, tempoDaParadaJogada } from './pit-pop.js';
 import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
@@ -596,6 +597,11 @@ export const decisaoDaVoltaSchema = z.object({
   drs: z.number().min(0).max(1).nullable().optional(),
   ataque: z.enum(LADOS_DO_DUELO).optional(),
   defesa: z.enum(LADOS_DO_DUELO).optional(),
+  /**
+   * Pit Pop: o erro de cada aperto de porca na parada desta volta (sem: a
+   * equipe fez sozinha). O tempo parado sai das notas, não da sorte.
+   */
+  parada: paradaJogadaSchema.optional(),
 });
 
 export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
@@ -706,6 +712,8 @@ export const eventoAoVivoSchema = z.object({
   parado: z.number().optional(),
   lenta: z.boolean().optional(),
   espera: z.number().optional(),
+  /** Pit Pop: foi você que apertou as porcas. */
+  jogada: z.boolean().optional(),
   /** Na chuva: a intensidade. */
   clima: z.enum(CLIMAS).optional(),
   /** Na batida: forte (pode parar a corrida). */
@@ -758,6 +766,8 @@ export const carroNaTelaSchema = z.object({
     .optional(),
   /** A pintura da garagem do dono (sem: a cor da equipe). */
   pintura: z.string().max(60).optional(),
+  /** A nota dos mecânicos (o ritmo do Pit Pop). */
+  mecanicos: z.number().int().min(0).max(100).optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -806,6 +816,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
         }
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
+    ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
   };
 }
 
@@ -1626,11 +1637,12 @@ export class CorridaAoVivo {
         const sorteDoBox = this.sorte(volta, indice, 10);
         const mecanicos = piloto.carro.mecanicos ?? 50;
         const espera = filaDoBox.get(piloto.box) ?? 0;
-        const lenta = sorteDoBox() < chanceDeErroNoBox(mecanicos);
-        const parado =
-          tempoParado(mecanicos) +
-          Math.abs(ruido(sorteDoBox)) * 0.15 +
-          (lenta ? 3 + sorteDoBox() * 7 : 0);
+        const base = tempoParado(mecanicos);
+        const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
+        const lenta = !jogada && sorteDoBox() < chanceDeErroNoBox(mecanicos);
+        const parado = jogada
+          ? jogada.parado
+          : base + Math.abs(ruido(sorteDoBox)) * 0.15 + (lenta ? 3 + sorteDoBox() * 7 : 0);
         const perdido =
           Math.round(
             (travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + espera + parado) * 1000,
@@ -1647,6 +1659,7 @@ export class CorridaAoVivo {
           carro: indice,
           composto: escolha.box,
           parado: Math.round(parado * 10) / 10,
+          ...(jogada ? { jogada: true } : {}),
           ...(lenta ? { lenta: true } : {}),
           ...(espera > 0 ? { espera: Math.round(espera * 10) / 10 } : {}),
         });
@@ -1670,7 +1683,9 @@ export class CorridaAoVivo {
             continue;
           }
           const mecanicos = piloto.carro.mecanicos ?? 50;
-          const parado = tempoParado(mecanicos);
+          const base = tempoParado(mecanicos);
+          const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
+          const parado = jogada ? jogada.parado : base;
           const novo = pneuDoClima(clima) ?? this.slickPara(this.voltas - volta + 1);
           const perdido =
             Math.round(
@@ -1686,6 +1701,7 @@ export class CorridaAoVivo {
             carro: indice,
             composto: novo,
             parado: Math.round(parado * 10) / 10,
+            ...(jogada ? { jogada: true } : {}),
           });
           piloto.composto = novo;
           piloto.desgaste = 0;

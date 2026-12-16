@@ -9,6 +9,9 @@ import {
   type Composto,
   type DecisaoDaClassificacao,
   efeitoDaReacao,
+  semAParada,
+  duracaoMinimaDasPorcas,
+  tempoParado,
   esperaDasLuzes,
   type PedidoDaCorridaAoVivo,
   type PedidoDaReacaoDTO,
@@ -170,6 +173,8 @@ interface Sessao {
   rivalId: string | null;
   rivalApelido: string | null;
   decisoes: (DecisaoDaVolta | null)[];
+  /** Pit Pop: quando cada volta saiu daqui (relógio do servidor), para conferir a jogada. */
+  entregues?: Map<number, number>;
   tocadaEm: number;
   fim: Promise<FimDaCorridaDTO> | null;
   /** No desafio da semana: a semana. */
@@ -861,8 +866,11 @@ export class Corridas {
       );
     }
     sessao.luzes.feita = true;
-    sessao.decisoes.push(decisao);
-    const volta = sessao.corrida.proximaVolta(new Map([[0, decisao]]));
+    // A parada jogada só vale depois de a volta chegar na tela (pelo /decisao).
+    const semParada = semAParada(decisao);
+    sessao.decisoes.push(semParada);
+    const volta = sessao.corrida.proximaVolta(new Map([[0, semParada]]));
+    this.entregue(sessao, [volta]);
     await this.guardarAndamento(sessao);
 
     // A última volta não fecha a corrida: até ela acabar na tela ainda dá para
@@ -888,6 +896,8 @@ export class Corridas {
       );
     }
 
+    if (mudanca.decisao.parada) this.conferirParada(sessao, mudanca.volta);
+
     const decisoes = [...sessao.decisoes];
     decisoes[mudanca.volta - 1] = juntarDecisao(decisoes[mudanca.volta - 1], mudanca.decisao);
 
@@ -895,7 +905,39 @@ export class Corridas {
     sessao.decisoes = decisoes;
     await this.guardarAndamento(sessao);
 
-    return { voltas: sessao.corrida.historico.slice(mudanca.volta) };
+    const voltas = sessao.corrida.historico.slice(mudanca.volta);
+    // Uma parada nova (box na hora) chega agora: o relógio do Pit Pop começa daqui.
+    if (mudanca.decisao.box !== undefined) this.entregue(sessao, voltas);
+    return { voltas };
+  }
+
+  /**
+   * Pit Pop: a jogada das porcas só vale uma vez por parada, numa volta em que
+   * você parou mesmo, e não antes de dar tempo de jogar (como a reação da
+   * largada, o servidor confere o que viu passar).
+   */
+  private conferirParada(sessao: Sessao, volta: number) {
+    if (sessao.decisoes[volta - 1]?.parada) {
+      throw new ErroDaGaragem(409, 'PARADA_JA_FOI', 'Essa parada já foi jogada.');
+    }
+    const parou = sessao.corrida.historico[volta]?.eventos.some(
+      (evento) => evento.tipo === 'parada' && evento.carro === 0 && (evento.parado ?? 0) > 0,
+    );
+    if (!parou) {
+      throw new ErroDaGaragem(409, 'SEM_PARADA', 'Seu carro não parou no box nessa volta.');
+    }
+    const chegou = sessao.entregues?.get(volta);
+    const minimo = duracaoMinimaDasPorcas(tempoParado(sessao.carros[0]?.mecanicos ?? 50));
+    if (chegou !== undefined && this.relogio.agora().getTime() - chegou < minimo * 1000) {
+      throw new ErroDaGaragem(409, 'PARADA_CEDO_DEMAIS', 'A parada ainda nem começou.');
+    }
+  }
+
+  /** Marca quando as voltas saíram para a tela. */
+  private entregue(sessao: Sessao, voltas: readonly VoltaDaCorrida[]) {
+    sessao.entregues ??= new Map();
+    const agora = this.relogio.agora().getTime();
+    for (const volta of voltas) sessao.entregues.set(volta.volta, agora);
   }
 
   /** Pula para o fim: as voltas que faltam andam no piloto automático. */

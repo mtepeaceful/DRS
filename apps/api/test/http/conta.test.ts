@@ -1131,6 +1131,77 @@ describe('corridas ao vivo', () => {
     expect(quarta.carros[0].composto).toBe('duro');
   });
 
+  it('Pit Pop: a parada jogada muda o tempo parado e o servidor confere a jogada', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const { id } = (await postar('/corridas', largada, cookie)).json();
+    await postar(`/corridas/${id}/volta`, { decisao }, cookie);
+    // A jogada não vale junto com a volta (ainda nem chegou na tela): fica de fora.
+    const perfeita = { toques: [0.01, -0.02, 0.0, 0.03] };
+    const comBox = (
+      await postar(
+        `/corridas/${id}/volta`,
+        { decisao: { ...decisao, box: 'duro', parada: perfeita } },
+        cookie,
+      )
+    ).json().volta;
+    const parada = comBox.eventos.find(
+      (evento: { tipo: string; carro?: number }) => evento.tipo === 'parada' && evento.carro === 0,
+    );
+    expect(parada.jogada).toBeUndefined();
+
+    // Sem parada na volta 1: recusa.
+    const semParada = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 1, decisao: { parada: perfeita } },
+      cookie,
+    );
+    expect(semParada.statusCode).toBe(409);
+    expect(semParada.json().codigo).toBe('SEM_PARADA');
+
+    // Rápido demais (o anel nem fechou): recusa, como a largada queimada.
+    const cedo = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 2, decisao: { parada: perfeita } },
+      cookie,
+    );
+    expect(cedo.statusCode).toBe(409);
+    expect(cedo.json().codigo).toBe('PARADA_CEDO_DEMAIS');
+
+    // Erro fora da janela: nem entra.
+    const fora = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 2, decisao: { parada: { toques: [0.5, 0, 0, 0] } } },
+      cookie,
+    );
+    expect(fora.statusCode).toBe(400);
+
+    await new Promise((resolver) => setTimeout(resolver, 2100));
+    const jogou = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 2, decisao: { parada: perfeita } },
+      cookie,
+    );
+    expect(jogou.statusCode).toBe(200);
+    const refeita = jogou.json().voltas[0];
+    const nova = refeita.eventos.find(
+      (evento: { tipo: string; carro?: number }) => evento.tipo === 'parada' && evento.carro === 0,
+    );
+    // 4 perfeitas: 0,9 × o tempo da equipe (mecânicos 50 → 2,6 s).
+    expect(nova.jogada).toBe(true);
+    expect(nova.parado).toBeCloseTo(2.6 * 0.9, 1);
+    expect(nova.lenta).toBeUndefined();
+
+    // Uma vez só por parada.
+    const deNovo = await postar(
+      `/corridas/${id}/decisao`,
+      { volta: 2, decisao: { parada: { toques: [null, null, null, null] } } },
+      cookie,
+    );
+    expect(deNovo.statusCode).toBe(409);
+    expect(deNovo.json().codigo).toBe('PARADA_JA_FOI');
+  });
+
   it('o boost na última volta ainda vale antes do resultado', async () => {
     await criarApp();
     await piloto('Gabi', 'mercedes');

@@ -1,6 +1,8 @@
 import { carroDaEquipe } from '../../garagem/modelos';
 import type { FotoDoCarro, TextosDoPitPop } from './pitPop';
 import fotos from './pit-pop-fotos.json';
+import fotosDoSol from './fotos-do-sol.json';
+import type { HoraDaCorrida } from './cenario';
 
 /**
  * O que o Pit Pop precisa da tela: as fotos de cima dos carros (feitas do 3D
@@ -58,6 +60,35 @@ export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarr
       });
   }
   return foto;
+}
+
+const HORA_DAS_FOTOS: Record<HoraDaCorrida, 'dia' | 'tarde' | 'noite'> = {
+  dia: 'dia',
+  entardecer: 'tarde',
+  noite: 'noite',
+};
+const doSol = new Map<string, HTMLImageElement>();
+
+/**
+ * As 8 fotos de cima do carro da equipe com a luz do horário, o sol a cada
+ * 45° (scripts/fotos-do-sol.mjs). Baixam só as do horário da pista (~15 KB cada).
+ */
+export function fotosDoSolDoCarro(equipe: string, hora: HoraDaCorrida): HTMLImageElement[] | null {
+  if (typeof Image === 'undefined') return null;
+  const nomes = (fotosDoSol as Record<string, Record<string, string[]>>)[carroDaEquipe(equipe)]?.[
+    HORA_DAS_FOTOS[hora]
+  ];
+  if (!nomes || nomes.length !== 8) return null;
+  return nomes.map((nome) => {
+    let imagem = doSol.get(nome);
+    if (!imagem) {
+      imagem = new Image();
+      imagem.decoding = 'async';
+      imagem.src = `/corrida-sol/${nome}`;
+      doSol.set(nome, imagem);
+    }
+    return imagem;
+  });
 }
 
 const CHAVE = 'drs:parada';

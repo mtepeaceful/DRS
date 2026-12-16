@@ -1,0 +1,354 @@
+{
+  "a526": {
+    "dia": [
+      "a526-dia-0.1003cc4e.webp",
+      "a526-dia-1.d42561ab.webp",
+      "a526-dia-2.0485d836.webp",
+      "a526-dia-3.e4e0995b.webp",
+      "a526-dia-4.5c11777b.webp",
+      "a526-dia-5.ecc8323d.webp",
+      "a526-dia-6.63297adc.webp",
+      "a526-dia-7.28cf5438.webp"
+    ],
+    "tarde": [
+      "a526-tarde-0.7f67c7c6.webp",
+      "a526-tarde-1.1de1abf7.webp",
+      "a526-tarde-2.bf45a1fb.webp",
+      "a526-tarde-3.d10a2d10.webp",
+      "a526-tarde-4.e8284d8d.webp",
+      "a526-tarde-5.05a1a71c.webp",
+      "a526-tarde-6.df18e716.webp",
+      "a526-tarde-7.82261b37.webp"
+    ],
+    "noite": [
+      "a526-noite-0.64927921.webp",
+      "a526-noite-1.522283c5.webp",
+      "a526-noite-2.4ef6e102.webp",
+      "a526-noite-3.de6a77d7.webp",
+      "a526-noite-4.1fe0bb75.webp",
+      "a526-noite-5.a3b3bc99.webp",
+      "a526-noite-6.f126c1c3.webp",
+      "a526-noite-7.396bb402.webp"
+    ]
+  },
+  "amr26": {
+    "dia": [
+      "amr26-dia-0.2d9c1a20.webp",
+      "amr26-dia-1.f2dda9e8.webp",
+      "amr26-dia-2.cea7aad4.webp",
+      "amr26-dia-3.eff827fc.webp",
+      "amr26-dia-4.7b5cccdd.webp",
+      "amr26-dia-5.8d19f90f.webp",
+      "amr26-dia-6.49e55e53.webp",
+      "amr26-dia-7.7f9391fb.webp"
+    ],
+    "tarde": [
+      "amr26-tarde-0.d7fb97bb.webp",
+      "amr26-tarde-1.7204b008.webp",
+      "amr26-tarde-2.c0c95f9a.webp",
+      "amr26-tarde-3.22983dd6.webp",
+      "amr26-tarde-4.6375cb48.webp",
+      "amr26-tarde-5.e329a524.webp",
+      "amr26-tarde-6.0e566790.webp",
+      "amr26-tarde-7.f9118b64.webp"
+    ],
+    "noite": [
+      "amr26-noite-0.7ccced06.webp",
+      "amr26-noite-1.d54ff18d.webp",
+      "amr26-noite-2.03cc7519.webp",
+      "amr26-noite-3.868ab610.webp",
+      "amr26-noite-4.5a36949d.webp",
+      "amr26-noite-5.a34f4aa9.webp",
+      "amr26-noite-6.0afff619.webp",
+      "amr26-noite-7.d8dab479.webp"
+    ]
+  },
+  "fw48": {
+    "dia": [
+      "fw48-dia-0.2898c7e0.webp",
+      "fw48-dia-1.869ccbc5.webp",
+      "fw48-dia-2.52fc3988.webp",
+      "fw48-dia-3.c58f0b93.webp",
+      "fw48-dia-4.a053ea51.webp",
+      "fw48-dia-5.f79d7bf3.webp",
+      "fw48-dia-6.00d4a762.webp",
+      "fw48-dia-7.3ad1ad92.webp"
+    ],
+    "tarde": [
+      "fw48-tarde-0.4c47f85d.webp",
+      "fw48-tarde-1.ba5af399.webp",
+      "fw48-tarde-2.e8050bdc.webp",
+      "fw48-tarde-3.e5962b89.webp",
+      "fw48-tarde-4.6447b193.webp",
+      "fw48-tarde-5.2b260977.webp",
+      "fw48-tarde-6.860a92a9.webp",
+      "fw48-tarde-7.a59bc7f2.webp"
+    ],
+    "noite": [
+      "fw48-noite-0.26db311c.webp",
+      "fw48-noite-1.849d2ab3.webp",
+      "fw48-noite-2.2dfa862d.webp",
+      "fw48-noite-3.8474547b.webp",
+      "fw48-noite-4.b7d2ff39.webp",
+      "fw48-noite-5.1ea33e53.webp",
+      "fw48-noite-6.a0fd4158.webp",
+      "fw48-noite-7.d841df87.webp"
+    ]
+  },
+  "mac26": {
+    "dia": [
+      "mac26-dia-0.353f851b.webp",
+      "mac26-dia-1.93d8053f.webp",
+      "mac26-dia-2.78c31e3a.webp",
+      "mac26-dia-3.0eaf0fed.webp",
+      "mac26-dia-4.64c1f668.webp",
+      "mac26-dia-5.93ddd5ed.webp",
+      "mac26-dia-6.d428dc38.webp",
+      "mac26-dia-7.588450e8.webp"
+    ],
+    "tarde": [
+      "mac26-tarde-0.4ab5e4cc.webp",
+      "mac26-tarde-1.1b167287.webp",
+      "mac26-tarde-2.c70e8535.webp",
+      "mac26-tarde-3.c5472a8b.webp",
+      "mac26-tarde-4.db15beee.webp",
+      "mac26-tarde-5.259adbb2.webp",
+      "mac26-tarde-6.c0cc0a17.webp",
+      "mac26-tarde-7.2be48cd4.webp"
+    ],
+    "noite": [
+      "mac26-noite-0.c3db1278.webp",
+      "mac26-noite-1.910707a2.webp",
+      "mac26-noite-2.51b3fdf0.webp",
+      "mac26-noite-3.139a6822.webp",
+      "mac26-noite-4.d27145e5.webp",
+      "mac26-noite-5.94825a8c.webp",
+      "mac26-noite-6.f9b344e4.webp",
+      "mac26-noite-7.6c4d6b5a.webp"
+    ]
+  },
+  "mcl40": {
+    "dia": [
+      "mcl40-dia-0.2c5d5442.webp",
+      "mcl40-dia-1.a800401e.webp",
+      "mcl40-dia-2.2c54a11a.webp",
+      "mcl40-dia-3.3397285a.webp",
+      "mcl40-dia-4.063452fb.webp",
+      "mcl40-dia-5.e92b135a.webp",
+      "mcl40-dia-6.526f5ad2.webp",
+      "mcl40-dia-7.2ff2888c.webp"
+    ],
+    "tarde": [
+      "mcl40-tarde-0.29242e61.webp",
+      "mcl40-tarde-1.60477ace.webp",
+      "mcl40-tarde-2.51b5a914.webp",
+      "mcl40-tarde-3.5cbc9d89.webp",
+      "mcl40-tarde-4.ea79f9bb.webp",
+      "mcl40-tarde-5.b668203d.webp",
+      "mcl40-tarde-6.b0ba85ea.webp",
+      "mcl40-tarde-7.99a024e2.webp"
+    ],
+    "noite": [
+      "mcl40-noite-0.950b0967.webp",
+      "mcl40-noite-1.0c70dfdc.webp",
+      "mcl40-noite-2.5b5d0801.webp",
+      "mcl40-noite-3.25a5ba12.webp",
+      "mcl40-noite-4.4de3bb2f.webp",
+      "mcl40-noite-5.2165e7d9.webp",
+      "mcl40-noite-6.81ea0781.webp",
+      "mcl40-noite-7.44e936af.webp"
+    ]
+  },
+  "r26": {
+    "dia": [
+      "r26-dia-0.c1a39beb.webp",
+      "r26-dia-1.195b0095.webp",
+      "r26-dia-2.589efda6.webp",
+      "r26-dia-3.1a192d78.webp",
+      "r26-dia-4.8633b197.webp",
+      "r26-dia-5.f218cb16.webp",
+      "r26-dia-6.bf5ceb2a.webp",
+      "r26-dia-7.3007ad31.webp"
+    ],
+    "tarde": [
+      "r26-tarde-0.84d17635.webp",
+      "r26-tarde-1.e28aee16.webp",
+      "r26-tarde-2.b57ed356.webp",
+      "r26-tarde-3.114eca4c.webp",
+      "r26-tarde-4.1415d025.webp",
+      "r26-tarde-5.b889656d.webp",
+      "r26-tarde-6.ee257332.webp",
+      "r26-tarde-7.0dbfa5be.webp"
+    ],
+    "noite": [
+      "r26-noite-0.a1436526.webp",
+      "r26-noite-1.b6caccf2.webp",
+      "r26-noite-2.c82d8dc2.webp",
+      "r26-noite-3.03c80156.webp",
+      "r26-noite-4.4028b747.webp",
+      "r26-noite-5.b7752b66.webp",
+      "r26-noite-6.382bd2fd.webp",
+      "r26-noite-7.3eb1a6c0.webp"
+    ]
+  },
+  "rb22": {
+    "dia": [
+      "rb22-dia-0.2c596abe.webp",
+      "rb22-dia-1.7191aa90.webp",
+      "rb22-dia-2.3acafcdd.webp",
+      "rb22-dia-3.54082605.webp",
+      "rb22-dia-4.af91e210.webp",
+      "rb22-dia-5.9bbb220a.webp",
+      "rb22-dia-6.ee4927fd.webp",
+      "rb22-dia-7.bb0163b7.webp"
+    ],
+    "tarde": [
+      "rb22-tarde-0.40907696.webp",
+      "rb22-tarde-1.f746906a.webp",
+      "rb22-tarde-2.4b02fe3c.webp",
+      "rb22-tarde-3.220a103c.webp",
+      "rb22-tarde-4.73fc67fb.webp",
+      "rb22-tarde-5.ada0f19a.webp",
+      "rb22-tarde-6.b4b6b34f.webp",
+      "rb22-tarde-7.29c338b7.webp"
+    ],
+    "noite": [
+      "rb22-noite-0.dc3f1e09.webp",
+      "rb22-noite-1.95e5de30.webp",
+      "rb22-noite-2.e95ee262.webp",
+      "rb22-noite-3.5375692b.webp",
+      "rb22-noite-4.bf3b8103.webp",
+      "rb22-noite-5.3b07b556.webp",
+      "rb22-noite-6.b629d53a.webp",
+      "rb22-noite-7.a5e85020.webp"
+    ]
+  },
+  "sf26": {
+    "dia": [
+      "sf26-dia-0.4ed2f834.webp",
+      "sf26-dia-1.65948c55.webp",
+      "sf26-dia-2.600e0ecc.webp",
+      "sf26-dia-3.dc6074a3.webp",
+      "sf26-dia-4.0e2f6f7b.webp",
+      "sf26-dia-5.689a9228.webp",
+      "sf26-dia-6.2d500a73.webp",
+      "sf26-dia-7.a4233576.webp"
+    ],
+    "tarde": [
+      "sf26-tarde-0.208f69b2.webp",
+      "sf26-tarde-1.d9b1b0d0.webp",
+      "sf26-tarde-2.2b675877.webp",
+      "sf26-tarde-3.91b61c84.webp",
+      "sf26-tarde-4.6db06941.webp",
+      "sf26-tarde-5.f566a8d4.webp",
+      "sf26-tarde-6.da1c04ec.webp",
+      "sf26-tarde-7.689ffff4.webp"
+    ],
+    "noite": [
+      "sf26-noite-0.ad4686c4.webp",
+      "sf26-noite-1.b8640d1c.webp",
+      "sf26-noite-2.8005b69f.webp",
+      "sf26-noite-3.498c1b2c.webp",
+      "sf26-noite-4.e6cc831e.webp",
+      "sf26-noite-5.9d59b897.webp",
+      "sf26-noite-6.dca9d14d.webp",
+      "sf26-noite-7.e5724f65.webp"
+    ]
+  },
+  "vcarb03": {
+    "dia": [
+      "vcarb03-dia-0.96e920d4.webp",
+      "vcarb03-dia-1.19df51c2.webp",
+      "vcarb03-dia-2.2af29fde.webp",
+      "vcarb03-dia-3.74f63fe7.webp",
+      "vcarb03-dia-4.922021b3.webp",
+      "vcarb03-dia-5.c044a0f5.webp",
+      "vcarb03-dia-6.61c0fc27.webp",
+      "vcarb03-dia-7.98a6b909.webp"
+    ],
+    "tarde": [
+      "vcarb03-tarde-0.c5cd09a5.webp",
+      "vcarb03-tarde-1.23c9f265.webp",
+      "vcarb03-tarde-2.995ee369.webp",
+      "vcarb03-tarde-3.4c967723.webp",
+      "vcarb03-tarde-4.37733c21.webp",
+      "vcarb03-tarde-5.5e1c3cd6.webp",
+      "vcarb03-tarde-6.5479eb32.webp",
+      "vcarb03-tarde-7.c24c5252.webp"
+    ],
+    "noite": [
+      "vcarb03-noite-0.1f6dda91.webp",
+      "vcarb03-noite-1.0875805c.webp",
+      "vcarb03-noite-2.09461ad3.webp",
+      "vcarb03-noite-3.ec4af622.webp",
+      "vcarb03-noite-4.4e2da0ca.webp",
+      "vcarb03-noite-5.291d46a7.webp",
+      "vcarb03-noite-6.f6414da3.webp",
+      "vcarb03-noite-7.9a102fc1.webp"
+    ]
+  },
+  "vf26": {
+    "dia": [
+      "vf26-dia-0.a6880a72.webp",
+      "vf26-dia-1.3ffccc27.webp",
+      "vf26-dia-2.bd206ead.webp",
+      "vf26-dia-3.3f94d050.webp",
+      "vf26-dia-4.1e0ad6d4.webp",
+      "vf26-dia-5.788f01e1.webp",
+      "vf26-dia-6.39988472.webp",
+      "vf26-dia-7.9dd0a9c0.webp"
+    ],
+    "tarde": [
+      "vf26-tarde-0.e715b34d.webp",
+      "vf26-tarde-1.a821b1bb.webp",
+      "vf26-tarde-2.4c5e7dee.webp",
+      "vf26-tarde-3.f36ec2cd.webp",
+      "vf26-tarde-4.8e70ddec.webp",
+      "vf26-tarde-5.741bb549.webp",
+      "vf26-tarde-6.b4ed7fab.webp",
+      "vf26-tarde-7.08cd75d5.webp"
+    ],
+    "noite": [
+      "vf26-noite-0.d3d204fb.webp",
+      "vf26-noite-1.1e3b03be.webp",
+      "vf26-noite-2.58dd9d29.webp",
+      "vf26-noite-3.e70b4cdb.webp",
+      "vf26-noite-4.8bc22a24.webp",
+      "vf26-noite-5.0f307735.webp",
+      "vf26-noite-6.82db4878.webp",
+      "vf26-noite-7.54ad20e7.webp"
+    ]
+  },
+  "w17": {
+    "dia": [
+      "w17-dia-0.4bd68089.webp",
+      "w17-dia-1.aeca863a.webp",
+      "w17-dia-2.d696dfd7.webp",
+      "w17-dia-3.c2b4d996.webp",
+      "w17-dia-4.be00496b.webp",
+      "w17-dia-5.738cfcd8.webp",
+      "w17-dia-6.87925456.webp",
+      "w17-dia-7.bd6a9646.webp"
+    ],
+    "tarde": [
+      "w17-tarde-0.709977de.webp",
+      "w17-tarde-1.0f344aba.webp",
+      "w17-tarde-2.c2b8c2ef.webp",
+      "w17-tarde-3.1954e9bd.webp",
+      "w17-tarde-4.310c4607.webp",
+      "w17-tarde-5.eff97482.webp",
+      "w17-tarde-6.b8a28554.webp",
+      "w17-tarde-7.652c6656.webp"
+    ],
+    "noite": [
+      "w17-noite-0.389768ac.webp",
+      "w17-noite-1.5a0af4f4.webp",
+      "w17-noite-2.23f951fd.webp",
+      "w17-noite-3.18f13e8f.webp",
+      "w17-noite-4.63058aa5.webp",
+      "w17-noite-5.ad7e553a.webp",
+      "w17-noite-6.ec6aae9c.webp",
+      "w17-noite-7.b8f7bd0e.webp"
+    ]
+  }
+}

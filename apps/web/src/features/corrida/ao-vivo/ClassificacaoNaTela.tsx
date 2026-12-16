@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { boxDaEquipe, equipesNaOrdem, naVoltaRapida, pontoNoPit } from './box';
-import { cenarioDaPista } from './cenario';
+import { cenarioDaPista, horaDaPista } from './cenario';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { pistaDoCircuito } from '../pista';
 import {
@@ -21,11 +21,12 @@ import {
   type CarroNoPit,
   desenharCorrida,
 } from './desenhar';
-import { fotoDoCarro } from './pitPopNaTela';
+import { fotoDoCarro, fotosDoSolDoCarro } from './pitPopNaTela';
 import { quadroDaVoltaRapida } from './quadro';
 import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
 import type { MensagemDoRadio } from './radio';
+import { DICAS_DAS_PISTAS } from './dicasDasPistas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
 
@@ -74,6 +75,8 @@ const TEXTOS = {
     mapa: (pista: string) => `Volta rápida em ${pista}: carros na pista`,
     pistaInteira: 'Ver a pista inteira',
     seguirAVolta: 'Seguir a volta rápida',
+    pertoDoCorte: 'Perto da linha de corte',
+    marcaDoCorte: 'corte',
     // Narração
     inicio: [
       'Q1: cada piloto tem uma volta rápida. Os 7 mais lentos ficam de fora.',
@@ -139,6 +142,8 @@ const TEXTOS = {
     mapa: (pista: string) => `Flying lap at ${pista}: cars on track`,
     pistaInteira: 'See the whole track',
     seguirAVolta: 'Follow the flying lap',
+    pertoDoCorte: 'Near the cut line',
+    marcaDoCorte: 'cut',
     inicio: [
       'Q1: every driver gets one flying lap. The 7 slowest are out.',
       'Q2: one more flying lap. The top 10 go to Q3.',
@@ -192,6 +197,7 @@ export function ClassificacaoNaTela({
   aoTerminar,
 }: Props) {
   const t = useTextos(TEXTOS);
+  const dicas = useTextos(DICAS_DAS_PISTAS);
   // O seu carro aparece com o seu apelido (sem conta, "Você").
   const apelido = useApelido();
   const meuNome = apelido ? `@${apelido}` : t.voce;
@@ -457,8 +463,13 @@ export function ClassificacaoNaTela({
   }, [pista, corrida.circuito, leve]);
 
   const fotos = useMemo(
-    () => corrida.carros.map((carro) => fotoDoCarro(carro.equipe)),
-    [corrida.carros],
+    () =>
+      corrida.carros.map((carro) => ({
+        // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
+        foto: fotoDoCarro(carro.equipe, carro.pintura),
+        sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+      })),
+    [corrida.carros, corrida.circuito],
   );
 
   // A volta rápida de todos no mapa: cada carro dá uma volta e o tempo aparece quando cruza a linha.
@@ -510,7 +521,8 @@ export function ClassificacaoNaTela({
           destaque: carro === voce ? 'voce' : null,
           boost: false,
           curto: corrida.carros[carro]?.piloto?.sigla ?? null,
-          foto: fotos[carro] ?? null,
+          foto: fotos[carro]?.foto ?? null,
+          sol: fotos[carro]?.sol ?? null,
           kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
         }));
         // Quem a câmera segue: você na sua volta; senão, o último que saiu para a volta.
@@ -553,6 +565,8 @@ export function ClassificacaoNaTela({
             parado: reduzido(),
             pit: noPit,
             camera: camera.current,
+            // Volta sozinho: a linha ideal fica ligada.
+            linhaIdeal: true,
             ...(cenario ? { cenario } : {}),
           },
         );
@@ -667,6 +681,32 @@ export function ClassificacaoNaTela({
           role="img"
           aria-label={t.mapa(nomeDaPista)}
         />
+        <div className={styles.vinheta} aria-hidden="true" />
+        {fase === 'decidindo' && numero > 0 && estouNaDisputa && (
+          <aside className={styles.linhaDeCorte} aria-label={t.pertoDoCorte}>
+            <h3>{t.pertoDoCorte}</h3>
+            <ol>
+              {naDisputa.map((carro, posicao) => {
+                const minha = naDisputa.indexOf(voce);
+                if (Math.abs(posicao - minha) > 2) return null;
+                return (
+                  <li
+                    key={carro}
+                    className={carro === voce ? styles.vizinhoVoce : undefined}
+                    value={posicao + 1}
+                  >
+                    {posicao === passam && (
+                      <span className={styles.marcaDoCorte}>{t.marcaDoCorte}</span>
+                    )}
+                    <span className={styles.corDoVizinho} style={{ background: cores[carro] }} />
+                    {nome(carro)}
+                  </li>
+                );
+              })}
+            </ol>
+            {dicas[corrida.circuito] && <p>💡 {dicas[corrida.circuito]?.[0]}</p>}
+          </aside>
+        )}
         <button
           type="button"
           className={styles.botaoDaCamera}

@@ -1,4 +1,6 @@
 import type { Pista } from '../pista';
+import { ladoNaLinhaIdeal } from './linhaIdeal';
+import { type Textura, textura } from './texturas';
 
 /**
  * O cenário da pista na corrida 2D: zebras, brita, asfalto com borracha,
@@ -335,6 +337,8 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
 /** Um grupo do desenho: um caminho, pintado de um jeito só. */
 interface Grupo {
   caminho: Path2D;
+  /** Grão por cima da cor (fica de fora no PC fraco). */
+  textura?: Textura;
   preencher?: string;
   contorno?: string;
   largura?: number;
@@ -360,6 +364,10 @@ export interface CenarioDesenhavel {
   hora: HoraDaCorrida;
   /** A cor do chão (o fundo). */
   chao: string;
+  /** O grão do chão: grama com faixas de corte, areia ou nenhum (cidade). */
+  texturaDoChao: Textura | null;
+  /** Onde ficam os postes (o brilho deles no chão, à noite). */
+  luzesDaNoite: [number, number][] | null;
   /** Embaixo do asfalto: chão, água, cenário, brita. */
   embaixo: Grupo[];
   /** Por cima do asfalto, embaixo dos carros: borracha, faixas, zebras, setores. */
@@ -556,15 +564,29 @@ function mapaDeDistancia(a: Amostras) {
 }
 
 const CHAO: Record<Marca, string> = {
-  parque: '#1c3320',
-  floresta: '#17301b',
-  campo: '#21391f',
+  parque: '#2b4428',
+  floresta: '#243d24',
+  campo: '#2f4a2b',
   cidade: '#1f2024',
   neon: '#18161f',
   deserto: '#3d3122',
   dunas: '#3a3a28',
   marina: '#2a2a25',
 };
+
+const TEXTURA_DO_CHAO: Record<Marca, Textura | null> = {
+  parque: 'grama',
+  floresta: 'grama',
+  campo: 'grama',
+  cidade: null,
+  neon: null,
+  deserto: 'areia',
+  dunas: 'areia',
+  marina: null,
+};
+
+/** Pistas de rua têm área de escape de asfalto; as outras, grama até a zebra. */
+const DE_RUA = new Set<Marca>(['cidade', 'neon', 'marina']);
 
 const escurecer = (hex: string, fator: number) => {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -737,35 +759,44 @@ export function montarCenario(
     }
   }
 
-  // Área de escape: asfalto em volta, e brita do lado de fora das curvas.
-  const escape = new Path2D();
-  paralela(escape, a, 0, AMOSTRAS, () => 0);
-  escape.closePath();
-  embaixo.push({ caminho: escape, contorno: escurecer('#3a3b40', tom), largura: 84 });
+  // Área de escape de asfalto só nas pistas de rua; nas outras, grama até a
+  // zebra e brita só do lado de fora das curvas.
+  if (DE_RUA.has(dados.marca)) {
+    const escape = new Path2D();
+    paralela(escape, a, 0, AMOSTRAS, () => 0);
+    escape.closePath();
+    embaixo.push({
+      caminho: escape,
+      contorno: escurecer('#3a3b40', tom),
+      largura: MEIA_PISTA * 2 + 16,
+      textura: 'asfalto',
+    });
+  }
   const brita = new Path2D();
   const zebras = new Path2D();
   for (const trecho of trechos) {
     const lado = -Math.sign(em(a.curva, trecho.apice)) || 1;
     // Curva de verdade só onde a pista dobra forte; as de alta ficam lisas.
     if (Math.abs(em(a.curva, trecho.apice)) < 0.02) continue;
-    // Brita: fora da curva, entre 26 e 74 do meio da pista, em volta do ápice.
+    // Brita: fora da curva, depois da zebra, crescendo com a força da curva.
+    const forca = Math.min(1, Math.max(0.35, (Math.abs(em(a.curva, trecho.apice)) - 0.02) / 0.04));
     const inicio = Math.max(trecho.inicio - 4, trecho.apice - 16);
     const fim = Math.min(trecho.fim + 8, trecho.apice + 22);
-    paralela(brita, a, inicio, fim, () => lado * 26);
+    paralela(brita, a, inicio, fim, () => lado * 30);
     for (let i = fim; i >= inicio; i -= 1) {
       const [px, py] = aoLado(
         a,
         i,
-        lado * (26 + 48 * Math.sin(((i - inicio) / (fim - inicio)) * Math.PI)),
+        lado * (30 + 48 * forca * Math.sin(((i - inicio) / (fim - inicio)) * Math.PI)),
       );
       brita.lineTo(px, py);
     }
     brita.closePath();
     // Zebras: por dentro no ápice e por fora na saída.
-    paralela(zebras, a, trecho.apice - 9, trecho.apice + 6, () => -lado * (MEIA_PISTA + 1.5));
-    paralela(zebras, a, trecho.apice + 3, trecho.apice + 15, () => lado * (MEIA_PISTA + 1.5));
+    paralela(zebras, a, trecho.apice - 9, trecho.apice + 6, () => -lado * (MEIA_PISTA + 4));
+    paralela(zebras, a, trecho.apice + 3, trecho.apice + 15, () => lado * (MEIA_PISTA + 4));
   }
-  embaixo.push({ caminho: brita, preencher: escurecer('#a08a62', tom) });
+  embaixo.push({ caminho: brita, preencher: escurecer('#a08a62', tom), textura: 'brita' });
 
   // Arquibancadas: na reta dos boxes (do lado oposto) e por fora das curvas famosas.
   const arquibancadas = new Path2D();
@@ -842,47 +873,50 @@ export function montarCenario(
     embaixo.push({ caminho, contorno: CORES_DOS_BOXES[k] ?? '#fff', largura: 1.2, pesado: true }),
   );
 
-  // Luzes de noite: postes dos dois lados, com o brilho no chão.
+  // Luzes de noite: postes dos dois lados, com o brilho no chão (entra depois
+  // da luz do horário, para clarear de verdade).
+  let luzesDaNoite: [number, number][] | null = null;
   if (noite) {
-    const brilho = new Path2D();
+    const brilho: [number, number][] = [];
     const postes = new Path2D();
     for (let i = 0; i < AMOSTRAS; i += 9) {
       for (const lado of [-1, 1]) {
         const [px, py] = aoLado(a, i, lado * 34);
-        brilho.moveTo(px + 14, py);
-        brilho.arc(px, py, 14, 0, Math.PI * 2);
+        brilho.push([px, py]);
         postes.moveTo(px + 1.8, py);
         postes.arc(px, py, 1.8, 0, Math.PI * 2);
       }
     }
-    embaixo.push({ caminho: brilho, preencher: 'rgba(255, 236, 190, 0.05)', pesado: true });
+    luzesDaNoite = leve ? null : brilho;
     naPista.push({ caminho: postes, preencher: '#fff3cf' });
   }
 
   // Na pista: borracha no traçado ideal, faixas brancas, zebras e setores.
   const borracha = new Path2D();
-  const deslocamento = new Float64Array(AMOSTRAS);
-  for (let i = 0; i < AMOSTRAS; i += 1) {
-    let soma = 0;
-    for (let j = -12; j <= 12; j += 1) soma += em(a.curva, i + j);
-    deslocamento[i] = Math.max(-12, Math.min(12, (soma / 25) * 900));
-  }
-  paralela(borracha, a, 0, AMOSTRAS, (i) => em(deslocamento, i));
+  // Na linha ideal, a mesma que os carros seguem.
+  paralela(borracha, a, 0, AMOSTRAS, (i) => ladoNaLinhaIdeal(pista, i / AMOSTRAS));
   naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.45)', largura: 9, pesado: true });
   const faixas = new Path2D();
   paralela(faixas, a, 0, AMOSTRAS, () => MEIA_PISTA - 1.2);
   paralela(faixas, a, 0, AMOSTRAS, () => -(MEIA_PISTA - 1.2));
-  naPista.push({ caminho: faixas, contorno: 'rgba(255,255,255,0.75)', largura: 1.4 });
-  naPista.push({ caminho: zebras, contorno: '#f2f2f2', largura: 4.5 });
-  naPista.push({ caminho: zebras, contorno: '#d71920', largura: 4.5, tracejado: [5, 5] });
+  naPista.push({ caminho: faixas, contorno: 'rgba(225,225,222,0.85)', largura: 1.4 });
+  // Zebras em blocos de 7 × 8, vermelho e branco sem saturar (como na TV).
+  naPista.push({ caminho: zebras, contorno: escurecer('#d8d8d4', tom), largura: 8 });
+  naPista.push({
+    caminho: zebras,
+    contorno: escurecer('#b3302a', tom),
+    largura: 8,
+    tracejado: [7, 7],
+  });
 
   // Setores (tempo igual, como no motor): a faixa de fora pintada e a linha de cada começo.
   const setores = [pista.distanciaNoTempo(1 / 3) % 1, pista.distanciaNoTempo(2 / 3) % 1] as const;
   const limites = [0, indice(setores[0]), indice(setores[1]), AMOSTRAS];
   CORES_DOS_SETORES.forEach((cor, s) => {
     const caminho = new Path2D();
-    paralela(caminho, a, limites[s] ?? 0, limites[s + 1] ?? AMOSTRAS, () => 26);
-    naPista.push({ caminho, contorno: cor, largura: 2.4 });
+    // Fina e por fora da zebra: marca o setor sem parecer outra zebra.
+    paralela(caminho, a, limites[s] ?? 0, limites[s + 1] ?? AMOSTRAS, () => MEIA_PISTA + 10);
+    naPista.push({ caminho, contorno: `${cor}99`, largura: 1 });
     if (s > 0) {
       const i = limites[s] ?? 0;
       const linha = new Path2D();
@@ -993,6 +1027,8 @@ export function montarCenario(
   return {
     hora: dados.hora,
     chao,
+    texturaDoChao: TEXTURA_DO_CHAO[dados.marca],
+    luzesDaNoite,
     embaixo,
     naPista,
     porCima,
@@ -1003,6 +1039,11 @@ export function montarCenario(
   };
 }
 
+/** A hora da corrida nesta pista (dia, entardecer ou noite). */
+export function horaDaPista(id: string): HoraDaCorrida {
+  return CENARIOS[id]?.hora ?? 'dia';
+}
+
 /** Pinta uma camada do cenário (os grupos pesados ficam de fora no PC fraco). */
 export function pintarGrupos(
   contexto: CanvasRenderingContext2D,
@@ -1011,15 +1052,28 @@ export function pintarGrupos(
 ) {
   for (const grupo of grupos) {
     if (leve && grupo.pesado) continue;
+    const grao = grupo.textura && !leve ? textura(contexto, grupo.textura) : null;
     if (grupo.preencher) {
       contexto.fillStyle = grupo.preencher;
       contexto.fill(grupo.caminho);
+      if (grao) {
+        contexto.fillStyle = grao;
+        contexto.fill(grupo.caminho);
+      }
     }
     if (grupo.contorno) {
       contexto.strokeStyle = grupo.contorno;
       contexto.lineWidth = grupo.largura ?? 1;
       contexto.setLineDash(grupo.tracejado ?? []);
+      // Tracejado com ponta reta: blocos de zebra, não bolinhas.
+      const ponta = contexto.lineCap;
+      if (grupo.tracejado) contexto.lineCap = 'butt';
       contexto.stroke(grupo.caminho);
+      contexto.lineCap = ponta;
+      if (grao && !grupo.preencher) {
+        contexto.strokeStyle = grao;
+        contexto.stroke(grupo.caminho);
+      }
     }
   }
   contexto.setLineDash([]);

@@ -164,6 +164,7 @@ export function TelaDaCorrida({
             carros={corrida.carros}
             ordem={ordemDaLargada}
             voce={voce}
+            rival={corrida.rival ?? null}
             cores={cores}
             nome={nome}
             gridInteiro={gridInteiro}

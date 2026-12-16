@@ -297,6 +297,14 @@ kbd {
   height: 100%;
 }
 
+/* Vinheta leve nas bordas da pista (do CSS: não custa nada a cada quadro). */
+.vinheta {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.28) 100%);
+}
+
 .botaoDaCamera {
   position: absolute;
   right: 0.75rem;
@@ -1574,9 +1582,101 @@ kbd {
 
 .preCorrida {
   display: grid;
-  gap: 0.9rem;
-  width: min(640px, 94vw);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  width: min(1180px, 96vw);
   text-align: left;
+}
+
+@media (min-width: 1000px) {
+  .preCorrida {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
+    align-items: start;
+  }
+}
+
+.preCorrida h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.blocoDaPista,
+.blocoVoce {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.miniTracado {
+  width: 100%;
+  max-width: 220px;
+  justify-self: center;
+}
+
+.miniTracado polygon {
+  fill: none;
+  stroke: var(--cor-texto);
+  stroke-width: 22;
+  stroke-linejoin: round;
+}
+
+.miniTracado circle {
+  fill: #e10600;
+}
+
+.fichaDaPista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.fichaDaPista span {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.blocoVoce ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocoVoce li {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--cor-linha);
+  border-radius: 10px;
+  background: var(--cor-superficie);
+  line-height: 1.35;
+}
+
+.suaPosicao {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+.barrinhas {
+  display: flex;
+  gap: 3px;
+  margin-top: 0.25rem;
+}
+
+.barrinha {
+  width: 26px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cor-linha);
+  overflow: hidden;
+}
+
+.barrinha span {
+  display: block;
+  height: 100%;
+  background: var(--cor-texto-suave);
 }
 
 .dicasDaPista {
@@ -1666,4 +1766,81 @@ kbd {
   height: 100%;
   border: 0;
   background: #000;
+}
+
+/* O grid durante a corrida (tecla G). */
+.botaoDoGridNaCorrida {
+  position: absolute;
+  right: 12px;
+  bottom: 60px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: rgba(10, 10, 11, 0.85);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.soTabela {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.gridNaCorrida {
+  position: absolute;
+  inset: 12px;
+  z-index: 5;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 14px;
+  background: rgb(10, 10, 11);
+}
+
+/* Classificação: quem está perto da linha de corte, antes do Q2 e do Q3. */
+.linhaDeCorte {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  width: min(300px, 80%);
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 12px;
+  background: rgba(10, 10, 11, 0.9);
+}
+
+.linhaDeCorte h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.linhaDeCorte ol {
+  margin: 0;
+  padding-left: 1.6rem;
+}
+
+.linhaDeCorte li {
+  padding: 0.15rem 0;
+}
+
+.linhaDeCorte p {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
+}
+
+.marcaDoCorte {
+  display: block;
+  margin: 0.2rem 0;
+  border-top: 2px dashed #e10600;
+  color: #e10600;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
 }

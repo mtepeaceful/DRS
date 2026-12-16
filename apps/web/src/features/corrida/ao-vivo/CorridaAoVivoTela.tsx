@@ -34,13 +34,14 @@ import { coresDosCarros } from '../cores';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
 import { boxDaEquipe, equipesNaOrdem, ondeNoPit, paradaNoRelogio, pontoNoPit } from './box';
-import { cenarioDaPista } from './cenario';
+import { cenarioDaPista, horaDaPista } from './cenario';
 import { ANTES_DO_PIT_POP, CenaDoPitPop, COR_DO_COMPOSTO, DEPOIS_DO_PIT_POP } from './pitPop';
 import {
   type EscolhaDaParada,
   escolhaDaParada,
   escolherParada,
   fotoDoCarro,
+  fotosDoSolDoCarro,
   TEXTOS_DO_PIT_POP,
 } from './pitPopNaTela';
 import { desenharMiniMapa } from './miniMapa';
@@ -62,6 +63,7 @@ import { quadroDaCorrida } from './quadro';
 import { Radio } from './Radio';
 import { useTextosDoRadio } from './textosDoRadio';
 import { mensagensDoRadio } from './radio';
+import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import {
   diferencaParaOLider,
@@ -151,8 +153,9 @@ const TEXTOS = {
         : 'As posições estão na lista ao lado.',
     pausado: 'Pausado',
     atalhos:
-      'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · Esc pausa.',
-    atalhosDaAsaAtiva: 'Atalhos: O liga o Overtake · P box · 1 2 3 motor · Z câmera · Esc pausa.',
+      'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
+    atalhosDaAsaAtiva:
+      'Atalhos: O liga o Overtake · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
     asaAtiva: 'Asa ativa',
     asaAtivaDica:
       'Regra de 2026: a asa abre sozinha nas retas e fecha nas curvas, para todos. Não tem mais DRS: para passar, use o Overtake.',
@@ -231,6 +234,7 @@ const TEXTOS = {
     semBox: 'Última volta: não dá mais para parar no box.',
     seguir: 'Seguir meu carro',
     pistaInteira: 'Ver a pista inteira',
+    grid: 'Grid',
     motor: 'Motor',
     lider: 'Líder',
     box2: 'BOX',
@@ -282,9 +286,9 @@ const TEXTOS = {
         : 'The positions are in the list beside.',
     pausado: 'Paused',
     atalhos:
-      'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · Esc pause.',
+      'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
     atalhosDaAsaAtiva:
-      'Shortcuts: O turns on Overtake · P pit · 1 2 3 engine · Z camera · Esc pause.',
+      'Shortcuts: O turns on Overtake · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
     asaAtiva: 'Active aero',
     asaAtivaDica:
       '2026 rule: the wing opens by itself on the straights and closes in the corners, for everyone. No more DRS: to pass, use Overtake.',
@@ -364,6 +368,7 @@ const TEXTOS = {
     semBox: 'Last lap: no more pit stops.',
     seguir: 'Follow my car',
     pistaInteira: 'See the whole track',
+    grid: 'Grid',
     motor: 'Engine',
     lider: 'Leader',
     box2: 'PIT',
@@ -474,7 +479,12 @@ export function CorridaAoVivoTela({
   );
   // As fotos de cima dos carros (uma por modelo; começam a baixar agora).
   const fotosDosCarros = useMemo(
-    () => corrida.carros.map((carro) => fotoDoCarro(carro.equipe)),
+    () =>
+      corrida.carros.map((carro) => ({
+        // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
+        foto: fotoDoCarro(carro.equipe, carro.pintura),
+        sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+      })),
     [corrida],
   );
   const { voce } = corrida;
@@ -537,6 +547,10 @@ export function CorridaAoVivoTela({
   const [fechado, setFechado] = useState(false);
   // O zoom acompanha o seu carro (dá para ver a pista inteira).
   const [seguindo, setSeguindo] = useState(voce !== null);
+  // A linha ideal tracejada (tecla T).
+  const [linhaIdeal, setLinhaIdeal] = useState(false);
+  // O grid com as notas (tecla G), para rever durante a corrida.
+  const [verGrid, setVerGrid] = useState(false);
   const camera = useRef<CameraDaCorrida | null>(null);
   // O mini-mapa e o replay da ultrapassagem: dois canvas pequenos em cima da pista.
   const miniMapa = useRef<HTMLCanvasElement | null>(null);
@@ -857,7 +871,8 @@ export function CorridaAoVivoTela({
           kmh: quadroAgora.carros[indice]?.kmh ?? 0,
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
-          foto: fotosDosCarros[indice] ?? null,
+          foto: fotosDosCarros[indice]?.foto ?? null,
+          sol: fotosDosCarros[indice]?.sol ?? null,
           corDoPneu: (() => {
             const composto = quadroAgora.carros[indice]?.composto;
             return composto ? COR_DO_COMPOSTO[composto] : null;
@@ -980,6 +995,7 @@ export function CorridaAoVivoTela({
               parado,
               camera: camera.current,
               cenario,
+              linhaIdeal,
               pit: noPit,
               // Liberado nesta volta para alguém (pelo fim da anterior).
               drs:
@@ -1173,6 +1189,7 @@ export function CorridaAoVivoTela({
     fonte,
     meuNome,
     seguindo,
+    linhaIdeal,
     mapa,
     zoomDaPista,
     fotosDosCarros,
@@ -1695,6 +1712,14 @@ export function CorridaAoVivoTela({
         setSeguindo((valor) => !valor);
         return;
       }
+      if (tecla === 't') {
+        setLinhaIdeal((valor) => !valor);
+        return;
+      }
+      if (tecla === 'g') {
+        setVerGrid((valor) => !valor);
+        return;
+      }
       if (!jogando) return;
       if (temporada && ['arrowleft', 'arrowright', 'arrowup', 'd'].includes(tecla)) {
         evento.preventDefault();
@@ -1928,6 +1953,7 @@ export function CorridaAoVivoTela({
 
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
+        <div className={st.vinheta} aria-hidden="true" />
         {primeiraPessoa && (
           <iframe
             className={st.primeiraPessoa}
@@ -1976,6 +2002,29 @@ export function CorridaAoVivoTela({
           >
             {seguindo ? t.pistaInteira : t.seguir} <kbd>Z</kbd>
           </button>
+        )}
+        <button
+          type="button"
+          className={st.botaoDoGridNaCorrida}
+          aria-pressed={verGrid}
+          onClick={() => setVerGrid((valor) => !valor)}
+        >
+          {t.grid} <kbd>G</kbd>
+        </button>
+        {verGrid && (
+          <div className={st.gridNaCorrida} role="dialog" aria-label={t.grid}>
+            <PreCorrida
+              circuito={corrida.circuito}
+              carros={corrida.carros}
+              ordem={corrida.voltasDaCorrida[0]?.ordem ?? []}
+              voce={voce ?? -1}
+              rival={corrida.rival ?? null}
+              cores={cores}
+              nome={nome}
+              gridInteiro
+              soTabela
+            />
+          </div>
         )}
         {estouro && (
           <div key={estouro.chave} className={st.estouro} role="status">

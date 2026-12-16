@@ -8,10 +8,8 @@ import type { Pista } from '../pista';
  */
 
 const PONTOS = 1000;
-/** Metade da largura da pista no mundo. */
-const MEIA_PISTA = 20;
-/** Até onde o carro vai para o lado (fração da largura). */
-const ALCANCE = 0.34 * MEIA_PISTA * 2;
+/** Até onde o carro vai para o lado (fração da largura da pista). */
+const ALCANCE = 0.34;
 
 const GUARDADAS = new WeakMap<Pista, Float64Array>();
 const CAMINHOS = new WeakMap<Pista, Path2D>();
@@ -19,6 +17,7 @@ const CAMINHOS = new WeakMap<Pista, Path2D>();
 const limitar = (v: number) => Math.max(-1, Math.min(1, v));
 
 function calcular(pista: Pista) {
+  const alcance = ALCANCE * pista.largura;
   // Ângulo e distância de cada ponto da volta.
   const xs = new Float64Array(PONTOS);
   const ys = new Float64Array(PONTOS);
@@ -64,7 +63,7 @@ function calcular(pista: Pista) {
     const depois = limitar((media[anel(i - longe)] ?? 0) * ganho);
     const fora = Math.abs(antes) > Math.abs(depois) ? antes : depois;
     cru[i] =
-      (dentro - 0.9 * Math.max(0, Math.abs(fora) - Math.abs(dentro)) * Math.sign(fora)) * ALCANCE;
+      (dentro - 0.9 * Math.max(0, Math.abs(fora) - Math.abs(dentro)) * Math.sign(fora)) * alcance;
   }
   // Média ponderada numa janela de ±44 unidades.
   const raio = Math.max(1, Math.round(44 / passo));
@@ -77,7 +76,7 @@ function calcular(pista: Pista) {
       soma += (cru[anel(i + k)] ?? 0) * w;
       peso += w;
     }
-    linha[i] = Math.max(-ALCANCE, Math.min(ALCANCE, soma / peso));
+    linha[i] = Math.max(-alcance, Math.min(alcance, soma / peso));
   }
   return linha;
 }

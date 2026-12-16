@@ -92,10 +92,10 @@ function pintarFundo(
   const caminho = tracado(pista);
   // A borda escura do asfalto, o asfalto e o grão dele (molhado: mais escuro).
   contexto.strokeStyle = 'rgba(0,0,0,0.28)';
-  contexto.lineWidth = 43;
+  contexto.lineWidth = pista.largura + 3;
   contexto.stroke(caminho);
   contexto.strokeStyle = chuva ? '#20262d' : cenario.hora === 'noite' ? '#34343b' : '#2d2e32';
-  contexto.lineWidth = 40;
+  contexto.lineWidth = pista.largura;
   contexto.stroke(caminho);
   const grao = cenario.leve ? null : textura(contexto, 'asfalto');
   if (grao) {
@@ -493,7 +493,7 @@ export function desenharCorrida(
     }
   } else {
     contexto.strokeStyle = chuva ? '#24303a' : '#2b2b30';
-    contexto.lineWidth = 40;
+    contexto.lineWidth = pista.largura;
     contexto.stroke(caminho);
   }
   // A linha do meio mostra a bandeira: âmbar no safety car (tracejada no VSC), vermelha na vermelha.
@@ -702,8 +702,8 @@ export function desenharCorrida(
       esterco = 0;
     } else if (posicao.noBox) {
       // No box: um pouco para dentro da pista, perto da linha, de lado.
-      x += Math.cos(angulo) * 38;
-      y += Math.sin(angulo) * 38;
+      x += Math.cos(angulo) * (38 + (pista.largura - 40) / 2);
+      y += Math.sin(angulo) * (38 + (pista.largura - 40) / 2);
       direcao = angulo - Math.PI / 2;
     }
 
@@ -924,8 +924,8 @@ export function desenharCorrida(
       let [x, y] = pista.pontoEm(sc.progresso);
       const [fx, fy] = pista.pontoEm(sc.progresso + 0.003);
       // No fim, ele sai da pista para o pit lane, do lado do box.
-      x += Math.cos(angulo) * 38 * sc.box;
-      y += Math.sin(angulo) * 38 * sc.box;
+      x += Math.cos(angulo) * (38 + (pista.largura - 40) / 2) * sc.box;
+      y += Math.sin(angulo) * (38 + (pista.largura - 40) / 2) * sc.box;
       const direcao = Math.atan2(fy - y, fx - x) + sc.box * 0.25;
       const piscando = prova.parado ? true : Math.floor(agora / 260) % 2 === 0;
       contexto.globalAlpha = sc.alfa;

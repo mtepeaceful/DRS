@@ -382,7 +382,6 @@ export interface CenarioDesenhavel {
 }
 
 const AMOSTRAS = 720;
-const MEIA_PISTA = 20;
 export const CORES_DOS_SETORES = ['#e10600', '#00a3ff', '#f5c400'] as const;
 const CORES_DOS_BOXES = [
   '#00d2be',
@@ -609,6 +608,9 @@ export function montarCenario(
 ): CenarioDesenhavel {
   const dados = CENARIOS[id] ?? { hora: 'dia', marca: 'campo', curvas: [] };
   const a = amostrar(pista);
+  // A largura da pista (40 a 56): o que fica em volta anda junto para fora.
+  const MEIA_PISTA = pista.largura / 2;
+  const mais = MEIA_PISTA - 20;
   const sorte = sorteador(id);
   const noite = dados.hora === 'noite';
   const tom = noite ? 0.55 : dados.hora === 'entardecer' ? 0.85 : 1;
@@ -782,12 +784,12 @@ export function montarCenario(
     const forca = Math.min(1, Math.max(0.35, (Math.abs(em(a.curva, trecho.apice)) - 0.02) / 0.04));
     const inicio = Math.max(trecho.inicio - 4, trecho.apice - 16);
     const fim = Math.min(trecho.fim + 8, trecho.apice + 22);
-    paralela(brita, a, inicio, fim, () => lado * 30);
+    paralela(brita, a, inicio, fim, () => lado * (30 + mais));
     for (let i = fim; i >= inicio; i -= 1) {
       const [px, py] = aoLado(
         a,
         i,
-        lado * (30 + 48 * forca * Math.sin(((i - inicio) / (fim - inicio)) * Math.PI)),
+        lado * (30 + mais + 48 * forca * Math.sin(((i - inicio) / (fim - inicio)) * Math.PI)),
       );
       brita.lineTo(px, py);
     }
@@ -804,9 +806,9 @@ export function montarCenario(
   const arquibancada = (i: number, lado: number, comprimentoEmAmostras: number) => {
     const inicio = i - Math.floor(comprimentoEmAmostras / 2);
     const fim = inicio + comprimentoEmAmostras;
-    paralela(arquibancadas, a, inicio, fim, () => lado * 52);
+    paralela(arquibancadas, a, inicio, fim, () => lado * (52 + mais));
     for (let j = fim; j >= inicio; j -= 1) {
-      const [px, py] = aoLado(a, j, lado * 72);
+      const [px, py] = aoLado(a, j, lado * (72 + mais));
       arquibancadas.lineTo(px, py);
     }
     arquibancadas.closePath();
@@ -814,7 +816,7 @@ export function montarCenario(
       for (let j = inicio; j <= fim; j += 1) {
         for (let fila = 0; fila < 4; fila += 1) {
           if (sorte() < 0.3) continue;
-          const [px, py] = aoLado(a, j, lado * (55 + fila * 4.5));
+          const [px, py] = aoLado(a, j, lado * (55 + mais + fila * 4.5));
           torcida.rect(px - 0.9, py - 0.9, 1.8, 1.8);
         }
       }
@@ -832,10 +834,10 @@ export function montarCenario(
       if (em(a.velocidade, alvo + d) < em(a.velocidade, melhor)) melhor = alvo + d;
     }
     const lado = -Math.sign(em(a.curva, melhor)) || 1;
-    const [px, py] = aoLado(a, melhor, lado * 64);
+    const [px, py] = aoLado(a, melhor, lado * (64 + mais));
     // Duas curvas no mesmo ápice (Massenet e Casino): o segundo nome vai um pouco adiante.
     if (curvas.some((outra) => Math.hypot(outra.x - px, outra.y - py) < 45)) {
-      const [qx, qy] = aoLado(a, alvo, lado * 64);
+      const [qx, qy] = aoLado(a, alvo, lado * (64 + mais));
       if (curvas.some((outra) => Math.hypot(outra.x - qx, outra.y - qy) < 45)) continue;
       curvas.push({ nome, x: qx, y: qy });
       continue;
@@ -855,14 +857,14 @@ export function montarCenario(
   const meia = Math.round(AMOSTRAS * 0.035);
   paralela(pitLane, a, -meia, meia, (i) => {
     const parte = Math.abs(i) / meia;
-    return ladoDosBoxes * (parte > 0.8 ? 26 + 18 * ((1 - parte) / 0.2) : 44);
+    return ladoDosBoxes * (parte > 0.8 ? 26 + mais + 18 * ((1 - parte) / 0.2) : 44 + mais);
   });
   embaixo.push({ caminho: pitLane, contorno: escurecer('#2f2f35', tom), largura: 11 });
   const boxes = CORES_DOS_BOXES.map(() => new Path2D());
   const garagens = new Path2D();
   for (let k = 0; k < 22; k += 1) {
     const i = -Math.round(meia * 0.7) + Math.round((k / 21) * meia * 1.4);
-    const [px, py] = aoLado(a, i, ladoDosBoxes * 56);
+    const [px, py] = aoLado(a, i, ladoDosBoxes * (56 + mais));
     const angulo = Math.atan2(em(a.ty, i), em(a.tx, i));
     retanguloGirado(garagens, px, py, angulo, 6, 8);
     const daEquipe = boxes[Math.floor(k / 2) % CORES_DOS_BOXES.length];
@@ -881,7 +883,7 @@ export function montarCenario(
     const postes = new Path2D();
     for (let i = 0; i < AMOSTRAS; i += 9) {
       for (const lado of [-1, 1]) {
-        const [px, py] = aoLado(a, i, lado * 34);
+        const [px, py] = aoLado(a, i, lado * (34 + mais));
         brilho.push([px, py]);
         postes.moveTo(px + 1.8, py);
         postes.arc(px, py, 1.8, 0, Math.PI * 2);
@@ -940,7 +942,7 @@ export function montarCenario(
     const lado = -Math.sign(em(a.curva, trecho.apice)) || 1;
     for (const metros of [300, 200, 100]) {
       const i = trecho.inicio - Math.round(metros * amostrasPorMetro);
-      const [px, py] = aoLado(a, i, lado * 31);
+      const [px, py] = aoLado(a, i, lado * (31 + mais));
       placas.push({
         texto: String(metros / 100),
         x: px,
@@ -1006,9 +1008,9 @@ export function montarCenario(
       // O túnel (Mônaco): um teto escuro por cima dos carros.
       const teto = new Path2D();
       const fim = indice(extra.ate ?? extra.fracao + 0.05);
-      paralela(teto, a, i, fim < i ? fim + AMOSTRAS : fim, () => 30);
+      paralela(teto, a, i, fim < i ? fim + AMOSTRAS : fim, () => 30 + mais);
       for (let j = fim < i ? fim + AMOSTRAS : fim; j >= i; j -= 1) {
-        const [qx, qy] = aoLado(a, j, -30);
+        const [qx, qy] = aoLado(a, j, -(30 + mais));
         teto.lineTo(qx, qy);
       }
       teto.closePath();

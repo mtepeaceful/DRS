@@ -32,6 +32,11 @@ export interface Pista {
    * e, com `maxima`, o fim da maior reta dê a velocidade máxima de verdade.
    */
   velocidadeNaVolta: (fracao: number, media: number, maxima?: number) => number;
+  /**
+   * A largura do asfalto no mundo: 40, ou mais (até 56) onde a pista tem
+   * espaço sem encostar em outro trecho dela mesma.
+   */
+  largura: number;
   /** A zona de DRS: na maior reta, com a detecção um pouco antes. */
   zonaDoDrs: { deteccao: number; inicio: number; fim: number };
 }
@@ -226,6 +231,38 @@ export function suavizar(
   return saida;
 }
 
+/** Largura normal do asfalto e o máximo (1,4×) onde cabe. */
+export const LARGURA_DA_PISTA = 40;
+const LARGURA_MAXIMA = 56;
+/** Zebra (8) dos dois lados e uma folga: o que precisa caber entre dois trechos. */
+const FOLGA_ENTRE_TRECHOS = 18;
+
+/**
+ * A maior largura que a pista aguenta sem encostar nela mesma: a menor
+ * distância entre dois trechos que não são vizinhos (mais de 150 unidades de
+ * pista entre eles), menos as zebras. Pistas apertadas ficam com 40.
+ */
+function larguraQueCabe(pontoEm: (fracao: number) => readonly [number, number], total: number) {
+  const n = 600;
+  const xs = new Float64Array(n);
+  const ys = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const [x, y] = pontoEm(i / n);
+    xs[i] = x;
+    ys[i] = y;
+  }
+  const longe = Math.ceil(150 / (total / n));
+  let menor = Infinity;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + longe; j < n && j < n - longe + i; j += 1) {
+      const d = Math.hypot((xs[i] ?? 0) - (xs[j] ?? 0), (ys[i] ?? 0) - (ys[j] ?? 0));
+      if (d < menor) menor = d;
+    }
+  }
+  const cabe = Math.floor(menor - FOLGA_ENTRE_TRECHOS);
+  return Math.max(LARGURA_DA_PISTA, Math.min(LARGURA_MAXIMA, cabe));
+}
+
 /** O traçado da pista pronto para o replay, ou null se não houver. */
 export function pistaDoCircuito(id: string): Pista | null {
   const guardada = PISTAS.get(id);
@@ -273,7 +310,13 @@ export function pistaDoCircuito(id: string): Pista | null {
     return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t] as const;
   }
 
-  const pista = { pontos, desenho: texto, pontoEm, ...perfilDaPista(pontoEm) };
+  const pista = {
+    pontos,
+    desenho: texto,
+    pontoEm,
+    largura: larguraQueCabe(pontoEm, total),
+    ...perfilDaPista(pontoEm),
+  };
   PISTAS.set(id, pista);
 
   return pista;

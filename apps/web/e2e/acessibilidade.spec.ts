@@ -5,6 +5,17 @@ const axe = createRequire(import.meta.url).resolve('axe-core');
 
 /** Roda o axe (WCAG 2.1 A e AA) e devolve as violações, com os elementos. */
 async function violacoes(page: Page) {
+  // A página entra com uma animação de opacidade: com ela no meio, o axe mede o
+  // contraste sobre a cor misturada e acusa texto que, parado, está certo.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animacao) =>
+          animacao.effect?.getComputedTiming().iterations === Infinity ||
+          animacao.playState !== 'running',
+      ),
+  );
   await page.addScriptTag({ path: axe });
   return page.evaluate(async () => {
     const resultado = await (

@@ -1,5 +1,7 @@
 import {
-  ANIMACAO_DA_SESSAO,
+  animacaoDaSessao,
+  SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO,
+  VOLTA_DA_CLASSIFICACAO_NA_TELA,
   type CorridaAoVivoDTO,
   type DecisaoDaClassificacao,
   EFEITOS_DA_CLASSIFICACAO,
@@ -168,7 +170,7 @@ const TEXTOS = {
 
 const DECISAO_PADRAO: DecisaoDaClassificacao = { saida: 'cedo', volta: 'segura', pneu: 'novo' };
 /** Quanto dura a volta rápida de cada carro na animação (ms). */
-const VOLTA_NA_TELA = 3400;
+const VOLTA_NA_TELA = VOLTA_DA_CLASSIFICACAO_NA_TELA;
 
 interface Props {
   corrida: CorridaAoVivoDTO;
@@ -338,7 +340,7 @@ export function ClassificacaoNaTela({
         } else {
           animacao.current = { inicio: performance.now(), ordem, resultado: r };
         }
-        await dormir(ANIMACAO_DA_SESSAO);
+        await dormir(animacaoDaSessao(ordem.length));
         animacao.current = null;
         if (!ativo) return;
         setRevelados(new Set(ordem));
@@ -482,9 +484,7 @@ export function ClassificacaoNaTela({
       const anim = animacao.current;
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
-      const espaco = anim
-        ? (ANIMACAO_DA_SESSAO - VOLTA_NA_TELA - 300) / Math.max(1, anim.ordem.length)
-        : 0;
+      const espaco = anim ? SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO : 0;
       const { cruzaram } = anim
         ? quadroDaVoltaRapida(anim.ordem, agora - anim.inicio, espaco, VOLTA_NA_TELA)
         : { cruzaram: [] };
@@ -525,8 +525,8 @@ export function ClassificacaoNaTela({
           sol: fotos[carro]?.sol ?? null,
           kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
         }));
-        // Quem a câmera segue: você na sua volta; senão, o último que saiu para a volta.
-        const seguido = naPista.includes(voce) ? voce : naPista.at(-1);
+        // A câmera segue você na sua volta; fora dela mostra a pista inteira (todos cruzando a linha).
+        const seguido = naPista.includes(voce) ? voce : undefined;
         const indiceDoSeguido = seguido === undefined ? -1 : naPista.indexOf(seguido);
         const noPitDoSeguido = noPit.get(indiceDoSeguido);
         let alvo: CameraDaCorrida = { x: 500, y: 500, zoom: 1 };

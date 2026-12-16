@@ -44,5 +44,5 @@ export const configuracaoDeTeste: ConfiguracaoDoApp = {
   galeria: { foto: async () => null },
   // As luzes e a classificação da sala andam rápido nos testes.
   tempoDasLuzes: () => 30,
-  temposDaSala: { decidir: 400, sessao: 20, luzes: () => 30, reacao: 1000 },
+  temposDaSala: { decidir: 400, sessao: () => 20, luzes: () => 30, reacao: 1000 },
 };

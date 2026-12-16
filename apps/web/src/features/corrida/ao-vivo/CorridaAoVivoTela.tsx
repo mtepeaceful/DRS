@@ -1475,9 +1475,10 @@ export function CorridaAoVivoTela({
   const voltaCorrendo =
     typeof tempoAntes === 'number' ? Math.max(0, quadro.relogio - tempoAntes) : null;
   // Na largada o carro sai parado: o velocímetro sobe ~45 km/h por segundo, sem pular para a reta.
+  // Conta da arrancada na vaga do grid (o relógio começa em −ARRANQUE), não da linha.
   const kmh =
     voltaDoMeu === 1 && voltaCorrendo !== null
-      ? Math.min(kmhNaPista, Math.round(voltaCorrendo * 45))
+      ? Math.min(kmhNaPista, Math.round(Math.max(0, quadro.relogio + ARRANQUE) * 45))
       : kmhNaPista;
   const fechouAntes = voce !== null ? conhecidas[voltaDoMeu - 1]?.carros[voce]?.tempo : null;
   const fechouAntesDela = voce !== null ? conhecidas[voltaDoMeu - 2]?.carros[voce]?.tempo : null;

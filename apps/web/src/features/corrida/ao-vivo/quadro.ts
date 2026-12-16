@@ -11,6 +11,7 @@ import { type Pista, velocidadeDeVerdade } from '../pista';
 import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
 import { janelaDoDrs, temDueloDeDrs } from './duelo';
 import {
+  ARRANQUE,
   diferencaParaOLider,
   type GridNaPista,
   type MapaDaVolta,
@@ -152,16 +153,18 @@ export function quadroDaCorrida(
       ponto: [x, y],
       direcao: Math.atan2(fy - y, fx - x),
       faixa: 0,
+      // No grid parado: 0; na arrancada, sobe ~45 km/h por segundo até a velocidade da pista.
       kmh:
         posicao.ativo && !posicao.noBox
-          ? circuito?.comprimento
-            ? velocidadeDeVerdade(
-                pista,
-                circuito,
-                fracao,
-                daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
-              )
-            : pista.velocidadeEm(fracao)
+          ? (posicao.noGrid ? Math.min(1, Math.max(0, ((t + ARRANQUE) * 45) / 300)) : 1) *
+            (circuito?.comprimento
+              ? velocidadeDeVerdade(
+                  pista,
+                  circuito,
+                  fracao,
+                  daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
+                )
+              : pista.velocidadeEm(fracao))
           : 0,
       noBox: posicao.noBox,
       ativo: posicao.ativo,

@@ -12,6 +12,7 @@ const TEXTOS = {
     instrucao: 'Aperte quando apagar',
     largar: 'LARGAR',
     tecla: 'ESPAÇO',
+    comoFunciona: 'Como funciona',
     automatica: 'Largada automática (sem o mini game)',
     automaticaDica: 'A equipe larga por você, como uma largada média.',
     regras: [
@@ -36,6 +37,7 @@ const TEXTOS = {
     instrucao: 'Press when they go out',
     largar: 'GO',
     tecla: 'SPACE',
+    comoFunciona: 'How it works',
     automatica: 'Automatic start (no mini game)',
     automaticaDica: 'The team starts for you, like an average start.',
     regras: [
@@ -277,26 +279,26 @@ export function Luzes({
           <span>{t.tecla}</span>
         </button>
 
-        <label className={styles.automatica}>
+        <label className={styles.automatica} title={t.automaticaDica}>
           <input
             type="checkbox"
             checked={automatica}
             onChange={(evento) => setAutomatica(evento.target.checked)}
           />
-          <span>
-            {t.automatica}
-            <small>{t.automaticaDica}</small>
-          </span>
+          <span>{t.automatica}</span>
         </label>
 
-        <ul className={styles.regrasDasLuzes}>
-          {t.regras.map(([titulo, texto]) => (
-            <li key={titulo}>
-              <strong>{titulo}</strong>
-              {texto}
-            </li>
-          ))}
-        </ul>
+        <details className={styles.regrasDasLuzes}>
+          <summary>{t.comoFunciona}</summary>
+          <ul>
+            {t.regras.map(([titulo, texto]) => (
+              <li key={titulo}>
+                <strong>{titulo}</strong>
+                {texto}
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
     </div>
   );

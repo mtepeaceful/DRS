@@ -417,6 +417,9 @@ function centroNoLimite(centro: number, metade: number) {
 
 const AMBAR = '#f5c400';
 
+/** Quanto a vaga do grid fica para o lado do centro da pista (a pista tem 40 de largura). */
+const LADO_DA_VAGA = 8;
+
 /** O lado e a fila de cada carro, de um quadro para o outro (mola sem teletransporte). */
 const LADOS = new WeakMap<Pista, EstadoDosLados>();
 
@@ -593,7 +596,11 @@ export function desenharCorrida(
   // Colado no da frente, vai para uma faixa livre; sem faixa, fica atrás dele.
   const naPista = posicoes
     .map((posicao, indice) => ({ indice, posicao }))
-    .filter(({ indice, posicao }) => posicao.ativo && !posicao.noBox && !prova.pit?.has(indice));
+    .filter(
+      ({ indice, posicao }) =>
+        // Os carros no grid ficam nas vagas deles (relogio.ts), fora da fila.
+        posicao.ativo && !posicao.noBox && !prova.pit?.has(indice) && !posicao.noGrid,
+    );
   let estadoDosLados = LADOS.get(pista);
   if (!estadoDosLados) {
     estadoDosLados = novoEstadoDosLados();
@@ -713,7 +720,14 @@ export function desenharCorrida(
     let esterco = Math.max(-0.35, Math.min(0.35, virada * 2.5));
     const tamanho = (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) * ESCALA_DO_CARRO;
     const arrumado = arrumados.get(indice);
-    const desvio = arrumado ? arrumado.lado - ladoNaLinhaIdeal(pista, progresso) : 0;
+    const ideal = ladoNaLinhaIdeal(pista, progresso);
+    // No grid: a vaga de um lado da pista, entrando aos poucos na linha ideal depois da largada.
+    const noGrid = posicao.noGrid ?? 0;
+    const desvio = noGrid
+      ? Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
+      : arrumado
+        ? arrumado.lado - ideal
+        : 0;
     if (desvio) {
       x += -Math.sin(direcao) * desvio;
       y += Math.cos(direcao) * desvio;

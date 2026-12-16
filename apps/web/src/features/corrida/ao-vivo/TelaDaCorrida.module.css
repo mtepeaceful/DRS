@@ -913,6 +913,8 @@ kbd {
 }
 
 .topoDasLuzes {
+  align-self: flex-start;
+  max-width: min(320px, 46%);
   padding: 0.6rem 0.9rem 0.7rem;
   border-radius: 16px;
   background: rgb(5 5 6 / 0.82);
@@ -921,8 +923,13 @@ kbd {
 }
 
 .baseDasLuzes {
-  padding: 0.6rem 0.8rem;
-  border-radius: 16px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 0.9rem;
+  max-width: min(640px, 96%);
+  padding: 0.5rem 0.7rem;
+  border-radius: 14px;
   background: rgb(5 5 6 / 0.72);
   backdrop-filter: blur(4px);
 }
@@ -966,7 +973,7 @@ kbd {
 
 .luz,
 .luzAcesa {
-  width: clamp(22px, 4.2vw, 40px);
+  width: clamp(16px, 2.4vw, 28px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #2a0b08;
@@ -981,7 +988,7 @@ kbd {
 
 .estadoDasLuzes {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -1002,14 +1009,14 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
-  min-width: min(240px, 80vw);
-  min-height: 60px;
+  min-width: min(180px, 60vw);
+  min-height: 48px;
   border: 0;
   border-radius: 14px;
   background: #fff;
   color: #000;
   font-family: inherit;
-  font-size: 1.35rem;
+  font-size: 1.15rem;
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -1029,47 +1036,40 @@ kbd {
 
 .automatica {
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  max-width: 380px;
-  text-align: left;
-  font-size: 0.85rem;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
   cursor: pointer;
 }
 
 .automatica input {
   width: 18px;
   height: 18px;
-  margin-top: 0.1rem;
-}
-
-.automatica small {
-  display: block;
-  color: var(--cor-texto-suave);
+  margin: 0;
 }
 
 .regrasDasLuzes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 0.9rem;
-  max-width: 720px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  flex-basis: 100%;
   font-size: 0.72rem;
   color: var(--cor-texto-suave);
+}
+
+.regrasDasLuzes summary {
+  cursor: pointer;
+}
+
+.regrasDasLuzes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .regrasDasLuzes strong {
   margin-right: 0.3rem;
   color: var(--cor-texto);
-}
-
-@media (max-width: 640px) {
-  .regrasDasLuzes {
-    display: none;
-  }
 }
 
 /* Celular: pista em cima, rádio numa linha, torre rolando e o painel fixo embaixo. */

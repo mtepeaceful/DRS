@@ -40,7 +40,13 @@ function desenhoAntigo(
     voltas[Math.max(1, Math.floor(posicoes[indice]?.progresso ?? 0) + 1)];
   const carros = corrida.carros.map((_, indice) => ({
     destaque: indice === voce ? 'voce' : rivais.has(indice) ? 'rival' : null,
-    boost: Boolean(voltaDoCarro(indice)?.carros[indice]?.boost),
+    // Overtake de 11 s: o fogo só enquanto está ligado.
+    boost: (() => {
+      const daVolta = voltaDoCarro(indice)?.carros[indice];
+      return daVolta?.overtake
+        ? t >= daVolta.overtake[0] && t < daVolta.overtake[1]
+        : Boolean(daVolta?.boost);
+    })(),
     drs:
       Boolean(voltaDoCarro(indice)?.carros[indice]?.asaAberta) &&
       janelaDoDrs(pista.zonaDoDrs, posicoes[indice]?.progresso ?? 0).fase === 'zona',

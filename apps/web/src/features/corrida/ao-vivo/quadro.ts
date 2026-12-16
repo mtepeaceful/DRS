@@ -4,6 +4,7 @@ import {
   type Clima,
   type Composto,
   type CorridaAoVivoDTO,
+  OVERTAKE_NA_HORA,
   velocidadeMedia,
   type VoltaDaCorrida,
 } from '@drs/contracts';
@@ -137,6 +138,8 @@ export function quadroDaCorrida(
   const carros = corrida.carros.map((carro, indice): CarroNoQuadro => {
     const posicao = posicoes[indice] as PosicaoNaTela;
     const daVolta = voltas[Math.max(1, Math.floor(posicao.progresso) + 1)]?.carros[indice];
+    const overtake = daVolta?.overtake;
+    const comOvertake = overtake ? t >= overtake[0] && t < overtake[1] : false;
     const [x, y] = pista.pontoEm(posicao.progresso);
     const [fx, fy] = pista.pontoEm(posicao.progresso + 0.003);
     const fracao = ((posicao.progresso % 1) + 1) % 1;
@@ -163,7 +166,7 @@ export function quadroDaCorrida(
                   circuito,
                   fracao,
                   daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
-                )
+                ) * (comOvertake ? 1 + OVERTAKE_NA_HORA.ganhoPorSegundo : 1)
               : pista.velocidadeEm(fracao))
           : 0,
       noBox: posicao.noBox,
@@ -172,7 +175,8 @@ export function quadroDaCorrida(
       desgaste: pneu?.desgaste ?? null,
       bateria: daVolta?.bateria ?? null,
       drs: daVolta?.asaAberta && naZona ? 'aberto' : liberado ? 'liberado' : 'fechado',
-      boost: Boolean(daVolta?.boost),
+      // Overtake de 11 s: o fogo só enquanto está ligado, não na volta inteira.
+      boost: overtake ? comOvertake : Boolean(daVolta?.boost),
       dano: Boolean(daVolta?.dano),
       clipping: Boolean(daVolta?.clipping),
       diferenca: diferencaParaOLider(

@@ -70,6 +70,13 @@ import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
 import {
+  distanciaNoSetor,
+  overtakeNoRelogio,
+  segundosNaVolta,
+  setorNoRelogio,
+  temOvertakeNaHora,
+} from './overtake';
+import {
   ARRANQUE,
   diferencaParaOLider,
   distanciaAteAFrente,
@@ -215,6 +222,11 @@ const TEXTOS = {
       'O Overtake não ligou: ele só vale a até 1 s do carro da frente, com bateria, fora das bandeiras.',
     overtakeDica:
       'Mais potência elétrica por 1 volta: ganha na reta e ajuda a passar, mas gasta bateria.',
+    overtake11Dica:
+      'O motor elétrico anda a 50%. O Overtake sobe para 100% na hora, por 11 s: acelera e ajuda a passar, mas gasta bateria.',
+    overtakeLigado: 'Overtake ligado ·',
+    overtakeUsado: 'Um Overtake por volta: ele volta na próxima.',
+    overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale o começo do setor), com bateria.`,
     recarregando: (voltas: number) =>
       `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
@@ -355,6 +367,11 @@ const TEXTOS = {
       'Overtake did not kick in: it only works within 1 s of the car ahead, with battery, under green flag.',
     overtakeDica:
       'More electric power for 1 lap: faster on the straight and easier to pass, but it drains the battery.',
+    overtake11Dica:
+      'The electric motor runs at 50%. Overtake takes it to 100% right away, for 11 s: faster and easier to pass, but it drains the battery.',
+    overtakeLigado: 'Overtake on ·',
+    overtakeUsado: 'One Overtake per lap: it is back next lap.',
+    overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (at the start of the sector), with battery.`,
     recarregando: (voltas: number) =>
       `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
@@ -596,6 +613,11 @@ export function CorridaAoVivoTela({
   // O Duelo de DRS: a qualidade de cada volta em que você abriu a asa.
   const [drsUsado, setDrsUsado] = useState<Record<number, number>>({});
   const barraDoDrs = useRef<HTMLSpanElement | null>(null);
+  // Overtake de 11 s: a barra que esvazia e os segundos, a cada quadro.
+  const barraDoOvertake = useRef<HTMLSpanElement | null>(null);
+  const segundosDoOvertake = useRef<HTMLSpanElement | null>(null);
+  // Apertou e o servidor ainda não respondeu: o botão já mostra ligado.
+  const [apertando, setApertando] = useState(false);
   // O plano da equipe: as paradas canceladas e a última parada que você marcou.
   const [canceladas, setCanceladas] = useState<ReadonlySet<number>>(() => new Set());
   const ultimaParada = useRef<number | null>(null);
@@ -907,6 +929,14 @@ export function CorridaAoVivoTela({
         const janela = janelaDoDrs(pista.zonaDoDrs, posicoes[voce]?.progresso ?? 0);
         barra.style.left = `${janela.barra * 100}%`;
         barra.dataset.fase = janela.fase;
+      }
+      const barraOt = barraDoOvertake.current;
+      if (barraOt && voce !== null) {
+        const volta = Math.max(1, Math.floor(posicoes[voce]?.progresso ?? 0) + 1);
+        const ligado = overtakeNoRelogio(voltas.current, voce, volta, relogio.current);
+        barraOt.style.width = `${(ligado?.fracao ?? 0) * 100}%`;
+        const texto = segundosDoOvertake.current;
+        if (texto) texto.textContent = ligado ? `${Math.ceil(ligado.falta)} s` : '';
       }
 
       const parado = reduzido;
@@ -1334,7 +1364,13 @@ export function CorridaAoVivoTela({
       : 1;
   const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
   const boostPendente = voltaDoMeu > andadas && decisao.boost;
-  const boostLigado = boostNaVolta || boostPendente;
+  const overtake11 = temOvertakeNaHora(conhecidas);
+  // Overtake de 11 s: ligado só enquanto dura, não na volta inteira.
+  const boostLigado = overtake11
+    ? apertando ||
+      (voce !== null && overtakeNoRelogio(conhecidas, voce, voltaDoMeu, quadro.relogio) !== null) ||
+      boostPendente
+    : boostNaVolta || boostPendente;
   const antes = voce !== null ? conhecidas[voltaDoMeu - 1]?.carros[voce] : undefined;
   const distanciaNaVolta =
     voce !== null ? distanciaAteAFrente(conhecidas.slice(0, voltaDoMeu), voce) : null;
@@ -1400,14 +1436,26 @@ export function CorridaAoVivoTela({
   // Motor realista (versão 12 em diante): a volta traz a velocidade média e o Overtake Mode vale.
   const realista =
     asaAtiva || Boolean(conhecidas[1]?.carros.some((carro) => carro.kmh !== undefined));
+  // Overtake de 11 s: a distância que vale é a do começo do setor em que o carro está.
+  const setorAgora =
+    overtake11 && voce !== null && voltaDoMeu <= andadas
+      ? setorNoRelogio(conhecidas, voce, voltaDoMeu, quadro.relogio)
+      : 0;
+  const distanciaDoOvertake =
+    overtake11 && voce !== null && voltaDoMeu <= andadas
+      ? distanciaNoSetor(conhecidas, voce, voltaDoMeu, setorAgora)
+      : distanciaNaVolta;
+  // Overtake de 11 s: um por volta (o motor só guarda uma hora de aperto por volta).
+  const usadoNaVoltaDoOvertake = overtake11 && boostNaVolta;
   const podeOvertake = Boolean(
+    !usadoNaVoltaDoOvertake &&
     realista &&
     fonte &&
     antes &&
     antes.tempo !== null &&
     antes.bateria >= OVERTAKE_MODE.gasto &&
-    distanciaNaVolta !== null &&
-    distanciaNaVolta <= OVERTAKE_MODE.janela &&
+    distanciaDoOvertake !== null &&
+    distanciaDoOvertake <= OVERTAKE_MODE.janela &&
     voltaDoMeu >= 2 &&
     (conhecidas[voltaDoMeu - 1]?.bandeira ?? 'verde') === 'verde' &&
     voltaDoMeu >= Math.max(1, andadas - 1),
@@ -1531,10 +1579,20 @@ export function CorridaAoVivoTela({
     setAviso(null);
     const volta = voltaDoMeu;
     if (volta > voltas.current.length - 1) {
-      setDecisao((atual) => ({ ...atual, boost: true }));
+      setDecisao((atual) => ({ ...atual, boost: true, ...(overtake11 ? { overtakeEm: 0 } : {}) }));
       return;
     }
-    const refeitas = await mudarVolta(volta, { boost: true });
+    // Overtake de 11 s: vai a hora do aperto, e liga dali (não na volta inteira).
+    const overtakeEm =
+      overtake11 && voce !== null
+        ? segundosNaVolta(voltas.current, voce, volta, relogio.current)
+        : undefined;
+    if (overtake11) setApertando(true);
+    const refeitas = await mudarVolta(volta, {
+      boost: true,
+      ...(overtakeEm === undefined ? {} : { overtakeEm }),
+    });
+    setApertando(false);
     if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) {
       setAviso(realista ? t.overtakeNaoPegou : t.boostNaoPegou);
     }
@@ -2552,7 +2610,7 @@ export function CorridaAoVivoTela({
             <div className={st.cartaoDoBoost}>
               <span className={st.rotulo}>{t.asaAtiva}</span>
               <p className={st.detalheDoDock}>{t.asaAtivaDica}</p>
-              <span className={st.rotulo} title={t.overtakeDica}>
+              <span className={st.rotulo} title={overtake11 ? t.overtake11Dica : t.overtakeDica}>
                 {t.overtake}
               </span>
               <button
@@ -2562,10 +2620,23 @@ export function CorridaAoVivoTela({
                 disabled={boostLigado || !podeOvertake}
                 onClick={() => void usarBoost()}
               >
-                {boostLigado ? t.overtakeAgora : t.usarOvertake} <kbd>O</kbd>
+                {boostLigado ? (overtake11 ? t.overtakeLigado : t.overtakeAgora) : t.usarOvertake}{' '}
+                {overtake11 && boostLigado ? <span ref={segundosDoOvertake} /> : <kbd>O</kbd>}
               </button>
+              {overtake11 && (
+                <span className={st.barraDoOvertake} aria-hidden="true">
+                  <span ref={barraDoOvertake} />
+                </span>
+              )}
               <p className={st.detalheDoDock} role="status">
-                {aviso ?? (!podeOvertake && !boostLigado ? t.overtakeLonge : '')}
+                {aviso ??
+                  (!podeOvertake && !boostLigado
+                    ? usadoNaVoltaDoOvertake
+                      ? t.overtakeUsado
+                      : overtake11
+                        ? t.overtakeLonge11
+                        : t.overtakeLonge
+                    : '')}
               </p>
             </div>
           ) : (

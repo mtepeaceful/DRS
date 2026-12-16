@@ -110,7 +110,7 @@ export const TEXTOS_DA_CORRIDA = {
         case 'tentativa':
           return `${nome(evento.carro)} tenta passar ${nome(evento.alvo)}${noSetorPt(evento)}, mas não dá.`;
         case 'overtake':
-          return `${nome(evento.carro)} liga o Overtake Mode: mais potência elétrica nesta volta.`;
+          return `${nome(evento.carro)} liga o Overtake Mode: motor elétrico em 100%, por 11 s.`;
         case 'parada':
           return `${nome(evento.carro)} para no box e põe pneu ${COMPOSTO_PT[evento.composto ?? 'duro']}${evento.lenta ? ': parada lenta, pneu preso' : ''}${evento.espera ? `, esperou ${evento.espera.toFixed(1)} s o colega` : ''}${evento.conserto ? ', e conserta as peças' : ''}.`;
         case 'bateria':
@@ -244,7 +244,7 @@ export const TEXTOS_DA_CORRIDA = {
         case 'tentativa':
           return `${nome(evento.carro)} tries to pass ${nome(evento.alvo)}${noSetorEn(evento)}, but can't.`;
         case 'overtake':
-          return `${nome(evento.carro)} turns on Overtake Mode: more electric power this lap.`;
+          return `${nome(evento.carro)} turns on Overtake Mode: electric motor at 100%, for 11 s.`;
         case 'parada':
           return `${nome(evento.carro)} pits for ${COMPOSTO_EN[evento.composto ?? 'duro']} tyres${evento.lenta ? ': slow stop, stuck wheel' : ''}${evento.espera ? `, waited ${evento.espera.toFixed(1)} s for the team-mate` : ''}${evento.conserto ? ', with repairs' : ''}.`;
         case 'bateria':

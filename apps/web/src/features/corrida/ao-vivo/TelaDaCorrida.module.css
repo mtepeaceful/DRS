@@ -686,6 +686,23 @@ kbd {
   box-shadow: 0 0 24px rgb(0 210 255 / 0.6);
 }
 
+/* Overtake de 11 s: a barra esvazia enquanto ele está ligado. */
+.barraDoOvertake {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--cor-superficie-alta);
+}
+
+.barraDoOvertake > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #00d2ff;
+  box-shadow: 0 0 10px rgb(0 210 255 / 0.8);
+}
+
 .dockDosMomentos {
   max-height: 168px;
   padding: 0.5rem 1rem;

@@ -138,7 +138,8 @@ export function correrNaProva(
     bateria += agora.bateria;
     if (agora.clipping) clipping += 1;
     const verde = (historico[volta]?.bandeira ?? 'verde') === 'verde';
-    if (volta > 1 && verde && agora.box === null && antes.tempo !== null) {
+    // Volta limpa: sem box, sem bandeira e sem Overtake (mede a peça, não o boost).
+    if (volta > 1 && verde && agora.box === null && !agora.boost && antes.tempo !== null) {
       limpas.push(agora.tempo - antes.tempo);
     }
   }

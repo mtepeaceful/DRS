@@ -1,0 +1,93 @@
+import { OVERTAKE_NA_HORA, type VoltaDaCorrida } from '@drs/contracts';
+
+/**
+ * Overtake de 11 s na tela (versões 20 e 21): liga na hora em que aperta,
+ * se no começo do setor o carro estava a menos de 1 s do da frente.
+ */
+
+/** A corrida tem o Overtake de 11 s (a largada avisa). */
+export function temOvertakeNaHora(voltas: readonly VoltaDaCorrida[]) {
+  return voltas[0]?.overtakeNaHora === true;
+}
+
+/** Quando o carro começa um setor (0, 1 ou 2) da volta, no tempo de corrida. */
+function comecoDoSetor(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  setor: number,
+) {
+  if (setor === 0) {
+    const antes = voltas[volta - 1]?.carros[carro]?.tempo ?? null;
+    const box = voltas[volta]?.carros[carro]?.box ?? 0;
+    return antes === null ? null : antes + box;
+  }
+  return voltas[volta]?.carros[carro]?.parciais?.[setor - 1] ?? null;
+}
+
+/**
+ * A distância (s) até o carro da frente no começo do setor, como o motor
+ * confere: o carro com o começo de setor logo antes do seu.
+ */
+export function distanciaNoSetor(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  setor: number,
+) {
+  // O motor compara a saída do setor sem o box (a volta começa no fim da anterior).
+  const inicio = (indice: number) =>
+    setor === 0
+      ? (voltas[volta - 1]?.carros[indice]?.tempo ?? null)
+      : comecoDoSetor(voltas, indice, volta, setor);
+  const meu = inicio(carro);
+  if (meu === null) return null;
+  let frente: number | null = null;
+  for (const indice of (voltas[volta]?.carros ?? []).keys()) {
+    if (indice === carro || voltas[volta]?.carros[indice]?.tempo === null) continue;
+    const dele = inicio(indice);
+    if (dele === null || dele > meu || (dele === meu && indice > carro)) continue;
+    if (frente === null || dele > frente) frente = dele;
+  }
+  return frente === null ? null : meu - frente;
+}
+
+/** O setor (0, 1 ou 2) em que o carro está no relógio `t` da volta. */
+export function setorNoRelogio(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  t: number,
+) {
+  const parciais = voltas[volta]?.carros[carro]?.parciais;
+  if (!parciais) return 0;
+  return t < (parciais[0] ?? t) ? 0 : t < (parciais[1] ?? t) ? 1 : 2;
+}
+
+/** Os segundos desde o começo da volta (sem o box): a hora do aperto que vai ao servidor. */
+export function segundosNaVolta(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  t: number,
+) {
+  const comeco = comecoDoSetor(voltas, carro, volta, 0);
+  return comeco === null ? 0 : Math.max(0, Math.round((t - comeco) * 1000) / 1000);
+}
+
+/** O Overtake ligado agora: quanto falta (s) e a fração dos 11 s, ou null. */
+export function overtakeNoRelogio(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  t: number,
+) {
+  for (const numero of [volta, volta + 1, volta - 1]) {
+    const janela = voltas[numero]?.carros[carro]?.overtake;
+    if (janela && t >= janela[0] && t < janela[1]) {
+      const falta = janela[1] - t;
+      return { falta, fracao: Math.min(1, falta / OVERTAKE_NA_HORA.duracao) };
+    }
+  }
+  return null;
+}

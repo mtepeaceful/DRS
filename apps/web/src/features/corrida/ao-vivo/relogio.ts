@@ -1,4 +1,4 @@
-import type { VoltaDaCorrida } from '@drs/contracts';
+import { OVERTAKE_NA_HORA, type VoltaDaCorrida } from '@drs/contracts';
 
 /**
  * As contas da tela da corrida ao vivo. O "relógio" é o tempo de corrida (s)
@@ -107,6 +107,7 @@ export function posicaoNoRelogio(
         ? parteNosSetores(t, inicio + (box ?? 0), parciais, fim, {
             antes: box === null ? ritmoDoSetor(voltas, carro, volta - 1, 2) : undefined,
             depois: ritmoDoSetor(voltas, carro, volta + 1, 0),
+            overtake: voltas[volta]?.carros[carro]?.overtake,
           })
         : (() => {
             const andando = fim - inicio - (box ?? 0);
@@ -163,10 +164,31 @@ export function parteNosSetores(
   saida: number,
   parciais: readonly number[],
   fim: number,
-  /** Ritmo (fração da volta por segundo) logo antes da saída e logo depois do fim. */
-  vizinhos: { antes?: number | undefined; depois?: number | undefined } = {},
+  /**
+   * Ritmo (fração da volta por segundo) logo antes da saída e logo depois do
+   * fim, e o Overtake de 11 s ligado (de quando até quando).
+   */
+  vizinhos: {
+    antes?: number | undefined;
+    depois?: number | undefined;
+    overtake?: readonly number[] | undefined;
+  } = {},
 ) {
-  const marcos = [saida, parciais[0] ?? saida, parciais[1] ?? fim, fim] as const;
+  // Overtake de 11 s: o tempo ligado conta como se andasse mais (o carro
+  // acelera ali, e não no setor inteiro), então nada pula quando ele liga.
+  const ligado = vizinhos.overtake;
+  const ganho = OVERTAKE_NA_HORA.ganhoPorSegundo;
+  const nominal = (x: number) =>
+    ligado
+      ? x + ganho * Math.max(0, Math.min(x, ligado[1] ?? x) - Math.max(saida, ligado[0] ?? x))
+      : x;
+  const agora = nominal(t);
+  const marcos = [
+    saida,
+    nominal(parciais[0] ?? saida),
+    nominal(parciais[1] ?? fim),
+    nominal(fim),
+  ] as const;
   // Ritmo médio em cada setor (um terço da volta em cada).
   const ritmos = [0, 1, 2].map((setor) => {
     const duracao = (marcos[setor + 1] as number) - (marcos[setor] as number);
@@ -185,10 +207,10 @@ export function parteNosSetores(
   for (let setor = 0; setor < 3; setor += 1) {
     const de = marcos[setor] as number;
     const ate = marcos[setor + 1] as number;
-    if (t < ate || setor === 2) {
+    if (agora < ate || setor === 2) {
       const h = ate - de;
       if (h <= 0) return (setor + 1) / 3;
-      const x = Math.min(1, Math.max(0, (t - de) / h));
+      const x = Math.min(1, Math.max(0, (agora - de) / h));
       const x2 = x * x;
       const x3 = x2 * x;
       const valor =

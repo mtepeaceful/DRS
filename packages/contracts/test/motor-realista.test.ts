@@ -47,7 +47,7 @@ function voce(valor = 73) {
 function nova(
   id: string,
   semente: number,
-  extras: { incidentes?: boolean; asaAtiva?: boolean } = {},
+  extras: { incidentes?: boolean; asaAtiva?: boolean; overtakeNaHora?: boolean } = {},
 ) {
   const circuito = pista(id);
   return new CorridaAoVivo({
@@ -199,7 +199,7 @@ describe('motor realista (versão 12)', () => {
     let passesComDrs = 0;
     for (const circuito of ['monza', 'interlagos', 'bahrain', 'hungaroring']) {
       for (const semente of [11, 23, 37]) {
-        const comAsa = nova(circuito, semente);
+        const comAsa = nova(circuito, semente, { overtakeNaHora: false });
         const largada = comAsa.largada();
         expect(largada.asaAtiva).toBe(true);
         const voltas = comAsa.terminar();
@@ -210,7 +210,7 @@ describe('motor realista (versão 12)', () => {
           );
           passesComAsa += volta.eventos.filter((e) => e.tipo === 'ultrapassagem').length;
         }
-        const comDrs = nova(circuito, semente, { asaAtiva: false });
+        const comDrs = nova(circuito, semente, { asaAtiva: false, overtakeNaHora: false });
         expect(comDrs.largada().asaAtiva).toBeUndefined();
         for (const volta of comDrs.terminar()) {
           passesComDrs += volta.eventos.filter((e) => e.tipo === 'ultrapassagem').length;

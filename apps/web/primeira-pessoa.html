@@ -14,6 +14,14 @@
                 <span class="etq" id="pos">P1</span><span class="etq" id="volta">VOLTA 1/53</span>
             </div>
             <span class="etq" id="cam">CÂMERA</span>
+            <div id="cams" role="group" aria-label="Câmera">
+                <button type="button" id="foco-antes" aria-label="Carro anterior">◀</button>
+                <span class="etq" id="foco" hidden></span>
+                <button type="button" id="foco-depois" aria-label="Próximo carro">▶</button>
+            </div>
+            <span class="etq" id="dica-livre"
+                >Arraste para girar · roda ou pinça: zoom · 2 cliques: atrás do carro</span
+            >
             <div id="painel">
                 <div id="leds"></div>
                 <div>
@@ -23,7 +31,7 @@
                 <div id="marcha">N</div>
                 <div id="asa">ASA ATIVA</div>
             </div>
-            <span class="etq" id="dica">C: trocar câmera · Espaço: Pit Pop</span>
+            <span class="etq" id="dica">C: câmera · [ ]: outro carro · Espaço: Pit Pop</span>
             <canvas id="mini" width="220" height="220"></canvas>
             <span class="etq" id="lim" hidden>LIMITADOR</span>
             <div id="setores"></div>

@@ -57,6 +57,7 @@ import {
   type CarroNoPit,
   desenharCorrida,
   ondeOCarroAparece,
+  vistaDaCamera,
 } from './desenhar';
 import { atacanteNa, drsLiberadoNa, janelaDoDrs, temDueloDeDrs } from './duelo';
 import { EfeitosDaCorrida } from './efeitos';
@@ -94,6 +95,13 @@ import { useApelido } from '../../conta/api';
 import { abrirPonte } from '../primeira-pessoa/ponte';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
 import { centroQueSegue, novaCameraQueSegue, passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import {
+  PASSO_DO_ZOOM,
+  aplicarZoom,
+  novaCameraLivre,
+  useCameraLivre,
+  zoomPreso,
+} from './cameraLivre';
 import { pontoNaLinhaIdeal } from './linhaIdeal';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
@@ -245,6 +253,9 @@ const TEXTOS = {
     semBox: 'Última volta: não dá mais para parar no box.',
     seguir: 'Seguir meu carro',
     pistaInteira: 'Ver a pista inteira',
+    aproximar: 'Aproximar',
+    afastar: 'Afastar',
+    dicaDaCamera: 'Arraste para mover · roda ou pinça para zoom · 2 cliques aproxima',
     grid: 'Grid',
     motor: 'Motor',
     lider: 'Líder',
@@ -261,11 +272,12 @@ const TEXTOS = {
     esperando: 'Esperando a próxima volta…',
     esperandoSala: 'Esperando os outros jogadores…',
     sairDaSala: 'Sair da corrida',
-    primeiraPessoa: '1ª pessoa',
-    primeiraPessoaDica: 'Mostra esta corrida em 3D, de dentro do seu carro, no mesmo tempo (beta).',
+    primeiraPessoa: 'Visão 3D',
+    primeiraPessoaDica:
+      'Mostra esta corrida em 3D, no mesmo tempo: câmera livre 360° em volta do carro ou de dentro dele (beta).',
     voltarAo2d: 'Visão 2D',
     carregando3d: 'Carregando 3D…',
-    primeiraPessoaRotulo: 'A corrida em 3D, de dentro do seu carro',
+    primeiraPessoaRotulo: 'A corrida em 3D',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
     chuva: 'Chuva',
@@ -390,6 +402,9 @@ const TEXTOS = {
     semBox: 'Last lap: no more pit stops.',
     seguir: 'Follow my car',
     pistaInteira: 'See the whole track',
+    aproximar: 'Zoom in',
+    afastar: 'Zoom out',
+    dicaDaCamera: 'Drag to move · wheel or pinch to zoom · double-click zooms in',
     grid: 'Grid',
     motor: 'Engine',
     lider: 'Leader',
@@ -406,11 +421,12 @@ const TEXTOS = {
     esperando: 'Waiting for the next lap…',
     esperandoSala: 'Waiting for the other players…',
     sairDaSala: 'Leave the race',
-    primeiraPessoa: 'Cockpit view',
-    primeiraPessoaDica: 'Shows this race in 3D, from inside your car, at the same time (beta).',
+    primeiraPessoa: '3D view',
+    primeiraPessoaDica:
+      'Shows this race in 3D, at the same time: free 360° camera around the car or from inside it (beta).',
     voltarAo2d: '2D view',
     carregando3d: 'Loading 3D…',
-    primeiraPessoaRotulo: 'The race in 3D, from inside your car',
+    primeiraPessoaRotulo: 'The race in 3D',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
     chuva: 'Rain',
@@ -639,6 +655,105 @@ export function CorridaAoVivoTela({
   const [verGrid, setVerGrid] = useState(false);
   const camera = useRef<CameraDaCorrida | null>(null);
   const cameraQueSegue = useRef(novaCameraQueSegue());
+  // A câmera livre (arrastar, roda, pinça): solta = fica onde você deixou.
+  const cameraLivre = useRef(novaCameraLivre());
+  const zoomQueSegue = useRef<number | null>(null);
+  const [livreNaTela, setLivreNaTela] = useState(false);
+  const [dicaDaCamera, setDicaDaCamera] = useState(true);
+  // O carro em foco = o do painel (a torre); null = o seu.
+  const focoAgora = useRef<number | null>(null);
+  useEffect(() => {
+    focoAgora.current = carroDoPainel;
+  }, [carroDoPainel]);
+  // Focar um carro: a câmera vai atrás dele (2D e 3D) e o painel mostra os dados dele.
+  const focar = useCallback(
+    (indice: number | null) => {
+      const novo = indice === voce ? null : indice;
+      focoAgora.current = novo;
+      setCarroDoPainel(novo);
+      // A câmera volta a seguir, no zoom padrão (o seu zoom anterior era para outro lugar).
+      cameraLivre.current = novaCameraLivre();
+      setLivreNaTela(false);
+      // Sem carro seu (só assistindo), "nenhum foco" = pista inteira.
+      setSeguindo(novo !== null || voce !== null);
+    },
+    [voce],
+  );
+  // Onde cada carro estava no último quadro (para tocar num carro e focar nele).
+  const ultimasPosicoes = useRef<readonly PosicaoNaTela[]>([]);
+  const carroNoPonto = (px: number, py: number): number | null => {
+    const elemento = canvas.current;
+    const cam = camera.current;
+    if (!elemento || !cam || !pista) return null;
+    const vista = vistaDaCamera(elemento.width, elemento.height, cam);
+    const mundoX = vista.centroX + (px - elemento.width / 2) / vista.escala;
+    const mundoY = vista.centroY + (py - elemento.height / 2) / vista.escala;
+    // Raio de toque: ~28 px da tela (dedo), em unidades do mundo.
+    const densidade = elemento.width / Math.max(1, elemento.clientWidth);
+    let melhor: { indice: number; d: number } | null = null;
+    ultimasPosicoes.current.forEach((posicao, indice) => {
+      if (!posicao?.ativo) return;
+      const [x, y] = ondeOCarroAparece(pista, indice, posicao.progresso);
+      const d = Math.hypot(x - mundoX, y - mundoY);
+      if (d <= (28 * densidade) / vista.escala && (!melhor || d < melhor.d)) melhor = { indice, d };
+    });
+    return (melhor as { indice: number } | null)?.indice ?? null;
+  };
+  const seguindoAgora = useRef(seguindo);
+  useEffect(() => {
+    seguindoAgora.current = seguindo;
+  }, [seguindo]);
+  const soltarCamera = useCallback(() => {
+    setLivreNaTela(true);
+    setDicaDaCamera(false);
+  }, []);
+  useCameraLivre({
+    canvas,
+    estado: cameraLivre,
+    atual: camera,
+    seguindo: () => seguindoAgora.current && (focoAgora.current ?? voce) !== null,
+    aoSoltar: soltarCamera,
+    aoMexer: () => setDicaDaCamera(false),
+    aoTocar: (px, py) => {
+      // Tocou num carro (sem arrastar): a câmera passa a segui-lo.
+      const indice = carroNoPonto(px, py);
+      if (indice !== null) focar(indice);
+    },
+  });
+  // Z e o botão: seguindo → pista inteira → seguindo; solta → volta a seguir.
+  const trocarVista = () => {
+    const estavaSolta = cameraLivre.current.livre !== null;
+    const outroCarro = focoAgora.current !== null;
+    cameraLivre.current = novaCameraLivre();
+    setLivreNaTela(false);
+    if (outroCarro) {
+      // Seguindo outro carro: o botão volta para o seu.
+      focar(null);
+      return;
+    }
+    if (voce === null) {
+      setSeguindo(false);
+      return;
+    }
+    setSeguindo((valor) => (estavaSolta ? true : !valor));
+  };
+  // Os botões + e − (e as teclas): em volta do centro da tela.
+  const darZoom = (fator: number) => {
+    const elemento = canvas.current;
+    if (!elemento) return;
+    aplicarZoom(
+      {
+        estado: cameraLivre,
+        atual: camera,
+        seguindo: () => seguindoAgora.current && (focoAgora.current ?? voce) !== null,
+        aoSoltar: soltarCamera,
+      },
+      fator,
+      elemento.width,
+      elemento.height,
+    );
+    setDicaDaCamera(false);
+  };
   // O mini-mapa e o replay da ultrapassagem: dois canvas pequenos em cima da pista.
   const miniMapa = useRef<HTMLCanvasElement | null>(null);
   const telaDoReplay = useRef<HTMLCanvasElement | null>(null);
@@ -1024,19 +1139,24 @@ export function CorridaAoVivoTela({
         });
         quadroDoPit.current = kmhNoPit;
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
-        const meuNaPista = voce !== null ? posicoes[voce] : undefined;
-        const meuNoPit = voce !== null ? noPit.get(voce) : undefined;
-        const kmhAgora = quadroAgora.carros[voce ?? -1]?.kmh ?? 0;
+        ultimasPosicoes.current = posicoes;
+        // O carro em foco: o seu, ou outro que você escolheu na torre ou tocando nele.
+        const alvo = focoAgora.current ?? voce;
+        const meuNaPista = alvo !== null ? posicoes[alvo] : undefined;
+        const meuNoPit = alvo !== null ? noPit.get(alvo) : undefined;
+        const kmhAgora =
+          (meuNoPit ? carrosNoDesenho[alvo ?? -1]?.kmh : quadroAgora.carros[alvo ?? -1]?.kmh) ?? 0;
         // Câmera calma: presa no SEU carro (onde ele aparece na tela), sem girar nem tremer,
         // olhando um pouco à frente (mais na reta) e com zoom em faixa estreita.
-        const seguir = seguindo && meuNaPista?.ativo && voce !== null;
+        const livre = cameraLivre.current.livre;
+        const seguir = !livre && seguindo && meuNaPista?.ativo && alvo !== null;
         const [centroX, centroY] = centroQueSegue(
           cameraQueSegue.current,
           seguir
             ? {
                 carro: meuNoPit
                   ? [meuNoPit.x, meuNoPit.y]
-                  : ondeOCarroAparece(pista, voce, meuNaPista.progresso),
+                  : ondeOCarroAparece(pista, alvo, meuNaPista.progresso),
                 frente: meuNoPit
                   ? [
                       meuNoPit.x + Math.cos(meuNoPit.direcao),
@@ -1050,12 +1170,21 @@ export function CorridaAoVivoTela({
           parado ? 0 : segundos,
         );
         const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) : 1;
-        const atual = camera.current ?? { x: centroX, y: centroY, zoom: zoomAlvo };
-        camera.current = {
-          x: centroX,
-          y: centroY,
-          zoom: passoDoZoom(atual.zoom, zoomAlvo, segundos),
-        };
+        // O zoom da câmera calma anda sozinho; o seu (roda, pinça, botões) multiplica por cima.
+        const zoomAntes = zoomQueSegue.current ?? camera.current?.zoom ?? zoomAlvo;
+        zoomQueSegue.current = passoDoZoom(zoomAntes, zoomAlvo, segundos);
+        if (livre) {
+          // Solta: fica onde você deixou; a câmera calma guarda o lugar para voltar sem pulo.
+          camera.current = livre;
+          cameraQueSegue.current.centro = [livre.x, livre.y];
+          zoomQueSegue.current = livre.zoom;
+        } else {
+          camera.current = {
+            x: centroX,
+            y: centroY,
+            zoom: zoomPreso(zoomQueSegue.current * (seguir ? cameraLivre.current.zoomExtra : 1)),
+          };
+        }
         const cenario = circuitoReal
           ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)
           : undefined;
@@ -1163,7 +1292,7 @@ export function CorridaAoVivoTela({
         // O mini-mapa: a pista inteira, os setores e os carros.
         const mini = miniMapa.current;
         const contextoDoMini = mini?.getContext?.('2d') ?? null;
-        if (mini && contextoDoMini && seguindo) {
+        if (mini && contextoDoMini && (seguindo || livre)) {
           desenharMiniMapa(
             contextoDoMini,
             mini.width,
@@ -1690,8 +1819,11 @@ export function CorridaAoVivoTela({
       chuva: () => chuvaAgora.current,
       visivel: () => emPrimeiraPessoa.current,
       aoFicarPronto: () => setPronto3d(true),
+      // O foco da câmera é um só para o 2D e o 3D.
+      foco: () => focoAgora.current,
+      focar: (indice) => focar(indice),
     });
-  }, [montar3d, corrida, voce]);
+  }, [montar3d, corrida, voce, focar]);
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
@@ -1885,7 +2017,11 @@ export function CorridaAoVivoTela({
         return;
       }
       if (tecla === 'z' && voce !== null) {
-        setSeguindo((valor) => !valor);
+        trocarVista();
+        return;
+      }
+      if (tecla === '+' || tecla === '=' || tecla === '-' || tecla === '_') {
+        darZoom(tecla === '-' || tecla === '_' ? 1 / PASSO_DO_ZOOM : PASSO_DO_ZOOM);
         return;
       }
       if (tecla === 't') {
@@ -1941,13 +2077,13 @@ export function CorridaAoVivoTela({
               tabIndex={0}
               aria-pressed={indice === indiceDoPainel}
               onClick={() => {
-                setCarroDoPainel(indice === voce ? null : indice);
+                focar(indice);
                 setPainelAberto(true);
               }}
               onKeyDown={(evento) => {
                 if (evento.key !== 'Enter' && evento.key !== ' ') return;
                 evento.preventDefault();
-                setCarroDoPainel(indice === voce ? null : indice);
+                focar(indice);
                 setPainelAberto(true);
               }}
             >
@@ -2135,7 +2271,7 @@ export function CorridaAoVivoTela({
 
       <Radio mensagens={mensagensNoRadio} />
       {/* O mini-mapa fica na coluna do rádio, fora da pista: não cobre carro nenhum. */}
-      {seguindo && (
+      {(seguindo || livreNaTela) && (
         <canvas
           ref={miniMapa}
           className={st.miniMapa}
@@ -2158,9 +2294,7 @@ export function CorridaAoVivoTela({
             aberto={painelAberto}
             idioma={locale.startsWith('en') ? 'en' : 'pt'}
             aoAlternar={() => setPainelAberto((valor) => !valor)}
-            aoVoltarAoSeu={
-              voce !== null && indiceDoPainel !== voce ? () => setCarroDoPainel(null) : undefined
-            }
+            aoVoltarAoSeu={voce !== null && indiceDoPainel !== voce ? () => focar(null) : undefined}
           />
         )}
         {montar3d && voce !== null && (
@@ -2169,7 +2303,7 @@ export function CorridaAoVivoTela({
             data-visivel={primeiraPessoa ? 'sim' : 'nao'}
             aria-hidden={!primeiraPessoa}
             tabIndex={primeiraPessoa ? 0 : -1}
-            src={`/primeira-pessoa.html?de=tela&nivel=${nivelDo3d() === 'leve' ? 'leve' : 'medio'}`}
+            src={`/primeira-pessoa.html?de=tela&nivel=${nivelDo3d() === 'leve' ? 'leve' : 'medio'}${locale.startsWith('en') ? '&lang=en' : ''}`}
             title={t.primeiraPessoaRotulo}
           />
         )}
@@ -2211,16 +2345,46 @@ export function CorridaAoVivoTela({
         </div>
         <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
         {largada?.painel}
-        {voce !== null && (
+        <div className={st.controlesDaCamera}>
+          {dicaDaCamera && !primeiraPessoa && (
+            <span className={st.dicaDaCamera} aria-hidden="true">
+              {t.dicaDaCamera}
+            </span>
+          )}
           <button
             type="button"
-            className={st.botaoDaCamera}
-            aria-pressed={!seguindo}
-            onClick={() => setSeguindo((valor) => !valor)}
+            className={st.zoomDaCamera}
+            aria-label={t.aproximar}
+            title={`${t.aproximar} (+)`}
+            onClick={() => darZoom(PASSO_DO_ZOOM)}
           >
-            {seguindo ? t.pistaInteira : t.seguir} <kbd>Z</kbd>
+            +
           </button>
-        )}
+          <button
+            type="button"
+            className={st.zoomDaCamera}
+            aria-label={t.afastar}
+            title={`${t.afastar} (−)`}
+            onClick={() => darZoom(1 / PASSO_DO_ZOOM)}
+          >
+            −
+          </button>
+          {(voce !== null || livreNaTela || seguindo) && (
+            <button
+              type="button"
+              className={st.botaoDaCamera}
+              aria-pressed={!seguindo || livreNaTela}
+              onClick={trocarVista}
+            >
+              {seguindo && !livreNaTela && carroDoPainel === null
+                ? t.pistaInteira
+                : voce !== null
+                  ? t.seguir
+                  : t.pistaInteira}{' '}
+              {voce !== null && <kbd>Z</kbd>}
+            </button>
+          )}
+        </div>
         <button
           type="button"
           className={st.botaoDoGridNaCorrida}

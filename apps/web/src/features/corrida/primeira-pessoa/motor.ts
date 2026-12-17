@@ -3264,7 +3264,12 @@ interface NaPista {
   lado: number;
   kmh: number;
   devagar?: boolean;
+  /** Quebrado, parado na beira da pista: os outros desviam e nunca o atravessam. */
+  parado?: boolean;
 }
+/** A caixa de cada carro (m): ~5,6 de comprido e 2 de largo, com uma folguinha. */
+const HITBOX_COMPRIMENTO = 5.7;
+const HITBOX_LARGURA = 2.05;
 /** Lados de todos os carros na pista: piloto, espaço entre eles e o "tirar o pé" sem tranco. */
 function resolverPista(pendentes: NaPista[], dt: number) {
   // Dois carros nunca no mesmo lugar: o 2D deixa encostar (carros colados a 0,1 s se sobrepõem
@@ -3300,6 +3305,7 @@ function resolverPista(pendentes: NaPista[], dt: number) {
   const lim = MEIA - 1.3;
   for (let i = 1; i < pendentes.length; i += 1) {
     const a = pendentes[i]!;
+    if (a.parado) continue;
     for (let j = 0; j < i; j += 1) {
       const b = pendentes[j]!;
       let ds = b.s - a.s;
@@ -3344,6 +3350,7 @@ function resolverPista(pendentes: NaPista[], dt: number) {
   // um pouco (até 6 m atrás do 2D, devolvidos devagar quando abre espaço).
   for (let i = 1; i < pendentes.length; i += 1) {
     const a = pendentes[i]!;
+    if (a.parado) continue;
     for (let j = 0; j < i; j += 1) {
       const b = pendentes[j]!;
       let ds = b.s - a.s;
@@ -3358,9 +3365,13 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
       if (Math.abs(lon) >= 11 || Math.abs(lat) >= 2.4) continue;
       // Vai encostar: pede para tirar o pé já (a mola leva uns 0,5 s).
-      a.c.atrasoAlvo = Math.min(
-        6,
-        (a.c.atrasoAlvo ?? 0) + Math.min(0.4, 11 - Math.abs(lon)) * (Math.abs(lat) < 1.9 ? 1 : 0.3),
+      a.c.atrasoAlvo = Math.max(
+        a.c.atrasoAlvo ?? 0,
+        Math.min(
+          6,
+          (a.c.atrasoAlvo ?? 0) +
+            Math.min(0.4, 11 - Math.abs(lon)) * (Math.abs(lat) < 1.9 ? 1 : 0.3),
+        ),
       );
       if (Math.abs(lon) >= 5.6 || Math.abs(lat) >= 2.1) continue;
       const la = linhaEm(a.s) + a.c.lado,
@@ -3372,6 +3383,32 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       if (Math.abs(la + lado) <= lim2)
         a.c.vl = Math.max(-4, Math.min(4, (a.c.vl ?? 0) + lado * 0.5));
       moverCarro(a.c, a.s - (a.c.atraso ?? 0), a.lado, a.kmh, 0, null);
+    }
+  }
+  // A hitbox: nada atravessa um carro. Se as molas acima não deram conta (chicane lenta,
+  // fila na linha de chegada), quem vem atrás recua na hora o que falta para não encostar.
+  for (let i = 1; i < pendentes.length; i += 1) {
+    const a = pendentes[i]!;
+    if (a.parado) continue;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const pa = a.c.raiz.position;
+      const r = a.c.raiz.rotation.y;
+      let recuo = 0;
+      for (let j = 0; j < i; j += 1) {
+        const pb = pendentes[j]!.c.raiz.position;
+        const dx = pb.x - pa.x;
+        const dz = pb.z - pa.z;
+        if (dx * dx + dz * dz > 64) continue;
+        const lon = dx * Math.cos(r) - dz * Math.sin(r);
+        const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
+        if (Math.abs(lat) < HITBOX_LARGURA && Math.abs(lon) < HITBOX_COMPRIMENTO)
+          recuo = Math.max(recuo, HITBOX_COMPRIMENTO - lon + 0.05);
+      }
+      if (recuo <= 0) break;
+      a.c.atraso = (a.c.atraso ?? 0) + recuo;
+      a.c.atrasoAlvo = Math.max(a.c.atrasoAlvo ?? 0, a.c.atraso);
+      a.c.va = Math.min(0, a.c.va ?? 0);
+      moverCarro(a.c, a.s - a.c.atraso, a.lado, a.kmh, 0, null);
     }
   }
 }
@@ -3480,7 +3517,12 @@ function quadro(agora: number) {
             kmh: kmhReal,
             ...(Math.abs(g) > 0.3 ? { devagar: true } : {}),
           });
-        else moverCarro(c, c.p3, 0, 0, dt, null);
+        else {
+          // Quebrou: encosta na beira, do lado oposto ao traçado, e vira obstáculo de verdade.
+          const linha = linhaEm(c.p3);
+          const beira = (linha > 0 ? -1 : 1) * (MEIA - 1.3);
+          pendentes.push({ c, s: c.p3, lado: beira - linha, kmh: 0, devagar: true, parado: true });
+        }
         if (c === eu) {
           // O velocímetro mostra o km/h do quadro (quadro.ts), o MESMO número do 2D.
           // O kmhReal (ritmo do trecho) só move rodas e marchas.

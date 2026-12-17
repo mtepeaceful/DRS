@@ -59,8 +59,23 @@
 }
 
 .piloto {
-  overflow-wrap: anywhere;
+  max-width: 100%;
+  overflow-wrap: break-word;
   font-size: 0.85rem;
+}
+
+@media (max-width: 520px) {
+  .podio {
+    gap: 0.3rem;
+  }
+
+  .degrau {
+    padding: 0.5rem 0.2rem;
+  }
+
+  .piloto {
+    font-size: 0.72rem;
+  }
 }
 
 .voce {

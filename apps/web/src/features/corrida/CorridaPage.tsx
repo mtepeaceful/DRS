@@ -51,7 +51,7 @@ const TEXTOS = {
     resumo:
       'Leve o seu carro para a pista contra os 22 pilotos de verdade, 2 por equipe, com notas tiradas da temporada. O acerto do carro fica na garagem. Durante a corrida, você decide o box, o pneu e o modo do motor, abre o DRS na reta e ganha XP a cada ultrapassagem.',
     treino: 'Treino contra os pilotos oficiais',
-    treinoResumo: `O prêmio vai de ${PREMIOS.treino.primeiro} créditos (1º lugar) a ${PREMIOS.treino.ultimo} (último). Cheio nas 10 primeiras corridas do dia.`,
+    treinoResumo: `O prêmio vai de ${PREMIOS.treino.primeiro} créditos (1º lugar) a ${PREMIOS.treino.ultimo} (último) na corrida padrão; a curta paga 1/3. Cheio nas 10 primeiras corridas do dia.`,
     largar: 'Largar',
     semClassificacao: 'Largar sem classificação',
     semClassificacaoDica:
@@ -121,7 +121,7 @@ const TEXTOS = {
     resumo:
       'Take your car to the track against the 22 real drivers, 2 per team, rated from the season’s results. The car setup lives in the garage. During the race you decide the pit stops, the tyres and the engine mode, open the DRS on the straight and earn XP for every overtake.',
     treino: 'Practice against the official drivers',
-    treinoResumo: `The prize goes from ${PREMIOS.treino.primeiro} credits (P1) to ${PREMIOS.treino.ultimo} (last). Full prize for your first 10 races of the day.`,
+    treinoResumo: `The prize goes from ${PREMIOS.treino.primeiro} credits (P1) to ${PREMIOS.treino.ultimo} (last) in a standard race; a short one pays 1/3. Full prize for your first 10 races of the day.`,
     largar: 'Start the race',
     semClassificacao: 'Start without qualifying',
     semClassificacaoDica:

@@ -34,6 +34,8 @@ const TEXTOS = {
       'Esse carro usa uma peça que você ainda não comprou. Compre na lista de peças.',
     BASE_NAO_LIBERADA: 'Esse carro usa uma equipe de base que você ainda não liberou (aba Base).',
     PASSA_DO_TETO: 'Com as evoluções das peças, esse carro passa do teto de gastos.',
+    EVOLUCAO_PASSA_DO_TETO:
+      'Com essa evolução, um carro guardado passa do teto de gastos. Troque uma peça nele antes de evoluir.',
     SEM_GOD_MODE: 'Esta conta não tem god mode.',
     SEM_ADVERSARIO: 'Ainda não há outro carro exposto para correr. Chame um amigo!',
     VAGA_VAZIA: 'Guarde um carro nessa vaga antes de correr.',
@@ -80,6 +82,8 @@ const TEXTOS = {
     PECA_NAO_COMPRADA: 'This car uses a part you have not bought yet. Buy it in the parts list.',
     BASE_NAO_LIBERADA: 'This car uses a base team you have not unlocked yet (Base tab).',
     PASSA_DO_TETO: 'With the part upgrades, this car goes over the cost cap.',
+    EVOLUCAO_PASSA_DO_TETO:
+      'With this upgrade, a kept car goes over the cost cap. Swap a part on it before upgrading.',
     SEM_TENTATIVAS: 'You have used your 3 tries this week. Come back on Monday.',
     SEM_CARREIRA: 'Start a career before racing.',
     CARREIRA_EM_ANDAMENTO: 'You already have a career going. Finish it or start over.',

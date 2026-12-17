@@ -31,6 +31,7 @@ import { BandeiraDaPista } from '../../../shared/ui/BandeiraDaPista';
 import { useMensagemDaConta } from '../../conta/mensagens';
 import { termosNoIdioma } from '../../glossario/noIdioma';
 import { equipePorId } from '../../montagem/catalogo';
+import { KMH_DA_ASA_ABERTA, pecasVisiveis } from './pecasVisiveis';
 import { coresDosCarros } from '../cores';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
@@ -542,6 +543,14 @@ export function CorridaAoVivoTela({
         // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
         foto: fotoDoCarro(carro.equipe, carro.pintura),
         sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+        // As asas e o sidepod aparecem no desenho (proposta 4).
+        pecas: carro.aparencia
+          ? pecasVisiveis(carro.aparencia, {
+              asa: carro.aparencia.asa ?? 3,
+              altura: 3,
+              suspensao: 3,
+            })
+          : null,
       })),
     [corrida],
   );
@@ -972,6 +981,12 @@ export function CorridaAoVivoTela({
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
           foto: fotosDosCarros[indice]?.foto ?? null,
           sol: fotosDosCarros[indice]?.sol ?? null,
+          pecas: fotosDosCarros[indice]?.pecas ?? null,
+          // Asa ativa (2026): abre sozinha na reta, rápido e sem frear.
+          asaAberta:
+            voltas.current[0]?.asaAtiva === true &&
+            (quadroAgora.carros[indice]?.kmh ?? 0) >= KMH_DA_ASA_ABERTA &&
+            !posicoes[indice]?.noBox,
           corDoPneu: (() => {
             const composto = quadroAgora.carros[indice]?.composto;
             return composto ? COR_DO_COMPOSTO[composto] : null;

@@ -1498,3 +1498,97 @@
   color: var(--cor-texto-suave);
   font-size: 0.75rem;
 }
+
+/* Ficha da peça: o efeito provado na pista (T11). */
+.provaDaPeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.rotuloDaProva {
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.efeitoNeutro {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Testar na pista: carro montado x atual. */
+.testarNaPista {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 14px;
+  background: var(--cor-superficie);
+}
+
+.linhaDoTeste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.campoDaPista {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 160px;
+  font-size: 0.8rem;
+  color: var(--cor-texto-suave);
+}
+
+.campoDaPista select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.resultadoDoTeste {
+  display: grid;
+  gap: 6px;
+}
+
+.resumoDoTeste {
+  font-size: 0.95rem;
+}
+
+.ladosDoTeste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.ladosDoTeste > div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--cor-superficie-alta);
+}
+
+.ladosDoTeste dt {
+  font-weight: 700;
+}
+
+.ladosDoTeste dd {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}

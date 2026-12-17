@@ -113,9 +113,10 @@ export class Loja {
     );
   }
 
-  evoluir(usuarioId: string, categoria: string, peca: string, { godMode }: Opcoes) {
+  async evoluir(usuarioId: string, categoria: string, peca: string, { godMode }: Opcoes) {
     const achada = this.peca(categoria, peca);
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
+    const garagem = await this.garagens.buscar(usuarioId);
 
     return this.carteiras.alterar(
       usuarioId,
@@ -133,14 +134,29 @@ export class Loja {
         const preco = godMode ? 0 : (CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0);
         if (atual.creditos < preco) throw semCreditos();
 
-        const carteira = {
-          ...atual,
-          creditos: atual.creditos - preco,
-          inventario: {
-            ...atual.inventario,
-            pecas: { ...atual.inventario.pecas, [chave]: nivel + 1 },
-          },
+        const inventario = {
+          ...atual.inventario,
+          pecas: { ...atual.inventario.pecas, [chave]: nivel + 1 },
         };
+        // A evolução soma no teto: um carro guardado com a peça não pode passar dele
+        // (senão ele para de correr sem aviso).
+        const estoura = garagem?.vagas.find(
+          (carro) =>
+            carro &&
+            !carro.godMode &&
+            fichaDoCarro(carro)?.montagem[achada.categoria] === achada.peca.id &&
+            !problemaNoInventario(carro, atual.inventario) &&
+            problemaNoInventario(carro, inventario)?.tipo === 'teto',
+        );
+        if (estoura) {
+          throw new ErroDaGaragem(
+            409,
+            'EVOLUCAO_PASSA_DO_TETO',
+            `Com essa evolução, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes de evoluir.`,
+          );
+        }
+
+        const carteira = { ...atual, creditos: atual.creditos - preco, inventario };
 
         return { carteira, resultado: carteira };
       },

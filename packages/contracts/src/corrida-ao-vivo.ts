@@ -844,6 +844,18 @@ export const carroNaTelaSchema = z.object({
       confiabilidade: z.number().int(),
     })
     .optional(),
+  /**
+   * As peças que aparecem no desenho do carro (proposta 4): asas, laterais e a
+   * asa do acerto (1 a 5). Corridas antigas não têm: o carro sai padrão.
+   */
+  aparencia: z
+    .object({
+      'asa-traseira': z.string().max(40),
+      'asa-dianteira': z.string().max(40),
+      laterais: z.string().max(40),
+      asa: z.number().int().min(1).max(5).optional(),
+    })
+    .optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -900,6 +912,16 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
       energia: Math.round(carro.atributos.energia ?? 0),
       confiabilidade: Math.round(carro.atributos.confiabilidade ?? 0),
     },
+    ...(carro.montagem
+      ? {
+          aparencia: {
+            'asa-traseira': carro.montagem['asa-traseira'] ?? 'padrao',
+            'asa-dianteira': carro.montagem['asa-dianteira'] ?? 'padrao',
+            laterais: carro.montagem.laterais ?? 'padrao',
+            ...(carro.acerto ? { asa: carro.acerto.asa } : {}),
+          },
+        }
+      : {}),
   };
 }
 

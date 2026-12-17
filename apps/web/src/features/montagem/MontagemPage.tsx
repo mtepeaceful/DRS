@@ -69,6 +69,7 @@ import { nomeDaPintura, outrasPinturas, pinturaDe } from './pintura-do-carro';
 import { CompararPinturas } from './CompararPinturas';
 import { EtiquetasDasPecas, ListaDasPecas } from './VistaExplodida';
 import { LojaDaPeca } from './LojaDaPeca';
+import { ProvaDaPeca, TestarNaPista } from './FichaDaPeca';
 import { formatarCreditos, useCarteira, useLoja } from './loja';
 import { SaldoDaGaragem } from './SaldoDaGaragem';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -77,6 +78,8 @@ import { tintaDoCarro } from '../garagem/sua-pintura';
 import styles from './MontagemPage.module.css';
 
 const CHAVE_SALVA = 'drs:montagem';
+// A peça padrão de cada categoria não tem efeito provado (é a referência).
+const CATEGORIAS_PADRAO = montagemPadrao();
 
 const TEXTOS = {
   pt: {
@@ -862,6 +865,18 @@ export function MontagemPage() {
             </Link>
             .
           </p>
+          <TestarNaPista
+            equipe={equipe}
+            montagem={montagem}
+            atributos={valores}
+            acerto={acerto}
+            guardado={
+              vagaDoCarro !== null && meus.vagas[vagaDoCarro]
+                ? { vaga: vagaDoCarro, carro: meus.vagas[vagaDoCarro] }
+                : null
+            }
+            inventario={inventario}
+          />
         </section>
 
         <div className={styles.pecas}>
@@ -1193,6 +1208,7 @@ function Categoria({
                     ))}
                   </span>
                 )}
+                {peca.id !== CATEGORIAS_PADRAO[id] && <ProvaDaPeca categoria={id} peca={peca.id} />}
                 {!situacao.liberada && (
                   <span id={idDoMotivo} className={styles.motivo}>
                     {situacao.motivo}

@@ -229,6 +229,28 @@ describe('Garagem com peças', () => {
     expect(screen.getByRole('tab', { name: /Aerodinâmica\s*1 troca/ })).toBeVisible();
   });
 
+  it('a ficha da peça mostra o efeito provado e o teste na pista compara com o padrão', async () => {
+    const { usuario } = renderizar('/garagem?equipe=mclaren&asa-traseira=arrasto');
+
+    await usuario.click(await screen.findByRole('tab', { name: /Aerodinâmica/ }));
+    const asaTraseira = screen.getByRole('group', { name: 'Asa traseira' });
+    expect(within(asaTraseira).getAllByText('Na pista:').length).toBeGreaterThan(0);
+    expect(
+      within(asaTraseira).getAllByText(/^Monza [+−]?\d,\d\d s\/volta$/).length,
+    ).toBeGreaterThan(0);
+
+    const teste = screen.getByRole('region', { name: 'Testar na pista' });
+    expect(teste).toHaveTextContent('o carro padrão da McLaren');
+    await usuario.selectOptions(within(teste).getByLabelText('Pista'), 'monaco');
+    await usuario.click(within(teste).getByRole('button', { name: 'Testar' }));
+
+    expect(
+      await within(teste).findByText(/Resultado em Mônaco/, {}, { timeout: 10_000 }),
+    ).toBeVisible();
+    expect(within(teste).getByText('Montado')).toBeVisible();
+    expect(within(teste).getByText('Padrão')).toBeVisible();
+  });
+
   it('mostra a peça travada com o motivo', async () => {
     const { usuario } = renderizar('/garagem?equipe=cadillac');
 

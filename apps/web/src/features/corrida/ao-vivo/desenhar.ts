@@ -22,6 +22,7 @@ import {
 } from './semSobrepor';
 import { textura } from './texturas';
 import type { PosicaoNaTela } from './relogio';
+import type { PecasVisiveis } from './pecasVisiveis';
 
 export interface CarroNoDesenho {
   cor: string;
@@ -44,6 +45,10 @@ export interface CarroNoDesenho {
   corDoPneu?: string | null;
   /** As 8 fotos com a luz do horário, o sol a cada 45° (sem elas, a foto única). */
   sol?: readonly HTMLImageElement[] | null;
+  /** As peças que aparecem no desenho: tamanho das asas e do sidepod (proposta 4). */
+  pecas?: PecasVisiveis | null;
+  /** A asa ativa aberta na reta: borda verde na asa de trás. */
+  asaAberta?: boolean;
 }
 
 /**
@@ -908,6 +913,9 @@ export function desenharCorrida(
               ),
         hora: cenario?.hora,
         sol: carro.sol ?? null,
+        pecas: carro.pecas ?? null,
+        asaAberta: Boolean(carro.asaAberta),
+        cor: carro.cor,
       });
     } else {
       desenharCarro(
@@ -918,6 +926,8 @@ export function desenharCorrida(
         tamanho,
         posicao.ativo ? carro.cor : '#5a5a60',
         carro.destaque,
+        posicao.ativo ? (carro.pecas ?? null) : null,
+        posicao.ativo && Boolean(carro.asaAberta),
       );
     }
     if (noPit?.parado && posicao.ativo) {
@@ -1229,6 +1239,107 @@ interface CarroComFoto {
   freio: number;
   hora: CenarioDesenhavel['hora'] | undefined;
   sol: readonly HTMLImageElement[] | null;
+  pecas: PecasVisiveis | null;
+  asaAberta: boolean;
+  /** A cor da equipe (sidepod largo e borda das asas). */
+  cor: string;
+}
+
+/** Verde da asa ativa aberta (o mesmo da zona do DRS antiga). */
+const VERDE_DA_ASA = '#00d278';
+
+/**
+ * As asas por cima da foto (proposta 4): a asa de trás e a da frente ganham
+ * elementos mais grossos com mais carga (Mônaco) e ficam finas com pouca
+ * (Monza). Na reta, a asa ativa aberta ganha a borda verde. `comprimento` e
+ * `altura` são o tamanho do carro no desenho, com o bico para +x.
+ */
+function desenharAsas(
+  contexto: CanvasRenderingContext2D,
+  comprimento: number,
+  altura: number,
+  pecas: PecasVisiveis | null,
+  asaAberta: boolean,
+  cor: string,
+) {
+  const tras = pecas?.asaTraseira ?? 0;
+  const frente = pecas?.asaDianteira ?? 0;
+  // Asa de trás: um flap claro, mais grosso e mais largo com mais carga.
+  const fundo = -comprimento / 2 + comprimento * 0.015;
+  const corda = comprimento * (0.03 + 0.022 * (tras + 1));
+  const envergadura = altura * (0.66 + 0.05 * tras);
+  contexto.fillStyle = 'rgba(16,16,20,0.92)';
+  contexto.beginPath();
+  contexto.roundRect(fundo, -envergadura / 2, corda, envergadura, 0.6);
+  contexto.fill();
+  contexto.fillStyle = 'rgba(245,245,245,0.9)';
+  const flap = corda * (tras > 0.25 ? 0.34 : 0.45);
+  contexto.fillRect(fundo + corda - flap, -envergadura / 2 + 0.6, flap, envergadura - 1.2);
+  if (tras > 0.25) {
+    // Asa alta: um segundo elemento na cor da equipe.
+    contexto.fillStyle = cor;
+    contexto.fillRect(fundo + corda * 0.12, -envergadura / 2 + 0.6, corda * 0.3, envergadura - 1.2);
+  }
+  if (asaAberta) {
+    contexto.strokeStyle = VERDE_DA_ASA;
+    contexto.lineWidth = 1.2;
+    contexto.beginPath();
+    contexto.roundRect(fundo - 0.4, -envergadura / 2 - 0.4, corda + 0.8, envergadura + 0.8, 0.8);
+    contexto.stroke();
+  }
+  // Asa da frente: a faixa na cor da equipe engrossa com a carga.
+  const bico = comprimento / 2 - comprimento * 0.05;
+  const faixa = comprimento * (0.012 + 0.012 * (frente + 1));
+  const larguraDaFrente = altura * (0.86 + 0.04 * frente);
+  contexto.fillStyle = cor;
+  contexto.globalAlpha = 0.9;
+  contexto.fillRect(bico - faixa, -larguraDaFrente / 2, faixa, larguraDaFrente);
+  contexto.globalAlpha = 1;
+}
+
+/**
+ * O sidepod (proposta 4): largo (refrigeração) salta para fora da foto na cor
+ * da equipe; fino (rebaixo) ganha uma sombra funda nas laterais.
+ */
+function desenharSidepod(
+  contexto: CanvasRenderingContext2D,
+  comprimento: number,
+  altura: number,
+  sidepod: PecasVisiveis['sidepod'],
+  cor: string,
+  porBaixo: boolean,
+) {
+  if (sidepod === 1 && porBaixo) {
+    contexto.fillStyle = cor;
+    for (const lado of [-1, 1]) {
+      contexto.beginPath();
+      contexto.ellipse(
+        -comprimento * 0.04,
+        lado * altura * 0.27,
+        comprimento * 0.17,
+        altura * 0.12,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      contexto.fill();
+    }
+  } else if (sidepod === -1 && !porBaixo) {
+    contexto.fillStyle = 'rgba(0,0,0,0.38)';
+    for (const lado of [-1, 1]) {
+      contexto.beginPath();
+      contexto.ellipse(
+        -comprimento * 0.02,
+        lado * altura * 0.2,
+        comprimento * 0.13,
+        altura * 0.05,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      contexto.fill();
+    }
+  }
 }
 
 /** De onde vem o sol no mundo (a sombra cai para o outro lado). */
@@ -1310,11 +1421,19 @@ function desenharCarroComFoto(contexto: CanvasRenderingContext2D, carro: CarroCo
     }
     contexto.globalAlpha = 1;
   }
+  if (carro.pecas)
+    desenharSidepod(contexto, comprimento, altura, carro.pecas.sidepod, carro.cor, true);
   contexto.drawImage(imagem, -comprimento / 2, -altura / 2, comprimento, altura);
   if (noSol && noSol.t > 0.02) {
     contexto.globalAlpha = noSol.t;
     contexto.drawImage(noSol.b, -comprimento / 2, -altura / 2, comprimento, altura);
     contexto.globalAlpha = 1;
+  }
+  if (carro.pecas || carro.asaAberta) {
+    if (carro.pecas) {
+      desenharSidepod(contexto, comprimento, altura, carro.pecas.sidepod, carro.cor, false);
+    }
+    desenharAsas(contexto, comprimento, altura, carro.pecas, carro.asaAberta, carro.cor);
   }
 
   // O borrão: acima de ~120 km/h os riscos somem num cinza liso.
@@ -1418,11 +1537,15 @@ function desenharCarro(
   tamanho: number,
   cor: string,
   destaque: CarroNoDesenho['destaque'],
+  pecas: PecasVisiveis | null = null,
+  asaAberta = false,
 ) {
   contexto.save();
   contexto.translate(x, y);
   contexto.rotate(direcao);
   contexto.scale(tamanho, tamanho);
+  const tras = pecas?.asaTraseira ?? 0;
+  const frente = pecas?.asaDianteira ?? 0;
 
   // Sombra.
   contexto.fillStyle = 'rgba(0,0,0,0.45)';
@@ -1443,15 +1566,33 @@ function desenharCarro(
     contexto.fill();
   }
 
-  // Asa traseira e dianteira.
+  // Sidepod largo (refrigeração): sai para fora do corpo.
+  if (pecas?.sidepod === 1) {
+    contexto.fillStyle = cor;
+    contexto.beginPath();
+    contexto.ellipse(-3, -6.5, 8, 3.2, 0, 0, Math.PI * 2);
+    contexto.ellipse(-3, 6.5, 8, 3.2, 0, 0, Math.PI * 2);
+    contexto.fill();
+  }
+
+  // Asa traseira e dianteira: mais grossas com mais carga (proposta 4).
+  const cordaTras = 6 + 2 * tras;
+  const cordaFrente = 5 + 1.5 * frente;
   contexto.fillStyle = '#1b1b20';
   contexto.beginPath();
-  contexto.roundRect(-22, -10, 6, 20, 2);
-  contexto.roundRect(17, -12, 5, 24, 2);
+  contexto.roundRect(-22, -10, cordaTras, 20, 2);
+  contexto.roundRect(22 - cordaFrente, -12, cordaFrente, 24, 2);
   contexto.fill();
   contexto.fillStyle = cor;
-  contexto.fillRect(-21, -10, 2, 20);
-  contexto.fillRect(19, -12, 2, 24);
+  contexto.fillRect(-21, -10, 2 + Math.max(0, tras) * 2, 20);
+  contexto.fillRect(19 - Math.max(0, frente) * 1.5, -12, 2 + Math.max(0, frente) * 1.5, 24);
+  if (asaAberta) {
+    contexto.strokeStyle = VERDE_DA_ASA;
+    contexto.lineWidth = 1.4;
+    contexto.beginPath();
+    contexto.roundRect(-22.5, -10.5, cordaTras + 1, 21, 2);
+    contexto.stroke();
+  }
 
   // Corpo: largo atrás, afinando até o bico.
   contexto.beginPath();

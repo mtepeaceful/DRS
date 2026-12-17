@@ -30,3 +30,67 @@ export function passoDoZoom(atual: number, alvo: number, segundos: number): numb
   const limite = ZOOM_POR_SEGUNDO * segundos;
   return atual + Math.max(-limite, Math.min(limite, suave - atual));
 }
+
+/** Quanto a câmera olha à frente do carro (mundo), na velocidade máxima. */
+const OLHAR_NA_RETA = 30;
+
+/** O que a câmera que segue lembra de um quadro para o outro. */
+export interface CameraQueSegue {
+  /** O olhar à frente agora (mundo). */
+  olhar: [number, number];
+  /** A sobra da troca de vista (mundo): some devagar, sem puxar o carro. */
+  sobra: [number, number];
+  /** O centro do quadro anterior. */
+  centro: [number, number] | null;
+}
+
+export function novaCameraQueSegue(): CameraQueSegue {
+  return { olhar: [0, 0], sobra: [0, 0], centro: null };
+}
+
+/**
+ * O centro da tela que segue um carro, sem atraso: o carro fica sempre no mesmo
+ * lugar da tela e só o "olhar à frente" (para onde a pista vai) muda, devagar.
+ * Antes a câmera corria atrás de um ponto do meio da pista: o carro escorregava
+ * pela tela na freada, na reta e em cada curva.
+ * `alvo` null = sem carro para seguir (pista inteira): vai para lá devagar.
+ */
+export function centroQueSegue(
+  estado: CameraQueSegue,
+  alvo: { carro: readonly [number, number]; frente: readonly [number, number]; kmh: number } | null,
+  vazio: readonly [number, number],
+  segundos: number,
+): [number, number] {
+  const k = 1 - Math.exp(-segundos * 4);
+  let base: [number, number];
+  if (alvo) {
+    const dx = alvo.frente[0] - alvo.carro[0];
+    const dy = alvo.frente[1] - alvo.carro[1];
+    const d = Math.hypot(dx, dy) || 1;
+    const quanto = OLHAR_NA_RETA * Math.min(1, Math.max(0, alvo.kmh) / 300);
+    const kOlhar = 1 - Math.exp(-segundos * 1.5);
+    estado.olhar = [
+      estado.olhar[0] + ((dx / d) * quanto - estado.olhar[0]) * kOlhar,
+      estado.olhar[1] + ((dy / d) * quanto - estado.olhar[1]) * kOlhar,
+    ];
+    base = [alvo.carro[0] + estado.olhar[0], alvo.carro[1] + estado.olhar[1]];
+  } else {
+    base = [vazio[0], vazio[1]];
+  }
+  if (estado.centro && segundos <= 0) {
+    // Primeiro quadro, parado ou pulo no tempo: vai direto.
+    estado.sobra = [0, 0];
+  } else if (estado.centro) {
+    const antes = estado.centro;
+    // Troca de vista (pista inteira ↔ seguir) ou pulo grande: guarda a diferença e a desfaz aos poucos.
+    const pulo = Math.hypot(
+      base[0] + estado.sobra[0] - antes[0],
+      base[1] + estado.sobra[1] - antes[1],
+    );
+    if (pulo > 40) estado.sobra = [antes[0] - base[0], antes[1] - base[1]];
+    estado.sobra = [estado.sobra[0] * (1 - k), estado.sobra[1] * (1 - k)];
+  }
+  const centro: [number, number] = [base[0] + estado.sobra[0], base[1] + estado.sobra[1]];
+  estado.centro = centro;
+  return centro;
+}

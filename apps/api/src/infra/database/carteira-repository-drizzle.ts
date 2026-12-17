@@ -26,10 +26,19 @@ const colunas = {
 
 function lerCarteira(linha: Linha): Carteira {
   const inventario = inventarioSchema.safeParse(linha.inventario);
+  // Uma Oficina estragada não pode levar as peças junto: sem ela, o resto vale.
+  const semOficina =
+    inventario.success || typeof linha.inventario !== 'object' || linha.inventario === null
+      ? null
+      : inventarioSchema.omit({ oficina: true }).safeParse(linha.inventario);
 
   return {
     creditos: linha.creditos,
-    inventario: inventario.success ? inventario.data : inventarioVazio(),
+    inventario: inventario.success
+      ? inventario.data
+      : semOficina?.success
+        ? semOficina.data
+        : inventarioVazio(),
     dia: linha.dia,
     corridasHoje: linha.corridasHoje,
     pontos: linha.pontos,

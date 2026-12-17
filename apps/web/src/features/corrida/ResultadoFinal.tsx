@@ -2,6 +2,7 @@ import type { FimDaCorridaDTO } from '@drs/contracts';
 import type { ReactNode } from 'react';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
 import { formatarCreditos } from '../montagem/loja';
+import { OficinaNoFim } from '../oficina/OficinaNoFim';
 import { Recompensas } from './Recompensas';
 import styles from './Corrida.module.css';
 
@@ -156,6 +157,7 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
         </>
       )}
       {comPremio && fim.recompensas && <Recompensas recompensas={fim.recompensas} />}
+      {fim.oficina && <OficinaNoFim oficina={fim.oficina} />}
       {comPremio && fim.placar && fim.creditosGanhos === 0 && (
         <p className={styles.detalhe}>{t.semPremio}</p>
       )}

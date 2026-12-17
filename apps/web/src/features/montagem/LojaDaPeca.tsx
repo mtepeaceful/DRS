@@ -3,14 +3,20 @@ import {
   chaveDaPeca,
   CUSTO_DA_EVOLUCAO,
   type IdDaCategoria,
+  maestriaParaEvoluir,
   NIVEL_MAXIMO_DA_PECA,
+  nivelDaMaestria,
+  oficinaDe,
   pecaGratis,
+  raridadeEmUso,
   precoDaPeca,
   type RegraDaPeca,
   valorDeVenda,
 } from '@drs/contracts';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { useLocale, useTextos } from '../../shared/i18n/idioma';
+import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from '../oficina/cartas';
+import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { formatarCreditos, useLoja } from './loja';
@@ -36,6 +42,8 @@ const TEXTOS = {
     simComprar: (valor: string) => `Comprar por ${valor}`,
     simEvoluir: (valor: string) => `Evoluir por ${valor}`,
     simVender: (valor: string) => `Vender por ${valor}`,
+    pedeMaestria: (nivel: number) => `Evoluir pede maestria ${nivel} (corra com a peça)`,
+    oficina: 'Ver na Oficina',
   },
   en: {
     preco: (valor: string) => `Price: ${valor}`,
@@ -56,6 +64,8 @@ const TEXTOS = {
     simComprar: (valor: string) => `Buy for ${valor}`,
     simEvoluir: (valor: string) => `Upgrade for ${valor}`,
     simVender: (valor: string) => `Sell for ${valor}`,
+    pedeMaestria: (nivel: number) => `Upgrading needs mastery ${nivel} (race with the part)`,
+    oficina: 'See in the Workshop',
   },
 };
 
@@ -69,6 +79,7 @@ interface Props {
 /** Preço, compra, evolução e venda de uma peça paga. */
 export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
   const locale = useLocale();
   const { peca: acao } = useLoja();
   const mensagem = useMensagemDaConta();
@@ -92,7 +103,15 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
     );
   }
 
-  const nivel = carteira.inventario.pecas[chaveDaPeca(categoria, peca.id)];
+  const chave = chaveDaPeca(categoria, peca.id);
+  const nivel = carteira.inventario.pecas[chave];
+  const oficina = oficinaDe(carteira.inventario);
+  const raridade = raridadeEmUso(oficina, chave);
+  const maestria = nivelDaMaestria(oficina.maestria[chave] ?? 0);
+  const faltaMaestria =
+    nivel !== undefined &&
+    !carteira.godMode &&
+    maestria < maestriaParaEvoluir(Math.min(NIVEL_MAXIMO_DA_PECA, nivel + 1));
   const pedido = { categoria, peca: peca.id };
   const esta = acao.variables?.categoria === categoria && acao.variables.peca === peca.id;
   const gratis = carteira.godMode;
@@ -143,15 +162,26 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
         </button>
       ) : (
         <>
-          <span className={styles.sua}>{t.sua(nivel)}</span>
+          <span className={styles.sua}>
+            {t.sua(nivel)}{' '}
+            <Link
+              to="/oficina"
+              title={t.oficina}
+              style={{ color: CORES_DAS_RARIDADES[raridade] } as CSSProperties}
+            >
+              ◆ {NOMES_DAS_RARIDADES[idioma][raridade]}
+            </Link>
+          </span>
           {nivel < NIVEL_MAXIMO_DA_PECA && (
             <button
               type="button"
               className={styles.botaoDaLoja}
               disabled={
                 acao.isPending ||
+                faltaMaestria ||
                 (!gratis && carteira.creditos < (CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0))
               }
+              title={faltaMaestria ? t.pedeMaestria(maestriaParaEvoluir(nivel + 1)) : undefined}
               aria-label={t.rotulo(t.evoluir(cr(CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0)), nome)}
               onClick={() => void evoluir(nivel + 1)}
             >
@@ -168,6 +198,9 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
             {t.vender(cr(valorDeVenda(peca, nivel)))}
           </button>
         </>
+      )}
+      {faltaMaestria && nivel !== undefined && nivel < NIVEL_MAXIMO_DA_PECA && (
+        <span className={styles.motivo}>{t.pedeMaestria(maestriaParaEvoluir(nivel + 1))}</span>
       )}
       {esta && acao.isError && (
         <span className={styles.motivo} role="alert">

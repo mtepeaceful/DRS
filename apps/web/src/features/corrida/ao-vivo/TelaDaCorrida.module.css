@@ -377,6 +377,7 @@ kbd {
 
 .resultadoNaTela {
   position: absolute;
+  z-index: 4;
   inset: 1rem;
   display: flex;
   justify-content: center;

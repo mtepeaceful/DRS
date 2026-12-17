@@ -1,5 +1,22 @@
+import { randomInt } from 'node:crypto';
 import {
+  abrirBau,
   type CarroMontadoDTO,
+  chaveDaPeca as chaveDaCarta,
+  type ErroDaOficina,
+  forjar,
+  ganharBaus,
+  ganharMaestria,
+  type IdDaCategoria,
+  type InventarioDTO,
+  maestriaParaEvoluir,
+  nivelDaMaestria,
+  oficinaDe,
+  type PesosDaMaestria,
+  type Raridade,
+  type TipoDeBau,
+  usarRaridade,
+  venderNaOficina,
   chaveDaPeca,
   BASES_GRATIS,
   CREDITOS_INICIAIS,
@@ -24,6 +41,42 @@ import { ErroDaGaragem } from './erro-da-garagem.js';
 interface Opcoes {
   godMode: boolean;
 }
+
+/** Um número de 0 a 1 que ninguém adivinha (a sorte do baú sai do servidor). */
+function sorteSegura() {
+  return randomInt(0, 2 ** 32) / 2 ** 32;
+}
+
+const MENSAGENS_DA_OFICINA: Record<ErroDaOficina, [409, string]> = {
+  NAO_TEM_A_PECA: [409, 'Você não tem essa peça.'],
+  RARIDADE_MAXIMA: [409, 'A peça já é mítica.'],
+  FALTA_MAESTRIA: [409, 'Corra mais com a peça para subir a maestria.'],
+  FALTAM_FRAGMENTOS: [409, 'Faltam fragmentos para a forja.'],
+  RARIDADE_QUE_NAO_TEM: [409, 'Você ainda não tem essa raridade da peça.'],
+};
+
+function erroDaOficina(erro: ErroDaOficina) {
+  const [status, mensagem] = MENSAGENS_DA_OFICINA[erro];
+  return new ErroDaGaragem(status, erro, mensagem);
+}
+
+/** O primeiro carro guardado que cabia no teto com `antes` e passa dele com `depois`. */
+function carroQueEstoura(
+  vagas: readonly (CarroMontadoDTO | null)[],
+  antes: InventarioDTO,
+  depois: InventarioDTO,
+) {
+  return vagas.find(
+    (carro): carro is CarroMontadoDTO =>
+      carro !== null &&
+      !carro.godMode &&
+      !problemaNoInventario(carro, antes) &&
+      problemaNoInventario(carro, depois)?.tipo === 'teto',
+  );
+}
+
+/** O god mode ganha 10 baús de teste de uma vez. */
+const BAUS_DE_TESTE = 10;
 
 function semCreditos() {
   return new ErroDaGaragem(409, 'CREDITOS_INSUFICIENTES', 'Créditos insuficientes.');
@@ -66,7 +119,8 @@ export class Loja {
   async saldo(usuarioId: string) {
     const { creditos, inventario, pontos } = await this.carteira(usuarioId);
 
-    return { creditos, inventario, pontos };
+    // A Oficina aparece já com os baús de boas-vindas de quem nunca entrou.
+    return { creditos, inventario: { ...inventario, oficina: oficinaDe(inventario) }, pontos };
   }
 
   /** Cria a carteira, se precisar, e aplica a mudança com ela travada. */
@@ -132,6 +186,14 @@ export class Loja {
         }
 
         const preco = godMode ? 0 : (CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0);
+        const maestria = nivelDaMaestria(oficinaDe(atual.inventario).maestria[chave] ?? 0);
+        if (!godMode && maestria < maestriaParaEvoluir(nivel + 1)) {
+          throw new ErroDaGaragem(
+            409,
+            'FALTA_MAESTRIA',
+            `Para o nível ${nivel + 1}, a peça pede maestria ${maestriaParaEvoluir(nivel + 1)}. Corra mais com ela.`,
+          );
+        }
         if (atual.creditos < preco) throw semCreditos();
 
         const inventario = {
@@ -193,15 +255,156 @@ export class Loja {
         const pecas = Object.fromEntries(
           Object.entries(atual.inventario.pecas).filter(([item]) => item !== chave),
         );
+        // A carta rara volta em fragmentos; a maestria fica.
+        const { oficina } = venderNaOficina(atual.inventario, chave);
         const carteira = {
           ...atual,
           creditos: atual.creditos + valorDeVenda(achada.peca, nivel),
-          inventario: { ...atual.inventario, pecas },
+          inventario: { ...atual.inventario, pecas, oficina },
         };
 
         return { carteira, resultado: carteira };
       },
     );
+  }
+
+  /**
+   * Abre o baú mais antigo. Se a carta sobe a raridade de uma peça de um
+   * carro guardado e ele passaria do teto, a nova fica guardada e a anterior
+   * continua correndo (a pessoa troca quando quiser).
+   */
+  async abrirBau(usuarioId: string, sortear: () => number = sorteSegura) {
+    const garagem = await this.garagens.buscar(usuarioId);
+
+    return this.alterar(usuarioId, (atual) => {
+      const aberto = abrirBau(atual.inventario, sortear);
+
+      if (!aberto) {
+        throw new ErroDaGaragem(
+          409,
+          'SEM_BAU',
+          'Você não tem baú fechado. Corra para ganhar mais.',
+        );
+      }
+
+      let { inventario } = aberto;
+      const abertura = { ...aberto.abertura };
+      const estoura = carroQueEstoura(garagem?.vagas ?? [], atual.inventario, inventario);
+
+      if (estoura && abertura.resultado === 'subiu' && abertura.antes) {
+        const chave = chaveDaCarta(abertura.categoria as IdDaCategoria, abertura.peca);
+        const oficina = oficinaDe(inventario);
+        inventario = {
+          ...inventario,
+          oficina: { ...oficina, emUso: { ...oficina.emUso, [chave]: abertura.antes } },
+        };
+        abertura.guardada = estoura.nome;
+      }
+
+      const carteira = { ...atual, inventario };
+      return { carteira, resultado: { carteira, abertura } };
+    });
+  }
+
+  /** Forja a peça até a próxima raridade (no god mode, sem custo). */
+  async forjar(usuarioId: string, categoria: string, peca: string, { godMode }: Opcoes) {
+    const achada = this.peca(categoria, peca);
+    const garagem = await this.garagens.buscar(usuarioId);
+
+    return this.alterar(usuarioId, (atual) => {
+      const forjada = forjar(atual.inventario, achada.categoria, achada.peca.id, godMode);
+      if ('erro' in forjada) throw erroDaOficina(forjada.erro);
+
+      let { inventario } = forjada;
+      const antes = oficinaDe(atual.inventario);
+      const chave = chaveDaCarta(achada.categoria, achada.peca.id);
+      if (carroQueEstoura(garagem?.vagas ?? [], atual.inventario, inventario)) {
+        // Forjou, mas a raridade nova não cabe num carro guardado: continua a de antes.
+        const oficina = oficinaDe(inventario);
+        inventario = {
+          ...inventario,
+          oficina: {
+            ...oficina,
+            emUso: {
+              ...oficina.emUso,
+              [chave]: antes.emUso[chave] ?? antes.raridades[chave] ?? 'comum',
+            },
+          },
+        };
+      }
+
+      const carteira = { ...atual, inventario };
+      return { carteira, resultado: carteira };
+    });
+  }
+
+  /** Escolhe a raridade que corre com a peça. Não deixa um carro guardado passar do teto. */
+  async usarRaridade(usuarioId: string, categoria: string, peca: string, raridade: Raridade) {
+    const achada = this.peca(categoria, peca);
+    const garagem = await this.garagens.buscar(usuarioId);
+
+    return this.alterar(usuarioId, (atual) => {
+      const usada = usarRaridade(atual.inventario, achada.categoria, achada.peca.id, raridade);
+      if ('erro' in usada) throw erroDaOficina(usada.erro);
+
+      const estoura = carroQueEstoura(garagem?.vagas ?? [], atual.inventario, usada.inventario);
+      if (estoura) {
+        throw new ErroDaGaragem(
+          409,
+          'RARIDADE_PASSA_DO_TETO',
+          `Com essa raridade, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes.`,
+        );
+      }
+
+      const carteira = { ...atual, inventario: usada.inventario };
+      return { carteira, resultado: carteira };
+    });
+  }
+
+  /** God mode: 10 baús de teste, para ver a Oficina sem correr. */
+  bausDeTeste(usuarioId: string, dia: string) {
+    return this.alterar(usuarioId, (atual) => {
+      const tipos = Array.from({ length: BAUS_DE_TESTE }, (): TipoDeBau => 'teste');
+      const carteira = { ...atual, inventario: ganharBaus(atual.inventario, tipos, dia) };
+      return { carteira, resultado: carteira };
+    });
+  }
+
+  /**
+   * O fim da corrida na Oficina: os baús ganhos e a maestria das peças do
+   * carro (as voltas que ele correu; em dobro na pista que combina).
+   */
+  registrarCorrida(
+    usuarioId: string,
+    {
+      baus,
+      montagem,
+      voltas,
+      pesos,
+      dia,
+    }: {
+      baus: readonly TipoDeBau[];
+      montagem: Record<string, string> | undefined;
+      voltas: number;
+      pesos: PesosDaMaestria;
+      dia: string;
+    },
+  ) {
+    return this.alterar(usuarioId, (atual) => {
+      const comBaus = ganharBaus(atual.inventario, baus, dia);
+      const { inventario, ganhos } = montagem
+        ? ganharMaestria(comBaus, montagem, voltas, pesos)
+        : { inventario: comBaus, ganhos: [] };
+
+      return {
+        carteira: { ...atual, inventario },
+        resultado: {
+          baus: [...baus],
+          maestria: ganhos,
+          fechados: oficinaDe(inventario).baus.length,
+        },
+      };
+    });
   }
 
   liberarBase(usuarioId: string, equipe: string, { godMode }: Opcoes) {

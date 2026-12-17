@@ -15,6 +15,7 @@ import {
   regraDaPeca,
   semRetornoDecrescente,
 } from './garagem.js';
+import { bonusDaRaridade, DADOS_DA_RARIDADE, oficinaSchema, raridadeEmUso } from './raridade.js';
 
 /**
  * A economia da garagem: Créditos DRS (CR), fictícios e nunca vendidos por
@@ -88,6 +89,8 @@ export const inventarioSchema = z.object({
   pecas: z.record(z.string().max(60), z.number().int().min(1).max(NIVEL_MAXIMO_DA_PECA)),
   /** Equipes liberadas como base. As primeiras (BASES_GRATIS) saem de graça. */
   bases: z.array(z.string().max(40)).max(20),
+  /** A Oficina Lendária: raridades, maestria, fragmentos e baús (sem ela: nada ainda). */
+  oficina: oficinaSchema.optional(),
 });
 
 export type InventarioDTO = z.infer<typeof inventarioSchema>;
@@ -152,9 +155,14 @@ export function tetoDasEvolucoes(montagem: Montagem, inventario: InventarioDTO |
   return REGRAS_DAS_CATEGORIAS.reduce((soma, { id }) => {
     const peca = regraDaPeca(montagem, id);
 
-    return pecaGratis(peca)
-      ? soma
-      : soma + tetoExtraDaEvolucao(nivelDaPeca(inventario, id, peca.id));
+    if (pecaGratis(peca)) return soma;
+    const raridade = raridadeEmUso(inventario.oficina, chaveDaPeca(id, peca.id));
+
+    return (
+      soma +
+      tetoExtraDaEvolucao(nivelDaPeca(inventario, id, peca.id)) +
+      DADOS_DA_RARIDADE[raridade].teto
+    );
   }, 0);
 }
 
@@ -188,6 +196,17 @@ export function atributosComEvolucoes(
       valores[principal] = comRetornoDecrescente(
         semRetornoDecrescente(valores[principal]) + bonusDaEvolucao(nivel),
       );
+    }
+
+    if (!pecaGratis(peca)) {
+      // A raridade aumenta o lado bom da peça (Oficina Lendária).
+      const raridade = raridadeEmUso(inventario.oficina, chaveDaPeca(id, peca.id));
+      for (const [atributo, extra] of Object.entries(bonusDaRaridade(peca.efeito, raridade)) as [
+        Atributo,
+        number,
+      ][]) {
+        valores[atributo] = comRetornoDecrescente(semRetornoDecrescente(valores[atributo]) + extra);
+      }
     }
   }
 

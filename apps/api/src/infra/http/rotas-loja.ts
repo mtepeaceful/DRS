@@ -1,4 +1,13 @@
-import { carteiraSchema, erroSchema, pedidoDaLojaSchema } from '@drs/contracts';
+import {
+  carteiraSchema,
+  diaDaCorrida,
+  erroSchema,
+  type InventarioDTO,
+  oficinaDe,
+  pedidoDaLojaSchema,
+  pedidoDaRaridadeSchema,
+  respostaDaAberturaSchema,
+} from '@drs/contracts';
 import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -21,6 +30,19 @@ const respostas = {
   404: erroSchema,
   409: erroSchema,
 };
+
+/** A carteira para a tela: a Oficina sempre aparece (com os baús de boas-vindas de quem chega). */
+function paraTela<T extends { creditos: number; pontos: number; inventario: InventarioDTO }>(
+  carteira: T,
+  godMode: boolean,
+) {
+  return {
+    creditos: carteira.creditos,
+    pontos: carteira.pontos,
+    inventario: { ...carteira.inventario, oficina: oficinaDe(carteira.inventario) },
+    godMode,
+  };
+}
 
 /** Responde o erro da loja com o status dele; outro erro segue para o tratamento geral. */
 export async function responderErroDaGaragem(reply: FastifyReply, erro: unknown) {
@@ -78,7 +100,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
             request.body.peca,
             ligado,
           );
-          return { ...carteira, godMode: ligado };
+          return paraTela(carteira, ligado);
         } catch (erro) {
           return responderErroDaGaragem(reply, erro);
         }
@@ -104,10 +126,96 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
         const carteira = await loja.liberarBase(usuario.id, request.body.equipe, {
           godMode: ligado,
         });
-        return { ...carteira, godMode: ligado };
+        return paraTela(carteira, ligado);
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }
+    },
+  );
+
+  const pedidosDaOficina = {
+    config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+  };
+
+  app.post(
+    '/conta/oficina/abrir',
+    {
+      ...pedidosDaOficina,
+      schema: { response: { ...respostas, 200: respostaDaAberturaSchema } },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        const { carteira, abertura } = await loja.abrirBau(usuario.id);
+        return { carteira: paraTela(carteira, godModeDe(usuario).ligado), abertura };
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/oficina/forjar',
+    { ...pedidosDaOficina, schema: { body: pedidoDaLojaSchema, response: respostas } },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      const { ligado } = godModeDe(usuario);
+
+      try {
+        const carteira = await loja.forjar(usuario.id, request.body.categoria, request.body.peca, {
+          godMode: ligado,
+        });
+        return paraTela(carteira, ligado);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/oficina/usar',
+    { ...pedidosDaOficina, schema: { body: pedidoDaRaridadeSchema, response: respostas } },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        const { categoria, peca, raridade } = request.body;
+        const carteira = await loja.usarRaridade(usuario.id, categoria, peca, raridade);
+        return paraTela(carteira, godModeDe(usuario).ligado);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/oficina/baus-de-teste',
+    { ...pedidosDaOficina, schema: { response: respostas } },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      if (!godModeDe(usuario).ligado) {
+        return reply
+          .status(403)
+          .send({ codigo: 'SO_NO_GOD_MODE', mensagem: 'Baús de teste só com o god mode ligado.' });
+      }
+
+      const carteira = await loja.bausDeTeste(usuario.id, diaDaCorrida(new Date()));
+      return paraTela(carteira, true);
     },
   );
 };

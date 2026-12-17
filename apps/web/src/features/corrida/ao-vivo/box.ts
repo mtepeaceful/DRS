@@ -214,7 +214,8 @@ export function pontoNoPit(pista: Pista, volta: number, s: number) {
 
 /** Na classificação: quanto da volta (em fração do tempo dela) dura a saída do box e o fim da volta. */
 export const SAIDA_NA_CLASSIFICACAO = 0.3;
-export const DEPOIS_DA_VOLTA_RAPIDA = 0.22;
+/** Freia logo depois da quadriculada e some ali mesmo (~1,5% da volta), não no meio da reta seguinte. */
+export const DEPOIS_DA_VOLTA_RAPIDA = 0.03;
 
 /**
  * Onde um carro está na volta rápida da classificação, pela fração `fracao`
@@ -243,12 +244,12 @@ export function naVoltaRapida(
   // A volta começa na saída do pit lane e termina na linha.
   const ritmo = 1 - MEIA_DO_PIT;
   if (fracao <= 1) return { pit: null, progresso: MEIA_DO_PIT + fracao * ritmo };
-  // Depois da linha: tira o pé (a velocidade cai até a metade) e some aos poucos,
-  // em vez de sumir de uma vez no meio da pista a toda velocidade.
+  // Depois da linha: freia até parar logo depois da quadriculada e some ali,
+  // em vez de seguir a toda velocidade e sumir no meio da pista.
   const x = (fracao - 1) / DEPOIS_DA_VOLTA_RAPIDA;
   return {
     pit: null,
-    progresso: 1 + DEPOIS_DA_VOLTA_RAPIDA * ritmo * (x - (x * x) / 4),
-    alfa: x < 0.55 ? 1 : Math.max(0, 1 - (x - 0.55) / 0.45),
+    progresso: 1 + DEPOIS_DA_VOLTA_RAPIDA * ritmo * (x - (x * x) / 2),
+    alfa: x < 0.4 ? 1 : Math.max(0, 1 - (x - 0.4) / 0.6),
   };
 }

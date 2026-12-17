@@ -41,7 +41,7 @@ function entrar() {
       if (params.acao === 'comprar') {
         carteira = {
           ...carteira,
-          creditos: carteira.creditos - 400,
+          creditos: carteira.creditos - 500,
           inventario: {
             ...carteira.inventario,
             pecas: { ...carteira.inventario.pecas, [`${corpo.categoria}:${corpo.peca}`]: 1 },
@@ -66,7 +66,7 @@ describe('loja da garagem', () => {
     await usuario.click(await screen.findByRole('tab', { name: /Aerodinâmica/ }));
     const asa = screen.getByRole('group', { name: 'Asa dianteira' });
 
-    expect(within(asa).getByText('Preço: 400 CR')).toBeVisible();
+    expect(within(asa).getByText('Preço: 500 CR')).toBeVisible();
     expect(within(asa).getAllByRole('link', { name: 'Entre para comprar' })[0]).toBeVisible();
   });
 
@@ -78,17 +78,17 @@ describe('loja da garagem', () => {
     await usuario.click(screen.getByRole('tab', { name: /Aerodinâmica/ }));
     const asa = () => screen.getByRole('group', { name: 'Asa dianteira' });
     await usuario.click(
-      within(asa()).getByRole('button', { name: /Comprar · 400 CR: Alta carga/ }),
+      within(asa()).getByRole('button', { name: /Comprar · 500 CR: Alta carga/ }),
     );
     const janela = await screen.findByRole('dialog', { name: 'Comprar Alta carga?' });
-    expect(janela).toHaveTextContent('Você gasta 400 CR e fica com 1.100 CR.');
-    await usuario.click(within(janela).getByRole('button', { name: 'Comprar por 400 CR' }));
+    expect(janela).toHaveTextContent('Você gasta 500 CR e fica com 1.000 CR.');
+    await usuario.click(within(janela).getByRole('button', { name: 'Comprar por 500 CR' }));
 
     await expect
       .poll(() => pedidos)
       .toEqual([{ acao: 'comprar', corpo: { categoria: 'asa-dianteira', peca: 'carga' } }]);
-    expect(await screen.findByText('1.100 CR')).toBeVisible();
+    expect(await screen.findByText('1.000 CR')).toBeVisible();
     expect(within(asa()).getByText('Sua · nível 1 de 5')).toBeVisible();
-    expect(within(asa()).getByRole('button', { name: /Evoluir · 200 CR/ })).toBeEnabled();
+    expect(within(asa()).getByRole('button', { name: /Evoluir · 250 CR/ })).toBeEnabled();
   });
 });

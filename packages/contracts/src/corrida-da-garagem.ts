@@ -59,16 +59,32 @@ export const CORRIDAS_PREMIADAS_POR_DIA = 10;
 /** O máximo de corridas por dia, somando todos os tipos. */
 export const LIMITE_DE_CORRIDAS_POR_DIA = 60;
 
-/** Os créditos pela posição de chegada (1 = primeiro lugar), de `total` carros. */
+/**
+ * A parte do prêmio pelo tamanho da corrida: as voltas corridas sobre as da
+ * corrida padrão daquela pista (a curta vale ~1/3, a padrão vale tudo). Assim
+ * a curta deixa de ser a melhor fazenda de créditos.
+ */
+export function parteDoTamanho(voltas: number, voltasDaPadrao: number) {
+  if (voltasDaPadrao <= 0) return 1;
+  return Math.min(1, Math.max(0.2, voltas / voltasDaPadrao));
+}
+
+/**
+ * Os créditos pela posição de chegada (1 = primeiro lugar), de `total` carros.
+ * `parte` é a parte do tamanho da corrida (`parteDoTamanho`), 1 na padrão.
+ */
 export function premioDaCorrida(
   tipo: TipoDeCorrida,
   posicao: number,
   total: number,
   corridasHoje: number,
+  parte = 1,
 ) {
   const { primeiro, ultimo } = PREMIOS[tipo];
-  const parte = total > 1 ? (Math.min(total, Math.max(1, posicao)) - 1) / (total - 1) : 0;
-  const cheio = Math.round(primeiro - (primeiro - ultimo) * parte);
+  const lugar = total > 1 ? (Math.min(total, Math.max(1, posicao)) - 1) / (total - 1) : 0;
+  const valor = primeiro - (primeiro - ultimo) * lugar;
+  // Na corrida menor arredonda para baixo: três curtas não passam de uma padrão.
+  const cheio = parte >= 1 ? Math.round(valor) : Math.floor(valor * parte);
 
   return corridasHoje < CORRIDAS_PREMIADAS_POR_DIA ? cheio : Math.ceil(cheio / 10);
 }

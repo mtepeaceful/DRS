@@ -21,6 +21,7 @@ const SENHA = 'uma-senha-bem-comprida';
 
 let app: FastifyInstance;
 let emails: EmailDaConta[];
+let carteiras: CarteiraRepositoryEmMemoria;
 let lista: string[];
 let falhas: string[];
 
@@ -35,7 +36,7 @@ async function criarApp({
   const equipes = new EquipeRepositoryEmMemoria();
   const dadosDaConta = novoBancoDaConta();
   const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
-  const carteiras = new CarteiraRepositoryEmMemoria();
+  carteiras = new CarteiraRepositoryEmMemoria();
   app = await buildApp(
     {
       equipes,
@@ -614,13 +615,13 @@ describe('loja da garagem', () => {
     });
   }
 
-  it('começa com 1.500 créditos e o inventário vazio', async () => {
+  it('começa com 800 créditos e o inventário vazio', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
 
     expect((await app.inject({ method: 'GET', url: '/conta/carteira' })).statusCode).toBe(401);
     expect((await carteira(cookie)).json()).toEqual({
-      creditos: 1500,
+      creditos: 800,
       pontos: 0,
       inventario: { pecas: {}, bases: [] },
       godMode: false,
@@ -637,7 +638,7 @@ describe('loja da garagem', () => {
       cookie,
     );
     expect(comprada.json()).toMatchObject({
-      creditos: 1100,
+      creditos: 300,
       inventario: { pecas: { 'asa-dianteira:carga': 1 } },
     });
 
@@ -654,7 +655,7 @@ describe('loja da garagem', () => {
       cookie,
     );
     expect(evoluida.json()).toMatchObject({
-      creditos: 900,
+      creditos: 50,
       inventario: { pecas: { 'asa-dianteira:carga': 2 } },
     });
 
@@ -663,7 +664,7 @@ describe('loja da garagem', () => {
       { categoria: 'asa-dianteira', peca: 'carga' },
       cookie,
     );
-    expect(vendida.json()).toMatchObject({ creditos: 1200, inventario: { pecas: {} } });
+    expect(vendida.json()).toMatchObject({ creditos: 425, inventario: { pecas: {} } });
   });
 
   it('recusa sem créditos, peça grátis e peça que não existe', async () => {
@@ -710,6 +711,33 @@ describe('loja da garagem', () => {
     expect(emUso.json()).toMatchObject({ codigo: 'PECA_EM_USO' });
   });
 
+  it('não evolui peça de carro guardado que passaria do teto (o carro pararia de correr)', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    // 5 + 5 + 5 = teto de 15 cheio.
+    const noTeto = {
+      ...carro,
+      pecas: { 'asa-dianteira': 'evolucao', 'asa-traseira': 'evolucao', assoalho: 'borda' },
+    };
+    // A 1ª compra cria a carteira; depois ela ganha créditos para o teste.
+    await postar('/loja/comprar', { categoria: 'laterais', peca: 'refrigeracao' }, cookie);
+    for (const guardada of carteiras.carteiras.values()) guardada.creditos = 10_000;
+    for (const [categoria, peca] of Object.entries(noTeto.pecas)) {
+      await postar('/loja/comprar', { categoria, peca }, cookie);
+    }
+    expect((await guardar(cookie, { vagas: [noTeto, null], exposto: 0 })).statusCode).toBe(200);
+
+    const evoluida = await postar(
+      '/loja/evoluir',
+      { categoria: 'asa-dianteira', peca: 'evolucao' },
+      cookie,
+    );
+
+    expect(evoluida.statusCode).toBe(409);
+    expect(evoluida.json()).toMatchObject({ codigo: 'EVOLUCAO_PASSA_DO_TETO' });
+    expect((await carteira(cookie)).json().creditos).toBe(10_000 - 3 * 1300);
+  });
+
   it('as duas primeiras bases são grátis e as outras custam 1.000 créditos', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
@@ -727,6 +755,11 @@ describe('loja da garagem', () => {
 
     const terceira = await guardar(cookie, { vagas: [audi, haas], exposto: 0 });
     expect(terceira.json()).toMatchObject({ codigo: 'BASE_NAO_LIBERADA' });
+
+    // Começa com 800: a 3ª base (1.000) só depois de correr um pouco.
+    const cedo = await postar('/loja/base', { equipe: 'audi' }, cookie);
+    expect(cedo.json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
+    for (const carteira of carteiras.carteiras.values()) carteira.creditos = 1500;
 
     const liberada = await postar('/loja/base', { equipe: 'audi' }, cookie);
     expect(liberada.json()).toMatchObject({
@@ -753,7 +786,7 @@ describe('loja da garagem', () => {
       { categoria: 'assoalho', peca: 'borda' },
       cookie,
     );
-    expect(comprada.json()).toMatchObject({ creditos: 1500, godMode: true });
+    expect(comprada.json()).toMatchObject({ creditos: 800, godMode: true });
   });
 });
 
@@ -860,7 +893,8 @@ describe('corridas ao vivo', () => {
     const fechada = (await postar(`/corridas/${corrida.id}/fim`, {}, cookie)).json();
     expect(fechada.voltas).toEqual([]);
     expect(fechada.fim).toMatchObject({ tipo: 'treino', total: 23, id: null, pontosGanhos: null });
-    expect(fechada.fim.creditosGanhos).toBeGreaterThanOrEqual(10);
+    // Corrida curta: ~1/3 do prêmio da padrão.
+    expect(fechada.fim.creditosGanhos).toBeGreaterThanOrEqual(3);
     expect(fechada.fim.creditosGanhos).toBeLessThanOrEqual(40);
     expect(fechada.fim.venceu).toBe(fechada.fim.posicao === 1);
 
@@ -900,7 +934,7 @@ describe('corridas ao vivo', () => {
     const carteira = (
       await app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } })
     ).json();
-    expect(carteira.creditos).toBeGreaterThan(1500);
+    expect(carteira.creditos).toBeGreaterThan(800);
   });
 
   it('depois de 10 corridas no dia, o prêmio cai para 10%', async () => {
@@ -912,8 +946,9 @@ describe('corridas ao vivo', () => {
       premios.push((await correr(cookie)).fim.creditosGanhos);
     }
 
-    expect(premios.slice(0, 10).every((premio) => premio >= 10)).toBe(true);
-    expect(premios[10]).toBeLessThanOrEqual(4);
+    // Curtas: ~1/3 do prêmio (3 a 13); a 11ª cai para 10% (1 ou 2).
+    expect(premios.slice(0, 10).every((premio) => premio >= 3)).toBe(true);
+    expect(premios[10]).toBeLessThanOrEqual(2);
   });
 
   it('valendo: sem outro carro exposto, avisa que não há adversário', async () => {
@@ -1459,11 +1494,12 @@ describe('corridas ao vivo', () => {
     }
 
     expect(fins[0]).toMatchObject({ tipo: 'desafio', adversario: 'Gabi', pontosGanhos: null });
-    expect(fins[0].creditosGanhos).toBe(20);
+    // Corrida curta em Interlagos: 1/3 dos 20 do desafio.
+    expect(fins[0].creditosGanhos).toBe(6);
     expect(fins[3].creditosGanhos).toBe(0);
     const vitorias = fins.filter((fim) => fim.venceu).length;
     expect(fins[3].placar).toEqual({ voce: vitorias, adversario: 4 - vitorias });
-    expect(await creditos(gabi)).toBe(antesDaGabi + 60);
+    expect(await creditos(gabi)).toBe(antesDaGabi + 18);
     expect((await app.inject({ method: 'GET', url: '/ranking' })).json().pilotos).toEqual([]);
   });
 

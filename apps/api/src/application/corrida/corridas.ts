@@ -43,6 +43,7 @@ import {
   paraLargada,
   pneuDoClima,
   pontosDaCorrida,
+  parteDoTamanho,
   premioDaCorrida,
   problemaNoInventario,
   refazerCorridaAoVivo,
@@ -970,9 +971,12 @@ export class Corridas {
     const gp = sessao.carreira ? await this.fecharGp(sessao) : null;
     const extra = gp?.bonus ?? 0;
 
+    // O prêmio acompanha o tamanho: a curta paga ~1/3 da padrão.
+    const parte = parteDoTamanho(sessao.voltas, voltasDaCorrida(sessao.circuito.id, 'normal'));
     const premio = await this.loja.alterar(usuarioId, (atual) => {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
-      const ganho = (premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje) : 0) + extra;
+      const ganho =
+        (premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje, parte) : 0) + extra;
       const pontosGanhos = tipo === 'ranking' ? pontosDaCorrida(atual.pontos, venceu) : null;
       const carteira = {
         ...atual,
@@ -993,7 +997,10 @@ export class Corridas {
 
     if (tipo === 'desafio' && rivalId && premiada) {
       await this.loja.alterar(rivalId, (atual) => ({
-        carteira: { ...atual, creditos: atual.creditos + premioDaCorrida('desafio', 1, 1, 0) },
+        carteira: {
+          ...atual,
+          creditos: atual.creditos + premioDaCorrida('desafio', 1, 1, 0, parte),
+        },
         resultado: null,
       }));
     }
@@ -1697,7 +1704,10 @@ export class Corridas {
       );
       const premio = await this.loja.alterar(jogador.usuarioId, (atual) => {
         const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
-        const ganho = premiada ? premioDaCorrida('desafio', posicao, total, corridasHoje) : 0;
+        const parte = parteDoTamanho(sala.voltas, voltasDaCorrida(sala.circuito, 'normal'));
+        const ganho = premiada
+          ? premioDaCorrida('desafio', posicao, total, corridasHoje, parte)
+          : 0;
         const carteira = {
           ...atual,
           creditos: atual.creditos + ganho,

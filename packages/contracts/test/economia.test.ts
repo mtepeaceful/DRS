@@ -32,17 +32,17 @@ function peca(categoria: string, id: string) {
 }
 
 describe('economia da garagem', () => {
-  it('preço = 150 × custo + 100 × nível, e peça sem custo é grátis', () => {
-    expect(precoDaPeca(peca('asa-dianteira', 'carga'))).toBe(400);
-    expect(precoDaPeca(peca('asa-dianteira', 'arrasto'))).toBe(650);
-    expect(precoDaPeca(peca('asa-dianteira', 'evolucao'))).toBe(1050);
-    expect(precoDaPeca(peca('laterais', 'refrigeracao'))).toBe(250);
+  it('preço = 200 × custo + 100 × nível, e peça sem custo é grátis', () => {
+    expect(precoDaPeca(peca('asa-dianteira', 'carga'))).toBe(500);
+    expect(precoDaPeca(peca('asa-dianteira', 'arrasto'))).toBe(800);
+    expect(precoDaPeca(peca('asa-dianteira', 'evolucao'))).toBe(1300);
+    expect(precoDaPeca(peca('laterais', 'refrigeracao'))).toBe(300);
     expect(precoDaPeca(peca('pneus', 'macio'))).toBe(0);
   });
 
   it('venda devolve metade da compra e das evoluções', () => {
-    expect(valorDeVenda(peca('asa-dianteira', 'carga'), 1)).toBe(200);
-    expect(valorDeVenda(peca('asa-dianteira', 'carga'), 3)).toBe(500);
+    expect(valorDeVenda(peca('asa-dianteira', 'carga'), 1)).toBe(250);
+    expect(valorDeVenda(peca('asa-dianteira', 'carga'), 3)).toBe(625);
   });
 
   it('a evolução soma no atributo principal e no teto', () => {

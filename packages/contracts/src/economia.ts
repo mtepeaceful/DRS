@@ -22,7 +22,12 @@ import {
  * no inventário (vale para todos os carros dela) e evolui as que já tem.
  */
 
-export const CREDITOS_INICIAIS = 1500;
+/**
+ * Economia recalibrada (T10, 17/12/2026), medida em `projecaoDaEconomia`:
+ * a 1ª peça boa sai no 1º dia, a melhor montagem em ~1 semana e todas as
+ * peças dela no nível 5 em ~1 a 2 meses, jogando ~6 corridas por dia.
+ */
+export const CREDITOS_INICIAIS = 800;
 
 /** Liberar outra equipe como base de carro, depois das bases grátis. */
 export const PRECO_DE_OUTRA_BASE = 1000;
@@ -33,7 +38,7 @@ export const BASES_GRATIS = 2;
 export const NIVEL_MAXIMO_DA_PECA = 5;
 
 /** Quanto custa levar a peça a cada nível (o 1 vem com a compra). */
-export const CUSTO_DA_EVOLUCAO: Record<number, number> = { 2: 200, 3: 400, 4: 700, 5: 1100 };
+export const CUSTO_DA_EVOLUCAO: Record<number, number> = { 2: 250, 3: 500, 4: 850, 5: 1400 };
 
 /** A venda devolve esta parte do que a peça custou (compra + evoluções). */
 export const PARTE_DA_VENDA = 0.5;
@@ -48,9 +53,9 @@ export function pecaGratis(peca: RegraDaPeca) {
   return peca.custo === 0;
 }
 
-/** preço = 150 × custo no teto (US$ mi) + 100 × nível da peça. */
+/** preço = 200 × custo no teto (US$ mi) + 100 × nível da peça. */
 export function precoDaPeca(peca: RegraDaPeca) {
-  return pecaGratis(peca) ? 0 : 150 * peca.custo + 100 * peca.nivel;
+  return pecaGratis(peca) ? 0 : 200 * peca.custo + 100 * peca.nivel;
 }
 
 /** Bônus no atributo principal da peça em cada nível de evolução. */

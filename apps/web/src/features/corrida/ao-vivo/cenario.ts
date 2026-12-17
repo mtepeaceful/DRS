@@ -1,5 +1,5 @@
 import type { Pista } from '../pista';
-import { ladoNaLinhaIdeal } from './linhaIdeal';
+import { pontoNaLinhaIdeal } from './linhaIdeal';
 import { type Textura, textura } from './texturas';
 
 /**
@@ -484,11 +484,33 @@ function paralela(
   fim: number,
   deslocamento: (i: number) => number,
 ) {
+  // Por dentro de uma curva mais fechada que o deslocamento, a paralela "dá um nó"
+  // (laçada que cruza o asfalto). Esse pedaço fica escondido: lá a borda de verdade
+  // é a do outro trecho, mais perto do meio da pista.
+  let desenhando = false;
   for (let i = inicio; i <= fim; i += 1) {
-    const [px, py] = aoLado(a, i, deslocamento(i));
-    if (i === inicio) caminho.moveTo(px, py);
+    const d = deslocamento(i);
+    const [px, py] = aoLado(a, i, d);
+    if (dentroDoAsfalto(a, i, px, py, Math.abs(d))) {
+      desenhando = false;
+      continue;
+    }
+    if (!desenhando) caminho.moveTo(px, py);
     else caminho.lineTo(px, py);
+    desenhando = true;
   }
+}
+
+/** O ponto (a `d` do meio na amostra `i`) está mais perto de outro trecho do meio que `d`? */
+function dentroDoAsfalto(a: Amostras, i: number, px: number, py: number, d: number) {
+  if (d < 2) return false;
+  const passo = Math.hypot(em(a.x, i + 1) - em(a.x, i), em(a.y, i + 1) - em(a.y, i)) || 1;
+  const janela = Math.ceil((d * 3.2) / passo);
+  const limite = (d - 1) ** 2;
+  for (let k = -janela; k <= janela; k += 1) {
+    if ((em(a.x, i + k) - px) ** 2 + (em(a.y, i + k) - py) ** 2 < limite) return true;
+  }
+  return false;
 }
 
 /** Um retângulo girado (sem DOMMatrix): centro, ângulo, largura e altura. */
@@ -896,7 +918,11 @@ export function montarCenario(
   // Na pista: borracha no traçado ideal, faixas brancas e zebras.
   const borracha = new Path2D();
   // Na linha ideal, a mesma que os carros seguem.
-  paralela(borracha, a, 0, AMOSTRAS, (i) => ladoNaLinhaIdeal(pista, i / AMOSTRAS));
+  for (let i = 0; i <= AMOSTRAS; i += 1) {
+    const [px, py] = pontoNaLinhaIdeal(pista, i / AMOSTRAS);
+    if (i === 0) borracha.moveTo(px, py);
+    else borracha.lineTo(px, py);
+  }
   // Bem fraca e espalhada: só escurece de leve, sem virar um risco preto.
   naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.05)', largura: 22, pesado: true });
   naPista.push({ caminho: borracha, contorno: 'rgba(12,12,14,0.06)', largura: 12, pesado: true });

@@ -21,10 +21,10 @@ export const LADO_A_LADO = LARGURA_DO_CARRO + 2;
 const OLHAR = 40;
 /** Peso de uma faixa ocupada (comparado com sair da linha ideal). */
 const OCUPADA = 60;
-/** Tempo da mola do lado (s): ~0,5 s para trocar de faixa. */
-const MOLA_DO_LADO = 0.16;
-/** Velocidade máxima de lado (mundo/s): uma faixa em ~0,4 s, nunca um pulo. */
-const LADO_POR_SEGUNDO = 30;
+/** Tempo da mola do lado (s): ~0,9 s para trocar de faixa, como no 3D (sem "arrastar" o carro). */
+const MOLA_DO_LADO = 0.3;
+/** Velocidade máxima de lado (mundo/s): uma faixa em ~0,7 s (4 m/s no 3D), nunca um pulo. */
+const LADO_POR_SEGUNDO = 16;
 /** Depois de trocar de faixa, segura a escolha por este tempo (s): sem zigue-zague. */
 const SEGURA_A_FAIXA = 1;
 /** Tempo para desfazer o "ficar para trás" (s). */
@@ -36,6 +36,8 @@ export interface CarroParaArrumar {
   progresso: number;
   /** Onde a linha ideal passa (lado, a partir do meio da pista) neste ponto. */
   ideal: number;
+  /** O menor e o maior lado possível aqui (curva fechada: menos espaço por dentro). */
+  limites?: readonly [number, number];
 }
 
 /** Algo parado na pista que os carros respeitam (o safety car). */
@@ -77,6 +79,7 @@ interface Item {
   ideal: number;
   fixo?: number;
   u: number;
+  limites?: readonly [number, number] | undefined;
 }
 
 const voltaDe = (p: number) => ((p % 1) + 1) % 1;
@@ -106,7 +109,10 @@ export function arrumarCarros(
 ): Map<number, CarroArrumado> {
   const { volta, estado } = opcoes;
   const limite = Math.max(0, opcoes.largura / 2 - LARGURA_DO_CARRO / 2 - 0.8);
-  const prender = (lado: number) => Math.max(-limite, Math.min(limite, lado));
+  const prender = (lado: number, item?: Item) => {
+    const [menor, maior] = item?.limites ?? [-limite, limite];
+    return Math.max(Math.max(-limite, menor), Math.min(Math.min(limite, maior), lado));
+  };
 
   // dt da mola: parado não anda; pulo grande no tempo (voltar, F5) assenta direto.
   let dt = 0;
@@ -123,6 +129,7 @@ export function arrumarCarros(
     s: voltaDe(c.progresso) * volta,
     ideal: c.ideal,
     u: 0,
+    limites: c.limites,
   }));
   for (const o of opcoes.obstaculos ?? []) {
     itens.push({ indice: -1, s: voltaDe(o.progresso) * volta, ideal: o.lado, fixo: o.lado, u: 0 });
@@ -166,11 +173,11 @@ export function arrumarCarros(
     vistos.add(item.indice);
     const antes = estado.carros.get(item.indice);
     const desvioAntes = antes ? antes.alvo - item.ideal : 0;
-    let melhor = prender(item.ideal);
+    let melhor = prender(item.ideal, item);
     let menor = Infinity;
     const tentados: number[] = [];
     for (const k of [0, -1, 1, -2, 2]) {
-      const lado = prender(item.ideal + k * LADO_A_LADO);
+      const lado = prender(item.ideal + k * LADO_A_LADO, item);
       if (tentados.some((t) => Math.abs(t - lado) < 0.5)) continue;
       tentados.push(lado);
       const apego = antes && antes.desde < SEGURA_A_FAIXA ? 2.5 : 0.6;
@@ -203,8 +210,8 @@ export function arrumarCarros(
     estado.carros.set(item.indice, {
       alvo: melhor,
       desde: trocou ? 0 : antes.desde + dt,
-      atual: prender(atual),
-      anterior: antes ? antes.atual : prender(atual),
+      atual: prender(atual, item),
+      anterior: antes ? antes.atual : prender(atual, item),
       recuo: antes?.recuo ?? 0,
     });
   }

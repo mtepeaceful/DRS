@@ -22,6 +22,7 @@ import {
   type CarroNoDesenho,
   type CarroNoPit,
   desenharCorrida,
+  ondeOCarroAparece,
 } from './desenhar';
 import { fotoDoCarro, fotosDoSolDoCarro } from './pitPopNaTela';
 import { quadroDaVoltaRapida } from './quadro';
@@ -31,7 +32,8 @@ import type { MensagemDoRadio } from './radio';
 import { DICAS_DAS_PISTAS } from './dicasDasPistas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
-import { passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import { centroQueSegue, novaCameraQueSegue, passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import { pontoNaLinhaIdeal } from './linhaIdeal';
 
 const TEXTOS = {
   pt: {
@@ -231,6 +233,7 @@ export function ClassificacaoNaTela({
   const prontoRef = useRef<HTMLButtonElement | null>(null);
   // A câmera segue quem está na volta rápida (você, quando é a sua vez); Z mostra a pista inteira.
   const camera = useRef<CameraDaCorrida | null>(null);
+  const cameraQueSegue = useRef(novaCameraQueSegue());
   const [pistaInteira, setPistaInteira] = useState(false);
   const pistaInteiraAtual = useRef(pistaInteira);
   useEffect(() => {
@@ -530,22 +533,35 @@ export function ClassificacaoNaTela({
         const seguido = naPista.includes(voce) ? voce : undefined;
         const indiceDoSeguido = seguido === undefined ? -1 : naPista.indexOf(seguido);
         const noPitDoSeguido = noPit.get(indiceDoSeguido);
-        let alvo: CameraDaCorrida = { x: 500, y: 500, zoom: 1 };
-        if (seguido !== undefined && !pistaInteiraAtual.current && !reduzido()) {
-          const p = progresso.get(seguido) ?? 0;
-          const [x, y] = noPitDoSeguido
-            ? [noPitDoSeguido.x, noPitDoSeguido.y]
-            : pista.pontoEm(p + 0.008);
-          // Calma como na corrida: zoom em faixa estreita, mudando devagar.
-          const kmh = noPitDoSeguido ? 80 : pista.velocidadeEm(p);
-          alvo = { x, y, zoom: zoomPelaVelocidade(kmh) };
-        }
-        const atual = camera.current ?? alvo;
-        const suave = segundos ? 1 - Math.exp(-segundos * 4) : 1;
+        // A mesma câmera da corrida: presa no seu carro, olhando um pouco à frente.
+        const seguir = seguido !== undefined && !pistaInteiraAtual.current && !reduzido();
+        const p = seguido === undefined ? 0 : (progresso.get(seguido) ?? 0);
+        const kmh = noPitDoSeguido ? 80 : pista.velocidadeEm(p);
+        const [centroX, centroY] = centroQueSegue(
+          cameraQueSegue.current,
+          seguir
+            ? {
+                carro: noPitDoSeguido
+                  ? [noPitDoSeguido.x, noPitDoSeguido.y]
+                  : ondeOCarroAparece(pista, indiceDoSeguido, p),
+                frente: noPitDoSeguido
+                  ? [
+                      noPitDoSeguido.x + Math.cos(noPitDoSeguido.direcao),
+                      noPitDoSeguido.y + Math.sin(noPitDoSeguido.direcao),
+                    ]
+                  : pontoNaLinhaIdeal(pista, p + 0.01),
+                kmh,
+              }
+            : null,
+          [500, 500],
+          segundos,
+        );
+        const zoomAlvo = seguir ? zoomPelaVelocidade(kmh) : 1;
+        const atual = camera.current ?? { x: centroX, y: centroY, zoom: zoomAlvo };
         camera.current = {
-          x: atual.x + (alvo.x - atual.x) * suave,
-          y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: segundos ? passoDoZoom(atual.zoom, alvo.zoom, segundos) : alvo.zoom,
+          x: centroX,
+          y: centroY,
+          zoom: segundos ? passoDoZoom(atual.zoom, zoomAlvo, segundos) : zoomAlvo,
         };
         desenharCorrida(
           contexto,

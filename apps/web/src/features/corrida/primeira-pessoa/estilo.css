@@ -167,3 +167,74 @@ body.na-tela #dica,
 body.na-tela #cam {
   display: none;
 }
+
+/* As câmeras (Livre 360°, Atrás, T-Cam, Halo, Piloto) e o carro em foco (◀ ▶). */
+#cams {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  pointer-events: auto;
+}
+body.na-tela #cams {
+  top: 12px;
+}
+#cams button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #ffffff40;
+  border-radius: 999px;
+  background: #0b0d12cc;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#cams button[aria-pressed='true'] {
+  background: #fff;
+  color: #0b0d12;
+}
+#cams button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+#cams #foco {
+  align-self: center;
+  background: #e10600;
+}
+body > canvas:not(#pitpop) {
+  cursor: grab;
+}
+body[data-girando='sim'] > canvas:not(#pitpop) {
+  cursor: grabbing;
+}
+#dica-livre {
+  position: absolute;
+  top: 96px;
+  right: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+body.na-tela #dica-livre {
+  top: 58px;
+}
+body[data-camera='livre']:not([data-mexeu='sim']) #dica-livre {
+  opacity: 0.85;
+}
+@media (max-width: 600px) {
+  #cams button {
+    min-height: 32px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  #dica-livre {
+    display: none;
+  }
+}

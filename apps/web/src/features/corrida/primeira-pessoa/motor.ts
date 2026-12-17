@@ -47,6 +47,7 @@ import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
 import { coresDosCarros } from '../cores';
 import { lerPonte } from './ponte';
+import { criarOrbita } from './orbita';
 import { aplicarTinta } from '../../garagem/tinta';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
 import type { ModeloDoSite } from '../../garagem/modelos';
@@ -71,7 +72,10 @@ if (DA_TELA) document.body.classList.add('na-tela');
 const ID = FOTO?.corrida.circuito ?? q.get('pista') ?? 'monza';
 /** Índice do seu carro na corrida (0 na corrida montada aqui). */
 const VOCE = FOTO?.voce ?? 0;
-let CAMERA = (q.get('camera') ?? 'cockpit') as 'cockpit' | 'halo' | 'tcam' | 'chase' | 'cima';
+// Na tela da corrida começa na câmera livre (3ª pessoa, 360°): dá para ver a sua pintura.
+let CAMERA = (q.get('camera') ?? (DA_TELA ? 'livre' : 'cockpit')) as
+  'livre' | 'cockpit' | 'halo' | 'tcam' | 'chase' | 'cima';
+const INGLES = q.get('lang') === 'en';
 const NIVEL = (q.get('nivel') ?? 'medio') as 'leve' | 'medio';
 const CHUVA = DA_TELA ? DA_TELA.chuva() : q.get('chuva') === '1';
 const MEDIR = q.get('medir') === '1';
@@ -2185,17 +2189,66 @@ async function montarCarro(modelo: string, s: number, ritmo: number, meu: boolea
 // ---------- câmeras e acabamento de lente ----------
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 12000);
 const POSES = {
+  // A livre usa só o campo de visão: a posição vem da órbita (orbita.ts).
+  livre: { pos: new THREE.Vector3(-7.5, 2.1, 0), olha: new THREE.Vector3(4, 0.8, 0), fov: 58 },
   cockpit: { pos: new THREE.Vector3(0.32, 0.82, 0), olha: new THREE.Vector3(10, 0.52, 0), fov: 76 },
   halo: { pos: new THREE.Vector3(0.3, 1.04, 0), olha: new THREE.Vector3(10, 0.74, 0), fov: 74 },
   tcam: { pos: new THREE.Vector3(-0.12, 1.36, 0), olha: new THREE.Vector3(10, 0.5, 0), fov: 66 },
   chase: { pos: new THREE.Vector3(-7.5, 2.1, 0), olha: new THREE.Vector3(4, 0.8, 0), fov: 56 },
   cima: { pos: new THREE.Vector3(-40, 160, 0.01), olha: new THREE.Vector3(60, 0, 0), fov: 60 },
 };
+const ORDEM_DAS_CAMERAS = ['livre', 'chase', 'tcam', 'halo', 'cockpit'] as const;
+const NOMES_DAS_CAMERAS = INGLES
+  ? { livre: 'Free 360°', chase: 'Chase', tcam: 'T-Cam', halo: 'Halo', cockpit: 'Driver' }
+  : { livre: 'Livre 360°', chase: 'Atrás', tcam: 'T-Cam', halo: 'Halo', cockpit: 'Piloto' };
+// A câmera livre: arrastar gira em volta do carro, roda/pinça aproxima (orbita.ts).
+const orbita = criarOrbita(renderer.domElement, () => {
+  if (CAMERA !== 'livre') trocarCamera('livre');
+  document.body.dataset.mexeu = 'sim';
+});
+setTimeout(() => (document.body.dataset.mexeu = 'sim'), 12_000);
+function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
+  CAMERA = nova;
+  for (const botao of document.querySelectorAll<HTMLButtonElement>('#cams [data-cam]'))
+    botao.setAttribute('aria-pressed', String(botao.dataset.cam === nova));
+}
+{
+  // Os botões das câmeras (também dentro da tela da corrida, onde o C não chega).
+  const barra = document.getElementById('cams');
+  if (barra) {
+    for (const nome of ORDEM_DAS_CAMERAS) {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.dataset.cam = nome;
+      botao.textContent = NOMES_DAS_CAMERAS[nome];
+      botao.addEventListener('click', () => trocarCamera(nome));
+      barra.insertBefore(botao, document.getElementById('foco-antes'));
+    }
+    const antes = document.getElementById('foco-antes');
+    const depois = document.getElementById('foco-depois');
+    antes?.addEventListener('click', () => focarProximo(-1));
+    depois?.addEventListener('click', () => focarProximo(1));
+    if (INGLES) {
+      barra.setAttribute('aria-label', 'Camera');
+      antes?.setAttribute('aria-label', 'Previous car');
+      depois?.setAttribute('aria-label', 'Next car');
+      const dica = document.getElementById('dica-livre');
+      if (dica)
+        dica.textContent = 'Drag to orbit · wheel or pinch: zoom · double-click: behind the car';
+    }
+    trocarCamera(CAMERA === 'cima' ? 'livre' : CAMERA);
+    if (q.get('camera') === 'cima') CAMERA = 'cima';
+  }
+}
 addEventListener('keydown', (e) => {
   if (e.key === 'c' || e.key === 'C') {
-    const ordem = ['cockpit', 'halo', 'tcam', 'chase'] as const;
-    CAMERA = ordem[(ordem.indexOf(CAMERA as (typeof ordem)[number]) + 1) % 4]!;
+    const ordem = ORDEM_DAS_CAMERAS;
+    trocarCamera(ordem[(ordem.indexOf(CAMERA as (typeof ordem)[number]) + 1) % ordem.length]!);
   }
+  if (e.key === 'v' || e.key === 'V') orbita.voltarParaTras();
+  if (e.key === '+' || e.key === '=') orbita.aproximar(1 / 1.25);
+  if (e.key === '-' || e.key === '_') orbita.aproximar(1.25);
+  if (e.key === '[' || e.key === ']') focarProximo(e.key === ']' ? 1 : -1);
 });
 
 // Antisserrilhado: MSAA 4x no quadro do compositor (bordas do carro, muros, alambrado)
@@ -2637,6 +2690,24 @@ interface Carro3D extends Carro {
 }
 let eu: Carro3D;
 const outros: Carro3D[] = [];
+/** O carro em que a câmera está: o seu, ou outro que você escolheu (aqui ou na tela da corrida). */
+let focoK: number | null = null;
+function carroEmFoco(): Carro3D {
+  const k = DA_TELA?.foco ? DA_TELA.foco() : focoK;
+  if (k === null || k === undefined || !eu || k === eu.k) return eu;
+  return outros.find((c) => c.k === k) ?? eu;
+}
+/** O próximo (ou o anterior) na ordem da corrida, entre os carros que têm modelo. */
+function focarProximo(passo: 1 | -1) {
+  if (!eu) return;
+  const posicao = (k: number) => ultimoQuadro?.carros[k]?.posicao ?? k;
+  const lista = [eu, ...outros].sort((a, b) => posicao(a.k) - posicao(b.k));
+  const agora = lista.indexOf(carroEmFoco());
+  const proximo = lista[(agora + passo + lista.length) % lista.length]!;
+  const k = proximo === eu ? null : proximo.k;
+  if (DA_TELA?.focar) DA_TELA.focar(k);
+  else focoK = k;
+}
 const VER_ATRAS = 150;
 const VER_FRENTE = leve ? 300 : 800;
 
@@ -3497,8 +3568,9 @@ function quadro(agora: number) {
     }
     resolverPista(pendentes, dt);
     // Rivais: só os que estão perto aparecem (os outros não pesam na placa de vídeo).
+    const focado = carroEmFoco();
     for (const c of outros) {
-      let d = (Q.carros[c.k]!.progresso - Q.carros[VOCE]!.progresso) * COMPRIMENTO;
+      let d = (Q.carros[c.k]!.progresso - Q.carros[focado.k]!.progresso) * COMPRIMENTO;
       d = (((d % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
       c.raiz.visible = Q.carros[c.k]!.ativo && d > -VER_ATRAS && d < VER_FRENTE;
       c.sombra.visible = c.raiz.visible;
@@ -3629,12 +3701,14 @@ function quadro(agora: number) {
   else marcha = 1;
 
   // Túnel: o céu e os reflexos somem, sobra a luz das lâmpadas.
-  tunel += ((noTunel(eu.sAnterior ?? 0) ? 1 : 0) - tunel) * Math.min(1, dt * 5);
+  // A câmera (e a luz e a sombra) vão no carro em foco.
+  const foco = carroEmFoco();
+  tunel += ((noTunel(foco.sAnterior ?? 0) ? 1 : 0) - tunel) * Math.min(1, dt * 5);
   ceuLuz.intensity = LUZ_BASE.ceu * (1 - tunel * 0.75) + tunel * 0.25;
   sol.intensity = LUZ_BASE.sol * (1 - tunel);
   cena.environmentIntensity = (NOITE0 ? 0.12 : 0.3) * (1 - tunel * 0.8);
-  sol.position.copy(eu.raiz.position).addScaledVector(luzDir, 120);
-  sol.target.position.copy(eu.raiz.position);
+  sol.position.copy(foco.raiz.position).addScaledVector(luzDir, 120);
+  sol.target.position.copy(foco.raiz.position);
   cena.traverse((o) => {
     if (o.userData.esfera)
       ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive.setHSL(
@@ -3665,24 +3739,33 @@ function quadro(agora: number) {
   giro += dt * (20 + 45 * rpmAgora);
   // Vibração do motor: cresce com o giro (não só com a velocidade).
   const tremor =
-    calmo || CAMERA === 'chase'
+    calmo || CAMERA === 'chase' || CAMERA === 'livre' || foco !== eu
       ? 0
       : (0.0012 + 0.004 * rpmAgora * rpmAgora) * Math.sin(giro) * Math.sin(giro * 1.7);
-  eu.raiz.updateMatrixWorld(true);
-  camera.position
-    .copy(pose.pos)
-    .add(new THREE.Vector3(cabeca, tremor, 0))
-    .applyMatrix4(eu.raiz.matrixWorld);
-  camera.up
-    .set(0, 1, 0)
-    .applyAxisAngle(new THREE.Vector3(1, 0, 0), rolagem)
-    .transformDirection(eu.raiz.matrixWorld);
-  camera.lookAt(
-    pose.olha
-      .clone()
-      .add(new THREE.Vector3(0, arfagem * 10 - (calmo ? 0 : tranco * 0.06), 0))
-      .applyMatrix4(eu.raiz.matrixWorld),
-  );
+  foco.raiz.updateMatrixWorld(true);
+  // O balanço da cabeça é do seu carro (a física dele); nos outros, a câmera vai firme.
+  const doOutro = foco !== eu;
+  if (CAMERA === 'livre') {
+    const { posicao, centro } = orbita.pose(foco.raiz, dt);
+    camera.position.copy(posicao);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(centro);
+  } else {
+    camera.position
+      .copy(pose.pos)
+      .add(new THREE.Vector3(doOutro ? 0 : cabeca, tremor, 0))
+      .applyMatrix4(foco.raiz.matrixWorld);
+    camera.up
+      .set(0, 1, 0)
+      .applyAxisAngle(new THREE.Vector3(1, 0, 0), doOutro ? 0 : rolagem)
+      .transformDirection(foco.raiz.matrixWorld);
+    camera.lookAt(
+      pose.olha
+        .clone()
+        .add(new THREE.Vector3(0, doOutro ? 0 : arfagem * 10 - (calmo ? 0 : tranco * 0.06), 0))
+        .applyMatrix4(foco.raiz.matrixWorld),
+    );
+  }
   ceu.position.copy(camera.position);
   // Campo de visão abre com a velocidade e mais um pouco enquanto acelera forte.
   const fov =
@@ -3709,7 +3792,15 @@ function quadro(agora: number) {
   el('lim').textContent = `LIMITADOR ${Math.round(limitador)}`;
   el('volta').textContent = textoVolta;
   el('pos').textContent = textoPos;
+  const nomeDoFoco =
+    foco === eu ? '' : (DTO.carros[foco.k]?.piloto?.sigla ?? `#${foco.k + 1}`).toUpperCase();
+  const etiquetaDoFoco = el('foco');
+  if (etiquetaDoFoco.textContent !== nomeDoFoco) {
+    etiquetaDoFoco.textContent = nomeDoFoco;
+    etiquetaDoFoco.hidden = !nomeDoFoco;
+  }
   el('cam').textContent = {
+    livre: 'CÂMERA: LIVRE 360°',
     cima: 'DE CIMA',
     cockpit: 'CÂMERA: OLHOS DO PILOTO',
     halo: 'CÂMERA: ACIMA DO HALO',

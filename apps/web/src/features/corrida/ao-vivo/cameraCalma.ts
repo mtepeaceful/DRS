@@ -3,9 +3,12 @@
  * sem giro, e um zoom que muda pouco e devagar.
  */
 
-/** Zoom mais longe (reta rápida) e mais perto (curva lenta). Faixa estreita. */
-export const ZOOM_LONGE = 5.2;
-export const ZOOM_PERTO = 6.2;
+/**
+ * Zoom mais longe (reta rápida) e mais perto (curva lenta). Faixa estreita.
+ * 12% mais perto desde que o carro do 2D ficou na proporção real (desenhar.ts).
+ */
+export const ZOOM_LONGE = 5.8;
+export const ZOOM_PERTO = 6.95;
 /** Abaixo disso (km/h) a câmera está no mais perto; acima de RETA, no mais longe. */
 const KMH_DA_CURVA = 110;
 const KMH_DA_RETA = 290;

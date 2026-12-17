@@ -15,6 +15,10 @@ export interface PonteDaPrimeiraPessoa {
   visivel?: () => boolean;
   /** O 3D avisa quando os carros carregaram. */
   aoFicarPronto?: () => void;
+  /** O carro em que a câmera está (null = o seu); o mesmo do 2D. */
+  foco?: () => number | null;
+  /** O 3D pede para focar outro carro (setas da barra de câmeras). */
+  focar?: (indice: number | null) => void;
 }
 
 export const PONTE_DA_PRIMEIRA_PESSOA = 'drsPrimeiraPessoa';

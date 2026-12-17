@@ -55,11 +55,12 @@ export interface CarroNoDesenho {
 }
 
 /**
- * O carro na escala da pista: um F1 tem ~5,6 m e a pista ~13 m, então o carro
- * (44 no desenho) fica com ~20 unidades numa pista de 40. A câmera chega mais
- * perto para ele continuar grande na tela.
+ * O carro na mesma proporção do 3D (e da F1 real): lá o modelo tem 5,86 m numa
+ * pista de 13 m (45% da largura). Aqui o carro (44 no desenho) fica com 18
+ * unidades numa pista de 40. A câmera que segue chega mais perto
+ * (cameraCalma.ts) para ele continuar do mesmo tamanho na tela.
  */
-export const ESCALA_DO_CARRO = 0.46;
+export const ESCALA_DO_CARRO = 0.41;
 /** Comprimento do carro no desenho, antes da escala. */
 const COMPRIMENTO_DO_CARRO = 44;
 
@@ -439,6 +440,22 @@ function centroNoLimite(centro: number, metade: number) {
   return minimo >= maximo ? 500 : Math.min(maximo, Math.max(minimo, centro));
 }
 
+/**
+ * O que a câmera mostra numa tela deste tamanho: o zoom de verdade, a escala
+ * (pixels por unidade do mundo) e o centro já preso dentro da pista.
+ * A câmera livre (cameraLivre.ts) usa a mesma conta para arrastar e dar zoom.
+ */
+export function vistaDaCamera(largura: number, altura: number, camera: CameraDaCorrida) {
+  const zoom = Math.max(1, camera.zoom);
+  const escala = (Math.min(largura, altura) / (1000 + MARGEM * 2)) * zoom;
+  return {
+    zoom,
+    escala,
+    centroX: centroNoLimite(camera.x, largura / (2 * escala)),
+    centroY: centroNoLimite(camera.y, altura / (2 * escala)),
+  };
+}
+
 const AMBAR = '#f5c400';
 
 /** Quanto a vaga do grid fica para o lado do centro da pista (a pista tem 40 de largura). */
@@ -477,10 +494,7 @@ export function desenharCorrida(
   prova: EstadoDaProva = {},
 ) {
   const camera = prova.camera ?? CAMERA_DA_PISTA;
-  const zoom = Math.max(1, camera.zoom);
-  const escala = (Math.min(largura, altura) / (1000 + MARGEM * 2)) * zoom;
-  const centroX = centroNoLimite(camera.x, largura / (2 * escala));
-  const centroY = centroNoLimite(camera.y, altura / (2 * escala));
+  const { zoom, escala, centroX, centroY } = vistaDaCamera(largura, altura, camera);
   // Os textos crescem menos que a pista no zoom, para não tapar os carros; de
   // perto (zoom acima de 3) ficam do mesmo tamanho na tela.
   const letra = zoom <= 3 ? 1 / Math.sqrt(zoom) : Math.sqrt(3) / zoom;

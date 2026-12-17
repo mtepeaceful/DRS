@@ -8,6 +8,7 @@ import { CIRCUITOS_DA_CORRIDA, type CircuitoDaCorrida } from './corrida.js';
 import { carrosOficiais } from './corrida-da-garagem.js';
 import {
   type AcertoDoCarro,
+  type Atributo,
   atributosDoCarro,
   type IdDaCategoria,
   type Montagem,
@@ -41,6 +42,8 @@ export interface CarroDeProva {
   montagem: Montagem;
   /** Sem acerto, a equipe acerta sozinha (como no automático). */
   acerto?: AcertoDoCarro | undefined;
+  /** Os atributos prontos (com as evoluções do inventário ou do god mode); sem eles, os da montagem. */
+  atributos?: Record<Atributo, number> | undefined;
 }
 
 export interface OpcoesDaProva {
@@ -106,7 +109,7 @@ export function correrNaProva(
       id: 'prova',
       nome: 'Prova',
       equipe: carro.equipe,
-      atributos: atributosDoCarro(equipe, carro.montagem),
+      atributos: carro.atributos ?? atributosDoCarro(equipe, carro.montagem),
       montagem: carro.montagem,
       estrategia: { pneus: 'medio-duro', motor: 'normal' },
       ...(carro.acerto ? { acerto: carro.acerto } : {}),

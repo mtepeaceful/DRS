@@ -1,4 +1,4 @@
-import type { VoltaDaCorrida } from '@drs/contracts';
+import { IDS_DOS_CIRCUITOS, type VoltaDaCorrida } from '@drs/contracts';
 import { describe, expect, it } from 'vitest';
 import { faseDoSafetyCar } from '../src/features/corrida/ao-vivo/desenhar';
 import { janelaDoDrs, temDueloDeDrs } from '../src/features/corrida/ao-vivo/duelo';
@@ -13,6 +13,7 @@ import {
   type PosicaoNaTela,
   ARRANQUE,
   posicaoNoRelogio,
+  VAGAS_NO_GRID,
 } from '../src/features/corrida/ao-vivo/relogio';
 import { pistaDoCircuito } from '../src/features/corrida/pista';
 import { corridaTerminada } from './corrida-de-teste';
@@ -196,7 +197,8 @@ describe('largada de F1 no grid', () => {
 
       // Da arrancada até a linha: a fila não se inverte e, no mesmo lado, ninguém encosta.
       const passo = 0.02;
-      const comprimento = 30 / grid.vaga;
+      // A volta em metros: no mesmo lado, ninguém chega a menos de um carro e pouco.
+      const comprimento = grid.metros / grid.vaga;
       for (let t = -ARRANQUE; t < 12; t += passo) {
         const posicoes = ordem.map((indice) => em(indice, t));
         for (let i = 1; i < posicoes.length; i += 1) {
@@ -211,7 +213,9 @@ describe('largada de F1 no grid', () => {
             Math.abs(frente.noGrid ?? 0) > 0.5 &&
             Math.abs(mesmoLado.noGrid ?? 0) > 0.5
           ) {
-            expect((frente.progresso - mesmoLado.progresso) * comprimento).toBeGreaterThan(22);
+            expect((frente.progresso - mesmoLado.progresso) * comprimento).toBeGreaterThan(
+              1.2 * grid.metros,
+            );
           }
         }
         // Sem pulo: ninguém anda mais que uma vaga num quadro.
@@ -223,4 +227,29 @@ describe('largada de F1 no grid', () => {
       }
     });
   }
+});
+
+describe('o grid cabe na reta antes da linha', () => {
+  it('em todas as pistas, de 8 a 16 m por vaga e o último carro antes da curva', () => {
+    for (const id of IDS_DOS_CIRCUITOS) {
+      const pista = pistaDoCircuito(id);
+      if (!pista?.tracado) throw new Error(`sem traçado: ${id}`);
+      const { N, PASSO, curvaLisa } = pista.tracado;
+      const grid = gridDaPista(pista);
+      expect(grid.metros).toBeGreaterThanOrEqual(8);
+      expect(grid.metros).toBeLessThanOrEqual(16);
+      expect(grid.vaga * N * PASSO).toBeCloseTo(grid.metros, 6);
+      // Do último carro (23ª vaga) até a linha: nada com raio abaixo de 150 m,
+      // menos onde a reta é curta demais até para vagas de 8 m (México).
+      const ultimo = (VAGAS_NO_GRID - 0.5) * grid.metros;
+      if (grid.metros > 8) {
+        for (let s = 0; s <= ultimo; s += PASSO) {
+          const i = (N - Math.round(s / PASSO)) % N;
+          expect(Math.abs(curvaLisa[i] ?? 0), `${id} a ${s.toFixed(0)} m`).toBeLessThanOrEqual(
+            1 / 150,
+          );
+        }
+      }
+    }
+  });
 });

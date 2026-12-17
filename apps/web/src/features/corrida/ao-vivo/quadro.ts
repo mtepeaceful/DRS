@@ -14,7 +14,7 @@ import { janelaDoDrs, temDueloDeDrs } from './duelo';
 import {
   ARRANQUE,
   diferencaParaOLider,
-  type GridNaPista,
+  gridDaPista,
   type MapaDaVolta,
   ordemNaTela,
   type PosicaoNaTela,
@@ -93,25 +93,11 @@ export interface OpcoesDoQuadro {
   rivais?: ReadonlySet<number> | undefined;
 }
 
-/** A distância entre duas vagas do grid no mundo (~8 m na escala do carro, que tem ~20). */
-const VAGA_NO_MUNDO = 30;
-const GRIDS = new WeakMap<Pista, GridNaPista>();
+export { gridDaPista } from './relogio';
 
-/** O grid de largada desta pista: a distância entre vagas em voltas. */
-export function gridDaPista(pista: Pick<Pista, 'pontos'>): GridNaPista {
-  let grid = GRIDS.get(pista as Pista);
-  if (!grid) {
-    let total = 0;
-    const { pontos } = pista;
-    for (let i = 0; i < pontos.length; i += 1) {
-      const a = pontos[i] ?? [0, 0];
-      const b = pontos[(i + 1) % pontos.length] ?? [0, 0];
-      total += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }
-    grid = { vaga: total > 0 ? VAGA_NO_MUNDO / total : 0.006 };
-    GRIDS.set(pista as Pista, grid);
-  }
-  return grid;
+/** Na volta 1 o velocímetro sobe ~45 km/h por segundo desde a arrancada na vaga. */
+function kmhDaLargada(t: number, progresso: number, kmh: number) {
+  return progresso < 1 ? Math.min(kmh, Math.max(0, (t + ARRANQUE) * 45)) : kmh;
 }
 
 /** O quadro da corrida no relógio `t`. */
@@ -156,19 +142,23 @@ export function quadroDaCorrida(
       ponto: [x, y],
       direcao: Math.atan2(fy - y, fx - x),
       faixa: 0,
-      // No grid parado: 0; na arrancada, sobe ~45 km/h por segundo até a velocidade da pista.
-      kmh:
+      // No grid parado: 0; na arrancada, sobe ~45 km/h por segundo até a velocidade da pista
+      // (e, na volta 1, nunca acima disso). O 2D e o 3D mostram este mesmo número.
+      kmh: kmhDaLargada(
+        t,
+        posicao.progresso,
         posicao.ativo && !posicao.noBox
           ? (posicao.noGrid ? Math.min(1, Math.max(0, ((t + ARRANQUE) * 45) / 300)) : 1) *
-            (circuito?.comprimento
-              ? velocidadeDeVerdade(
-                  pista,
-                  circuito,
-                  fracao,
-                  daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
-                ) * (comOvertake ? 1 + OVERTAKE_NA_HORA.ganhoPorSegundo : 1)
-              : pista.velocidadeEm(fracao))
+              (circuito?.comprimento
+                ? velocidadeDeVerdade(
+                    pista,
+                    circuito,
+                    fracao,
+                    daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
+                  ) * (comOvertake ? 1 + OVERTAKE_NA_HORA.ganhoPorSegundo : 1)
+                : pista.velocidadeEm(fracao))
           : 0,
+      ),
       noBox: posicao.noBox,
       ativo: posicao.ativo,
       composto: pneu?.composto ?? null,

@@ -33,7 +33,7 @@ import {
   type VoltaDaCorrida,
   voltasDaCorrida,
 } from '@drs/contracts';
-import { quadroDaCorrida, type QuadroDaCorrida } from '../ao-vivo/quadro';
+import { gridDaPista, quadroDaCorrida, type QuadroDaCorrida } from '../ao-vivo/quadro';
 import {
   boxDaEquipe,
   equipesNaOrdem,
@@ -41,7 +41,7 @@ import {
   type ParadaNaTela,
   paradaNoRelogio,
 } from '../ao-vivo/box';
-import { posicaoNoRelogio, tempoEm } from '../ao-vivo/relogio';
+import { posicaoNoRelogio, tempoEm, VAGAS_NO_GRID } from '../ao-vivo/relogio';
 import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from '../ao-vivo/pitPop';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
@@ -898,9 +898,13 @@ faixa(
     2.5,
     6,
   );
-  for (let k = 0; k < 20; k += 1) {
-    const i = N - 4 - k * 3; // 8 m entre um carro e outro, lado alternado
-    const l = k % 2 ? -1 : 1;
+  // As vagas do grid: as mesmas do 2D e do relógio (gridDaPista), uma marca na frente de
+  // cada carro, lado alternado (a pole do lado oposto ao do 2D: y da tela = z do mundo).
+  const vaga = gridDaPista(pista).metros;
+  for (let k = 0; k < VAGAS_NO_GRID; k += 1) {
+    const frente = (k + 0.5) * vaga - 2.9;
+    const i = N - 1 - Math.round(frente / PASSO);
+    const l = k % 2 ? 1 : -1;
     faixa(
       () => l * 1.2,
       () => l * 4.6,
@@ -1213,8 +1217,14 @@ const MURO_MAIS_LONGE = (x: number, z: number) => LIVRE(x, z);
   arquibancada(0, 1, de2(40));
   for (const [, fracao] of dados.curvas) {
     const alvo = Math.round(fracao * A2);
+    // O mesmo ápice do 2D (cenario.ts): a fração já é a da curva, só acerta o fundo dela.
     let melhor = alvo;
-    for (let d = -36; d <= 36; d += 1) if (DOIS.vel(alvo + d) < DOIS.vel(melhor)) melhor = alvo + d;
+    for (let passo = 0; passo < 10; passo += 1) {
+      const antes = DOIS.vel(melhor - 1),
+        depois = DOIS.vel(melhor + 1);
+      if (antes >= DOIS.vel(melhor) && depois >= DOIS.vel(melhor)) break;
+      melhor += depois < antes ? 1 : -1;
+    }
     arquibancada(de2(melhor), foraDa(melhor), de2(16));
   }
   const concreto = std({ color: '#8a8d92', roughness: 0.9 });
@@ -2775,6 +2785,8 @@ function ladoDoPiloto(
 /** Lado na pista: a mesma regra do 2D (desenhar.ts): colado no da frente, sai para o lado oposto. */
 const COLADO = 0.008;
 const DESVIO = (10 / 40) * MEIA * 2; // 10 de 40 de largura no 2D → metros
+/** O meio da vaga do grid a partir do meio da pista (a marca vai de 1,2 a 4,6 m). */
+const LADO_DA_VAGA_3D = 2.9;
 function ladosDoQuadro(Q: QuadroDaCorrida, noPit: Set<number>) {
   const lados = new Map<number, number>();
   const naPista = Q.posicoes
@@ -3455,10 +3467,24 @@ function quadro(agora: number) {
             Q.posicoes[c.k]!.noTempo!) /
           h;
         const kmhReal = qc.ativo ? pista.velocidadeNaVolta(qc.fracao, COMPRIMENTO * 3.6 * rate) : 0;
-        if (qc.ativo) pendentes.push({ c, s: c.p3, lado: lados.get(c.k) ?? 0, kmh: kmhReal });
+        // No grid: na vaga pintada (lado alternado, 2,9 m do meio), entrando aos poucos no
+        // traçado depois da largada. O lado do 2D é o oposto do 3D (y da tela = z do mundo).
+        const g = Q.posicoes[c.k]?.noGrid ?? 0;
+        const naVaga = g ? -Math.sign(g) * LADO_DA_VAGA_3D - linhaEm(c.p3) : 0;
+        const lado = Math.abs(g) * naVaga + (1 - Math.abs(g)) * (lados.get(c.k) ?? 0);
+        if (qc.ativo)
+          pendentes.push({
+            c,
+            s: c.p3,
+            lado,
+            kmh: kmhReal,
+            ...(Math.abs(g) > 0.3 ? { devagar: true } : {}),
+          });
         else moverCarro(c, c.p3, 0, 0, dt, null);
         if (c === eu) {
-          kmh = kmhReal;
+          // O velocímetro mostra o km/h do quadro (quadro.ts), o MESMO número do 2D.
+          // O kmhReal (ritmo do trecho) só move rodas e marchas.
+          kmh = qc.ativo ? qc.kmh : 0;
           asaAberta = qc.drs === 'aberto';
         }
       }

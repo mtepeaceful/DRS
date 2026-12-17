@@ -225,7 +225,7 @@ export const DEPOIS_DA_VOLTA_RAPIDA = 0.22;
 export function naVoltaRapida(
   fracao: number,
   noPit: number,
-): { pit: NoPitLane | null; progresso: number } | null {
+): { pit: NoPitLane | null; progresso: number; alfa?: number } | null {
   if (fracao <= -SAIDA_NA_CLASSIFICACAO || fracao >= 1 + DEPOIS_DA_VOLTA_RAPIDA) return null;
   if (fracao < 0) {
     const k = 1 - -fracao / SAIDA_NA_CLASSIFICACAO;
@@ -241,5 +241,14 @@ export function naVoltaRapida(
     };
   }
   // A volta começa na saída do pit lane e termina na linha.
-  return { pit: null, progresso: MEIA_DO_PIT + fracao * (1 - MEIA_DO_PIT) };
+  const ritmo = 1 - MEIA_DO_PIT;
+  if (fracao <= 1) return { pit: null, progresso: MEIA_DO_PIT + fracao * ritmo };
+  // Depois da linha: tira o pé (a velocidade cai até a metade) e some aos poucos,
+  // em vez de sumir de uma vez no meio da pista a toda velocidade.
+  const x = (fracao - 1) / DEPOIS_DA_VOLTA_RAPIDA;
+  return {
+    pit: null,
+    progresso: 1 + DEPOIS_DA_VOLTA_RAPIDA * ritmo * (x - (x * x) / 4),
+    alfa: x < 0.55 ? 1 : Math.max(0, 1 - (x - 0.55) / 0.45),
+  };
 }

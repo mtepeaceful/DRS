@@ -45,10 +45,12 @@ export interface NovaCorrida {
    * 14/15 = asa ativa de 2026: sai o DRS, a asa abre sozinha na reta.
    * 16/17 = peças com custo: quebra pela confiabilidade mais forte, Overtake ajuda mais.
    * 18/19 = integridade das peças: 7 peças que gastam, têm defeito, se machucam e se consertam no box.
+   * 20/21 = Overtake de 11 s, ligado na hora em que aperta.
+   * 22/23 = Overtake pela distância na pista na linha (retardatário também conta).
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
-    1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
+    1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

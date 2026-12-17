@@ -1010,7 +1010,7 @@ export class Corridas {
     if ((tipo === 'ranking' || tipo === 'desafio') && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 20,
+        versao: 22,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -1527,7 +1527,8 @@ export class Corridas {
       guardada.versao === 15 ||
       guardada.versao === 17 ||
       guardada.versao === 19 ||
-      guardada.versao === 21
+      guardada.versao === 21 ||
+      guardada.versao === 23
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -1547,7 +1548,8 @@ export class Corridas {
       guardada.versao === 14 ||
       guardada.versao === 16 ||
       guardada.versao === 18 ||
-      guardada.versao === 20
+      guardada.versao === 20 ||
+      guardada.versao === 22
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -1574,6 +1576,7 @@ export class Corridas {
                 pecasComCusto: guardada.versao >= 16,
                 desgasteDasPecas: guardada.versao >= 18,
                 overtakeNaHora: guardada.versao >= 20,
+                overtakeNaPista: guardada.versao >= 22,
                 ...largadaDoReplay(guardada.largada),
               },
               0,
@@ -1705,7 +1708,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 21,
+            versao: 23,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -1802,6 +1805,7 @@ export class Corridas {
         pecasComCusto: guardada.versao >= 17,
         desgasteDasPecas: guardada.versao >= 19,
         overtakeNaHora: guardada.versao >= 21,
+        overtakeNaPista: guardada.versao >= 23,
         ...largadaDoReplay(guardada.largada),
       },
       sala.porCarro,

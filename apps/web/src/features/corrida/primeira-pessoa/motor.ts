@@ -2678,6 +2678,9 @@ function ondeNoPit3D(k: number, p: ParadaNaTela, t: number, saiuEm?: number) {
 // ---------- os carros na cena ----------
 interface Carro3D extends Carro {
   k: number;
+  /** O caminho (m) no quadro anterior e a velocidade de verdade nele (m/s). */
+  sAlvoAntes?: number;
+  vNoCaminho?: number;
   /** Progresso suave (m) e velocidade (m/s): segue o quadro sem o degrau da troca de setor. */
   p3?: number;
   v3: number;
@@ -2830,7 +2833,7 @@ function ladoDoPiloto(
   s: number,
   lado2D: number,
   frente?: { d: number; lado: number },
-  atras?: { d: number; lado: number },
+  atras?: { d: number; lado: number; azul?: boolean },
 ) {
   const i = idx(s);
   const linha = linhaEm(s);
@@ -2848,8 +2851,14 @@ function ladoDoPiloto(
     const forca = Math.min(1, (40 - frente.d) / 20);
     alvo += (quer - linha - alvo) * forca;
   }
-  // Defesa: alguém a menos de 25 m atrás e curva chegando → fecha o lado de dentro.
-  if (atras && atras.d < 25 && reta && DENTRO[i] && CURVA_PERTO[i]! < 220) {
+  // Bandeira azul: quem vem atrás está uma volta na frente. O retardatário sai da linha
+  // (para o lado de fora da próxima curva) e deixa passar na primeira chance, sem brigar.
+  if (atras?.azul && atras.d < 70) {
+    const fora = DENTRO[i] ? -DENTRO[i]! : -(Math.sign(linha) || 1);
+    const quer = fora * (MEIA * 0.55);
+    alvo += (quer - linha - alvo) * Math.min(1, (70 - atras.d) / 35);
+  } else if (atras && atras.d < 25 && reta && DENTRO[i] && CURVA_PERTO[i]! < 220) {
+    // Defesa: alguém a menos de 25 m atrás e curva chegando → fecha o lado de dentro.
     const quer = DENTRO[i]! * (MEIA * 0.45);
     alvo += (quer - linha - alvo) * Math.min(1, (25 - atras.d) / 12) * 0.7;
   }
@@ -3433,10 +3442,18 @@ function moverCarro(
     z = p.z;
     sPista = sAlvo;
     // O carro aponta para onde anda: frente pelo caminho + o tanto que está indo de lado.
+    // A frente é a velocidade de verdade no caminho (com o "tirar o pé" e a hitbox), não o
+    // km/h do quadro: senão o carro anda de lado como caranguejo quando freia por trás de outro.
+    if (dt > 0 && c.sAlvoAntes !== undefined) {
+      const andou = sAlvo - c.sAlvoAntes;
+      if (Math.abs(andou) < 60) c.vNoCaminho = andou / dt;
+    }
+    if (dt > 0) c.sAlvoAntes = sAlvo;
+    const frente = Math.max(1, c.vNoCaminho ?? v);
     const i = idx(sAlvo);
     const tx = Math.cos(p.rumo),
       tz = -Math.sin(p.rumo);
-    rumo = -Math.atan2(v * tz + (c.vl ?? 0) * NZ(i), v * tx + (c.vl ?? 0) * NX(i));
+    rumo = -Math.atan2(frente * tz + (c.vl ?? 0) * NZ(i), frente * tx + (c.vl ?? 0) * NX(i));
   }
   const ds =
     c.sAnterior === undefined ? 0 : Math.hypot(x - c.raiz.position.x, z - c.raiz.position.z);
@@ -3484,14 +3501,16 @@ function resolverPista(pendentes: NaPista[], dt: number) {
     for (let i = 0; i < pendentes.length; i += 1) {
       const a = pendentes[i]!;
       let frente: { d: number; lado: number } | undefined,
-        atras: { d: number; lado: number } | undefined;
+        atras: { d: number; lado: number; azul: boolean } | undefined;
       let lado_a_lado = false;
       for (let j = 0; j < pendentes.length; j += 1) {
         if (j === i) continue;
         const d = dist(a.s, base[j]!.s);
         if (Math.abs(d) < 7 && Math.abs(base[j]!.lado - base[i]!.lado) < 4) lado_a_lado = true;
         if (d > 0.5 && d < 60 && (!frente || d < frente.d)) frente = { d, lado: base[j]!.lado };
-        if (d < -0.5 && d > -40 && (!atras || -d < atras.d)) atras = { d: -d, lado: base[j]!.lado };
+        // Atrás na pista mas uma volta (ou mais) na frente na corrida: bandeira azul.
+        if (d < -0.5 && d > -70 && (!atras || -d < atras.d))
+          atras = { d: -d, lado: base[j]!.lado, azul: base[j]!.s - a.s > COMPRIMENTO / 2 };
       }
       // Roda com roda: ninguém joga o carro em cima do outro, cada um segura a sua linha.
       // Quem está devagar (volta de saída ou de desaceleração, na classificação) fica fora da linha.
@@ -3584,28 +3603,58 @@ function resolverPista(pendentes: NaPista[], dt: number) {
     }
   }
   // A hitbox: nada atravessa um carro. Se as molas acima não deram conta (chicane lenta,
-  // fila na linha de chegada), quem vem atrás recua na hora o que falta para não encostar.
+  // fila na linha de chegada), separa na hora pelo lado mais curto: encostou de lado, abre
+  // de lado o que falta; encostou de frente, quem vem atrás recua o que falta. Como isso
+  // roda todo quadro, cada correção é do tamanho do que entrou num quadro (sem pulo).
   for (let i = 1; i < pendentes.length; i += 1) {
     const a = pendentes[i]!;
     for (let vez = 0; vez < 3; vez += 1) {
       const pa = a.c.raiz.position;
       const r = a.c.raiz.rotation.y;
-      let recuo = 0;
+      let pior: { lon: number; lat: number; b: NaPista } | null = null;
+      let fundo = 0;
       for (let j = 0; j < i; j += 1) {
-        const pb = pendentes[j]!.c.raiz.position;
+        const b = pendentes[j]!;
+        const pb = b.c.raiz.position;
         const dx = pb.x - pa.x;
         const dz = pb.z - pa.z;
         if (dx * dx + dz * dz > 64) continue;
         const lon = dx * Math.cos(r) - dz * Math.sin(r);
         const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
-        if (Math.abs(lat) < HITBOX_LARGURA && Math.abs(lon) < HITBOX_COMPRIMENTO)
-          recuo = Math.max(recuo, HITBOX_COMPRIMENTO - lon + 0.05);
+        const entrouLon = HITBOX_COMPRIMENTO - Math.abs(lon);
+        const entrouLat = HITBOX_LARGURA - Math.abs(lat);
+        if (entrouLon <= 0 || entrouLat <= 0) continue;
+        const quanto = Math.min(entrouLon, entrouLat);
+        if (quanto > fundo) {
+          fundo = quanto;
+          pior = { lon, lat, b };
+        }
       }
-      if (recuo <= 0) break;
-      a.c.atraso = (a.c.atraso ?? 0) + recuo;
-      a.c.atrasoAlvo = Math.max(a.c.atrasoAlvo ?? 0, a.c.atraso);
-      a.c.va = Math.min(0, a.c.va ?? 0);
-      moverCarro(a.c, a.s - a.c.atraso, a.lado, a.kmh, 0, null);
+      if (!pior) break;
+      const entrouLat = HITBOX_LARGURA - Math.abs(pior.lat) + 0.02;
+      const entrouLon = HITBOX_COMPRIMENTO - pior.lon + 0.05;
+      // De lado: o lado de a (no caminho) se afasta de b, se couber na pista.
+      const la = linhaEm(a.s) + a.c.lado;
+      const lb = linhaEm(pior.b.s) + pior.b.c.lado;
+      const sentido = la >= lb ? 1 : -1;
+      const lim = MEIA - 1.3;
+      const cabeDeLado = Math.abs(la + sentido * entrouLat) <= lim;
+      const cabeOutro = Math.abs(lb - sentido * entrouLat) <= lim;
+      if (entrouLat < entrouLon && cabeDeLado) {
+        a.c.lado += sentido * entrouLat;
+        if ((a.c.vl ?? 0) * sentido < 0) a.c.vl = 0;
+      } else if (entrouLat < entrouLon && cabeOutro) {
+        // Sem espaço do lado de a (na beira da pista): quem abre é o outro.
+        const b = pior.b;
+        b.c.lado -= sentido * entrouLat;
+        if ((b.c.vl ?? 0) * sentido > 0) b.c.vl = 0;
+        moverCarro(b.c, b.s - (b.c.atraso ?? 0), b.lado, b.kmh, 0, null);
+      } else {
+        a.c.atraso = (a.c.atraso ?? 0) + entrouLon;
+        a.c.atrasoAlvo = Math.max(a.c.atrasoAlvo ?? 0, a.c.atraso);
+        a.c.va = Math.min(0, a.c.va ?? 0);
+      }
+      moverCarro(a.c, a.s - (a.c.atraso ?? 0), a.lado, a.kmh, 0, null);
     }
   }
 }

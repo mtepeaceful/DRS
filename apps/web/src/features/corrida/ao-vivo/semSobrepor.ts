@@ -38,6 +38,19 @@ export interface CarroParaArrumar {
   ideal: number;
   /** O menor e o maior lado possível aqui (curva fechada: menos espaço por dentro). */
   limites?: readonly [number, number];
+  /**
+   * Quanto a volta encolhe neste lado (linhaIdeal.encolheNoLado): por dentro de
+   * uma curva fechada a mesma distância na linha ideal é menor na tela.
+   */
+  encolhe?: (lado: number) => number;
+  /**
+   * Os limites e o encolher onde o carro aparece de fato, `recuo` (mundo) atrás
+   * do tempo dele: com fila longa, o lugar do desenho é outro trecho da curva.
+   */
+  atras?: (recuo: number) => {
+    limites: readonly [number, number];
+    encolhe: (lado: number) => number;
+  };
 }
 
 /** Algo parado na pista que os carros respeitam (o safety car). */
@@ -80,7 +93,13 @@ interface Item {
   fixo?: number;
   u: number;
   limites?: readonly [number, number] | undefined;
+  encolhe?: ((lado: number) => number) | undefined;
+  atras?: CarroParaArrumar['atras'];
 }
+
+/** A fila precisa de mais espaço onde o caminho encolhe (por dentro da curva). */
+const naCurva = (item: { encolhe?: ((lado: number) => number) | undefined }, lado: number) =>
+  item.encolhe ? Math.max(0.4, Math.min(1, item.encolhe(lado))) : 1;
 
 const voltaDe = (p: number) => ((p % 1) + 1) % 1;
 
@@ -130,6 +149,8 @@ export function arrumarCarros(
     ideal: c.ideal,
     u: 0,
     limites: c.limites,
+    encolhe: c.encolhe,
+    atras: c.atras,
   }));
   for (const o of opcoes.obstaculos ?? []) {
     itens.push({ indice: -1, s: voltaDe(o.progresso) * volta, ideal: o.lado, fixo: o.lado, u: 0 });
@@ -172,6 +193,11 @@ export function arrumarCarros(
     }
     vistos.add(item.indice);
     const antes = estado.carros.get(item.indice);
+    if (item.atras && antes?.recuo) {
+      const la = item.atras(antes.recuo);
+      item.limites = la.limites;
+      item.encolhe = la.encolhe;
+    }
     const desvioAntes = antes ? antes.alvo - item.ideal : 0;
     let melhor = prender(item.ideal, item);
     let menor = Infinity;
@@ -228,7 +254,10 @@ export function arrumarCarros(
     if (!lembranca) continue;
     const filaCom = (lado: number) => {
       let u = item.u;
-      for (const p of postos) u = Math.max(u, p.u + filaPeloLado(Math.abs(lado - p.lado)));
+      const fator = naCurva(item, lado);
+      for (const p of postos) {
+        u = Math.max(u, p.u + filaPeloLado(Math.abs(lado - p.lado)) / fator);
+      }
       return u;
     };
     // Quanto este lado empurraria para trás quem vem logo atrás (pelo quadro anterior).
@@ -240,7 +269,10 @@ export function arrumarCarros(
         if (!b || !outro) continue;
         const folga = ordem(b) - u;
         if (folga > COMPRIMENTO_NA_FILA) break;
-        pior = Math.max(pior, filaPeloLado(Math.abs(lado - outro.anterior)) - folga);
+        pior = Math.max(
+          pior,
+          filaPeloLado(Math.abs(lado - outro.anterior)) / naCurva(b, outro.anterior) - folga,
+        );
       }
       return pior;
     };
@@ -251,13 +283,25 @@ export function arrumarCarros(
       const uAntes = filaCom(lembranca.anterior);
       const tranco = u - item.u > lembranca.recuo + 0.5 && u > uAntes + 0.5;
       if (tranco || empurra(lembranca.atual, u) > empurra(lembranca.anterior, uAntes) + 0.5) {
-        lembranca.atual = lembranca.anterior;
-        u = uAntes;
+        // O lado de antes, mas dentro do asfalto daqui: o desenho prende o carro nos
+        // limites, então a fila tem de contar com o lado preso (senão eles se encostam).
+        lembranca.atual = prender(lembranca.anterior, item);
+        u = filaCom(lembranca.atual);
       }
     }
     // Para trás na hora (senão encosta); de volta ao lugar devagar.
-    const precisa = u - item.u;
-    const recuo = Math.max(precisa, lembranca.recuo * (1 - mola(MOLA_DE_TRAS)));
+    let recuo = Math.max(u - item.u, lembranca.recuo * (1 - mola(MOLA_DE_TRAS)));
+    // O desenho prende o carro nos limites do lugar onde ele aparece (com o recuo):
+    // a fila conta com esse lado preso, senão dois carros caem no mesmo ponto.
+    for (let vez = 0; vez < 3 && item.atras; vez += 1) {
+      const la = item.atras(recuo);
+      item.limites = la.limites;
+      item.encolhe = la.encolhe;
+      const preso = prender(lembranca.atual, item);
+      if (Math.abs(preso - lembranca.atual) < 0.25) break;
+      lembranca.atual = preso;
+      recuo = Math.max(recuo, filaCom(preso) - item.u);
+    }
     lembranca.recuo = recuo;
     postos.push({ u: item.u + recuo, lado: lembranca.atual });
     resultado.set(item.indice, { lado: lembranca.atual, recuo: recuo / volta });

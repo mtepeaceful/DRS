@@ -43,6 +43,7 @@ const TEXTOS = {
         ? `Os 10 disputam a pole · ${naPista} na pista`
         : `Saem os ${cortados} mais lentos · ${naPista} na pista`,
     pular: 'Pular para o grid',
+    velocidade: 'Velocidade',
     tempos: (sessao: string) => `Tempos do ${sessao}`,
     corte: (proxima: string) => `CORTE · ${proxima}`,
     naPista: 'na pista',
@@ -110,6 +111,7 @@ const TEXTOS = {
         ? `Top 10 fight for pole · ${naPista} on track`
         : `The ${cortados} slowest go out · ${naPista} on track`,
     pular: 'Skip to the grid',
+    velocidade: 'Speed',
     tempos: (sessao: string) => `${sessao} times`,
     corte: (proxima: string) => `CUT · ${proxima}`,
     naPista: 'on track',
@@ -174,6 +176,8 @@ const TEXTOS = {
 const DECISAO_PADRAO: DecisaoDaClassificacao = { saida: 'cedo', volta: 'segura', pneu: 'novo' };
 /** Quanto dura a volta rápida de cada carro na animação (ms). */
 const VOLTA_NA_TELA = VOLTA_DA_CLASSIFICACAO_NA_TELA;
+/** Velocidades da classificação (fora da sala): como na corrida, sem o 8×. */
+const VELOCIDADES = [1, 2, 4] as const;
 
 interface Props {
   corrida: CorridaAoVivoDTO;
@@ -225,6 +229,13 @@ export function ClassificacaoNaTela({
   const decidir = useRef<((decisao: DecisaoDaClassificacao | null) => void) | null>(null);
   const terminarAnimacao = useRef<(() => void) | null>(null);
   const pulando = useRef(false);
+  // O relógio da animação (ms): anda no ritmo da velocidade escolhida (1×, 2×, 4×).
+  const [velocidade, setVelocidade] = useState<(typeof VELOCIDADES)[number]>(1);
+  const velocidadeAtual = useRef<number>(velocidade);
+  useEffect(() => {
+    velocidadeAtual.current = preparacao.sincronizada ? 1 : velocidade;
+  }, [velocidade, preparacao.sincronizada]);
+  const relogio = useRef(0);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const caixa = useRef<HTMLDivElement | null>(null);
   const animacao = useRef<{ inicio: number; ordem: number[]; resultado: ResultadoDaSessao } | null>(
@@ -282,15 +293,22 @@ export function ClassificacaoNaTela({
   // A sequência: escolher, correr a sessão, mostrar a volta rápida de todos, cortar. Três vezes.
   useEffect(() => {
     let ativo = true;
+    // Espera no relógio da animação: no 2× a sessão passa na metade do tempo.
     const dormir = (ms: number) =>
       new Promise<void>((resolver) => {
         if (pulando.current || ms <= 0) {
           resolver();
           return;
         }
-        const tempo = window.setTimeout(resolver, ms);
+        const alvo = relogio.current + ms;
+        const tempo = window.setInterval(() => {
+          if (relogio.current >= alvo) {
+            window.clearInterval(tempo);
+            resolver();
+          }
+        }, 50);
         terminarAnimacao.current = () => {
-          window.clearTimeout(tempo);
+          window.clearInterval(tempo);
           resolver();
         };
       });
@@ -342,7 +360,7 @@ export function ClassificacaoNaTela({
         if (pulando.current || reduzido()) {
           setRevelados(new Set(ordem));
         } else {
-          animacao.current = { inicio: performance.now(), ordem, resultado: r };
+          animacao.current = { inicio: relogio.current, ordem, resultado: r };
         }
         await dormir(animacaoDaSessao(ordem.length));
         animacao.current = null;
@@ -484,20 +502,24 @@ export function ClassificacaoNaTela({
     let antes = 0;
     const passo = (agora: number) => {
       const segundos = antes ? Math.min(0.1, (agora - antes) / 1000) : 0;
+      // O relógio da animação anda na velocidade escolhida (aba escondida: no máximo 0,25 s por vez).
+      relogio.current += (antes ? Math.min(250, agora - antes) : 0) * velocidadeAtual.current;
       antes = agora;
+      const emAnimacao = relogio.current;
       const anim = animacao.current;
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
       const espaco = anim ? SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO : 0;
       const { cruzaram } = anim
-        ? quadroDaVoltaRapida(anim.ordem, agora - anim.inicio, espaco, VOLTA_NA_TELA)
+        ? quadroDaVoltaRapida(anim.ordem, emAnimacao - anim.inicio, espaco, VOLTA_NA_TELA)
         : { cruzaram: [] };
       // Cada carro sai do box da equipe pelo pit lane, faz a volta que vale e desacelera depois da linha.
       const naPista: number[] = [];
       const progresso = new Map<number, number>();
+      const alfas = new Map<number, number>();
       const noPit = new Map<number, CarroNoPit>();
       anim?.ordem.forEach((carro, posicao) => {
-        const fracao = (agora - anim.inicio - posicao * espaco) / VOLTA_NA_TELA;
+        const fracao = (emAnimacao - anim.inicio - posicao * espaco) / VOLTA_NA_TELA;
         const onde = naVoltaRapida(
           fracao,
           boxDaEquipe(equipes, corrida.carros[carro]?.equipe ?? ''),
@@ -505,6 +527,7 @@ export function ClassificacaoNaTela({
         if (!onde) return;
         naPista.push(carro);
         progresso.set(carro, onde.progresso);
+        if (onde.alfa !== undefined) alfas.set(carro, onde.alfa);
         if (onde.pit && pista) {
           noPit.set(naPista.length - 1, {
             ...pontoNoPit(pista, 1, onde.pit.s),
@@ -528,6 +551,7 @@ export function ClassificacaoNaTela({
           foto: fotos[carro]?.foto ?? null,
           sol: fotos[carro]?.sol ?? null,
           kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
+          ...(alfas.has(carro) ? { alfa: alfas.get(carro) ?? 1 } : {}),
         }));
         // A câmera segue você na sua volta; fora dela mostra a pista inteira (todos cruzando a linha).
         const seguido = naPista.includes(voce) ? voce : undefined;
@@ -580,8 +604,6 @@ export function ClassificacaoNaTela({
             parado: reduzido(),
             pit: noPit,
             camera: camera.current,
-            // Volta sozinho: a linha ideal fica ligada.
-            linhaIdeal: true,
             ...(cenario ? { cenario } : {}),
           },
         );
@@ -680,6 +702,21 @@ export function ClassificacaoNaTela({
         <p className={styles.detalheDaSessao}>{t.passam(numero, cortados, naDisputa.length)}</p>
         {resultado?.vermelha && revelados.size === tempos.length && (
           <span className={styles.chipVermelho}>{t.vermelha}</span>
+        )}
+        {!preparacao.sincronizada && (
+          <div className={styles.velocidades} role="group" aria-label={t.velocidade}>
+            {VELOCIDADES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={velocidade === item}
+                className={velocidade === item ? styles.velocidadeAtiva : styles.velocidade}
+                onClick={() => setVelocidade(item)}
+              >
+                {item}×
+              </button>
+            ))}
+          </div>
         )}
         {!preparacao.sincronizada && (
           <button type="button" className={styles.botaoDaBarra} onClick={pular}>

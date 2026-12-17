@@ -32,10 +32,60 @@ export interface PosicaoNaTela {
 export const ARRANQUE = 1.2;
 /** Vagas à frente da linha em que o carro já está no traçado (sai do lado da vaga). */
 const FUSAO_DO_GRID = 5;
+/** Mas nunca menos que isto da volta (~1,5%): sai da vaga e entra no traçado sem tranco. */
+const FUSAO_MINIMA = 0.015;
 
 /** O grid de largada na pista: a distância entre vagas (em voltas). */
 export interface GridNaPista {
   vaga: number;
+  /** A mesma distância em metros (o 3D pinta as vagas com ela). */
+  metros: number;
+}
+
+/** Vagas que o grid tem de comportar (22 pilotos oficiais + você). */
+export const VAGAS_NO_GRID = 23;
+/** Vaga de verdade na F1: 8 m de um carro ao outro (lado alternado). */
+const VAGA_MINIMA = 8;
+/** No máximo o dobro: o 2D desenha o carro grande e precisa de um pouco mais de espaço. */
+const VAGA_MAXIMA = 16;
+/** Raio (m) a partir do qual o trecho já é curva: o grid fica antes dele. */
+const RAIO_DA_CURVA = 150;
+/** Folga (m) entre o último carro do grid e o começo da curva. */
+const FOLGA_DA_CURVA = 15;
+
+const GRIDS = new WeakMap<object, GridNaPista>();
+
+/** A pista que o grid precisa: o traçado em metros (com a curva) ou só os pontos. */
+interface PistaDoGrid {
+  tracado?: { N: number; PASSO: number; curvaLisa: ArrayLike<number> } | undefined;
+}
+
+/**
+ * O grid de largada desta pista. Cabe inteiro na reta antes da linha (até a
+ * primeira curva com raio menor que 150 m), com 8 a 16 m entre as vagas.
+ * Antes eram 30 unidades do 2D (30 a 80 m): o grid ocupava ~20% da volta e
+ * começava dentro da última curva (Albert Park, Spa, Jidá...).
+ */
+export function gridDaPista(pista: PistaDoGrid): GridNaPista {
+  let grid = GRIDS.get(pista);
+  if (grid) return grid;
+  const tracado = pista.tracado;
+  if (tracado && tracado.N > 0) {
+    const { N, PASSO, curvaLisa } = tracado;
+    let k = 0;
+    while (k < N && Math.abs(curvaLisa[(N - k) % N] ?? 0) <= 1 / RAIO_DA_CURVA) k += 1;
+    const reta = k * PASSO;
+    const metros = Math.min(
+      VAGA_MAXIMA,
+      Math.max(VAGA_MINIMA, (reta - FOLGA_DA_CURVA) / VAGAS_NO_GRID),
+    );
+    grid = { vaga: metros / (N * PASSO), metros };
+  } else {
+    // Sem o traçado em metros: ~12 m numa pista de 5 km.
+    grid = { vaga: 0.0025, metros: 12 };
+  }
+  GRIDS.set(pista, grid);
+  return grid;
 }
 
 /** Fração do tempo da volta → fração da distância (as retas andam mais rápido). */
@@ -147,7 +197,7 @@ function vagaDoCarro(voltas: readonly VoltaDaCorrida[], carro: number, distancia
 
 /** O lado da vaga, sumindo devagar até o carro entrar no traçado depois da linha. */
 function ladoNoGrid(vaga: { atras: number; lado: number }, progresso: number, distancia: number) {
-  const caminho = vaga.atras + FUSAO_DO_GRID * distancia;
+  const caminho = vaga.atras + Math.max(FUSAO_DO_GRID * distancia, FUSAO_MINIMA);
   const andou = caminho > 0 ? (progresso + vaga.atras) / caminho : 1;
   const x = Math.min(1, Math.max(0, andou));
   const resta = 1 - x * x * (3 - 2 * x);

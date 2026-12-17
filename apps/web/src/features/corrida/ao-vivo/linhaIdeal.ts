@@ -43,6 +43,8 @@ interface Caminho {
   maior: Float64Array;
   /** Distância andada na linha ideal até cada amostra (mundo); S[N] = a volta. */
   S: Float64Array;
+  /** Curva da linha ideal (1/unidade, + = para o lado da normal). */
+  curva: Float64Array;
   linha: Path2D | null;
 }
 
@@ -211,6 +213,7 @@ function montar(pista: Pista): Caminho {
     ideal,
     menor: liso(menor, -1),
     maior: liso(maior, 1),
+    curva,
     linha: null,
   };
 }
@@ -247,6 +250,18 @@ export function limitesDoLado(pista: Pista, fracao: number): [number, number] {
   const { i, j, t } = onde(c, fracao);
   const ideal = mistura(c.ideal, i, j, t);
   return [ideal + mistura(c.menor, i, j, t), ideal + mistura(c.maior, i, j, t)];
+}
+
+/**
+ * Quanto o caminho com este lado encolhe (ou estica) em relação à linha ideal:
+ * por dentro de uma curva fechada, 10 unidades na linha ideal viram 5 no lado
+ * de dentro. A fila do semSobrepor usa isto para os carros não se encostarem.
+ */
+export function encolheNoLado(pista: Pista, fracao: number, lado: number) {
+  const c = caminho(pista);
+  const { i, j, t } = onde(c, fracao);
+  const desvio = lado - mistura(c.ideal, i, j, t);
+  return 1 - mistura(c.curva, i, j, t) * desvio;
 }
 
 /**

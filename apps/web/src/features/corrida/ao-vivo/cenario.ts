@@ -56,18 +56,18 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'parque',
     lagoNoMeio: true,
     curvas: [
-      ['Jones', 0.04],
-      ['Lauda', 0.33],
-      ['Clark', 0.48],
-      ['Waite', 0.7],
+      ['Jones', 0.06],
+      ['Lauda', 0.35],
+      ['Clark', 0.468],
+      ['Waite', 0.65],
     ],
   },
   shanghai: {
     hora: 'dia',
     marca: 'campo',
     curvas: [
-      ['Caracol (T1)', 0.08],
-      ['Hairpin (T14)', 0.86],
+      ['Caracol (T1)', 0.049],
+      ['Hairpin (T14)', 0.81],
     ],
   },
   suzuka: {
@@ -75,13 +75,13 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'parque',
     extras: [{ tipo: 'roda-gigante', fracao: 0.03, lado: 'fora', distancia: 120 }],
     curvas: [
-      ['S Curves', 0.12],
-      ['Dunlop', 0.22],
-      ['Degner', 0.3],
-      ['Hairpin', 0.4],
-      ['Spoon', 0.6],
-      ['130R', 0.83],
-      ['Casio Triangle', 0.93],
+      ['S Curves', 0.16],
+      ['Dunlop', 0.228],
+      ['Degner', 0.263],
+      ['Hairpin', 0.381],
+      ['Spoon', 0.64],
+      ['130R', 0.881],
+      ['Casio Triangle', 0.931],
     ],
   },
   bahrain: {
@@ -90,8 +90,8 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     extras: [{ tipo: 'torre', fracao: 0.02, lado: 'fora', distancia: 90 }],
     curvas: [
       ['Curva 1', 0.1],
-      ['Curva 4', 0.27],
-      ['Curva 10', 0.6],
+      ['Curva 4', 0.25],
+      ['Curva 10', 0.608],
     ],
   },
   jeddah: {
@@ -99,9 +99,9 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'cidade',
     agua: [{ fracao: 0.5, lado: 'fora', raio: 260, distancia: 230 }],
     curvas: [
-      ['Curva 1', 0.06],
-      ['Curva 13', 0.62],
-      ['Curva 27', 0.97],
+      ['Curva 1', 0.083],
+      ['Curva 13', 0.6],
+      ['Curva 27', 0.919],
     ],
   },
   miami: {
@@ -110,9 +110,9 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     agua: [{ fracao: 0.62, lado: 'dentro', raio: 70, distancia: 110 }],
     extras: [{ tipo: 'estadio', fracao: 0.3, lado: 'dentro', distancia: 150 }],
     curvas: [
-      ['Curva 1', 0.05],
-      ['Curva 11', 0.6],
-      ['Curva 17', 0.88],
+      ['Curva 1', 0.043],
+      ['Curva 11', 0.55],
+      ['Curva 17', 0.881],
     ],
   },
   villeneuve: {
@@ -123,9 +123,9 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
       { fracao: 0.0, lado: 'fora', raio: 160, distancia: 150 },
     ],
     curvas: [
-      ['Senna', 0.06],
+      ['Senna', 0.1],
       ['Hairpin', 0.66],
-      ['Muro dos Campeões', 0.97],
+      ['Muro dos Campeões', 0.953],
     ],
   },
   monaco: {
@@ -134,36 +134,36 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     agua: [{ fracao: 0.78, lado: 'fora', raio: 230, distancia: 160 }],
     extras: [{ tipo: 'tunel', fracao: 0.52, ate: 0.6 }],
     curvas: [
-      ['Sainte Dévote', 0.07],
-      ['Massenet', 0.24],
-      ['Casino', 0.29],
+      ['Sainte Dévote', 0.068],
+      ['Massenet', 0.272],
+      ['Casino', 0.34],
       ['Mirabeau', 0.36],
-      ['Grand Hotel', 0.42],
-      ['Portier', 0.49],
-      ['Nouvelle Chicane', 0.65],
-      ['Tabac', 0.72],
-      ['Piscine', 0.8],
-      ['Rascasse', 0.92],
+      ['Grand Hotel', 0.375],
+      ['Portier', 0.44],
+      ['Nouvelle Chicane', 0.644],
+      ['Tabac', 0.718],
+      ['Piscine', 0.828],
+      ['Rascasse', 0.878],
     ],
   },
   catalunya: {
     hora: 'dia',
     marca: 'campo',
     curvas: [
-      ['Elf', 0.11],
-      ['Repsol', 0.33],
-      ['Campsa', 0.55],
-      ['La Caixa', 0.66],
+      ['Elf', 0.151],
+      ['Repsol', 0.34],
+      ['Campsa', 0.519],
+      ['La Caixa', 0.71],
     ],
   },
   red_bull_ring: {
     hora: 'dia',
     marca: 'floresta',
     curvas: [
-      ['Niki Lauda', 0.1],
-      ['Remus', 0.3],
-      ['Schlossgold', 0.48],
-      ['Rindt', 0.82],
+      ['Niki Lauda', 0.074],
+      ['Remus', 0.29],
+      ['Schlossgold', 0.481],
+      ['Rindt', 0.846],
     ],
   },
   silverstone: {
@@ -171,41 +171,41 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'campo',
     extras: [{ tipo: 'predio-sobre-a-pista', fracao: 0.985, lado: 'fora', distancia: 70 }],
     curvas: [
-      ['Abbey', 0.04],
-      ['Village', 0.12],
-      ['Brooklands', 0.28],
-      ['Luffield', 0.31],
-      ['Copse', 0.4],
-      ['Maggotts', 0.47],
-      ['Becketts', 0.5],
-      ['Chapel', 0.54],
-      ['Stowe', 0.71],
-      ['Vale', 0.8],
-      ['Club', 0.85],
+      ['Abbey', 0.043],
+      ['Village', 0.15],
+      ['Brooklands', 0.36],
+      ['Luffield', 0.4],
+      ['Copse', 0.49],
+      ['Maggotts', 0.58],
+      ['Becketts', 0.66],
+      ['Chapel', 0.71],
+      ['Stowe', 0.86],
+      ['Vale', 0.9],
+      ['Club', 0.95],
     ],
   },
   spa: {
     hora: 'dia',
     marca: 'floresta',
     curvas: [
-      ['La Source', 0.03],
-      ['Eau Rouge', 0.09],
-      ['Les Combes', 0.3],
-      ['Rivage', 0.4],
-      ['Pouhon', 0.55],
-      ['Stavelot', 0.72],
-      ['Blanchimont', 0.86],
-      ['Bus Stop', 0.95],
+      ['La Source', 0.031],
+      ['Eau Rouge', 0.15],
+      ['Les Combes', 0.319],
+      ['Rivage', 0.408],
+      ['Pouhon', 0.525],
+      ['Stavelot', 0.685],
+      ['Blanchimont', 0.863],
+      ['Bus Stop', 0.956],
     ],
   },
   hungaroring: {
     hora: 'dia',
     marca: 'campo',
     curvas: [
-      ['Curva 1', 0.1],
-      ['Curva 4', 0.3],
-      ['Chicane', 0.5],
-      ['Curva 14', 0.92],
+      ['Curva 1', 0.078],
+      ['Curva 4', 0.35],
+      ['Chicane', 0.528],
+      ['Curva 14', 0.869],
     ],
   },
   zandvoort: {
@@ -213,32 +213,32 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'dunas',
     agua: [{ fracao: 0.35, lado: 'fora', raio: 320, distancia: 300 }],
     curvas: [
-      ['Tarzan', 0.06],
-      ['Hugenholtz', 0.22],
-      ['Scheivlak', 0.45],
-      ['Hans Ernst', 0.82],
-      ['Arie Luyendyk', 0.95],
+      ['Tarzan', 0.096],
+      ['Hugenholtz', 0.219],
+      ['Scheivlak', 0.492],
+      ['Hans Ernst', 0.842],
+      ['Arie Luyendyk', 0.9],
     ],
   },
   monza: {
     hora: 'dia',
     marca: 'parque',
     curvas: [
-      ['Rettifilo', 0.11],
-      ['Curva Grande', 0.2],
-      ['Roggia', 0.33],
-      ['Lesmo 1', 0.42],
-      ['Lesmo 2', 0.46],
-      ['Ascari', 0.67],
-      ['Parabolica', 0.87],
+      ['Rettifilo', 0.119],
+      ['Curva Grande', 0.185],
+      ['Roggia', 0.32],
+      ['Lesmo 1', 0.388],
+      ['Lesmo 2', 0.442],
+      ['Ascari', 0.625],
+      ['Parabolica', 0.84],
     ],
   },
   madring: {
     hora: 'dia',
     marca: 'cidade',
     curvas: [
-      ['Curva 1', 0.08],
-      ['La Monumental', 0.5],
+      ['Curva 1', 0.05],
+      ['La Monumental', 0.45],
     ],
   },
   baku: {
@@ -246,10 +246,10 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'cidade',
     agua: [{ fracao: 0.88, lado: 'fora', raio: 260, distancia: 190 }],
     curvas: [
-      ['Curva 1', 0.07],
-      ['Cidade Velha', 0.36],
-      ['Castelo', 0.42],
-      ['Curva 16', 0.6],
+      ['Curva 1', 0.028],
+      ['Cidade Velha', 0.396],
+      ['Castelo', 0.419],
+      ['Curva 16', 0.607],
     ],
   },
   marina_bay: {
@@ -258,9 +258,9 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     agua: [{ fracao: 0.62, lado: 'fora', raio: 180, distancia: 160 }],
     extras: [{ tipo: 'roda-gigante', fracao: 0.1, lado: 'fora', distancia: 110 }],
     curvas: [
-      ['Curva 1', 0.06],
-      ['Anderson Bridge', 0.55],
-      ['Curva 14', 0.68],
+      ['Curva 1', 0.069],
+      ['Anderson Bridge', 0.572],
+      ['Curva 14', 0.658],
     ],
   },
   americas: {
@@ -269,9 +269,9 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     extras: [{ tipo: 'torre', fracao: 0.9, lado: 'dentro', distancia: 80 }],
     curvas: [
       ['Curva 1', 0.06],
-      ['Esses', 0.17],
-      ['Curva 11', 0.48],
-      ['Estádio', 0.85],
+      ['Esses', 0.219],
+      ['Curva 11', 0.431],
+      ['Estádio', 0.857],
     ],
   },
   rodriguez: {
@@ -279,10 +279,10 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'cidade',
     extras: [{ tipo: 'estadio', fracao: 0.86, lado: 'dentro', distancia: 70 }],
     curvas: [
-      ['Curva 1', 0.24],
-      ['Esses', 0.5],
-      ['Foro Sol', 0.86],
-      ['Peraltada', 0.95],
+      ['Curva 1', 0.265],
+      ['Esses', 0.46],
+      ['Foro Sol', 0.835],
+      ['Peraltada', 0.919],
     ],
   },
   interlagos: {
@@ -290,14 +290,14 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'cidade',
     lagoNoMeio: true,
     curvas: [
-      ['S do Senna', 0.05],
-      ['Curva do Sol', 0.12],
-      ['Descida do Lago', 0.32],
-      ['Ferradura', 0.45],
-      ['Pinheirinho', 0.58],
-      ['Bico de Pato', 0.63],
-      ['Mergulho', 0.7],
-      ['Junção', 0.76],
+      ['S do Senna', 0.071],
+      ['Curva do Sol', 0.119],
+      ['Descida do Lago', 0.321],
+      ['Ferradura', 0.465],
+      ['Pinheirinho', 0.575],
+      ['Bico de Pato', 0.631],
+      ['Mergulho', 0.69],
+      ['Junção', 0.75],
     ],
   },
   vegas: {
@@ -305,19 +305,19 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     marca: 'neon',
     extras: [{ tipo: 'esfera', fracao: 0.22, lado: 'dentro', distancia: 90 }],
     curvas: [
-      ['Curva 1', 0.05],
-      ['Sphere', 0.22],
-      ['Strip', 0.7],
-      ['Curva 14', 0.82],
+      ['Curva 1', 0.018],
+      ['Sphere', 0.225],
+      ['Strip', 0.65],
+      ['Curva 14', 0.803],
     ],
   },
   losail: {
     hora: 'noite',
     marca: 'deserto',
     curvas: [
-      ['Curva 1', 0.08],
-      ['Curva 6', 0.33],
-      ['Curva 16', 0.93],
+      ['Curva 1', 0.09],
+      ['Curva 6', 0.353],
+      ['Curva 16', 0.881],
     ],
   },
   yas_marina: {
@@ -326,10 +326,10 @@ export const CENARIOS: Record<string, DadosDoCenario> = {
     agua: [{ fracao: 0.62, lado: 'fora', raio: 150, distancia: 120 }],
     extras: [{ tipo: 'predio-sobre-a-pista', fracao: 0.9, lado: 'fora', distancia: 0 }],
     curvas: [
-      ['Curva 1', 0.07],
-      ['Hairpin (T5)', 0.2],
-      ['Marina', 0.62],
-      ['Hotel', 0.9],
+      ['Curva 1', 0.05],
+      ['Hairpin (T5)', 0.244],
+      ['Marina', 0.669],
+      ['Hotel', 0.94],
     ],
   },
 };
@@ -850,10 +850,17 @@ export function montarCenario(
   // Nomes das curvas: no ápice mais perto da fração dada.
   const curvas: NomeDaCurva[] = [];
   for (const [nome, fracao] of dados.curvas) {
+    // A fração já é a do ápice (conferida pista a pista); aqui só acerta o fundo da curva
+    // (no máximo ±10 amostras). Antes pegava o ponto mais lento de ±5% da volta e um nome
+    // caía na curva vizinha mais lenta (Eau Rouge em La Source, Roggia em Lesmo).
     const alvo = indice(fracao);
     let melhor = alvo;
-    for (let d = -36; d <= 36; d += 1) {
-      if (em(a.velocidade, alvo + d) < em(a.velocidade, melhor)) melhor = alvo + d;
+    for (let passo = 0; passo < 10; passo += 1) {
+      const agora = em(a.velocidade, melhor);
+      const antes = em(a.velocidade, melhor - 1);
+      const depois = em(a.velocidade, melhor + 1);
+      if (antes >= agora && depois >= agora) break;
+      melhor += depois < antes ? 1 : -1;
     }
     const lado = -Math.sign(em(a.curva, melhor)) || 1;
     const [px, py] = aoLado(a, melhor, lado * (64 + mais));

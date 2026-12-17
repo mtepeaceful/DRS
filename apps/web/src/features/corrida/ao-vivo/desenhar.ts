@@ -6,6 +6,7 @@ import type { FotoDoCarro } from './pitPop';
 import {
   caminhoDaLinhaIdeal,
   ladoNaLinhaIdeal,
+  encolheNoLado,
   limitesDoLado,
   pontoNaLinhaIdeal,
   distanciaNaLinha,
@@ -21,7 +22,7 @@ import {
   novoEstadoDosLados,
 } from './semSobrepor';
 import { textura } from './texturas';
-import type { PosicaoNaTela } from './relogio';
+import { gridDaPista, type PosicaoNaTela } from './relogio';
 import type { PecasVisiveis } from './pecasVisiveis';
 
 export interface CarroNoDesenho {
@@ -49,6 +50,8 @@ export interface CarroNoDesenho {
   pecas?: PecasVisiveis | null;
   /** A asa ativa aberta na reta: borda verde na asa de trás. */
   asaAberta?: boolean;
+  /** Transparência (classificação: o carro some aos poucos depois da volta rápida). */
+  alfa?: number;
 }
 
 /**
@@ -658,6 +661,14 @@ export function desenharCorrida(
       progresso: distanciaNaLinha(pista, posicao.progresso) / voltaNaLinha(pista),
       ideal: ladoNaLinhaIdeal(pista, posicao.progresso),
       limites: limitesDoLado(pista, posicao.progresso),
+      encolhe: (lado: number) => encolheNoLado(pista, posicao.progresso, lado),
+      atras: (recuo: number) => {
+        const onde = fracaoNaDistancia(pista, distanciaNaLinha(pista, posicao.progresso) - recuo);
+        return {
+          limites: limitesDoLado(pista, onde),
+          encolhe: (lado: number) => encolheNoLado(pista, onde, lado),
+        };
+      },
     })),
     {
       volta: voltaNaLinha(pista),
@@ -738,6 +749,10 @@ export function desenharCorrida(
     }
   }
 
+  // Mesmo lado do grid a duas vagas: o carro (o seu, o maior) cabe com 2 de folga.
+  const doMesmoLado = 2 * gridDaPista(pista).vaga * comprimentoDaPista(pista);
+  const fatorDoGrid = Math.min(1, Math.max(0.5, (doMesmoLado - 2) / (44 * 1.1 * ESCALA_DO_CARRO)));
+
   // Os de trás primeiro; você e o adversário por cima de todos.
   const ordem = posicoes
     .map((posicao, indice) => ({ indice, posicao }))
@@ -758,11 +773,16 @@ export function desenharCorrida(
     // Cada carro anda no caminho do 3D (linhaIdeal.ts): linha ideal, faixa livre do
     // semSobrepor e o lado de dentro limitado nas curvas fechadas (o caminho não dobra).
     const progresso = progressoNaTela(indice, posicao.progresso);
-    const tamanho = (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) * ESCALA_DO_CARRO;
     const arrumado = arrumados.get(indice);
     const ideal = ladoNaLinhaIdeal(pista, progresso);
     // No grid: a vaga de um lado da pista, entrando aos poucos na linha ideal depois da largada.
     const noGrid = posicao.noGrid ?? 0;
+    // O grid tem 8 a 16 m por vaga (cabe na reta) e o carro do 2D é desenhado ~5× maior
+    // que a pista: parado na vaga ele encolhe para não encostar no da frente do mesmo lado.
+    const tamanho =
+      (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) *
+      ESCALA_DO_CARRO *
+      (1 - Math.abs(noGrid) * (1 - fatorDoGrid));
     const lado = noGrid
       ? ideal + Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
       : (arrumado?.lado ?? ideal);
@@ -818,7 +838,7 @@ export function desenharCorrida(
       direcao = angulo - Math.PI / 2;
     }
 
-    contexto.globalAlpha = posicao.ativo ? 1 : 0.45;
+    contexto.globalAlpha = posicao.ativo ? (carro.alfa ?? 1) : 0.45;
 
     // Chuva: o reflexo do carro no asfalto molhado e o spray atrás de quem anda.
     if (chuva && posicao.ativo && !posicao.noBox && !cenario?.leve) {
@@ -1720,3 +1740,4 @@ function desenharEquipeDoBox(
   contexto.fill();
   contexto.restore();
 }
+export const __LADOS = LADOS;

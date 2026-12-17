@@ -468,6 +468,8 @@ interface Quadro {
   relogio: number;
   /** A sua velocidade no pit lane (limitador), quando está nele. */
   kmhNoPit?: number | null;
+  /** A sua velocidade na pista: a do quadro (quadro.ts), a mesma que o 3D mostra. */
+  kmh?: number | null;
 }
 
 interface Props {
@@ -1249,6 +1251,7 @@ export function CorridaAoVivoTela({
           esperando: !todas && limite - relogio.current < 0.01 && !pausado,
           relogio: relogio.current,
           kmhNoPit: quadroDoPit.current,
+          kmh: voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null,
         });
       }
       if (acabou) setTerminou(true);
@@ -1531,19 +1534,21 @@ export function CorridaAoVivoTela({
         ? quadro.kmhNoPit
         : meuNaTela.noBox
           ? 80
-          : circuitoReal?.comprimento
-            ? // A velocidade de verdade: o comprimento real da pista e o tempo desta volta.
-              velocidadeDeVerdade(
-                pista,
-                circuitoReal,
-                meuNaTela.progresso,
-                conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.kmh ??
-                  velocidadeMedia(circuitoReal, duracaoDaVolta),
-              )
-            : Math.round(
-                pista.velocidadeEm(meuNaTela.progresso) *
-                  Math.min(1.05, corrida.tempoDaVolta / Math.max(1, duracaoDaVolta)),
-              )
+          : typeof quadro.kmh === 'number'
+            ? Math.round(quadro.kmh)
+            : circuitoReal?.comprimento
+              ? // A velocidade de verdade: o comprimento real da pista e o tempo desta volta.
+                velocidadeDeVerdade(
+                  pista,
+                  circuitoReal,
+                  meuNaTela.progresso,
+                  conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.kmh ??
+                    velocidadeMedia(circuitoReal, duracaoDaVolta),
+                )
+              : Math.round(
+                  pista.velocidadeEm(meuNaTela.progresso) *
+                    Math.min(1.05, corrida.tempoDaVolta / Math.max(1, duracaoDaVolta)),
+                )
       : 0;
   const voltaCorrendo =
     typeof tempoAntes === 'number' ? Math.max(0, quadro.relogio - tempoAntes) : null;

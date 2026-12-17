@@ -85,6 +85,7 @@ import {
   PREMIO_DA_MISSAO,
   type ProgressoDTO,
   type RecompensasDaCorridaDTO,
+  type TipoDeBau,
   TETO_DE_CREDITOS_DAS_CONQUISTAS,
   type TipoDeConquista,
   valorDasConquistas,
@@ -1027,11 +1028,13 @@ export class Corridas {
 
     const semana = sessao.semana ? await this.guardarTentativa(sessao, posicao) : null;
     const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
+    const oficina = await this.oficinaDaCorrida(sessao, recompensas, gp?.fim.cumpriu ?? false);
 
     return {
       id,
       tipo,
       ...(recompensas ? { recompensas } : {}),
+      oficina,
       posicao,
       total,
       venceu,
@@ -1048,6 +1051,33 @@ export class Corridas {
           }
         : null,
     };
+  }
+
+  /**
+   * Oficina Lendária: baú da 1ª corrida do dia, um por missão cumprida e um
+   * pelo objetivo do GP; e a maestria das peças pelas voltas que o carro correu.
+   */
+  private oficinaDaCorrida(
+    sessao: Sessao,
+    recompensas: RecompensasDaCorridaDTO | null,
+    cumpriuOGp: boolean,
+  ) {
+    const baus: TipoDeBau[] = [
+      ...(recompensas?.sequencia ? (['dia'] as const) : []),
+      ...(recompensas?.missoes.map(() => 'missao' as const) ?? []),
+      ...(cumpriuOGp ? (['gp'] as const) : []),
+    ];
+    const voltas = sessao.corrida.historico
+      .slice(1)
+      .filter((volta) => volta.carros[0]?.tempo !== null && volta.carros[0] !== undefined).length;
+
+    return this.loja.registrarCorrida(sessao.usuarioId, {
+      baus,
+      montagem: sessao.carros[0]?.montagem,
+      voltas,
+      pesos: sessao.circuito.pesos,
+      dia: diaDaCorrida(this.relogio.agora()),
+    });
   }
 
   /** O progresso como aparece na tela (nível, missões do dia, sequência). */

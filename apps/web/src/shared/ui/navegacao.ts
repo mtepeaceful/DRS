@@ -145,6 +145,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'garagem',
         },
         {
+          para: '/oficina',
+          nome: 'Oficina Lendária',
+          descricao: 'Abra baús, forje peças raras e complete o álbum',
+          icone: 'oficina',
+        },
+        {
           para: '/meu-carro',
           nome: 'Meu carro',
           descricao: 'O carro que você montou e expõe no perfil',
@@ -293,6 +299,12 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Garage with parts',
           descricao: "Swap the car's parts and livery",
           icone: 'garagem',
+        },
+        {
+          para: '/oficina',
+          nome: 'Legendary Workshop',
+          descricao: 'Open crates, forge rare parts and fill the album',
+          icone: 'oficina',
         },
         {
           para: '/meu-carro',

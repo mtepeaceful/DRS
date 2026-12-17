@@ -37,6 +37,14 @@ const TEXTOS = {
     EVOLUCAO_PASSA_DO_TETO:
       'Com essa evolução, um carro guardado passa do teto de gastos. Troque uma peça nele antes de evoluir.',
     SEM_GOD_MODE: 'Esta conta não tem god mode.',
+    SEM_BAU: 'Você não tem baú fechado. Corra para ganhar mais.',
+    FALTA_MAESTRIA: 'Corra mais com a peça para subir a maestria.',
+    FALTAM_FRAGMENTOS: 'Faltam fragmentos para a forja. Cartas repetidas viram fragmentos.',
+    RARIDADE_MAXIMA: 'A peça já é mítica.',
+    RARIDADE_QUE_NAO_TEM: 'Você ainda não tem essa raridade da peça.',
+    RARIDADE_PASSA_DO_TETO:
+      'Com essa raridade, um carro guardado passa do teto de gastos. Troque uma peça nele antes.',
+    SO_NO_GOD_MODE: 'Baús de teste só com o god mode ligado.',
     SEM_ADVERSARIO: 'Ainda não há outro carro exposto para correr. Chame um amigo!',
     VAGA_VAZIA: 'Guarde um carro nessa vaga antes de correr.',
     LIMITE_DO_DIA: 'Você já correu bastante hoje. Volte amanhã.',
@@ -84,6 +92,14 @@ const TEXTOS = {
     PASSA_DO_TETO: 'With the part upgrades, this car goes over the cost cap.',
     EVOLUCAO_PASSA_DO_TETO:
       'With this upgrade, a kept car goes over the cost cap. Swap a part on it before upgrading.',
+    SEM_BAU: 'You have no closed crate. Race to earn more.',
+    FALTA_MAESTRIA: 'Race more with this part to raise its mastery.',
+    FALTAM_FRAGMENTOS: 'Not enough shards to forge. Duplicate cards turn into shards.',
+    RARIDADE_MAXIMA: 'This part is already mythic.',
+    RARIDADE_QUE_NAO_TEM: 'You do not own this rarity of the part yet.',
+    RARIDADE_PASSA_DO_TETO:
+      'With this rarity, a kept car goes over the cost cap. Swap a part on it first.',
+    SO_NO_GOD_MODE: 'Test crates only with god mode on.',
     SEM_TENTATIVAS: 'You have used your 3 tries this week. Come back on Monday.',
     SEM_CARREIRA: 'Start a career before racing.',
     CARREIRA_EM_ANDAMENTO: 'You already have a career going. Finish it or start over.',

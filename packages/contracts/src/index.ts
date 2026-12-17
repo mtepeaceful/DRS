@@ -13,6 +13,8 @@ export * from './grid-oficial.js';
 export * from './desempenho.js';
 export * from './dicionario.js';
 export * from './economia.js';
+export * from './raridade.js';
+export * from './oficina.js';
 export * from './economia-projetada.js';
 export * from './ficha-da-peca.js';
 export * from './equipe.js';

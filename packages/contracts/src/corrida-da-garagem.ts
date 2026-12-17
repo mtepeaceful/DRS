@@ -1,4 +1,5 @@
 import { recompensasDaCorridaSchema } from './recompensas.js';
+import { oficinaDaCorridaSchema } from './oficina.js';
 import { z } from 'zod';
 import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
 import {
@@ -278,6 +279,8 @@ export const fimDaCorridaSchema = z.object({
   carreira: fimDoGpSchema.optional(),
   /** Os acertos da corrida, o nível, as missões e a sequência (com conta). */
   recompensas: recompensasDaCorridaSchema.optional(),
+  /** Oficina Lendária: baús ganhos e a maestria das peças. */
+  oficina: oficinaDaCorridaSchema.optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;

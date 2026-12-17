@@ -78,6 +78,14 @@ const DESENHOS = {
       <circle cx="14" cy="15" r="0.8" />
     </>
   ),
+  oficina: (
+    <>
+      <path d="M3 10h18v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      <path d="M4 10V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3" />
+      <path d="M10 10v3h4v-3" />
+      <path d="M3 14h7M14 14h7" />
+    </>
+  ),
   garagem: (
     <>
       <circle cx="8" cy="16" r="5.5" />

@@ -3,7 +3,17 @@ import type { Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
 import type { EfeitosDaCorrida } from './efeitos';
 import type { FotoDoCarro } from './pitPop';
-import { caminhoDaLinhaIdeal, ladoNaLinhaIdeal, pontoNaLinhaIdeal } from './linhaIdeal';
+import {
+  caminhoDaLinhaIdeal,
+  ladoNaLinhaIdeal,
+  limitesDoLado,
+  pontoNaLinhaIdeal,
+  distanciaNaLinha,
+  fracaoNaDistancia,
+  pontoNoCaminho,
+  rumoNoCaminho,
+  voltaNaLinha,
+} from './linhaIdeal';
 import {
   type EstadoDosLados,
   type ObstaculoNaPista,
@@ -73,6 +83,12 @@ function comprimentoDaPista(pista: Pista) {
     COMPRIMENTOS.set(pista, total);
   }
   return total;
+}
+
+/** O comprimento da volta de verdade (m), o mesmo do 3D. */
+function metrosDaPista(pista: Pista) {
+  const t = pista.tracado;
+  return t ? t.N * t.PASSO : 5000;
 }
 
 function tracado(pista: Pista) {
@@ -427,6 +443,25 @@ const LADO_DA_VAGA = 8;
 
 /** O lado e a fila de cada carro, de um quadro para o outro (mola sem teletransporte). */
 const LADOS = new WeakMap<Pista, EstadoDosLados>();
+/** O que cada carro lembra do quadro anterior: lado (para a velocidade de lado) e rumo. */
+interface RumoGuardado {
+  lado: number;
+  rumo: number;
+  quando: number;
+  /** O "ficar atrás" da fila (fração da volta), para a câmera achar o carro onde ele está. */
+  recuo: number;
+}
+const RUMOS = new WeakMap<Pista, Map<number, RumoGuardado>>();
+
+/**
+ * Onde este carro aparece na tela (a mesma conta do desenho): a câmera segue
+ * isto, não o meio da pista, para o carro ficar parado no mesmo lugar da tela.
+ */
+export function ondeOCarroAparece(pista: Pista, indice: number, progresso: number) {
+  const guardado = RUMOS.get(pista)?.get(indice);
+  if (!guardado) return pontoNaLinhaIdeal(pista, progresso);
+  return pontoNoCaminho(pista, progresso - guardado.recuo, guardado.lado);
+}
 
 export function desenharCorrida(
   contexto: CanvasRenderingContext2D,
@@ -619,11 +654,13 @@ export function desenharCorrida(
   const arrumados = arrumarCarros(
     naPista.map(({ indice, posicao }) => ({
       indice,
-      progresso: posicao.progresso,
+      // Em voltas medidas pela linha ideal: a fila e o espaço são os da tela.
+      progresso: distanciaNaLinha(pista, posicao.progresso) / voltaNaLinha(pista),
       ideal: ladoNaLinhaIdeal(pista, posicao.progresso),
+      limites: limitesDoLado(pista, posicao.progresso),
     })),
     {
-      volta: comprimentoDaPista(pista),
+      volta: voltaNaLinha(pista),
       largura: pista.largura,
       estado: estadoDosLados,
       agora: prova.agora,
@@ -632,8 +669,14 @@ export function desenharCorrida(
     },
   );
   /** Onde o carro é desenhado na volta (com o "ficar atrás" da fila). */
-  const progressoNaTela = (indice: number, progresso: number) =>
-    progresso - (arrumados.get(indice)?.recuo ?? 0);
+  const progressoNaTela = (indice: number, progresso: number) => {
+    const recuo = arrumados.get(indice)?.recuo ?? 0;
+    if (!recuo) return progresso;
+    return fracaoNaDistancia(
+      pista,
+      distanciaNaLinha(pista, progresso) - recuo * voltaNaLinha(pista),
+    );
+  };
 
   // Rastro de velocidade atrás de quem está andando (verde e mais longo no DRS).
   // O boost não pisca mais: o brilho ciano aparecia do nada e confundia.
@@ -712,31 +755,55 @@ export function desenharCorrida(
     const carro = carros[indice];
     if (!carro) continue;
 
-    // Cada carro anda na linha ideal (fora, ápice, fora), não no meio da pista.
+    // Cada carro anda no caminho do 3D (linhaIdeal.ts): linha ideal, faixa livre do
+    // semSobrepor e o lado de dentro limitado nas curvas fechadas (o caminho não dobra).
     const progresso = progressoNaTela(indice, posicao.progresso);
-    let [x, y] = pontoNaLinhaIdeal(pista, progresso);
-    const [fx, fy] = pontoNaLinhaIdeal(pista, progresso + 0.003);
-    let direcao = Math.atan2(fy - y, fx - x);
-    // O volante: quanto a pista vira logo à frente.
-    const [gx, gy] = pontoNaLinhaIdeal(pista, progresso + 0.006);
-    let virada = Math.atan2(gy - fy, gx - fx) - direcao;
-    if (virada > Math.PI) virada -= Math.PI * 2;
-    if (virada < -Math.PI) virada += Math.PI * 2;
-    let esterco = Math.max(-0.35, Math.min(0.35, virada * 2.5));
     const tamanho = (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) * ESCALA_DO_CARRO;
     const arrumado = arrumados.get(indice);
     const ideal = ladoNaLinhaIdeal(pista, progresso);
     // No grid: a vaga de um lado da pista, entrando aos poucos na linha ideal depois da largada.
     const noGrid = posicao.noGrid ?? 0;
-    const desvio = noGrid
-      ? Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
-      : arrumado
-        ? arrumado.lado - ideal
-        : 0;
-    if (desvio) {
-      x += -Math.sin(direcao) * desvio;
-      y += Math.cos(direcao) * desvio;
+    const lado = noGrid
+      ? ideal + Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
+      : (arrumado?.lado ?? ideal);
+    let [x, y] = pontoNoCaminho(pista, progresso, lado);
+    // Rumo como no 3D: a frente pelo caminho + o tanto que o carro anda de lado.
+    let rumos = RUMOS.get(pista);
+    if (!rumos) {
+      rumos = new Map();
+      RUMOS.set(pista, rumos);
     }
+    const guardado = rumos.get(indice);
+    const dt = guardado && prova.agora !== undefined ? (prova.agora - guardado.quando) / 1000 : 0;
+    const valeDt = dt > 0 && dt < 0.25 && !prova.parado;
+    const velocidade =
+      ((carro.kmh ?? 0) / 3.6) * (comprimentoDaPista(pista) / metrosDaPista(pista));
+    const deLado = valeDt && guardado ? (lado - guardado.lado) / dt : 0;
+    let direcao = rumoNoCaminho(pista, progresso, lado, deLado, velocidade);
+    if (guardado && !prova.parado) {
+      // Sem tremer: o chassi segue o rumo com uma mola curta (~0,1 s).
+      let giro = direcao - guardado.rumo;
+      while (giro > Math.PI) giro -= Math.PI * 2;
+      while (giro < -Math.PI) giro += Math.PI * 2;
+      if (valeDt && Math.abs(giro) < 1.2)
+        direcao = guardado.rumo + giro * (1 - Math.exp(-dt / 0.1));
+    } else if (guardado && prova.parado) {
+      direcao = guardado.rumo;
+    }
+    if (prova.agora !== undefined) {
+      rumos.set(indice, {
+        lado,
+        rumo: direcao,
+        quando: prova.agora,
+        recuo: posicao.progresso - progresso,
+      });
+    }
+    // O volante: quanto o caminho vira logo à frente.
+    let virada =
+      rumoNoCaminho(pista, progresso + 0.004, lado) - rumoNoCaminho(pista, progresso, lado);
+    if (virada > Math.PI) virada -= Math.PI * 2;
+    if (virada < -Math.PI) virada += Math.PI * 2;
+    let esterco = Math.max(-0.35, Math.min(0.35, virada * 1.5));
     const noPit = prova.pit?.get(indice);
     if (noPit) {
       // No pit lane: anda pela faixa, para no box da equipe e volta (box.ts).

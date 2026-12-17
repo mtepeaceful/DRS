@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { circuitoDaCorrida, velocidadeMedia } from '@drs/contracts';
-import { corrigirTracados } from './correcoes';
 import { tracadoEmMetros, perfilFisico } from './fisica';
 import { alturaDaPista, campoDeAltura } from './relevo';
 import { pistaDoCircuito, maximaNaVolta } from '../pista';
@@ -56,7 +55,6 @@ import './estilo.css';
 // Lê o mesmo traçado (pista.ts), o mesmo cenário (cenario.ts) e os mesmos
 // carros .glb do site. Com ?de=corrida abre a corrida que estava na tela do 2D
 // (fotoDaCorrida.ts); sem isso, monta uma corrida com pista, equipe e semente da URL.
-corrigirTracados();
 
 const q = new URLSearchParams(location.search);
 // Dentro da tela da corrida (iframe): o 3D lê o relógio e as voltas do 2D a cada quadro.
@@ -87,7 +85,8 @@ const maxima = maximaNaVolta(circuito, media);
 
 // ---------- o traçado em metros (fisica.ts: o mesmo cálculo serve ao 2D) ----------
 const COMPRIMENTO = (circuito.comprimento ?? 5) * 1000;
-const TR = tracadoEmMetros(pista.pontoEm, COMPRIMENTO);
+// O mesmo objeto que o 2D usa (pista.ts): uma pista só.
+const TR = pista.tracado ?? tracadoEmMetros(pista.pontoEm, COMPRIMENTO);
 const { N, PASSO, M, X, Z, TX, TZ, curvaLisa, LINHA_LISA } = TR;
 const em = (a: ArrayLike<number>, i: number) => a[((i % N) + N) % N]!;
 function suavizar(a: Float64Array, r: number, vezes = 1) {
@@ -126,7 +125,8 @@ const PERFIL_ANTIGO = {
   distanciaNoTempo: pista.distanciaNoTempo,
   velocidadeNaVolta: pista.velocidadeNaVolta,
 };
-if (q.get('fisica') !== 'antiga') {
+// (pista.ts já usa esta mesma física quando tem o traçado: aqui só vale para pista sem ele.)
+if (q.get('fisica') !== 'antiga' && !pista.tracado) {
   (pista as { distanciaNoTempo: (f: number) => number }).distanciaNoTempo = PERFIL.distanciaNoTempo;
   (pista as { velocidadeNaVolta: (f: number, m: number, x?: number) => number }).velocidadeNaVolta =
     (f, m) => PERFIL.velocidadeNaVolta(f, m);

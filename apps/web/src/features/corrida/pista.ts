@@ -1,4 +1,6 @@
-import { type CircuitoDaCorrida, velocidadeMedia } from '@drs/contracts';
+import { type CircuitoDaCorrida, circuitoDaCorrida, velocidadeMedia } from '@drs/contracts';
+import { perfilFisico, type Tracado, tracadoEmMetros } from './primeira-pessoa/fisica';
+import { alturaDaPista } from './primeira-pessoa/relevo';
 import { TRACADOS } from './tracados';
 
 /**
@@ -39,6 +41,37 @@ export interface Pista {
   largura: number;
   /** A zona de DRS: na maior reta, com a detecção um pouco antes. */
   zonaDoDrs: { deteccao: number; inicio: number; fim: number };
+  /**
+   * O traçado em metros, o MESMO do 3D (fisica.ts): o centro liso, a linha
+   * ideal e a curva. O 2D desenha a pista e anda os carros por ele.
+   */
+  tracado?: Tracado & { M: number };
+}
+
+/**
+ * Onde a volta começa de verdade (fração do traçado original). O traçado de
+ * Mônaco (f1-circuits) começa na praça do Cassino, não na linha de chegada.
+ */
+export const LARGADA_DE_VERDADE: Record<string, number> = { monaco: 0.72 };
+
+/** Os pontos do traçado, girados para começar na reta dos boxes. */
+function pontosDoTracado(id: string, texto: string) {
+  const xy = texto.split(' ').map((par) => {
+    const [x, y] = par.split(',').map(Number);
+    return [x ?? 0, y ?? 0] as const;
+  });
+  const fracao = LARGADA_DE_VERDADE[id];
+  if (!fracao) return xy;
+  const acumulado = [0];
+  for (let i = 1; i <= xy.length; i += 1) {
+    const [a, b] = xy[i - 1] ?? [0, 0];
+    const [c, d] = xy[i % xy.length] ?? [0, 0];
+    acumulado.push((acumulado[i - 1] ?? 0) + Math.hypot(c - a, d - b));
+  }
+  const alvo = fracao * (acumulado[xy.length] ?? 0);
+  let k = 0;
+  while ((acumulado[k + 1] ?? Infinity) < alvo) k += 1;
+  return [...xy.slice(k + 1), ...xy.slice(0, k + 1)];
 }
 
 const AMOSTRAS = 400;
@@ -271,14 +304,11 @@ export function pistaDoCircuito(id: string): Pista | null {
   const texto = TRACADOS[id];
   if (!texto) return null;
 
-  const originais = texto.split(' ').map((par) => {
-    const [x, y] = par.split(',').map(Number);
-    return [x ?? 0, y ?? 0] as const;
-  });
+  const originais = pontosDoTracado(id, texto);
   // O traçado vira uma curva suave (Catmull-Rom), com pontos a cada ~2 unidades:
   // nas quinas da linha original o carro virava de uma vez (dava um "tranco").
-  const pontos = suavizar(originais);
-  const fechada = [...pontos, pontos[0] ?? ([0, 0] as const)];
+  const curva = suavizar(originais);
+  const fechada = [...curva, curva[0] ?? ([0, 0] as const)];
   const acumulado = [0];
 
   for (let indice = 1; indice < fechada.length; indice += 1) {
@@ -289,9 +319,8 @@ export function pistaDoCircuito(id: string): Pista | null {
 
   const total = acumulado.at(-1) ?? 1;
 
-  function pontoEm(fracao: number) {
+  function naCurva(fracao: number) {
     const alvo = (((fracao % 1) + 1) % 1) * total;
-    // Busca binária: chamado muitas vezes por quadro, para cada carro.
     let baixo = 0;
     let alto = acumulado.length - 1;
     while (alto - baixo > 1) {
@@ -300,22 +329,73 @@ export function pistaDoCircuito(id: string): Pista | null {
       else alto = meio;
     }
     const indice = alto;
-
     const inicio = acumulado[indice - 1] ?? 0;
     const trecho = (acumulado[indice] ?? total) - inicio || 1;
     const t = (alvo - inicio) / trecho;
     const [x0, y0] = fechada[indice - 1] ?? [0, 0];
     const [x1, y1] = fechada[indice] ?? [0, 0];
-
     return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t] as const;
   }
 
-  const pista = {
+  // A MESMA pista do 3D: o centro liso em metros (fisica.ts), de volta para o
+  // quadro de 1000. Antes o 2D usava a curva crua e o 3D a lisa.
+  const circuito = circuitoDaCorrida(id);
+  const metros = (circuito?.comprimento ?? 5) * 1000;
+  const tracado = tracadoEmMetros(naCurva, metros);
+  const { N, X, Z, M } = tracado;
+  const pontos: (readonly [number, number])[] = [];
+  for (let i = 0; i < N; i += 1) {
+    pontos.push([
+      Math.min(1000, Math.max(0, (X[i] ?? 0) / M)),
+      Math.min(1000, Math.max(0, (Z[i] ?? 0) / M)),
+    ] as const);
+  }
+
+  function pontoEm(fracao: number) {
+    // A amostra i do 3D fica na fração i/N da volta (a mesma conta do motor).
+    const f = (((fracao % 1) + 1) % 1) * N;
+    const i = Math.floor(f);
+    const t = f - i;
+    const [x0, y0] = pontos[i % N] ?? [0, 0];
+    const [x1, y1] = pontos[(i + 1) % N] ?? [0, 0];
+    return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t] as const;
+  }
+
+  const perfil = perfilDaPista(pontoEm);
+  // A física da volta do 3D (fisica.ts): o carro do 2D anda no mesmo ritmo,
+  // freia e acelera nos mesmos lugares. Calculada só quando a corrida pede.
+  let fisica: ReturnType<typeof perfilFisico> | null | undefined;
+  const fisicaDaVolta = () => {
+    if (fisica === undefined) {
+      fisica = null;
+      if (circuito) {
+        const media = velocidadeMedia(circuito, circuito.tempoDaVolta);
+        const { Y } = alturaDaPista(id, N, tracado.PASSO, X, Z);
+        fisica = perfilFisico(
+          tracado,
+          circuito.tempoDaVolta,
+          maximaNaVolta(circuito, media) ?? 330,
+          Y,
+        );
+      }
+    }
+    return fisica;
+  };
+
+  const pista: Pista = {
     pontos,
     desenho: texto,
     pontoEm,
     largura: larguraQueCabe(pontoEm, total),
-    ...perfilDaPista(pontoEm),
+    ...perfil,
+    distanciaNoTempo: (fracao) => (fisicaDaVolta() ?? perfil).distanciaNoTempo(fracao),
+    velocidadeNaVolta: (fracao, media, maxima) => {
+      const real = fisicaDaVolta();
+      if (!real) return perfil.velocidadeNaVolta(fracao, media, maxima);
+      const kmh = real.velocidadeNaVolta(fracao, media);
+      return Math.round(Math.max(KMH_MINIMO, maxima ? Math.min(maxima, kmh) : kmh));
+    },
+    tracado,
   };
   PISTAS.set(id, pista);
 

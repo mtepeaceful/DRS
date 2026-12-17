@@ -25,16 +25,19 @@ export const MAXIMO_DE_JOGADORES_NA_SALA = 6;
 /** A sala some depois de tanto tempo sem ninguém conectado nem corrida. */
 export const MINUTOS_DA_SALA_PARADA = 30;
 
-/** Quanto dura a volta rápida de cada carro na tela da classificação (ms). */
-export const VOLTA_DA_CLASSIFICACAO_NA_TELA = 11000;
+/**
+ * Quanto dura a volta rápida de cada carro na tela da classificação (ms):
+ * ~2,7× a volta de verdade (11 s ainda passava como um borrão).
+ */
+export const VOLTA_DA_CLASSIFICACAO_NA_TELA = 30000;
 
 /** O intervalo entre um carro e o próximo saírem para a volta rápida (ms). */
-export const SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO = 850;
+export const SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO = 1500;
 
 /**
  * A animação de cada sessão da classificação na tela, antes da próxima (ms):
  * cada carro sai um tempo depois do anterior e o último ainda cruza a linha.
- * Q1 com 22 carros ≈ 30 s, Q3 com 10 ≈ 20 s. A sala espera o mesmo tempo.
+ * Q1 com 22 carros ≈ 64 s, Q3 com 10 ≈ 45 s. A sala espera o mesmo tempo.
  */
 export function animacaoDaSessao(carros: number): number {
   return (

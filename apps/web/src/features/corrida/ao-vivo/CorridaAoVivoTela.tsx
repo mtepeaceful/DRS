@@ -56,6 +56,7 @@ import {
   type CarroNoDesenho,
   type CarroNoPit,
   desenharCorrida,
+  ondeOCarroAparece,
 } from './desenhar';
 import { atacanteNa, drsLiberadoNa, janelaDoDrs, temDueloDeDrs } from './duelo';
 import { EfeitosDaCorrida } from './efeitos';
@@ -92,13 +93,12 @@ import {
 import { useApelido } from '../../conta/api';
 import { abrirPonte } from '../primeira-pessoa/ponte';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
-import { passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import { centroQueSegue, novaCameraQueSegue, passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import { pontoNaLinhaIdeal } from './linhaIdeal';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
-/** Quanto a câmera olha à frente do carro (fração da volta), mais na reta. */
-const OLHAR_A_FRENTE = 0.012;
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
 const COMPRIMENTO_MEDIO = 5.3;
 
@@ -638,6 +638,7 @@ export function CorridaAoVivoTela({
   // O grid com as notas (tecla G), para rever durante a corrida.
   const [verGrid, setVerGrid] = useState(false);
   const camera = useRef<CameraDaCorrida | null>(null);
+  const cameraQueSegue = useRef(novaCameraQueSegue());
   // O mini-mapa e o replay da ultrapassagem: dois canvas pequenos em cima da pista.
   const miniMapa = useRef<HTMLCanvasElement | null>(null);
   const telaDoReplay = useRef<HTMLCanvasElement | null>(null);
@@ -1026,26 +1027,34 @@ export function CorridaAoVivoTela({
         const meuNaPista = voce !== null ? posicoes[voce] : undefined;
         const meuNoPit = voce !== null ? noPit.get(voce) : undefined;
         const kmhAgora = quadroAgora.carros[voce ?? -1]?.kmh ?? 0;
-        // Olha um pouco à frente, mais quanto mais rápido: a pista vem ao encontro do carro.
-        const aFrente = OLHAR_A_FRENTE * Math.min(1, kmhAgora / 300);
-        const [alvoX, alvoY] =
-          seguindo && meuNaPista?.ativo
-            ? meuNoPit
-              ? [meuNoPit.x, meuNoPit.y]
-              : pista.pontoEm(meuNaPista.progresso + aFrente)
-            : [500, 500];
-        // Câmera calma: segue o seu carro sem girar nem tremer, com zoom em faixa estreita.
-        const alvo = {
-          x: alvoX,
-          y: alvoY,
-          zoom: seguindo && meuNaPista?.ativo ? zoomPelaVelocidade(kmhAgora, zoomDaPista) : 1,
-        };
-        const atual = camera.current ?? alvo;
-        const suave = parado ? 1 : 1 - Math.exp(-segundos * 4);
+        // Câmera calma: presa no SEU carro (onde ele aparece na tela), sem girar nem tremer,
+        // olhando um pouco à frente (mais na reta) e com zoom em faixa estreita.
+        const seguir = seguindo && meuNaPista?.ativo && voce !== null;
+        const [centroX, centroY] = centroQueSegue(
+          cameraQueSegue.current,
+          seguir
+            ? {
+                carro: meuNoPit
+                  ? [meuNoPit.x, meuNoPit.y]
+                  : ondeOCarroAparece(pista, voce, meuNaPista.progresso),
+                frente: meuNoPit
+                  ? [
+                      meuNoPit.x + Math.cos(meuNoPit.direcao),
+                      meuNoPit.y + Math.sin(meuNoPit.direcao),
+                    ]
+                  : pontoNaLinhaIdeal(pista, meuNaPista.progresso + 0.01),
+                kmh: kmhAgora,
+              }
+            : null,
+          [500, 500],
+          parado ? 0 : segundos,
+        );
+        const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) : 1;
+        const atual = camera.current ?? { x: centroX, y: centroY, zoom: zoomAlvo };
         camera.current = {
-          x: atual.x + (alvo.x - atual.x) * suave,
-          y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: passoDoZoom(atual.zoom, alvo.zoom, segundos),
+          x: centroX,
+          y: centroY,
+          zoom: passoDoZoom(atual.zoom, zoomAlvo, segundos),
         };
         const cenario = circuitoReal
           ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)

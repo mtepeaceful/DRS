@@ -2364,7 +2364,7 @@ export function CorridaAoVivoTela({
             </button>
           </p>
         )}
-        {resultado && terminou && (
+        {terminou && (resultado || !fonte) && (
           <div className={st.resultadoNaTela}>
             <div className={st.fimDaCorrida}>
               <PodioEMomentos

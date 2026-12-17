@@ -4,7 +4,21 @@ import type { MensagemDoRadio, QuemFala } from './radio';
 import { TEXTOS_DO_RADIO as TEXTOS } from './textosDoRadio';
 
 function Icone({ quem }: { quem: QuemFala }) {
-  // A FIA com a bandeira; a equipe com o fone de rádio.
+  // A FIA com a bandeira; a equipe com o fone de rádio; o narrador com o microfone.
+  if (quem === 'narrador') {
+    return (
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+        <path
+          d="M5 11a7 7 0 0 0 14 0M12 18v3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
   return quem === 'fia' ? (
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
       <path d="M5 21V4h11l-1.5 4L16 12H7v9z" fill="currentColor" />

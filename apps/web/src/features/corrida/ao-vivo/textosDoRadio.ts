@@ -6,8 +6,12 @@ import type { QuemFala, TextosDoRadio } from './radio';
 export const TEXTOS_DO_RADIO = {
   pt: {
     radio: 'Rádio',
-    quem: { fia: 'FIA', equipe: 'Equipe' } satisfies Record<QuemFala, string>,
-    quemLongo: { fia: 'Direção de prova', equipe: 'Sua equipe' } satisfies Record<QuemFala, string>,
+    quem: { fia: 'FIA', equipe: 'Equipe', narrador: 'Narração' } satisfies Record<QuemFala, string>,
+    quemLongo: {
+      fia: 'Direção de prova',
+      equipe: 'Sua equipe',
+      narrador: 'Narrador da corrida',
+    } satisfies Record<QuemFala, string>,
     largada: 'Largada',
     silencio: 'Rádio em silêncio. A FIA e a sua equipe falam por aqui.',
     passou: (quem: string, posicao: number) => `Boa! Passou ${quem}. Você é P${posicao}.`,
@@ -43,11 +47,16 @@ export const TEXTOS_DO_RADIO = {
     paradaDeOutro: (quem: string, composto: string, parado: string) =>
       `${quem} parou no box: pneu ${composto}, ${parado}.`,
     chefe: (objetivo: string) => `Chefe de equipe: ${objetivo}`,
+    narradorPosicao: (posicao: number) => (posicao === 1 ? 'É a liderança!' : `É P${posicao}.`),
   },
   en: {
     radio: 'Radio',
-    quem: { fia: 'FIA', equipe: 'Team' } satisfies Record<QuemFala, string>,
-    quemLongo: { fia: 'Race control', equipe: 'Your team' } satisfies Record<QuemFala, string>,
+    quem: { fia: 'FIA', equipe: 'Team', narrador: 'Commentary' } satisfies Record<QuemFala, string>,
+    quemLongo: {
+      fia: 'Race control',
+      equipe: 'Your team',
+      narrador: 'Race commentator',
+    } satisfies Record<QuemFala, string>,
     largada: 'Start',
     silencio: 'Radio is quiet. Race control and your team talk here.',
     passou: (quem: string, posicao: number) => `Nice! You passed ${quem}. You are P${posicao}.`,
@@ -84,6 +93,8 @@ export const TEXTOS_DO_RADIO = {
     paradaDeOutro: (quem: string, composto: string, parado: string) =>
       `${quem} has pitted: ${composto} tyres, ${parado}.`,
     chefe: (objetivo: string) => `Team boss: ${objetivo}`,
+    narradorPosicao: (posicao: number) =>
+      posicao === 1 ? 'He takes the lead!' : `That is P${posicao}.`,
   },
 };
 
@@ -123,6 +134,7 @@ export function useTextosDoRadio(): TextosDoRadio {
     pneuNoLimite: t.pneuNoLimite,
     paradaDeOutro: t.paradaDeOutro,
     chefe: t.chefe,
+    narradorPosicao: t.narradorPosicao,
     composto: (composto) => tc.composto[composto as keyof typeof tc.composto] ?? composto,
     segundos: (valor) =>
       `${valor.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`,

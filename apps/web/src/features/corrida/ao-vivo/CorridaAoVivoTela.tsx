@@ -68,6 +68,7 @@ import { quadroDaCorrida } from './quadro';
 import { Radio } from './Radio';
 import { useTextosDoRadio } from './textosDoRadio';
 import { mensagensDoRadio } from './radio';
+import { PodioEMomentos } from './PodioEMomentos';
 import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
@@ -1774,6 +1775,7 @@ export function CorridaAoVivoTela({
       objetivo: textoDoObjetivo,
       rival: carreira?.rival,
       progresso: fonte && voce !== null ? quadro.posicoes[voce]?.progresso : undefined,
+      narracao: true,
     },
   );
   const todosOsMomentos = conhecidas
@@ -2362,7 +2364,20 @@ export function CorridaAoVivoTela({
             </button>
           </p>
         )}
-        {resultado && terminou && <div className={st.resultadoNaTela}>{resultado}</div>}
+        {resultado && terminou && (
+          <div className={st.resultadoNaTela}>
+            <div className={st.fimDaCorrida}>
+              <PodioEMomentos
+                voltas={conhecidas}
+                carros={corrida.carros}
+                cores={cores}
+                voce={fonte ? voce : null}
+                nome={nome}
+              />
+              {resultado}
+            </div>
+          </div>
+        )}
       </div>
 
       <aside className={st.torre} aria-label={t.posicoes}>

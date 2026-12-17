@@ -244,6 +244,10 @@ kbd {
   color: #5fd38d;
 }
 
+.narrador {
+  color: #ffc857;
+}
+
 .silencio {
   margin: 0;
   color: var(--cor-texto-suave);
@@ -392,6 +396,10 @@ kbd {
   border-radius: 16px;
   background: rgb(19 19 21 / 0.97);
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+}
+
+.fimDaCorrida > section:last-child {
+  border-color: var(--cor-linha);
 }
 
 /* Torre de posições */

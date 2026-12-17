@@ -154,7 +154,10 @@ body[data-camera='cockpit'] #painel {
   inset: 0;
   width: 100vw;
   height: 100vh;
-  background: #000;
+  /* Por cima do 3D: só os anéis das porcas e o placar (o box é o da própria cena). */
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
   z-index: 5;
 }
 .dir {

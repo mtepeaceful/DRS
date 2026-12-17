@@ -1,4 +1,5 @@
 import type { CorridaAoVivoDTO, VoltaDaCorrida } from '@drs/contracts';
+import type { CenaDoPitPop } from '../ao-vivo/pitPop';
 
 /**
  * A ponte entre a tela da corrida (2D) e a 1ª pessoa (3D, num iframe da mesma
@@ -13,6 +14,13 @@ export interface PonteDaPrimeiraPessoa {
   chuva: () => boolean;
   /** O 3D está na tela? Escondido, ele fica carregado e não desenha. */
   visivel?: () => boolean;
+  /**
+   * A sua parada (o minigame do box): no 3D ela acontece dentro da cena, sem o
+   * corte para o 2D. `trabalho` é o relógio em que a equipe começa (u = 0).
+   */
+  pitPop?: () => { cena: CenaDoPitPop; trabalho: number; volta: number } | null;
+  /** O aperto da porca (Espaço, clique ou toque dentro do 3D). */
+  apertarPorca?: () => boolean;
   /** O 3D avisa quando os carros carregaram. */
   aoFicarPronto?: () => void;
 }

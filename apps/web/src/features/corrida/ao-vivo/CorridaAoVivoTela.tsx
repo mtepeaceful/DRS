@@ -669,6 +669,7 @@ export function CorridaAoVivoTela({
     enviada: boolean;
   } | null>(null);
   const [pitPopNaTela, setPitPopNaTela] = useState(false);
+  const pitPopNaTelaAgora = useRef(false);
   const [escolhaDoBox, setEscolhaDoBox] = useState<EscolhaDaParada>(escolhaDaParada);
   const escolhaDoBoxAtual = useRef(escolhaDoBox);
   useEffect(() => {
@@ -1128,15 +1129,23 @@ export function CorridaAoVivoTela({
           const acabou =
             cena.cena.liberado !== undefined && u > cena.cena.liberado + DEPOIS_DO_PIT_POP;
           const visivel = u >= -ANTES_DO_PIT_POP && !acabou;
+          // No 3D a parada acontece dentro da cena (a equipe em volta do carro): o 2D não
+          // cobre a tela, só segue o minigame (o Espaço continua valendo aqui).
+          const no3d = emPrimeiraPessoa.current;
           if (visivel !== pitPopVisivel.current) {
             pitPopVisivel.current = visivel;
-            setPitPopNaTela(visivel);
             // O Espaço não aperta um botão que estava com o foco.
             if (visivel && document.activeElement instanceof HTMLElement)
               document.activeElement.blur();
           }
+          if (pitPopNaTelaAgora.current !== (visivel && !no3d)) {
+            pitPopNaTelaAgora.current = visivel && !no3d;
+            setPitPopNaTela(visivel && !no3d);
+          }
           const contextoP = telaP.getContext?.('2d') ?? null;
-          if (visivel && contextoP) {
+          if (visivel && no3d) {
+            cena.cena.atualizar(u);
+          } else if (visivel && contextoP) {
             const densidade = Math.min(2, window.devicePixelRatio || 1);
             const largura = Math.round(telaP.clientWidth * densidade);
             const altura = Math.round(telaP.clientHeight * densidade);
@@ -1694,9 +1703,14 @@ export function CorridaAoVivoTela({
       relogio: () => relogio.current,
       chuva: () => chuvaAgora.current,
       visivel: () => emPrimeiraPessoa.current,
+      pitPop: () => {
+        const atual = pitPop.current;
+        return atual ? { cena: atual.cena, trabalho: atual.trabalho, volta: atual.volta } : null;
+      },
+      apertarPorca: () => apertarPorca(),
       aoFicarPronto: () => setPronto3d(true),
     });
-  }, [montar3d, corrida, voce]);
+  }, [montar3d, corrida, voce, apertarPorca]);
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.

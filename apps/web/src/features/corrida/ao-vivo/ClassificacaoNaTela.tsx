@@ -1,5 +1,7 @@
 import {
-  ANIMACAO_DA_SESSAO,
+  animacaoDaSessao,
+  SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO,
+  VOLTA_DA_CLASSIFICACAO_NA_TELA,
   type CorridaAoVivoDTO,
   type DecisaoDaClassificacao,
   EFEITOS_DA_CLASSIFICACAO,
@@ -29,6 +31,7 @@ import type { MensagemDoRadio } from './radio';
 import { DICAS_DAS_PISTAS } from './dicasDasPistas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
+import { passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
 
 const TEXTOS = {
   pt: {
@@ -168,7 +171,7 @@ const TEXTOS = {
 
 const DECISAO_PADRAO: DecisaoDaClassificacao = { saida: 'cedo', volta: 'segura', pneu: 'novo' };
 /** Quanto dura a volta rápida de cada carro na animação (ms). */
-const VOLTA_NA_TELA = 3400;
+const VOLTA_NA_TELA = VOLTA_DA_CLASSIFICACAO_NA_TELA;
 
 interface Props {
   corrida: CorridaAoVivoDTO;
@@ -338,7 +341,7 @@ export function ClassificacaoNaTela({
         } else {
           animacao.current = { inicio: performance.now(), ordem, resultado: r };
         }
-        await dormir(ANIMACAO_DA_SESSAO);
+        await dormir(animacaoDaSessao(ordem.length));
         animacao.current = null;
         if (!ativo) return;
         setRevelados(new Set(ordem));
@@ -482,9 +485,7 @@ export function ClassificacaoNaTela({
       const anim = animacao.current;
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
-      const espaco = anim
-        ? (ANIMACAO_DA_SESSAO - VOLTA_NA_TELA - 300) / Math.max(1, anim.ordem.length)
-        : 0;
+      const espaco = anim ? SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO : 0;
       const { cruzaram } = anim
         ? quadroDaVoltaRapida(anim.ordem, agora - anim.inicio, espaco, VOLTA_NA_TELA)
         : { cruzaram: [] };
@@ -525,8 +526,8 @@ export function ClassificacaoNaTela({
           sol: fotos[carro]?.sol ?? null,
           kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
         }));
-        // Quem a câmera segue: você na sua volta; senão, o último que saiu para a volta.
-        const seguido = naPista.includes(voce) ? voce : naPista.at(-1);
+        // A câmera segue você na sua volta; fora dela mostra a pista inteira (todos cruzando a linha).
+        const seguido = naPista.includes(voce) ? voce : undefined;
         const indiceDoSeguido = seguido === undefined ? -1 : naPista.indexOf(seguido);
         const noPitDoSeguido = noPit.get(indiceDoSeguido);
         let alvo: CameraDaCorrida = { x: 500, y: 500, zoom: 1 };
@@ -535,18 +536,16 @@ export function ClassificacaoNaTela({
           const [x, y] = noPitDoSeguido
             ? [noPitDoSeguido.x, noPitDoSeguido.y]
             : pista.pontoEm(p + 0.008);
-          // Respira como na corrida: longe na reta, perto na curva lenta.
+          // Calma como na corrida: zoom em faixa estreita, mudando devagar.
           const kmh = noPitDoSeguido ? 80 : pista.velocidadeEm(p);
-          const t = Math.min(1, Math.max(0, (kmh - 110) / 180));
-          alvo = { x, y, zoom: 7.2 + (4.4 - 7.2) * t };
+          alvo = { x, y, zoom: zoomPelaVelocidade(kmh) };
         }
         const atual = camera.current ?? alvo;
         const suave = segundos ? 1 - Math.exp(-segundos * 4) : 1;
-        const suaveDoZoom = segundos ? 1 - Math.exp(-segundos * 1.4) : 1;
         camera.current = {
           x: atual.x + (alvo.x - atual.x) * suave,
           y: atual.y + (alvo.y - atual.y) * suave,
-          zoom: atual.zoom + (alvo.zoom - atual.zoom) * suaveDoZoom,
+          zoom: segundos ? passoDoZoom(atual.zoom, alvo.zoom, segundos) : alvo.zoom,
         };
         desenharCorrida(
           contexto,

@@ -47,7 +47,8 @@ export interface NovaCorrida {
    * 18/19 = integridade das peças: 7 peças que gastam, têm defeito, se machucam e se consertam no box.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
-  versao: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+  versao:
+    1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

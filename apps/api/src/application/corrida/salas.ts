@@ -4,7 +4,7 @@ import {
   type CarroNaCorrida,
   type CarroNaLargada,
   type CarroNaTela,
-  ANIMACAO_DA_SESSAO,
+  animacaoDaSessao,
   type CircuitoDaCorrida,
   Classificacao,
   type Composto,
@@ -49,8 +49,8 @@ import type { Corridas, Relogio } from './corridas.js';
 export interface TemposDaSala {
   /** A espera pelas escolhas antes de cada sessão. */
   decidir: number;
-  /** A animação de cada sessão na tela. */
-  sessao: number;
+  /** A animação de cada sessão na tela, pelo número de carros nela. */
+  sessao: (carros: number) => number;
   /** Quanto as luzes ficam acesas antes de apagar (sorteado). */
   luzes: (sortear: () => number) => number;
   /** A espera pelas reações depois de apagar. */
@@ -59,7 +59,7 @@ export interface TemposDaSala {
 
 const TEMPOS_DA_SALA: TemposDaSala = {
   decidir: (TEMPO_PARA_DECIDIR + 1) * 1000,
-  sessao: ANIMACAO_DA_SESSAO + 500,
+  sessao: (carros) => animacaoDaSessao(carros) + 500,
   luzes: esperaDasLuzes,
   reacao: JANELA_DA_REACAO,
 };
@@ -721,7 +721,7 @@ export class Salas {
     this.paraTodos(sala, { tipo: 'sessao', sessao: resultado, largada });
 
     const terminou = preparo.classificacao.terminou;
-    this.esperar(sala, corrida, this.tempos.sessao, () =>
+    this.esperar(sala, corrida, this.tempos.sessao(resultado.tempos.length), () =>
       terminou ? this.acenderAsLuzes(sala, corrida) : this.abrirSessao(sala, corrida),
     );
   }

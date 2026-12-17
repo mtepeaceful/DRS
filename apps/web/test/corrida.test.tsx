@@ -20,6 +20,11 @@ async function chegarNaCorrida(usuario: Usuario, { classificacao = true } = {}) 
     await usuario.click(await screen.findByRole('button', { name: 'Pular para o grid' }));
   }
   await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+  // As luzes ficam por cima da pista até a largada acabar.
+  await waitFor(
+    () => expect(screen.queryByRole('heading', { name: 'Luzes da largada' })).toBeNull(),
+    { timeout: 12000 },
+  );
 }
 
 function guardarNoNavegador() {
@@ -118,7 +123,9 @@ describe('corrida de treino', () => {
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),
       ).toHaveLength(23),
     );
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
 
     const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
     const resultado = manchete.closest('section') as HTMLElement;
@@ -181,7 +188,9 @@ describe('corrida de treino', () => {
       { timeout: 8000 },
     );
 
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
     const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText(/^\+25 CR$/)).toBeVisible();
@@ -223,7 +232,9 @@ describe('corrida de treino', () => {
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
     expect(corrida.pedidos.largada).toBeNull();
 
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
     const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText('Subiu para o nível 3!')).toBeVisible();
@@ -258,7 +269,9 @@ describe('corrida de treino', () => {
     await usuario.click(await screen.findByRole('button', { name: /Retomar corrida/ }));
     await screen.findByText(/Continuando de onde parou/);
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
     expect(await screen.findByText('Sua equipe nos construtores: 3º.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Correr de novo' })).toBeNull();
     await usuario.click(screen.getByRole('button', { name: 'Ir para o GP 3' }));
@@ -286,7 +299,9 @@ describe('corrida de treino', () => {
 
     await usuario.click(await screen.findByRole('button', { name: /Retomar corrida/ }));
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
     expect(await screen.findByRole('button', { name: 'Próxima tentativa (última)' })).toBeVisible();
 
     restantes = 0;
@@ -294,7 +309,9 @@ describe('corrida de treino', () => {
     await waitFor(() => expect(corrida.pedidos.largada).toMatchObject({ modo: 'semana' }));
     await usuario.click(await screen.findByRole('button', { name: 'Pular para o grid' }));
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
     expect(await screen.findByRole('button', { name: 'Ver o ranking da semana' })).toBeVisible();
   }, 30_000);
 
@@ -460,7 +477,9 @@ describe('corrida de treino', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Achar adversário e largar' }));
     await chegarNaCorrida(usuario);
     expect(await screen.findByText('@Mello')).toBeVisible();
-    await usuario.click(screen.getByRole('button', { name: 'Pular para o fim' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
+    );
 
     expect(await screen.findByText('Você chegou na frente de @Mello!')).toBeVisible();
     expect(screen.getByText('+30 pontos no ranking')).toBeVisible();

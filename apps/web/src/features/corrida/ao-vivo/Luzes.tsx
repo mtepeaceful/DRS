@@ -1,5 +1,5 @@
 import { PUNICAO_DA_LARGADA, type RespostaDaReacaoDTO } from '@drs/contracts';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { PreparacaoDaCorrida } from './fonte';
 import styles from './TelaDaCorrida.module.css';
@@ -12,6 +12,7 @@ const TEXTOS = {
     instrucao: 'Aperte quando apagar',
     largar: 'LARGAR',
     tecla: 'ESPAÇO',
+    comoFunciona: 'Como funciona',
     automatica: 'Largada automática (sem o mini game)',
     automaticaDica: 'A equipe larga por você, como uma largada média.',
     regras: [
@@ -36,6 +37,7 @@ const TEXTOS = {
     instrucao: 'Press when they go out',
     largar: 'GO',
     tecla: 'SPACE',
+    comoFunciona: 'How it works',
     automatica: 'Automatic start (no mini game)',
     automaticaDica: 'The team starts for you, like an average start.',
     regras: [
@@ -57,7 +59,12 @@ const TEXTOS = {
 
 const CHAVE_AUTOMATICA = 'drs:largada-automatica';
 /** Sem apertar até aqui depois de apagar, conta como largada média. */
-const ESPERA_DA_REACAO = 2500;
+const ESPERA_DA_REACAO = 1500;
+/**
+ * Os carros arrancam quando a sua reação chega ou, no máximo, este tempo
+ * depois de apagar (a reação de um piloto): ninguém fica parado esperando.
+ */
+const ARRANCADA = 350;
 
 function automaticaSalva() {
   try {
@@ -72,14 +79,26 @@ interface Props {
   nomeDaPista: string;
   posicao: number;
   aoTerminar: () => void;
-  /** A pré-corrida (dica da pista e vizinhos de grid), embaixo das luzes. */
-  children?: ReactNode;
+  /** As luzes apagaram e os carros podem sair das vagas. */
+  aoArrancar: () => void;
+  /** A sua reação chegou: a 1ª volta já pode ser pedida (ela usa a reação). */
+  aoReagir: () => void;
 }
 
 type Etapa = 'esperando' | 'acendendo' | 'apagou' | 'resultado';
 
-/** O mini game das luzes: 5 luzes vermelhas, uma por segundo; aperte quando apagarem. */
-export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar, children }: Props) {
+/**
+ * O mini game das luzes, por cima da pista com os carros no grid: 5 luzes
+ * vermelhas, uma por segundo; aperte quando apagarem.
+ */
+export function Luzes({
+  preparacao,
+  nomeDaPista,
+  posicao,
+  aoTerminar,
+  aoArrancar,
+  aoReagir,
+}: Props) {
   const t = useTextos(TEXTOS);
   const locale = useLocale();
   const [etapa, setEtapa] = useState<Etapa>('esperando');
@@ -147,7 +166,22 @@ export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar, children }
     };
   }, [preparacao, reagir]);
 
-  // Depois do resultado (e das luzes apagadas), a corrida começa.
+  // Apagou: os carros saem quando a reação chega (ou logo depois, no máximo).
+  useEffect(() => {
+    if (!apagaram) return;
+    if (resposta) {
+      aoArrancar();
+      return;
+    }
+    const tempo = window.setTimeout(aoArrancar, ARRANCADA);
+    return () => window.clearTimeout(tempo);
+  }, [apagaram, resposta, aoArrancar]);
+
+  useEffect(() => {
+    if (resposta) aoReagir();
+  }, [resposta, aoReagir]);
+
+  // Depois do resultado (e das luzes apagadas), o painel sai da frente.
   useEffect(() => {
     if (!resposta || !apagaram) return;
     const tempo = window.setTimeout(aoTerminar, resposta.queimou ? 2600 : 1800);
@@ -183,85 +217,89 @@ export function Luzes({ preparacao, nomeDaPista, posicao, aoTerminar, children }
     Math.abs(valor).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
-    <div className={styles.luzes}>
-      <header className={styles.cabecalhoDasLuzes}>
-        <h2>{t.titulo}</h2>
-        <p>{t.subtitulo(nomeDaPista, posicao)}</p>
-      </header>
+    <div className={styles.luzes} aria-label={t.titulo} role="group">
+      <div className={styles.topoDasLuzes}>
+        <header className={styles.cabecalhoDasLuzes}>
+          <h2>{t.titulo}</h2>
+          <p>{t.subtitulo(nomeDaPista, posicao)}</p>
+        </header>
 
-      <div className={styles.painelDeLuzes} role="img" aria-label={t.luzesAcesas(acesas)}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span key={n} className={styles.coluna} aria-hidden="true">
-            <span className={n <= acesas ? styles.luzAcesa : styles.luz} />
-            <span className={n <= acesas ? styles.luzAcesa : styles.luz} />
-          </span>
-        ))}
+        <div className={styles.painelDeLuzes} role="img" aria-label={t.luzesAcesas(acesas)}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <span key={n} className={styles.coluna} aria-hidden="true">
+              <span className={n <= acesas ? styles.luzAcesa : styles.luz} />
+              <span className={n <= acesas ? styles.luzAcesa : styles.luz} />
+            </span>
+          ))}
+        </div>
+
+        <p className={styles.estadoDasLuzes} role="status" aria-live="assertive">
+          {fase === 'esperando'
+            ? t.esperando
+            : fase === 'apagou'
+              ? t.apagaram
+              : fase === 'resultado' && resposta
+                ? resposta.queimou
+                  ? t.queimou
+                  : resposta.reacao === null
+                    ? t.media
+                    : t.reacao(numero(resposta.reacao))
+                : t.instrucao}
+        </p>
+        {fase === 'resultado' && resposta && (
+          <p
+            className={
+              resposta.queimou || resposta.ganho < 0
+                ? styles.resultadoRuim
+                : styles.resultadoDasLuzes
+            }
+          >
+            {resposta.queimou
+              ? t.queimouDica
+              : resposta.reacao === null
+                ? ''
+                : resposta.ganho > 0
+                  ? t.ganhou(segundos(resposta.ganho))
+                  : resposta.ganho < 0
+                    ? t.perdeu(segundos(resposta.ganho))
+                    : t.normal}
+          </p>
+        )}
       </div>
 
-      <p className={styles.estadoDasLuzes} role="status" aria-live="assertive">
-        {fase === 'esperando'
-          ? t.esperando
-          : fase === 'apagou'
-            ? t.apagaram
-            : fase === 'resultado' && resposta
-              ? resposta.queimou
-                ? t.queimou
-                : resposta.reacao === null
-                  ? t.media
-                  : t.reacao(numero(resposta.reacao))
-              : t.instrucao}
-      </p>
-      {fase === 'resultado' && resposta && (
-        <p
-          className={
-            resposta.queimou || resposta.ganho < 0 ? styles.resultadoRuim : styles.resultadoDasLuzes
-          }
+      <div className={styles.baseDasLuzes}>
+        <button
+          ref={botao}
+          type="button"
+          className={styles.botaoDeLargar}
+          disabled={automatica || fase === 'esperando' || fase === 'resultado'}
+          onClick={apertar}
         >
-          {resposta.queimou
-            ? t.queimouDica
-            : resposta.reacao === null
-              ? ''
-              : resposta.ganho > 0
-                ? t.ganhou(segundos(resposta.ganho))
-                : resposta.ganho < 0
-                  ? t.perdeu(segundos(resposta.ganho))
-                  : t.normal}
-        </p>
-      )}
+          {t.largar}
+          <span>{t.tecla}</span>
+        </button>
 
-      <button
-        ref={botao}
-        type="button"
-        className={styles.botaoDeLargar}
-        disabled={automatica || fase === 'esperando' || fase === 'resultado'}
-        onClick={apertar}
-      >
-        {t.largar}
-        <span>{t.tecla}</span>
-      </button>
+        <label className={styles.automatica} title={t.automaticaDica}>
+          <input
+            type="checkbox"
+            checked={automatica}
+            onChange={(evento) => setAutomatica(evento.target.checked)}
+          />
+          <span>{t.automatica}</span>
+        </label>
 
-      <label className={styles.automatica}>
-        <input
-          type="checkbox"
-          checked={automatica}
-          onChange={(evento) => setAutomatica(evento.target.checked)}
-        />
-        <span>
-          {t.automatica}
-          <small>{t.automaticaDica}</small>
-        </span>
-      </label>
-
-      {children}
-
-      <ul className={styles.regrasDasLuzes}>
-        {t.regras.map(([titulo, texto]) => (
-          <li key={titulo}>
-            <strong>{titulo}</strong>
-            {texto}
-          </li>
-        ))}
-      </ul>
+        <details className={styles.regrasDasLuzes}>
+          <summary>{t.comoFunciona}</summary>
+          <ul>
+            {t.regras.map(([titulo, texto]) => (
+              <li key={titulo}>
+                <strong>{titulo}</strong>
+                {texto}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
     </div>
   );
 }

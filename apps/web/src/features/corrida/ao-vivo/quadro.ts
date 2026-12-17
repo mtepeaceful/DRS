@@ -4,6 +4,7 @@ import {
   type Clima,
   type Composto,
   type CorridaAoVivoDTO,
+  OVERTAKE_NA_HORA,
   velocidadeMedia,
   type VoltaDaCorrida,
 } from '@drs/contracts';
@@ -11,7 +12,9 @@ import { type Pista, velocidadeDeVerdade } from '../pista';
 import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
 import { janelaDoDrs, temDueloDeDrs } from './duelo';
 import {
+  ARRANQUE,
   diferencaParaOLider,
+  type GridNaPista,
   type MapaDaVolta,
   ordemNaTela,
   type PosicaoNaTela,
@@ -90,6 +93,27 @@ export interface OpcoesDoQuadro {
   rivais?: ReadonlySet<number> | undefined;
 }
 
+/** A distância entre duas vagas do grid no mundo (~8 m na escala do carro, que tem ~20). */
+const VAGA_NO_MUNDO = 30;
+const GRIDS = new WeakMap<Pista, GridNaPista>();
+
+/** O grid de largada desta pista: a distância entre vagas em voltas. */
+export function gridDaPista(pista: Pick<Pista, 'pontos'>): GridNaPista {
+  let grid = GRIDS.get(pista as Pista);
+  if (!grid) {
+    let total = 0;
+    const { pontos } = pista;
+    for (let i = 0; i < pontos.length; i += 1) {
+      const a = pontos[i] ?? [0, 0];
+      const b = pontos[(i + 1) % pontos.length] ?? [0, 0];
+      total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    grid = { vaga: total > 0 ? VAGA_NO_MUNDO / total : 0.006 };
+    GRIDS.set(pista as Pista, grid);
+  }
+  return grid;
+}
+
 /** O quadro da corrida no relógio `t`. */
 export function quadroDaCorrida(
   corrida: Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta'>,
@@ -100,7 +124,7 @@ export function quadroDaCorrida(
   { voce, rivais = new Set() }: OpcoesDoQuadro,
 ): QuadroDaCorrida {
   const posicoes = corrida.carros.map((_, indice) =>
-    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa),
+    posicaoNoRelogio(voltas, indice, t, corrida.tempoDaVolta, mapa, gridDaPista(pista)),
   );
   const ordem = ordemNaTela(posicoes);
   const lider = Math.max(...posicoes.map((posicao) => posicao.progresso));
@@ -114,6 +138,8 @@ export function quadroDaCorrida(
   const carros = corrida.carros.map((carro, indice): CarroNoQuadro => {
     const posicao = posicoes[indice] as PosicaoNaTela;
     const daVolta = voltas[Math.max(1, Math.floor(posicao.progresso) + 1)]?.carros[indice];
+    const overtake = daVolta?.overtake;
+    const comOvertake = overtake ? t >= overtake[0] && t < overtake[1] : false;
     const [x, y] = pista.pontoEm(posicao.progresso);
     const [fx, fy] = pista.pontoEm(posicao.progresso + 0.003);
     const fracao = ((posicao.progresso % 1) + 1) % 1;
@@ -130,16 +156,18 @@ export function quadroDaCorrida(
       ponto: [x, y],
       direcao: Math.atan2(fy - y, fx - x),
       faixa: 0,
+      // No grid parado: 0; na arrancada, sobe ~45 km/h por segundo até a velocidade da pista.
       kmh:
         posicao.ativo && !posicao.noBox
-          ? circuito?.comprimento
-            ? velocidadeDeVerdade(
-                pista,
-                circuito,
-                fracao,
-                daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
-              )
-            : pista.velocidadeEm(fracao)
+          ? (posicao.noGrid ? Math.min(1, Math.max(0, ((t + ARRANQUE) * 45) / 300)) : 1) *
+            (circuito?.comprimento
+              ? velocidadeDeVerdade(
+                  pista,
+                  circuito,
+                  fracao,
+                  daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
+                ) * (comOvertake ? 1 + OVERTAKE_NA_HORA.ganhoPorSegundo : 1)
+              : pista.velocidadeEm(fracao))
           : 0,
       noBox: posicao.noBox,
       ativo: posicao.ativo,
@@ -147,7 +175,8 @@ export function quadroDaCorrida(
       desgaste: pneu?.desgaste ?? null,
       bateria: daVolta?.bateria ?? null,
       drs: daVolta?.asaAberta && naZona ? 'aberto' : liberado ? 'liberado' : 'fechado',
-      boost: Boolean(daVolta?.boost),
+      // Overtake de 11 s: o fogo só enquanto está ligado, não na volta inteira.
+      boost: overtake ? comOvertake : Boolean(daVolta?.boost),
       dano: Boolean(daVolta?.dano),
       clipping: Boolean(daVolta?.clipping),
       diferenca: diferencaParaOLider(

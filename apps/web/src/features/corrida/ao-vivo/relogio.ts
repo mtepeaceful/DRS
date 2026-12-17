@@ -1,4 +1,4 @@
-import type { VoltaDaCorrida } from '@drs/contracts';
+import { OVERTAKE_NA_HORA, type VoltaDaCorrida } from '@drs/contracts';
 
 /**
  * As contas da tela da corrida ao vivo. O "relógio" é o tempo de corrida (s)
@@ -18,6 +18,24 @@ export interface PosicaoNaTela {
    * distâncias em segundos. Sem ela, vale o `progresso`.
    */
   noTempo?: number;
+  /**
+   * No grid e logo depois da largada: o lado da vaga (+1 ou −1) vezes o quanto
+   * o carro ainda está nela (1 parado na vaga, 0 já no traçado).
+   */
+  noGrid?: number;
+}
+
+/**
+ * Antes de apagarem as luzes o relógio fica parado aqui (s): os carros
+ * arrancam das vagas neste tempo e cruzam a linha no tempo da volta 0.
+ */
+export const ARRANQUE = 1.2;
+/** Vagas à frente da linha em que o carro já está no traçado (sai do lado da vaga). */
+const FUSAO_DO_GRID = 5;
+
+/** O grid de largada na pista: a distância entre vagas (em voltas). */
+export interface GridNaPista {
+  vaga: number;
 }
 
 /** Fração do tempo da volta → fração da distância (as retas andam mais rápido). */
@@ -37,15 +55,25 @@ export function posicaoNoRelogio(
   t: number,
   tempoDaVolta: number,
   mapa: MapaDaVolta = MESMO_RITMO,
+  /** Com o grid, os carros esperam nas vagas e arrancam delas (sem: todos na linha). */
+  grid?: GridNaPista,
 ): PosicaoNaTela {
-  const naPista = (volta: number, parte: number, extras: Omit<PosicaoNaTela, 'progresso'>) => ({
-    progresso: volta + mapa(parte),
-    noTempo: volta + parte,
-    ...extras,
-  });
   const largada = tempoEm(voltas, carro, 0) ?? 0;
+  const vaga = grid ? vagaDoCarro(voltas, carro, grid.vaga) : null;
+  const naPista = (volta: number, parte: number, extras: Omit<PosicaoNaTela, 'progresso'>) => {
+    const progresso = volta + mapa(parte);
+    const lado = vaga && volta === 0 ? ladoNoGrid(vaga, progresso, grid?.vaga ?? 0) : 0;
+    return { progresso, noTempo: volta + parte, ...extras, ...(lado ? { noGrid: lado } : {}) };
+  };
   if (t < largada) {
-    return { progresso: -(largada - t) / tempoDaVolta / 20, noBox: false, ativo: true };
+    if (!vaga) {
+      return { progresso: -(largada - t) / tempoDaVolta / 20, noBox: false, ativo: true };
+    }
+    // Parado na vaga até o relógio passar de −ARRANQUE; depois acelera até a linha.
+    const s = Math.min(1, Math.max(0, (t + ARRANQUE) / (largada + ARRANQUE)));
+    const progresso = -vaga.atras * (1 - s * s);
+    const lado = ladoNoGrid(vaga, progresso, grid?.vaga ?? 0);
+    return { progresso, noBox: false, ativo: true, ...(lado ? { noGrid: lado } : {}) };
   }
 
   for (let volta = 1; volta < voltas.length; volta += 1) {
@@ -79,6 +107,7 @@ export function posicaoNoRelogio(
         ? parteNosSetores(t, inicio + (box ?? 0), parciais, fim, {
             antes: box === null ? ritmoDoSetor(voltas, carro, volta - 1, 2) : undefined,
             depois: ritmoDoSetor(voltas, carro, volta + 1, 0),
+            overtake: voltas[volta]?.carros[carro]?.overtake,
           })
         : (() => {
             const andando = fim - inicio - (box ?? 0);
@@ -105,6 +134,26 @@ export function posicaoNoRelogio(
   };
 }
 
+/** A vaga do carro no grid: a distância até a linha e o lado. */
+function vagaDoCarro(voltas: readonly VoltaDaCorrida[], carro: number, distancia: number) {
+  const posicao = Math.max(0, voltas[0]?.ordem.indexOf(carro) ?? 0);
+  // Meia vaga atrás da linha para o pole; as outras alternando esquerda e direita.
+  const atras = (posicao + 0.5) * distancia;
+  return {
+    atras,
+    lado: posicao % 2 === 0 ? 1 : -1,
+  };
+}
+
+/** O lado da vaga, sumindo devagar até o carro entrar no traçado depois da linha. */
+function ladoNoGrid(vaga: { atras: number; lado: number }, progresso: number, distancia: number) {
+  const caminho = vaga.atras + FUSAO_DO_GRID * distancia;
+  const andou = caminho > 0 ? (progresso + vaga.atras) / caminho : 1;
+  const x = Math.min(1, Math.max(0, andou));
+  const resta = 1 - x * x * (3 - 2 * x);
+  return resta > 0.001 ? vaga.lado * resta : 0;
+}
+
 /**
  * Motor realista: a volta tem 3 setores de mesmo tempo nominal e o motor
  * manda o tempo de corrida ao fim do 1º e do 2º. O carro anda cada setor no
@@ -115,10 +164,31 @@ export function parteNosSetores(
   saida: number,
   parciais: readonly number[],
   fim: number,
-  /** Ritmo (fração da volta por segundo) logo antes da saída e logo depois do fim. */
-  vizinhos: { antes?: number | undefined; depois?: number | undefined } = {},
+  /**
+   * Ritmo (fração da volta por segundo) logo antes da saída e logo depois do
+   * fim, e o Overtake de 11 s ligado (de quando até quando).
+   */
+  vizinhos: {
+    antes?: number | undefined;
+    depois?: number | undefined;
+    overtake?: readonly number[] | undefined;
+  } = {},
 ) {
-  const marcos = [saida, parciais[0] ?? saida, parciais[1] ?? fim, fim] as const;
+  // Overtake de 11 s: o tempo ligado conta como se andasse mais (o carro
+  // acelera ali, e não no setor inteiro), então nada pula quando ele liga.
+  const ligado = vizinhos.overtake;
+  const ganho = OVERTAKE_NA_HORA.ganhoPorSegundo;
+  const nominal = (x: number) =>
+    ligado
+      ? x + ganho * Math.max(0, Math.min(x, ligado[1] ?? x) - Math.max(saida, ligado[0] ?? x))
+      : x;
+  const agora = nominal(t);
+  const marcos = [
+    saida,
+    nominal(parciais[0] ?? saida),
+    nominal(parciais[1] ?? fim),
+    nominal(fim),
+  ] as const;
   // Ritmo médio em cada setor (um terço da volta em cada).
   const ritmos = [0, 1, 2].map((setor) => {
     const duracao = (marcos[setor + 1] as number) - (marcos[setor] as number);
@@ -137,10 +207,10 @@ export function parteNosSetores(
   for (let setor = 0; setor < 3; setor += 1) {
     const de = marcos[setor] as number;
     const ate = marcos[setor + 1] as number;
-    if (t < ate || setor === 2) {
+    if (agora < ate || setor === 2) {
       const h = ate - de;
       if (h <= 0) return (setor + 1) / 3;
-      const x = Math.min(1, Math.max(0, (t - de) / h));
+      const x = Math.min(1, Math.max(0, (agora - de) / h));
       const x2 = x * x;
       const x3 = x2 * x;
       const valor =

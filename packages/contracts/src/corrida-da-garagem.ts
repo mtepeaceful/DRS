@@ -310,6 +310,14 @@ export function juntarDecisao(
     ...((mudanca.conserto ?? base.conserto) !== undefined
       ? { conserto: (mudanca.conserto ?? base.conserto) as boolean }
       : {}),
+    // Overtake de 11 s: a hora vale a do primeiro aperto (não dá para mudar depois).
+    ...((base.boost ? base.overtakeEm : (mudanca.overtakeEm ?? base.overtakeEm)) !== undefined
+      ? {
+          overtakeEm: (base.boost
+            ? base.overtakeEm
+            : (mudanca.overtakeEm ?? base.overtakeEm)) as number,
+        }
+      : {}),
   };
 }
 

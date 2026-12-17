@@ -3,7 +3,13 @@ import type { Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
 import type { EfeitosDaCorrida } from './efeitos';
 import type { FotoDoCarro } from './pitPop';
-import { caminhoDaLinhaIdeal, pontoNaLinhaIdeal } from './linhaIdeal';
+import { caminhoDaLinhaIdeal, ladoNaLinhaIdeal, pontoNaLinhaIdeal } from './linhaIdeal';
+import {
+  type EstadoDosLados,
+  type ObstaculoNaPista,
+  arrumarCarros,
+  novoEstadoDosLados,
+} from './semSobrepor';
 import { textura } from './texturas';
 import type { PosicaoNaTela } from './relogio';
 
@@ -411,10 +417,11 @@ function centroNoLimite(centro: number, metade: number) {
 
 const AMBAR = '#f5c400';
 
-/** Distância (em voltas) em que o carro de trás já sai para o lado. */
-const COLADO_NA_TELA = 0.0035;
-/** Quanto o carro sai para o lado (a pista tem 40 de largura). */
-const DESVIO_LATERAL = 7;
+/** Quanto a vaga do grid fica para o lado do centro da pista (a pista tem 40 de largura). */
+const LADO_DA_VAGA = 8;
+
+/** O lado e a fila de cada carro, de um quadro para o outro (mola sem teletransporte). */
+const LADOS = new WeakMap<Pista, EstadoDosLados>();
 
 export function desenharCorrida(
   contexto: CanvasRenderingContext2D,
@@ -585,6 +592,44 @@ export function desenharCorrida(
   const agora = prova.parado ? 0 : (prova.agora ?? 0);
   const onda = (periodo: number) => (prova.parado ? 0 : Math.sin((agora / periodo) * Math.PI * 2));
 
+  // Lado na pista e fila: ninguém se desenha dentro do outro (semSobrepor.ts).
+  // Colado no da frente, vai para uma faixa livre; sem faixa, fica atrás dele.
+  const naPista = posicoes
+    .map((posicao, indice) => ({ indice, posicao }))
+    .filter(
+      ({ indice, posicao }) =>
+        // Os carros no grid ficam nas vagas deles (relogio.ts), fora da fila.
+        posicao.ativo && !posicao.noBox && !prova.pit?.has(indice) && !posicao.noGrid,
+    );
+  let estadoDosLados = LADOS.get(pista);
+  if (!estadoDosLados) {
+    estadoDosLados = novoEstadoDosLados();
+    LADOS.set(pista, estadoDosLados);
+  }
+  const obstaculos: ObstaculoNaPista[] = [];
+  if (prova.bandeira === 'sc' && prova.lider !== undefined) {
+    const sc = posicaoDoSafetyCar(prova.lider, prova.safetyCar ?? 'na-pista');
+    if (sc.alfa > 0.5 && sc.box < 0.3) obstaculos.push({ progresso: sc.progresso, lado: 0 });
+  }
+  const arrumados = arrumarCarros(
+    naPista.map(({ indice, posicao }) => ({
+      indice,
+      progresso: posicao.progresso,
+      ideal: ladoNaLinhaIdeal(pista, posicao.progresso),
+    })),
+    {
+      volta: comprimentoDaPista(pista),
+      largura: pista.largura,
+      estado: estadoDosLados,
+      agora: prova.agora,
+      parado: prova.parado,
+      obstaculos,
+    },
+  );
+  /** Onde o carro é desenhado na volta (com o "ficar atrás" da fila). */
+  const progressoNaTela = (indice: number, progresso: number) =>
+    progresso - (arrumados.get(indice)?.recuo ?? 0);
+
   // Rastro de velocidade atrás de quem está andando (verde e mais longo no DRS).
   // O boost não pisca mais: o brilho ciano aparecia do nada e confundia.
   contexto.lineCap = 'round';
@@ -596,8 +641,9 @@ export function desenharCorrida(
     if (carro.drs) {
       const forte = carro.drs === true;
       const comprimento = forte ? 0.026 : 0.016;
-      const [ax, ay] = pontoNaLinhaIdeal(pista, posicao.progresso - comprimento);
-      const [bx, by] = pontoNaLinhaIdeal(pista, posicao.progresso - 0.004);
+      const naTela = progressoNaTela(indice, posicao.progresso);
+      const [ax, ay] = pontoNaLinhaIdeal(pista, naTela - comprimento);
+      const [bx, by] = pontoNaLinhaIdeal(pista, naTela - 0.004);
       const gradiente = contexto.createLinearGradient(ax, ay, bx, by);
       const cor = carro.drs ? '0, 210, 120' : rgb(carro.cor);
       gradiente.addColorStop(0, `rgba(${cor}, 0)`);
@@ -606,7 +652,7 @@ export function desenharCorrida(
       for (let passo = 0; passo <= 6; passo += 1) {
         const [x, y] = pontoNaLinhaIdeal(
           pista,
-          posicao.progresso - comprimento + (passo * (comprimento - 0.004)) / 6,
+          naTela - comprimento + (passo * (comprimento - 0.004)) / 6,
         );
         if (passo === 0) contexto.moveTo(x, y);
         else contexto.lineTo(x, y);
@@ -619,8 +665,9 @@ export function desenharCorrida(
     // Vento: riscos passando pelo seu carro, mais fortes perto da velocidade máxima.
     const vento = carro.destaque === 'voce' ? Math.min(1, ((carro.kmh ?? 0) - 200) / 130) : 0;
     if (vento > 0 && !prova.parado) {
-      const [cx, cy] = pontoNaLinhaIdeal(pista, posicao.progresso);
-      const [fx, fy] = pontoNaLinhaIdeal(pista, posicao.progresso + 0.003);
+      const naTela = progressoNaTela(indice, posicao.progresso);
+      const [cx, cy] = pontoNaLinhaIdeal(pista, naTela);
+      const [fx, fy] = pontoNaLinhaIdeal(pista, naTela + 0.003);
       const angulo = Math.atan2(fy - cy, fx - cx);
       const [ux, uy] = [Math.cos(angulo), Math.sin(angulo)];
       contexto.save();
@@ -652,23 +699,6 @@ export function desenharCorrida(
       return pa - pb || a.posicao.progresso - b.posicao.progresso;
     });
 
-  // Lado na pista: carro colado no da frente vai para o lado oposto ao dele
-  // (sai do vácuo), em vez de ficar todo mundo em fila no mesmo traço.
-  const lados = new Map<number, number>();
-  const naPista = posicoes
-    .map((posicao, indice) => ({ indice, posicao }))
-    .filter(({ indice, posicao }) => posicao.ativo && !posicao.noBox && !prova.pit?.has(indice))
-    .sort((a, b) => b.posicao.progresso - a.posicao.progresso);
-  let ladoAnterior = 0;
-  naPista.forEach(({ indice, posicao }, i) => {
-    const frente = naPista[i - 1];
-    const distancia = frente ? frente.posicao.progresso - posicao.progresso : Infinity;
-    const perto = Math.max(0, 1 - distancia / COLADO_NA_TELA);
-    const lado = perto > 0 ? (ladoAnterior >= 0 ? -1 : 1) : 0;
-    lados.set(indice, lado * perto * DESVIO_LATERAL);
-    ladoAnterior = perto > 0 ? lado : 0;
-  });
-
   contexto.textBaseline = 'middle';
   // As siglas não se atropelam: num bolo de carros, só a do primeiro aparece.
   const siglas: [number, number][] = [];
@@ -678,17 +708,26 @@ export function desenharCorrida(
     if (!carro) continue;
 
     // Cada carro anda na linha ideal (fora, ápice, fora), não no meio da pista.
-    let [x, y] = pontoNaLinhaIdeal(pista, posicao.progresso);
-    const [fx, fy] = pontoNaLinhaIdeal(pista, posicao.progresso + 0.003);
+    const progresso = progressoNaTela(indice, posicao.progresso);
+    let [x, y] = pontoNaLinhaIdeal(pista, progresso);
+    const [fx, fy] = pontoNaLinhaIdeal(pista, progresso + 0.003);
     let direcao = Math.atan2(fy - y, fx - x);
     // O volante: quanto a pista vira logo à frente.
-    const [gx, gy] = pontoNaLinhaIdeal(pista, posicao.progresso + 0.006);
+    const [gx, gy] = pontoNaLinhaIdeal(pista, progresso + 0.006);
     let virada = Math.atan2(gy - fy, gx - fx) - direcao;
     if (virada > Math.PI) virada -= Math.PI * 2;
     if (virada < -Math.PI) virada += Math.PI * 2;
     let esterco = Math.max(-0.35, Math.min(0.35, virada * 2.5));
     const tamanho = (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) * ESCALA_DO_CARRO;
-    const desvio = lados.get(indice) ?? 0;
+    const arrumado = arrumados.get(indice);
+    const ideal = ladoNaLinhaIdeal(pista, progresso);
+    // No grid: a vaga de um lado da pista, entrando aos poucos na linha ideal depois da largada.
+    const noGrid = posicao.noGrid ?? 0;
+    const desvio = noGrid
+      ? Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
+      : arrumado
+        ? arrumado.lado - ideal
+        : 0;
     if (desvio) {
       x += -Math.sin(direcao) * desvio;
       y += Math.cos(direcao) * desvio;
@@ -783,7 +822,7 @@ export function desenharCorrida(
         destaque: carro.destaque,
         esterco,
         // Quanto o carro andou (no mundo): as rodas giram com ele.
-        andou: posicao.progresso * comprimentoDaPista(pista),
+        andou: progresso * comprimentoDaPista(pista),
         kmh: posicao.noBox || noPit?.parado ? 0 : (carro.kmh ?? 0),
         corDoPneu: carro.corDoPneu ?? null,
         giroDaCamera: camera.giro ?? 0,

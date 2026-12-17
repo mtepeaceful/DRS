@@ -686,6 +686,23 @@ kbd {
   box-shadow: 0 0 24px rgb(0 210 255 / 0.6);
 }
 
+/* Overtake de 11 s: a barra esvazia enquanto ele está ligado. */
+.barraDoOvertake {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--cor-superficie-alta);
+}
+
+.barraDoOvertake > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #00d2ff;
+  box-shadow: 0 0 10px rgb(0 210 255 / 0.8);
+}
+
 .dockDosMomentos {
   max-height: 168px;
   padding: 0.5rem 1rem;
@@ -888,50 +905,92 @@ kbd {
   font-size: 1rem;
 }
 
-/* Luzes */
+/* Luzes: por cima da pista, com os carros parados no grid aparecendo no meio. */
 
 .luzes {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: safe center;
-  gap: 1.25rem;
-  padding: 2rem 1rem;
-  overflow: auto;
+  justify-content: space-between;
+  padding: 0.75rem 0.75rem 1rem;
   text-align: center;
+  pointer-events: none;
+}
+
+.topoDasLuzes,
+.baseDasLuzes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+.topoDasLuzes {
+  align-self: flex-start;
+  max-width: min(320px, 46%);
+  padding: 0.6rem 0.9rem 0.7rem;
+  border-radius: 16px;
+  background: rgb(5 5 6 / 0.82);
+  border: 1px solid var(--cor-linha);
+  backdrop-filter: blur(4px);
+}
+
+.baseDasLuzes {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 0.9rem;
+  max-width: min(640px, 96%);
+  padding: 0.5rem 0.7rem;
+  border-radius: 14px;
+  background: rgb(5 5 6 / 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.cabecalhoDasLuzes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
 }
 
 .cabecalhoDasLuzes h2 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 0.95rem;
+  color: var(--cor-texto);
 }
 
 .cabecalhoDasLuzes p {
-  margin: 0.25rem 0 0;
-  color: var(--cor-texto-suave);
+  margin: 0;
 }
 
 .painelDeLuzes {
   display: flex;
-  gap: clamp(0.5rem, 2vw, 1.25rem);
-  padding: 1rem 1.25rem;
-  border-radius: 16px;
+  gap: clamp(0.35rem, 1.4vw, 0.8rem);
+  padding: 0.5rem 0.7rem;
+  border-radius: 12px;
   background: #050506;
-  border: 1px solid var(--cor-linha);
 }
 
 .coluna {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.6rem;
-  border-radius: 10px;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border-radius: 8px;
   background: #18181b;
 }
 
 .luz,
 .luzAcesa {
-  width: clamp(36px, 8vw, 64px);
+  width: clamp(16px, 2.4vw, 28px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #2a0b08;
@@ -941,18 +1000,19 @@ kbd {
 .luzAcesa {
   background: radial-gradient(circle at 35% 35%, #ff8a75, #ff1e00 60%, #a10f00);
   border-color: #ff3b1f;
-  box-shadow: 0 0 24px rgb(255 40 10 / 0.75);
+  box-shadow: 0 0 18px rgb(255 40 10 / 0.75);
 }
 
 .estadoDasLuzes {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
 .resultadoDasLuzes,
 .resultadoRuim {
   margin: 0;
+  font-size: 0.9rem;
   color: var(--cor-sucesso);
 }
 
@@ -965,15 +1025,15 @@ kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  min-width: min(320px, 90vw);
-  min-height: 88px;
+  gap: 0.25rem;
+  min-width: min(180px, 60vw);
+  min-height: 48px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #fff;
   color: #000;
   font-family: inherit;
-  font-size: 1.6rem;
+  font-size: 1.15rem;
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -981,7 +1041,7 @@ kbd {
 }
 
 .botaoDeLargar span {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   letter-spacing: 0.15em;
   opacity: 0.6;
 }
@@ -993,46 +1053,39 @@ kbd {
 
 .automatica {
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  max-width: 420px;
-  text-align: left;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
   cursor: pointer;
 }
 
 .automatica input {
-  width: 20px;
-  height: 20px;
-  margin-top: 0.15rem;
-}
-
-.automatica small {
-  display: block;
-  color: var(--cor-texto-suave);
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 
 .regrasDasLuzes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  max-width: 760px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  text-align: left;
-  font-size: 0.85rem;
+  flex-basis: 100%;
+  font-size: 0.72rem;
   color: var(--cor-texto-suave);
 }
 
-.regrasDasLuzes li {
-  padding: 0.75rem;
-  border: 1px solid var(--cor-linha);
-  border-radius: 12px;
+.regrasDasLuzes summary {
+  cursor: pointer;
+}
+
+.regrasDasLuzes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .regrasDasLuzes strong {
-  display: block;
-  margin-bottom: 0.25rem;
+  margin-right: 0.3rem;
   color: var(--cor-texto);
 }
 
@@ -1178,10 +1231,6 @@ kbd {
   .prazo {
     flex-direction: row;
     align-items: center;
-  }
-
-  .regrasDasLuzes {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .corridaDoReplay {
@@ -1747,16 +1796,6 @@ kbd {
   font-weight: 600;
 }
 
-.botaoDoGrid {
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--cor-linha-forte);
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
 /* 1ª pessoa: o 3D no lugar da pista, abaixo do Pit Pop. */
 .primeiraPessoa {
   position: absolute;
@@ -1766,6 +1805,25 @@ kbd {
   height: 100%;
   border: 0;
   background: #000;
+}
+
+/* Escondido: continua carregado (sem desenhar) para a troca ser na hora. */
+.primeiraPessoa[data-visivel='nao'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.carregando3d {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 /* O grid durante a corrida (tecla G). */

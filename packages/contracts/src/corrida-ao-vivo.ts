@@ -275,6 +275,29 @@ export function perdaDoClipping(falta: number) {
  */
 export const OVERTAKE_MODE = { janela: 1, gasto: 8, ganho: 0.35, ajuda: 0.3 } as const;
 
+/**
+ * Overtake de 11 s (versões 20 e 21): o motor elétrico anda a 50% e o
+ * Overtake sobe para 100% por 11 s, a partir da hora em que você aperta (não
+ * mais a volta inteira). Vale a menos de 1 s do carro da frente no começo do
+ * setor em que apertou; cada segundo ligado ganha `ganhoPorSegundo` e, a
+ * partir de `ajudaCheia` segundos ligados num setor, ajuda tudo a passar ali.
+ * O que sobra no fim da volta continua na seguinte.
+ */
+export const OVERTAKE_NA_HORA = { duracao: 11, ganhoPorSegundo: 0.07, ajudaCheia: 4 } as const;
+
+/**
+ * Com o motor elétrico em 100%, a tração conta: o Overtake ganha de 0,7 a 1,3
+ * vezes (1 na tração 50).
+ */
+export function tracaoDoOvertake(carro: { atributos: { tracao: number } }) {
+  return 0.7 + (Math.min(100, Math.max(0, carro.atributos.tracao)) * 0.6) / 100;
+}
+
+/** Quantos segundos de [inicio, fim] caem dentro de [de, ate]. */
+function sobreposicao(inicio: number, fim: number, de: number, ate: number) {
+  return Math.max(0, Math.min(fim, ate) - Math.max(inicio, de));
+}
+
 /** O comprimento da pista em km (sem o dado: uma pista média). */
 /**
  * Asa ativa de 2026 (versões 14 e 15): na reta as asas abrem sozinhas e o
@@ -625,6 +648,11 @@ export const decisaoDaVoltaSchema = z.object({
    * parada (sem: a equipe conserta o que estiver abaixo de 70%).
    */
   conserto: z.boolean().optional(),
+  /**
+   * Overtake de 11 s (versões 20 e 21): a hora em que apertou, em segundos
+   * desde o começo da volta do carro (sem o box). Sem: no começo da volta.
+   */
+  overtakeEm: z.number().min(0).max(600).optional(),
 });
 
 export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
@@ -692,6 +720,8 @@ export const estadoDoCarroSchema = z.object({
   kmh: z.number().int().optional(),
   /** Integridade das peças, em % (versões 18 e 19). */
   pecas: integridadeDasPecasSchema.optional(),
+  /** Overtake de 11 s: quando liga e desliga, no tempo de corrida (versões 20 e 21). */
+  overtake: z.tuple([z.number(), z.number()]).optional(),
 });
 
 export type EstadoDoCarro = z.infer<typeof estadoDoCarroSchema>;
@@ -779,6 +809,8 @@ export const voltaDaCorridaSchema = z.object({
   trecho: z.number().optional(),
   /** Só na largada (volta 0): corrida com a asa ativa de 2026, sem DRS (versões 14 e 15). */
   asaAtiva: z.literal(true).optional(),
+  /** Só na largada (volta 0): o Overtake liga na hora e dura 11 s (versões 20 e 21). */
+  overtakeNaHora: z.literal(true).optional(),
   carros: z.array(estadoDoCarroSchema),
   /** Índices dos carros na ordem ao fim da volta. */
   ordem: z.array(z.number().int()),
@@ -969,6 +1001,8 @@ interface Piloto {
   gastoDasPecas: Record<PecaDoCarro, number>;
   /** O efeito do acerto escolhido (regras da temporada). */
   acerto: ReturnType<typeof efeitoDoAcerto> | null;
+  /** Overtake de 11 s ligado: de quando até quando, no tempo de corrida. */
+  overtake: readonly [number, number] | null;
 }
 
 /** Um incidente da volta, para decidir a bandeira. */
@@ -1022,6 +1056,12 @@ export interface PedidoDaCorridaAoVivo {
    * vem delas (padrão: sim; as versões até 17 não têm).
    */
   desgasteDasPecas?: boolean | undefined;
+  /**
+   * Overtake de 11 s (com a integridade das peças): liga na hora em que aperta
+   * e dura 11 s, com o motor elétrico em 100% (padrão: sim; as versões até 19
+   * ligam a volta inteira).
+   */
+  overtakeNaHora?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -1080,6 +1120,8 @@ export class CorridaAoVivo {
   readonly pecasComCusto: boolean;
   /** Integridade das peças: desgaste, defeito, dano em incidente e conserto (versões 18 e 19). */
   readonly desgasteDasPecas: boolean;
+  /** Overtake de 11 s, ligado na hora (versões 20 e 21). */
+  readonly overtakeNaHora: boolean;
   private readonly precisaParaPassar: number;
   /** Se o DRS valia na volta anterior (para avisar quando liga e desliga). */
   private drsAntes = false;
@@ -1101,6 +1143,7 @@ export class CorridaAoVivo {
     this.asaAtiva = this.realista && (pedido.asaAtiva ?? true);
     this.pecasComCusto = this.asaAtiva && (pedido.pecasComCusto ?? true);
     this.desgasteDasPecas = this.pecasComCusto && (pedido.desgasteDasPecas ?? true);
+    this.overtakeNaHora = this.desgasteDasPecas && (pedido.overtakeNaHora ?? true);
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.climas = climasDaCorrida(
       pedido.semente,
@@ -1130,6 +1173,7 @@ export class CorridaAoVivo {
         pecas: pecasNovas(),
         gastoDasPecas: this.gastoDasPecasDoCarro(carro, indiceDoCarro),
         acerto: this.temporada ? efeitoDoAcerto(this.acertoDoCarro(carro), pedido.circuito) : null,
+        overtake: null,
       };
     });
   }
@@ -1417,6 +1461,7 @@ export class CorridaAoVivo {
       clipping: boolean;
       parciais?: readonly [number, number] | null;
       kmh?: number | null;
+      overtake?: readonly [number, number] | null;
     },
   ): EstadoDoCarro {
     const piloto = this.pilotos[indice] as Piloto;
@@ -1446,6 +1491,14 @@ export class CorridaAoVivo {
               ? { parciais: temporada.parciais.map((t) => Math.round(t * 1000) / 1000) }
               : {}),
             ...(temporada?.kmh ? { kmh: temporada.kmh } : {}),
+            ...(temporada?.overtake
+              ? {
+                  overtake: [
+                    Math.round(temporada.overtake[0] * 1000) / 1000,
+                    Math.round(temporada.overtake[1] * 1000) / 1000,
+                  ] as [number, number],
+                }
+              : {}),
           }
         : {}),
     };
@@ -1519,6 +1572,7 @@ export class CorridaAoVivo {
       chuva: clima !== 'seco',
       clima,
       ...(this.asaAtiva ? { asaAtiva: true as const } : {}),
+      ...(this.overtakeNaHora ? { overtakeNaHora: true as const } : {}),
       carros: this.pilotos.map((_, indice) => this.estado(indice, null, false)),
       ordem: [...grid],
       eventos: [{ volta: 0, tipo: 'largada', carro: grid[0] ?? 0 }],
@@ -1551,19 +1605,24 @@ export class CorridaAoVivo {
     );
   }
 
-  /** Overtake Mode: a menos de 1 s do da frente, com carga, fora das bandeiras e da 1ª volta. */
-  podeUsarOvertake(indice: number) {
+  /**
+   * Overtake Mode: a menos de 1 s do da frente, com carga, fora das bandeiras
+   * e da 1ª volta. No Overtake de 11 s, sem `comDistancia` a distância fica
+   * para o começo do setor em que apertou (e não liga de novo enquanto dura).
+   */
+  podeUsarOvertake(indice: number, comDistancia = true) {
     const piloto = this.pilotos[indice];
     const distancia = this.distanciaAteAFrente(indice);
     const volta = this.volta + 1;
     return Boolean(
       this.realista &&
       piloto &&
+      piloto.tempo !== null &&
       volta >= 2 &&
       !(this.incidentes && (this.neutralizada(volta) || this.trocaLivre(volta))) &&
       piloto.bateria >= OVERTAKE_MODE.gasto &&
-      distancia !== null &&
-      distancia <= OVERTAKE_MODE.janela,
+      !(this.overtakeNaHora && piloto.overtake && piloto.overtake[1] > piloto.tempo) &&
+      (!comDistancia || (distancia !== null && distancia <= OVERTAKE_MODE.janela)),
     );
   }
 
@@ -1835,7 +1894,14 @@ export class CorridaAoVivo {
     const boxes: (number | null)[] = this.pilotos.map(() => null);
     const boosts: boolean[] = this.pilotos.map(() => false);
     const anteriores = this.pilotos.map((piloto) => piloto.tempo);
-    const podeBoost = this.pilotos.map((_, indice) => !neutra && this.podeUsarBoost(indice));
+    const podeBoost = this.pilotos.map(
+      (_, indice) =>
+        !neutra &&
+        (this.overtakeNaHora ? this.podeUsarOvertake(indice, false) : this.podeUsarBoost(indice)),
+    );
+    // Overtake de 11 s: a hora pedida (s desde o começo da volta) e o que sobrou da volta passada.
+    const pedidos: (number | null)[] = this.pilotos.map(() => null);
+    const restantes: boolean[] = this.pilotos.map(() => false);
     const distancias = this.pilotos.map((_, indice) => this.distanciaAteAFrente(indice));
     const perto = this.pilotos.map((_, indice) => this.carrosPerto(indice));
     // Duelo de DRS: quanto a asa abriu (0 = fechada) e os lados de cada carro.
@@ -1994,7 +2060,23 @@ export class CorridaAoVivo {
         });
       }
 
-      if (escolha.boost && podeBoost[indice]) {
+      if (this.overtakeNaHora) {
+        // O que sobrou do Overtake continua no começo desta volta (sem box nem bandeira).
+        const ligado = piloto.overtake;
+        if (ligado && ligado[1] > (anteriores[indice] ?? 0) && !neutra && boxes[indice] === null) {
+          restantes[indice] = true;
+        } else {
+          piloto.overtake = null;
+        }
+        if (escolha.boost && podeBoost[indice] && boxes[indice] === null) {
+          // Os carros automáticos ligam na reta principal, no começo da volta.
+          pedidos[indice] =
+            escolha.overtakeEm ??
+            (automaticas.has(indice)
+              ? this.sorte(volta, indice, 41)() * circuito.tempoDaVolta * 0.2
+              : 0);
+        }
+      } else if (escolha.boost && podeBoost[indice]) {
         boosts[indice] = true;
         if (this.realista) {
           piloto.bateria -= OVERTAKE_MODE.gasto;
@@ -2093,7 +2175,14 @@ export class CorridaAoVivo {
       }
 
       if (this.desgasteDasPecas) {
-        this.gastarPecas(volta, indice, clima, neutra, boosts[indice] ?? false, eventos);
+        this.gastarPecas(
+          volta,
+          indice,
+          clima,
+          neutra,
+          (boosts[indice] ?? false) || pedidos[indice] !== null || (restantes[indice] ?? false),
+          eventos,
+        );
       }
 
       if (this.incidentes) {
@@ -2108,7 +2197,8 @@ export class CorridaAoVivo {
             distancia: distancias[indice] ?? null,
             perto: perto[indice] ?? 0,
             motor: piloto.motor,
-            boost: boosts[indice] ?? false,
+            boost:
+              (boosts[indice] ?? false) || pedidos[indice] !== null || (restantes[indice] ?? false),
             momento,
             tracao: piloto.carro.atributos.tracao,
             dano: piloto.dano,
@@ -2179,6 +2269,7 @@ export class CorridaAoVivo {
           defesa: escolhas.map((escolha) => escolha.defesa),
         },
         clipping,
+        this.overtakeNaHora ? { pedidos, restantes } : null,
       );
       const naPista = this.regulamento
         ? incidentes.filter((item) => this.gravidade(volta, item).situacao !== 'box')
@@ -2287,6 +2378,8 @@ export class CorridaAoVivo {
         this.estado(indice, boxes[indice] ?? null, boosts[indice] ?? false, {
           asa: Math.round((asas[indice] ?? 0) * 100) / 100,
           clipping: clipping[indice] ?? false,
+          overtake:
+            boosts[indice] && this.overtakeNaHora ? (this.pilotos[indice]?.overtake ?? null) : null,
           ...(this.realista
             ? {
                 parciais: parciais[indice] ?? null,
@@ -2591,7 +2684,7 @@ export class CorridaAoVivo {
     volta: number,
     antes: readonly (number | null)[],
     tempoDaVolta: (number | null)[],
-    boosts: readonly boolean[],
+    boosts: boolean[],
     boxes: readonly (number | null)[],
     eventos: EventoAoVivo[],
     margem: number,
@@ -2602,18 +2695,31 @@ export class CorridaAoVivo {
       defesa: readonly (LadoDoDuelo | undefined)[];
     },
     clipping: readonly boolean[],
+    naHora: { pedidos: readonly (number | null)[]; restantes: readonly boolean[] } | null = null,
   ): (readonly [number, number] | null)[] {
     // O tempo de cada setor: a volta sem box e sem os ganhos da reta, em 3, e
-    // o box e os ganhos (DRS e Overtake) no setor 1.
+    // o box e os ganhos (DRS e Overtake) no setor 1. O Overtake de 11 s ganha
+    // em cada setor pelos segundos ligados nele.
     const setores = this.pilotos.map((_, indice) => {
       const total = tempoDaVolta[indice];
       if (total === null || total === undefined) return null;
       const box = boxes[indice] ?? 0;
       const reta =
-        GANHO_DO_DRS * (duelo.asas[indice] ?? 0) + (boosts[indice] ? OVERTAKE_MODE.ganho : 0);
+        GANHO_DO_DRS * (duelo.asas[indice] ?? 0) +
+        (boosts[indice] && !naHora ? OVERTAKE_MODE.ganho : 0);
       const base = (total - box + reta) / 3;
       return [base + box - reta, base, base] as const;
     });
+    // Overtake de 11 s: o tempo de cada carro no setor que está andando agora.
+    const noSetor: number[] = this.pilotos.map(() => 0);
+    const ajudas: number[] = this.pilotos.map(() => 0);
+    const aguardando = naHora ? [...naHora.pedidos] : [];
+    if (naHora) {
+      for (const [indice, piloto] of this.pilotos.entries()) {
+        if (naHora.restantes[indice]) boosts[indice] = true;
+        else if (naHora.pedidos[indice] === null) piloto.overtake = null;
+      }
+    }
     const parciais: ([number, number] | null)[] = this.pilotos.map(() => null);
     // Quem já tem o tempo do setor anterior (começa no fim da volta passada).
     const inicio = this.pilotos.map((piloto, indice) =>
@@ -2631,7 +2737,41 @@ export class CorridaAoVivo {
       for (const indice of ordem) {
         const piloto = this.pilotos[indice] as Piloto;
         if (piloto.tempo === null) continue;
-        const meu = setores[indice]?.[setor - 1] ?? 0;
+        let meu = setores[indice]?.[setor - 1] ?? 0;
+        if (naHora) {
+          const comeco = inicio[indice] ?? 0;
+          const base = setores[indice]?.[1] ?? 0;
+          const pedido = aguardando[indice] ?? null;
+          // Liga no setor em que apertou, se estiver a menos de 1 s do da frente no começo dele.
+          const hora =
+            pedido === null ? null : (antes[indice] ?? 0) + (boxes[indice] ?? 0) + pedido;
+          if (hora !== null && !boosts[indice] && (setor === 3 || hora < comeco + base)) {
+            aguardando[indice] = null;
+            const daFrente = ordem[ordem.indexOf(indice) - 1];
+            const distancia = daFrente === undefined ? null : comeco - (inicio[daFrente] ?? comeco);
+            if (distancia !== null && distancia <= OVERTAKE_MODE.janela) {
+              const desde = Math.max(comeco, hora);
+              piloto.overtake = [desde, desde + OVERTAKE_NA_HORA.duracao];
+              piloto.bateria = Math.max(0, piloto.bateria - OVERTAKE_MODE.gasto);
+              boosts[indice] = true;
+              eventos.push({ volta, tipo: 'overtake', carro: indice });
+            } else {
+              piloto.overtake = null;
+            }
+          }
+          const ligado = boosts[indice] ? piloto.overtake : null;
+          const segundos = ligado
+            ? sobreposicao(
+                ligado[0],
+                ligado[1],
+                comeco + (setor === 1 ? (boxes[indice] ?? 0) : 0),
+                comeco + meu,
+              )
+            : 0;
+          meu -= segundos * OVERTAKE_NA_HORA.ganhoPorSegundo * tracaoDoOvertake(piloto.carro);
+          ajudas[indice] = Math.min(1, segundos / OVERTAKE_NA_HORA.ajudaCheia);
+          noSetor[indice] = meu;
+        }
         let chegada = (inicio[indice] ?? 0) + meu;
         const sorte = this.sorte(volta, indice, 5 + setor * 20);
 
@@ -2643,20 +2783,23 @@ export class CorridaAoVivo {
           if (chegada >= chegadaDaFrente + COLADO) break;
 
           const noBoxAgora = (carro: number) => setor === 1 && boxes[carro] !== null;
-          const ganho = (setores[frente]?.[setor - 1] ?? 0) - meu;
+          const ganho =
+            (naHora ? (noSetor[frente] ?? 0) : (setores[frente]?.[setor - 1] ?? 0)) - meu;
           const habilidade =
             (1 - (piloto.notas.ataque - 50) / 150) * (1 + (daFrente.notas.ataque - 50) / 250);
           const naReta = setor === 1;
           const precisa =
             ((this.precisaParaPassar -
               (naReta ? AJUDA_DO_DRS * Math.min(1.2, duelo.asas[indice] ?? 0) : 0) -
-              (naReta && boosts[indice]
-                ? this.pecasComCusto
-                  ? PECAS_COM_CUSTO.ajudaDoOvertake
-                  : this.asaAtiva
-                    ? ASA_ATIVA.ajudaDoOvertake
-                    : OVERTAKE_MODE.ajuda
-                : 0)) *
+              (naHora
+                ? PECAS_COM_CUSTO.ajudaDoOvertake * (ajudas[indice] ?? 0)
+                : naReta && boosts[indice]
+                  ? this.pecasComCusto
+                    ? PECAS_COM_CUSTO.ajudaDoOvertake
+                    : this.asaAtiva
+                      ? ASA_ATIVA.ajudaDoOvertake
+                      : OVERTAKE_MODE.ajuda
+                  : 0)) *
               habilidade +
               (naReta ? this.ladoDoDuelo(indice, frente, duelo) : 0) -
               (naReta && clipping[frente] ? VULNERAVEL_NO_CLIPPING : 0) +

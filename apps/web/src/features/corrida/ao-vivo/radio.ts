@@ -6,8 +6,8 @@ import {
 } from '@drs/contracts';
 import { distanciaAteAFrente } from './relogio';
 
-/** Quem fala no rádio: a direção de prova (FIA) ou a sua equipe. */
-export type QuemFala = 'fia' | 'equipe';
+/** Quem fala no rádio: a direção de prova (FIA), a sua equipe ou o narrador da corrida. */
+export type QuemFala = 'fia' | 'equipe' | 'narrador';
 
 export interface MensagemDoRadio {
   id: string;
@@ -44,6 +44,8 @@ export interface TextosDoRadio {
   pneuNoLimite: (desgaste: number) => string;
   paradaDeOutro: (quem: string, composto: string, parado: string) => string;
   chefe: (objetivo: string) => string;
+  /** A posição que o narrador fala depois de uma ultrapassagem ('É P3.'). */
+  narradorPosicao?: (posicao: number) => string;
 }
 
 /** Os momentos que a direção de prova anuncia para todos. */
@@ -86,6 +88,11 @@ export function mensagensDoRadio(
      * tabela (sem isto, sai no começo da volta).
      */
     progresso?: number | undefined;
+    /**
+     * A narração: o narrador comenta as ultrapassagens e as tentativas dos
+     * outros carros (até 2 por volta, só no top 10), em tempo real.
+     */
+    narracao?: boolean | undefined;
   } = {},
 ): MensagemDoRadio[] {
   const mensagens: MensagemDoRadio[] = [];
@@ -103,6 +110,9 @@ export function mensagensDoRadio(
     const corrente = [...(voltas[numero - 1]?.ordem ?? volta.ordem)];
     const posicaoNa = (indice: number) =>
       (corrente.includes(indice) ? corrente.indexOf(indice) : volta.ordem.indexOf(indice)) + 1;
+
+    // Os comentários do narrador nesta volta: os melhores (mais perto da frente) ficam.
+    const narracoes: { mensagem: MensagemDoRadio; posicao: number }[] = [];
 
     volta.eventos.forEach((evento, ordem) => {
       if (
@@ -161,6 +171,32 @@ export function mensagensDoRadio(
             volta: numero,
             texto: t.furo,
             urgente: true,
+          });
+        }
+        return;
+      }
+      if (
+        extras.narracao &&
+        (evento.tipo === 'ultrapassagem' || evento.tipo === 'tentativa') &&
+        evento.carro !== undefined &&
+        evento.alvo !== undefined &&
+        evento.carro !== voce &&
+        evento.alvo !== voce
+      ) {
+        const posicao = posicaoNa(evento.carro);
+        if (posicao <= 10) {
+          const fecho =
+            evento.tipo === 'ultrapassagem' && t.narradorPosicao
+              ? ` ${t.narradorPosicao(posicao)}`
+              : '';
+          narracoes.push({
+            mensagem: {
+              id: `${id}-nar`,
+              quem: 'narrador',
+              volta: numero,
+              texto: `${t.evento(evento, nome)}${fecho}`,
+            },
+            posicao,
           });
         }
         return;
@@ -251,6 +287,11 @@ export function mensagensDoRadio(
           break;
       }
     });
+    narracoes
+      .sort((a, b) => a.posicao - b.posicao)
+      .slice(0, 2)
+      .sort((a, b) => a.mensagem.id.localeCompare(b.mensagem.id, undefined, { numeric: true }))
+      .forEach(({ mensagem }) => mensagens.push(mensagem));
 
     // O estado do seu carro no fim da volta: a equipe avisa quando algo muda.
     if (voce === null || numero === 0) continue;

@@ -122,4 +122,29 @@ describe('rádio da corrida', () => {
     expect(daEquipe(0.5)).toEqual([]);
     expect(daEquipe(0.7)).toEqual(['passou c1 P1']);
   });
+
+  it('o narrador comenta ultrapassagens e tentativas dos outros, até 2 por volta, no top 10', () => {
+    if (!circuito) throw new Error('dados de teste');
+    const corrida = new CorridaAoVivo({ semente: 5, circuito, voltas: 12, carros });
+    corrida.largada();
+    const voltas = [corrida.historico[0], ...corrida.terminar()].filter(
+      (volta) => volta !== undefined,
+    );
+    const nome = (i?: number) => `carro${i}`;
+    const sem = mensagensDoRadio(voltas, 12, null, nome, textos, true);
+    expect(sem.some((m) => m.quem === 'narrador')).toBe(false);
+
+    const comNomes: TextosDoRadio = {
+      ...textos,
+      evento: (e, n) => `${n(e.carro)} ${e.tipo} ${n(e.alvo)}`,
+    };
+    const com = mensagensDoRadio(voltas, 12, 0, nome, comNomes, true, { narracao: true });
+    const narracoes = com.filter((m) => m.quem === 'narrador');
+    expect(narracoes.length).toBeGreaterThan(0);
+    const porVolta = new Map<number, number>();
+    for (const m of narracoes) porVolta.set(m.volta, (porVolta.get(m.volta) ?? 0) + 1);
+    expect(Math.max(...porVolta.values())).toBeLessThanOrEqual(2);
+    // Nada do seu carro: a equipe já cuida dele.
+    expect(narracoes.every((m) => !/carro0(?!\d)/.test(m.texto))).toBe(true);
+  });
 });

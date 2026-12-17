@@ -130,7 +130,7 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
     {
       id: 'jogar',
       nome: 'Jogar',
-      resumo: 'Monte o seu carro e corra',
+      resumo: 'Gerenciador de Fórmula 1',
       paginas: [
         {
           para: '/jogar',
@@ -286,7 +286,7 @@ export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
     {
       id: 'jogar',
       nome: 'Play',
-      resumo: 'Build your car and race',
+      resumo: 'Formula 1 Manager',
       paginas: [
         {
           para: '/jogar',

@@ -3,7 +3,7 @@
  * (Jolpica e OpenF1 não têm chefe de equipe, chassi, motor ou reservas).
  *
  * Fonte: páginas "Team Profile" do site oficial da F1 (formula1.com/en/teams),
- * conferidas na data de `PERFIS_ATUALIZADOS_EM`. Atualize a tabela quando o
+ * conferidas em 25/11/2026. Atualize a tabela quando o
  * grid mudar (nova temporada, troca de chefe ou de reserva).
  *
  * A chave é o `constructorId` da Jolpica, o mesmo id da rota /equipes/:id.
@@ -20,8 +20,6 @@ export interface PerfilDaEquipe {
   primeiraInscricao: number;
   fonte: string;
 }
-
-export const PERFIS_ATUALIZADOS_EM = '2026-11-25';
 
 const F1 = 'https://www.formula1.com/en/teams';
 

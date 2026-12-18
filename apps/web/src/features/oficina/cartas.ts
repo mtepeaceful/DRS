@@ -4,7 +4,6 @@ import {
   type IdDaCategoria,
   type Raridade,
   type RegraDaPeca,
-  regraDaPecaPorId,
 } from '@drs/contracts';
 import type { Idioma } from '../../shared/i18n/idioma';
 import { ATRIBUTOS, categoria } from '../montagem/catalogo';
@@ -65,10 +64,4 @@ export function linhasDoEfeito(peca: RegraDaPeca, raridade: Raridade) {
   return (Object.entries(peca.efeito) as [Atributo, number][])
     .sort((a, b) => b[1] - a[1])
     .map(([atributo, valor]) => ({ atributo, valor, bonus: bonus[atributo] ?? 0 }));
-}
-
-/** A regra da peça pela chave `categoria:peça` do inventário. */
-export function pecaDaChave(chave: string) {
-  const [id, peca] = chave.split(':');
-  return id && peca ? regraDaPecaPorId(id, peca) : null;
 }

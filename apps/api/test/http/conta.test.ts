@@ -945,7 +945,6 @@ describe('corridas ao vivo', () => {
     return { inicio, ...fim };
   }
 
-
   async function correrNaOficina(sorteio: number) {
     // Sorteio fixo: a mesma semente sempre, então a corrida é sempre a mesma.
     await criarApp({ sortear: () => sorteio });

@@ -38,7 +38,7 @@ function vazia(): MeusCarros {
   return { vagas: Array.from({ length: LIMITE_DE_CARROS }, () => null), exposto: null };
 }
 
-export function lerMeusCarros(): MeusCarros {
+function lerMeusCarros(): MeusCarros {
   try {
     const salvo: unknown = JSON.parse(localStorage.getItem(CHAVE) ?? 'null');
 
@@ -147,7 +147,7 @@ function semCarro(atual: MeusCarros, vaga: number): MeusCarros {
 }
 
 /** Os carros deste navegador entram nas vagas livres da conta. */
-export function juntarNaConta(conta: MeusCarros, navegador: MeusCarros): MeusCarros {
+function juntarNaConta(conta: MeusCarros, navegador: MeusCarros): MeusCarros {
   const vagas = [...conta.vagas];
 
   for (const carro of navegador.vagas) {

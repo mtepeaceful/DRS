@@ -6,7 +6,7 @@ import type { Carteiro, EmailDaConta } from '../../application/ports/carteiro.js
 import type { ListaDaNewsletter } from '../../application/ports/lista-da-newsletter.js';
 import { CABECALHO_DO_IP } from '../http/proxies-confiaveis.js';
 
-export const CAMINHO_DA_CONTA = '/api/conta';
+const CAMINHO_DA_CONTA = '/api/conta';
 
 export interface ConfiguracaoDaConta {
   /** Segredo que assina os cookies e os links dos emails. */

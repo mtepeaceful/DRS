@@ -10,7 +10,7 @@ import type { ModeloDoSite } from './modelos';
  */
 
 /** A versão leve do carro, sem esperar o three.js. Erros ficam para depois. */
-export function adiantarCarro(modelo: ModeloDoSite) {
+function adiantarCarro(modelo: ModeloDoSite) {
   void baixarLeve(modelo).catch(() => undefined);
 }
 

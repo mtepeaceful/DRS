@@ -18,7 +18,7 @@ function luminancia(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export function corDeDestaque({ cor, corSecundaria }: CoresDaEquipe) {
+function corDeDestaque({ cor, corSecundaria }: CoresDaEquipe) {
   return luminancia(cor) < LUMINANCIA_MINIMA_NO_FUNDO_ESCURO ? corSecundaria : cor;
 }
 

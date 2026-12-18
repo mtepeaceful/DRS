@@ -86,7 +86,7 @@ export async function pedir<T>(caminho: string, corpo?: object, metodo?: 'PUT'):
 const CHAVE = ['conta', 'usuario'] as const;
 export const CHAVE_DA_GARAGEM = ['conta', 'garagem'] as const;
 
-export const usuarioConectado = queryOptions({
+const usuarioConectado = queryOptions({
   queryKey: CHAVE,
   queryFn: async () => {
     if (!talvezConectado()) {

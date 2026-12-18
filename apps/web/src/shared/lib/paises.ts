@@ -31,8 +31,3 @@ export function nomeDoPais(codigo: string) {
     return codigo;
   }
 }
-
-export const paises = [...bandeiras.keys()]
-  .map((codigo) => ({ codigo, nome: nomeDoPais(codigo) }))
-  .filter((pais) => pais.nome !== pais.codigo)
-  .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

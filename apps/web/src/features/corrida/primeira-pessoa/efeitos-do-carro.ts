@@ -1,7 +1,6 @@
 // 1ª pessoa: o que o carro mostra correndo. Faixa do composto nos pneus (gasta com a
 // volta), disco de freio em brasa na freada forte, luz de chuva piscando (chuva ou
-// recarga da bateria na freada), faíscas do assoalho e o ponto do escapamento (o ar
-// quente é desenhado na lente).
+// recarga da bateria na freada), faíscas do assoalho.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- índices das tabelas de partículas são sempre válidos */
 import * as THREE from 'three';
 import { COR_DO_COMPOSTO } from '../ao-vivo/pitPop';
@@ -16,8 +15,8 @@ interface Roupa {
   faixa: THREE.MeshStandardMaterial;
   disco: THREE.MeshBasicMaterial;
   luz: THREE.MeshBasicMaterial;
-  /** Ponto do escapamento e do assoalho, no carro. */
-  escape: THREE.Vector3;
+  borrao: THREE.MeshBasicMaterial;
+  /** O assoalho, no carro (onde saem as faíscas). */
   assoalho: { x0: number; x1: number; y: number };
   composto: string;
   desgaste: number;
@@ -56,6 +55,13 @@ export function vestirCarro(c: Carro) {
     toneMapped: false,
   });
   const luz = new THREE.MeshBasicMaterial({ color: '#2a0505', toneMapped: false });
+  // Borrão do aro: roda girando rápido vira um disco cinza (como na TV e no olho).
+  const borrao = new THREE.MeshBasicMaterial({
+    color: '#3b3d40',
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
   for (const giro of c.rodas) {
     // A largura do pneu: a malha da roda medida no eixo dela (z do giro).
     giro.updateMatrixWorld(true);
@@ -78,10 +84,19 @@ export function vestirCarro(c: Carro) {
     if (!Number.isFinite(zMin)) continue;
     const r = c.raioRoda;
     const anel = new THREE.TorusGeometry(r * 0.8, r * 0.035, 6, 40);
-    for (const z of [zMin + 0.004, zMax - 0.004]) {
+    const tampa = new THREE.CircleGeometry(r * 0.74, 32);
+    for (const [z, lado] of [
+      [zMin + 0.004, -1],
+      [zMax - 0.004, 1],
+    ] as const) {
       const f = new THREE.Mesh(anel, faixa);
       f.position.z = z;
       giro.add(f);
+      const b = new THREE.Mesh(tampa, borrao);
+      b.position.z = z + lado * 0.002;
+      if (lado < 0) b.rotation.y = Math.PI;
+      b.renderOrder = 3;
+      giro.add(b);
     }
     if (LIGADO) {
       // O disco fica do lado de dentro da roda (lado do carro): aparece pelos raios do aro.
@@ -105,7 +120,7 @@ export function vestirCarro(c: Carro) {
     faixa,
     disco,
     luz,
-    escape: new THREE.Vector3(caixa.min.x + 0.45, chao + 0.62, 0),
+    borrao,
     assoalho: { x0: caixa.min.x + 1.2, x1: caixa.min.x + 2.6, y: chao + 0.02 },
     composto: '',
     desgaste: -1,
@@ -182,9 +197,12 @@ function soltar(x: number, y: number, z: number, vx: number, vz: number) {
  * Depois de pôr o carro no lugar: brasa nos discos (freada forte), luz de chuva e
  * faíscas (alta velocidade, mais quando o carro afunda na freada ou numa ondulação).
  */
-export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number) {
+export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, compressao: number) {
   const r = roupas.get(c);
-  if (!r || !LIGADO) return;
+  if (!r) return;
+  // O borrão aparece de ~90 km/h e fica firme acima de ~220 km/h (todos os níveis).
+  r.borrao.opacity = Math.min(1, Math.max(0, (kmh - 90) / 130)) * 0.6;
+  if (!LIGADO) return;
   r.relogio += dt;
   // Brasa: sobe rápido acima de 2,5 g de freada e esfria devagar.
   const alvo = kmh > 80 ? Math.min(1, Math.max(0, (-gLong - 2.5) / 2.5)) : 0;
@@ -196,8 +214,14 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number) {
   const acesa = (CHUVA || recarga) && Math.floor(r.relogio * 4) % 2 === 0;
   if (acesa) r.luz.color.setRGB(1, 0.12, 0.08);
   else r.luz.color.set('#2a0505');
-  if (!c.raiz.visible || kmh < 200) return;
-  const chance = dt * (kmh - 200) * 0.06 * (gLong < -1.5 ? 3 : 1);
+  // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e
+  // ele bate no fundo das compressões (descida que vira subida, ondulação) ou mergulha
+  // numa freada muito forte. Em reta lisa, nada.
+  if (!c.raiz.visible || kmh < 180) return;
+  const noFundo = Math.max(0, (compressao - 0.05) / 0.15);
+  const mergulho = gLong < -3.5 && kmh > 250 ? 0.25 : 0;
+  const chance = dt * 12 * Math.min(1, noFundo + mergulho) * (kmh / 300);
+  if (chance <= 0) return;
   if (Math.random() > chance) return;
   const n = 2 + Math.floor(Math.random() * 6);
   direcao.set(kmh / 3.6, 0, 0).applyQuaternion(c.raiz.quaternion);
@@ -242,11 +266,4 @@ export function animarFaiscas(dt: number) {
   }
   geo.attributes.position!.needsUpdate = true;
   geo.attributes.color!.needsUpdate = true;
-}
-
-/** Onde sai o ar quente do carro (no mundo). */
-export function escapeDo(c: Carro, saida: THREE.Vector3) {
-  const r = roupas.get(c);
-  if (!r) return null;
-  return saida.copy(r.escape).applyMatrix4(c.raiz.matrixWorld);
 }

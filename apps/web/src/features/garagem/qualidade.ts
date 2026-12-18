@@ -42,7 +42,7 @@ export function resolucaoCheia(largura: number, altura: number, aparelho: Aparel
 }
 
 /** Nitidez extra do nível médio com o carro parado (só o quadro parado pesa). */
-export const NITIDEZ_PARADA_DO_MEDIO = 1.5;
+const NITIDEZ_PARADA_DO_MEDIO = 1.5;
 
 /**
  * A resolução com o carro parado. No médio, sobe para 1,5x mesmo num monitor

@@ -27,9 +27,12 @@ export function guardasDaConta({ autenticacao, urlDoSite, emailsDoGodMode = [] }
   }
 
   async function exigirOrigem(request: FastifyRequest, reply: FastifyReply) {
-    // Escrita com cookie: só aceita pedido que venha do próprio site.
+    // Escrita com cookie: só aceita pedido que venha do próprio site. Sem o
+    // Origin, vale o Sec-Fetch-Site do navegador; sem nenhum dos dois, recusa.
     const origem = request.headers.origin;
-    if (origem !== undefined && origem !== site) {
+    const mesmoSite =
+      origem === undefined ? request.headers['sec-fetch-site'] === 'same-origin' : origem === site;
+    if (!mesmoSite) {
       await reply
         .status(403)
         .send({ codigo: 'ORIGEM_RECUSADA', mensagem: 'Pedido de outro site recusado.' });

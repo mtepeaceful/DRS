@@ -156,7 +156,7 @@ const app = await buildApp(
     origensPermitidas: env.ORIGENS_PERMITIDAS,
     tarefasEmSegundoPlano: env.TAREFAS_EM_SEGUNDO_PLANO,
   },
-  { logger: { level: env.LOG_LEVEL }, trustProxy: true },
+  { logger: { level: env.LOG_LEVEL } },
 );
 
 app.addHook('onClose', fechar);

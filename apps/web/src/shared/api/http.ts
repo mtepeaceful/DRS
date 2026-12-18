@@ -87,10 +87,6 @@ export async function buscar<Schema extends z.ZodType>(
   return schema.parse(await resposta.json());
 }
 
-export async function enviar(caminho: string, opcoes: Opcoes): Promise<void> {
-  await requisitar(caminho, opcoes);
-}
-
 export function mensagemDoErro(erro: unknown) {
   return erro instanceof ErroDaApi ? erro.message : 'Algo deu errado. Tente de novo.';
 }

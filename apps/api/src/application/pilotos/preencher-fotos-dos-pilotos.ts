@@ -4,7 +4,7 @@ import type { PilotoRepository } from '../ports/piloto-repository.js';
 import { nomeComparavel } from './nome-comparavel.js';
 
 // A foto do artigo muda quando a Wikipédia troca a imagem; conferir uma vez por dia basta.
-export const CONFERIR_FOTOS_A_CADA_MS = 24 * 60 * 60_000;
+const CONFERIR_FOTOS_A_CADA_MS = 24 * 60 * 60_000;
 
 export class PreencherFotosDosPilotos {
   constructor(

@@ -43,9 +43,9 @@ if (contato) {
 }
 export const brilho = new UnrealBloomPass(
   new THREE.Vector2(innerWidth / 2, innerHeight / 2),
-  NOITE ? 0.5 : 0.22,
+  NOITE ? 0.28 : 0.22,
   0.5,
-  NOITE ? 0.8 : 0.92,
+  NOITE ? 0.9 : 0.92,
 );
 // Brilho: à noite (de dia o céu claro virava névoa branca).
 if (!leve && (q.get('brilho') === '1' || NOITE)) compositor.addPass(brilho);
@@ -59,23 +59,15 @@ export const lente = new ShaderPass({
     // Raios de sol: onde o sol está na tela (0..1) e a força (entardecer forte, dia de leve).
     solTela: { value: new THREE.Vector2(0.5, 0.5) },
     raios: { value: 0 },
-    // Ar quente do escapamento: posição na tela, raio e força.
-    calor: { value: new THREE.Vector4(0.5, 0.5, 0.05, 0) },
     // Miragem do deserto: onde está o horizonte na tela (y) e a força.
     miragem: { value: new THREE.Vector2(0.5, 0) },
   },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec4 calor; uniform vec2 miragem; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; varying vec2 vUv;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
     vec2 uv = vUv;
-    if (calor.w > 0.0) {
-      // O ar tremendo atrás do carro (fica dentro de uma elipse sobre o escapamento).
-      vec2 a = (uv - calor.xy) / vec2(calor.z*1.6, calor.z);
-      float dentro = smoothstep(1.0, 0.2, length(a)) * calor.w;
-      uv += vec2(sin(uv.y*260.0 + tempo*38.0), cos(uv.x*210.0 - tempo*31.0)) * 0.0022 * dentro;
-    }
     if (miragem.y > 0.0) {
       // Ar quente do deserto: o horizonte treme.
       float faixa = smoothstep(0.05, 0.0, abs(uv.y - miragem.x));
@@ -121,12 +113,12 @@ export const cor = new ShaderPass({
 });
 compositor.addPass(cor);
 
-// Raios de sol e ar quente: o motor chama antes de desenhar.
+// Raios de sol (entardecer) e miragem: o motor chama antes de desenhar.
 const FORCA_DOS_RAIOS =
-  !QUALIDADE.atmosfera || CHUVA || NOITE ? 0 : hora === 'entardecer' ? 0.9 : 0.3;
+  !QUALIDADE.atmosfera || CHUVA || NOITE ? 0 : hora === 'entardecer' ? 0.35 : 0;
 const ponto = new THREE.Vector3();
-export function prepararLente(escape: THREE.Vector3 | null, quente: number) {
-  const u = lente.uniforms as Record<'solTela' | 'raios' | 'calor' | 'miragem', THREE.IUniform>;
+export function prepararLente() {
+  const u = lente.uniforms as Record<'solTela' | 'raios' | 'miragem', THREE.IUniform>;
   if (MIRAGEM) {
     camera.getWorldDirection(ponto);
     ponto.y = 0;
@@ -140,17 +132,6 @@ export function prepararLente(escape: THREE.Vector3 | null, quente: number) {
     (u.solTela.value as THREE.Vector2).set(ponto.x * 0.5 + 0.5, ponto.y * 0.5 + 0.5);
     u.raios.value = FORCA_DOS_RAIOS * naFrente * THREE.MathUtils.clamp(1.6 - fora * 0.6, 0, 1);
   }
-  const calor = u.calor.value as THREE.Vector4;
-  if (escape && quente > 0.02 && QUALIDADE.efeitosDoCarro) {
-    ponto.copy(escape).project(camera);
-    const dist = camera.position.distanceTo(escape);
-    calor.set(
-      ponto.x * 0.5 + 0.5,
-      ponto.y * 0.5 + 0.5 + 0.02,
-      Math.min(0.12, 1.4 / dist),
-      ponto.z < 1 ? quente : 0,
-    );
-  } else calor.w = 0;
 }
 
 // ---------- PC lento: a qualidade se ajusta sozinha ----------

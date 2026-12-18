@@ -28,7 +28,16 @@ const LADO_POR_SEGUNDO = 9;
 /** Depois de trocar de faixa, segura a escolha por este tempo (s): sem zigue-zague. */
 const SEGURA_A_FAIXA = 1;
 /** Tempo para desfazer o "ficar para trás" (s). */
-const MOLA_DE_TRAS = 0.35;
+const MOLA_DE_TRAS = 0.8;
+/**
+ * O quanto o "ficar para trás" pode crescer por segundo (mundo/s): o carro
+ * freia atrás do outro, nunca é jogado um carro inteiro para trás de uma vez.
+ */
+const RECUO_POR_SEGUNDO = 90;
+/** Um engasgo da tela maior que isto (s) conta só até aqui nas molas (sem pulo). */
+const ENGASGO_MAXIMO = 0.25;
+/** O tanto (mundo) que o recuo pode crescer de uma vez, a cada quadro (1/23 do carro). */
+const RECUO_LIVRE = 1;
 
 export interface CarroParaArrumar {
   indice: number;
@@ -138,7 +147,10 @@ export function arrumarCarros(
   let pular = opcoes.agora === undefined || estado.quando === undefined;
   if (!pular && opcoes.agora !== undefined && estado.quando !== undefined) {
     dt = opcoes.parado ? 0 : (opcoes.agora - estado.quando) / 1000;
-    if (dt < 0 || dt > 0.5) pular = true;
+    // Voltar no tempo ou pular muito (F5, arrastar o replay): assenta direto. Um
+    // engasgo da tela (outra aba, carregando o 3D) só anda um pouco, sem pulo.
+    if (dt < 0 || dt > 5) pular = true;
+    else dt = Math.min(dt, ENGASGO_MAXIMO);
   }
   if (opcoes.agora !== undefined) estado.quando = opcoes.agora;
   const mola = (tempo: number) => (pular ? 1 : 1 - Math.exp(-dt / tempo));
@@ -289,8 +301,13 @@ export function arrumarCarros(
         u = filaCom(lembranca.atual);
       }
     }
-    // Para trás na hora (senão encosta); de volta ao lugar devagar.
-    let recuo = Math.max(u - item.u, lembranca.recuo * (1 - mola(MOLA_DE_TRAS)));
+    // Para trás freando (nunca um carro inteiro de uma vez); de volta ao lugar devagar.
+    const quer = u - item.u;
+    // (Um tiquinho a mais por quadro, invisível, para não encostar de leve.)
+    const freando = pular
+      ? quer
+      : Math.min(quer, lembranca.recuo + RECUO_POR_SEGUNDO * dt + RECUO_LIVRE);
+    let recuo = Math.max(freando, lembranca.recuo * (1 - mola(MOLA_DE_TRAS)));
     // O desenho prende o carro nos limites do lugar onde ele aparece (com o recuo):
     // a fila conta com esse lado preso, senão dois carros caem no mesmo ponto.
     for (let vez = 0; vez < 3 && item.atras; vez += 1) {

@@ -141,7 +141,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'suspensao-dianteira',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 4, curva: -2 } },
+      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 3, curva: -2 } },
       { id: 'pull-rod', nivel: 2, custo: 3, efeito: { curva: 4, tracao: 1, confiabilidade: -4 } },
       {
         id: 'anti-mergulho',

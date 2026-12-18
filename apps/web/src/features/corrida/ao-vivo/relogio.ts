@@ -23,6 +23,16 @@ export interface PosicaoNaTela {
    * o carro ainda está nela (1 parado na vaga, 0 já no traçado).
    */
   noGrid?: number;
+  /**
+   * Motor em tempo real: o lado na pista que o motor mandou (−1 a 1; 0 na
+   * linha ideal). Sem: a tela escolhe o lado sozinha.
+   */
+  lado?: number;
+  /**
+   * Depois da quadriculada: o quanto da velocidade de corrida o carro ainda
+   * tem na volta de desaceleração (1 na linha, ~0,45 depois).
+   */
+  ritmo?: number;
 }
 
 /**
@@ -152,7 +162,21 @@ export function posicaoNoRelogio(
       if (box !== null && decorrido < box) {
         return { progresso: volta - 1, noBox: true, ativo: true };
       }
-      const parciais = voltas[volta]?.carros[carro]?.parciais;
+      const dados = voltas[volta]?.carros[carro];
+      const marcos = dados?.marcos;
+      if (marcos && marcos.length > 0) {
+        const saida = inicio + (box ?? 0);
+        const { parte, lado } = parteNosMarcos(t, saida, marcos, fim, dados?.lados, {
+          antes: box === null ? ritmoNoMarco(voltas, carro, volta - 1, 'fim') : undefined,
+          depois: ritmoNoMarco(voltas, carro, volta + 1, 'comeco'),
+        });
+        return naPista(volta - 1, Math.min(1, Math.max(0, parte)), {
+          noBox: false,
+          ativo: true,
+          ...(lado ? { lado } : {}),
+        });
+      }
+      const parciais = dados?.parciais;
       const parte = parciais
         ? parteNosSetores(t, inicio + (box ?? 0), parciais, fim, {
             antes: box === null ? ritmoDoSetor(voltas, carro, volta - 1, 2) : undefined,
@@ -175,13 +199,54 @@ export function posicaoNoRelogio(
       break;
     }
   }
+  const chegada = tempoEm(voltas, carro, ultima) ?? t;
+  const ativo = ultima === voltas.length - 1;
+  if (ativo && ultima > 0 && corridaAcabou(voltas)) {
+    // Depois da quadriculada: volta de desaceleração, na ordem da chegada e
+    // com a distância de verdade (antes todos paravam em cima da linha).
+    const inicio = tempoEm(voltas, carro, ultima - 1);
+    const ritmo = inicio !== null && chegada > inicio ? 1 / (chegada - inicio) : 1 / tempoDaVolta;
+    const { andou, fator } = desacelerar(Math.max(0, t - chegada), ritmo);
+    return {
+      progresso: ultima + andou,
+      noTempo: ultima + Math.max(0, t - chegada) * ritmo,
+      noBox: false,
+      ativo: true,
+      ritmo: fator,
+    };
+  }
   // Um tiquinho a mais para quem chegou antes, para a ordem na tela seguir a chegada.
-  const parado = Math.max(0, t - (tempoEm(voltas, carro, ultima) ?? t)) / tempoDaVolta;
+  const parado = Math.max(0, t - chegada) / tempoDaVolta;
   return {
     progresso: ultima + Math.min(0.001, parado * 1e-4),
     noBox: false,
-    ativo: ultima === voltas.length - 1,
+    ativo,
   };
+}
+
+/** A volta de desaceleração: tira o pé em ~6 s até ~45% e segue assim. */
+export const DESACELERACAO = { segundos: 6, ritmoFinal: 0.45, ateOnde: 0.9 } as const;
+
+/**
+ * A corrida acabou: a última volta que chegou é a da quadriculada (só ela
+ * traz a volta mais rápida da corrida). Sem isso, quem espera a próxima volta
+ * do servidor fica parado na linha (e não anda para depois voltar).
+ */
+export function corridaAcabou(voltas: readonly VoltaDaCorrida[]) {
+  return voltas.at(-1)?.eventos.some((evento) => evento.tipo === 'volta-mais-rapida') ?? false;
+}
+
+/** Quanto anda (em voltas) e a fração da velocidade, `s` segundos depois da linha. */
+export function desacelerar(s: number, ritmo: number) {
+  const { segundos, ritmoFinal, ateOnde } = DESACELERACAO;
+  const x = Math.min(1, s / segundos);
+  // A velocidade cai suave de 1 até ritmoFinal (derivada contínua no começo).
+  const fator = 1 - (1 - ritmoFinal) * x * x * (3 - 2 * x);
+  // Integral do fator: até `segundos` ela é feita em passos; depois é linear.
+  const integral = (u: number) =>
+    u - (1 - ritmoFinal) * (u ** 3 / segundos ** 2 - u ** 4 / (2 * segundos ** 3));
+  const andou = s <= segundos ? integral(s) : integral(segundos) + (s - segundos) * ritmoFinal;
+  return { andou: Math.min(ateOnde, andou * ritmo), fator: andou * ritmo >= ateOnde ? 0 : fator };
 }
 
 /** A vaga do carro no grid: a distância até a linha e o lado. */
@@ -272,6 +337,91 @@ export function parteNosSetores(
     }
   }
   return 1;
+}
+
+/**
+ * Motor em tempo real: a volta tem 24 marcos (o tempo de corrida em cada
+ * 1/24 da volta) e o lado do carro em cada um. O carro anda entre os marcos
+ * numa curva suave (sem trocar de velocidade de uma vez), então quem passa
+ * aparece passando no lugar e na hora em que o motor decidiu.
+ */
+export function parteNosMarcos(
+  t: number,
+  saida: number,
+  marcos: readonly number[],
+  fim: number,
+  lados: readonly number[] | undefined,
+  vizinhos: { antes?: number | undefined; depois?: number | undefined } = {},
+) {
+  const n = marcos.length + 1;
+  const tempos = [saida, ...marcos, fim];
+  const ritmos: number[] = [];
+  for (let k = 0; k < n; k += 1) {
+    const duracao = (tempos[k + 1] as number) - (tempos[k] as number);
+    ritmos.push(duracao > 0 ? 1 / n / duracao : 0);
+  }
+  const junta = (a: number, b: number) => (a > 0 && b > 0 ? (2 * a * b) / (a + b) : 0);
+  // Acha o trecho do relógio (busca binária: 24 trechos).
+  let k = 0;
+  let hi = n - 1;
+  while (k < hi) {
+    const meio = (k + hi) >> 1;
+    if (t < (tempos[meio + 1] as number)) hi = meio;
+    else k = meio + 1;
+  }
+  const de = tempos[k] as number;
+  const ate = tempos[k + 1] as number;
+  const h = ate - de;
+  const ritmoAqui = ritmos[k] as number;
+  const noComeco =
+    k === 0
+      ? vizinhos.antes !== undefined
+        ? junta(vizinhos.antes, ritmoAqui)
+        : ritmoAqui
+      : junta(ritmos[k - 1] as number, ritmoAqui);
+  const noFim =
+    k === n - 1
+      ? vizinhos.depois !== undefined
+        ? junta(ritmoAqui, vizinhos.depois)
+        : ritmoAqui
+      : junta(ritmoAqui, ritmos[k + 1] as number);
+  const x = h > 0 ? Math.min(1, Math.max(0, (t - de) / h)) : 1;
+  const x2 = x * x;
+  const x3 = x2 * x;
+  const valor =
+    (2 * x3 - 3 * x2 + 1) * (k / n) +
+    (x3 - 2 * x2 + x) * h * noComeco +
+    (-2 * x3 + 3 * x2) * ((k + 1) / n) +
+    (x3 - x2) * h * noFim;
+  const parte = Math.min((k + 1) / n, Math.max(k / n, valor));
+  let lado = 0;
+  if (lados && lados.length > k + 1) {
+    const a = lados[k] as number;
+    const b = lados[k + 1] as number;
+    const suave = x2 * (3 - 2 * x);
+    lado = a + (b - a) * suave;
+  }
+  return { parte, lado };
+}
+
+/** O ritmo (fração da volta por segundo) no começo ou no fim de uma volta com marcos. */
+function ritmoNoMarco(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  onde: 'comeco' | 'fim',
+) {
+  const inicio = tempoEm(voltas, carro, volta - 1);
+  const fim = tempoEm(voltas, carro, volta);
+  const dados = voltas[volta]?.carros[carro];
+  const marcos = dados?.marcos;
+  if (inicio === null || fim === null || !marcos || (dados?.box ?? null) !== null) {
+    return undefined;
+  }
+  const n = marcos.length + 1;
+  const de = onde === 'comeco' ? inicio : (marcos.at(-1) ?? inicio);
+  const ate = onde === 'comeco' ? (marcos[0] ?? fim) : fim;
+  return ate > de ? 1 / n / (ate - de) : undefined;
 }
 
 /** O ritmo médio (fração da volta por segundo) de um setor de uma volta, se der para saber. */

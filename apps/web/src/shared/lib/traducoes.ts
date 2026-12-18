@@ -45,6 +45,7 @@ const nomesDosGps: Record<string, string> = {
   'Qatar Grand Prix': 'GP do Catar',
   'Russian Grand Prix': 'GP da Rússia',
   'Sakhir Grand Prix': 'GP de Sakhir',
+  'São Paulo Grand Prix': 'GP de São Paulo',
   'San Marino Grand Prix': 'GP de San Marino',
   'Saudi Arabian Grand Prix': 'GP da Arábia Saudita',
   'Singapore Grand Prix': 'GP de Singapura',

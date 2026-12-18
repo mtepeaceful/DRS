@@ -1,6 +1,6 @@
-import type { EtapaDTO } from '@drs/contracts';
+import { CALENDARIO_DE_2027, type EtapaDTO, temSprint } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { mensagemDoErro } from '../../shared/api/http';
 import { codigoDoPais, nomeDaEquipe, nomeDaSessao, nomeDoGp } from '../../shared/lib/traducoes';
 import { Aviso } from '../../shared/ui/Aviso';
@@ -47,6 +47,11 @@ const TEXTOS = {
     etapas: 'Etapas da temporada',
     lembrarDesta: 'Lembrar desta corrida',
     fichaDoCircuito: 'Ficha do circuito →',
+    sprint: 'Sprint',
+    temporadas: 'Temporada',
+    horarios: 'Horários',
+    resumoFuturo: (total: number, sprints: number, primeira: string) =>
+      `${total} GPs e ${sprints} sprints. Abre em ${primeira}. Horários oficiais da FIA, no seu fuso.`,
   },
   en: {
     vencedor: 'Winner: ',
@@ -68,8 +73,37 @@ const TEXTOS = {
     etapas: 'Season rounds',
     lembrarDesta: 'Remind me of this race',
     fichaDoCircuito: 'Circuit profile →',
+    sprint: 'Sprint',
+    temporadas: 'Season',
+    horarios: 'Times',
+    resumoFuturo: (total: number, sprints: number, primeira: string) =>
+      `${total} Grands Prix and ${sprints} sprints. Opens in ${primeira}. Official FIA times, in your time zone.`,
   },
 };
+
+const ANO_DO_PROXIMO = 2027;
+const diaEMes = porIdioma(
+  (locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }),
+);
+
+function Sessoes({ etapa }: { etapa: EtapaDTO }) {
+  return (
+    <ol className={styles.sessoes}>
+      {etapa.sessoes.map((sessao) => (
+        <li
+          key={sessao.nome}
+          className={sessao.nome === 'Corrida' ? styles.sessaoDaCorrida : styles.sessao}
+        >
+          <span>{nomeDaSessao(sessao.nome)}</span>
+          <time dateTime={sessao.inicio}>
+            <span>{diaDaSessao().format(new Date(sessao.inicio))}</span>
+            <span className={styles.hora}>{horaDaSessao().format(new Date(sessao.inicio))}</span>
+          </time>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function semPonto(texto: string) {
   return texto.replace('.', '');
@@ -120,6 +154,7 @@ function Etapa({ etapa, proxima }: { etapa: EtapaDTO; proxima: boolean }) {
         <span className={styles.nomeDoGp}>
           <Bandeira pais={codigoDoPais(etapa.pais)} />
           {nomeDoGp(etapa.nome)}
+          {temSprint(etapa) && <span className={styles.seloSprint}>{t.sprint}</span>}
         </span>
         <span className={styles.local}>
           {etapa.circuito} · {etapa.cidade}
@@ -136,22 +171,7 @@ function Etapa({ etapa, proxima }: { etapa: EtapaDTO; proxima: boolean }) {
         <div className={styles.detalhesDaProxima}>
           <div>
             <p className={styles.rotulo}>{t.programacao}</p>
-            <ol className={styles.sessoes}>
-              {etapa.sessoes.map((sessao) => (
-                <li
-                  key={sessao.nome}
-                  className={sessao.nome === 'Corrida' ? styles.sessaoDaCorrida : styles.sessao}
-                >
-                  <span>{nomeDaSessao(sessao.nome)}</span>
-                  <time dateTime={sessao.inicio}>
-                    <span>{diaDaSessao().format(new Date(sessao.inicio))}</span>
-                    <span className={styles.hora}>
-                      {horaDaSessao().format(new Date(sessao.inicio))}
-                    </span>
-                  </time>
-                </li>
-              ))}
-            </ol>
+            <Sessoes etapa={etapa} />
           </div>
           <div className={styles.acoesDaProxima}>
             <BotaoDeLembrete
@@ -169,7 +189,15 @@ function Etapa({ etapa, proxima }: { etapa: EtapaDTO; proxima: boolean }) {
   }
 
   if (!etapa.vencedor) {
-    return <li className={styles.etapa}>{conteudo}</li>;
+    return (
+      <li className={styles.futura}>
+        <div className={styles.etapa}>{conteudo}</div>
+        <details className={styles.horarios}>
+          <summary>{t.horarios}</summary>
+          <Sessoes etapa={etapa} />
+        </details>
+      </li>
+    );
   }
 
   return (
@@ -184,12 +212,28 @@ function Etapa({ etapa, proxima }: { etapa: EtapaDTO; proxima: boolean }) {
   );
 }
 
+/**
+ * O ano que a página mostra: o pedido em ?ano=, senão o próximo quando a
+ * temporada da API já acabou (todas as etapas com vencedor).
+ */
+function anoEscolhido(pedido: string | null, lista: readonly EtapaDTO[] | undefined) {
+  if (pedido === String(ANO_DO_PROXIMO)) return ANO_DO_PROXIMO;
+  if (pedido) return null;
+  const anoDaApi = lista?.[0] ? new Date(lista[0].inicio).getUTCFullYear() : null;
+  const acabou = lista !== undefined && lista.length > 0 && lista.every((etapa) => etapa.vencedor);
+  return anoDaApi !== null && anoDaApi < ANO_DO_PROXIMO && acabou ? ANO_DO_PROXIMO : null;
+}
+
 export function CalendarioPage() {
   const etapas = useQuery(calendario);
   const t = useTextos(TEXTOS);
   const comuns = useTextos(COMUNS);
+  const [parametros, setParametros] = useSearchParams();
+  const anoDaApi = etapas.data?.[0] ? new Date(etapas.data[0].inicio).getUTCFullYear() : null;
+  const proximoAno =
+    anoDaApi === ANO_DO_PROXIMO ? null : anoEscolhido(parametros.get('ano'), etapas.data);
 
-  if (etapas.isPending) {
+  if (proximoAno === null && etapas.isPending) {
     return (
       <div className={styles.esqueleto} role="status">
         <span className="apenas-leitor">{t.carregando}</span>
@@ -197,7 +241,7 @@ export function CalendarioPage() {
     );
   }
 
-  if (etapas.isError && etapas.data === undefined) {
+  if (proximoAno === null && etapas.isError && etapas.data === undefined) {
     return (
       <Aviso
         tipo="erro"
@@ -213,10 +257,19 @@ export function CalendarioPage() {
     );
   }
 
-  const lista = etapas.data;
+  const lista = proximoAno === null ? (etapas.data ?? []) : CALENDARIO_DE_2027;
   const disputadas = lista.filter((etapa) => etapa.vencedor).length;
   const proxima = lista.find((etapa) => !etapa.vencedor)?.rodada;
   const ano = lista[0] ? new Date(lista[0].inicio).getFullYear() : '';
+  const primeira = lista[0];
+  const anos = [anoDaApi, anoDaApi === ANO_DO_PROXIMO ? null : ANO_DO_PROXIMO].filter(
+    (valor): valor is number => valor !== null,
+  );
+  const trocarAno = (valor: number) => {
+    const novos = new URLSearchParams(parametros);
+    novos.set('ano', String(valor));
+    setParametros(novos, { replace: true });
+  };
 
   return (
     <>
@@ -226,7 +279,30 @@ export function CalendarioPage() {
         <h1 className={styles.titulo}>
           {t.titulo} {ano}
         </h1>
-        <p className={styles.resumo}>{t.resumo(disputadas, lista.length)}</p>
+        {anos.length > 1 && (
+          <div className={styles.anos} role="group" aria-label={t.temporadas}>
+            {anos.map((valor) => (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={valor === ano}
+                className={valor === ano ? styles.anoAtivo : styles.ano}
+                onClick={() => trocarAno(valor)}
+              >
+                {valor}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className={styles.resumo}>
+          {disputadas === 0 && primeira
+            ? t.resumoFuturo(
+                lista.length,
+                lista.filter(temSprint).length,
+                `${nomeDoGp(primeira.nome)}, ${diaEMes().format(new Date(primeira.inicio))}`,
+              )
+            : t.resumo(disputadas, lista.length)}
+        </p>
         <nav aria-label={t.mais} className={styles.atalhos}>
           <Link to="/classificacao">{t.classificacao}</Link>
           <Link to="/circuitos">{t.circuitos}</Link>
@@ -235,7 +311,7 @@ export function CalendarioPage() {
         <BotaoDeLembrete
           rotulo={t.lembrar}
           nomeDoArquivo={`drs-temporada-${ano}.ics`}
-          compromissos={compromissosDaTemporada(lista)}
+          compromissos={compromissosDaTemporada([...lista])}
         />
       </header>
 

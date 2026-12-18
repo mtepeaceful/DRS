@@ -48,6 +48,12 @@ import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
 import { coresDosCarros } from '../cores';
 import { lerPonte } from './ponte';
+import {
+  CIRCUITOS_3D,
+  escapeDeAsfaltoEm,
+  type LadoDoMarco,
+  larguraPorAmostra,
+} from './circuitos3d';
 import { criarOrbita } from './orbita';
 import { aplicarTinta } from '../../garagem/tinta';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
@@ -136,7 +142,20 @@ if (q.get('fisica') !== 'antiga' && !pista.tracado) {
   (pista as { velocidadeNaVolta: (f: number, m: number, x?: number) => number }).velocidadeNaVolta =
     (f, m) => PERFIL.velocidadeNaVolta(f, m);
 }
-const MEIA = 6.5;
+// Cada circuito com a largura dele (circuitos3d.ts); sem dados, 13 m na volta toda.
+const REAL = CIRCUITOS_3D[ID] ?? null;
+const MEIA_EM = larguraPorAmostra(REAL, N);
+/** Meia largura do asfalto (m) na amostra i. */
+const meia = (i: number) => em(MEIA_EM, i);
+/** A meia largura típica da pista (para o que não depende do trecho). */
+const MEIA = [...MEIA_EM].sort((a, b) => a - b)[Math.floor(N / 2)] ?? 6.5;
+/** Meia largura no ponto s (m) da volta. */
+const meiaEm = (s: number) =>
+  meia(Math.floor((((s % COMPRIMENTO) + COMPRIMENTO) % COMPRIMENTO) / PASSO));
+/** Amostras onde a área de escape é asfalto pintado (no lugar da brita). */
+const ESCAPE_ASFALTO = Uint8Array.from({ length: N }, (_, i) =>
+  escapeDeAsfaltoEm(REAL, i / N) ? 1 : 0,
+);
 
 function noTracado(s: number, lado: number) {
   const f = (((s % COMPRIMENTO) + COMPRIMENTO) % COMPRIMENTO) / PASSO;
@@ -314,8 +333,10 @@ const graoAsfalto = ruido(TA, [
 ]);
 const asfaltoCor = paraTextura(
   pintar(TA, (_x, _y, i) => {
-    const v = (CHUVA ? 34 : 50) + graoAsfalto[i]! * (CHUVA ? 14 : 16) + (sorte() > 0.992 ? 14 : 0);
-    return [v, v, v + 3];
+    // A cor do asfalto do circuito (circuitos3d.ts); sem dados, o cinza de sempre.
+    const [r0, g0, b0] = REAL?.asfalto ?? [50, 50, 53];
+    const v = (CHUVA ? -16 : 0) + graoAsfalto[i]! * (CHUVA ? 14 : 16) + (sorte() > 0.992 ? 14 : 0);
+    return [r0 + v, g0 + v, b0 + v];
   }),
 );
 const asfaltoNormal = paraTextura(normalDe(graoAsfalto, TA, 3), false);
@@ -351,9 +372,9 @@ const britaCor = paraTextura(
 const britaNormal = paraTextura(normalDe(pedras, 256, 10), false);
 const zebraCor = (() => {
   const [c, g] = tela(128);
-  g.fillStyle = '#c22b25';
+  g.fillStyle = REAL?.zebra[0] ?? '#c22b25';
   g.fillRect(0, 0, 64, 128);
-  g.fillStyle = '#e9e7e1';
+  g.fillStyle = REAL?.zebra[1] ?? '#e9e7e1';
   g.fillRect(64, 0, 64, 128);
   // sujeira de pneu
   for (let k = 0; k < 900; k += 1) {
@@ -443,7 +464,7 @@ const LIVRE = (() => {
 const ATE = { 1: new Float64Array(N), [-1]: new Float64Array(N) } as Record<1 | -1, Float64Array>;
 for (const l of [1, -1] as const)
   for (let i = 0; i < N; i += 1) {
-    let d = MEIA;
+    let d = meia(i);
     while (d < 220) {
       const px = X[i]! + NX(i) * l * d;
       const pz = Z[i]! + NZ(i) * l * d;
@@ -566,7 +587,8 @@ for (let i = 0; i < N; i += 1) {
 }
 
 // ---------- pit lane (lado dos boxes do 2D = direita no 3D) ----------
-const PIT_L = -1 as const;
+// Lado do pit lane: o real do circuito; sem dados, a direita (o lado dos boxes do 2D).
+const PIT_L: 1 | -1 = REAL?.pit === 'esquerda' ? 1 : -1;
 const PIT_MEIA = Math.round(N * 0.035);
 const naReta = (i: number) => {
   const k = ((i % N) + N) % N;
@@ -577,7 +599,7 @@ const pitDist = (i: number) => {
   const k = naReta(i);
   if (k === null) return null;
   const parte = Math.abs(k) / PIT_MEIA;
-  return parte > 0.8 ? MEIA + 3 + 12 * ((1 - parte) / 0.2) : MEIA + 15;
+  return parte > 0.8 ? meia(i) + 3 + 12 * ((1 - parte) / 0.2) : meia(i) + 15;
 };
 
 // ---------- muros ----------
@@ -586,17 +608,17 @@ const TEM_MURO = { 1: new Uint8Array(N), [-1]: new Uint8Array(N) } as Record<1 |
 for (const l of [1, -1] as const) {
   const desejo = new Float64Array(N);
   for (let k = 0; k < N; k += 1) {
-    if (RUA) desejo[k] = MEIA + 2.2 + (em(BRITA[l], k) > 0 ? 0 : 0) + (ZEBRA[l][k] ? 1.2 : 0);
-    else desejo[k] = Math.max(MEIA + 10, MEIA + 4 + em(BRITA[l], k) + 6);
+    if (RUA) desejo[k] = meia(k) + 2.2 + (ZEBRA[l][k] ? 1.2 : 0);
+    else desejo[k] = Math.max(meia(k) + 10, meia(k) + 4 + em(BRITA[l], k) + 6);
     const pd = l === PIT_L ? pitDist(k) : null;
     // Na reta dos boxes o muro deste lado é o muro dos boxes (entre a pista e a pit lane).
-    if (pd !== null && Math.abs(naReta(k)!) / PIT_MEIA <= 0.8) desejo[k] = MEIA + 3;
+    if (pd !== null && Math.abs(naReta(k)!) / PIT_MEIA <= 0.8) desejo[k] = meia(k) + 3;
   }
   const liso = suavizar(desejo, 6, 2);
   for (let k = 0; k < N; k += 1) {
     const d = Math.min(liso[k]!, ateLado(l, k) - 1.2);
     MURO[l][k] = d;
-    TEM_MURO[l][k] = d >= MEIA + 1.2 ? 1 : 0;
+    TEM_MURO[l][k] = d >= meia(k) + 1.2 ? 1 : 0;
   }
 }
 const muroEm = (l: 1 | -1, i: number) => em(MURO[l], i);
@@ -740,8 +762,8 @@ const std = (o: THREE.MeshStandardMaterialParameters) =>
 // Dunas: faixa de grama em volta da pista; deserto: areia até a área de escape.
 if (MARCA === 'dunas')
   faixa(
-    () => -MEIA - 30,
-    () => MEIA + 30,
+    (i) => -meia(i) - 30,
+    (i) => meia(i) + 30,
     sempre,
     std({ map: gramaCor.clone(), normalMap: gramaNormal, roughness: 0.95 }),
     0.005,
@@ -797,22 +819,50 @@ const naAgua = (x: number, z: number, folga = 0) =>
 
 // Brita fora das curvas lentas (só onde o 2D tem brita), sem invadir outro trecho.
 const britaFim = (l: 1 | -1, i: number) =>
-  Math.min(MEIA + 1.6 + em(BRITA[l], i), ateLado(l, i) - 0.5, muroEm(l, i) - 0.6);
+  Math.min(meia(i) + 1.6 + em(BRITA[l], i), ateLado(l, i) - 0.5, muroEm(l, i) - 0.6);
 for (const l of [1, -1] as const)
   faixa(
-    () => l * (MEIA + 1.6),
+    (i) => l * (meia(i) + 1.6),
     (i) => l * britaFim(l, i),
-    (i) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > MEIA + 2.5,
+    (i) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5 && !ESCAPE_ASFALTO[i],
     std({ map: britaCor, normalMap: britaNormal, roughness: 1 }),
     0.01,
     6,
     4,
   );
+// Escape de asfalto (Silverstone, Spa, Monza…): onde seria brita, asfalto mais claro com faixas.
+const escapePintado = (() => {
+  const [c, g] = tela(128);
+  const [r0, g0, b0] = REAL?.asfalto ?? [50, 50, 53];
+  g.fillStyle = `rgb(${r0 + 22},${g0 + 22},${b0 + 26})`;
+  g.fillRect(0, 0, 128, 128);
+  // Faixas azuis e vermelhas pintadas no chão, como nos escapes de verdade.
+  g.fillStyle = '#2f5fa8';
+  g.fillRect(0, 0, 128, 18);
+  g.fillStyle = '#b8322c';
+  g.fillRect(0, 64, 128, 10);
+  for (let k = 0; k < 600; k += 1) {
+    g.fillStyle = `rgba(20,20,20,${sorte() * 0.1})`;
+    g.fillRect(sorte() * 128, sorte() * 128, 2, 2);
+  }
+  return paraTextura(c);
+})();
+for (const l of [1, -1] as const)
+  faixa(
+    (i) => l * (meia(i) + 1.6),
+    (i) => l * britaFim(l, i),
+    (i) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5 && ESCAPE_ASFALTO[i] === 1,
+    std({ map: escapePintado, normalMap: asfaltoNormal, roughness: 0.85 }),
+    0.01,
+    8,
+    2,
+  );
 // Faixa de asfalto de escape colada na pista (na rua, o asfalto vai até o muro).
 for (const l of [1, -1] as const)
   faixa(
-    () => l * MEIA,
-    (i) => l * (RUA ? Math.max(MEIA + 0.3, muroEm(l, i)) : Math.min(MEIA + 1.6, ateLado(l, i))),
+    (i) => l * meia(i),
+    (i) =>
+      l * (RUA ? Math.max(meia(i) + 0.3, muroEm(l, i)) : Math.min(meia(i) + 1.6, ateLado(l, i))),
     sempre,
     std({
       map: asfaltoCor,
@@ -834,8 +884,8 @@ const asfaltoPista = std({
   envMapIntensity: CHUVA ? 2.4 : 0.12,
 });
 faixa(
-  () => -MEIA,
-  () => MEIA,
+  (i) => -meia(i),
+  (i) => meia(i),
   sempre,
   asfaltoPista,
   0.02,
@@ -869,16 +919,16 @@ faixa(
 );
 const tinta = std({ color: '#ecebe6', roughness: 0.6 });
 faixa(
-  () => MEIA - 0.35,
-  () => MEIA - 0.12,
+  (i) => meia(i) - 0.35,
+  (i) => meia(i) - 0.12,
   sempre,
   tinta,
   0.03,
   10,
 );
 faixa(
-  () => -MEIA + 0.12,
-  () => -MEIA + 0.35,
+  (i) => -meia(i) + 0.12,
+  (i) => -meia(i) + 0.35,
   sempre,
   tinta,
   0.03,
@@ -895,8 +945,8 @@ faixa(
   const t = paraTextura(c);
   t.repeat.set(1, 1);
   faixa(
-    () => -MEIA,
-    () => MEIA,
+    (i) => -meia(i),
+    (i) => meia(i),
     (i) => i === 0 || i === 1,
     std({ map: t, roughness: 0.6 }),
     0.032,
@@ -924,8 +974,8 @@ faixa(
 const zebraMat = std({ map: zebraCor, roughness: 0.55 });
 for (const l of [1, -1] as const)
   faixa(
-    () => l * (MEIA - 0.05),
-    () => l * (MEIA + 1.5),
+    (i) => l * (meia(i) - 0.05),
+    (i) => l * (meia(i) + 1.5),
     (i) => em(ZEBRA[l], i) === 1,
     zebraMat,
     0.05,
@@ -1273,7 +1323,7 @@ const TUNEL: [number, number][] = [];
       const fim = Math.round((extra.ate ?? extra.fracao + 0.05) * N) % N;
       TUNEL.push([i, fim]);
       const dentro = (k: number) => (i <= fim ? k >= i && k <= fim : k >= i || k <= fim);
-      const largo = (l2: 1 | -1) => (k: number) => Math.min(MEIA + 3, ateLado(l2, k) - 0.5);
+      const largo = (l2: 1 | -1) => (k: number) => Math.min(meia(k) + 3, ateLado(l2, k) - 0.5);
       const parede = std({ color: '#b9b4a8', roughness: 0.85 });
       for (const l2 of [1, -1] as const) fita(l2, 0, 6.5, parede, 0, 0.25, largo(l2), dentro);
       // Teto: uma faixa por cima, de muro a muro, com as lâmpadas no meio.
@@ -1377,7 +1427,7 @@ const TUNEL: [number, number][] = [];
       if ((extra.distancia ?? 0) === 0) {
         // Hotel de Yas Marina: dois prédios ligados por uma ponte por cima da pista.
         for (const l2 of [1, -1] as const) {
-          const d = Math.min(MEIA + 25, muroEm(l2, i) + 14);
+          const d = Math.min(meia(i) + 25, muroEm(l2, i) + 14);
           const b = new THREE.Mesh(new THREE.BoxGeometry(60, 30, 22).translate(0, 15, 0), vidro);
           b.position.copy(ponto(i, l2 * d));
           b.rotation.y = anguloDa(i);
@@ -1410,6 +1460,223 @@ const noTunel = (s: number) => {
   const k = Math.floor((((s % COMPRIMENTO) + COMPRIMENTO) % COMPRIMENTO) / PASSO);
   return TUNEL.some(([a, b]) => (a <= b ? k >= a && k <= b : k >= a || k <= b));
 };
+
+// ---------- marcos reais do circuito (circuitos3d.ts) ----------
+{
+  const amostra = (fracao: number) => (((Math.round(fracao * N) % N) + N) % N) as number;
+  const ladoDo = (lado: LadoDoMarco, i: number): 1 | -1 => {
+    if (lado === 'esquerda') return 1;
+    if (lado === 'direita') return -1;
+    return lado === 'fora' ? ladoQueSai(i) : (-ladoQueSai(i) as 1 | -1);
+  };
+  /** Faixa com um texto grande (placas, passarelas, pódio). */
+  const textoEmFaixa = (texto: string, fundo: string, cor = '#ffffff') => {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 192;
+    const g = c.getContext('2d')!;
+    g.fillStyle = fundo;
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = cor;
+    g.font = '900 120px Archivo, Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(texto, c.width / 2, c.height / 2 + 6, c.width - 60);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const chaoEm = (x: number, z: number) => CHAO.H(x, z);
+  const metal = std({ color: '#2a2d33', metalness: 0.6, roughness: 0.45 });
+  const concreto = std({ color: '#a9a59c', roughness: 0.9 });
+
+  for (const marco of REAL?.marcos ?? []) {
+    if (marco.tipo === 'placa') {
+      const i = amostra(marco.fracao);
+      const l = ladoDo(marco.lado, i);
+      const d = Math.min(muroEm(l, i) + (marco.distancia ?? 14), ateLado(l, i) - 3);
+      if (d < meia(i) + 3) continue;
+      const p = ponto(i, l * d);
+      const largura = Math.max(12, marco.texto.length * 1.7);
+      const g = new THREE.Group();
+      const quadro = new THREE.Mesh(
+        new THREE.PlaneGeometry(largura, 3.2),
+        new THREE.MeshStandardMaterial({
+          map: textoEmFaixa(marco.texto, '#101114'),
+          roughness: 0.6,
+          side: THREE.DoubleSide,
+        }),
+      );
+      quadro.position.y = 5.4;
+      g.add(quadro);
+      for (const x of [-largura / 2 + 1, largura / 2 - 1]) {
+        const pe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 7, 0.35).translate(0, 3.5, 0), metal);
+        pe.position.x = x;
+        pe.position.z = -0.1;
+        g.add(pe);
+      }
+      // De frente para quem vem: entre a pista e o sentido contrário da volta.
+      const nx = -l * NX(i) * 0.55 - em(TX, i) * 0.85;
+      const nz = -l * NZ(i) * 0.55 - em(TZ, i) * 0.85;
+      g.rotation.y = Math.atan2(nx, nz);
+      g.position.set(p.x, chaoEm(p.x, p.z), p.z);
+      g.traverse((o) => (o.castShadow = true));
+      cena.add(g);
+      ocupado.push({ x: p.x, z: p.z, r: largura / 2 + 2 });
+    } else if (marco.tipo === 'passarela') {
+      const i = amostra(marco.fracao);
+      const largo = Math.min(meia(i) + 6, ateLado(1, i) - 1, ateLado(-1, i) - 1);
+      const g = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, largo * 2 + 4), metal);
+      deck.position.y = 7.6;
+      g.add(deck);
+      for (const z of [largo + 1, -largo - 1]) {
+        const torre = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 9, 2.4).translate(0, 4.5, 0),
+          metal,
+        );
+        torre.position.z = z;
+        g.add(torre);
+      }
+      const faixaDaPassarela = new THREE.MeshStandardMaterial({
+        map: textoEmFaixa(marco.texto, marco.cor),
+        roughness: 0.7,
+      });
+      for (const lado of [1, -1]) {
+        const banner = new THREE.Mesh(
+          new THREE.PlaneGeometry(largo * 2, 2.2).rotateY((lado * Math.PI) / 2),
+          faixaDaPassarela,
+        );
+        banner.position.set(lado * 1.52, 7.6, 0);
+        g.add(banner);
+      }
+      const p = ponto(i, 0);
+      g.position.set(p.x, em(ALTURA, i), p.z);
+      g.rotation.y = anguloDa(i);
+      g.traverse((o) => (o.castShadow = true));
+      cena.add(g);
+    } else if (marco.tipo === 'piscina') {
+      const i = amostra(marco.fracao);
+      const l = ladoDo(marco.lado, i);
+      const d = Math.min(muroEm(l, i) + marco.distancia, ateLado(l, i) - 14);
+      if (d < meia(i) + 12) continue;
+      const p = ponto(i, l * d);
+      const g = new THREE.Group();
+      const borda = new THREE.Mesh(
+        new THREE.BoxGeometry(54, 0.5, 26).translate(0, 0.25, 0),
+        std({ color: '#eceae4', roughness: 0.6 }),
+      );
+      const agua = new THREE.Mesh(
+        new THREE.PlaneGeometry(50, 22).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({
+          color: '#1ea7d8',
+          roughness: 0.08,
+          metalness: 0.1,
+          emissive: '#0b5f86',
+          emissiveIntensity: 0.25,
+        }),
+      );
+      agua.position.y = 0.52;
+      g.add(borda, agua);
+      // Raias da piscina olímpica.
+      for (let k = -3; k <= 3; k += 1) {
+        const raia = new THREE.Mesh(
+          new THREE.PlaneGeometry(48, 0.25).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: '#f5f5f0' }),
+        );
+        raia.position.set(0, 0.55, k * 2.8);
+        g.add(raia);
+      }
+      g.position.set(p.x, chaoEm(p.x, p.z), p.z);
+      g.rotation.y = anguloDa(i);
+      cena.add(g);
+      ocupado.push({ x: p.x, z: p.z, r: 30 });
+    } else if (marco.tipo === 'iates') {
+      const casco = new THREE.BoxGeometry(16, 2.2, 4.4).translate(0, 1.1, 0);
+      const cabine = new THREE.BoxGeometry(7, 2.2, 3.4).translate(-1.5, 3.3, 0);
+      const branco = std({ color: '#f4f3ef', roughness: 0.35 });
+      const vidro = std({ color: '#1a2430', roughness: 0.1, metalness: 0.5 });
+      const a = amostra(marco.de);
+      const b = amostra(marco.ate);
+      const passo = Math.max(1, Math.round(26 / PASSO));
+      for (let k = a; k !== b; k = (k + passo) % N) {
+        if ((b - k + N) % N < passo) break;
+        const l = ladoDo(marco.lado, k);
+        const d = Math.min(muroEm(l, k) + marco.distancia + (k % 3) * 6, ateLado(l, k) - 6);
+        if (d < meia(k) + 10) continue;
+        const p = ponto(k, l * d);
+        if (!livreDeObra(p.x, p.z, 8)) continue;
+        const barco = new THREE.Group();
+        barco.add(new THREE.Mesh(casco, branco), new THREE.Mesh(cabine, vidro));
+        barco.position.set(p.x, 0.2, p.z);
+        barco.rotation.y = anguloDa(k) + (k % 2 ? 0.08 : -0.08);
+        barco.traverse((o) => (o.castShadow = true));
+        cena.add(barco);
+        ocupado.push({ x: p.x, z: p.z, r: 9 });
+      }
+    } else if (marco.tipo === 'podio-sobre-a-pista') {
+      // Monza: o pódio fica pendurado por cima da reta, saindo do prédio dos boxes.
+      const i = amostra(marco.fracao);
+      const g = new THREE.Group();
+      const lado = PIT_L;
+      const largura = meia(i) * 2 + 10;
+      const plataforma = new THREE.Mesh(
+        new THREE.BoxGeometry(12, 2, largura * 0.7).translate(0, 12, 0),
+        std({ color: '#d8dadf', roughness: 0.4, metalness: 0.2 }),
+      );
+      plataforma.position.z = lado * (largura * 0.5 - largura * 0.35);
+      g.add(plataforma);
+      const frente = new THREE.Mesh(
+        new THREE.PlaneGeometry(largura * 0.7, 2).rotateY(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ map: textoEmFaixa('MONZA', '#c8102e'), roughness: 0.6 }),
+      );
+      frente.position.set(-6.02, 12, plataforma.position.z);
+      g.add(frente);
+      const pilar = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 6).translate(0, 7, 0), concreto);
+      pilar.position.z = lado * (largura * 0.5 + 3);
+      g.add(pilar);
+      const p = ponto(i, 0);
+      g.position.set(p.x, em(ALTURA, i), p.z);
+      g.rotation.y = anguloDa(i);
+      g.traverse((o) => (o.castShadow = true));
+      cena.add(g);
+    } else if (marco.tipo === 'oval-antigo') {
+      // A curva inclinada do oval antigo: concreto que sobe para fora, ao lado da pista atual.
+      const a = amostra(marco.de);
+      const b = amostra(marco.ate);
+      const pos: number[] = [];
+      const idx: number[] = [];
+      let n = 0;
+      for (let k = a; k !== b; k = (k + 1) % N) {
+        const l = ladoDo(marco.lado, k);
+        const d0 = Math.min(muroEm(l, k) + marco.distancia, ateLado(l, k) - 22);
+        if (d0 < meia(k) + 8) continue;
+        const p0 = ponto(k, l * d0);
+        const p1 = ponto(k, l * (d0 + 16));
+        const h0 = chaoEm(p0.x, p0.z);
+        pos.push(p0.x, h0 + 0.3, p0.z, p1.x, h0 + 9, p1.z);
+        if (n > 0) {
+          const base = (n - 1) * 2;
+          idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+        }
+        n += 1;
+      }
+      if (n > 1) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        const oval = new THREE.Mesh(
+          geo,
+          std({ color: '#8f8b83', roughness: 0.95, side: THREE.DoubleSide }),
+        );
+        oval.receiveShadow = true;
+        cena.add(oval);
+      }
+    }
+  }
+}
 
 // ---------- prédios (cidade, neon, marina...) ----------
 {
@@ -1657,7 +1924,7 @@ if (NOITE) {
   for (let i = 0; i < N; i += passo)
     for (const l of [1, -1] as const) {
       const d = Math.min(muroEm(l, i) + 2, ateLado(l, i) - 1);
-      if (d < MEIA + 2) continue;
+      if (d < meia(i) + 2) continue;
       lista.push(new THREE.Matrix4().makeTranslation(ponto(i, l * d).x, 0, ponto(i, l * d).z));
     }
   const poste = new THREE.InstancedMesh(
@@ -1728,8 +1995,8 @@ if (NOITE) {
     const l = foraDa(t.apice);
     [300, 200, 100].forEach((m, k) => {
       const i = ((de2(t.inicio - Math.round(m * porMetro)) % N) + N) % N;
-      const d = Math.min(MEIA + 2.6, muroEm(l, i) - 0.6);
-      if (d < MEIA + 1) return;
+      const d = Math.min(meia(i) + 2.6, muroEm(l, i) - 0.6);
+      if (d < meia(i) + 1) return;
       // Face grande (±x) virada para quem vem: a placa fica de frente para o carro.
       const placa = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 1.3), [
         faces[k]!,
@@ -1748,10 +2015,10 @@ if (NOITE) {
   }
   const portico = new THREE.Group();
   const metal = std({ color: '#1d2026', metalness: 0.6, roughness: 0.4 });
-  const viga = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, MEIA * 2 + 6), metal);
+  const viga = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, meia(0) * 2 + 6), metal);
   viga.position.y = 7.5;
   const pe = new THREE.BoxGeometry(0.8, 7.5, 0.8).translate(0, 3.75, 0);
-  for (const z of [MEIA + 3, -MEIA - 3]) {
+  for (const z of [meia(0) + 3, -meia(0) - 3]) {
     const p = new THREE.Mesh(pe, metal);
     p.position.z = z;
     portico.add(p);
@@ -1780,11 +2047,11 @@ if (PONTE) {
   const meio = Math.round(48 / PASSO);
   for (let j = -meio; j <= meio; j += 1) {
     const k = (((PONTE.cima + j) % N) + N) % N;
-    const laje = new THREE.BoxGeometry(PASSO * 1.08, 1.3, MEIA * 2 + 3.4);
+    const laje = new THREE.BoxGeometry(PASSO * 1.08, 1.3, meia(k) * 2 + 3.4);
     laje.rotateY(anguloDa(k)).translate(em(X, k), em(ALTURA, k) - 0.68, em(Z, k));
     partes.push(laje);
     for (const l of [1, -1]) {
-      const p = ponto(k, l * (MEIA + 1.5));
+      const p = ponto(k, l * (meia(k) + 1.5));
       partes.push(
         new THREE.BoxGeometry(PASSO * 1.08, 1.05, 0.3)
           .rotateY(anguloDa(k))
@@ -1796,7 +2063,7 @@ if (PONTE) {
   for (const j of [-14, 14]) {
     const k = (((PONTE.cima + j) % N) + N) % N;
     for (const l of [1, -1]) {
-      const p = ponto(k, l * (MEIA + 4));
+      const p = ponto(k, l * (meia(k) + 4));
       const alto = em(ALTURA, k) - CHAO.H(p.x, p.z);
       partes.push(
         new THREE.BoxGeometry(1.4, alto, 1.4).translate(
@@ -1872,7 +2139,8 @@ function noCaminho(s: number, lado: number) {
   // O desvio de lado nunca tira o carro do asfalto (antes, na chicane, rival ia parar na brita).
   const P = (k: number) => {
     const ok =
-      Math.max(-(MEIA - 1.3), Math.min(MEIA - 1.3, em(LINHA_LISA, k) + lado)) - em(LINHA_LISA, k);
+      Math.max(-(meia(k) - 1.3), Math.min(meia(k) - 1.3, em(LINHA_LISA, k) + lado)) -
+      em(LINHA_LISA, k);
     return [em(LXs, k) + NX(k) * ok, em(LZs, k) + NZ(k) * ok] as const;
   };
   const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)];
@@ -2512,7 +2780,8 @@ function acompanharVoltas() {
 let VOLTAS_LIDAS = VOLTAS.length;
 
 // ---------- caminho no pit lane (o mesmo do 2D: ±MEIA_DO_PIT em volta da linha, entra e sai em rampa) ----------
-const LADO_PIT = MEIA + 15; // o meio do pit lane do cenário 3D (pitDist)
+// O meio do pit lane do cenário 3D (pitDist), do lado real dos boxes (PIT_L).
+const ladoDoPit = (s: number) => meiaEm(s) + 15;
 const PIT_M = MEIA_DO_PIT * 2 * COMPRIMENTO;
 const suave = (k: number) => k * k * (3 - 2 * k);
 function noPitLane(u: number, garagem: number, lado: number, fundo = 0) {
@@ -2522,7 +2791,7 @@ function noPitLane(u: number, garagem: number, lado: number, fundo = 0) {
   const k = suave(Math.min(1, Math.max(0, (1 - parte) / 0.2)));
   // Perto do box, passa da faixa rápida para a faixa de trabalho (4 m mais perto das garagens).
   const trabalho = suave(Math.max(0, 1 - (Math.abs(u - garagem) * PIT_M) / 22));
-  const desvio = -(LADO_PIT + (4 + fundo) * trabalho);
+  const desvio = PIT_L * (ladoDoPit(s) + (4 + fundo) * trabalho);
   const linha = linhaEm(s) + lado;
   const d = linha + (desvio - linha) * k;
   const p = noTracado(s, d);
@@ -2846,7 +3115,7 @@ function ladoDoPiloto(
   if (frente && frente.d < 40 && reta && DENTRO[i]) {
     // Por dentro se cabe; se o da frente já fechou a porta, vai por fora.
     const dentro = DENTRO[i]!;
-    const espacoDentro = MEIA - dentro * frente.lado;
+    const espacoDentro = meia(i) - dentro * frente.lado;
     const quer = frente.lado + (espacoDentro > 3.6 ? dentro : -dentro) * 2.6;
     const forca = Math.min(1, (40 - frente.d) / 20);
     alvo += (quer - linha - alvo) * forca;
@@ -2855,14 +3124,14 @@ function ladoDoPiloto(
   // (para o lado de fora da próxima curva) e deixa passar na primeira chance, sem brigar.
   if (atras?.azul && atras.d < 70) {
     const fora = DENTRO[i] ? -DENTRO[i]! : -(Math.sign(linha) || 1);
-    const quer = fora * (MEIA * 0.55);
+    const quer = fora * (meia(i) * 0.55);
     alvo += (quer - linha - alvo) * Math.min(1, (70 - atras.d) / 35);
   } else if (atras && atras.d < 25 && reta && DENTRO[i] && CURVA_PERTO[i]! < 220) {
     // Defesa: alguém a menos de 25 m atrás e curva chegando → fecha o lado de dentro.
-    const quer = DENTRO[i]! * (MEIA * 0.45);
+    const quer = DENTRO[i]! * (meia(i) * 0.45);
     alvo += (quer - linha - alvo) * Math.min(1, (25 - atras.d) / 12) * 0.7;
   }
-  return Math.max(-(MEIA - 1.3), Math.min(MEIA - 1.3, linha + alvo)) - linha;
+  return Math.max(-(meia(i) - 1.3), Math.min(meia(i) - 1.3, linha + alvo)) - linha;
 }
 
 /** Lado na pista: a mesma regra do 2D (desenhar.ts): colado no da frente, sai para o lado oposto. */
@@ -3319,7 +3588,7 @@ function equipeNoBox(p: ParadaNaTela | undefined) {
     const a = noPitLane(p.noPit, p.noPit, 0);
     const b = noPitLane(p.noPit + 0.002, p.noPit, 0);
     const rumo = -Math.atan2(b.z - a.z, b.x - a.x);
-    const g = noTracado(a.s, -(LADO_PIT + 14));
+    const g = noTracado(a.s, PIT_L * (ladoDoPit(a.s) + 14));
     const garagem = Math.sign((g.x - a.x) * Math.sin(rumo) + (g.z - a.z) * Math.cos(rumo)) || -1;
     if (equipeDoBox) cena.remove(equipeDoBox.equipe.grupo);
     const equipe = new EquipeNoBox3D(CORES[VOCE] ?? '#ff8000', eu.raioRoda, garagem);
@@ -3521,7 +3790,6 @@ function resolverPista(pendentes: NaPista[], dt: number) {
           : ladoDoPiloto(a.c.k, a.s, a.lado, frente, atras);
     }
   }
-  const lim = MEIA - 1.3;
   for (let i = 1; i < pendentes.length; i += 1) {
     const a = pendentes[i]!;
     for (let j = 0; j < i; j += 1) {
@@ -3541,7 +3809,7 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       )
         continue;
       const opcoes = [Math.max(lb, agoraB) + 2.6, Math.min(lb, agoraB) - 2.6].filter(
-        (x) => Math.abs(x) <= lim,
+        (x) => Math.abs(x) <= meiaEm(a.s) - 1.3,
       );
       if (!opcoes.length) continue;
       const melhor = opcoes.sort((x, y) => Math.abs(x - la) - Math.abs(y - la))[0]!;
@@ -3594,7 +3862,7 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       const la = linhaEm(a.s) + a.c.lado,
         lb = linhaEm(b.s) + b.c.lado;
       let lado = la >= lb ? 1 : -1;
-      const lim2 = MEIA - 1.3;
+      const lim2 = meiaEm(a.s) - 1.3;
       if (Math.abs(la + lado * 0.2) > lim2) lado = -lado;
       // Abre de lado empurrando a velocidade de lado (sem pulo de posição).
       if (Math.abs(la + lado) <= lim2)
@@ -3637,7 +3905,7 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       const la = linhaEm(a.s) + a.c.lado;
       const lb = linhaEm(pior.b.s) + pior.b.c.lado;
       const sentido = la >= lb ? 1 : -1;
-      const lim = MEIA - 1.3;
+      const lim = meiaEm(a.s) - 1.3;
       const cabeDeLado = Math.abs(la + sentido * entrouLat) <= lim;
       const cabeOutro = Math.abs(lb - sentido * entrouLat) <= lim;
       if (entrouLat < entrouLon && cabeDeLado) {
@@ -3848,7 +4116,7 @@ function quadro(agora: number) {
           return d > 1 && d < 250;
         });
         const dentro = DENTRO[idx(r.s)] || (c.k % 2 ? 1 : -1);
-        if (vem) lado = -dentro * (MEIA - 2) - linhaEm(r.s);
+        if (vem) lado = -dentro * (meiaEm(r.s) - 2) - linhaEm(r.s);
       }
       pendentes.push({
         c,

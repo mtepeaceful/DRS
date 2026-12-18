@@ -74,10 +74,10 @@ import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
 import {
-  distanciaNoSetor,
+  bandeiraSemOvertake,
+  distanciaNaLinha,
   overtakeNoRelogio,
   segundosNaVolta,
-  setorNoRelogio,
   temOvertakeNaHora,
 } from './overtake';
 import {
@@ -236,7 +236,7 @@ const TEXTOS = {
       'O motor elétrico anda a 50%. O Overtake sobe para 100% na hora, por 11 s: acelera e ajuda a passar, mas gasta bateria.',
     overtakeLigado: 'Overtake ligado ·',
     overtakeUsado: 'Um Overtake por volta: ele volta na próxima.',
-    overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale o começo do setor), com bateria.`,
+    overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale a passagem pela linha, retardatário também), com bateria: aí liga em qualquer ponto da volta.`,
     recarregando: (voltas: number) =>
       `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
@@ -385,7 +385,7 @@ const TEXTOS = {
       'The electric motor runs at 50%. Overtake takes it to 100% right away, for 11 s: faster and easier to pass, but it drains the battery.',
     overtakeLigado: 'Overtake on ·',
     overtakeUsado: 'One Overtake per lap: it is back next lap.',
-    overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (at the start of the sector), with battery.`,
+    overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (as you cross the line, lapped cars count too), with battery: then it works anywhere on that lap.`,
     recarregando: (voltas: number) =>
       `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
@@ -1602,19 +1602,22 @@ export function CorridaAoVivoTela({
   // Motor realista (versão 12 em diante): a volta traz a velocidade média e o Overtake Mode vale.
   const realista =
     asaAtiva || Boolean(conhecidas[1]?.carros.some((carro) => carro.kmh !== undefined));
-  // Overtake de 11 s: a distância que vale é a do começo do setor em que o carro está.
-  const setorAgora =
-    overtake11 && voce !== null && voltaDoMeu <= andadas
-      ? setorNoRelogio(conhecidas, voce, voltaDoMeu, quadro.relogio)
-      : 0;
+  // Overtake de 11 s: a distância que vale é a da passagem pela linha, a mesma que o
+  // servidor confere (qualquer carro à frente na pista, retardatário incluído).
   const distanciaDoOvertake =
-    overtake11 && voce !== null && voltaDoMeu <= andadas
-      ? distanciaNoSetor(conhecidas, voce, voltaDoMeu, setorAgora)
+    overtake11 && voce !== null
+      ? distanciaNaLinha(conhecidas, voce, voltaDoMeu, corrida.tempoDaVolta)
       : distanciaNaVolta;
   // Overtake de 11 s: um por volta (o motor só guarda uma hora de aperto por volta).
   const usadoNaVoltaDoOvertake = overtake11 && boostNaVolta;
+  // Na volta em que o carro entra no box, o Overtake não liga.
+  const noBoxNaVolta = (conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.box ?? null) !== null;
+  const bandeiraBloqueia = overtake11
+    ? bandeiraSemOvertake(conhecidas, voltaDoMeu)
+    : (conhecidas[voltaDoMeu - 1]?.bandeira ?? 'verde') !== 'verde';
   const podeOvertake = Boolean(
     !usadoNaVoltaDoOvertake &&
+    !(overtake11 && noBoxNaVolta) &&
     realista &&
     fonte &&
     antes &&
@@ -1623,7 +1626,7 @@ export function CorridaAoVivoTela({
     distanciaDoOvertake !== null &&
     distanciaDoOvertake <= OVERTAKE_MODE.janela &&
     voltaDoMeu >= 2 &&
-    (conhecidas[voltaDoMeu - 1]?.bandeira ?? 'verde') === 'verde' &&
+    !bandeiraBloqueia &&
     voltaDoMeu >= Math.max(1, andadas - 1),
   );
   const janela =

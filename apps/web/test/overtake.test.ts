@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { VoltaDaCorrida } from '@drs/contracts';
 import {
+  bandeiraSemOvertake,
+  distanciaNaLinha,
   distanciaNoSetor,
   overtakeNoRelogio,
   segundosNaVolta,
@@ -63,5 +65,37 @@ describe('Overtake de 11 s na tela', () => {
     const semOvertake = parteNosSetores(39.9, 0.5, [30.3, 60.9], 91);
     const com = parteNosSetores(39.9, 0.5, [30.3, 60.1], 90.2, { overtake: [40, 51] });
     expect(com).toBeCloseTo(semOvertake, 3);
+  });
+});
+
+describe('Overtake na linha (motor 22 e 23)', () => {
+  const naLinha = [
+    voltas[0],
+    {
+      volta: 1,
+      chuva: false,
+      // Você (0) cruza 0,6 s depois de um retardatário (2), uma volta inteira atrás.
+      carros: [carro(190.6), carro(185), carro(100)],
+      ordem: [1, 0, 2],
+      eventos: [],
+    },
+  ] as unknown as VoltaDaCorrida[];
+
+  it('vale o carro logo à frente na pista, retardatário incluído', () => {
+    expect(distanciaNaLinha(naLinha, 0, 2, 90)).toBeCloseTo(0.6);
+    // O líder (1) não tem ninguém perto: o mais próximo na pista está a 84,4 s.
+    expect(distanciaNaLinha(naLinha, 1, 2, 90)).toBeCloseTo(84.4);
+  });
+
+  it('VSC, safety car e a volta depois da vermelha não deixam ligar', () => {
+    const comBandeira = (anterior: string, atual?: string) =>
+      [
+        { bandeira: anterior },
+        ...(atual ? [{ bandeira: atual }] : []),
+      ] as unknown as VoltaDaCorrida[];
+    expect(bandeiraSemOvertake(comBandeira('verde', 'amarela'), 1)).toBe(false);
+    expect(bandeiraSemOvertake(comBandeira('verde', 'vsc'), 1)).toBe(true);
+    expect(bandeiraSemOvertake(comBandeira('sc'), 1)).toBe(true);
+    expect(bandeiraSemOvertake(comBandeira('vermelha', 'verde'), 1)).toBe(true);
   });
 });

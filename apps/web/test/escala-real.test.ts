@@ -20,8 +20,8 @@ describe('corrida 2D na escala real', () => {
     '%s: a volta tem o comprimento real e o carro cabe nas curvas',
     (id) => {
       const base = pistaDoCircuito(id);
-      expect(base).not.toBeNull();
-      const pista = pistaEmEscalaReal(base!);
+      if (!base) throw new Error(`sem traçado: ${id}`);
+      const pista = pistaEmEscalaReal(base);
       expect(pista.mundo).toBeGreaterThan(1000);
       // A volta no mundo, em metros, bate com o comprimento de verdade (±3%).
       const n = 4000;
@@ -45,7 +45,7 @@ describe('corrida 2D na escala real', () => {
         if (Math.abs(giro) > 1e-6)
           menorRaio = Math.min(menorRaio, (janela * passo) / Math.abs(giro));
       }
-      const metros = (base!.tracado?.N ?? 0) * (base!.tracado?.PASSO ?? 0);
+      const metros = (base.tracado?.N ?? 0) * (base.tracado?.PASSO ?? 0);
       expect(Math.abs(volta * METROS_POR_UNIDADE - metros) / metros).toBeLessThan(0.03);
       // Antes o carro era 3× a 9× maior que a curva mais fechada; agora a curva é maior que o carro.
       expect(menorRaio).toBeGreaterThan(CARRO * 0.9);

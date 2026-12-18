@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { ehSuaPintura, suaPinturaDeTexto, suaPinturaParaTexto } from '@drs/contracts';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import { TINTAS, tintasDaEquipe, type Tinta } from '../garagem/tintas';
+import { TINTA_TRIBUTO, TINTAS, tintasDaEquipe, type Tinta } from '../garagem/tintas';
+import { tributoLiberado } from '../../shared/lib/senna';
 import { suaPinturaInicial } from '../garagem/sua-pintura';
 import type { EquipeDaGaragem } from './catalogo';
 import { EditorDaPintura } from './EditorDaPintura';
@@ -81,7 +82,8 @@ function lembrar(codigo: string) {
 export function EscolhaDaPintura({ equipe, tinta, equipes, aoEscolher }: Props) {
   const idioma = useIdioma();
   const t = useTextos(TEXTOS);
-  const especiais = tintasDaEquipe(equipe.id);
+  // A secreta aparece depois de achada (ou quando já está no carro).
+  const especiais = tintasDaEquipe(equipe.id, tributoLiberado() || tinta === TINTA_TRIBUTO.id);
   // Sem especial própria: as quatro mais recentes das outras equipes.
   const deOutras = TINTAS.filter((item) => item.equipe !== equipe.id)
     .sort((a, b) => b.data.localeCompare(a.data))

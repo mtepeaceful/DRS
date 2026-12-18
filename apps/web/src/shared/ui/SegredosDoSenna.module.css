@@ -1,0 +1,69 @@
+.aviso {
+  position: fixed;
+  z-index: 60;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid rgb(255 212 0 / 0.45);
+  border-radius: var(--raio);
+  background:
+    linear-gradient(90deg, rgb(255 212 0 / 0.14), rgb(0 156 59 / 0.1) 55%, rgb(29 63 158 / 0.14)),
+    var(--cor-superficie-alta);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+  transform: translateX(-50%);
+  animation: entra 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.aviso p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.aviso a {
+  color: #ffd400;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.aviso button {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--cor-texto-suave);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+/* O capacete em miniatura: amarelo com as faixas verde e azul. */
+.capacete {
+  flex: none;
+  width: 30px;
+  height: 26px;
+  border-radius: 15px 15px 6px 6px;
+  background: linear-gradient(
+    180deg,
+    #ffd400 0 42%,
+    #009c3b 42% 54%,
+    #1d3f9e 54% 66%,
+    #1b1b1b 66% 82%,
+    #ffd400 82%
+  );
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso {
+    animation: none;
+  }
+}

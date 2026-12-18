@@ -245,3 +245,11 @@
 .conteudo:focus {
   outline: none;
 }
+
+/* Easter egg do Senna: a linha do topo nas cores do capacete. */
+:global(body[data-senna]) .zonaDrs {
+  background: linear-gradient(90deg, #ffd400 0 34%, #009c3b 34% 67%, #1d3f9e 67%);
+  box-shadow: 0 0 12px rgb(255 212 0 / 0.7);
+  opacity: 1;
+  transform: scaleX(1);
+}

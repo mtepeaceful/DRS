@@ -12,6 +12,7 @@ import { Busca } from './Busca';
 import { MenuDoCelular } from './MenuDoCelular';
 import { MenuPrincipal } from './MenuPrincipal';
 import { Rodape } from './Rodape';
+import { useSegredosDoSenna } from './SegredosDoSenna';
 import { SeletorDeIdioma } from './SeletorDeIdioma';
 import { Trilha } from './Trilha';
 import { VoltarAoTopo } from './VoltarAoTopo';
@@ -36,6 +37,7 @@ export function Layout() {
   const asaAberta = buscando || abertaPelaPagina;
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
+  const senna = useSegredosDoSenna();
 
   // Os carros que abrem primeiro na garagem (McLaren) e no explicador
   // (Ferrari) descem em segundo plano, em qualquer página.
@@ -52,7 +54,12 @@ export function Layout() {
       <header className={styles.cabecalho}>
         <span className={styles.zonaDrs} data-aberta={asaAberta || undefined} aria-hidden="true" />
         <div className={styles.barra}>
-          <Link to="/" className={styles.marca} aria-label={t.inicioDoSite}>
+          <Link
+            to="/"
+            className={styles.marca}
+            aria-label={t.inicioDoSite}
+            onClick={senna.cliqueNoLogo}
+          >
             <AsaTraseira aberta={asaAberta} />
             DRS
           </Link>
@@ -84,6 +91,7 @@ export function Layout() {
 
       <Rodape />
       <VoltarAoTopo />
+      {senna.quadro}
       <AvisoDeEspera ativo={buscando} />
       <ScrollRestoration />
     </>

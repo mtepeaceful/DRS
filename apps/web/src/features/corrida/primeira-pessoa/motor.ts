@@ -2772,6 +2772,9 @@ function colocar(
     (Math.max(-0.025, Math.min(0.015, Math.max(-6, Math.min(3, gLong)) * 0.0035)) -
       (c.arfaChassi ?? 0)) *
       Math.min(1, dt * 4);
+  for (const chave of ['deriva', 'inclinaChassi', 'arfaChassi', 'rumoAnterior'] as const)
+    if (!Number.isFinite(c[chave] ?? 0)) c[chave] = 0;
+  if (!Number.isFinite(rumo)) rumo = c.rumoAnterior ?? 0;
   c.raiz.rotation.order = 'YZX';
   c.raiz.rotation.set(c.inclinaChassi, rumo + c.deriva, inclina + c.arfaChassi);
   // Roda da frente: só a geometria da curva (a curvatura já vem média de um trecho). Sem o
@@ -3418,6 +3421,14 @@ function moverCarro(
   pit: { u: number; garagem: number; fundo?: number } | null,
 ) {
   let x: number, z: number, sPista: number, rumo: number | null;
+  // Rede de segurança: número inválido nunca entra na cena (um NaN fica grudado nas molas e
+  // apaga o carro e a câmera de vez). Sem posição válida, o carro fica onde estava.
+  if (!Number.isFinite(sAlvo) || !Number.isFinite(dt)) return;
+  if (!Number.isFinite(kmh)) kmh = c.kmh ?? 0;
+  if (!Number.isFinite(lado)) lado = Number.isFinite(c.lado) ? c.lado : 0;
+  for (const chave of ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const)
+    if (c[chave] !== undefined && !Number.isFinite(c[chave])) c[chave] = 0;
+  if (c.sAlvoAntes !== undefined && !Number.isFinite(c.sAlvoAntes)) delete c.sAlvoAntes;
   // Lado: mola amortecida (vai e assenta sem tranco), no máximo 4 m/s e 0,6 g de lado.
   if (c.sAnterior === undefined) {
     c.lado = lado;
@@ -3752,11 +3763,15 @@ function quadro(agora: number) {
           c.p3 += (p2 - c.p3) * Math.min(1, 3 * dtCorrida);
         }
         // km/h de verdade: o perfil com a média do trecho que o carro está andando agora.
+        // No grid a posição não traz noTempo: usa o progresso (antes virava NaN e o carro e a
+        // câmera dele sumiam numa tela preta).
+        const depois = posicaoNoRelogio(VOLTAS, c.k, relogio + h, circuito.tempoDaVolta, mapa);
+        const agoraNo = Q.posicoes[c.k];
         const rate =
-          (posicaoNoRelogio(VOLTAS, c.k, relogio + h, circuito.tempoDaVolta, mapa).noTempo! -
-            Q.posicoes[c.k]!.noTempo!) /
+          ((depois.noTempo ?? depois.progresso) - (agoraNo?.noTempo ?? agoraNo?.progresso ?? 0)) /
           h;
-        const kmhReal = qc.ativo ? pista.velocidadeNaVolta(qc.fracao, COMPRIMENTO * 3.6 * rate) : 0;
+        const kmhCalc = qc.ativo ? pista.velocidadeNaVolta(qc.fracao, COMPRIMENTO * 3.6 * rate) : 0;
+        const kmhReal = Number.isFinite(kmhCalc) ? Math.max(0, kmhCalc) : 0;
         // No grid: na vaga pintada (lado alternado, 2,9 m do meio), entrando aos poucos no
         // traçado depois da largada. O lado do 2D é o oposto do 3D (y da tela = z do mundo).
         const g = Q.posicoes[c.k]?.noGrid ?? 0;
@@ -4031,10 +4046,43 @@ function quadro(agora: number) {
 
   desenharPitPop(noBox);
   if (!GRAVAR) ajustarQualidade(agora);
+  camaraValida();
   if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);
   if (MEDIR) medir();
   if (!GRAVAR) requestAnimationFrame(quadro);
+}
+
+// Última pose boa da câmera: se algo calcular NaN, a tela repete o quadro anterior em vez
+// de ficar preta (e o carro volta assim que o número fica bom).
+const camaraBoa = {
+  p: new THREE.Vector3(0, 30, 0),
+  q: new THREE.Quaternion(),
+  fov: 60,
+  tem: false,
+};
+function camaraValida() {
+  const P = camera.position,
+    Q = camera.quaternion;
+  const ok = [P.x, P.y, P.z, Q.x, Q.y, Q.z, Q.w, camera.fov].every(Number.isFinite);
+  if (ok) {
+    camaraBoa.p.copy(P);
+    camaraBoa.q.copy(Q);
+    camaraBoa.fov = camera.fov;
+    camaraBoa.tem = true;
+    return;
+  }
+  if (camaraBoa.tem) {
+    P.copy(camaraBoa.p);
+    Q.copy(camaraBoa.q);
+    camera.fov = camaraBoa.fov;
+  } else {
+    P.set(0, 30, 0);
+    Q.identity();
+    camera.fov = 60;
+  }
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
 }
 
 let medido = false;

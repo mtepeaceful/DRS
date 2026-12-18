@@ -4,7 +4,10 @@ import { useTextos } from '../i18n/idioma';
 import { enquadrar, focoDaFoto } from './enquadramento';
 import styles from './FotoDoCommons.module.css';
 
-const TEXTOS = { pt: { imagem: 'Imagem', foto: 'Foto' }, en: { imagem: 'Image', foto: 'Photo' } };
+const TEXTOS = {
+  pt: { imagem: 'Imagem', foto: 'Foto', novaAba: ' (Wikimedia Commons, abre em nova aba)' },
+  en: { imagem: 'Image', foto: 'Photo', novaAba: ' (Wikimedia Commons, opens in a new tab)' },
+};
 
 interface Props {
   foto: NonNullable<VerbeteDTO['foto']>;
@@ -62,7 +65,7 @@ export function FotoDoCommons({ foto, descricao, className, substituto, retrato 
         <a href={foto.pagina} target="_blank" rel="noopener noreferrer">
           {desenho ? t.imagem : t.foto}
           {credito ? `: ${credito}` : ''}
-          <span className="apenas-leitor"> (Wikimedia Commons, abre em nova aba)</span>
+          <span className="apenas-leitor">{t.novaAba}</span>
         </a>
       </figcaption>
     </figure>

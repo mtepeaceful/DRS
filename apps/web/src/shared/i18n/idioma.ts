@@ -30,9 +30,15 @@ function idiomaInicial(): Idioma {
 let atual: Idioma = idiomaInicial();
 aplicarNoDocumento(atual);
 
+const DESCRICAO: Record<Idioma, string> = {
+  pt: 'Data Retrieval System, um projeto de fã sobre a Fórmula 1: temporada atual, resultados, comparação de pilotos e a história desde 1950.',
+  en: 'Data Retrieval System, a fan project about Formula 1: the current season, results, driver comparisons and the history since 1950.',
+};
+
 function aplicarNoDocumento(idioma: Idioma) {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = idioma === 'en' ? 'en' : 'pt-BR';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', DESCRICAO[idioma]);
   }
 }
 

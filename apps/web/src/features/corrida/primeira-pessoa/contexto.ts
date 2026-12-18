@@ -8,6 +8,7 @@ import { pistaDoCircuito, maximaNaVolta } from '../pista';
 import { CENARIOS } from '../ao-vivo/cenario';
 import { type VoltaDaCorrida } from '@drs/contracts';
 import { lerPonte } from './ponte';
+import { ehNivel, escolhaDaCorrida, type NivelDaCorrida } from './nivel-da-corrida';
 import { CIRCUITOS_3D, escapeDeAsfaltoEm, larguraPorAmostra } from './circuitos3d';
 
 // A corrida em 1ª pessoa (página própria: primeira-pessoa.html).
@@ -31,7 +32,12 @@ export const ID = FOTO?.corrida.circuito ?? q.get('pista') ?? 'monza';
 /** Índice do seu carro na corrida (0 na corrida montada aqui). */
 export const VOCE = FOTO?.voce ?? 0;
 export const INGLES = q.get('lang') === 'en';
-export const NIVEL = (q.get('nivel') ?? 'medio') as 'leve' | 'medio';
+// O nível de gráfico (qualidade.ts): na tela da corrida vale a escolha feita no próprio 3D;
+// fora dela (testes, ?nivel=), o da URL.
+const NIVEL_DA_URL = q.get('nivel');
+const ESCOLHA = DA_TELA ? escolhaDaCorrida() : 'automatica';
+export const NIVEL: NivelDaCorrida =
+  ESCOLHA !== 'automatica' ? ESCOLHA : ehNivel(NIVEL_DA_URL) ? NIVEL_DA_URL : 'medio';
 export const CHUVA = DA_TELA ? DA_TELA.chuva() : q.get('chuva') === '1';
 export const MEDIR = q.get('medir') === '1';
 

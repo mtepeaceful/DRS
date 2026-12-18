@@ -181,8 +181,9 @@ export async function montarCarro(
   s: number,
   ritmo: number,
   meu: boolean,
+  detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
 ): Promise<Carro> {
-  const raiz = (await baixar(modelo, meu && !leve ? 'completo' : 'leve')).clone(true);
+  const raiz = (await baixar(modelo, detalhe)).clone(true);
   raiz.updateMatrixWorld(true);
   const rodas: THREE.Object3D[] = [];
   const dianteiras: THREE.Object3D[] = [];

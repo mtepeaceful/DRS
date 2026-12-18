@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import lista from '../../garagem/arquivos-dos-modelos.json';
 import { NIVEL, q } from './contexto';
+import { escalaInicial } from './qualidade';
 
 // ---------- v2: visual realista ----------
 
@@ -14,7 +15,7 @@ export const renderer = new THREE.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(leve ? Number(q.get('escala') ?? '0.75') : Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(q.has('escala') ? Number(q.get('escala')) : escalaInicial(innerHeight));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;

@@ -2,7 +2,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
 import { CHUVA, REAL } from './contexto';
-import { leve, sorte } from './cena';
+import { sorte } from './cena';
+import { QUALIDADE } from './qualidade';
 
 // ---------- texturas feitas no navegador ----------
 export function tela(n: number) {
@@ -13,7 +14,7 @@ export function tela(n: number) {
 export function paraTextura(c: HTMLCanvasElement, cor = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = leve ? 4 : 16;
+  t.anisotropy = QUALIDADE.anisotropia;
   if (cor) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -70,7 +71,7 @@ export function normalDe(alt: Float32Array, n: number, forca: number) {
     ];
   });
 }
-export const TA = leve ? 256 : 512;
+export const TA = QUALIDADE.texturaDoAsfalto;
 export const graoAsfalto = ruido(TA, [
   [TA / 2, 0.5],
   [TA / 8, 0.3],

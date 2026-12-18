@@ -2,8 +2,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { CHUVA, hora, q } from './contexto';
+import { CHUVA, ID, dados, hora, q } from './contexto';
 import { cena, leve, renderer } from './cena';
+import { QUALIDADE } from './qualidade';
+
+const FLORESTA = dados.marca === 'floresta';
 
 // ---------- céu, sol e reflexos ----------
 export const NOITE0 = hora === 'noite';
@@ -14,6 +17,17 @@ export const solDir = new THREE.Vector3().setFromSphericalCoords(
   THREE.MathUtils.degToRad(90 - elevacao),
   THREE.MathUtils.degToRad(azimute),
 );
+// Nuvens por pista: o mesmo céu sempre que voltar à pista (sorteio pelo nome dela).
+const NUVENS = (() => {
+  let h = 7;
+  for (const c of ID) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  const acaso = (h % 1000) / 1000;
+  if (CHUVA) return { cobertura: 0.85, densidade: 0.75, altura: 0.35, inicio: h };
+  if (hora === 'noite') return { cobertura: 0.25, densidade: 0.2, altura: 0.6, inicio: h };
+  if (hora === 'entardecer')
+    return { cobertura: 0.35 + acaso * 0.2, densidade: 0.45, altura: 0.55, inicio: h };
+  return { cobertura: 0.18 + acaso * 0.3, densidade: 0.35 + acaso * 0.2, altura: 0.5, inicio: h };
+})();
 export function montarCeu() {
   const ceu = new Sky();
   ceu.scale.setScalar(9000);
@@ -23,15 +37,76 @@ export function montarCeu() {
   u.mieCoefficient!.value = CHUVA ? 0.03 : 0.005;
   u.mieDirectionalG!.value = 0.8;
   u.sunPosition!.value.copy(solDir);
+  // Nuvens de verdade (o céu do three.js já tem): quantas e onde mudam por pista e hora.
+  u.cloudCoverage!.value = NUVENS.cobertura;
+  u.cloudDensity!.value = NUVENS.densidade;
+  u.cloudElevation!.value = NUVENS.altura;
+  u.cloudScale!.value = 0.00018;
+  u.cloudSpeed!.value = 0.00003;
+  u.time!.value = NUVENS.inicio;
   return ceu;
+}
+/** O céu anda devagar (as nuvens se mexem). */
+export function animarCeu(decorrido: number) {
+  ceu.material.uniforms.time!.value = NUVENS.inicio + decorrido;
 }
 export const ceu = montarCeu();
 ceu.renderOrder = -100; // primeiro: o chão não grava profundidade
 cena.add(ceu);
 export const HORIZONTE = new THREE.Color(
-  NOITE0 ? '#0c1220' : CHUVA ? '#9aa3ab' : hora === 'entardecer' ? '#e0b08a' : '#bcd0e4',
+  NOITE0 ? '#0c1220' : CHUVA ? '#9aa3ab' : hora === 'entardecer' ? '#e0b08a' : '#b4cce6',
 );
 cena.fog = new THREE.FogExp2(HORIZONTE, CHUVA ? 0.0042 : hora === 'entardecer' ? 0.0011 : 0.00085);
+if (QUALIDADE.atmosfera) arComProfundidade();
+
+/**
+ * Ar com profundidade: a névoa de sempre, mais azulada longe, mais grossa perto do chão
+ * e clareando na direção do sol (o brilho do sol no ar). Vale para todo material com névoa.
+ */
+function arComProfundidade() {
+  const v = (x: THREE.Vector3 | THREE.Color) =>
+    x instanceof THREE.Color
+      ? `vec3(${x.r.toFixed(4)},${x.g.toFixed(4)},${x.b.toFixed(4)})`
+      : `vec3(${x.x.toFixed(4)},${x.y.toFixed(4)},${x.z.toFixed(4)})`;
+  const corDoSol = new THREE.Color(
+    NOITE0 ? '#1a2236' : hora === 'entardecer' ? '#ffb57a' : CHUVA ? '#c4c8cc' : '#fff1d6',
+  );
+  const forcaDoSol = NOITE0 ? 0 : hora === 'entardecer' ? 0.9 : CHUVA ? 0.15 : 0.45;
+  // Floresta (Spa) e chuva: névoa baixa entre as árvores.
+  const nevoaBaixa = FLORESTA ? 1.0 : CHUVA ? 0.3 : 0.35;
+  THREE.ShaderChunk.fog_pars_vertex =
+    '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogDir;\n#endif';
+  THREE.ShaderChunk.fog_vertex =
+    '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;\n#endif';
+  THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying vec3 vFogDir;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif`;
+  THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  vec3 dirDoAr = normalize( vFogDir );
+  float distDoAr = length( vFogDir );
+  #ifdef FOG_EXP2
+    // Mais grosso perto do chão: a altura média do raio até o ponto.
+    float alturaDoAr = max( 0.0, cameraPosition.y + dirDoAr.y * distDoAr * 0.5 );
+    float densidadeDoAr = fogDensity * ( 1.0 + ${nevoaBaixa.toFixed(2)} * exp( - alturaDoAr / 40.0 ) );
+    float fogFactor = 1.0 - exp( - densidadeDoAr * densidadeDoAr * distDoAr * distDoAr );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  float viaSol = pow( max( dot( dirDoAr, ${v(solDir)} ), 0.0 ), 6.0 ) * ${forcaDoSol.toFixed(2)};
+  vec3 corDoAr = mix( fogColor, ${v(corDoSol)}, viaSol );
+  // Longe: puxa para o azul do céu (perspectiva aérea).
+  corDoAr = mix( corDoAr, corDoAr * vec3( 0.86, 0.94, 1.08 ), smoothstep( 300.0, 2500.0, distDoAr ) * ${NOITE0 ? '0.0' : '1.0'} );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, corDoAr, fogFactor );
+#endif`;
+}
 
 {
   // Reflexos: o próprio céu + um chão verde-acinzentado, uma vez só.
@@ -54,7 +129,7 @@ export const sol = new THREE.DirectionalLight(
   NOITE ? 1.6 : hora === 'entardecer' ? 2.2 : CHUVA ? 0.9 : 3.2,
 );
 sol.castShadow = true;
-sol.shadow.mapSize.set(leve ? 1024 : 2048, leve ? 1024 : 2048);
+sol.shadow.mapSize.set(leve ? 1024 : 2048, leve ? 1024 : 2048); // luz.ts ajusta pelo nível
 sol.shadow.camera.left = sol.shadow.camera.bottom = -22;
 sol.shadow.camera.right = sol.shadow.camera.top = 22;
 sol.shadow.camera.near = 1;

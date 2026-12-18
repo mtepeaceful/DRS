@@ -1,0 +1,124 @@
+// 1ª pessoa: a luz do sol com sombra longe na frente da câmera, os refletores de verdade
+// à noite e o reflexo ao vivo (pista e carros, não só o céu).
+import * as THREE from 'three';
+import { CHAO } from './contexto';
+import { cena, renderer } from './cena';
+import { NOITE, luzDir, sol } from './ceu';
+import { camera } from './cameras';
+import { QUALIDADE } from './qualidade';
+import { POSTES_DE_LUZ } from './sinalizacao';
+
+// ---------- sombra: nítida perto e longe na frente da câmera ----------
+// Uma luz só, com o quadro da sombra puxado para a frente de onde a câmera olha (o que
+// fica atrás não aparece) e preso à grade dos pixels da sombra (a borda não treme).
+// O raio cresce com o nível: 22 m no leve, até 140 m no ultra.
+const RAIO = QUALIDADE.alcanceDaSombra;
+sol.shadow.mapSize.set(QUALIDADE.mapaDaSombra, QUALIDADE.mapaDaSombra);
+sol.shadow.camera.left = sol.shadow.camera.bottom = -RAIO;
+sol.shadow.camera.right = sol.shadow.camera.top = RAIO;
+sol.shadow.camera.far = 300 + RAIO * 2;
+// O viés é medido na profundidade da luz: com ela mais funda, o número cai junto.
+sol.shadow.bias = (-0.0003 * 300) / sol.shadow.camera.far;
+sol.shadow.camera.updateProjectionMatrix();
+const LONGE = RAIO > 30;
+const eixoDaLuz = new THREE.Matrix4().lookAt(
+  new THREE.Vector3(),
+  luzDir,
+  new THREE.Vector3(0, 1, 0),
+);
+const eixoInverso = eixoDaLuz.clone().invert();
+const texel = (RAIO * 2) / QUALIDADE.mapaDaSombra;
+const centro = new THREE.Vector3();
+const frente = new THREE.Vector3();
+
+/** O sol: intensidade (túnel), sombra ligada ou não (PC lento) e seguir a câmera. */
+export const SOL = {
+  base: sol.intensity,
+  intensidade(v: number) {
+    sol.intensity = v;
+  },
+  semSombra() {
+    sol.castShadow = false;
+  },
+  seguir(alvo: THREE.Vector3) {
+    centro.copy(alvo);
+    if (LONGE) {
+      // Puxa o quadro da sombra para a frente da câmera (60% do raio).
+      camera.getWorldDirection(frente);
+      frente.y = 0;
+      if (frente.lengthSq() > 1e-6) centro.addScaledVector(frente.normalize(), RAIO * 0.6);
+    }
+    // Preso à grade: no espaço da luz, arredonda para o tamanho de um pixel da sombra.
+    centro.applyMatrix4(eixoInverso);
+    centro.x = Math.round(centro.x / texel) * texel;
+    centro.y = Math.round(centro.y / texel) * texel;
+    centro.applyMatrix4(eixoDaLuz);
+    sol.position.copy(centro).addScaledVector(luzDir, 150 + RAIO);
+    sol.target.position.copy(centro);
+  },
+};
+
+// ---------- noite: refletores que acendem a pista e os carros de verdade ----------
+// Centenas de postes ficam com o brilho pintado no chão; os mais perto da câmera
+// ganham uma luz de verdade (o número de luzes não muda: nada recompila).
+const luzes: THREE.PointLight[] = [];
+if (NOITE && QUALIDADE.luzesDeNoite > 0 && POSTES_DE_LUZ.length) {
+  for (let k = 0; k < QUALIDADE.luzesDeNoite; k += 1) {
+    const l = new THREE.PointLight('#fff1d2', 0, 75, 2);
+    luzes.push(l);
+    cena.add(l);
+  }
+  for (const p of POSTES_DE_LUZ) p.y = CHAO.H(p.x, p.z) + 13.6;
+}
+let quadrosDasLuzes = 0;
+export function acenderRefletores(perto: THREE.Vector3) {
+  if (!luzes.length || quadrosDasLuzes++ % 8) return;
+  const ordem = POSTES_DE_LUZ.map((p) => [p.distanceToSquared(perto), p] as const)
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, luzes.length);
+  luzes.forEach((l, k) => {
+    const alvo = ordem[k];
+    if (!alvo) {
+      l.intensity = 0;
+      return;
+    }
+    l.position.copy(alvo[1]);
+    // Some devagar na borda do grupo: a troca de poste não pisca.
+    l.intensity = 900 * Math.min(1, (luzes.length - k) / 2);
+  });
+}
+
+// ---------- reflexo ao vivo: o carro reflete a pista, os muros e os outros carros ----------
+const reflexo =
+  QUALIDADE.reflexoAoVivo > 0
+    ? (() => {
+        const tamanho = QUALIDADE.nivel === 'ultra' ? 256 : 128;
+        const alvo = new THREE.WebGLCubeRenderTarget(tamanho, { type: THREE.HalfFloatType });
+        const cubo = new THREE.CubeCamera(0.5, 1500, alvo);
+        const gerador = new THREE.PMREMGenerator(renderer);
+        const saida = gerador.fromCubemap(alvo.texture);
+        return { alvo, cubo, gerador, saida, quadro: 0 };
+      })()
+    : null;
+const nuncaNoReflexo: THREE.Object3D[] = [];
+/** Coisas que não aparecem no reflexo (o próprio carro em foco, por exemplo). */
+export function foraDoReflexo(...o: THREE.Object3D[]) {
+  nuncaNoReflexo.push(...o);
+}
+export function refazerReflexo(foco: THREE.Object3D) {
+  if (!reflexo || reflexo.quadro++ % QUALIDADE.reflexoAoVivo) return;
+  reflexo.cubo.position.copy(foco.position).setY(foco.position.y + 2.2);
+  const visivel = foco.visible;
+  foco.visible = false;
+  const antes = nuncaNoReflexo.map((o) => o.visible);
+  for (const o of nuncaNoReflexo) o.visible = false;
+  // A sombra já está pronta para este quadro: o cubo não refaz as cascatas 6 vezes.
+  const sombraAuto = renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate = false;
+  reflexo.cubo.update(renderer, cena);
+  renderer.shadowMap.autoUpdate = sombraAuto;
+  foco.visible = visivel;
+  nuncaNoReflexo.forEach((o, k) => (o.visible = antes[k] ?? true));
+  reflexo.gerador.fromCubemap(reflexo.alvo.texture, reflexo.saida);
+  if (cena.environment !== reflexo.saida.texture) cena.environment = reflexo.saida.texture;
+}

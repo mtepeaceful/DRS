@@ -4,6 +4,13 @@ import * as THREE from 'three';
 import { criarOrbita } from './orbita';
 import { DA_TELA, INGLES, q } from './contexto';
 import { renderer } from './cena';
+import {
+  escolhaDaCorrida,
+  escolherNivelDaCorrida,
+  ehNivel,
+  nivelAutomaticoDaCorrida,
+} from './nivel-da-corrida';
+import { QUALIDADE } from './qualidade';
 
 // ---------- câmeras e acabamento de lente ----------
 // Na tela da corrida começa na câmera livre (3ª pessoa, 360°): dá para ver a sua pintura.
@@ -60,6 +67,32 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
       if (dica)
         dica.textContent = 'Drag to orbit · wheel or pinch: zoom · double-click: behind the car';
     }
+    // Gráficos: Automático, Leve, Médio, Alto, Ultra. Troca e recarrega o 3D (a corrida
+    // continua de onde estava: o relógio vem da tela da corrida).
+    const graficos = document.createElement('select');
+    graficos.id = 'graficos';
+    graficos.setAttribute('aria-label', INGLES ? 'Graphics' : 'Gráficos');
+    const nomes = INGLES
+      ? { automatica: 'Auto', leve: 'Low', medio: 'Medium', alto: 'High', ultra: 'Ultra' }
+      : { automatica: 'Automático', leve: 'Leve', medio: 'Médio', alto: 'Alto', ultra: 'Ultra' };
+    for (const [valor, nome] of Object.entries(nomes)) {
+      const op = document.createElement('option');
+      op.value = valor;
+      op.textContent =
+        valor === 'automatica'
+          ? `${nome} (${nomes[QUALIDADE.nivel]})`
+          : `${INGLES ? 'Graphics' : 'Gráficos'}: ${nome}`;
+      graficos.append(op);
+    }
+    graficos.value = DA_TELA ? escolhaDaCorrida() : QUALIDADE.nivel;
+    graficos.addEventListener('change', () => {
+      const escolha = graficos.value;
+      escolherNivelDaCorrida(ehNivel(escolha) ? escolha : 'automatica');
+      const url = new URL(location.href);
+      url.searchParams.set('nivel', ehNivel(escolha) ? escolha : nivelAutomaticoDaCorrida());
+      location.replace(url);
+    });
+    barra.append(graficos);
     trocarCamera(CAMERA === 'cima' ? 'livre' : CAMERA);
     if (q.get('camera') === 'cima') CAMERA = 'cima';
   }

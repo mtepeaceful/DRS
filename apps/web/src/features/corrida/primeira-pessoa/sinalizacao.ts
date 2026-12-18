@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ALTURA, CHAO, N, PASSO, PONTE, X, Z, circuito, em, meia, noTracado } from './contexto';
-import { cena } from './cena';
+import { cena, leve } from './cena';
 import { NOITE } from './ceu';
 import { paraTextura, tela } from './texturas';
 import { A2, DOIS, anguloDa, ateLado, de2, foraDa, muroEm, ponto } from './tracado3d';
@@ -11,14 +11,18 @@ import { std } from './chao';
 import { aco } from './muros';
 
 // ---------- refletores de noite (postes dos dois lados, como no 2D) ----------
+/** Onde ficam os refletores (luz.ts acende os mais perto da câmera). */
+export const POSTES_DE_LUZ: THREE.Vector3[] = [];
 if (NOITE) {
   const lista: THREE.Matrix4[] = [];
-  const passo = Math.max(2, Math.round(N / 80));
+  const passo = Math.max(2, Math.round(N / (leve ? 80 : 110)));
   for (let i = 0; i < N; i += passo)
     for (const l of [1, -1] as const) {
       const d = Math.min(muroEm(l, i) + 2, ateLado(l, i) - 1);
       if (d < meia(i) + 2) continue;
       lista.push(new THREE.Matrix4().makeTranslation(ponto(i, l * d).x, 0, ponto(i, l * d).z));
+      // A luz sai da cabeça do poste, um pouco para o lado da pista.
+      POSTES_DE_LUZ.push(ponto(i, l * (d - 1.2)));
     }
   const poste = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.2, 0.3, 14, 6).translate(0, 7, 0),

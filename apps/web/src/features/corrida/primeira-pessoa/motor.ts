@@ -21,6 +21,7 @@ import './assentar';
 import './caminho';
 import './carros';
 import './cameras';
+import './luz';
 import './efeitos';
 import './chuva';
 import './corrida3d';
@@ -68,11 +69,20 @@ import {
   kmhEm,
 } from './contexto';
 import { POS, cena, leve, renderer } from './cena';
-import { LUZ_BASE, NOITE0, ceu, ceuLuz, luzDir, sol } from './ceu';
+import { LUZ_BASE, NOITE0, animarCeu, ceu, ceuLuz } from './ceu';
+import { SOL, acenderRefletores, refazerReflexo } from './luz';
+import { QUALIDADE } from './qualidade';
 import { PIT_L, ATE, BRITA, DOIS, LIVRE, MURO, TEM_MURO, ZEBRA } from './tracado3d';
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
+import {
+  animarCarro,
+  animarFaiscas,
+  escapeDo,
+  pneusDoCarro,
+  vestirCarro,
+} from './efeitos-do-carro';
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
 import {
   ajustarQualidade,
@@ -82,6 +92,7 @@ import {
   mediaDoQuadro,
   posLigado,
   degrau,
+  prepararLente,
 } from './efeitos';
 import { spray } from './chuva';
 import {
@@ -118,6 +129,10 @@ import {
 // ---------- os carros na cena ----------
 interface Carro3D extends Carro {
   k: number;
+  /** Força longitudinal do quadro (g): freada < 0. */
+  gLong?: number;
+  /** Já trocou para o modelo completo (perto da câmera). */
+  completo?: boolean;
   /** O caminho (m) no quadro anterior e a velocidade de verdade nele (m/s). */
   sAlvoAntes?: number;
   vNoCaminho?: number;
@@ -156,7 +171,7 @@ function focarProximo(passo: 1 | -1) {
 }
 focoDaCamera.focarProximo = focarProximo;
 const VER_ATRAS = 150;
-const VER_FRENTE = leve ? 300 : 800;
+const VER_FRENTE = QUALIDADE.verFrente;
 
 /** Rumo do caminho (rad) com o carro num lado fixo: base para a curvatura que o piloto vê à frente. */
 const rumoNo = (s: number, lado: number) => noCaminho(s, lado).rumo;
@@ -201,6 +216,7 @@ function colocar(
   const gLat = (v * v * emCurva) / 9.81;
   const gLong = c.kmhAntes === undefined || dt <= 0 ? 0 : (kmh - c.kmhAntes) / 3.6 / dt / 9.81;
   c.kmhAntes = kmh;
+  if (dt > 0) c.gLong = (c.gLong ?? 0) + (gLong - (c.gLong ?? 0)) * Math.min(1, dt * 8);
   const k = Math.min(1, dt * 6);
   // Deriva: o bico aponta um pouco para dentro da curva (mais na chuva).
   const derivaAlvo = Math.max(-0.07, Math.min(0.07, gLat * (CHUVA ? 0.014 : 0.0065)));
@@ -633,6 +649,7 @@ function moverCarro(
   const olhar = Math.max(4, Math.min(20, v * 0.15));
   const emCurva = pit ? 0 : curvaturaEm(sAlvo + olhar, c.lado, 8);
   colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva);
+  animarCarro(c, c.gLong ?? 0, kmh, dt);
   c.kmh = kmh;
   c.noPit = Boolean(pit);
   if (spray && kmh > 60 && c.raiz.visible) {
@@ -828,7 +845,53 @@ function resolverPista(pendentes: NaPista[], dt: number) {
   }
 }
 
+let olho = 1;
+const EXPOSICAO = renderer.toneMappingExposure;
+// Leve e celular: 30 quadros por segundo (gasta metade e não esquenta).
+const LIMITE_30 = QUALIDADE.fpsAlvo === 30 || matchMedia('(pointer: coarse)').matches;
+const saidaDoEscape = new THREE.Vector3();
+// Alto e ultra: o rival que chega perto da câmera troca, uma vez, para o modelo completo
+// (o mesmo do seu carro). Um de cada vez, sem travar o quadro.
+let trocandoModelo = false;
+async function completarPerto() {
+  if (!QUALIDADE.completoPerto || trocandoModelo) return;
+  const alvo = outros.find(
+    (c) =>
+      !c.completo && c.raiz.visible && c.raiz.position.distanceToSquared(camera.position) < 2500,
+  );
+  if (!alvo) return;
+  trocandoModelo = true;
+  alvo.completo = true;
+  try {
+    const novo = await montarCarro(alvo.modelo, 0, 1, false, 'completo');
+    cena.remove(novo.sombra);
+    const pintura = DTO.carros[alvo.k]?.pintura;
+    const tinta = pintura ? tintaDoCarro(pintura, alvo.modelo as ModeloDoSite) : null;
+    if (tinta) aplicarTinta(novo.raiz, tinta);
+    const velho = alvo.raiz;
+    Object.assign(alvo, {
+      raiz: novo.raiz,
+      rodas: novo.rodas,
+      dianteiras: novo.dianteiras,
+      raioRoda: novo.raioRoda,
+      altura: novo.altura,
+    });
+    vestirCarro(alvo);
+    alvo.raiz.position.copy(velho.position);
+    alvo.raiz.rotation.copy(velho.rotation);
+    alvo.raiz.visible = velho.visible;
+    cena.remove(velho);
+  } catch {
+    // Sem o modelo completo (rede): fica o leve.
+  } finally {
+    trocandoModelo = false;
+  }
+}
 function quadro(agora: number) {
+  if (!GRAVAR && LIMITE_30 && agora - ultimo < 31) {
+    requestAnimationFrame(quadro);
+    return;
+  }
   // Escondido na tela da corrida (vista de cima): fica vivo, sem desenhar.
   if (!GRAVAR && DA_TELA?.visivel && !DA_TELA.visivel()) {
     ultimo = agora;
@@ -886,6 +949,7 @@ function quadro(agora: number) {
     const pendentes: NaPista[] = [];
     for (const c of [eu, ...outros]) {
       const qc = Q.carros[c.k]!;
+      pneusDoCarro(c, qc.composto, qc.desgaste);
       const p = paradaDe.get(c.k);
       if (p) {
         const o = ondeNoPit3D(c.k, p, relogio, c === eu ? saidaDoMeuBox(p) : undefined);
@@ -967,6 +1031,7 @@ function quadro(agora: number) {
       c.raiz.visible = Q.carros[c.k]!.ativo && d > -VER_ATRAS && d < VER_FRENTE;
       c.sombra.visible = c.raiz.visible;
     }
+    void completarPerto();
     // Pontos do 2D de todos (para o mini-mapa), não só dos que têm modelo.
     for (const qc of Q.carros)
       if (!outros.some((c) => c.k === qc.indice) && qc.indice !== VOCE)
@@ -1092,10 +1157,13 @@ function quadro(agora: number) {
   const foco = carroEmFoco();
   tunel += ((noTunel(foco.sAnterior ?? 0) ? 1 : 0) - tunel) * Math.min(1, dt * 5);
   ceuLuz.intensity = LUZ_BASE.ceu * (1 - tunel * 0.75) + tunel * 0.25;
-  sol.intensity = LUZ_BASE.sol * (1 - tunel);
+  SOL.intensidade(SOL.base * (1 - tunel));
   cena.environmentIntensity = (NOITE0 ? 0.12 : 0.3) * (1 - tunel * 0.8);
-  sol.position.copy(foco.raiz.position).addScaledVector(luzDir, 120);
-  sol.target.position.copy(foco.raiz.position);
+  // O olho se acostuma: no túnel a imagem clareia devagar; na saída fica estourada um
+  // instante e volta (como numa câmera onboard).
+  olho += (1 + tunel * 0.9 - olho) * Math.min(1, dt * (tunel > 0.5 ? 1.2 : 0.9));
+  renderer.toneMappingExposure = EXPOSICAO * olho;
+  animarCeu(decorrido);
   cena.traverse((o) => {
     if (o.userData.esfera)
       ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive.setHSL(
@@ -1205,6 +1273,11 @@ function quadro(agora: number) {
   desenharPitPop(noBox);
   if (!GRAVAR) ajustarQualidade(agora);
   camaraValida();
+  SOL.seguir(foco.raiz.position);
+  acenderRefletores(camera.position);
+  refazerReflexo(foco.raiz);
+  animarFaiscas(dt);
+  prepararLente(escapeDo(foco, saidaDoEscape), CAMERA === 'chase' || CAMERA === 'livre' ? 0.8 : 0);
   if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);
   if (MEDIR) medir();
@@ -1269,11 +1342,12 @@ function medir() {
     const pintura = DTO.carros[k]?.pintura ?? (k === VOCE ? q.get('pintura') : null);
     const tinta = pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null;
     if (tinta) aplicarTinta(c.raiz, tinta);
+    vestirCarro(c);
     return c;
   };
   const meuK = MODO === 'corrida' ? VOCE : 0;
   // Todos os 21 rivais (modelo leve); no PC fraco só os que largam perto de você.
-  const quantos = leve ? 8 : DTO.carros.length - 1;
+  const quantos = Math.min(QUALIDADE.rivais, DTO.carros.length - 1);
   const perto = [...DTO.carros.keys()]
     .filter((k) => k !== meuK)
     .sort((a, b) => Math.abs(a - meuK) - Math.abs(b - meuK))

@@ -1,7 +1,6 @@
 // 1ª pessoa: o que o carro mostra correndo. Faixa do composto nos pneus (gasta com a
 // volta), disco de freio em brasa na freada forte, luz de chuva piscando (chuva ou
-// recarga da bateria na freada), faíscas do assoalho e o ponto do escapamento (o ar
-// quente é desenhado na lente).
+// recarga da bateria na freada), faíscas do assoalho.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- índices das tabelas de partículas são sempre válidos */
 import * as THREE from 'three';
 import { COR_DO_COMPOSTO } from '../ao-vivo/pitPop';
@@ -16,8 +15,7 @@ interface Roupa {
   faixa: THREE.MeshStandardMaterial;
   disco: THREE.MeshBasicMaterial;
   luz: THREE.MeshBasicMaterial;
-  /** Ponto do escapamento e do assoalho, no carro. */
-  escape: THREE.Vector3;
+  /** O assoalho, no carro (onde saem as faíscas). */
   assoalho: { x0: number; x1: number; y: number };
   composto: string;
   desgaste: number;
@@ -105,7 +103,6 @@ export function vestirCarro(c: Carro) {
     faixa,
     disco,
     luz,
-    escape: new THREE.Vector3(caixa.min.x + 0.45, chao + 0.62, 0),
     assoalho: { x0: caixa.min.x + 1.2, x1: caixa.min.x + 2.6, y: chao + 0.02 },
     composto: '',
     desgaste: -1,
@@ -242,11 +239,4 @@ export function animarFaiscas(dt: number) {
   }
   geo.attributes.position!.needsUpdate = true;
   geo.attributes.color!.needsUpdate = true;
-}
-
-/** Onde sai o ar quente do carro (no mundo). */
-export function escapeDo(c: Carro, saida: THREE.Vector3) {
-  const r = roupas.get(c);
-  if (!r) return null;
-  return saida.copy(r.escape).applyMatrix4(c.raiz.matrixWorld);
 }

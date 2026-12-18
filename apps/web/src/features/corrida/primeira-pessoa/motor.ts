@@ -80,13 +80,7 @@ import { PIT_L, ATE, BRITA, DOIS, LIVRE, MURO, TEM_MURO, ZEBRA } from './tracado
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
-import {
-  animarCarro,
-  animarFaiscas,
-  escapeDo,
-  pneusDoCarro,
-  vestirCarro,
-} from './efeitos-do-carro';
+import { animarCarro, animarFaiscas, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
 import {
   ajustarQualidade,
@@ -853,7 +847,6 @@ let olho = 1;
 const EXPOSICAO = renderer.toneMappingExposure;
 // Leve e celular: 30 quadros por segundo (gasta metade e não esquenta).
 const LIMITE_30 = QUALIDADE.fpsAlvo === 30 || matchMedia('(pointer: coarse)').matches;
-const saidaDoEscape = new THREE.Vector3();
 let ultimoTelao = -10;
 let posDoFocoAntes = 0;
 let posDoFocoK = -1;
@@ -1305,7 +1298,7 @@ function quadro(agora: number) {
   acenderRefletores(camera.position);
   refazerReflexo(foco.raiz);
   animarFaiscas(dt);
-  prepararLente(escapeDo(foco, saidaDoEscape), CAMERA === 'chase' || CAMERA === 'livre' ? 0.8 : 0);
+  prepararLente();
   if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);
   if (MEDIR) medir();

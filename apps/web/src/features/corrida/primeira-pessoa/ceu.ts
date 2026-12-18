@@ -71,9 +71,9 @@ function arComProfundidade() {
   const corDoSol = new THREE.Color(
     NOITE0 ? '#1a2236' : hora === 'entardecer' ? '#ffb57a' : CHUVA ? '#c4c8cc' : '#fff1d6',
   );
-  const forcaDoSol = NOITE0 ? 0 : hora === 'entardecer' ? 0.9 : CHUVA ? 0.15 : 0.45;
+  const forcaDoSol = NOITE0 ? 0 : hora === 'entardecer' ? 0.45 : CHUVA ? 0.05 : 0.2;
   // Floresta (Spa) e chuva: névoa baixa entre as árvores.
-  const nevoaBaixa = FLORESTA ? 1.0 : CHUVA ? 0.3 : 0.35;
+  const nevoaBaixa = FLORESTA ? 0.5 : CHUVA ? 0.15 : 0.1;
   THREE.ShaderChunk.fog_pars_vertex =
     '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogDir;\n#endif';
   THREE.ShaderChunk.fog_vertex =
@@ -102,8 +102,6 @@ function arComProfundidade() {
   #endif
   float viaSol = pow( max( dot( dirDoAr, ${v(solDir)} ), 0.0 ), 6.0 ) * ${forcaDoSol.toFixed(2)};
   vec3 corDoAr = mix( fogColor, ${v(corDoSol)}, viaSol );
-  // Longe: puxa para o azul do céu (perspectiva aérea).
-  corDoAr = mix( corDoAr, corDoAr * vec3( 0.86, 0.94, 1.08 ), smoothstep( 300.0, 2500.0, distDoAr ) * ${NOITE0 ? '0.0' : '1.0'} );
   gl_FragColor.rgb = mix( gl_FragColor.rgb, corDoAr, fogFactor );
 #endif`;
 }

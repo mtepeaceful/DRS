@@ -23,8 +23,8 @@ const OLHAR = 40;
 const OCUPADA = 60;
 /** Tempo da mola do lado (s): ~0,9 s para trocar de faixa, como no 3D (sem "arrastar" o carro). */
 const MOLA_DO_LADO = 0.3;
-/** Velocidade máxima de lado (mundo/s): uma faixa em ~0,7 s (4 m/s no 3D), nunca um pulo. */
-const LADO_POR_SEGUNDO = 16;
+/** Velocidade máxima de lado (mundo/s): uma faixa (3,2 m) em ~1,2 s, como um piloto, nunca um pulo. */
+const LADO_POR_SEGUNDO = 9;
 /** Depois de trocar de faixa, segura a escolha por este tempo (s): sem zigue-zague. */
 const SEGURA_A_FAIXA = 1;
 /** Tempo para desfazer o "ficar para trás" (s). */

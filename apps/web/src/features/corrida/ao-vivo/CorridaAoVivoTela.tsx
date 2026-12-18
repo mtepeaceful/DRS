@@ -34,7 +34,7 @@ import { equipePorId } from '../../montagem/catalogo';
 import { KMH_DA_ASA_ABERTA, pecasVisiveis } from './pecasVisiveis';
 import { coresDosCarros } from '../cores';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
-import { pistaDoCircuito, velocidadeDeVerdade } from '../pista';
+import { mundoDa, pistaDoCircuito, pistaEmEscalaReal, velocidadeDeVerdade } from '../pista';
 import { boxDaEquipe, equipesNaOrdem, ondeNoPit, paradaNoRelogio, pontoNoPit } from './box';
 import { cenarioDaPista, horaDaPista } from './cenario';
 import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
@@ -95,7 +95,13 @@ import {
 import { useApelido } from '../../conta/api';
 import { abrirPonte } from '../primeira-pessoa/ponte';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
-import { centroQueSegue, novaCameraQueSegue, passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import {
+  centroQueSegue,
+  escalaDoZoom,
+  novaCameraQueSegue,
+  passoDoZoom,
+  zoomPelaVelocidade,
+} from './cameraCalma';
 import {
   PASSO_DO_ZOOM,
   aplicarZoom,
@@ -548,7 +554,10 @@ export function CorridaAoVivoTela({
   const meuNome = apelido ? `@${apelido}` : tc.voce;
   const locale = useLocale();
   const mensagem = useMensagemDaConta();
-  const pista = pistaDoCircuito(corrida.circuito);
+  // O traçado cru (quadro de 1000) só no mini-mapa; a tela desenha na escala real.
+  const pistaBase = pistaDoCircuito(corrida.circuito);
+  const pista = pistaBase ? pistaEmEscalaReal(pistaBase) : null;
+  const mundo = pista ? mundoDa(pista) : 1000;
   const circuitoReal = circuitoDaCorrida(corrida.circuito);
   // A câmera chega mais perto nas pistas longas: Spa parece maior que Mônaco.
   const zoomDaPista = Math.min(
@@ -1170,13 +1179,14 @@ export function CorridaAoVivoTela({
                 kmh: kmhAgora,
               }
             : null,
-          [500, 500],
+          [mundo / 2, mundo / 2],
           parado ? 0 : segundos,
         );
-        const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) : 1;
+        const fatorDoZoom = escalaDoZoom(mundo);
+        const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) * fatorDoZoom : 1;
         // O zoom da câmera calma anda sozinho; o seu (roda, pinça, botões) multiplica por cima.
         const zoomAntes = zoomQueSegue.current ?? camera.current?.zoom ?? zoomAlvo;
-        zoomQueSegue.current = passoDoZoom(zoomAntes, zoomAlvo, segundos);
+        zoomQueSegue.current = passoDoZoom(zoomAntes, zoomAlvo, segundos, fatorDoZoom);
         if (livre) {
           // Solta: fica onde você deixou; a câmera calma guarda o lugar para voltar sem pulo.
           camera.current = livre;
@@ -1186,7 +1196,11 @@ export function CorridaAoVivoTela({
           camera.current = {
             x: centroX,
             y: centroY,
-            zoom: zoomPreso(zoomQueSegue.current * (seguir ? cameraLivre.current.zoomExtra : 1)),
+            zoom: zoomPreso(
+              zoomQueSegue.current * (seguir ? cameraLivre.current.zoomExtra : 1),
+              mundo,
+            ),
+            mundo,
           };
         }
         const cenario = circuitoReal
@@ -1309,7 +1323,7 @@ export function CorridaAoVivoTela({
             contextoDoMini,
             mini.width,
             mini.height,
-            pista,
+            pistaBase ?? pista,
             cores,
             posicoes,
             voce,
@@ -1368,7 +1382,12 @@ export function CorridaAoVivoTela({
                 carrosNoDesenho.map((carro) => ({ ...carro, rotulo: null })),
                 quadroDoReplay.posicoes,
                 quadroAgora.chuva,
-                { agora: momento, parado, cenario, camera: { x: rx, y: ry, zoom: 5 } },
+                {
+                  agora: momento,
+                  parado,
+                  cenario,
+                  camera: { x: rx, y: ry, zoom: 5 * escalaDoZoom(mundo), mundo },
+                },
               );
             }
           }
@@ -1403,6 +1422,8 @@ export function CorridaAoVivoTela({
     corrida,
     cores,
     pista,
+    pistaBase,
+    mundo,
     total,
     pausado,
     erro,

@@ -296,6 +296,109 @@ export class CenaDoPitPop {
     return this.erros.map((erro) => (erro === undefined ? null : notaDaPorca(erro)));
   }
 
+  /** Para o box em 3D: quando a roda `i` solta, encaixa e fica presa, e de que lado ela está. */
+  roda(i: number) {
+    const r = this.rodas[i];
+    return {
+      solta: this.solta[i],
+      encaixou: this.encaixou[i],
+      presoAte: this.presoAte[i],
+      frente: r?.frente ?? false,
+      lado: Math.sign(r?.y ?? 1) || 1,
+    };
+  }
+
+  /** Quando os macacos descem (u), depois da última porca. */
+  get macacosDescem() {
+    return this.desce;
+  }
+
+  /** O carro está parado no box agora (a equipe trabalhando). */
+  parado(u: number) {
+    return u >= 0 && (this.liberado === undefined || u < this.liberado);
+  }
+
+  /**
+   * Só o que vai por cima do 3D (fundo transparente): o anel que fecha em cada
+   * porca, a nota de cada aperto, o placar e a nota da parada. `naTela` diz onde
+   * cada roda aparece na tela (px) e o raio dela.
+   */
+  desenharPorCima(
+    c: CanvasRenderingContext2D,
+    largura: number,
+    altura: number,
+    u: number,
+    densidade: number,
+    naTela: (roda: number) => { x: number; y: number; raio: number } | null,
+  ) {
+    this.atualizar(u);
+    const parado = this.parado(u);
+    const ui =
+      densidade * Math.max(0.8, Math.min(largura / densidade / 960, altura / densidade / 600));
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, largura, altura);
+    if (parado && this.dados.jogavel) {
+      for (let k = this.prox; k <= Math.min(3, this.prox + 1); k += 1) {
+        const r = naTela(ORDEM_DAS_PORCAS[k] ?? 0);
+        if (!r) continue;
+        const alvo = this.alvos[k] ?? 0;
+        const kk = (u - (alvo - this.janela)) / this.janela;
+        if (kk < 0) continue;
+        const r0 = r.raio;
+        const raio = Math.max(r0 * 0.6, lerp(r0 * 2.6, r0, kk));
+        const vez = k === this.prox;
+        const perto = vez && Math.abs(u - alvo) < 0.11;
+        c.strokeStyle = 'rgba(255,255,255,0.6)';
+        c.lineWidth = 2 * densidade;
+        c.beginPath();
+        c.arc(r.x, r.y, r0, 0, 7);
+        c.stroke();
+        c.strokeStyle = perto ? '#22c55e' : '#ffffff';
+        c.globalAlpha =
+          cl(kk * 3) * (kk > 1 ? Math.max(0, 1 - (kk - 1) * 2) : 1) * (vez ? 1 : 0.25);
+        c.lineWidth = (perto ? 6 : 4) * densidade;
+        c.beginPath();
+        c.arc(r.x, r.y, raio, 0, 7);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+    }
+    const { textos } = this.dados;
+    for (const rotulo of this.rotulos) {
+      const d = u - rotulo.u;
+      const r = naTela(rotulo.roda);
+      if (!r || d < 0) continue;
+      if (d < 0.3 && rotulo.nota !== 'espanou') {
+        c.strokeStyle = COR_DA_NOTA[rotulo.nota];
+        c.globalAlpha = 1 - d / 0.3;
+        c.lineWidth = 4 * densidade;
+        c.beginPath();
+        c.arc(r.x, r.y, r.raio * (1.1 + d * 4), 0, 7);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+      if (d > 0.9 || !parado) continue;
+      const e = mola(d / 0.18);
+      c.save();
+      c.globalAlpha = 1 - suave((d - 0.6) / 0.3);
+      c.translate(r.x, r.y - r.raio * 1.6 - 26 * d * ui);
+      c.scale(e * ui, e * ui);
+      c.font = '900 22px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineWidth = 5;
+      c.strokeStyle = '#0a0a0b';
+      c.strokeText(textos.notas[rotulo.nota], 0, 0);
+      c.fillStyle = COR_DA_NOTA[rotulo.nota];
+      c.fillText(textos.notas[rotulo.nota], 0, 0);
+      c.restore();
+    }
+    // No 3D o carro fica no meio da tela e o painel embaixo: o placar vai para o alto.
+    this.placar(c, largura, altura, u, parado, ui, true);
+    c.restore();
+  }
+
   // ---------- desenho ----------
 
   desenhar(c: CanvasRenderingContext2D, largura: number, altura: number, u: number, densidade = 1) {
@@ -437,12 +540,47 @@ export class CenaDoPitPop {
       c.restore();
     }
 
+    const saindo = !parado && u >= 0 ? u - (this.liberado ?? 0) : -1;
+    this.placar(c, largura, altura, u, parado, ui);
+
+    // Velocímetro e o limitador (na tela estreita, some enquanto o placar está embaixo).
+    const kmh = Math.round((80 * vel) / V);
+    const estreita = largura / ui < 760;
+    if (estreita && (parado || (saindo >= 0 && saindo < 0.3))) {
+      c.restore();
+      return;
+    }
+    c.save();
+    c.translate(largura - 160 * ui, altura - 80 * ui);
+    c.scale(ui, ui);
+    caixa(c, 0, 0, 140, 60);
+    texto(c, String(kmh), 16, 30, 30, '#fff', 800);
+    texto(c, 'km/h', 80, 36, 13, '#aab', 600);
+    if (!parado) {
+      caixa(c, 0, -38, 140, 30);
+      texto(c, textos.limitador, 70, -23, 12, '#f5c400', 800, 'center');
+    }
+    c.restore();
+    c.restore();
+  }
+
+  /** O placar da parada (tempo, as 4 porcas, o combo), a dica e, no fim, a nota da parada. */
+  private placar(
+    c: CanvasRenderingContext2D,
+    largura: number,
+    altura: number,
+    u: number,
+    parado: boolean,
+    ui: number,
+    noAlto = false,
+  ) {
     // O placar da parada: tempo, as 4 porcas e o combo.
     const saindo = !parado && u >= 0 ? u - (this.liberado ?? 0) : -1;
+    const { textos } = this.dados;
     if (parado || (saindo >= 0 && saindo < 0.3)) {
       const tempo = parado ? u : (this.paradoFinal ?? u);
       c.save();
-      c.translate(largura / 2, altura - 60 * ui);
+      c.translate(largura / 2, noAlto ? 70 * ui : altura - 60 * ui);
       const e = mola(u / 0.3);
       c.scale(e * ui, e * ui);
       caixa(c, -180, -34, 360, 68, this.dados.cor);
@@ -477,7 +615,7 @@ export class CenaDoPitPop {
             ? textos.jogar
             : textos.automatico;
       c.save();
-      c.translate(largura / 2, altura - 128 * ui);
+      c.translate(largura / 2, noAlto ? 128 * ui : altura - 128 * ui);
       c.scale(ui, ui);
       c.font = '700 14px system-ui, sans-serif';
       const larguraDaDica = c.measureText(dica).width + 40;
@@ -510,26 +648,6 @@ export class CenaDoPitPop {
       }
       c.restore();
     }
-
-    // Velocímetro e o limitador (na tela estreita, some enquanto o placar está embaixo).
-    const kmh = Math.round((80 * vel) / V);
-    const estreita = largura / ui < 760;
-    if (estreita && (parado || (saindo >= 0 && saindo < 0.3))) {
-      c.restore();
-      return;
-    }
-    c.save();
-    c.translate(largura - 160 * ui, altura - 80 * ui);
-    c.scale(ui, ui);
-    caixa(c, 0, 0, 140, 60);
-    texto(c, String(kmh), 16, 30, 30, '#fff', 800);
-    texto(c, 'km/h', 80, 36, 13, '#aab', 600);
-    if (!parado) {
-      caixa(c, 0, -38, 140, 30);
-      texto(c, textos.limitador, 70, -23, 12, '#f5c400', 800, 'center');
-    }
-    c.restore();
-    c.restore();
   }
 
   private padrao(c: CanvasRenderingContext2D, base: readonly number[], amp: number) {

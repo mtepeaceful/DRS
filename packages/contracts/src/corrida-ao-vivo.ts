@@ -1084,6 +1084,12 @@ export interface PedidoDaCorridaAoVivo {
    * ligam a volta inteira).
    */
   overtakeNaHora?: boolean | undefined;
+  /**
+   * Overtake pela distância na pista (como na F1 de 2026): libera a menos de
+   * 1 s de QUALQUER carro à frente na linha, retardatário incluído (padrão:
+   * sim; as versões até 21 olham só o carro da frente na classificação).
+   */
+  overtakeNaPista?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -1144,6 +1150,8 @@ export class CorridaAoVivo {
   readonly desgasteDasPecas: boolean;
   /** Overtake de 11 s, ligado na hora (versões 20 e 21). */
   readonly overtakeNaHora: boolean;
+  /** Overtake pela distância na pista, retardatário incluído (versões 22 e 23). */
+  readonly overtakeNaPista: boolean;
   private readonly precisaParaPassar: number;
   /** Se o DRS valia na volta anterior (para avisar quando liga e desliga). */
   private drsAntes = false;
@@ -1166,6 +1174,7 @@ export class CorridaAoVivo {
     this.pecasComCusto = this.asaAtiva && (pedido.pecasComCusto ?? true);
     this.desgasteDasPecas = this.pecasComCusto && (pedido.desgasteDasPecas ?? true);
     this.overtakeNaHora = this.desgasteDasPecas && (pedido.overtakeNaHora ?? true);
+    this.overtakeNaPista = this.overtakeNaHora && (pedido.overtakeNaPista ?? true);
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.climas = climasDaCorrida(
       pedido.semente,
@@ -1613,6 +1622,24 @@ export class CorridaAoVivo {
       : eu - frente;
   }
 
+  /**
+   * Distância (s) até o carro logo à frente NA PISTA ao cruzar a linha (a
+   * detecção do Overtake), retardatário incluído: quem levou volta e passou
+   * pela linha pouco antes de você está logo ali na frente. null sozinho.
+   */
+  distanciaNaPista(indice: number) {
+    const eu = this.pilotos[indice]?.tempo;
+    if (eu === null || eu === undefined) return null;
+    const umaVolta = this.pedido.circuito.tempoDaVolta;
+    let menor: number | null = null;
+    for (const [outro, piloto] of this.pilotos.entries()) {
+      if (outro === indice || piloto.tempo === null) continue;
+      const antes = (((eu - piloto.tempo) % umaVolta) + umaVolta) % umaVolta;
+      if (antes > 0 && (menor === null || antes < menor)) menor = antes;
+    }
+    return menor;
+  }
+
   /** Pode usar o boost na próxima volta: tem carga, bateria e está na janela. */
   podeUsarBoost(indice: number) {
     if (this.temporada) return this.realista && this.podeUsarOvertake(indice);
@@ -1634,7 +1661,10 @@ export class CorridaAoVivo {
    */
   podeUsarOvertake(indice: number, comDistancia = true) {
     const piloto = this.pilotos[indice];
-    const distancia = this.distanciaAteAFrente(indice);
+    // Na F1 de 2026 vale a distância na pista para qualquer carro, até um retardatário.
+    const distancia = this.overtakeNaPista
+      ? this.distanciaNaPista(indice)
+      : this.distanciaAteAFrente(indice);
     const volta = this.volta + 1;
     return Boolean(
       this.realista &&
@@ -1924,6 +1954,12 @@ export class CorridaAoVivo {
     // Overtake de 11 s: a hora pedida (s desde o começo da volta) e o que sobrou da volta passada.
     const pedidos: (number | null)[] = this.pilotos.map(() => null);
     const restantes: boolean[] = this.pilotos.map(() => false);
+    // A detecção do Overtake é na linha (versões 22 e 23): a menos de 1 s de qualquer carro à
+    // frente na pista, retardatário incluído, a energia fica liberada para usar na volta toda.
+    const naLinha = this.pilotos.map(
+      (_, indice) =>
+        this.overtakeNaPista && (this.distanciaNaPista(indice) ?? 9) <= OVERTAKE_MODE.janela,
+    );
     const distancias = this.pilotos.map((_, indice) => this.distanciaAteAFrente(indice));
     const perto = this.pilotos.map((_, indice) => this.carrosPerto(indice));
     // Duelo de DRS: quanto a asa abriu (0 = fechada) e os lados de cada carro.
@@ -2291,7 +2327,7 @@ export class CorridaAoVivo {
           defesa: escolhas.map((escolha) => escolha.defesa),
         },
         clipping,
-        this.overtakeNaHora ? { pedidos, restantes } : null,
+        this.overtakeNaHora ? { pedidos, restantes, naLinha } : null,
       );
       const naPista = this.regulamento
         ? incidentes.filter((item) => this.gravidade(volta, item).situacao !== 'box')
@@ -2717,7 +2753,11 @@ export class CorridaAoVivo {
       defesa: readonly (LadoDoDuelo | undefined)[];
     },
     clipping: readonly boolean[],
-    naHora: { pedidos: readonly (number | null)[]; restantes: readonly boolean[] } | null = null,
+    naHora: {
+      pedidos: readonly (number | null)[];
+      restantes: readonly boolean[];
+      naLinha?: readonly boolean[];
+    } | null = null,
   ): (readonly [number, number] | null)[] {
     // O tempo de cada setor: a volta sem box e sem os ganhos da reta, em 3, e
     // o box e os ganhos (DRS e Overtake) no setor 1. O Overtake de 11 s ganha
@@ -2764,14 +2804,18 @@ export class CorridaAoVivo {
           const comeco = inicio[indice] ?? 0;
           const base = setores[indice]?.[1] ?? 0;
           const pedido = aguardando[indice] ?? null;
-          // Liga no setor em que apertou, se estiver a menos de 1 s do da frente no começo dele.
+          // Liga no setor em que apertou: liberado na linha (versões 22 e 23) ou, antes, a menos
+          // de 1 s do da frente no começo do setor.
           const hora =
             pedido === null ? null : (antes[indice] ?? 0) + (boxes[indice] ?? 0) + pedido;
           if (hora !== null && !boosts[indice] && (setor === 3 || hora < comeco + base)) {
             aguardando[indice] = null;
             const daFrente = ordem[ordem.indexOf(indice) - 1];
             const distancia = daFrente === undefined ? null : comeco - (inicio[daFrente] ?? comeco);
-            if (distancia !== null && distancia <= OVERTAKE_MODE.janela) {
+            const liberado = this.overtakeNaPista
+              ? (naHora.naLinha?.[indice] ?? false)
+              : distancia !== null && distancia <= OVERTAKE_MODE.janela;
+            if (liberado) {
               const desde = Math.max(comeco, hora);
               piloto.overtake = [desde, desde + OVERTAKE_NA_HORA.duracao];
               piloto.bateria = Math.max(0, piloto.bateria - OVERTAKE_MODE.gasto);

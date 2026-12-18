@@ -43,6 +43,7 @@ import {
 } from '../ao-vivo/box';
 import { posicaoNoRelogio, tempoEm, VAGAS_NO_GRID } from '../ao-vivo/relogio';
 import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from '../ao-vivo/pitPop';
+import { EquipeNoBox3D, type RodaNoBox } from './box3d';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
 import { coresDosCarros } from '../cores';
@@ -2650,8 +2651,10 @@ function planoDe(k: number, p: ParadaNaTela) {
   }
   return plano;
 }
-function ondeNoPit3D(k: number, p: ParadaNaTela, t: number) {
-  const pl = planoDe(k, p);
+function ondeNoPit3D(k: number, p: ParadaNaTela, t: number, saiuEm?: number) {
+  const pl = { ...planoDe(k, p) };
+  // A equipe liberou em outra hora (o minigame da sua parada): a saída anda junto.
+  if (saiuEm !== undefined) pl.saiu = Math.max(pl.chegou, saiuEm);
   const limitador = pl.lim * 3.6;
   if (t < pl.chegou) {
     const r = posNaFase(
@@ -2675,6 +2678,9 @@ function ondeNoPit3D(k: number, p: ParadaNaTela, t: number) {
 // ---------- os carros na cena ----------
 interface Carro3D extends Carro {
   k: number;
+  /** O caminho (m) no quadro anterior e a velocidade de verdade nele (m/s). */
+  sAlvoAntes?: number;
+  vNoCaminho?: number;
   /** Progresso suave (m) e velocidade (m/s): segue o quadro sem o degrau da troca de setor. */
   p3?: number;
   v3: number;
@@ -2827,7 +2833,7 @@ function ladoDoPiloto(
   s: number,
   lado2D: number,
   frente?: { d: number; lado: number },
-  atras?: { d: number; lado: number },
+  atras?: { d: number; lado: number; azul?: boolean },
 ) {
   const i = idx(s);
   const linha = linhaEm(s);
@@ -2845,8 +2851,14 @@ function ladoDoPiloto(
     const forca = Math.min(1, (40 - frente.d) / 20);
     alvo += (quer - linha - alvo) * forca;
   }
-  // Defesa: alguém a menos de 25 m atrás e curva chegando → fecha o lado de dentro.
-  if (atras && atras.d < 25 && reta && DENTRO[i] && CURVA_PERTO[i]! < 220) {
+  // Bandeira azul: quem vem atrás está uma volta na frente. O retardatário sai da linha
+  // (para o lado de fora da próxima curva) e deixa passar na primeira chance, sem brigar.
+  if (atras?.azul && atras.d < 70) {
+    const fora = DENTRO[i] ? -DENTRO[i]! : -(Math.sign(linha) || 1);
+    const quer = fora * (MEIA * 0.55);
+    alvo += (quer - linha - alvo) * Math.min(1, (70 - atras.d) / 35);
+  } else if (atras && atras.d < 25 && reta && DENTRO[i] && CURVA_PERTO[i]! < 220) {
+    // Defesa: alguém a menos de 25 m atrás e curva chegando → fecha o lado de dentro.
     const quer = DENTRO[i]! * (MEIA * 0.45);
     alvo += (quer - linha - alvo) * Math.min(1, (25 - atras.d) / 12) * 0.7;
   }
@@ -3208,15 +3220,43 @@ function desenharMini(pontos: { x: number; y: number; cor: string; eu: boolean }
   }
 }
 
-// Pit Pop: na sua parada a tela corta para a equipe de box (o mesmo do jogo).
+// Pit Pop dentro do 3D: na sua parada a câmera vai para o box (sem corte), a equipe
+// troca os pneus em volta do carro no relógio da corrida e o anel de cada porca aparece
+// por cima, na roda de verdade. O minigame é o mesmo (CenaDoPitPop).
 const telaPop = el('pitpop') as HTMLCanvasElement;
 let pop: { volta: number; trabalho: number; cena: CenaDoPitPop } | null = null;
+let equipeDoBox: { equipe: EquipeNoBox3D; volta: number } | null = null;
+let rodasDoCarro: RodaNoBox[] | null = null;
+/** 0 = câmera de sempre, 1 = câmera do box (anda em tempo real, não no relógio da corrida). */
+let naCameraDoBox = 0;
+const cameraDoBox = new THREE.PerspectiveCamera(46, 1, 0.1, 4000);
+function apertarPorca() {
+  if (DA_TELA?.apertarPorca) return DA_TELA.apertarPorca();
+  if (!pop) return false;
+  return pop.cena.apertar(relogio - pop.trabalho);
+}
 addEventListener('keydown', (e) => {
-  if (e.key === ' ' && pop) pop.cena.apertar(relogio - pop.trabalho);
+  if (e.key !== ' ' || e.repeat || !popNaTela()) return;
+  e.preventDefault();
+  apertarPorca();
 });
-function pitPop(p: ParadaNaTela | undefined) {
-  // Na tela da corrida o Pit Pop é o do 2D (por cima do 3D).
-  if (DA_TELA) return;
+telaPop.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  apertarPorca();
+});
+/** A sua parada agora (u = relógio - trabalho) enquanto a cena dela dura. */
+function popNaTela() {
+  if (!pop) return null;
+  const u = relogio - pop.trabalho;
+  const acabou = pop.cena.liberado !== undefined && u > pop.cena.liberado + DEPOIS_DO_PIT_POP;
+  return u >= -ANTES_DO_PIT_POP && !acabou ? { ...pop, u } : null;
+}
+function acharPitPop(p: ParadaNaTela | undefined) {
+  if (DA_TELA) {
+    // Na tela da corrida o minigame é o do 2D (que manda a jogada ao servidor).
+    pop = DA_TELA.pitPop?.() ?? null;
+    return;
+  }
   // A equipe começa quando o carro do 3D chega ao box (e espera o colega, se houver).
   const trabalho = p ? planoDe(VOCE, p).chegou + p.espera : 0;
   if (p && relogio >= trabalho - ANTES_DO_PIT_POP && (!pop || pop.volta !== p.volta)) {
@@ -3239,22 +3279,122 @@ function pitPop(p: ParadaNaTela | undefined) {
       }),
     };
   }
-  if (!pop) {
-    telaPop.hidden = true;
+  if (pop && !popNaTela() && pop.cena.liberado !== undefined) pop = null;
+}
+/** Quando o seu carro sai do box: na hora em que a equipe libera (Infinity enquanto trabalha). */
+function saidaDoMeuBox(p: ParadaNaTela) {
+  const agora = popNaTela();
+  if (!agora || agora.volta !== p.volta) return undefined;
+  const liberado = agora.cena.liberado;
+  return liberado === undefined ? Infinity : agora.trabalho + liberado;
+}
+/** As rodas do seu carro no quadro do box (x para a frente, z para o lado), uma vez só. */
+function rodasDoMeuCarro(cena: CenaDoPitPop) {
+  if (rodasDoCarro) return rodasDoCarro;
+  eu.raiz.updateMatrixWorld(true);
+  const cenaRodas = [0, 1, 2, 3].map((j) => ({ j, ...cena.roda(j) }));
+  rodasDoCarro = eu.rodas.slice(0, 4).map((r) => {
+    const p = eu.raiz.worldToLocal(r.getWorldPosition(new THREE.Vector3()));
+    const frente = p.x > 0;
+    const lado = Math.sign(p.z) || 1;
+    const par =
+      cenaRodas.find((c) => c.frente === frente && c.lado === lado) ??
+      cenaRodas.find((c) => c.frente === frente) ??
+      cenaRodas[0]!;
+    return { x: p.x, z: p.z, daCena: par.j };
+  });
+  return rodasDoCarro;
+}
+/** A equipe em volta do carro (antes da câmera): levanta o carro e tira e põe as rodas. */
+function equipeNoBox(p: ParadaNaTela | undefined) {
+  const agora = popNaTela();
+  for (const r of eu.rodas) r.visible = true;
+  if (!agora || !p || p.volta !== agora.volta) {
+    equipeDoBox?.equipe.esconder();
     return;
   }
-  const u = relogio - pop.trabalho;
-  const acabou = pop.cena.liberado !== undefined && u > pop.cena.liberado + DEPOIS_DO_PIT_POP;
-  const visivel = u >= -ANTES_DO_PIT_POP && !acabou;
-  telaPop.hidden = !visivel;
-  if (visivel) {
-    if (telaPop.width !== innerWidth) {
-      telaPop.width = innerWidth;
-      telaPop.height = innerHeight;
-    }
-    pop.cena.desenhar(telaPop.getContext('2d')!, telaPop.width, telaPop.height, u, 1);
+  if (!equipeDoBox || equipeDoBox.volta !== p.volta) {
+    equipeDoBox?.equipe.esconder();
+    // O quadro do box: onde o carro para (o mesmo caminho do pit lane) e para onde aponta.
+    const a = noPitLane(p.noPit, p.noPit, 0);
+    const b = noPitLane(p.noPit + 0.002, p.noPit, 0);
+    const rumo = -Math.atan2(b.z - a.z, b.x - a.x);
+    const g = noTracado(a.s, -(LADO_PIT + 14));
+    const garagem = Math.sign((g.x - a.x) * Math.sin(rumo) + (g.z - a.z) * Math.cos(rumo)) || -1;
+    if (equipeDoBox) cena.remove(equipeDoBox.equipe.grupo);
+    const equipe = new EquipeNoBox3D(CORES[VOCE] ?? '#ff8000', eu.raioRoda, garagem);
+    cena.add(equipe.grupo);
+    equipe.colocar(a.x, alturaEm(a.s), a.z, rumo);
+    equipeDoBox = { equipe, volta: p.volta };
   }
-  if (acabou) pop = null;
+  const rodas = rodasDoMeuCarro(agora.cena);
+  const { levantado, aparece } = equipeDoBox.equipe.atualizar(agora.cena, agora.u, rodas);
+  eu.raiz.position.y += levantado;
+  eu.rodas.slice(0, 4).forEach((r, i) => (r.visible = aparece[i] ?? true));
+}
+/** A câmera do box: alta, na frente e do lado do pit lane, olhando o carro parado. */
+function camerasNoBox(dt: number) {
+  const agora = popNaTela();
+  const liberado = agora?.cena.liberado;
+  const alvo = agora && equipeDoBox && (liberado === undefined || agora.u < liberado + 1.3) ? 1 : 0;
+  naCameraDoBox = Math.max(
+    0,
+    Math.min(1, naCameraDoBox + (Math.sign(alvo - naCameraDoBox) * dt) / 1.1),
+  );
+  if (naCameraDoBox <= 0 || !equipeDoBox) return 0;
+  const grupo = equipeDoBox.equipe.grupo;
+  grupo.updateMatrixWorld(true);
+  const garagem = equipeDoBox.equipe.ladoDaGaragem;
+  cameraDoBox.position.set(6.2, 6.6, -garagem * 4.2).applyMatrix4(grupo.matrixWorld);
+  cameraDoBox.up.set(0, 1, 0);
+  cameraDoBox.lookAt(new THREE.Vector3(-0.9, 0, 0).applyMatrix4(grupo.matrixWorld));
+  const k = naCameraDoBox * naCameraDoBox * (3 - 2 * naCameraDoBox);
+  const de = camera.position.clone();
+  const giro = camera.quaternion.clone();
+  camera.position.lerpVectors(de, cameraDoBox.position, k);
+  // Um arco para cima no meio da troca: a câmera não atravessa o carro nem o muro.
+  camera.position.y += Math.sin(Math.PI * k) * 1.6;
+  camera.quaternion.slerpQuaternions(giro, cameraDoBox.quaternion, k);
+  return k;
+}
+/** Por cima do 3D: o anel nas porcas, a nota de cada aperto e o placar da parada. */
+function desenharPitPop(k: number) {
+  const agora = popNaTela();
+  const visivel = Boolean(agora && k > 0.5 && rodasDoCarro);
+  telaPop.hidden = !visivel;
+  if (!agora || !visivel || !rodasDoCarro) return;
+  const densidade = Math.min(2, devicePixelRatio || 1);
+  const largura = Math.round(innerWidth * densidade);
+  const altura = Math.round(innerHeight * densidade);
+  if (telaPop.width !== largura || telaPop.height !== altura) {
+    telaPop.width = largura;
+    telaPop.height = altura;
+  }
+  telaPop.style.opacity = String(Math.min(1, (k - 0.5) * 4));
+  eu.raiz.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+  const rodas = rodasDoCarro;
+  const naTela = (j: number) => {
+    const r = rodas.find((x) => x.daCena === j);
+    if (!r) return null;
+    const centro = eu.raiz.localToWorld(new THREE.Vector3(r.x, 0, r.z));
+    const borda = centro.clone().add(new THREE.Vector3(0, eu.raioRoda, 0));
+    const a = centro.project(camera);
+    const b = borda.project(camera);
+    if (a.z > 1) return null;
+    const x = (a.x * 0.5 + 0.5) * largura;
+    const y = (-a.y * 0.5 + 0.5) * altura;
+    const raio = Math.hypot((b.x - a.x) * 0.5 * largura, (b.y - a.y) * 0.5 * altura);
+    return { x, y, raio: Math.max(10 * densidade, raio) };
+  };
+  agora.cena.desenharPorCima(
+    telaPop.getContext('2d')!,
+    largura,
+    altura,
+    agora.u,
+    densidade,
+    naTela,
+  );
 }
 
 // ---------- laço ----------
@@ -3302,10 +3442,18 @@ function moverCarro(
     z = p.z;
     sPista = sAlvo;
     // O carro aponta para onde anda: frente pelo caminho + o tanto que está indo de lado.
+    // A frente é a velocidade de verdade no caminho (com o "tirar o pé" e a hitbox), não o
+    // km/h do quadro: senão o carro anda de lado como caranguejo quando freia por trás de outro.
+    if (dt > 0 && c.sAlvoAntes !== undefined) {
+      const andou = sAlvo - c.sAlvoAntes;
+      if (Math.abs(andou) < 60) c.vNoCaminho = andou / dt;
+    }
+    if (dt > 0) c.sAlvoAntes = sAlvo;
+    const frente = Math.max(1, c.vNoCaminho ?? v);
     const i = idx(sAlvo);
     const tx = Math.cos(p.rumo),
       tz = -Math.sin(p.rumo);
-    rumo = -Math.atan2(v * tz + (c.vl ?? 0) * NZ(i), v * tx + (c.vl ?? 0) * NX(i));
+    rumo = -Math.atan2(frente * tz + (c.vl ?? 0) * NZ(i), frente * tx + (c.vl ?? 0) * NX(i));
   }
   const ds =
     c.sAnterior === undefined ? 0 : Math.hypot(x - c.raiz.position.x, z - c.raiz.position.z);
@@ -3336,6 +3484,9 @@ interface NaPista {
   kmh: number;
   devagar?: boolean;
 }
+/** A caixa de cada carro (m): ~5,6 de comprido e 2 de largo, com uma folguinha. */
+const HITBOX_COMPRIMENTO = 5.7;
+const HITBOX_LARGURA = 2.05;
 /** Lados de todos os carros na pista: piloto, espaço entre eles e o "tirar o pé" sem tranco. */
 function resolverPista(pendentes: NaPista[], dt: number) {
   // Dois carros nunca no mesmo lugar: o 2D deixa encostar (carros colados a 0,1 s se sobrepõem
@@ -3350,14 +3501,16 @@ function resolverPista(pendentes: NaPista[], dt: number) {
     for (let i = 0; i < pendentes.length; i += 1) {
       const a = pendentes[i]!;
       let frente: { d: number; lado: number } | undefined,
-        atras: { d: number; lado: number } | undefined;
+        atras: { d: number; lado: number; azul: boolean } | undefined;
       let lado_a_lado = false;
       for (let j = 0; j < pendentes.length; j += 1) {
         if (j === i) continue;
         const d = dist(a.s, base[j]!.s);
         if (Math.abs(d) < 7 && Math.abs(base[j]!.lado - base[i]!.lado) < 4) lado_a_lado = true;
         if (d > 0.5 && d < 60 && (!frente || d < frente.d)) frente = { d, lado: base[j]!.lado };
-        if (d < -0.5 && d > -40 && (!atras || -d < atras.d)) atras = { d: -d, lado: base[j]!.lado };
+        // Atrás na pista mas uma volta (ou mais) na frente na corrida: bandeira azul.
+        if (d < -0.5 && d > -70 && (!atras || -d < atras.d))
+          atras = { d: -d, lado: base[j]!.lado, azul: base[j]!.s - a.s > COMPRIMENTO / 2 };
       }
       // Roda com roda: ninguém joga o carro em cima do outro, cada um segura a sua linha.
       // Quem está devagar (volta de saída ou de desaceleração, na classificação) fica fora da linha.
@@ -3429,9 +3582,13 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
       if (Math.abs(lon) >= 11 || Math.abs(lat) >= 2.4) continue;
       // Vai encostar: pede para tirar o pé já (a mola leva uns 0,5 s).
-      a.c.atrasoAlvo = Math.min(
-        6,
-        (a.c.atrasoAlvo ?? 0) + Math.min(0.4, 11 - Math.abs(lon)) * (Math.abs(lat) < 1.9 ? 1 : 0.3),
+      a.c.atrasoAlvo = Math.max(
+        a.c.atrasoAlvo ?? 0,
+        Math.min(
+          6,
+          (a.c.atrasoAlvo ?? 0) +
+            Math.min(0.4, 11 - Math.abs(lon)) * (Math.abs(lat) < 1.9 ? 1 : 0.3),
+        ),
       );
       if (Math.abs(lon) >= 5.6 || Math.abs(lat) >= 2.1) continue;
       const la = linhaEm(a.s) + a.c.lado,
@@ -3442,6 +3599,61 @@ function resolverPista(pendentes: NaPista[], dt: number) {
       // Abre de lado empurrando a velocidade de lado (sem pulo de posição).
       if (Math.abs(la + lado) <= lim2)
         a.c.vl = Math.max(-4, Math.min(4, (a.c.vl ?? 0) + lado * 0.5));
+      moverCarro(a.c, a.s - (a.c.atraso ?? 0), a.lado, a.kmh, 0, null);
+    }
+  }
+  // A hitbox: nada atravessa um carro. Se as molas acima não deram conta (chicane lenta,
+  // fila na linha de chegada), separa na hora pelo lado mais curto: encostou de lado, abre
+  // de lado o que falta; encostou de frente, quem vem atrás recua o que falta. Como isso
+  // roda todo quadro, cada correção é do tamanho do que entrou num quadro (sem pulo).
+  for (let i = 1; i < pendentes.length; i += 1) {
+    const a = pendentes[i]!;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const pa = a.c.raiz.position;
+      const r = a.c.raiz.rotation.y;
+      let pior: { lon: number; lat: number; b: NaPista } | null = null;
+      let fundo = 0;
+      for (let j = 0; j < i; j += 1) {
+        const b = pendentes[j]!;
+        const pb = b.c.raiz.position;
+        const dx = pb.x - pa.x;
+        const dz = pb.z - pa.z;
+        if (dx * dx + dz * dz > 64) continue;
+        const lon = dx * Math.cos(r) - dz * Math.sin(r);
+        const lat = -(dx * Math.sin(r) + dz * Math.cos(r));
+        const entrouLon = HITBOX_COMPRIMENTO - Math.abs(lon);
+        const entrouLat = HITBOX_LARGURA - Math.abs(lat);
+        if (entrouLon <= 0 || entrouLat <= 0) continue;
+        const quanto = Math.min(entrouLon, entrouLat);
+        if (quanto > fundo) {
+          fundo = quanto;
+          pior = { lon, lat, b };
+        }
+      }
+      if (!pior) break;
+      const entrouLat = HITBOX_LARGURA - Math.abs(pior.lat) + 0.02;
+      const entrouLon = HITBOX_COMPRIMENTO - pior.lon + 0.05;
+      // De lado: o lado de a (no caminho) se afasta de b, se couber na pista.
+      const la = linhaEm(a.s) + a.c.lado;
+      const lb = linhaEm(pior.b.s) + pior.b.c.lado;
+      const sentido = la >= lb ? 1 : -1;
+      const lim = MEIA - 1.3;
+      const cabeDeLado = Math.abs(la + sentido * entrouLat) <= lim;
+      const cabeOutro = Math.abs(lb - sentido * entrouLat) <= lim;
+      if (entrouLat < entrouLon && cabeDeLado) {
+        a.c.lado += sentido * entrouLat;
+        if ((a.c.vl ?? 0) * sentido < 0) a.c.vl = 0;
+      } else if (entrouLat < entrouLon && cabeOutro) {
+        // Sem espaço do lado de a (na beira da pista): quem abre é o outro.
+        const b = pior.b;
+        b.c.lado -= sentido * entrouLat;
+        if ((b.c.vl ?? 0) * sentido > 0) b.c.vl = 0;
+        moverCarro(b.c, b.s - (b.c.atraso ?? 0), b.lado, b.kmh, 0, null);
+      } else {
+        a.c.atraso = (a.c.atraso ?? 0) + entrouLon;
+        a.c.atrasoAlvo = Math.max(a.c.atrasoAlvo ?? 0, a.c.atraso);
+        a.c.va = Math.min(0, a.c.va ?? 0);
+      }
       moverCarro(a.c, a.s - (a.c.atraso ?? 0), a.lado, a.kmh, 0, null);
     }
   }
@@ -3484,10 +3696,17 @@ function quadro(agora: number) {
     ultimoQuadro = Q;
     const noPit = new Set<number>();
     const paradaDe = new Map<number, ParadaNaTela>();
+    const minhaParada = PARADAS[VOCE]!.find(
+      (x) => relogio >= x.entrada - 30 && relogio <= planoDe(VOCE, x).saida + 6,
+    );
+    acharPitPop(minhaParada);
     PARADAS.forEach((lista, k) => {
       const p = lista.find((x) => {
         const pl = planoDe(k, x);
-        return relogio >= pl.entrada && relogio <= pl.saida;
+        // A sua saída do box é a da equipe (o minigame): o carro fica até ela liberar.
+        const saiu = k === VOCE ? saidaDoMeuBox(x) : undefined;
+        const fim = saiu === undefined ? pl.saida : pl.saida + Math.max(0, saiu - pl.saiu);
+        return relogio >= pl.entrada && relogio <= fim;
       });
       if (p) {
         noPit.add(k);
@@ -3500,7 +3719,7 @@ function quadro(agora: number) {
       const qc = Q.carros[c.k]!;
       const p = paradaDe.get(c.k);
       if (p) {
-        const o = ondeNoPit3D(c.k, p, relogio);
+        const o = ondeNoPit3D(c.k, p, relogio, c === eu ? saidaDoMeuBox(p) : undefined);
         moverCarro(c, 0, 0, o.kmh, dt, { u: o.u, garagem: p.noPit });
         if (c === eu) {
           kmh = o.kmh;
@@ -3586,12 +3805,7 @@ function quadro(agora: number) {
         });
     textoPos = `P${Q.carros[VOCE]!.posicao}`;
     textoVolta = `VOLTA ${Math.min(TOTAL, Q.volta)}/${TOTAL}`;
-    pitPop(
-      paradaDe.get(VOCE) ??
-        PARADAS[VOCE]!.find(
-          (x) => relogio >= x.entrada - 30 && relogio <= planoDe(VOCE, x).saida + 6,
-        ),
-    );
+    equipeNoBox(minhaParada);
   } else {
     // Classificação: a sessão inteira, todo mundo na pista ao mesmo tempo.
     const pendentes: NaPista[] = [];
@@ -3766,10 +3980,14 @@ function quadro(agora: number) {
         .applyMatrix4(foco.raiz.matrixWorld),
     );
   }
+  // Na sua parada (com a câmera no seu carro): a câmera vai, sem corte, para o box e volta
+  // quando o carro sai.
+  const noBox = MODO === 'corrida' && foco === eu ? camerasNoBox(dt) : 0;
   ceu.position.copy(camera.position);
   // Campo de visão abre com a velocidade e mais um pouco enquanto acelera forte.
-  const fov =
+  const fovDoCarro =
     pose.fov + (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);
+  const fov = fovDoCarro + (cameraDoBox.fov - fovDoCarro) * noBox;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -3811,6 +4029,7 @@ function quadro(agora: number) {
   pintarTela(eu, kmh, Boolean(limitador));
   desenharMini(pontosDoMini);
 
+  desenharPitPop(noBox);
   if (!GRAVAR) ajustarQualidade(agora);
   if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);

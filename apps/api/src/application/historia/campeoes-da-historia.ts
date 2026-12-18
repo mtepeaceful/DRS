@@ -1,7 +1,7 @@
 import type { CampeoesRepository } from '../ports/campeoes-repository.js';
 import type { Campeao, FonteDaHistoria } from '../ports/fonte-da-historia.js';
 
-export const PRIMEIRA_TEMPORADA = 1950;
+const PRIMEIRA_TEMPORADA = 1950;
 const ANOS_POR_LOTE = 10;
 
 export function temporadasEncerradas(agora: Date) {

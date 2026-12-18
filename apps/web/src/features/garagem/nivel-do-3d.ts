@@ -68,7 +68,7 @@ export function escolherQualidade(escolha: EscolhaDeQualidade) {
 }
 
 /** O nível automático: o que o aparelho deve aguentar sem travar. */
-export function nivelAutomatico(): NivelDo3d {
+function nivelAutomatico(): NivelDo3d {
   if (desenhoPorSoftware() || caiuAntes() || leveNestaVisita) {
     return 'leve';
   }

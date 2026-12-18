@@ -154,7 +154,7 @@ export function volantePronto(modelo: ModeloDoSite) {
  * Troca o volante do carro pelo de outro: o original (o nó volante, dentro da
  * carroceria) some e o outro entra no centro dele.
  */
-export function trocarVolante(copia: Object3D, outro: Group) {
+function trocarVolante(copia: Object3D, outro: Group) {
   const original = copia.getObjectByName('volante');
   if (!original) {
     return;

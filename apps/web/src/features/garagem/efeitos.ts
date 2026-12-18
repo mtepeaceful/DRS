@@ -35,7 +35,7 @@ export interface Efeitos {
  * Quadros de refinamento com a câmera parada. Cada um já sai com 4 amostras
  * por pixel (MSAA), então 32 quadros somam 128 amostras.
  */
-export const QUADROS_DE_REFINAMENTO = 32;
+const QUADROS_DE_REFINAMENTO = 32;
 
 // Deslocamentos de subpixel bem espalhados (sequência de Halton 2,3): cada
 // quadro olha o carro de um ponto um pouco diferente dentro do pixel.

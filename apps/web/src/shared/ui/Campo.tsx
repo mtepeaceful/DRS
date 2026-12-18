@@ -64,30 +64,6 @@ export function CampoDeTexto({
   );
 }
 
-export function CampoDeSelecao({
-  rotulo,
-  erro,
-  dica,
-  children,
-  ...select
-}: PropsDoCampo & ComponentProps<'select'>) {
-  const id = useId();
-
-  return (
-    <Moldura id={id} rotulo={rotulo} erro={erro} dica={dica}>
-      <select
-        {...select}
-        id={id}
-        className={styles.controle}
-        aria-invalid={erro ? true : undefined}
-        aria-describedby={descricao(id, erro, dica)}
-      >
-        {children}
-      </select>
-    </Moldura>
-  );
-}
-
 const TEXTOS_DA_SENHA = {
   pt: { mostrar: 'Mostrar a senha', esconder: 'Esconder a senha' },
   en: { mostrar: 'Show password', esconder: 'Hide password' },

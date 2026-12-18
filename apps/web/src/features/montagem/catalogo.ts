@@ -573,7 +573,7 @@ export function textoDoAcerto(acerto: AcertoDoCarro) {
 }
 
 /** Lê o acerto=4-2-3 do link (null quando falta ou não vale: os engenheiros acertam). */
-export function acertoDeTexto(texto: string | null): AcertoDoCarro | null {
+function acertoDeTexto(texto: string | null): AcertoDoCarro | null {
   const [asa, altura, suspensao] = (texto ?? '').split('-').map(Number);
   const lido = acertoDoCarroSchema.safeParse({ asa, altura, suspensao });
   return lido.success ? lido.data : null;
@@ -588,7 +588,7 @@ export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null)
 }
 
 /** Verdadeiro quando a pintura especial existe e é desta equipe. */
-export function tintaDaEquipe(equipe: EquipeDaGaragem, tinta: string | null) {
+function tintaDaEquipe(equipe: EquipeDaGaragem, tinta: string | null) {
   // A "sua pintura" serve em qualquer equipe.
   if (ehSuaPintura(tinta)) {
     return suaPinturaDeTexto(tinta) !== null;

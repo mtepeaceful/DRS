@@ -20,7 +20,7 @@ export interface GrupoDoMenu {
  * O mesmo mapa monta o menu do topo, o menu do celular, a busca, a trilha
  * no alto das páginas e o rodapé.
  */
-export const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
+const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
   pt: [
     {
       id: 'temporada',

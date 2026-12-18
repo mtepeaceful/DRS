@@ -6,7 +6,7 @@
     "volante": "volante.d86c6e2e.glb"
   },
   "amr26": {
-    "completo": "amr26.dbadb552.gltf",
+    "completo": "amr26.9026d8ca.gltf",
     "leve": "amr26-leve.00fe0972.glb",
     "lado": "lado.e0aa1ee7.webp",
     "volante": "volante.5d54fc53.glb",
@@ -16,13 +16,13 @@
     }
   },
   "fw48": {
-    "completo": "fw48.f964b232.gltf",
+    "completo": "fw48.443f08b4.gltf",
     "leve": "fw48-leve.05d1582f.glb",
     "lado": "lado.a7ff7d89.webp",
-    "volante": "volante.d86c6e2e.glb"
+    "volante": "../a526/volante.d86c6e2e.glb"
   },
   "mac26": {
-    "completo": "mac26.cd17daeb.gltf",
+    "completo": "mac26.917eaa6a.gltf",
     "leve": "mac26-leve.23a69a36.glb",
     "lado": "lado.8adb33d1.webp",
     "volante": "volante.e306ed40.glb",
@@ -33,7 +33,7 @@
     }
   },
   "mcl40": {
-    "completo": "mcl40.fd5b8b11.gltf",
+    "completo": "mcl40.82bbfe26.gltf",
     "leve": "mcl40-leve.348ba14f.glb",
     "lado": "lado.36a6d784.webp",
     "volante": "volante.a9042434.glb",
@@ -43,7 +43,7 @@
     }
   },
   "r26": {
-    "completo": "r26.7a133c6f.gltf",
+    "completo": "r26.8f42ac2b.gltf",
     "leve": "r26-leve.ee7f07e4.glb",
     "lado": "lado.5c147b41.webp",
     "volante": "volante.0caa3615.glb",
@@ -53,7 +53,7 @@
     }
   },
   "rb22": {
-    "completo": "rb22.9ee99cb6.gltf",
+    "completo": "rb22.5fa3994c.gltf",
     "leve": "rb22-leve.ec21dd6a.glb",
     "lado": "lado.747397f3.webp",
     "volante": "volante.d4bebadf.glb",
@@ -64,7 +64,7 @@
     }
   },
   "sf26": {
-    "completo": "sf26.da8fd96d.gltf",
+    "completo": "sf26.af713841.gltf",
     "leve": "sf26-leve.fd1d76a5.glb",
     "lado": "lado.56e994a7.webp",
     "volante": "volante.882fcb1d.glb",
@@ -76,13 +76,13 @@
     }
   },
   "vcarb03": {
-    "completo": "vcarb03.ad4a1917.gltf",
+    "completo": "vcarb03.c6681a56.gltf",
     "leve": "vcarb03-leve.90233c6e.glb",
     "lado": "lado.dcf0494d.webp",
-    "volante": "volante.d86c6e2e.glb"
+    "volante": "../a526/volante.d86c6e2e.glb"
   },
   "vf26": {
-    "completo": "vf26.bbbeff1f.gltf",
+    "completo": "vf26.6bacf641.gltf",
     "leve": "vf26-leve.0f05ee34.glb",
     "lado": "lado.80b914e1.webp",
     "volante": "volante.ecbeb578.glb",
@@ -91,7 +91,7 @@
     }
   },
   "w17": {
-    "completo": "w17.3fe0a42b.gltf",
+    "completo": "w17.4c2b95c9.gltf",
     "leve": "w17-leve.746b720c.glb",
     "lado": "lado.35027c80.webp",
     "volante": "volante.a928f320.glb",

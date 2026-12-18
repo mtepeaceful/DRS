@@ -60,6 +60,8 @@ async function criarApp() {
         }),
       },
     },
+    // O injectWS não tem socket de verdade, e os proxies confiáveis leem o IP dele.
+    { trustProxy: false },
   );
   await app.ready();
 }

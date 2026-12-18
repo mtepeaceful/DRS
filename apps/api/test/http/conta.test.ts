@@ -277,6 +277,27 @@ describe('entrar e sair', () => {
 
     expect(resposta.statusCode).toBe(403);
   });
+
+  it('só aceita escrita sem o Origin quando o navegador diz que é do próprio site', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    const ligar = (headers: Record<string, string>) =>
+      app.inject({
+        method: 'PUT',
+        url: '/conta/god-mode',
+        payload: { ligado: true },
+        headers: { cookie, ...headers },
+      });
+
+    const semNada = await ligar({});
+    expect(semNada.statusCode).toBe(403);
+    expect(semNada.json()).toMatchObject({ codigo: 'ORIGEM_RECUSADA' });
+    expect((await ligar({ 'sec-fetch-site': 'cross-site' })).statusCode).toBe(403);
+    // Do próprio site, passa da origem e para na regra seguinte (a conta não tem god mode).
+    expect((await ligar({ 'sec-fetch-site': 'same-origin' })).json()).toMatchObject({
+      codigo: 'SEM_GOD_MODE',
+    });
+  });
 });
 
 describe('esqueci a senha', () => {

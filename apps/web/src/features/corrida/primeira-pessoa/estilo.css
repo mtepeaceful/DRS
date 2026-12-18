@@ -202,7 +202,20 @@ body.na-tela #cams {
   background: #fff;
   color: #0b0d12;
 }
-#cams button:focus-visible {
+#cams select {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #ffffff40;
+  border-radius: 999px;
+  background: #0b0d12cc;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#cams button:focus-visible,
+#cams select:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
 }

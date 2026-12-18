@@ -27,9 +27,6 @@ function idiomaInicial(): Idioma {
   return window.navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en';
 }
 
-let atual: Idioma = idiomaInicial();
-aplicarNoDocumento(atual);
-
 const DESCRICAO: Record<Idioma, string> = {
   pt: 'Data Retrieval System, um projeto de fã sobre a Fórmula 1: temporada atual, resultados, comparação de pilotos e a história desde 1950.',
   en: 'Data Retrieval System, a fan project about Formula 1: the current season, results, driver comparisons and the history since 1950.',
@@ -41,6 +38,9 @@ function aplicarNoDocumento(idioma: Idioma) {
     document.querySelector('meta[name="description"]')?.setAttribute('content', DESCRICAO[idioma]);
   }
 }
+
+let atual: Idioma = idiomaInicial();
+aplicarNoDocumento(atual);
 
 export function idiomaAtual() {
   return atual;

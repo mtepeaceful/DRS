@@ -84,7 +84,7 @@ export function acenderRefletores(perto: THREE.Vector3) {
     }
     l.position.copy(alvo[1]);
     // Some devagar na borda do grupo: a troca de poste não pisca.
-    l.intensity = 900 * Math.min(1, (luzes.length - k) / 2);
+    l.intensity = 380 * Math.min(1, (luzes.length - k) / 2);
   });
 }
 

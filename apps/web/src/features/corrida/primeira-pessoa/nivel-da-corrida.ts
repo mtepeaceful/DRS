@@ -56,7 +56,8 @@ export function nivelAutomaticoDaCorrida(): NivelDaCorrida {
   if (base === 'medio' || toque) return 'medio';
   const placa = nomeDaPlaca();
   if (!placaDedicada(placa)) return 'medio';
-  return placaForte(placa) ? 'ultra' : 'alto';
+  // Ultra só por escolha da pessoa: no automático, placa dedicada fica no Alto.
+  return 'alto';
 }
 
 /** O nível que a tela da corrida manda para o 3D: a escolha da pessoa ou o automático. */

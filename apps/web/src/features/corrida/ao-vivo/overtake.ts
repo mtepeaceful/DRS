@@ -91,3 +91,36 @@ export function overtakeNoRelogio(
   }
   return null;
 }
+
+/**
+ * A detecção do Overtake na linha (motor 22 e 23, o atual): a distância (s)
+ * até o carro logo à frente NA PISTA quando o seu cruzou a linha no começo da
+ * volta, retardatário incluído. É a mesma conta do servidor: a menos de 1 s ali,
+ * o Overtake fica liberado para a volta toda.
+ */
+export function distanciaNaLinha(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  tempoDaVolta: number,
+) {
+  const carros = voltas[volta - 1]?.carros ?? [];
+  const eu = carros[carro]?.tempo;
+  if (eu === null || eu === undefined || tempoDaVolta <= 0) return null;
+  let menor: number | null = null;
+  for (const [indice, outro] of carros.entries()) {
+    if (indice === carro || outro.tempo === null) continue;
+    const antes = (((eu - outro.tempo) % tempoDaVolta) + tempoDaVolta) % tempoDaVolta;
+    if (antes > 0 && (menor === null || antes < menor)) menor = antes;
+  }
+  return menor;
+}
+
+/** A bandeira não deixa ligar: VSC, safety car, vermelha ou a relargada parada depois dela. */
+export function bandeiraSemOvertake(voltas: readonly VoltaDaCorrida[], volta: number) {
+  const anterior = voltas[volta - 1]?.bandeira ?? 'verde';
+  const atual = voltas[volta]?.bandeira;
+  if (anterior === 'vermelha') return true;
+  const valendo = atual ?? anterior;
+  return valendo === 'vsc' || valendo === 'sc' || valendo === 'vermelha';
+}

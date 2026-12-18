@@ -14,11 +14,11 @@ const KMH_DA_CURVA = 110;
 const KMH_DA_RETA = 290;
 /**
  * Na escala real (pista.mundo maior que 1000) o zoom de seguir é multiplicado
- * pelo tamanho do mundo e por isto: a câmera de helicóptero mostra ~120 m em
- * volta do carro (o carro fica com ~45% do tamanho de antes na tela; a roda e a
+ * pelo tamanho do mundo e por isto: a câmera de helicóptero mostra ~90 m em
+ * volta do carro (o carro fica com ~60% do tamanho de antes na tela; a roda e a
  * pinça chegam bem mais perto).
  */
-export const ZOOM_DE_HELICOPTERO = 0.45;
+export const ZOOM_DE_HELICOPTERO = 0.6;
 
 /** O fator do zoom de seguir num mundo deste tamanho (1 no quadro de 1000). */
 export const escalaDoZoom = (mundo = 1000) =>

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -34,5 +35,23 @@ describe('arquivos dos carros 3D', () => {
         );
       }
     }
+  });
+
+  it('não guarda o mesmo arquivo em dois carros (rode pnpm juntar-repetidos)', () => {
+    const vistos = new Map<string, string>();
+    const repetidos: string[] = [];
+    for (const carro of Object.keys(lista)) {
+      for (const nome of readdirSync(join(PASTA, carro))) {
+        if (nome === 'CREDITOS.txt') continue;
+        const hash = createHash('sha256')
+          .update(readFileSync(join(PASTA, carro, nome)))
+          .digest('hex');
+        const outro = vistos.get(hash);
+        if (outro && outro.split('/')[0] !== carro) repetidos.push(`${carro}/${nome} = ${outro}`);
+        else vistos.set(hash, `${carro}/${nome}`);
+      }
+    }
+
+    expect(repetidos).toEqual([]);
   });
 });

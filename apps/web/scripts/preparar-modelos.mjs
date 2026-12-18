@@ -42,6 +42,7 @@ import {
     weld,
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { juntarRepetidos } from './juntar-repetidos.mjs';
 import sharp from 'sharp';
 
 const RAIZ = resolve(import.meta.dirname, '..');
@@ -521,3 +522,6 @@ for (const carro of carros) {
 
 writeFileSync(LISTA, `${JSON.stringify(lista, null, 2)}\n`);
 console.log(`Lista salva em ${LISTA}.`);
+
+// Texturas e volantes iguais entre equipes ficam numa cópia só.
+juntarRepetidos();

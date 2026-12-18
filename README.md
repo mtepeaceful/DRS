@@ -101,6 +101,18 @@ Para rodar sem Docker, defina `ARMAZENAMENTO=memoria` em `apps/api/.env`. A API 
 
 A escolha do armazenamento é feita por uma fábrica (`apps/api/src/infra/criar-repositorios.ts`): o resto da aplicação recebe os repositórios pelas interfaces e não sabe qual implementação está em uso.
 
+### Scripts dos carros 3D
+
+Rodam à mão, em `apps/web`, quando um carro muda. Os que tiram fotos usam o Chromium do Playwright.
+
+| Comando | O que faz |
+|---|---|
+| `pnpm preparar-modelos` | Gera as versões completa e leve, a foto de lado e o volante de cada carro de `public/modelos`, e junta os arquivos repetidos |
+| `pnpm juntar-repetidos` | Deixa uma cópia só das texturas e volantes iguais entre equipes |
+| `pnpm gerar:texturas-4k <carro> [pasta]` | Texturas 4K de pintura e logos a partir dos arquivos originais (alisa os logos com `scripts/suavizar-logos.mjs`) |
+| `pnpm gerar:fotos-de-cima` | Fotos de cima dos carros para o Pit Pop |
+| `pnpm gerar:fotos-do-sol` | Fotos de cima com o sol em 3 horários e 8 ângulos, para o brilho na corrida |
+
 ## Segurança
 
 - Dados do grid só de leitura: vêm da importação automática, sem área de administrador

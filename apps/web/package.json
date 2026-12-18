@@ -10,6 +10,10 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "preparar-modelos": "node scripts/preparar-modelos.mjs",
+    "juntar-repetidos": "node scripts/juntar-repetidos.mjs",
+    "gerar:texturas-4k": "node scripts/preparar-texturas-4k.mjs",
+    "gerar:fotos-de-cima": "node scripts/fotos-de-cima.mjs",
+    "gerar:fotos-do-sol": "node scripts/fotos-do-sol.mjs",
     "test:desempenho": "playwright test -c playwright.desempenho.config.ts",
     "copiar-dados-iniciais": "node scripts/copiar-dados-iniciais.mjs"
   },

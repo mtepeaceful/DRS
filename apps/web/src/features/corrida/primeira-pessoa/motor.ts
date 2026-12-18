@@ -647,7 +647,9 @@ function moverCarro(
   const olhar = Math.max(4, Math.min(20, v * 0.15));
   const emCurva = pit ? 0 : curvaturaEm(sAlvo + olhar, c.lado, 8);
   colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva);
-  animarCarro(c, c.gLong ?? 0, kmh, dt);
+  // Compressão: o carro no fundo de uma descida/ondulação (a pista sobe dos dois lados).
+  const compressao = pit ? 0 : alturaEm(sPista - 12) + alturaEm(sPista + 12) - 2 * alturaEm(sPista);
+  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao);
   c.kmh = kmh;
   c.noPit = Boolean(pit);
   if (spray && kmh > 60 && c.raiz.visible) {

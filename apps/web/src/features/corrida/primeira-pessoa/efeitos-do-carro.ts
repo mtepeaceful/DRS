@@ -179,7 +179,7 @@ function soltar(x: number, y: number, z: number, vx: number, vz: number) {
  * Depois de pôr o carro no lugar: brasa nos discos (freada forte), luz de chuva e
  * faíscas (alta velocidade, mais quando o carro afunda na freada ou numa ondulação).
  */
-export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number) {
+export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, compressao: number) {
   const r = roupas.get(c);
   if (!r || !LIGADO) return;
   r.relogio += dt;
@@ -193,8 +193,14 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number) {
   const acesa = (CHUVA || recarga) && Math.floor(r.relogio * 4) % 2 === 0;
   if (acesa) r.luz.color.setRGB(1, 0.12, 0.08);
   else r.luz.color.set('#2a0505');
-  if (!c.raiz.visible || kmh < 200) return;
-  const chance = dt * (kmh - 200) * 0.06 * (gLong < -1.5 ? 3 : 1);
+  // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e
+  // ele bate no fundo das compressões (descida que vira subida, ondulação) ou mergulha
+  // numa freada muito forte. Em reta lisa, nada.
+  if (!c.raiz.visible || kmh < 180) return;
+  const noFundo = Math.max(0, (compressao - 0.05) / 0.15);
+  const mergulho = gLong < -3.5 && kmh > 250 ? 0.25 : 0;
+  const chance = dt * 12 * Math.min(1, noFundo + mergulho) * (kmh / 300);
+  if (chance <= 0) return;
   if (Math.random() > chance) return;
   const n = 2 + Math.floor(Math.random() * 6);
   direcao.set(kmh / 3.6, 0, 0).applyQuaternion(c.raiz.quaternion);

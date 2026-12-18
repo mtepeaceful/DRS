@@ -24,6 +24,17 @@
   --raio-pequeno: 10px;
   --largura-maxima: 1280px;
   --transicao: 160ms ease;
+  /*
+   * Movimento do jogo: três durações e duas curvas para tudo. Rápido para o que
+   * responde a um clique, médio para o que entra ou sai da tela, momento para a
+   * câmera e as revelações (luzes, bandeirada, pódio). shared/lib/movimento.ts
+   * tem os mesmos números para o que anima pelo JavaScript.
+   */
+  --mov-rapido: 160ms;
+  --mov-medio: 260ms;
+  --mov-momento: 600ms;
+  --curva-sai: cubic-bezier(0.22, 1, 0.36, 1);
+  --curva-entra: cubic-bezier(0.55, 0, 0.75, 0.2);
   /* Altura do cabeçalho fixo (Layout.module.css), para o que fica preso abaixo dele. */
   --altura-do-cabecalho: 73px;
 

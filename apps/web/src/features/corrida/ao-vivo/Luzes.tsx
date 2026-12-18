@@ -83,6 +83,8 @@ interface Props {
   aoArrancar: () => void;
   /** A sua reação chegou: a 1ª volta já pode ser pedida (ela usa a reação). */
   aoReagir: () => void;
+  /** O painel está saindo da frente (fade curto antes de a corrida tomar a tela). */
+  saindo?: boolean;
 }
 
 type Etapa = 'esperando' | 'acendendo' | 'apagou' | 'resultado';
@@ -98,6 +100,7 @@ export function Luzes({
   aoTerminar,
   aoArrancar,
   aoReagir,
+  saindo = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const locale = useLocale();
@@ -217,7 +220,12 @@ export function Luzes({
     Math.abs(valor).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
-    <div className={styles.luzes} aria-label={t.titulo} role="group">
+    <div
+      className={styles.luzes}
+      aria-label={t.titulo}
+      role="group"
+      data-saindo={saindo || undefined}
+    >
       <div className={styles.topoDasLuzes}>
         <header className={styles.cabecalhoDasLuzes}>
           <h2>{t.titulo}</h2>

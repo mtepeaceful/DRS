@@ -11,6 +11,15 @@
   background: rgb(19 19 21 / 0.92);
   font-size: 0.78rem;
   line-height: 1.25;
+  /* Entra quando as luzes apagam (antes ele fica fora da frente delas). */
+  animation: painelEntra var(--mov-medio) var(--curva-sai) both;
+}
+
+@keyframes painelEntra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 .painelSeu {
@@ -202,6 +211,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .painel {
+    animation: none;
+  }
+
   .preenchido {
     transition: none;
   }

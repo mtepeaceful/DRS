@@ -20,18 +20,11 @@
   font-family: var(--fonte-display);
   font-size: clamp(2rem, 5vw, 3.2rem);
   line-height: 1;
-  background: linear-gradient(100deg, #fff 0%, #ffd36b 40%, #ff9f1c 60%, #fff 100%);
-  background-size: 200% 100%;
+  /* Dourado parado: o brilho que corria pelo título sem parar saiu (só distraía). */
+  background: linear-gradient(100deg, #fff 0%, #ffd36b 55%, #ff9f1c 100%);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
-  animation: brilhoDoTitulo 6s linear infinite;
-}
-
-@keyframes brilhoDoTitulo {
-  to {
-    background-position: -200% 0;
-  }
 }
 
 .resumo {
@@ -114,23 +107,15 @@
   border: 0;
   background: none;
   cursor: pointer;
-  animation: respira 2.4s ease-in-out infinite;
 }
 
 .bauGrande:disabled {
   cursor: default;
   filter: grayscale(0.8) brightness(0.7);
-  animation: none;
 }
 
 .bauGrande:hover:not(:disabled) .bau {
   transform: translateY(-4px) rotate(-1.5deg);
-}
-
-@keyframes respira {
-  50% {
-    filter: drop-shadow(0 0 18px rgb(255 211 107 / 0.45));
-  }
 }
 
 .contador {

@@ -30,6 +30,7 @@ import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
 import type { MensagemDoRadio } from './radio';
 import { DICAS_DAS_PISTAS } from './dicasDasPistas';
+import { useDeslizarLinhas } from '../../../shared/lib/useDeslizarLinhas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
 import {
@@ -641,6 +642,7 @@ export function ClassificacaoNaTela({
             : null,
           [mundoDa(pista) / 2, mundoDa(pista) / 2],
           segundos,
+          zoomQueSegue.current ?? undefined,
         );
         const fatorDoZoom = escalaDoZoom(mundoDa(pista));
         const zoomAlvo = seguir ? zoomPelaVelocidade(kmh) * fatorDoZoom : 1;
@@ -754,6 +756,12 @@ export function ClassificacaoNaTela({
     })),
   ];
   const linhasDosFora = eliminados.flat().map((carro) => ({ carro, tempo: null, fora: true }));
+  // Cada tempo que chega desliza a linha para o lugar dela; os cortados descem para o fim.
+  const listaDaTorre = useRef<HTMLOListElement | null>(null);
+  useDeslizarLinhas(
+    listaDaTorre,
+    [...linhas, ...linhasDosFora].map((linha) => linha.carro).join(','),
+  );
 
   return (
     <div className={styles.classificacao}>
@@ -874,9 +882,9 @@ export function ClassificacaoNaTela({
 
       <section className={styles.torre} aria-label={t.tempos(nomeDaSessao)}>
         <h2 className={styles.tituloDaTorre}>{t.tempos(nomeDaSessao)}</h2>
-        <ol className={styles.linhasDaTorre}>
+        <ol ref={listaDaTorre} className={styles.linhasDaTorre}>
           {linhas.map((linha, posicao) => (
-            <li key={linha.carro} className={styles.itemDaTorre}>
+            <li key={linha.carro} data-linha={linha.carro} className={styles.itemDaTorre}>
               <div
                 className={`${styles.linhaDaTorre} ${linha.carro === voce ? styles.linhaSua : ''} ${
                   resultado && posicao >= passam && linha.tempo ? styles.linhaNoCorte : ''
@@ -910,9 +918,11 @@ export function ClassificacaoNaTela({
             </li>
           ))}
           {linhasDosFora.map((linha, indice) => (
-            <li key={linha.carro} className={styles.itemDaTorre}>
+            <li key={linha.carro} data-linha={linha.carro} className={styles.itemDaTorre}>
               <div
                 className={`${styles.linhaDaTorre} ${styles.linhaFora} ${linha.carro === voce ? styles.linhaSua : ''}`}
+                // Os cortados escurecem um depois do outro, na ordem em que caem.
+                style={{ transitionDelay: `${Math.min(indice, 8) * 60}ms` }}
               >
                 <span className={styles.posicaoNaTorre}>{naDisputa.length + indice + 1}</span>
                 <span

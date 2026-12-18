@@ -13,19 +13,29 @@ import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
 import { Luzes } from './Luzes';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
+import { MOVIMENTO, movimentoReduzido } from '../../../shared/lib/movimento';
 
 const TEXTOS = {
   pt: {
     sair: 'Sair',
     sairDica: 'Sair da corrida (ela fica pausada no grid)',
     classificacao: 'Classificação',
+    gridFormado: 'Grid formado',
+    voceLarga: (pista: string, posicao: number) => `${pista} · você larga em ${posicao}º`,
+    deTotal: (total: number) => `de ${total}`,
   },
   en: {
     sair: 'Leave',
     sairDica: 'Leave the race (it stays paused on the grid)',
     classificacao: 'Qualifying',
+    gridFormado: 'Grid set',
+    voceLarga: (pista: string, posicao: number) => `${pista} · you start P${posicao}`,
+    deTotal: (total: number) => `of ${total}`,
   },
 };
+
+/** Quanto a faixa "Grid formado" fica na tela antes das luzes (ms). */
+const FAIXA_DO_GRID = 1600;
 
 type Etapa = 'classificacao' | 'luzes' | 'corrida';
 
@@ -74,6 +84,21 @@ export function TelaDaCorrida({
   const [etapa, setEtapa] = useState<Etapa>(() =>
     preparacao?.classificacao ? 'classificacao' : preparacao?.luzes ? 'luzes' : 'corrida',
   );
+  // Antes das luzes, a faixa "Grid formado" (fora da sala, onde todos largam juntos).
+  const [faixaDoGrid, setFaixaDoGrid] = useState(
+    () => !sincronizada && !preparacao?.classificacao && Boolean(preparacao?.luzes),
+  );
+  const [luzesSaindo, setLuzesSaindo] = useState(false);
+  // Sair: a tela cheia some em fade curto antes de voltar para as configurações.
+  const [saindo, setSaindo] = useState(false);
+  const sairDaCorrida = useCallback(() => {
+    if (movimentoReduzido()) {
+      aoSair();
+      return;
+    }
+    setSaindo(true);
+    window.setTimeout(aoSair, MOVIMENTO.rapido);
+  }, [aoSair]);
   const raiz = useRef<HTMLDivElement | null>(null);
   const voce = corrida.voce ?? 0;
 
@@ -102,11 +127,26 @@ export function TelaDaCorrida({
     [corrida, voce, meuNome],
   );
 
-  const aposClassificacao = useCallback(
-    () => setEtapa(preparacao?.luzes ? 'luzes' : 'corrida'),
-    [preparacao],
-  );
-  const aposLuzes = useCallback(() => setEtapa('corrida'), []);
+  const aposClassificacao = useCallback(() => {
+    setEtapa(preparacao?.luzes ? 'luzes' : 'corrida');
+    if (preparacao?.luzes && !sincronizada) setFaixaDoGrid(true);
+  }, [preparacao, sincronizada]);
+  const aposLuzes = useCallback(() => {
+    if (movimentoReduzido()) {
+      setEtapa('corrida');
+      return;
+    }
+    setLuzesSaindo(true);
+    window.setTimeout(() => setEtapa('corrida'), MOVIMENTO.rapido);
+  }, []);
+  useEffect(() => {
+    if (!faixaDoGrid) return;
+    const tempo = window.setTimeout(
+      () => setFaixaDoGrid(false),
+      movimentoReduzido() ? 900 : FAIXA_DO_GRID,
+    );
+    return () => window.clearTimeout(tempo);
+  }, [faixaDoGrid]);
   // As luzes ficam por cima da pista: os carros esperam no grid até apagarem.
   const [arrancou, setArrancou] = useState(false);
   const [reagiu, setReagiu] = useState(false);
@@ -130,6 +170,7 @@ export function TelaDaCorrida({
     <div
       ref={raiz}
       className={styles.camada}
+      data-saindo={saindo || undefined}
       role="dialog"
       aria-modal="true"
       aria-label={titulo}
@@ -141,7 +182,7 @@ export function TelaDaCorrida({
             type="button"
             className={styles.botaoDaBarra}
             title={t.sairDica}
-            onClick={() => setSaida({ sair: aoSair })}
+            onClick={() => setSaida({ sair: sairDaCorrida })}
           >
             ← {t.sair}
           </button>
@@ -168,8 +209,8 @@ export function TelaDaCorrida({
           nomeDaPista={nomeDaPista}
           titulo={titulo}
           aoTerminar={aoTerminar}
-          aoSair={aoSair}
-          sincronizada={sincronizada ? { aoSair } : undefined}
+          aoSair={sairDaCorrida}
+          sincronizada={sincronizada ? { aoSair: sairDaCorrida } : undefined}
           resultado={children}
           plano={plano}
           pedidoDeSaida={pedidoDeSaida}
@@ -179,7 +220,15 @@ export function TelaDaCorrida({
               ? {
                   arrancou,
                   reagiu,
-                  painel: (
+                  painel: faixaDoGrid ? (
+                    <FaixaDoGrid
+                      titulo={t.gridFormado}
+                      subtitulo={t.voceLarga(nomeDaPista, posicaoNoGrid)}
+                      posicao={posicaoNoGrid}
+                      deTotal={t.deTotal(corrida.carros.length)}
+                      aoPular={() => setFaixaDoGrid(false)}
+                    />
+                  ) : (
                     <Luzes
                       preparacao={preparacao}
                       nomeDaPista={nomeDaPista}
@@ -187,6 +236,7 @@ export function TelaDaCorrida({
                       aoTerminar={aposLuzes}
                       aoArrancar={aoArrancar}
                       aoReagir={aoReagir}
+                      saindo={luzesSaindo}
                     />
                   ),
                 }
@@ -215,4 +265,46 @@ export function TelaDaCorrida({
   );
 
   return createPortal(tela, document.body);
+}
+
+/**
+ * Entre a classificação e as luzes: a faixa do grid formado, como na TV (a sua
+ * posição grande, a pista embaixo). Some sozinha; clique, Espaço ou Enter pulam.
+ */
+function FaixaDoGrid({
+  titulo,
+  subtitulo,
+  posicao,
+  deTotal,
+  aoPular,
+}: {
+  titulo: string;
+  subtitulo: string;
+  posicao: number;
+  deTotal: string;
+  aoPular: () => void;
+}) {
+  useEffect(() => {
+    const tecla = (evento: KeyboardEvent) => {
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog')) return;
+      if (evento.code !== 'Space' && evento.key !== ' ' && evento.key !== 'Enter') return;
+      evento.preventDefault();
+      aoPular();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [aoPular]);
+
+  return (
+    <button type="button" className={styles.faixaDoGrid} onClick={aoPular}>
+      <span className={styles.posicaoDaFaixa}>
+        P{posicao}
+        <small>{deTotal}</small>
+      </span>
+      <span className={styles.textoDaFaixa}>
+        <strong>{titulo}</strong>
+        <span>{subtitulo}</span>
+      </span>
+    </button>
+  );
 }

@@ -15,7 +15,7 @@
 }
 
 .janela[open] {
-  animation: entrar 160ms ease-out;
+  animation: entrar var(--mov-rapido) var(--curva-sai);
 }
 
 .conteudo {
@@ -87,7 +87,7 @@
   }
 
   .janela[open] {
-    animation: subir 200ms ease-out;
+    animation: subir var(--mov-medio) var(--curva-sai);
   }
 }
 

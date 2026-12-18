@@ -47,6 +47,58 @@
   min-height: 5.2rem;
 }
 
+/*
+ * O pódio sobe de baixo, um degrau de cada vez: 3º, 2º e por último o 1º.
+ * Depois aparecem o saldo e os momentos (o resultado vem em seguida).
+ */
+.degrau {
+  animation: degrauSobe 420ms var(--curva-sai) both;
+}
+
+.lugar3 {
+  animation-delay: 120ms;
+}
+
+.lugar2 {
+  animation-delay: 260ms;
+}
+
+.lugar1 {
+  animation-delay: 400ms;
+}
+
+.saldo,
+.momentos,
+.fim > .titulo:not(:first-child) {
+  animation: surge var(--mov-medio) var(--curva-sai) 560ms both;
+}
+
+@keyframes degrauSobe {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes surge {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .degrau,
+  .saldo,
+  .momentos,
+  .fim > .titulo:not(:first-child) {
+    animation: none;
+  }
+}
+
 .seu {
   outline: 2px solid var(--cor-sucesso);
 }

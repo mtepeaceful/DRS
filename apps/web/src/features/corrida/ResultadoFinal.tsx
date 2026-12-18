@@ -4,6 +4,7 @@ import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { nomeDaDivisao, textoDoContrato } from '../jornada/textos';
 import { formatarCreditos } from '../montagem/loja';
 import { OficinaNoFim } from '../oficina/OficinaNoFim';
+import { ContarAte } from './ContarAte';
 import { Recompensas } from './Recompensas';
 import styles from './Corrida.module.css';
 
@@ -123,7 +124,12 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
       {comPremio && (
         <p className={styles.premio}>
           {fim.creditosGanhos > 0 && (
-            <strong>{t.ganhou(formatarCreditos(fim.creditosGanhos, locale))}</strong>
+            <strong>
+              <ContarAte
+                valor={fim.creditosGanhos}
+                formatar={(valor) => t.ganhou(formatarCreditos(valor, locale))}
+              />
+            </strong>
           )}
           <span>{t.saldo(formatarCreditos(fim.creditos, locale))}</span>
           {fim.pontosGanhos !== null && <span>{t.pontos(fim.pontosGanhos)}</span>}

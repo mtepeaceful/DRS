@@ -20,6 +20,9 @@ async function chegarNaCorrida(usuario: Usuario, { classificacao = true } = {}) 
     await usuario.click(await screen.findByRole('button', { name: 'Pular para o grid' }));
   }
   await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
+  // Antes das luzes, a faixa "Grid formado" (um clique pula).
+  const faixa = screen.queryByRole('button', { name: /Grid formado/ });
+  if (faixa) await usuario.click(faixa);
   // As luzes ficam por cima da pista até a largada acabar.
   await waitFor(
     () => expect(screen.queryByRole('heading', { name: 'Luzes da largada' })).toBeNull(),
@@ -127,7 +130,9 @@ describe('corrida de treino', () => {
       await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
     );
 
-    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
+    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/, undefined, {
+      timeout: 3000,
+    });
     const resultado = manchete.closest('section') as HTMLElement;
     expect(
       within(resultado).getByText(/Você terminou em \d+º de 23|Seu carro não terminou/),
@@ -191,7 +196,9 @@ describe('corrida de treino', () => {
     await usuario.click(
       await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
     );
-    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
+    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/, undefined, {
+      timeout: 3000,
+    });
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText(/^\+25 CR$/)).toBeVisible();
   }, 20_000);
@@ -235,7 +242,9 @@ describe('corrida de treino', () => {
     await usuario.click(
       await screen.findByRole('button', { name: 'Pular para o fim' }, { timeout: 12000 }),
     );
-    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/);
+    const manchete = await screen.findByText(/Você venceu!|Não foi desta vez/, undefined, {
+      timeout: 3000,
+    });
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText('Subiu para o nível 3!')).toBeVisible();
     expect(within(resultado).getByText(/Missão cumprida: Faça 5 ultrapassagens/)).toBeVisible();
@@ -372,7 +381,9 @@ describe('corrida de treino', () => {
       }),
     );
     await usuario.click(await screen.findByRole('button', { name: 'Terminar no automático' }));
-    expect(await screen.findByText(/Você venceu!|Não foi desta vez/)).toBeVisible();
+    expect(
+      await screen.findByText(/Você venceu!|Não foi desta vez/, undefined, { timeout: 3000 }),
+    ).toBeVisible();
   }, 30_000);
 
   it('sem conta, sair avisa que a corrida se perde', async () => {

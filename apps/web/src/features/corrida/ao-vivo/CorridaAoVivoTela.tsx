@@ -73,6 +73,8 @@ import { PodioEMomentos } from './PodioEMomentos';
 import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
+import { useDeslizarLinhas } from '../../../shared/lib/useDeslizarLinhas';
+import { movimentoReduzido } from '../../../shared/lib/movimento';
 import {
   bandeiraSemOvertake,
   distanciaNaLinha,
@@ -172,6 +174,8 @@ const TEXTOS = {
         ? `Você está em ${posicao}º de ${total}. As posições estão na lista ao lado.`
         : 'As posições estão na lista ao lado.',
     pausado: 'Pausado',
+    bandeirada: 'Bandeirada',
+    chegouEm: (posicao: number, total: number) => `P${posicao} de ${total}`,
     atalhos:
       'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
     atalhosDaAsaAtiva:
@@ -320,6 +324,8 @@ const TEXTOS = {
         ? `You are P${posicao} of ${total}. The positions are in the list beside.`
         : 'The positions are in the list beside.',
     pausado: 'Paused',
+    bandeirada: 'Chequered flag',
+    chegouEm: (posicao: number, total: number) => `P${posicao} of ${total}`,
     atalhos:
       'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
     atalhosDaAsaAtiva:
@@ -628,9 +634,24 @@ export function CorridaAoVivoTela({
   const [conhecidas, setConhecidas] = useState<VoltaDaCorrida[]>(corrida.voltasDaCorrida);
   const [velocidade, setVelocidade] = useState<(typeof VELOCIDADES)[number]>(1);
   const [pausado, setPausado] = useState(false);
+  const [saindoDaTela, setSaindoDaTela] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [fim, setFim] = useState<FimDaCorridaDTO | null>(null);
   const [terminou, setTerminou] = useState(false);
+  // A bandeirada: uma faixa de ~1 s antes do resultado (mais curta quando pulou para o fim).
+  const [bandeirada, setBandeirada] = useState(false);
+  const [bandeiradaRapida, setBandeiradaRapida] = useState(false);
+  const [terminouVisto, setTerminouVisto] = useState(terminou);
+  if (terminou !== terminouVisto) {
+    setTerminouVisto(terminou);
+    setBandeirada(terminou && !movimentoReduzido());
+  }
+  useEffect(() => {
+    if (!bandeirada) return;
+    const tempo = window.setTimeout(() => setBandeirada(false), bandeiradaRapida ? 700 : 1300);
+    return () => window.clearTimeout(tempo);
+  }, [bandeirada, bandeiradaRapida]);
+  const mostrandoResultado = terminou && !bandeirada && Boolean(resultado || !fonte);
   const [pulando, setPulando] = useState(false);
   const [explicando, setExplicando] = useState(false);
   const [decisao, setDecisao] = useState<DecisaoDaVolta>(() => ({
@@ -1182,6 +1203,7 @@ export function CorridaAoVivoTela({
             : null,
           [mundo / 2, mundo / 2],
           parado ? 0 : segundos,
+          zoomQueSegue.current ?? undefined,
         );
         const fatorDoZoom = escalaDoZoom(mundo);
         const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) * fatorDoZoom : 1;
@@ -1500,6 +1522,7 @@ export function CorridaAoVivoTela({
   }, [terminou, fim, fonte, fechado, aoTerminar, voce]);
 
   async function pularParaOFim() {
+    setBandeiradaRapida(true);
     if (!fonte) {
       relogio.current = fimDoRelogio(voltas.current);
       efeitos.current.limpar();
@@ -1531,6 +1554,9 @@ export function CorridaAoVivoTela({
 
   const ultima = conhecidas.at(-1);
   const lider = quadro.ordem[0] ?? 0;
+  // Quem ultrapassa desliza na torre (com um traço verde/vermelho), em vez de trocar de linha seco.
+  const listaDaTorre = useRef<HTMLOListElement | null>(null);
+  useDeslizarLinhas(listaDaTorre, quadro.ordem.join(','), { marcarQuemMudou: true });
   const meu = voce !== null ? ultima?.carros[voce] : undefined;
   const pneu = voce !== null ? pneuNaTela(conhecidas, voce, quadro.posicoes[voce]) : null;
   const indiceDoPainel = carroDoPainel ?? voce ?? lider;
@@ -2096,7 +2122,7 @@ export function CorridaAoVivoTela({
   });
 
   const posicoes = (
-    <ol className={st.linhasDaTorre} aria-label={t.posicoes}>
+    <ol ref={listaDaTorre} className={st.linhasDaTorre} aria-label={t.posicoes}>
       {quadro.ordem.map((indice, posicao) => {
         const estado = pneuNaTela(conhecidas, indice, quadro.posicoes[indice]);
         const diferenca =
@@ -2112,7 +2138,7 @@ export function CorridaAoVivoTela({
               );
         const naTela = quadro.posicoes[indice];
         return (
-          <li key={indice} className={st.itemDaTorre}>
+          <li key={indice} data-linha={indice} className={st.itemDaTorre}>
             <div
               className={`${st.linhaDaTorre} ${
                 indice === voce ? st.linhaSua : ehRival(indice) ? st.linhaRival : ''
@@ -2330,7 +2356,8 @@ export function CorridaAoVivoTela({
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
-        {corrida.carros[indiceDoPainel] && (
+        {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
+        {corrida.carros[indiceDoPainel] && !largada && !terminou && (
           <PainelDoCarro
             carro={corrida.carros[indiceDoPainel]}
             estado={estadoDoPainel}
@@ -2347,6 +2374,8 @@ export function CorridaAoVivoTela({
           <iframe
             className={st.primeiraPessoa}
             data-visivel={primeiraPessoa ? 'sim' : 'nao'}
+            // Até o 1º quadro do 3D, o 2D continua na tela (escurecido); aí entra em fade.
+            data-pronto={pronto3d ? 'sim' : 'nao'}
             aria-hidden={!primeiraPessoa}
             tabIndex={primeiraPessoa ? 0 : -1}
             src={`/primeira-pessoa.html?de=tela&nivel=${nivelDaCorrida()}${locale.startsWith('en') ? '&lang=en' : ''}`}
@@ -2391,7 +2420,8 @@ export function CorridaAoVivoTela({
         </div>
         <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
         {largada?.painel}
-        <div className={st.controlesDaCamera}>
+        {/* Nas luzes e no resultado, os controles da câmera saem da frente. */}
+        <div className={st.controlesDaCamera} hidden={Boolean(largada) || mostrandoResultado}>
           {dicaDaCamera && !primeiraPessoa && (
             <span className={st.dicaDaCamera} aria-hidden="true">
               {t.dicaDaCamera}
@@ -2433,6 +2463,7 @@ export function CorridaAoVivoTela({
         </div>
         <button
           type="button"
+          hidden={Boolean(largada) || mostrandoResultado}
           className={st.botaoDoGridNaCorrida}
           aria-pressed={verGrid}
           onClick={() => setVerGrid((valor) => !valor)}
@@ -2493,7 +2524,7 @@ export function CorridaAoVivoTela({
             )}
           </div>
         )}
-        {pausado && !terminou && !saida && (
+        {pausado && !terminou && !saida && !saindoDaTela && (
           <div className={st.menuDaPausa} role="group" aria-label={t.pausado}>
             <p className={st.tituloDaPausa} role="status">
               {t.pausado}
@@ -2536,6 +2567,8 @@ export function CorridaAoVivoTela({
               saida.cancelar?.();
             }}
             aoSair={() => {
+              // A tela some em fade: o menu da pausa não volta a aparecer no meio dele.
+              setSaindoDaTela(true);
               setSaida(null);
               saida.sair();
             }}
@@ -2556,7 +2589,7 @@ export function CorridaAoVivoTela({
           </p>
         )}
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
-        {dica && fonte && !terminou && (
+        {dica && fonte && !terminou && !largada && (
           <div className={st.dicaDosAtalhos} role="note">
             <p>{asaAtiva ? t.atalhosDaAsaAtiva : t.atalhos}</p>
             <button type="button" className={styles.botaoLink} onClick={fecharDica}>
@@ -2572,7 +2605,20 @@ export function CorridaAoVivoTela({
             </button>
           </p>
         )}
-        {terminou && (resultado || !fonte) && (
+        {terminou && bandeirada && (
+          <button
+            type="button"
+            className={st.bandeirada}
+            data-rapida={bandeiradaRapida ? 'sim' : 'nao'}
+            onClick={() => setBandeirada(false)}
+          >
+            <strong>{t.bandeirada}</strong>
+            {fonte && voce !== null && minhaPosicao > 0 && (
+              <span>{t.chegouEm(minhaPosicao, corrida.carros.length)}</span>
+            )}
+          </button>
+        )}
+        {mostrandoResultado && (
           <div className={st.resultadoNaTela}>
             <div className={st.fimDaCorrida}>
               <PodioEMomentos

@@ -241,11 +241,13 @@ function colocar(
   c.esterco += Math.max(-passo, Math.min(passo, suave - c.esterco));
   // Giro das rodas no eixo delas. Roda de malha torta demais (o meio anda > 4 cm) fica
   // parada: girando ela "bambeia" como empenada.
-  // Acima de ~0,25 rad por quadro o olho vê a roda "voltar" ou tremer (efeito estroboscópio,
-  // pior em PC lento, que pula quadros). Como numa câmera de TV, a roda rápida parece girar
-  // devagar e para a frente.
   const real = Math.abs(ds) / c.raioRoda;
-  const giraRoda = real <= 0.25 ? real : 0.25 * Math.max(0.45, 1 - (real - 0.25) / 1.2);
+  // O giro de verdade do pneu (distância ÷ raio) até ~0,9 rad por quadro (~70 km/h a 60
+  // quadros). Acima disso a tela não consegue mostrar o giro real (a roda pareceria voltar,
+  // o "efeito carroça"): o giro continua subindo devagar e o borrão do aro
+  // (efeitos-do-carro.ts) mostra o resto, como numa câmera de TV. Antes, acima de ~35 km/h a
+  // roda passava a girar MAIS devagar e ficava em ~1 volta por segundo a 300 km/h.
+  const giraRoda = real <= 0.9 ? real : 0.9 + 0.5 * (1 - Math.exp(-(real - 0.9) / 1.5));
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
   for (const r of c.rodas) {
     if (!r.userData.redonda) continue;

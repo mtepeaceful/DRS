@@ -29,7 +29,7 @@ import type { CarteiraRepository } from './application/ports/carteira-repository
 import type { CorridaRepository } from './application/ports/corrida-repository.js';
 import type { GaragemRepository } from './application/ports/garagem-repository.js';
 import websocket from '@fastify/websocket';
-import { Corridas } from './application/corrida/corridas.js';
+import { Corridas, type Relogio } from './application/corrida/corridas.js';
 import { Salas, type TemposDaSala } from './application/corrida/salas.js';
 import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
 import { Loja } from './application/garagem/loja.js';
@@ -66,6 +66,7 @@ import { rotasPainel } from './infra/http/rotas-painel.js';
 import { rotasPerfis } from './infra/http/rotas-perfis.js';
 import { rotasPilotosDaHistoria } from './infra/http/rotas-pilotos-da-historia.js';
 import { rotasPilotos } from './infra/http/rotas-pilotos.js';
+import { PROXIES_CONFIAVEIS } from './infra/http/proxies-confiaveis.js';
 import { tratarErros } from './infra/http/tratar-erros.js';
 import { equipesComReserva, historiaComReserva } from './infra/reserva/listas-em-reserva.js';
 
@@ -111,6 +112,8 @@ export interface ConfiguracaoDoApp {
   esperaDoFimNaSala?: number;
   /** Os tempos da classificação e das luzes da sala (menores nos testes). */
   temposDaSala?: Partial<TemposDaSala>;
+  /** O relógio e o sorteio das corridas (fixos nos testes que dependem da semente). */
+  relogioDasCorridas?: Relogio;
   /** Quanto as luzes da largada ficam acesas, em ms (fixo nos testes). */
   tempoDasLuzes?: (sortear: () => number) => number;
 }
@@ -135,13 +138,18 @@ export async function buildApp(
     esperaDaVoltaNaSala,
     esperaDoFimNaSala,
     temposDaSala,
+    relogioDasCorridas,
     tempoDasLuzes,
   }: ConfiguracaoDoApp,
   options: FastifyServerOptions = {},
 ) {
   usarMensagensEmPortugues();
 
-  const app = Fastify({ bodyLimit: TAMANHO_MAXIMO_DO_CORPO, ...options });
+  const app = Fastify({
+    bodyLimit: TAMANHO_MAXIMO_DO_CORPO,
+    trustProxy: PROXIES_CONFIAVEIS,
+    ...options,
+  });
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -186,7 +194,7 @@ export async function buildApp(
           garagens,
           loja,
           corridas ?? null,
-          undefined,
+          relogioDasCorridas,
           gridDaCorrida,
           tempoDasLuzes,
           conta.segredoDaSemana,

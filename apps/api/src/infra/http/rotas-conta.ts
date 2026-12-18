@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { Autenticacao } from '../conta/autenticacao.js';
+import { CABECALHO_DO_IP } from './proxies-confiaveis.js';
 
 /**
  * A conta (cadastro, entrar, sair, trocar a senha) é atendida pela biblioteca
@@ -10,10 +11,13 @@ function pedidoDaWeb(request: FastifyRequest, urlDoSite: string) {
   const headers = new Headers();
 
   for (const [nome, valor] of Object.entries(request.headers)) {
-    if (valor !== undefined) {
+    if (valor !== undefined && nome !== CABECALHO_DO_IP) {
       headers.set(nome, Array.isArray(valor) ? valor.join(', ') : valor);
     }
   }
+
+  // O IP do visitante, resolvido pelo Fastify só com os proxies confiáveis.
+  headers.set(CABECALHO_DO_IP, request.ip);
 
   const temCorpo = request.method !== 'GET' && request.method !== 'HEAD';
 

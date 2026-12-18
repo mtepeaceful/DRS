@@ -516,7 +516,7 @@ export const MOTOR: Record<ModoDoMotor, { ritmo: number; gasto: number; risco: n
 
 type PesosDeRitmo = Record<(typeof ATRIBUTOS_DE_RITMO)[number], number>;
 
-const SEGUNDOS_POR_PONTO = 0.09;
+export const SEGUNDOS_POR_PONTO = 0.09;
 /** Pontos de ritmo por ponto da nota do piloto acima de 50 (±3 pontos ≈ ±0,27 s). */
 const RITMO_POR_PONTO_DO_PILOTO = 0.06;
 const PESOS_NA_CHUVA: PesosDeRitmo = { reta: 0.05, curva: 0.25, tracao: 0.5, frenagem: 0.2 };
@@ -823,6 +823,8 @@ export const carroNaTelaSchema = z.object({
   id: z.string(),
   nome: z.string(),
   equipe: z.string(),
+  /** Nas divisões de base da carreira: o nome de verdade da equipe (`equipe` dá o carro). */
+  nomeDaEquipe: z.string().max(60).optional(),
   /** Apelido do dono, quando é o carro de um usuário. */
   dono: z.string().nullable(),
   /** O piloto de verdade, nos carros oficiais. */

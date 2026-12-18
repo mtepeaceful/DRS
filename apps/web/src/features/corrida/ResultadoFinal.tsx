@@ -1,6 +1,7 @@
 import type { FimDaCorridaDTO } from '@drs/contracts';
 import type { ReactNode } from 'react';
-import { useLocale, useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import { nomeDaDivisao, textoDoContrato } from '../jornada/textos';
 import { formatarCreditos } from '../montagem/loja';
 import { OficinaNoFim } from '../oficina/OficinaNoFim';
 import { Recompensas } from './Recompensas';
@@ -38,6 +39,13 @@ const TEXTOS = {
     equipe: (posicao: number) => `Sua equipe nos construtores: ${posicao}º.`,
     campeao: 'Você é campeão da carreira! +1.000 créditos.',
     fimDaCarreira: (posicao: number) => `Carreira encerrada em ${posicao}º.`,
+    promocaoGanha: 'Meta batida: o próximo GP é a corrida de promoção!',
+    promovido: (divisao: string) => `Promovido para a ${divisao}! +750 créditos.`,
+    naoSubiu: 'Faltou o pódio (ou a meta de pontos) para subir de divisão.',
+    contrato: (texto: string, creditos: number) => `Contrato cumprido: ${texto} (+${creditos}).`,
+    duelo: (venceu: boolean, nome: string, v: number, d: number) =>
+      `${venceu ? 'Você venceu' : 'Você perdeu'} o duelo com ${nome}: ${v} × ${d} no mês.`,
+    premioDoRival: (creditos: number) => `Mês do rival fechado na frente: +${creditos} créditos.`,
   },
   en: {
     venceuTreino: 'You won!',
@@ -70,6 +78,13 @@ const TEXTOS = {
     equipe: (posicao: number) => `Your team in the constructors: P${posicao}.`,
     campeao: 'You are the career champion! +1,000 credits.',
     fimDaCarreira: (posicao: number) => `Career finished in P${posicao}.`,
+    promocaoGanha: 'Target hit: the next GP is the promotion race!',
+    promovido: (divisao: string) => `Promoted to ${divisao}! +750 credits.`,
+    naoSubiu: 'You missed the podium (or the points target) to move up.',
+    contrato: (texto: string, creditos: number) => `Contract done: ${texto} (+${creditos}).`,
+    duelo: (venceu: boolean, nome: string, v: number, d: number) =>
+      `${venceu ? 'You won' : 'You lost'} the duel with ${nome}: ${v} × ${d} this month.`,
+    premioDoRival: (creditos: number) => `Rival month closed ahead: +${creditos} credits.`,
   },
 };
 
@@ -85,6 +100,7 @@ interface Props {
 /** O placar do fim da corrida: em que posição você chegou e o que ganhou. */
 export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: Props) {
   const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
   const locale = useLocale();
   const { venceu, adversario } = fim;
   const sala = fim.sala && fim.sala.length > 2 ? fim.sala : null;
@@ -141,6 +157,41 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
               </strong>
             </p>
           )}
+          {fim.carreira.promocao === 'pendente' && (
+            <p>
+              <strong>🏁 {t.promocaoGanha}</strong>
+            </p>
+          )}
+          {fim.carreira.subiuPara && (
+            <p>
+              <strong>🏆 {t.promovido(nomeDaDivisao(fim.carreira.subiuPara, idioma))}</strong>
+            </p>
+          )}
+          {fim.carreira.promocao === 'falhou' && <p>{t.naoSubiu}</p>}
+        </div>
+      )}
+      {comPremio && fim.jornada && (
+        <div className={styles.placar}>
+          {fim.jornada.contratos.map((contrato) => (
+            <p key={contrato.id}>
+              ✅{' '}
+              {t.contrato(
+                textoDoContrato(contrato, idioma, fim.jornada?.rival?.nome ?? null),
+                contrato.creditos,
+              )}
+            </p>
+          ))}
+          {fim.jornada.rival && (
+            <p>
+              {t.duelo(
+                fim.jornada.rival.venceu,
+                fim.jornada.rival.nome,
+                fim.jornada.rival.vitorias,
+                fim.jornada.rival.derrotas,
+              )}
+            </p>
+          )}
+          {fim.jornada.premioDoRival ? <p>{t.premioDoRival(fim.jornada.premioDoRival)}</p> : null}
         </div>
       )}
       {sala && (

@@ -96,7 +96,7 @@ export function TelaDaCorrida({
       if (carro.dono) return `@${carro.dono}`;
       if (carro.piloto) return carro.piloto.nome.split(' ').at(-1) ?? carro.piloto.sigla;
       return carro.id.startsWith('oficial:')
-        ? (equipePorId(carro.equipe)?.nome ?? carro.equipe)
+        ? (carro.nomeDaEquipe ?? equipePorId(carro.equipe)?.nome ?? carro.equipe)
         : carro.nome;
     },
     [corrida, voce, meuNome],

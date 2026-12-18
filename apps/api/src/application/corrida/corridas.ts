@@ -91,6 +91,23 @@ import {
   valorDasConquistas,
   TENTATIVAS_DA_SEMANA,
   type VoltaDaCorrida,
+  BONUS_DA_PROMOCAO,
+  SEGUNDOS_POR_PONTO,
+  bonusDaMaestria,
+  comMaestria,
+  DADOS_DAS_DIVISOES,
+  type DivisaoDaCarreira,
+  DIVISOES_DA_CARREIRA,
+  gridDaDivisao,
+  type JornadaDTO,
+  type JornadaNaCorridaDTO,
+  maestriaDaPeca,
+  pecasComMaestria,
+  POSICAO_DA_PROMOCAO,
+  proximaDivisaoDaCarreira,
+  type RivalDTO,
+  temporadaDoRival,
+  CIRCUITOS_DA_CORRIDA,
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { Loja } from '../garagem/loja.js';
@@ -100,11 +117,22 @@ import type {
   CorridaGuardada,
   CorridaRepository,
   DecisoesDaSala,
+  JornadaGuardada,
   LargadaGuardada,
   ProgressoGuardado,
 } from '../ports/corrida-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
 import { GridDaCorrida } from './grid-da-corrida.js';
+import {
+  conferirContratos,
+  jornadaNova,
+  resultadoParaContrato,
+  rivalNovo,
+  somarDuelo,
+  trocarContrato,
+  trocasRestantes,
+  virarMesDoRival,
+} from './jornada.js';
 
 export interface Relogio {
   agora: () => Date;
@@ -182,7 +210,16 @@ interface Sessao {
   /** No desafio da semana: a semana. */
   semana: string | null;
   /** Na carreira: a carreira, o objetivo do GP e o carro do rival. */
-  carreira: { id: string; gp: number; objetivo: ObjetivoDTO; rival: number } | null;
+  carreira: {
+    id: string;
+    gp: number;
+    objetivo: ObjetivoDTO;
+    rival: number;
+    /** GPs da temporada (7 com a corrida de promoção), a divisão e se é a promoção. */
+    total?: number;
+    divisao?: DivisaoDaCarreira;
+    promocao?: boolean;
+  } | null;
 }
 
 /** O que fica guardado da corrida em andamento para ela voltar de onde parou. */
@@ -209,6 +246,16 @@ function diaAnterior(dia: string) {
   return new Date(new Date(`${dia}T12:00:00.000Z`).getTime() - 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
+}
+
+/**
+ * A pista da corrida de promoção: uma que não estava no calendário da
+ * temporada (sempre a mesma para a mesma carreira).
+ */
+function pistaDaPromocao(carreira: Pick<CarreiraGuardada, 'calendario' | 'semente'>) {
+  const fora = CIRCUITOS_DA_CORRIDA.filter((pista) => !carreira.calendario.includes(pista.id));
+  const lista = fora.length > 0 ? fora : CIRCUITOS_DA_CORRIDA;
+  return lista[carreira.semente % lista.length]?.id ?? 'interlagos';
 }
 
 /** Quantas linhas do ranking da semana aparecem. */
@@ -476,16 +523,18 @@ export class Corridas {
         }
       : await this.carroDaVaga(usuarioId, vaga);
     await this.conferirLimite(usuarioId);
-    const meu = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
-    if (!meu) {
+    const semMaestria = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
+    if (!semMaestria) {
       throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
     }
+    // A maestria das peças soma no atributo forte de cada uma (o dobro na pista que combina).
+    const meu = this.comAMaestria(semMaestria, inventario, circuito);
 
     if (pedido.modo === 'valendo') {
       const { pontos } = await this.loja.carteira(usuarioId);
       const nota = fichaComInventario(carro, inventario)?.nota ?? 0;
       const sorteado = await this.sortearAdversario(usuarioId, pontos, nota);
-      const carroDele =
+      const doSorteado =
         sorteado &&
         carroParaCorrida(
           sorteado.usuarioId,
@@ -493,6 +542,8 @@ export class Corridas {
           sorteado.inventario,
           ESTRATEGIA_PADRAO,
         );
+      const carroDele =
+        sorteado && doSorteado && this.comAMaestria(doSorteado, sorteado.inventario, circuito);
       if (!sorteado || !carroDele) {
         throw new ErroDaGaragem(
           404,
@@ -529,18 +580,34 @@ export class Corridas {
       tela.push(carroNaTela(rival.carro, rival.apelido));
     }
 
+    // Na carreira abaixo da F1, o grid é o da divisão (o carro na pista é o da F1 parecida).
+    const daDivisao =
+      carreira && carreira.divisao !== 'f1'
+        ? gridDaDivisao(carreira.divisao, carreira.semente)
+        : null;
     for (const oficial of carrosOficiais(
-      this.grid.atual(),
+      daDivisao?.grid ?? this.grid.atual(),
       circuito,
       semente,
       climaDaLargada,
       carros.length,
     )) {
-      carros.push(oficial);
-      tela.push(carroNaTela(oficial, null));
+      const nomeDaEquipe = daDivisao?.nomesDasEquipes[oficial.equipe];
+      const carro = daDivisao
+        ? { ...oficial, equipe: daDivisao.pinturas[oficial.equipe] ?? oficial.equipe }
+        : oficial;
+      carros.push(carro);
+      tela.push({ ...carroNaTela(carro, null), ...(nomeDaEquipe ? { nomeDaEquipe } : {}) });
     }
 
-    const gp = carreira ? this.gpDaCarreira(carreira, carros, semente, circuito) : null;
+    const gp = carreira
+      ? {
+          ...this.gpDaCarreira(carreira, carros, semente, circuito),
+          total: carreira.calendario.length,
+          divisao: carreira.divisao,
+          ...(carreira.promocao === 'pendente' ? { promocao: true } : {}),
+        }
+      : null;
 
     const id = randomUUID();
     // Só o treino pode largar sem classificação.
@@ -586,9 +653,23 @@ export class Corridas {
       rival: rival ? 1 : null,
       voltasDaCorrida: [largada],
       preparacao: { classificacao: classificar, luzes: true },
-      ...(carreira && gp
-        ? { carreira: { ...gp, total: GPS_DA_CARREIRA } satisfies GpNaTelaDTO }
-        : {}),
+      ...(gp ? { carreira: gp satisfies GpNaTelaDTO } : {}),
+    };
+  }
+
+  /** O carro com o bônus da maestria das peças nesta pista (as voltas vêm da Oficina). */
+  private comAMaestria(
+    carro: CarroNaCorrida,
+    inventario: InventarioDTO | null | undefined,
+    circuito: CircuitoDaCorrida,
+  ): CarroNaCorrida {
+    const voltas = inventario?.oficina?.maestria ?? {};
+    if (!carro.montagem || Object.keys(voltas).length === 0) return carro;
+    const bonus = bonusDaMaestria(carro.montagem, voltas, circuito);
+    if (Object.keys(bonus).length === 0) return carro;
+    return {
+      ...carro,
+      atributos: comMaestria(carro.atributos, bonus) as CarroNaCorrida['atributos'],
     };
   }
 
@@ -838,7 +919,9 @@ export class Corridas {
               gp: gp.gp,
               objetivo: gp.objetivo,
               rival: gp.rival,
-              total: GPS_DA_CARREIRA,
+              total: gp.total ?? GPS_DA_CARREIRA,
+              ...(gp.divisao ? { divisao: gp.divisao } : {}),
+              ...(gp.promocao ? { promocao: true } : {}),
             } satisfies GpNaTelaDTO,
           }
         : {}),
@@ -1029,6 +1112,7 @@ export class Corridas {
     const semana = sessao.semana ? await this.guardarTentativa(sessao, posicao) : null;
     const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
     const oficina = await this.oficinaDaCorrida(sessao, recompensas, gp?.fim.cumpriu ?? false);
+    const jornada = await this.fecharJornada(sessao).catch(() => null);
 
     return {
       id,
@@ -1041,7 +1125,12 @@ export class Corridas {
       ...(semana ? { semana } : {}),
       ...(gp ? { carreira: gp.fim } : {}),
       creditosGanhos: premio.ganho,
-      creditos: premio.creditos + (recompensas?.creditos ?? 0),
+      creditos:
+        premio.creditos +
+        (recompensas?.creditos ?? 0) +
+        (jornada?.creditosDosContratos ?? 0) +
+        (jornada?.premioDoRival ?? 0),
+      ...(jornada ? { jornada } : {}),
       pontosGanhos: premio.pontosGanhos,
       adversario: sessao.rivalApelido,
       placar: dupla
@@ -1260,7 +1349,7 @@ export class Corridas {
       carreira.nomes[id] = {
         nome:
           indice === 0 ? (sessao.carros[0]?.nome ?? '') : (tela?.piloto?.nome ?? tela?.nome ?? id),
-        equipe: tela?.equipe ?? '',
+        equipe: tela?.nomeDaEquipe ?? tela?.equipe ?? '',
       };
     }
 
@@ -1283,7 +1372,31 @@ export class Corridas {
     carreira.objetivo = null;
     const tabela = this.campeonato(carreira);
     const posicaoNoCampeonato = tabela.findIndex((linha) => linha.voce) + 1;
-    const terminada = carreira.gp >= GPS_DA_CARREIRA;
+
+    // Divisões de base: bateu a meta de pontos, ganha a corrida de promoção
+    // (mais um GP); pódio nela sobe para a divisão seguinte.
+    const proxima = proximaDivisaoDaCarreira(carreira.divisao);
+    let subiuPara: DivisaoDaCarreira | null = null;
+    let terminada = false;
+    if (carreira.promocao === 'pendente') {
+      const subiu = proxima !== null && posicao <= POSICAO_DA_PROMOCAO && !resultado.abandonou;
+      carreira.promocao = subiu ? 'promovido' : 'falhou';
+      terminada = true;
+      if (subiu && proxima) {
+        subiuPara = proxima;
+        bonus += BONUS_DA_PROMOCAO;
+        await this.liberarDivisao(sessao.usuarioId, proxima);
+      }
+    } else if (carreira.gp >= carreira.calendario.length) {
+      const meta = DADOS_DAS_DIVISOES[carreira.divisao].metaDePontos;
+      if (proxima && (carreira.pontos.voce ?? 0) >= meta) {
+        carreira.promocao = 'pendente';
+        carreira.calendario = [...carreira.calendario, pistaDaPromocao(carreira)];
+      } else {
+        if (proxima) carreira.promocao = 'falhou';
+        terminada = true;
+      }
+    }
     if (terminada) {
       carreira.terminada = true;
       carreira.posicaoFinal = posicaoNoCampeonato;
@@ -1315,8 +1428,21 @@ export class Corridas {
         ...(posicaoDaEquipe > 0 ? { posicaoDaEquipe } : {}),
         terminada,
         campeao: terminada && posicaoNoCampeonato === 1,
+        ...(carreira.promocao === 'nenhuma' ? {} : { promocao: carreira.promocao }),
+        ...(subiuPara ? { subiuPara } : {}),
       },
     };
+  }
+
+  /** Libera a divisão na jornada (só sobe, nunca desce). */
+  private async liberarDivisao(usuarioId: string, divisao: DivisaoDaCarreira) {
+    const repositorio = this.repositorio();
+    const hoje = diaDaCorrida(this.relogio.agora());
+    const jornada = (await repositorio.jornada(usuarioId)) ?? jornadaNova(usuarioId, hoje);
+    if (DIVISOES_DA_CARREIRA.indexOf(divisao) <= DIVISOES_DA_CARREIRA.indexOf(jornada.divisao)) {
+      return;
+    }
+    await repositorio.guardarJornada(usuarioId, { ...jornada, divisao });
   }
 
   /** A tabela do campeonato da carreira (mais pontos primeiro; no empate, mais vitórias). */
@@ -1356,6 +1482,10 @@ export class Corridas {
   private carreiraParaTela(carreira: CarreiraGuardada): CarreiraDoJogoDTO {
     return {
       id: carreira.id,
+      divisao: carreira.divisao,
+      metaDePontos:
+        carreira.divisao === 'f1' ? 0 : DADOS_DAS_DIVISOES[carreira.divisao].metaDePontos,
+      promocao: carreira.promocao,
       vaga: carreira.vaga,
       carro: carreira.carro,
       calendario: carreira.calendario,
@@ -1382,9 +1512,25 @@ export class Corridas {
    * Começa uma carreira com o carro da vaga: 6 GPs sorteados e o rival, o
    * piloto oficial com o ritmo mais parecido com o do seu carro.
    */
-  async criarCarreira(usuarioId: string, pedido: PedidoDeCarreiraDTO) {
+  async criarCarreira(
+    usuarioId: string,
+    pedido: PedidoDeCarreiraDTO,
+    { godMode = false }: { godMode?: boolean } = {},
+  ) {
     const repositorio = this.repositorio();
     const ativa = await repositorio.carreiraAtiva(usuarioId);
+    const liberada = (await this.jornadaGuardada(usuarioId)).divisao;
+    const divisao = pedido.divisao ?? liberada;
+    if (
+      !godMode &&
+      DIVISOES_DA_CARREIRA.indexOf(divisao) > DIVISOES_DA_CARREIRA.indexOf(liberada)
+    ) {
+      throw new ErroDaGaragem(
+        403,
+        'DIVISAO_BLOQUEADA',
+        'Essa divisão ainda está fechada: suba pela corrida de promoção.',
+      );
+    }
     if (ativa && !pedido.recomecar) {
       throw new ErroDaGaragem(
         409,
@@ -1408,7 +1554,14 @@ export class Corridas {
     const semente = novaSemente(this.relogio.sortear);
     const calendario = calendarioDaCarreira(semente);
     const circuito = this.circuito(calendario[0] ?? 'interlagos');
-    const oficiais = carrosOficiais(this.grid.atual(), circuito, semente, 'seco', 1);
+    const daDivisao = divisao === 'f1' ? null : gridDaDivisao(divisao, semente);
+    const oficiais = carrosOficiais(
+      daDivisao?.grid ?? this.grid.atual(),
+      circuito,
+      semente,
+      'seco',
+      1,
+    );
     const carros = [paraLargada(meu, 'medio', 'normal'), ...oficiais];
     const motor = new CorridaAoVivo({ semente, circuito, voltas: 12, carros });
     const minha = motor.ritmoNaLargada(0);
@@ -1428,11 +1581,264 @@ export class Corridas {
       carro: carro.nome,
       semente,
       calendario,
-      rival: { id: rival.piloto.id, nome: rival.piloto.nome, equipe: rival.equipe },
+      divisao,
+      rival: {
+        id: rival.piloto.id,
+        nome: rival.piloto.nome,
+        equipe: daDivisao?.nomesDasEquipes[rival.equipe] ?? rival.equipe,
+      },
       // O carro fica travado: os GPs correm com ele, mesmo que a vaga mude.
       carroGuardado: carro,
     });
     return this.carreiraParaTela(criada);
+  }
+
+  /**
+   * A jornada guardada (ou a de quem nunca correu). Quem já tinha carreira na
+   * F1 antes das divisões continua com a F1 liberada.
+   */
+  private async jornadaGuardada(usuarioId: string): Promise<JornadaGuardada> {
+    const repositorio = this.repositorio();
+    const guardada = await repositorio.jornada(usuarioId);
+    if (guardada) return guardada;
+    const nova = jornadaNova(usuarioId, diaDaCorrida(this.relogio.agora()));
+    const ativa = await repositorio.carreiraAtiva(usuarioId);
+    return ativa?.divisao === 'f1' ? { ...nova, divisao: 'f1' } : nova;
+  }
+
+  /**
+   * O piloto da F1 com o ritmo mais parecido com o do carro (o rival do mês
+   * quando você não escolheu um amigo). Null sem carro ou sem grid.
+   */
+  private rivalDoGrid(
+    carro: CarroNaLargada,
+    temporada: string,
+    anteriores: RivalDTO['anteriores'],
+  ) {
+    const circuito = this.circuito('interlagos');
+    const semente = 1 + (Number(temporada.replace('-', '')) % 1000);
+    const oficiais = carrosOficiais(this.grid.atual(), circuito, semente, 'seco', 1);
+    const carros = [carro, ...oficiais];
+    const motor = new CorridaAoVivo({ semente, circuito, voltas: 12, carros });
+    const minha = motor.ritmoNaLargada(0);
+    const perto = oficiais
+      .map((oficial, indice) => ({
+        oficial,
+        distancia: Math.abs(motor.ritmoNaLargada(indice + 1) - minha),
+      }))
+      .sort((a, b) => a.distancia - b.distancia)[0]?.oficial;
+    if (!perto?.piloto) return null;
+    return rivalNovo(
+      { id: perto.piloto.id, nome: perto.piloto.nome, equipe: perto.equipe, tipo: 'piloto' },
+      temporada,
+      anteriores,
+    );
+  }
+
+  /** O carro da primeira vaga, pronto para a pista (null sem carro). */
+  private async carroDaPrimeiraVaga(usuarioId: string) {
+    const vaga = await this.primeiraVaga(usuarioId);
+    if (vaga === null) return null;
+    const { carro, inventario } = await this.carroDaVaga(usuarioId, vaga).catch(() => ({
+      carro: null,
+      inventario: null,
+    }));
+    if (!carro) return null;
+    const naPista = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
+    return naPista ? { carro: naPista, inventario } : null;
+  }
+
+  /**
+   * Põe a jornada em dia: vira o mês do rival (pagando o prêmio de quem
+   * venceu) e sorteia o rival do grid quando não há. Guarda se mudou.
+   */
+  private async jornadaEmDia(usuarioId: string, carro?: CarroNaLargada | null) {
+    const repositorio = this.repositorio();
+    const temporada = temporadaDoRival(this.relogio.agora());
+    const antes = await this.jornadaGuardada(usuarioId);
+    const virada = virarMesDoRival(antes.rival, temporada);
+    let rival = virada.rival;
+    if (!rival) {
+      const primeiro = carro ? null : await this.carroDaPrimeiraVaga(usuarioId);
+      const meu = carro ?? (primeiro ? paraLargada(primeiro.carro, 'medio', 'normal') : null);
+      rival = meu ? this.rivalDoGrid(meu, temporada, virada.anteriores) : null;
+    }
+    const jornada = { ...antes, rival };
+    if (virada.premio > 0) {
+      await this.loja.alterar(usuarioId, (atual) => ({
+        carteira: { ...atual, creditos: atual.creditos + virada.premio },
+        resultado: null,
+      }));
+    }
+    if (
+      JSON.stringify(jornada) !== JSON.stringify(antes) ||
+      !(await repositorio.jornada(usuarioId))
+    ) {
+      await repositorio.guardarJornada(usuarioId, jornada);
+    }
+    return { jornada, premio: virada.premio };
+  }
+
+  /**
+   * A jornada no fim de uma corrida sozinho: o duelo contra o rival do mês
+   * (se ele correu) e os contratos (os cumpridos pagam e são trocados).
+   */
+  private async fecharJornada(sessao: Sessao): Promise<JornadaNaCorridaDTO | null> {
+    if (!this.guardadas) return null;
+    const { usuarioId, corrida } = sessao;
+    const carro = sessao.carros[0];
+    const emDia = await this.jornadaEmDia(usuarioId, carro ?? null);
+    let { jornada } = emDia;
+    const chegada = corrida.chegada;
+    const hoje = diaDaCorrida(this.relogio.agora());
+
+    const rival = jornada.rival;
+    const indiceDoRival = !rival
+      ? -1
+      : rival.tipo === 'piloto'
+        ? sessao.carros.findIndex((item) => item.id === `oficial:${rival.id}`)
+        : sessao.rival !== null && sessao.rivalApelido?.toLowerCase() === rival.id.toLowerCase()
+          ? sessao.rival
+          : -1;
+    let duelo: JornadaNaCorridaDTO['rival'] = null;
+    if (rival && indiceDoRival > 0) {
+      const atualizado = somarDuelo(rival, {
+        quando: hoje,
+        circuito: sessao.circuito.id,
+        voce: chegada.indexOf(0) + 1,
+        ele: chegada.indexOf(indiceDoRival) + 1,
+      });
+      jornada = { ...jornada, rival: atualizado };
+      duelo = {
+        nome: rival.nome,
+        venceu: chegada.indexOf(0) < chegada.indexOf(indiceDoRival),
+        vitorias: atualizado.vitorias,
+        derrotas: atualizado.derrotas,
+      };
+    }
+
+    const grid = sessao.largada.grid ?? corrida.historico[0]?.ordem ?? [];
+    const resultado = resultadoParaContrato(
+      corrida.historico,
+      chegada,
+      grid,
+      sessao.circuito.id,
+      indiceDoRival > 0 ? indiceDoRival : null,
+    );
+    const conferidos = conferirContratos(jornada, resultado, `${usuarioId}:${sessao.id}`);
+    await this.repositorio().guardarJornada(usuarioId, conferidos.jornada);
+    if (conferidos.creditos > 0) {
+      await this.loja.alterar(usuarioId, (atual) => ({
+        carteira: { ...atual, creditos: atual.creditos + conferidos.creditos },
+        resultado: null,
+      }));
+    }
+    return {
+      contratos: conferidos.cumpridos,
+      creditosDosContratos: conferidos.creditos,
+      ...(emDia.premio > 0 ? { premioDoRival: emDia.premio } : {}),
+      rival: duelo,
+    };
+  }
+
+  /**
+   * A jornada para a tela: a divisão liberada, a maestria das peças do carro
+   * da primeira vaga (com o ganho medido no motor, em segundos por volta), os
+   * contratos e o rival do mês.
+   */
+  async jornada(usuarioId: string): Promise<JornadaDTO> {
+    const primeiro = await this.carroDaPrimeiraVaga(usuarioId);
+    const { jornada } = await this.jornadaEmDia(
+      usuarioId,
+      primeiro ? paraLargada(primeiro.carro, 'medio', 'normal') : null,
+    );
+    const hoje = diaDaCorrida(this.relogio.agora());
+    return {
+      divisao: jornada.divisao,
+      maestria: primeiro ? this.maestriaDoCarro(primeiro.carro, primeiro.inventario) : [],
+      contratos: {
+        ativos: jornada.contratos.ativos,
+        trocasRestantes: trocasRestantes(jornada, hoje),
+        cumpridos: jornada.contratos.cumpridos,
+      },
+      rival: jornada.rival,
+    };
+  }
+
+  /** A maestria de cada peça paga, com o ganho medido numa pista que combina com ela. */
+  private maestriaDoCarro(carro: CarroNaCorrida, inventario: InventarioDTO | null | undefined) {
+    if (!carro.montagem) return [];
+    const voltas = inventario?.oficina?.maestria ?? {};
+    return pecasComMaestria(carro.montagem).map(({ categoria, peca }) => {
+      const chave = `${categoria}:${peca}`;
+      const barra = maestriaDaPeca(categoria, peca, voltas[chave] ?? 0);
+      const pista = this.circuito(barra.pistas[0] ?? 'interlagos');
+      const so = { [chave]: voltas[chave] ?? 0 };
+      const bonus = bonusDaMaestria(
+        carro.montagem as NonNullable<typeof carro.montagem>,
+        so,
+        pista,
+      );
+      const com = {
+        ...carro,
+        atributos: comMaestria(carro.atributos, bonus) as CarroNaCorrida['atributos'],
+      };
+      const motor = new CorridaAoVivo({
+        semente: 1,
+        circuito: pista,
+        voltas: 12,
+        carros: [paraLargada(carro, 'medio', 'normal'), paraLargada(com, 'medio', 'normal')],
+      });
+      const ganho = (motor.ritmoNaLargada(1) - motor.ritmoNaLargada(0)) * SEGUNDOS_POR_PONTO;
+      return { ...barra, ganho: Math.round(ganho * 1000) / 1000 };
+    });
+  }
+
+  /** Troca um contrato por outro (uma vez por dia). */
+  async trocarContrato(usuarioId: string, id: string): Promise<JornadaDTO> {
+    const hoje = diaDaCorrida(this.relogio.agora());
+    const jornada = await this.jornadaGuardada(usuarioId);
+    const trocada = trocarContrato(jornada, id, hoje, `${usuarioId}:troca:${hoje}:${id}`);
+    if (!trocada) {
+      throw new ErroDaGaragem(
+        409,
+        'SEM_TROCA',
+        'Você já trocou um contrato hoje (ou ele não existe mais). Volte amanhã.',
+      );
+    }
+    await this.repositorio().guardarJornada(usuarioId, trocada);
+    return this.jornada(usuarioId);
+  }
+
+  /**
+   * Escolhe um amigo como rival do mês (o placar do mês recomeça contra ele)
+   * ou, sem apelido, volta para o piloto do grid.
+   */
+  async escolherRival(usuarioId: string, apelido: string | undefined): Promise<JornadaDTO> {
+    const temporada = temporadaDoRival(this.relogio.agora());
+    const { jornada } = await this.jornadaEmDia(usuarioId);
+    const anteriores = jornada.rival?.anteriores ?? [];
+    let rival: RivalDTO | null;
+    if (apelido) {
+      const amigo = await this.carroDoAmigo(usuarioId, apelido);
+      rival = rivalNovo(
+        {
+          id: amigo.apelido ?? apelido.replace(/^@/, ''),
+          nome: amigo.apelido ?? apelido.replace(/^@/, ''),
+          equipe: amigo.carro.equipe,
+          tipo: 'amigo',
+        },
+        temporada,
+        anteriores,
+      );
+    } else {
+      const primeiro = await this.carroDaPrimeiraVaga(usuarioId);
+      rival = primeiro
+        ? this.rivalDoGrid(paraLargada(primeiro.carro, 'medio', 'normal'), temporada, anteriores)
+        : null;
+    }
+    await this.repositorio().guardarJornada(usuarioId, { ...jornada, rival });
+    return this.jornada(usuarioId);
   }
 
   /** As carreiras terminadas, dos campeões para baixo. */

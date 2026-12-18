@@ -26,7 +26,8 @@ import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cen
 import type { Idioma } from '../../shared/i18n/idioma';
 import { PINTURAS } from '../garagem/pinturas';
 import { FABRICANTES_EN } from './catalogo.en';
-import { tintaPorId } from '../garagem/tintas';
+import { APELIDOS_DO_TRIBUTO, TINTA_TRIBUTO, tintaPorId } from '../garagem/tintas';
+import { liberarTributo } from '../../shared/lib/senna';
 
 export {
   type Ajustes,
@@ -535,7 +536,10 @@ export function paraParametros(
 
 /** @param livre god mode: qualquer peça entra, sem teto nem nível. */
 export function deParametros(parametros: URLSearchParams, livre = false) {
-  const equipe = equipePorId(parametros.get('equipe'));
+  // A pintura secreta (?pintura=senna) vem com o carro dela, a McLaren.
+  const pedidaDoTributo = APELIDOS_DO_TRIBUTO.has(parametros.get('pintura') ?? '');
+  if (pedidaDoTributo) liberarTributo();
+  const equipe = equipePorId(pedidaDoTributo ? TINTA_TRIBUTO.equipe : parametros.get('equipe'));
 
   if (!equipe) {
     return null;
@@ -551,7 +555,7 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
     }
   }
 
-  const tinta = parametros.get('pintura');
+  const tinta = pedidaDoTributo ? TINTA_TRIBUTO.id : parametros.get('pintura');
 
   return {
     equipe,

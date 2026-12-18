@@ -900,7 +900,7 @@ export function CorridaAoVivoTela({
       // Os pilotos de verdade pelo sobrenome; as corridas antigas, pela equipe.
       if (carro.piloto) return carro.piloto.nome.split(' ').at(-1) ?? carro.piloto.sigla;
       return carro.id.startsWith('oficial:')
-        ? (equipePorId(carro.equipe)?.nome ?? carro.equipe)
+        ? (carro.nomeDaEquipe ?? equipePorId(carro.equipe)?.nome ?? carro.equipe)
         : carro.nome;
     },
     [corrida, voce, fonte, meuNome],
@@ -2118,7 +2118,7 @@ export function CorridaAoVivoTela({
                 className={st.nomeNaTorre}
                 title={
                   corrida.carros[indice]?.piloto
-                    ? `${corrida.carros[indice]?.piloto?.nome} · ${equipePorId(corrida.carros[indice]?.equipe ?? null)?.nome ?? ''}`
+                    ? `${corrida.carros[indice]?.piloto?.nome} · ${corrida.carros[indice]?.nomeDaEquipe ?? equipePorId(corrida.carros[indice]?.equipe ?? null)?.nome ?? ''}`
                     : undefined
                 }
               >

@@ -10,7 +10,7 @@ const TEXTOS = {
   pt: {
     titulo: 'Corridas',
     pontos: 'Pontos',
-    divisao: 'Divisão',
+    divisao: 'Divisão no ranking',
     vitorias: 'Vitórias',
     ultimas: 'Últimas corridas',
     nenhuma: 'Nenhuma corrida ainda.',
@@ -23,7 +23,7 @@ const TEXTOS = {
   en: {
     titulo: 'Races',
     pontos: 'Points',
-    divisao: 'Division',
+    divisao: 'Ranking division',
     vitorias: 'Wins',
     ultimas: 'Latest races',
     nenhuma: 'No races yet.',

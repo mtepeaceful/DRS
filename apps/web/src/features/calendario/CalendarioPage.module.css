@@ -413,3 +413,76 @@
     white-space: normal;
   }
 }
+
+/* Troca de temporada (a atual e a próxima). */
+.anos {
+  display: flex;
+  gap: 6px;
+}
+
+.ano,
+.anoAtivo {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--cor-linha);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.anoAtivo {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.seloSprint {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cor-corrida);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* Corrida que ainda vai acontecer: a linha e os horários abertos sob demanda. */
+.futura {
+  display: grid;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.futura > .etapa {
+  border: 0;
+  background: none;
+}
+
+.horarios {
+  padding: 0 20px 12px calc(20px + 3ch + 20px + 4.5rem + 20px);
+}
+
+.horarios > summary {
+  width: fit-content;
+  color: var(--cor-texto-suave);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.horarios[open] > summary {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .horarios {
+    padding-left: 20px;
+  }
+}

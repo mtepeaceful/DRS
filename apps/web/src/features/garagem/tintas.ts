@@ -761,13 +761,55 @@ export const TINTAS: readonly Tinta[] = [
   },
 ];
 
+/**
+ * A pintura secreta "Tributo": vermelho e branco como a McLaren de 1988, com
+ * as três faixas do capacete (amarelo, verde e azul) na lateral. Sem nome,
+ * logo ou patrocinador: é uma homenagem desenhada aqui. Fica fora da lista
+ * das pinturas da temporada e só aparece na garagem depois de achada.
+ */
+export const TINTA_TRIBUTO: Tinta = {
+  id: 'tributo-senna',
+  equipe: 'mclaren',
+  modelo: 'mcl40',
+  nome: { pt: 'Tributo', en: 'Tribute' },
+  corrida: { pt: 'Pintura secreta', en: 'Secret livery' },
+  data: '1988-10-30',
+  historia: {
+    pt: 'Vermelho e branco como o carro do primeiro título, em 1988, e as cores do capacete na lateral. Uma homenagem ao Ayrton Senna.',
+    en: 'Red and white like the car of the first title, in 1988, with the helmet colours down the side. A tribute to Ayrton Senna.',
+  },
+  cores: [
+    ['#ff6400', '#d0021b'],
+    ['#095164', '#f4f4f2'],
+    ['#222053', '#f4f4f2'],
+  ],
+  logos: '#141414',
+  numero: '#141414',
+  asas: '#d0021b',
+  desenho: [
+    { tipo: 'faixa', cor: '#ffd400', vista: 'lado', area: { x: [-1.6, 1.5], y: [0.5, 0.56] } },
+    { tipo: 'faixa', cor: '#009c3b', vista: 'lado', area: { x: [-1.6, 1.5], y: [0.44, 0.5] } },
+    { tipo: 'faixa', cor: '#1d3f9e', vista: 'lado', area: { x: [-1.6, 1.5], y: [0.38, 0.44] } },
+  ],
+  acento: '#ffd400',
+  amostra: ['#d0021b', '#f4f4f2', '#ffd400'],
+};
+
+/** Os apelidos da pintura secreta no link (?pintura=senna). */
+export const APELIDOS_DO_TRIBUTO = new Set(['senna', 'tributo', TINTA_TRIBUTO.id]);
+
 export function tintaPorId(id: string | null | undefined) {
+  if (id && APELIDOS_DO_TRIBUTO.has(id)) return TINTA_TRIBUTO;
   return TINTAS.find((tinta) => tinta.id === id);
 }
 
-/** As pinturas especiais de uma equipe da montagem, da mais nova para a mais antiga. */
-export function tintasDaEquipe(equipe: string) {
-  return TINTAS.filter((tinta) => tinta.equipe === equipe).sort((a, b) =>
+/**
+ * As pinturas especiais de uma equipe da montagem, da mais nova para a mais
+ * antiga (com a secreta no fim, se já foi achada).
+ */
+export function tintasDaEquipe(equipe: string, comSecreta = false) {
+  const lista = TINTAS.filter((tinta) => tinta.equipe === equipe).sort((a, b) =>
     b.data.localeCompare(a.data),
   );
+  return comSecreta && equipe === TINTA_TRIBUTO.equipe ? [...lista, TINTA_TRIBUTO] : lista;
 }

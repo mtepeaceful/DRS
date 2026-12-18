@@ -1,0 +1,278 @@
+.topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 36px;
+}
+
+.abertura {
+  display: grid;
+  gap: 12px;
+}
+
+.sobretitulo {
+  color: #f6d21c;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.titulo {
+  font-size: clamp(2.8rem, 8vw, 5.6rem);
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.resumo {
+  max-width: 56ch;
+  color: var(--cor-texto-suave);
+}
+
+.tributo {
+  padding: 10px 14px;
+  border-left: 3px solid #0f8a3c;
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie);
+  font-size: 0.9rem;
+}
+
+.capacete {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 420px;
+  justify-self: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(55% 55% at 50% 55%, rgb(246 210 28 / 0.16), transparent 70%),
+    radial-gradient(70% 70% at 50% 50%, rgb(18 60 156 / 0.18), transparent 75%);
+}
+
+.capacete canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.capacete[data-sem-webgl] {
+  background:
+    radial-gradient(circle at 50% 42%, #f6d21c 0 34%, transparent 35%),
+    radial-gradient(circle at 50% 50%, rgb(18 60 156 / 0.25), transparent 70%);
+}
+
+.secao {
+  margin-bottom: 40px;
+}
+
+.tituloDaSecao {
+  margin-bottom: 14px;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 800;
+}
+
+.texto {
+  max-width: 64ch;
+  margin-bottom: 10px;
+  color: var(--cor-texto-suave);
+}
+
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.numeros li {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.numeros strong {
+  color: #f6d21c;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.numeros span {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.vidaComFotos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.linha {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linha li {
+  position: relative;
+  padding: 0 0 18px 22px;
+  border-left: 2px solid var(--cor-linha-forte);
+}
+
+.linha li::before {
+  position: absolute;
+  top: 4px;
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #0f8a3c;
+  border-radius: 50%;
+  background: var(--cor-fundo, #0b0d12);
+  content: '';
+}
+
+.linha li:last-child {
+  border-left-color: transparent;
+}
+
+.linha h3,
+.eternas h3 {
+  margin: 2px 0 4px;
+  font-size: 1.05rem;
+}
+
+.linha p,
+.eternas p {
+  color: var(--cor-texto-suave);
+  font-size: 0.95rem;
+}
+
+.ano {
+  color: #f6d21c;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.colunaDeFotos {
+  display: grid;
+  gap: 14px;
+}
+
+.foto {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.foto img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-superficie-alta);
+}
+
+.foto[data-retrato] img {
+  aspect-ratio: 3 / 4;
+  object-position: 50% 20%;
+}
+
+.foto[data-sem-foto] img {
+  display: none;
+}
+
+.foto figcaption {
+  display: grid;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+
+.credito {
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+}
+
+.credito a {
+  color: inherit;
+}
+
+.eternas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.eternas li {
+  padding: 16px;
+  border: 1px solid var(--cor-linha);
+  border-top: 3px solid #123c9c;
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.monaco,
+.legado {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.anosDeMonaco {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.anosDeMonaco li {
+  padding: 6px 12px;
+  border: 1px solid #f6d21c;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.carros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.rodape {
+  display: grid;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--cor-linha);
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+@media (width <= 760px) {
+  .topo,
+  .vidaComFotos,
+  .monaco,
+  .legado {
+    grid-template-columns: 1fr;
+  }
+
+  .capacete {
+    max-width: 300px;
+  }
+}

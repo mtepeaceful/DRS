@@ -214,6 +214,10 @@ export const rotas: RouteObject[] = [
           })),
       },
       {
+        path: 'senna',
+        lazy: () => import('../features/senna/SennaPage').then((m) => ({ Component: m.SennaPage })),
+      },
+      {
         path: 'historia/drs',
         lazy: () =>
           import('../features/historia-do-drs/HistoriaDoDrsPage').then((m) => ({

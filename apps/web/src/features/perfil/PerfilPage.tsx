@@ -9,6 +9,7 @@ import { useUsuario } from '../conta/api';
 import { CarroExposto } from '../montagem/CarroExposto';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
+import { BlocoDoRival } from './BlocoDoRival';
 import { CorridasDoPerfil } from './CorridasDoPerfil';
 import { apelidoDoEndereco, caminhoDoPerfil, perfilPublico } from './api';
 import { Compartilhar } from './Compartilhar';
@@ -170,6 +171,7 @@ function Perfil({ apelido }: { apelido: string }) {
         </Aviso>
       )}
       {perfil.data.corridas && <CorridasDoPerfil corridas={perfil.data.corridas} />}
+      {perfil.data.rival && <BlocoDoRival rival={perfil.data.rival} />}
     </>
   );
 }

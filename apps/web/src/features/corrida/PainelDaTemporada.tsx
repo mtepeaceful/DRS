@@ -5,7 +5,11 @@ import {
   type CarreiraDoJogoDTO,
   circuitoDaCorrida,
   type DesafioDaSemanaDTO,
+  BONUS_DA_PROMOCAO,
+  DIVISOES_DA_CARREIRA,
+  type DivisaoDaCarreira,
   GPS_DA_CARREIRA,
+  POSICAO_DA_PROMOCAO,
   TENTATIVAS_DA_SEMANA,
 } from '@drs/contracts';
 import { useState } from 'react';
@@ -14,6 +18,7 @@ import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { equipePorId } from '../montagem/catalogo';
 import { formatarCreditos } from '../montagem/loja';
+import { nomeDaDivisao } from '../jornada/textos';
 import { caminhoDoPerfil } from '../perfil/api';
 import { objetivoNoTexto, TEXTOS_DA_CORRIDA } from './textos';
 import styles from './Corrida.module.css';
@@ -38,10 +43,17 @@ const TEXTOS = {
     precisaConta: 'Entre na sua conta para correr o desafio da semana.',
     entrar: 'Entrar',
     // Carreira
-    semCarreira: `Uma temporada de ${GPS_DA_CARREIRA} GPs com o carro da vaga escolhida: classificação, pontos da F1 e um rival fixo do seu nível. A cada GP o chefe de equipe passa um objetivo (+${BONUS_DO_OBJETIVO} créditos). Campeão: +${BONUS_DO_TITULO}.`,
+    semCarreira: `Comece no Kart e suba até a F1: cada temporada tem ${GPS_DA_CARREIRA} GPs contra os pilotos da divisão, classificação, pontos da F1 e um rival fixo do seu nível. A cada GP o chefe de equipe passa um objetivo (+${BONUS_DO_OBJETIVO} créditos). Campeão: +${BONUS_DO_TITULO}.`,
+    divisoes: 'Divisão',
+    bloqueada: 'fechada: suba pela corrida de promoção',
+    meta: (meta: number, pontos: number) =>
+      `Meta da temporada: ${meta} pontos (você tem ${pontos}). Bateu a meta, ganha a corrida de promoção: pódio nela (top ${POSICAO_DA_PROMOCAO}) sobe você de divisão e paga +${BONUS_DA_PROMOCAO} créditos.`,
+    corridaDePromocao: 'Corrida de promoção: termine no pódio para subir!',
+    promovido: (divisao: string) => `Promovido! A ${divisao} está liberada.`,
+    falhou: 'Desta vez não deu para subir. Comece outra temporada e tente de novo.',
     comecar: 'Começar a carreira com este carro',
     comecando: 'Começando…',
-    proximoGp: (gp: number, pista: string) => `GP ${gp} de ${GPS_DA_CARREIRA}: ${pista}`,
+    proximoGp: (gp: number, total: number, pista: string) => `GP ${gp} de ${total}: ${pista}`,
     rival: (nome: string, equipe: string) => `Seu rival: ${nome} (${equipe}).`,
     carroDaCarreira: (carro: string, vaga: number) => `Com ${carro} (vaga ${vaga}).`,
     calendario: 'Calendário',
@@ -83,10 +95,17 @@ const TEXTOS = {
     anterior: 'Last week’s winners',
     precisaConta: 'Sign in to race the weekly challenge.',
     entrar: 'Sign in',
-    semCarreira: `A ${GPS_DA_CARREIRA}-GP season with the car in the chosen slot: qualifying, F1 points and a fixed rival at your level. Each GP the team boss sets an objective (+${BONUS_DO_OBJETIVO} credits). Champion: +${BONUS_DO_TITULO}.`,
+    semCarreira: `Start in karting and climb to F1: each season has ${GPS_DA_CARREIRA} GPs against that series’ drivers, qualifying, F1 points and a fixed rival at your level. Each GP the team boss sets an objective (+${BONUS_DO_OBJETIVO} credits). Champion: +${BONUS_DO_TITULO}.`,
+    divisoes: 'Series',
+    bloqueada: 'locked: move up through the promotion race',
+    meta: (meta: number, pontos: number) =>
+      `Season target: ${meta} points (you have ${pontos}). Hit it and you get the promotion race: a podium there (top ${POSICAO_DA_PROMOCAO}) moves you up and pays +${BONUS_DA_PROMOCAO} credits.`,
+    corridaDePromocao: 'Promotion race: finish on the podium to move up!',
+    promovido: (divisao: string) => `Promoted! ${divisao} is unlocked.`,
+    falhou: 'Not this time. Start another season and try again.',
     comecar: 'Start the career with this car',
     comecando: 'Starting…',
-    proximoGp: (gp: number, pista: string) => `GP ${gp} of ${GPS_DA_CARREIRA}: ${pista}`,
+    proximoGp: (gp: number, total: number, pista: string) => `GP ${gp} of ${total}: ${pista}`,
     rival: (nome: string, equipe: string) => `Your rival: ${nome} (${equipe}).`,
     carroDaCarreira: (carro: string, vaga: number) => `With ${carro} (slot ${vaga}).`,
     calendario: 'Calendar',
@@ -220,7 +239,52 @@ interface PropsDaCarreira {
   conectado: boolean;
   podeComecar: boolean;
   comecando: boolean;
-  aoComecar: (recomecar: boolean) => void;
+  /** A divisão mais alta liberada (null enquanto a jornada carrega). */
+  liberada: DivisaoDaCarreira | null;
+  /** God mode: todas abertas. */
+  todasAbertas?: boolean;
+  aoComecar: (recomecar: boolean, divisao: DivisaoDaCarreira) => void;
+}
+
+/** Os botões de divisão: as liberadas para escolher, as outras com cadeado. */
+function EscolhaDaDivisao({
+  liberada,
+  escolhida,
+  todasAbertas,
+  aoEscolher,
+}: {
+  liberada: DivisaoDaCarreira;
+  escolhida: DivisaoDaCarreira;
+  todasAbertas: boolean;
+  aoEscolher: (divisao: DivisaoDaCarreira) => void;
+}) {
+  const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  const ate = DIVISOES_DA_CARREIRA.indexOf(liberada);
+  return (
+    <div className={styles.grupo} role="group" aria-label={t.divisoes}>
+      <p className={styles.legenda}>{t.divisoes}</p>
+      <div className={styles.modos}>
+        {DIVISOES_DA_CARREIRA.map((divisao, indice) => {
+          const aberta = todasAbertas || indice <= ate;
+          return (
+            <button
+              key={divisao}
+              type="button"
+              className={divisao === escolhida ? styles.modoAtivo : styles.modo}
+              aria-pressed={divisao === escolhida}
+              disabled={!aberta}
+              title={aberta ? undefined : t.bloqueada}
+              onClick={() => aoEscolher(divisao)}
+            >
+              {aberta ? '' : '🔒 '}
+              {nomeDaDivisao(divisao, idioma)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 /** O modo carreira: o calendário, o campeonato, o rival e os campeões. */
@@ -230,12 +294,16 @@ export function PainelDaCarreira({
   conectado,
   podeComecar,
   comecando,
+  liberada,
+  todasAbertas = false,
   aoComecar,
 }: PropsDaCarreira) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const [confirmando, setConfirmando] = useState(false);
+  const [escolhida, setEscolhida] = useState<DivisaoDaCarreira | null>(null);
   const ativa = carreira && !carreira.terminada ? carreira : null;
+  const divisao = escolhida ?? liberada ?? 'kart';
 
   const listaDeCampeoes = campeoes.length > 0 && (
     <>
@@ -272,13 +340,27 @@ export function PainelDaCarreira({
         {carreira?.terminada && carreira.posicaoFinal !== null && (
           <p className={styles.legenda}>{t.terminada(carreira.posicaoFinal)}</p>
         )}
+        {carreira?.terminada && carreira.promocao === 'promovido' && liberada && (
+          <p className={styles.chegadaSua}>🏆 {t.promovido(nomeDaDivisao(liberada, idioma))}</p>
+        )}
+        {carreira?.terminada && carreira.promocao === 'falhou' && (
+          <p className={styles.detalhe}>{t.falhou}</p>
+        )}
         <p className={styles.detalhe}>{t.semCarreira}</p>
+        {liberada && (
+          <EscolhaDaDivisao
+            liberada={liberada}
+            escolhida={divisao}
+            todasAbertas={todasAbertas}
+            aoEscolher={setEscolhida}
+          />
+        )}
         <div className={styles.acoes}>
           <button
             type="button"
             className={botao.primario}
-            disabled={!podeComecar || comecando}
-            onClick={() => aoComecar(false)}
+            disabled={!podeComecar || comecando || !liberada}
+            onClick={() => aoComecar(false, divisao)}
           >
             {comecando ? t.comecando : carreira ? t.nova : t.comecar}
           </button>
@@ -292,8 +374,21 @@ export function PainelDaCarreira({
   return (
     <div className={styles.grupo}>
       <p className={styles.legenda}>
-        {t.proximoGp(ativa.gp + 1, nomeDaPista(ativa.calendario[ativa.gp] ?? ''))}
+        {nomeDaDivisao(ativa.divisao, idioma)} ·{' '}
+        {t.proximoGp(
+          ativa.gp + 1,
+          ativa.calendario.length,
+          nomeDaPista(ativa.calendario[ativa.gp] ?? ''),
+        )}
       </p>
+      {ativa.promocao === 'pendente' && (
+        <p className={styles.chegadaSua}>🏁 {t.corridaDePromocao}</p>
+      )}
+      {ativa.divisao !== 'f1' && ativa.promocao === 'nenhuma' && (
+        <p className={styles.detalhe}>
+          {t.meta(ativa.metaDePontos, ativa.campeonato.find((linha) => linha.voce)?.pontos ?? 0)}
+        </p>
+      )}
       <p className={styles.detalhe}>
         {t.carroDaCarreira(ativa.carro, ativa.vaga + 1)} {t.rival(ativa.rival.nome, equipeDoRival)}
       </p>
@@ -380,7 +475,7 @@ export function PainelDaCarreira({
             disabled={comecando || !podeComecar}
             onClick={() => {
               setConfirmando(false);
-              aoComecar(true);
+              aoComecar(true, ativa.divisao);
             }}
           >
             {t.confirmar}

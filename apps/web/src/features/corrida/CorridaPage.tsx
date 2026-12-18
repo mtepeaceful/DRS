@@ -13,7 +13,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
-import { useUsuario } from '../conta/api';
+import { useGodMode, useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { SaldoDaGaragem } from '../montagem/SaldoDaGaragem';
@@ -27,8 +27,10 @@ import {
   useCriarDesafio,
   useCriarSala,
   useDesafioDaSemana,
+  useJornada,
   useProgresso,
 } from './api';
+import { PainelDaJornada } from '../jornada/PainelDaJornada';
 import { PainelDaCarreira, PainelDaSemana } from './PainelDaTemporada';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
@@ -105,9 +107,10 @@ const TEXTOS = {
     semanaResumo: `Toda segunda sai uma pista e um clima iguais para todo mundo. Você tem 3 tentativas; vale a melhor. Créditos pela posição: de ${PREMIOS.semana.primeiro} (1º) a ${PREMIOS.semana.ultimo} (último).`,
     correrSemana: 'Correr a tentativa',
     abaCarreira: 'Carreira',
+    jornada: 'Sua jornada',
     retomada: 'Continuando de onde parou',
     carreira: 'Modo carreira',
-    carreiraResumo: `6 GPs, pontos da F1 e um rival fixo. Créditos por GP: de ${PREMIOS.carreira.primeiro} (1º) a ${PREMIOS.carreira.ultimo} (último), mais o bônus do objetivo.`,
+    carreiraResumo: `Do Kart à F1: 6 GPs por temporada, pontos da F1, rival fixo e corrida de promoção. Créditos por GP: de ${PREMIOS.carreira.primeiro} (1º) a ${PREMIOS.carreira.ultimo} (último), mais o bônus do objetivo.`,
     correrGp: 'Largar o GP',
     novaPorCima: 'Largar uma corrida nova?',
     novaPorCimaTexto: (pista: string, volta: number, total: number) =>
@@ -175,9 +178,10 @@ const TEXTOS = {
     semanaResumo: `Every Monday brings a track and weather that are the same for everyone. You get 3 tries; the best counts. Credits by position: from ${PREMIOS.semana.primeiro} (P1) to ${PREMIOS.semana.ultimo} (last).`,
     correrSemana: 'Race your try',
     abaCarreira: 'Career',
+    jornada: 'Your journey',
     retomada: 'Picking up where you left off',
     carreira: 'Career mode',
-    carreiraResumo: `6 GPs, F1 points and a fixed rival. Credits per GP: from ${PREMIOS.carreira.primeiro} (P1) to ${PREMIOS.carreira.ultimo} (last), plus the objective bonus.`,
+    carreiraResumo: `From karting to F1: 6 GPs a season, F1 points, a fixed rival and a promotion race. Credits per GP: from ${PREMIOS.carreira.primeiro} (P1) to ${PREMIOS.carreira.ultimo} (last), plus the objective bonus.`,
     correrGp: 'Start the GP',
     novaPorCima: 'Start a new race?',
     novaPorCimaTexto: (pista: string, volta: number, total: number) =>
@@ -239,6 +243,8 @@ export function CorridaPage() {
   const semana = useDesafioDaSemana(conectado && modo === 'semana').data;
   const carreira = useCarreira(conectado && modo === 'carreira').data;
   const progresso = useProgresso(conectado).data;
+  const jornada = useJornada(conectado).data;
+  const godMode = useGodMode();
   const campeoes = useQuery({ ...campeoesDaCarreira, enabled: modo === 'carreira' }).data;
   const criarCarreira = useCriarCarreira();
   const atualizarTemporada = useAtualizarTemporada();
@@ -358,7 +364,7 @@ export function CorridaPage() {
       if (!resultado) return;
       setFim({ fim: resultado, abandonou });
       if (conectado) atualizarCarteira(resultado);
-      if (resultado.semana || resultado.carreira) atualizarTemporada();
+      if (resultado.semana || resultado.carreira || resultado.jornada) atualizarTemporada();
     },
     [conectado, atualizarCarteira, atualizarTemporada],
   );
@@ -678,7 +684,11 @@ export function CorridaPage() {
                 conectado={conectado}
                 podeComecar={Boolean(carro)}
                 comecando={criarCarreira.isPending}
-                aoComecar={(recomecar) => criarCarreira.mutate({ vaga: vagaEscolhida, recomecar })}
+                liberada={jornada?.divisao ?? null}
+                todasAbertas={godMode.ligado}
+                aoComecar={(recomecar, divisao) =>
+                  criarCarreira.mutate({ vaga: vagaEscolhida, recomecar, divisao })
+                }
               />
             )}
             {criarCarreira.isError && (
@@ -686,6 +696,13 @@ export function CorridaPage() {
                 {mensagem(criarCarreira.error)}
               </p>
             )}
+          </section>
+        )}
+
+        {conectado && jornada && !naPista && (
+          <section className={styles.cartao} aria-label={t.jornada}>
+            <p className={styles.legenda}>{t.jornada}</p>
+            <PainelDaJornada jornada={jornada} />
           </section>
         )}
 

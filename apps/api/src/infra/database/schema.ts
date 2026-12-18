@@ -308,6 +308,10 @@ export const carreiras = pgTable(
     posicaoFinal: smallint('posicao_final'),
     /** O carro como estava quando a carreira começou: ele corre todos os GPs. */
     carroGuardado: jsonb('carro_guardado'),
+    /** A divisão (kart, f4, f3, f2, f1); as carreiras antigas são da F1. */
+    divisao: varchar({ length: 4 }).notNull().default('f1'),
+    /** A corrida de promoção: nenhuma, pendente, promovido ou falhou. */
+    promocao: varchar({ length: 10 }).notNull().default('nenhuma'),
     criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
     terminadaEm: timestamp('terminada_em', { withTimezone: true }),
   },
@@ -344,4 +348,18 @@ export const progressoDosJogadores = pgTable('progresso_dos_jogadores', {
   missoes: jsonb().notNull().default({}),
   /** Créditos das conquistas no dia (com teto). */
   creditosDoDia: integer('creditos_do_dia').notNull().default(0),
+});
+
+/**
+ * A jornada de cada piloto: a divisão da carreira já liberada, os contratos
+ * ativos e o rival do mês com o placar cara a cara.
+ */
+export const jornadaDoPiloto = pgTable('jornada_do_piloto', {
+  usuarioId: text('usuario_id')
+    .primaryKey()
+    .references(() => usuarios.id, { onDelete: 'cascade' }),
+  divisao: varchar({ length: 4 }).notNull().default('kart'),
+  contratos: jsonb().notNull(),
+  rival: jsonb(),
+  atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
 });

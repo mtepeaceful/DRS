@@ -6,6 +6,7 @@ import type { Carteira, CarteiraRepository } from '../../application/ports/carte
 import type {
   Candidato,
   CarreiraGuardada,
+  JornadaGuardada,
   CorridaRepository,
   FiltroDeCandidatos,
   NovaCarreira,
@@ -300,6 +301,7 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
   readonly tentativasDaSemana: (TentativaDaSemana & { criadaEm: Date })[] = [];
   readonly semanasPremiadas = new Set<string>();
   readonly carreiras: CarreiraGuardada[] = [];
+  private readonly jornadas = new Map<string, JornadaGuardada>();
   readonly emAndamentoPorUsuario = new Map<string, { id: string; dados: unknown }>();
   readonly progressos = new Map<string, ProgressoGuardado>();
 
@@ -507,6 +509,8 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
       objetivo: null,
       terminada: false,
       posicaoFinal: null,
+      divisao: nova.divisao ?? 'f1',
+      promocao: 'nenhuma',
       criadaEm: new Date(),
       terminadaEm: null,
     };
@@ -517,6 +521,22 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
   async atualizarCarreira(carreira: CarreiraGuardada) {
     const indice = this.carreiras.findIndex((item) => item.id === carreira.id);
     if (indice >= 0) this.carreiras[indice] = structuredClone(carreira);
+  }
+
+  async jornada(usuarioId: string) {
+    const guardada = this.jornadas.get(usuarioId);
+    return guardada ? structuredClone(guardada) : null;
+  }
+
+  async guardarJornada(usuarioId: string, jornada: JornadaGuardada) {
+    this.jornadas.set(usuarioId, structuredClone(jornada));
+  }
+
+  async rivalDoApelido(apelido: string) {
+    const dono = this.usuarios().find(
+      (usuario) => usuario.emailVerified && usuario.username === apelido.toLowerCase(),
+    );
+    return (dono && structuredClone(this.jornadas.get(dono.id)?.rival)) ?? null;
   }
 
   async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {

@@ -2,6 +2,7 @@ import {
   campeoesDaCarreiraSchema,
   type CarreiraDoJogoDTO,
   type DesafioDaSemanaDTO,
+  type JornadaDTO,
   type PedidoDeCarreiraDTO,
   type PedidoDeSalaDTO,
   type ProgressoDTO,
@@ -137,6 +138,37 @@ export function useCriarCarreira() {
   });
 }
 
+const CHAVE_DA_JORNADA = ['conta', 'jornada'] as const;
+
+/** A jornada: divisão liberada, maestria das peças, contratos e o rival do mês. */
+export function useJornada(conectado: boolean) {
+  return useQuery({
+    queryKey: CHAVE_DA_JORNADA,
+    queryFn: () => pedir<JornadaDTO>('/jornada'),
+    enabled: conectado,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+/** Troca um contrato por outro (uma vez por dia). */
+export function useTrocarContrato() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => pedir<JornadaDTO>('/contratos/trocar', { id }),
+    onSuccess: (jornada) => queryClient.setQueryData(CHAVE_DA_JORNADA, jornada),
+  });
+}
+
+/** Escolhe um amigo como rival do mês (vazio: volta para o piloto do grid). */
+export function useEscolherRival() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (apelido: string) => pedir<JornadaDTO>('/rival', { apelido }),
+    onSuccess: (jornada) => queryClient.setQueryData(CHAVE_DA_JORNADA, jornada),
+  });
+}
+
 /** Depois de uma corrida da semana ou da carreira, as listas mudam. */
 export function useAtualizarTemporada() {
   const queryClient = useQueryClient();
@@ -144,6 +176,7 @@ export function useAtualizarTemporada() {
     void queryClient.invalidateQueries({ queryKey: CHAVE_DA_SEMANA });
     void queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARREIRA });
     void queryClient.invalidateQueries({ queryKey: CHAVE_DO_PROGRESSO });
+    void queryClient.invalidateQueries({ queryKey: CHAVE_DA_JORNADA });
     void queryClient.invalidateQueries({ queryKey: ['carreira', 'campeoes'] });
   }, [queryClient]);
 }

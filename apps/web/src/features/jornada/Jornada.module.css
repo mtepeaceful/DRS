@@ -1,0 +1,234 @@
+.painel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.secao {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.titulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-family: var(--fonte-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.titulo small {
+  font-family: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.contratos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contrato {
+  display: grid;
+  gap: 6px;
+  align-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  font-size: 0.9rem;
+}
+
+.contrato strong {
+  color: #ffd36b;
+  font-family: var(--fonte-display);
+}
+
+.trocar {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.trocar:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.trocar:focus-visible {
+  outline: 2px solid var(--cor-corrida);
+  outline-offset: 2px;
+}
+
+.rival {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background:
+    linear-gradient(90deg, rgb(0 194 255 / 0.1), transparent 45%, rgb(255 60 60 / 0.1)),
+    var(--cor-superficie);
+}
+
+.placar {
+  font-family: var(--fonte-display);
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.placar span {
+  color: var(--cor-texto-suave);
+  font-size: 1.1rem;
+}
+
+.quem {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
+}
+
+.quem strong {
+  overflow: hidden;
+  color: var(--cor-texto);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duelos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duelos li {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.venceu {
+  background: var(--cor-sucesso);
+  color: #04140b;
+}
+
+.perdeu {
+  background: #3a3f4a;
+  color: var(--cor-texto-suave);
+}
+
+.escolher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.escolher input {
+  min-width: 0;
+  max-width: 180px;
+  padding: 6px 10px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.maestria {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.maestria li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(6rem, 1.4fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.nome {
+  display: grid;
+  min-width: 0;
+}
+
+.nome small {
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+}
+
+.barra {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.barra span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffb13b, #ffd36b);
+}
+
+.ganho {
+  color: var(--cor-sucesso);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (width <= 560px) {
+  .rival {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .maestria li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .maestria .barra {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

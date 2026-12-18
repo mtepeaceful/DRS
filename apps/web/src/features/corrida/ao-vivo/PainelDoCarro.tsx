@@ -116,7 +116,7 @@ export function PainelDoCarro({
   aoVoltarAoSeu,
 }: PainelDoCarroProps) {
   const t = TEXTOS[idioma];
-  const equipe = equipePorId(carro.equipe)?.nome ?? carro.equipe;
+  const equipe = carro.nomeDaEquipe ?? equipePorId(carro.equipe)?.nome ?? carro.equipe;
   const quem = carro.piloto?.nome ?? (carro.dono ? `@${carro.dono}` : null);
   // Nos carros oficiais o nome do carro já é o do piloto: não repete.
   const subtitulo = [quem === carro.nome ? null : quem, equipe].filter(Boolean).join(' · ');

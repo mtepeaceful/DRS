@@ -1,0 +1,175 @@
+// 1ª pessoa: Refletores, placas 3-2-1, pórtico e ponte de Suzuka.
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ALTURA, CHAO, N, PASSO, PONTE, X, Z, circuito, em, meia, noTracado } from './contexto';
+import { cena } from './cena';
+import { NOITE } from './ceu';
+import { paraTextura, tela } from './texturas';
+import { A2, DOIS, anguloDa, ateLado, de2, foraDa, muroEm, ponto } from './tracado3d';
+import { std } from './chao';
+import { aco } from './muros';
+
+// ---------- refletores de noite (postes dos dois lados, como no 2D) ----------
+if (NOITE) {
+  const lista: THREE.Matrix4[] = [];
+  const passo = Math.max(2, Math.round(N / 80));
+  for (let i = 0; i < N; i += passo)
+    for (const l of [1, -1] as const) {
+      const d = Math.min(muroEm(l, i) + 2, ateLado(l, i) - 1);
+      if (d < meia(i) + 2) continue;
+      lista.push(new THREE.Matrix4().makeTranslation(ponto(i, l * d).x, 0, ponto(i, l * d).z));
+    }
+  const poste = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.2, 0.3, 14, 6).translate(0, 7, 0),
+    std({ color: '#3a3c42' }),
+    lista.length,
+  );
+  const cabeca = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(2.4, 0.6, 1.2).translate(0, 14.2, 0),
+    new THREE.MeshBasicMaterial({ color: '#fff3cf' }),
+    lista.length,
+  );
+  // Brilho no asfalto embaixo de cada poste (luz falsa, barata).
+  const [c, g] = tela(128);
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,236,190,0.16)');
+  gr.addColorStop(1, 'rgba(255,236,190,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  const poca = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: paraTextura(c),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+    lista.length,
+  );
+  poca.renderOrder = -1;
+  lista.forEach((m, k) => {
+    poste.setMatrixAt(k, m);
+    cabeca.setMatrixAt(k, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    poca.setMatrixAt(
+      k,
+      new THREE.Matrix4().compose(
+        p.setY(0.04),
+        new THREE.Quaternion(),
+        new THREE.Vector3(26, 1, 26),
+      ),
+    );
+  });
+  cena.add(poste, cabeca, poca);
+}
+
+// ---------- placas 3-2-1 (mesma regra e mesmo lugar do 2D) e pórtico ----------
+{
+  const metros = (circuito.comprimento ?? 5) * 1000;
+  const porMetro = A2 / metros;
+  const faces = ['3', '2', '1'].map((t) => {
+    const [c, g] = tela(128);
+    g.fillStyle = '#f4f4f0';
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#111';
+    g.lineWidth = 8;
+    g.strokeRect(4, 4, 120, 120);
+    g.fillStyle = '#111';
+    g.font = 'bold 92px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(t, 64, 98);
+    return std({ map: paraTextura(c) });
+  });
+  for (const t of DOIS.trechos) {
+    let maisRapida = 0;
+    for (let j = 1; j <= 40; j += 1) maisRapida = Math.max(maisRapida, DOIS.vel(t.inicio - j));
+    if (maisRapida < 0.85 || DOIS.vel(t.apice) > 0.45) continue;
+    const l = foraDa(t.apice);
+    [300, 200, 100].forEach((m, k) => {
+      const i = ((de2(t.inicio - Math.round(m * porMetro)) % N) + N) % N;
+      const d = Math.min(meia(i) + 2.6, muroEm(l, i) - 0.6);
+      if (d < meia(i) + 1) return;
+      // Face grande (±x) virada para quem vem: a placa fica de frente para o carro.
+      const placa = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 1.3), [
+        faces[k]!,
+        faces[k]!,
+        aco,
+        aco,
+        aco,
+        aco,
+      ]);
+      placa.position.copy(ponto(i, l * d)).setY(1.2);
+      placa.rotation.y = anguloDa(i);
+      placa.castShadow = true;
+      placa.userData.placa = m;
+      cena.add(placa);
+    });
+  }
+  const portico = new THREE.Group();
+  const metal = std({ color: '#1d2026', metalness: 0.6, roughness: 0.4 });
+  const viga = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, meia(0) * 2 + 6), metal);
+  viga.position.y = 7.5;
+  const pe = new THREE.BoxGeometry(0.8, 7.5, 0.8).translate(0, 3.75, 0);
+  for (const z of [meia(0) + 3, -meia(0) - 3]) {
+    const p = new THREE.Mesh(pe, metal);
+    p.position.z = z;
+    portico.add(p);
+  }
+  portico.add(viga);
+  for (let k = 0; k < 5; k += 1)
+    for (const y of [7.2, 7.8]) {
+      const luz = new THREE.Mesh(
+        new THREE.CircleGeometry(0.2, 16),
+        new THREE.MeshBasicMaterial({ color: '#2a0505' }),
+      );
+      luz.position.set(-0.61, y, (k - 2) * 0.75);
+      luz.rotation.y = -Math.PI / 2;
+      portico.add(luz);
+    }
+  portico.position.copy(noTracado(0, 0));
+  portico.rotation.y = anguloDa(0);
+  portico.traverse((o) => (o.castShadow = true));
+  cena.add(portico);
+}
+
+// ---------- ponte de Suzuka: a reta de trás passa por cima ----------
+if (PONTE) {
+  const concreto = std({ color: '#9d9a93', roughness: 0.85 });
+  const partes: THREE.BufferGeometry[] = [];
+  const meio = Math.round(48 / PASSO);
+  for (let j = -meio; j <= meio; j += 1) {
+    const k = (((PONTE.cima + j) % N) + N) % N;
+    const laje = new THREE.BoxGeometry(PASSO * 1.08, 1.3, meia(k) * 2 + 3.4);
+    laje.rotateY(anguloDa(k)).translate(em(X, k), em(ALTURA, k) - 0.68, em(Z, k));
+    partes.push(laje);
+    for (const l of [1, -1]) {
+      const p = ponto(k, l * (meia(k) + 1.5));
+      partes.push(
+        new THREE.BoxGeometry(PASSO * 1.08, 1.05, 0.3)
+          .rotateY(anguloDa(k))
+          .translate(p.x, em(ALTURA, k) + 0.5, p.z),
+      );
+    }
+  }
+  // Pilares dos dois lados da pista de baixo.
+  for (const j of [-14, 14]) {
+    const k = (((PONTE.cima + j) % N) + N) % N;
+    for (const l of [1, -1]) {
+      const p = ponto(k, l * (meia(k) + 4));
+      const alto = em(ALTURA, k) - CHAO.H(p.x, p.z);
+      partes.push(
+        new THREE.BoxGeometry(1.4, alto, 1.4).translate(
+          p.x,
+          CHAO.H(p.x, p.z) + alto / 2 - 1.2,
+          p.z,
+        ),
+      );
+    }
+  }
+  const ponte = new THREE.Mesh(mergeGeometries(partes.map((g) => g.toNonIndexed())), concreto);
+  ponte.castShadow = ponte.receiveShadow = true;
+  ponte.renderOrder = -19; // antes do asfalto (que não grava profundidade e vai por cima)
+  ponte.userData.porAmostra = true;
+  cena.add(ponte);
+}

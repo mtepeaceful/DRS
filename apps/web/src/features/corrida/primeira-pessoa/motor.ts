@@ -17,6 +17,8 @@ import './arquibancadas';
 import './marcos';
 import './paisagem';
 import './sinalizacao';
+import './pista-detalhes';
+import './ambientacao';
 import './assentar';
 import './caminho';
 import './carros';
@@ -72,6 +74,8 @@ import { POS, cena, leve, renderer } from './cena';
 import { LUZ_BASE, NOITE0, animarCeu, ceu, ceuLuz } from './ceu';
 import { SOL, acenderRefletores, refazerReflexo } from './luz';
 import { QUALIDADE } from './qualidade';
+import { animarPista } from './pista-detalhes';
+import { animarAmbiente, atualizarTeloes, empolgar } from './ambientacao';
 import { PIT_L, ATE, BRITA, DOIS, LIVRE, MURO, TEM_MURO, ZEBRA } from './tracado3d';
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
@@ -850,6 +854,9 @@ const EXPOSICAO = renderer.toneMappingExposure;
 // Leve e celular: 30 quadros por segundo (gasta metade e não esquenta).
 const LIMITE_30 = QUALIDADE.fpsAlvo === 30 || matchMedia('(pointer: coarse)').matches;
 const saidaDoEscape = new THREE.Vector3();
+let ultimoTelao = -10;
+let posDoFocoAntes = 0;
+let posDoFocoK = -1;
 // Alto e ultra: o rival que chega perto da câmera troca, uma vez, para o modelo completo
 // (o mesmo do seu carro). Um de cada vez, sem travar o quadro.
 let trocandoModelo = false;
@@ -1043,6 +1050,25 @@ function quadro(agora: number) {
         });
     textoPos = `P${Q.carros[VOCE]!.posicao}`;
     textoVolta = `VOLTA ${Math.min(TOTAL, Q.volta)}/${TOTAL}`;
+    // Telões (a cada segundo) e o público: pula na largada e quando o carro em foco ganha posição.
+    if (decorrido - ultimoTelao > 1) {
+      ultimoTelao = decorrido;
+      atualizarTeloes(
+        textoVolta,
+        [...Q.carros]
+          .sort((a, b) => a.posicao - b.posicao)
+          .map((c) => ({
+            texto: (DTO.carros[c.indice]?.piloto?.sigla ?? `#${c.indice + 1}`).toUpperCase(),
+            cor: CORES[c.indice] ?? '#fff',
+          })),
+      );
+    }
+    const largou = relogio - largadaDe(0);
+    if (largou > 0 && largou < 8) empolgar(1.5);
+    const posDoFoco = Q.carros[focado.k]!.posicao;
+    if (posDoFocoAntes && posDoFoco < posDoFocoAntes && focado.k === posDoFocoK) empolgar(4);
+    posDoFocoAntes = posDoFoco;
+    posDoFocoK = focado.k;
     equipeNoBox(minhaParada);
   } else {
     // Classificação: a sessão inteira, todo mundo na pista ao mesmo tempo.
@@ -1164,6 +1190,8 @@ function quadro(agora: number) {
   olho += (1 + tunel * 0.9 - olho) * Math.min(1, dt * (tunel > 0.5 ? 1.2 : 0.9));
   renderer.toneMappingExposure = EXPOSICAO * olho;
   animarCeu(decorrido);
+  animarPista(decorrido);
+  animarAmbiente(decorrido, dt);
   cena.traverse((o) => {
     if (o.userData.esfera)
       ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive.setHSL(

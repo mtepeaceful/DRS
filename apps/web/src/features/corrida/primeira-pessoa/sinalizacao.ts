@@ -13,6 +13,8 @@ import { aco } from './muros';
 // ---------- refletores de noite (postes dos dois lados, como no 2D) ----------
 /** Onde ficam os refletores (luz.ts acende os mais perto da câmera). */
 export const POSTES_DE_LUZ: THREE.Vector3[] = [];
+/** Zonas de freada forte (índices da pista): do começo da freada até o ponto de virar. */
+export const FREADAS: { de: number; ate: number }[] = [];
 if (NOITE) {
   const lista: THREE.Matrix4[] = [];
   const passo = Math.max(2, Math.round(N / (leve ? 80 : 110)));
@@ -90,6 +92,8 @@ if (NOITE) {
     for (let j = 1; j <= 40; j += 1) maisRapida = Math.max(maisRapida, DOIS.vel(t.inicio - j));
     if (maisRapida < 0.85 || DOIS.vel(t.apice) > 0.45) continue;
     const l = foraDa(t.apice);
+    const ate = ((de2(t.inicio) % N) + N) % N;
+    FREADAS.push({ de: ((de2(t.inicio - Math.round(140 * porMetro)) % N) + N) % N, ate });
     [300, 200, 100].forEach((m, k) => {
       const i = ((de2(t.inicio - Math.round(m * porMetro)) % N) + N) % N;
       const d = Math.min(meia(i) + 2.6, muroEm(l, i) - 0.6);

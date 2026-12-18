@@ -13,6 +13,7 @@ import { NOITE, solDir } from './ceu';
 import { SOL } from './luz';
 import { QUALIDADE } from './qualidade';
 import { camera } from './cameras';
+import { MIRAGEM } from './ambientacao';
 
 // Antisserrilhado: MSAA 4x no quadro do compositor (bordas do carro, muros, alambrado)
 // + SMAA no fim. No PC fraco, só o SMAA.
@@ -26,8 +27,8 @@ compositor.setSize(innerWidth, innerHeight);
 compositor.addPass(new RenderPass(cena, camera));
 // Sombra de contato (alto e ultra): escurece onde as coisas se encostam (pneu no asfalto,
 // base do muro, asa no corpo do carro).
-if (QUALIDADE.oclusao) {
-  const contato = new GTAOPass(cena, camera, innerWidth, innerHeight);
+const contato = QUALIDADE.oclusao ? new GTAOPass(cena, camera, innerWidth, innerHeight) : null;
+if (contato) {
   contato.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1, scale: 1 });
   contato.updatePdMaterial({
     lumaPhi: 10,
@@ -60,10 +61,12 @@ export const lente = new ShaderPass({
     raios: { value: 0 },
     // Ar quente do escapamento: posição na tela, raio e força.
     calor: { value: new THREE.Vector4(0.5, 0.5, 0.05, 0) },
+    // Miragem do deserto: onde está o horizonte na tela (y) e a força.
+    miragem: { value: new THREE.Vector2(0.5, 0) },
   },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec4 calor; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec4 calor; uniform vec2 miragem; varying vec2 vUv;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
     vec2 uv = vUv;
@@ -72,6 +75,12 @@ export const lente = new ShaderPass({
       vec2 a = (uv - calor.xy) / vec2(calor.z*1.6, calor.z);
       float dentro = smoothstep(1.0, 0.2, length(a)) * calor.w;
       uv += vec2(sin(uv.y*260.0 + tempo*38.0), cos(uv.x*210.0 - tempo*31.0)) * 0.0022 * dentro;
+    }
+    if (miragem.y > 0.0) {
+      // Ar quente do deserto: o horizonte treme.
+      float faixa = smoothstep(0.05, 0.0, abs(uv.y - miragem.x));
+      uv.x += sin(uv.y * 520.0 + tempo * 7.0) * 0.0016 * faixa * miragem.y;
+      uv.y += cos(uv.x * 300.0 + tempo * 5.0) * 0.0009 * faixa * miragem.y;
     }
     vec2 centro = vec2(0.5,0.55); vec2 d = uv-centro; float r = length(d);
     float forca = velocidade*smoothstep(0.18,0.75,r)*0.045;
@@ -117,7 +126,13 @@ const FORCA_DOS_RAIOS =
   !QUALIDADE.atmosfera || CHUVA || NOITE ? 0 : hora === 'entardecer' ? 0.9 : 0.3;
 const ponto = new THREE.Vector3();
 export function prepararLente(escape: THREE.Vector3 | null, quente: number) {
-  const u = lente.uniforms as Record<'solTela' | 'raios' | 'calor', THREE.IUniform>;
+  const u = lente.uniforms as Record<'solTela' | 'raios' | 'calor' | 'miragem', THREE.IUniform>;
+  if (MIRAGEM) {
+    camera.getWorldDirection(ponto);
+    ponto.y = 0;
+    ponto.normalize().multiplyScalar(2000).add(camera.position).project(camera);
+    (u.miragem.value as THREE.Vector2).set(ponto.y * 0.5 + 0.5, ponto.z < 1 ? 1 : 0);
+  }
   if (FORCA_DOS_RAIOS) {
     ponto.copy(camera.position).addScaledVector(solDir, 1000).project(camera);
     const naFrente = ponto.z < 1 ? 1 : 0;
@@ -170,6 +185,7 @@ export function ajustarQualidade(agora: number) {
     else if (degrau === 0) {
       degrau = 1;
       SOL.semSombra();
+      if (contato) contato.enabled = false;
     } else if (degrau === 1) {
       degrau = 2;
       posLigado = false;

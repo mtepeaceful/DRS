@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ALTURA, MEIA, N, NX, NZ, PASSO, X, Z, em } from './contexto';
 import { cena, leve } from './cena';
+import { QUALIDADE } from './qualidade';
 import { paraTextura, tela } from './texturas';
 import {
   BRITA,
@@ -77,7 +78,10 @@ export const alambrado = (() => {
 })();
 export const placaPub = (() => {
   // Placas de propaganda inventadas (nenhuma marca real).
-  const [c, g] = tela(512);
+  // Do alto para cima, o dobro de pixels: as letras ficam nítidas de perto.
+  const f = QUALIDADE.nivel === 'alto' || QUALIDADE.nivel === 'ultra' ? 2 : 1;
+  const [c, g] = tela(512 * f);
+  g.scale(f, f);
   const cores = [
     ['#0b1d3a', '#f5c400', 'DRS'],
     ['#e10600', '#ffffff', 'PIT POP'],

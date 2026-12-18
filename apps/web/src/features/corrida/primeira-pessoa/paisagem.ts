@@ -9,8 +9,12 @@ import { paraTextura, ruido, tela } from './texturas';
 import { AREIA, FLORESTA, LIVRE, MARCA, RUA, livreDeObra, mx, mz, ocupado } from './tracado3d';
 import { aguas, naAgua, std } from './chao';
 import { MSAA } from './muros';
+import { QUALIDADE } from './qualidade';
 import { MURO_MAIS_LONGE, QUANTAS, pontoPerto, sorteio } from './arquibancadas';
 
+/** Os prédios e barcos que ficaram na cena (letreiros e cabines em ambientacao.ts). */
+export const PREDIOS: THREE.Matrix4[] = [];
+export const BARCOS: THREE.Matrix4[] = [];
 // ---------- prédios (cidade, neon, marina...) ----------
 {
   const total = Math.round(QUANTAS[MARCA]!.predios * (leve ? 0.4 : 1));
@@ -52,7 +56,7 @@ import { MURO_MAIS_LONGE, QUANTAS, pontoPerto, sorteio } from './arquibancadas';
     emissiveIntensity: NOITE ? 1.4 : 0.6,
     side: THREE.FrontSide,
   });
-  const lista: THREE.Matrix4[] = [];
+  const lista = PREDIOS;
   const cores: THREE.Color[] = [];
   let tentativas = 0;
   while (lista.length < total && tentativas < total * 12) {
@@ -102,7 +106,7 @@ import { MURO_MAIS_LONGE, QUANTAS, pontoPerto, sorteio } from './arquibancadas';
   }
   // Barcos na água (mar e marina; o lago do parque não tem).
   if (MARCA !== 'parque' && aguas.length) {
-    const barcos: THREE.Matrix4[] = [];
+    const barcos = BARCOS;
     for (const a of aguas)
       for (let k = 0; k < 14; k += 1) {
         const x = a.x + (sorteio() - 0.5) * a.rx * 1.4;
@@ -127,6 +131,55 @@ import { MURO_MAIS_LONGE, QUANTAS, pontoPerto, sorteio } from './arquibancadas';
   }
 }
 
+/**
+ * Árvore 3D: tronco e copa de bolas de folhas (luz e sombra de verdade). Mesma posição,
+ * tamanho e tom da árvore leve que ela substitui.
+ */
+function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
+  let semente = 9091;
+  const acaso = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+  const tronco = new THREE.CylinderGeometry(0.035, 0.055, 0.5, 7).translate(0, 0.25, 0);
+  const bolas: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 7; k += 1) {
+    const a = (k / 7) * Math.PI * 2;
+    const r = k === 0 ? 0 : 0.17 + acaso() * 0.07;
+    const b = new THREE.IcosahedronGeometry(0.2 + acaso() * 0.08, 1);
+    const p = b.attributes.position!;
+    // Bolas amassadas (não ficam lisas como bolha).
+    for (let v = 0; v < p.count; v += 1) {
+      const f = 0.85 + Math.sin(p.getX(v) * 37 + p.getY(v) * 23 + k) * 0.12;
+      p.setXYZ(v, p.getX(v) * f, p.getY(v) * f, p.getZ(v) * f);
+    }
+    b.translate(Math.cos(a) * r, 0.58 + (k === 0 ? 0.12 : acaso() * 0.16), Math.sin(a) * r);
+    bolas.push(b.toNonIndexed());
+  }
+  const copa = mergeGeometries(bolas)!;
+  copa.computeVertexNormals();
+  const madeira = new THREE.InstancedMesh(
+    tronco,
+    std({ color: '#5a4330', roughness: 0.95, side: THREE.FrontSide }),
+    lugares.length,
+  );
+  const folhas = new THREE.InstancedMesh(
+    copa,
+    std({ color: '#ffffff', roughness: 0.85, flatShading: true, side: THREE.FrontSide }),
+    lugares.length,
+  );
+  lugares.forEach((m, k) => {
+    madeira.setMatrixAt(k, m);
+    folhas.setMatrixAt(k, m);
+    // O mesmo tom da árvore leve, em verde de folha (a luz agora vem de verdade).
+    const hsl = { h: 0, s: 0, l: 0 };
+    cores[k]!.getHSL(hsl);
+    folhas.setColorAt(k, new THREE.Color().setHSL(hsl.h + 0.06, 0.42, 0.12 + (hsl.l - 0.3) * 0.25));
+  });
+  for (const x of [madeira, folhas]) {
+    x.castShadow = true;
+    x.receiveShadow = true;
+    x.computeBoundingSphere();
+    cena.add(x);
+  }
+}
 // ---------- árvores: nunca perto da pista, da água ou das obras ----------
 {
   const [c, g] = tela(256);
@@ -192,12 +245,26 @@ import { MURO_MAIS_LONGE, QUANTAS, pontoPerto, sorteio } from './arquibancadas';
       ),
     );
   }
-  const arv = new THREE.InstancedMesh(geo, mat, Math.max(1, lugares.length));
-  arv.count = lugares.length;
+  // Do médio para cima, as árvores perto da pista (até 170 m) são de verdade, em 3D, com
+  // sombra; as de longe continuam leves (placas cruzadas).
+  const perto: number[] = [];
+  const longe: number[] = [];
+  const onde = new THREE.Vector3();
   lugares.forEach((m, k) => {
-    arv.setMatrixAt(k, m);
-    arv.setColorAt(k, cores[k]!);
+    onde.setFromMatrixPosition(m);
+    (QUALIDADE.arvores3d && LIVRE(onde.x, onde.z) < 170 ? perto : longe).push(k);
   });
+  const arv = new THREE.InstancedMesh(geo, mat, Math.max(1, longe.length));
+  arv.count = longe.length;
+  longe.forEach((k, n) => {
+    arv.setMatrixAt(n, lugares[k]!);
+    arv.setColorAt(n, cores[k]!);
+  });
+  if (perto.length)
+    arvores3d(
+      perto.map((k) => lugares[k]!),
+      perto.map((k) => cores[k]!),
+    );
   arv.userData.arvores = true;
   cena.add(arv);
 }

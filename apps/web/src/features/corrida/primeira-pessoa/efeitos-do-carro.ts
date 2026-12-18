@@ -139,7 +139,20 @@ geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
 const faiscas = new THREE.Points(
   geo,
   new THREE.PointsMaterial({
-    size: 0.07,
+    size: 0.06,
+    map: (() => {
+      // Faísca redonda, quente no meio.
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      const g = c.getContext('2d')!;
+      const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 32, 32);
+      return new THREE.CanvasTexture(c);
+    })(),
     vertexColors: true,
     blending: THREE.AdditiveBlending,
     transparent: true,
@@ -177,11 +190,11 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number) {
   const alvo = kmh > 80 ? Math.min(1, Math.max(0, (-gLong - 2.5) / 2.5)) : 0;
   r.brasa += (alvo - r.brasa) * Math.min(1, dt * (alvo > r.brasa ? 5 : 0.8));
   const b = r.brasa;
-  r.disco.color.setRGB(4.5 * b, 1.1 * b * b, 0.15 * b * b);
+  r.disco.color.setRGB(1.6 * b, 0.45 * b * b, 0.06 * b * b);
   // Luz de chuva: pisca sempre na chuva; no seco, pisca recarregando na freada.
   const recarga = gLong < -1.2 && kmh > 60;
   const acesa = (CHUVA || recarga) && Math.floor(r.relogio * 4) % 2 === 0;
-  if (acesa) r.luz.color.setRGB(5, 0.4, 0.25);
+  if (acesa) r.luz.color.setRGB(1, 0.12, 0.08);
   else r.luz.color.set('#2a0505');
   if (!c.raiz.visible || kmh < 200) return;
   const chance = dt * (kmh - 200) * 0.06 * (gLong < -1.5 ? 3 : 1);
@@ -223,9 +236,9 @@ export function animarFaiscas(dt: number) {
     }
     pos[i * 3 + 2] = pos[i * 3 + 2]! + vel[i * 3 + 2]! * dt;
     const f = Math.min(1, vida[i]! * 4);
-    cores[i * 3] = 5 * f;
-    cores[i * 3 + 1] = 3.2 * f;
-    cores[i * 3 + 2] = 1.1 * f;
+    cores[i * 3] = 1.0 * f;
+    cores[i * 3 + 1] = (0.55 + f * 0.3) * f;
+    cores[i * 3 + 2] = 0.18 * f;
   }
   geo.attributes.position!.needsUpdate = true;
   geo.attributes.color!.needsUpdate = true;

@@ -1,6 +1,7 @@
 // 1ª pessoa: Boxes, sorteio do cenário e arquibancadas.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
+import { QUALIDADE } from './qualidade';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ID, MEIA, N, PASSO, dados, em } from './contexto';
 import { cena, leve } from './cena';
@@ -102,6 +103,8 @@ export function pontoPerto(longe: number) {
 }
 export const MURO_MAIS_LONGE = (x: number, z: number) => LIVRE(x, z);
 
+/** Onde ficou cada módulo de arquibancada (14,5 × 11 × 14 m): o público 3D sobe nelas. */
+export const ARQUIBANCADAS: THREE.Matrix4[] = [];
 // ---------- arquibancadas: reta dos boxes (lado oposto) e por fora das curvas famosas, como no 2D ----------
 {
   const degraus: THREE.BufferGeometry[] = [];
@@ -121,7 +124,7 @@ export const MURO_MAIS_LONGE = (x: number, z: number) => LIVRE(x, z);
       }
     return paraTextura(c);
   })();
-  const lugares: THREE.Matrix4[] = [];
+  const lugares = ARQUIBANCADAS;
   const arquibancada = (centro: number, l: 1 | -1, amostras: number) => {
     // Módulos de 14 m, de frente para a pista, atrás do muro.
     const passoMod = Math.max(1, Math.round(14 / PASSO));
@@ -177,6 +180,8 @@ export const MURO_MAIS_LONGE = (x: number, z: number) => LIVRE(x, z);
     pub.setMatrixAt(k, m.clone().multiply(new THREE.Matrix4().makeScale(1, 1.01, 1.1)));
     teto.setMatrixAt(k, m);
   });
+  // Do médio para cima o público é de gente em 3D (ambientacao.ts): sai a foto da rampa.
+  pub.visible = !QUALIDADE.publico3d;
   for (const x of [arq, pub, teto]) {
     x.castShadow = !leve;
     x.receiveShadow = true;

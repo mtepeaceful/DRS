@@ -46,6 +46,12 @@ export interface Pista {
    * ideal e a curva. O 2D desenha a pista e anda os carros por ele.
    */
   tracado?: Tracado & { M: number };
+  /**
+   * O tamanho do mundo do desenho (o quadro vai de 0 a `mundo`). 1000 no
+   * traçado cru; maior na escala real (pistaEmEscalaReal), em que o carro e a
+   * pista têm o tamanho de verdade perto das curvas.
+   */
+  mundo?: number;
 }
 
 /**
@@ -411,3 +417,40 @@ export function velocidadeDeVerdade(
 ) {
   return pista.velocidadeNaVolta(fracao, media, maximaNaVolta(circuito, media));
 }
+
+/**
+ * Metros por unidade do mundo na escala real: o carro do 2D (18 unidades) tem
+ * os 5,6 m de um F1 e a pista (40) tem 12,4 m. Antes o traçado cabia num quadro
+ * de 1000 e o carro ficava 3× (Mônaco) a 9× (Jidá) maior que a curva: girava em
+ * volta do próprio meio, como brinquedo puxado por barbante.
+ */
+export const METROS_POR_UNIDADE = 5.6 / 18;
+
+const REAIS = new WeakMap<Pista, Pista>();
+
+/**
+ * A mesma pista na escala real: os pontos crescem (Monza fica com ~7000 de
+ * lado), o carro e a pista continuam com 18 e 40 unidades. Tudo o que é por
+ * fração da volta (tempo, velocidade, DRS, traçado em metros) não muda.
+ */
+export function pistaEmEscalaReal(pista: Pista): Pista {
+  if (pista.mundo !== undefined && pista.mundo !== 1000) return pista;
+  const guardada = REAIS.get(pista);
+  if (guardada) return guardada;
+  const k = (pista.tracado?.M ?? 1.6) / METROS_POR_UNIDADE;
+  const real: Pista = {
+    ...pista,
+    pontos: pista.pontos.map(([x, y]) => [x * k, y * k] as const),
+    pontoEm: (fracao) => {
+      const [x, y] = pista.pontoEm(fracao);
+      return [x * k, y * k] as const;
+    },
+    largura: LARGURA_DA_PISTA,
+    mundo: 1000 * k,
+  };
+  REAIS.set(pista, real);
+  return real;
+}
+
+/** O tamanho do mundo do desenho desta pista (1000 no traçado cru). */
+export const mundoDa = (pista: Pick<Pista, 'mundo'>) => pista.mundo ?? 1000;

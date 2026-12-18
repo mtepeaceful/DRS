@@ -381,7 +381,15 @@ export interface CenarioDesenhavel {
   leve: boolean;
 }
 
-const AMOSTRAS = 720;
+/**
+ * Amostras do traçado por volta: 720 no quadro de 1000; na escala real
+ * (pista.mundo maior) mais, para as curvas ficarem lisas de perto. `M` é
+ * quantas vezes mais amostras; `K`, quantas vezes o mundo é maior. Valem
+ * durante cada montarCenario (o cenário é montado uma vez por pista).
+ */
+let AMOSTRAS = 720;
+let M = 1;
+let K = 1;
 export const CORES_DOS_SETORES = ['#e10600', '#00a3ff', '#f5c400'] as const;
 const CORES_DOS_BOXES = [
   '#00d2be',
@@ -433,7 +441,7 @@ function amostrar(pista: Pista) {
   const curva = new Float64Array(AMOSTRAS);
   for (let i = 0; i < AMOSTRAS; i += 1) {
     let soma = 0;
-    for (let j = -3; j <= 3; j += 1) {
+    for (let j = -3 * M; j <= 3 * M; j += 1) {
       const a = Math.atan2(em(ty, i + j), em(tx, i + j));
       const b = Math.atan2(em(ty, i + j + 1), em(tx, i + j + 1));
       let giro = b - a;
@@ -441,7 +449,8 @@ function amostrar(pista: Pista) {
       while (giro < -Math.PI) giro += Math.PI * 2;
       soma += giro;
     }
-    curva[i] = soma / 7;
+    // Por amostra do quadro de 1000 (720 por volta): os limites de curva valem em qualquer escala.
+    curva[i] = (soma / (6 * M + 1)) * M;
   }
   const velocidade = new Float64Array(AMOSTRAS);
   for (let i = 0; i < AMOSTRAS; i += 1) {
@@ -560,16 +569,16 @@ function trechosDeCurva(a: Amostras) {
 
 /** A distância de um ponto até o traçado (grade de 12 unidades, feita uma vez por pista). */
 function mapaDeDistancia(a: Amostras) {
-  const passo = 12;
-  const minimo = -160;
-  const lado = Math.ceil(1320 / passo);
+  const passo = 12 * Math.max(1, K / 3);
+  const minimo = -160 * K;
+  const lado = Math.ceil((1320 * K) / passo);
   const grade = new Float32Array(lado * lado);
   for (let gy = 0; gy < lado; gy += 1) {
     for (let gx = 0; gx < lado; gx += 1) {
       const px = minimo + gx * passo;
       const py = minimo + gy * passo;
       let melhor = Infinity;
-      for (let i = 0; i < AMOSTRAS; i += 3) {
+      for (let i = 0; i < AMOSTRAS; i += 3 * M) {
         const d = (em(a.x, i) - px) ** 2 + (em(a.y, i) - py) ** 2;
         if (d < melhor) melhor = d;
       }
@@ -629,6 +638,11 @@ export function montarCenario(
   leve: boolean,
 ): CenarioDesenhavel {
   const dados = CENARIOS[id] ?? { hora: 'dia', marca: 'campo', curvas: [] };
+  K = (pista.mundo ?? 1000) / 1000;
+  M = Math.max(1, Math.round(K));
+  AMOSTRAS = 720 * M;
+  // Na escala real as coisas em volta ficam do tamanho de verdade (árvore de 2 a 6 m).
+  const TAMANHO = K > 1 ? 1.8 : 1;
   const a = amostrar(pista);
   // A largura da pista (40 a 56): o que fica em volta anda junto para fora.
   const MEIA_PISTA = pista.largura / 2;
@@ -652,15 +666,15 @@ export function montarCenario(
   const centrosDaAgua: [number, number, number][] = [];
   for (const lago of dados.agua ?? []) {
     const i = indice(lago.fracao);
-    const [px, py] = aoLado(a, i, sinalDoLado(a, i, lago.lado) * lago.distancia);
-    centrosDaAgua.push([px, py, lago.raio]);
+    const [px, py] = aoLado(a, i, sinalDoLado(a, i, lago.lado) * lago.distancia * K);
+    centrosDaAgua.push([px, py, lago.raio * K]);
   }
   if (dados.lagoNoMeio) {
     let raio = Infinity;
-    for (let i = 0; i < AMOSTRAS; i += 4) {
+    for (let i = 0; i < AMOSTRAS; i += 4 * M) {
       raio = Math.min(raio, Math.hypot(em(a.x, i) - a.cx, em(a.y, i) - a.cy));
     }
-    centrosDaAgua.push([a.cx, a.cy, Math.max(30, raio * 0.6)]);
+    centrosDaAgua.push([a.cx, a.cy, Math.max(30 * K, raio * 0.6)]);
   }
   for (const [px, py, raio] of centrosDaAgua) {
     agua.moveTo(px + raio, py);
@@ -702,13 +716,14 @@ export function montarCenario(
       dunas: { arvores: 160, predios: 10 },
       marina: { arvores: 120, predios: 140 },
     };
-    const { arvores, predios } = quantos[dados.marca];
+    const arvores = Math.round(quantos[dados.marca].arvores * K);
+    const predios = Math.round(quantos[dados.marca].predios * K);
     const copaEscura = new Path2D();
     const copaClara = new Path2D();
     for (let k = 0; k < arvores; k += 1) {
-      const px = -140 + sorte() * 1280;
-      const py = -140 + sorte() * 1280;
-      const raio = 4 + sorte() * 7;
+      const px = (-140 + sorte() * 1280) * K;
+      const py = (-140 + sorte() * 1280) * K;
+      const raio = (4 + sorte() * 7) * TAMANHO;
       if (longe(px, py) < 52 + raio || dentroDaAgua(px, py)) continue;
       copaEscura.moveTo(px + raio, py);
       copaEscura.arc(px, py, raio, 0, Math.PI * 2);
@@ -728,12 +743,20 @@ export function montarCenario(
 
     if (dados.marca === 'deserto' || dados.marca === 'dunas') {
       const dunas = new Path2D();
-      for (let k = 0; k < 60; k += 1) {
-        const px = -140 + sorte() * 1280;
-        const py = -140 + sorte() * 1280;
+      for (let k = 0; k < 60 * K; k += 1) {
+        const px = (-140 + sorte() * 1280) * K;
+        const py = (-140 + sorte() * 1280) * K;
         if (longe(px, py) < 70 || dentroDaAgua(px, py)) continue;
         dunas.moveTo(px + 30, py);
-        dunas.ellipse(px, py, 30 + sorte() * 30, 10 + sorte() * 8, sorte() * 3, 0, Math.PI * 2);
+        dunas.ellipse(
+          px,
+          py,
+          (30 + sorte() * 30) * TAMANHO,
+          (10 + sorte() * 8) * TAMANHO,
+          sorte() * 3,
+          0,
+          Math.PI * 2,
+        );
       }
       embaixo.push({
         caminho: dunas,
@@ -746,10 +769,10 @@ export function montarCenario(
     const janelas = new Path2D();
     const neon: Path2D[] = [new Path2D(), new Path2D(), new Path2D()];
     for (let k = 0; k < predios; k += 1) {
-      const px = -140 + sorte() * 1280;
-      const py = -140 + sorte() * 1280;
-      const largo = 12 + sorte() * 26;
-      const alto = 12 + sorte() * 26;
+      const px = (-140 + sorte() * 1280) * K;
+      const py = (-140 + sorte() * 1280) * K;
+      const largo = (12 + sorte() * 26) * TAMANHO;
+      const alto = (12 + sorte() * 26) * TAMANHO;
       if (longe(px, py) < 50 + Math.max(largo, alto) * 0.7 || dentroDaAgua(px, py)) continue;
       telhados.rect(px - largo / 2, py - alto / 2, largo, alto);
       if (noite || dados.marca === 'neon') {
@@ -804,8 +827,8 @@ export function montarCenario(
     if (Math.abs(em(a.curva, trecho.apice)) < 0.02) continue;
     // Brita: fora da curva, depois da zebra, crescendo com a força da curva.
     const forca = Math.min(1, Math.max(0.35, (Math.abs(em(a.curva, trecho.apice)) - 0.02) / 0.04));
-    const inicio = Math.max(trecho.inicio - 4, trecho.apice - 16);
-    const fim = Math.min(trecho.fim + 8, trecho.apice + 22);
+    const inicio = Math.max(trecho.inicio - 4 * M, trecho.apice - 16 * M);
+    const fim = Math.min(trecho.fim + 8 * M, trecho.apice + 22 * M);
     paralela(brita, a, inicio, fim, () => lado * (30 + mais));
     for (let i = fim; i >= inicio; i -= 1) {
       const [px, py] = aoLado(
@@ -817,8 +840,8 @@ export function montarCenario(
     }
     brita.closePath();
     // Zebras: por dentro no ápice e por fora na saída.
-    paralela(zebras, a, trecho.apice - 9, trecho.apice + 6, () => -lado * (MEIA_PISTA + 4));
-    paralela(zebras, a, trecho.apice + 3, trecho.apice + 15, () => lado * (MEIA_PISTA + 4));
+    paralela(zebras, a, trecho.apice - 9 * M, trecho.apice + 6 * M, () => -lado * (MEIA_PISTA + 4));
+    paralela(zebras, a, trecho.apice + 3 * M, trecho.apice + 15 * M, () => lado * (MEIA_PISTA + 4));
   }
   embaixo.push({ caminho: brita, preencher: escurecer('#a08a62', tom), textura: 'brita' });
 
@@ -845,7 +868,7 @@ export function montarCenario(
     }
   };
   const ladoDosBoxes = 1;
-  arquibancada(0, -ladoDosBoxes, 40);
+  arquibancada(0, -ladoDosBoxes, 40 * M);
 
   // Nomes das curvas: no ápice mais perto da fração dada.
   const curvas: NomeDaCurva[] = [];
@@ -855,7 +878,7 @@ export function montarCenario(
     // caía na curva vizinha mais lenta (Eau Rouge em La Source, Roggia em Lesmo).
     const alvo = indice(fracao);
     let melhor = alvo;
-    for (let passo = 0; passo < 10; passo += 1) {
+    for (let passo = 0; passo < 10 * M; passo += 1) {
       const agora = em(a.velocidade, melhor);
       const antes = em(a.velocidade, melhor - 1);
       const depois = em(a.velocidade, melhor + 1);
@@ -872,7 +895,7 @@ export function montarCenario(
       continue;
     }
     curvas.push({ nome, x: px, y: py });
-    arquibancada(melhor, lado, 16);
+    arquibancada(melhor, lado, 16 * M);
   }
   embaixo.push({ caminho: arquibancadas, preencher: escurecer('#4b4d55', tom) });
   embaixo.push({
@@ -910,7 +933,7 @@ export function montarCenario(
   if (noite) {
     const brilho: [number, number][] = [];
     const postes = new Path2D();
-    for (let i = 0; i < AMOSTRAS; i += 9) {
+    for (let i = 0; i < AMOSTRAS; i += 9 * M) {
       for (const lado of [-1, 1]) {
         const [px, py] = aoLado(a, i, lado * (34 + mais));
         brilho.push([px, py]);
@@ -954,7 +977,7 @@ export function montarCenario(
   const amostrasPorMetro = AMOSTRAS / Math.max(1, comprimento * 1000);
   for (const trecho of trechos) {
     let maisRapida = 0;
-    for (let j = 1; j <= 40; j += 1) {
+    for (let j = 1; j <= 40 * M; j += 1) {
       maisRapida = Math.max(maisRapida, em(a.velocidade, trecho.inicio - j));
     }
     if (maisRapida < 0.85 || em(a.velocidade, trecho.apice) > 0.45) continue;
@@ -975,41 +998,48 @@ export function montarCenario(
   for (const extra of dados.extras ?? []) {
     const i = indice(extra.fracao);
     const sinal = sinalDoLado(a, i, extra.lado ?? 'fora');
-    const [px, py] = aoLado(a, i, sinal * (extra.distancia ?? 100));
+    const [px, py] = aoLado(a, i, sinal * (extra.distancia ?? 100) * K);
+    // As marcas grandes (roda-gigante, torre, estádio, Sphere) do tamanho de verdade.
+    const G = K > 1 ? K / 2 : 1;
     if (extra.tipo === 'roda-gigante') {
       const aro = new Path2D();
-      aro.arc(px, py, 30, 0, Math.PI * 2);
+      aro.arc(px, py, 30 * G, 0, Math.PI * 2);
       for (let k = 0; k < 12; k += 1) {
         const ang = (k / 12) * Math.PI * 2;
         aro.moveTo(px, py);
-        aro.lineTo(px + Math.cos(ang) * 30, py + Math.sin(ang) * 30);
+        aro.lineTo(px + Math.cos(ang) * 30 * G, py + Math.sin(ang) * 30 * G);
       }
       embaixo.push({ caminho: aro, contorno: noite ? '#7fd7ff' : '#e6e6ea', largura: 1.6 });
       const gondolas = new Path2D();
       for (let k = 0; k < 12; k += 1) {
         const ang = (k / 12) * Math.PI * 2;
-        gondolas.rect(px + Math.cos(ang) * 30 - 2, py + Math.sin(ang) * 30 - 2, 4, 4);
+        gondolas.rect(
+          px + Math.cos(ang) * 30 * G - 2 * G,
+          py + Math.sin(ang) * 30 * G - 2 * G,
+          4 * G,
+          4 * G,
+        );
       }
       embaixo.push({ caminho: gondolas, preencher: '#e10600' });
     } else if (extra.tipo === 'torre') {
       const torre = new Path2D();
-      torre.arc(px, py, 12, 0, Math.PI * 2);
+      torre.arc(px, py, 12 * G, 0, Math.PI * 2);
       embaixo.push({ caminho: torre, preencher: '#8a8d96', contorno: '#1a1a1e', largura: 2 });
       const topo = new Path2D();
-      topo.arc(px, py, 6, 0, Math.PI * 2);
+      topo.arc(px, py, 6 * G, 0, Math.PI * 2);
       embaixo.push({ caminho: topo, preencher: noite ? '#ffd36b' : '#c9ccd2' });
     } else if (extra.tipo === 'estadio') {
       const anel = new Path2D();
-      anel.ellipse(px, py, 58, 40, 0.4, 0, Math.PI * 2);
+      anel.ellipse(px, py, 58 * G, 40 * G, 0.4, 0, Math.PI * 2);
       embaixo.push({ caminho: anel, preencher: '#5a5c66', contorno: '#2a2b30', largura: 2 });
       const campo = new Path2D();
-      campo.ellipse(px, py, 36, 22, 0.4, 0, Math.PI * 2);
+      campo.ellipse(px, py, 36 * G, 22 * G, 0.4, 0, Math.PI * 2);
       embaixo.push({ caminho: campo, preencher: '#2f6a32' });
     } else if (extra.tipo === 'esfera') {
       const cores = ['#ffd400', '#ff2bd6', '#00e5ff'];
       cores.forEach((cor, k) => {
         const esfera = new Path2D();
-        esfera.arc(px, py, 34 - k * 10, 0, Math.PI * 2);
+        esfera.arc(px, py, (34 - k * 10) * G, 0, Math.PI * 2);
         embaixo.push({ caminho: esfera, preencher: cor });
       });
     } else if (extra.tipo === 'predio-sobre-a-pista') {

@@ -108,7 +108,10 @@ function montar(pista: Pista): Caminho {
   // 2) O elástico: cada ponto vai para o meio dos vizinhos (menos curva), sem sair do
   // asfalto (no máximo `raio` do meio da pista, no ponto dele da volta).
   const raio = meia * 0.92;
-  for (const k of [24, 12, 6, 3, 2, 1]) {
+  // Na escala real (pistaEmEscalaReal) a pista tem a largura de verdade perto das
+  // curvas: a linha do 3D cabe como é, sem o elástico.
+  const real = (pista.mundo ?? 1000) > 1000;
+  for (const k of real ? [] : [24, 12, 6, 3, 2, 1]) {
     for (let vez = 0; vez < 30; vez += 1) {
       const px = new Float64Array(x);
       const py = new Float64Array(y);

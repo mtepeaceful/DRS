@@ -31,7 +31,9 @@ export function novaCameraLivre(): EstadoDaCameraLivre {
 const prender = (valor: number, minimo: number, maximo: number) =>
   Math.min(maximo, Math.max(minimo, valor));
 
-export const zoomPreso = (zoom: number) => prender(zoom, ZOOM_MINIMO, ZOOM_MAXIMO);
+/** O zoom dentro da faixa. Na escala real o mundo é maior: o máximo cresce junto (chega a ~10 m na tela). */
+export const zoomPreso = (zoom: number, mundo = 1000) =>
+  prender(zoom, ZOOM_MINIMO, (ZOOM_MAXIMO * mundo) / 1000);
 
 /** A câmera com o centro já dentro da pista (arrastar além da borda não acumula). */
 export function cameraPresa(
@@ -39,9 +41,10 @@ export function cameraPresa(
   largura: number,
   altura: number,
 ): CameraDaCorrida {
-  const zoom = zoomPreso(camera.zoom);
-  const vista = vistaDaCamera(largura, altura, { x: camera.x, y: camera.y, zoom });
-  return { x: vista.centroX, y: vista.centroY, zoom };
+  const zoom = zoomPreso(camera.zoom, camera.mundo);
+  const mundo = camera.mundo ?? 1000;
+  const vista = vistaDaCamera(largura, altura, { x: camera.x, y: camera.y, zoom, mundo });
+  return { x: vista.centroX, y: vista.centroY, zoom, mundo };
 }
 
 /** Arrasta a vista: `dx`/`dy` em pixels do canvas (a pista vai junto com o dedo). */
@@ -58,6 +61,7 @@ export function arrastar(
       x: vista.centroX - dx / vista.escala,
       y: vista.centroY - dy / vista.escala,
       zoom: camera.zoom,
+      mundo: camera.mundo ?? 1000,
     },
     largura,
     altura,
@@ -79,13 +83,15 @@ export function zoomNoPonto(
   const antes = vistaDaCamera(largura, altura, camera);
   const mundoX = antes.centroX + (px - largura / 2) / antes.escala;
   const mundoY = antes.centroY + (py - altura / 2) / antes.escala;
-  const zoom = zoomPreso(antes.zoom * fator);
-  const depois = vistaDaCamera(largura, altura, { x: 0, y: 0, zoom });
+  const mundo = camera.mundo ?? 1000;
+  const zoom = zoomPreso(antes.zoom * fator, mundo);
+  const depois = vistaDaCamera(largura, altura, { x: 0, y: 0, zoom, mundo });
   return cameraPresa(
     {
       x: mundoX - (px - largura / 2) / depois.escala,
       y: mundoY - (py - altura / 2) / depois.escala,
       zoom,
+      mundo,
     },
     largura,
     altura,
@@ -127,10 +133,10 @@ export function aplicarZoom(
   if (!atual) return;
   if (!estado.livre && opcoes.seguindo()) {
     // Seguindo: o carro continua no centro; só o zoom muda (preso na faixa no total).
-    const zoomTotal = zoomPreso(atual.zoom * fator);
+    const zoomTotal = zoomPreso(atual.zoom * fator, atual.mundo);
     estado.zoomExtra = prender(
       (estado.zoomExtra * zoomTotal) / Math.max(1e-3, atual.zoom),
-      ZOOM_MINIMO / 8,
+      ZOOM_MINIMO / 8 / ((atual.mundo ?? 1000) / 1000),
       ZOOM_MAXIMO,
     );
     return;

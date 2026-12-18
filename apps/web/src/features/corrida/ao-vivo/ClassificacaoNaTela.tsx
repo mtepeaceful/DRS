@@ -16,7 +16,7 @@ import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { boxDaEquipe, equipesNaOrdem, naVoltaRapida, pontoNoPit } from './box';
 import { cenarioDaPista, horaDaPista } from './cenario';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
-import { pistaDoCircuito } from '../pista';
+import { mundoDa, pistaDoCircuito, pistaEmEscalaReal } from '../pista';
 import {
   type CameraDaCorrida,
   type CarroNoDesenho,
@@ -32,8 +32,21 @@ import type { MensagemDoRadio } from './radio';
 import { DICAS_DAS_PISTAS } from './dicasDasPistas';
 import styles from './TelaDaCorrida.module.css';
 import { useApelido } from '../../conta/api';
-import { centroQueSegue, novaCameraQueSegue, passoDoZoom, zoomPelaVelocidade } from './cameraCalma';
+import {
+  centroQueSegue,
+  escalaDoZoom,
+  novaCameraQueSegue,
+  passoDoZoom,
+  zoomPelaVelocidade,
+} from './cameraCalma';
 import { pontoNaLinhaIdeal } from './linhaIdeal';
+import {
+  PASSO_DO_ZOOM,
+  aplicarZoom,
+  novaCameraLivre,
+  useCameraLivre,
+  zoomPreso,
+} from './cameraLivre';
 
 const TEXTOS = {
   pt: {
@@ -81,6 +94,9 @@ const TEXTOS = {
     mapa: (pista: string) => `Volta rápida em ${pista}: carros na pista`,
     pistaInteira: 'Ver a pista inteira',
     seguirAVolta: 'Seguir a volta rápida',
+    aproximar: 'Aproximar',
+    afastar: 'Afastar',
+    dicaDaCamera: 'Arraste para mover · roda ou pinça para zoom · 2 cliques aproxima',
     pertoDoCorte: 'Perto da linha de corte',
     marcaDoCorte: 'corte',
     // Narração
@@ -149,6 +165,9 @@ const TEXTOS = {
     mapa: (pista: string) => `Flying lap at ${pista}: cars on track`,
     pistaInteira: 'See the whole track',
     seguirAVolta: 'Follow the flying lap',
+    aproximar: 'Zoom in',
+    afastar: 'Zoom out',
+    dicaDaCamera: 'Drag to move · wheel or pinch to zoom · double-click zooms in',
     pertoDoCorte: 'Near the cut line',
     marcaDoCorte: 'cut',
     inicio: [
@@ -212,7 +231,9 @@ export function ClassificacaoNaTela({
   const meuNome = apelido ? `@${apelido}` : t.voce;
   const locale = useLocale();
   const voce = corrida.voce ?? 0;
-  const pista = pistaDoCircuito(corrida.circuito);
+  // Na escala real, como a corrida (o mini-mapa usa o traçado cru).
+  const pistaBase = pistaDoCircuito(corrida.circuito);
+  const pista = pistaBase ? pistaEmEscalaReal(pistaBase) : null;
   const [numero, setNumero] = useState(preparacao.sessao);
   const [fase, setFase] = useState<'esperando' | 'decidindo' | 'correndo'>('esperando');
   const [naDisputa, setNaDisputa] = useState<number[]>(() => corrida.carros.map((_, i) => i));
@@ -250,16 +271,57 @@ export function ClassificacaoNaTela({
   useEffect(() => {
     pistaInteiraAtual.current = pistaInteira;
   }, [pistaInteira]);
+  // Os mesmos controles da corrida: arrastar, roda, pinça, 2 cliques e os botões + e −.
+  const cameraLivre = useRef(novaCameraLivre());
+  const zoomQueSegue = useRef<number | null>(null);
+  const [livreNaTela, setLivreNaTela] = useState(false);
+  const [dicaDaCamera, setDicaDaCamera] = useState(true);
+  const soltarCamera = useCallback(() => {
+    setLivreNaTela(true);
+    setDicaDaCamera(false);
+  }, []);
+  const seguindoAgora = useCallback(() => !pistaInteiraAtual.current, []);
+  useCameraLivre({
+    canvas,
+    estado: cameraLivre,
+    atual: camera,
+    seguindo: seguindoAgora,
+    aoSoltar: soltarCamera,
+    aoMexer: () => setDicaDaCamera(false),
+  });
+  // Z e o botão: seguindo ↔ pista inteira; com a câmera solta, volta a seguir.
+  const trocarVista = useCallback(() => {
+    const estavaSolta = cameraLivre.current.livre !== null;
+    cameraLivre.current = novaCameraLivre();
+    setLivreNaTela(false);
+    setPistaInteira((atual) => (estavaSolta ? false : !atual));
+  }, []);
+  const darZoom = useCallback(
+    (fator: number) => {
+      const elemento = canvas.current;
+      if (!elemento) return;
+      aplicarZoom(
+        { estado: cameraLivre, atual: camera, seguindo: seguindoAgora, aoSoltar: soltarCamera },
+        fator,
+        elemento.width,
+        elemento.height,
+      );
+      setDicaDaCamera(false);
+    },
+    [soltarCamera, seguindoAgora],
+  );
   useEffect(() => {
     const tecla = (evento: KeyboardEvent) => {
-      if (evento.key !== 'z' && evento.key !== 'Z') return;
       const alvo = evento.target as HTMLElement | null;
       if (alvo?.closest('input, textarea, select')) return;
-      setPistaInteira((atual) => !atual);
+      const k = evento.key;
+      if (k === 'z' || k === 'Z') trocarVista();
+      else if (k === '+' || k === '=') darZoom(PASSO_DO_ZOOM);
+      else if (k === '-' || k === '_') darZoom(1 / PASSO_DO_ZOOM);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, []);
+  }, [trocarVista, darZoom]);
 
   useEffect(() => {
     escolhaAtual.current = escolha;
@@ -577,16 +639,31 @@ export function ClassificacaoNaTela({
                 kmh,
               }
             : null,
-          [500, 500],
+          [mundoDa(pista) / 2, mundoDa(pista) / 2],
           segundos,
         );
-        const zoomAlvo = seguir ? zoomPelaVelocidade(kmh) : 1;
-        const atual = camera.current ?? { x: centroX, y: centroY, zoom: zoomAlvo };
-        camera.current = {
-          x: centroX,
-          y: centroY,
-          zoom: segundos ? passoDoZoom(atual.zoom, zoomAlvo, segundos) : zoomAlvo,
-        };
+        const fatorDoZoom = escalaDoZoom(mundoDa(pista));
+        const zoomAlvo = seguir ? zoomPelaVelocidade(kmh) * fatorDoZoom : 1;
+        const antes = zoomQueSegue.current ?? zoomAlvo;
+        zoomQueSegue.current = segundos
+          ? passoDoZoom(antes, zoomAlvo, segundos, fatorDoZoom)
+          : zoomAlvo;
+        const livre = cameraLivre.current.livre;
+        if (livre) {
+          // Solta: fica onde você deixou.
+          camera.current = livre;
+          cameraQueSegue.current.centro = [livre.x, livre.y];
+        } else {
+          camera.current = {
+            x: centroX,
+            y: centroY,
+            zoom: zoomPreso(
+              zoomQueSegue.current * (seguir ? cameraLivre.current.zoomExtra : 1),
+              mundoDa(pista),
+            ),
+            mundo: mundoDa(pista),
+          };
+        }
         desenharCorrida(
           contexto,
           elemento.width,
@@ -760,14 +837,39 @@ export function ClassificacaoNaTela({
             {dicas[corrida.circuito] && <p>💡 {dicas[corrida.circuito]?.[0]}</p>}
           </aside>
         )}
-        <button
-          type="button"
-          className={styles.botaoDaCamera}
-          aria-pressed={pistaInteira}
-          onClick={() => setPistaInteira((atual) => !atual)}
-        >
-          {pistaInteira ? t.seguirAVolta : t.pistaInteira} <kbd>Z</kbd>
-        </button>
+        <div className={styles.controlesDaCamera}>
+          {dicaDaCamera && (
+            <span className={styles.dicaDaCamera} aria-hidden="true">
+              {t.dicaDaCamera}
+            </span>
+          )}
+          <button
+            type="button"
+            className={styles.zoomDaCamera}
+            aria-label={t.aproximar}
+            title={`${t.aproximar} (+)`}
+            onClick={() => darZoom(PASSO_DO_ZOOM)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className={styles.zoomDaCamera}
+            aria-label={t.afastar}
+            title={`${t.afastar} (−)`}
+            onClick={() => darZoom(1 / PASSO_DO_ZOOM)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className={styles.botaoDaCamera}
+            aria-pressed={pistaInteira || livreNaTela}
+            onClick={trocarVista}
+          >
+            {pistaInteira || livreNaTela ? t.seguirAVolta : t.pistaInteira} <kbd>Z</kbd>
+          </button>
+        </div>
       </div>
 
       <section className={styles.torre} aria-label={t.tempos(nomeDaSessao)}>

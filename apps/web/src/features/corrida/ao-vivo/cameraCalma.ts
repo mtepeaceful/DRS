@@ -12,6 +12,18 @@ export const ZOOM_PERTO = 6.95;
 /** Abaixo disso (km/h) a câmera está no mais perto; acima de RETA, no mais longe. */
 const KMH_DA_CURVA = 110;
 const KMH_DA_RETA = 290;
+/**
+ * Na escala real (pista.mundo maior que 1000) o zoom de seguir é multiplicado
+ * pelo tamanho do mundo e por isto: a câmera de helicóptero mostra ~90 m em
+ * volta do carro (o carro fica com ~60% do tamanho de antes na tela; a roda e a
+ * pinça chegam bem mais perto).
+ */
+export const ZOOM_DE_HELICOPTERO = 0.6;
+
+/** O fator do zoom de seguir num mundo deste tamanho (1 no quadro de 1000). */
+export const escalaDoZoom = (mundo = 1000) =>
+  mundo > 1000 ? (mundo / 1000) * ZOOM_DE_HELICOPTERO : 1;
+
 /** O zoom anda no máximo isto por segundo (fora das trocas de vista). */
 export const ZOOM_POR_SEGUNDO = 0.6;
 
@@ -26,11 +38,11 @@ export function zoomPelaVelocidade(kmh: number, zoomDaPista = 1): number {
  * Um passo do zoom rumo ao alvo: suave e com limite de velocidade enquanto
  * segue o carro; na troca de vista (pista inteira ↔ seguir) vai sem limite.
  */
-export function passoDoZoom(atual: number, alvo: number, segundos: number): number {
+export function passoDoZoom(atual: number, alvo: number, segundos: number, escala = 1): number {
   const suave = atual + (alvo - atual) * (1 - Math.exp(-segundos * 1.2));
-  const seguindo = atual >= ZOOM_LONGE * 0.9 && alvo >= ZOOM_LONGE * 0.9;
+  const seguindo = atual >= ZOOM_LONGE * escala * 0.9 && alvo >= ZOOM_LONGE * escala * 0.9;
   if (!seguindo) return suave;
-  const limite = ZOOM_POR_SEGUNDO * segundos;
+  const limite = ZOOM_POR_SEGUNDO * escala * segundos;
   return atual + Math.max(-limite, Math.min(limite, suave - atual));
 }
 

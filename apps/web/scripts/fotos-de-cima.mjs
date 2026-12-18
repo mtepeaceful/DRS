@@ -142,10 +142,10 @@ for (const [carro, arquivos] of Object.entries(lista)) {
     let largura = foto.w;
     if (sharp) {
         bytes = await sharp(bytes)
-            .resize({ width: 600 })
+            .resize({ width: 1200 })
             .webp({ quality: 86, alphaQuality: 90 })
             .toBuffer();
-        largura = 600;
+        largura = 1200;
     }
     const ext = sharp ? 'webp' : 'png';
     const nome = `cima-${carro}.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.${ext}`;

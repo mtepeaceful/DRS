@@ -1,5 +1,5 @@
 import type { BandeiraDaCorrida, VoltaDaCorrida } from '@drs/contracts';
-import type { Pista } from '../pista';
+import { mundoDa, type Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
 import type { EfeitosDaCorrida } from './efeitos';
 import type { FotoDoCarro } from './pitPop';
@@ -65,6 +65,15 @@ export const ESCALA_DO_CARRO = 0.41;
 const COMPRIMENTO_DO_CARRO = 44;
 
 const MARGEM = 60;
+
+/** Metade do entre-eixos de um F1 (m). */
+const METADE_DO_ENTRE_EIXOS = 1.8;
+
+/** Abaixo deste tamanho na tela (px) o carro vira ficha de TV (bolinha com a cor da equipe). */
+const FICHA_ABAIXO_DE = 11;
+
+/** ~1 num monitor comum, 2 numa tela de alta densidade (o canvas é desenhado em pixels reais). */
+const densidadeDaTela = (largura: number) => Math.max(1, Math.min(2, largura / 1400));
 
 /**
  * Desenha a pista e os carros no canvas. Chamado a cada quadro, então não
@@ -428,16 +437,26 @@ export interface CameraDaCorrida {
   giro?: number;
   /** Tremida em alta velocidade (no mundo). */
   tremor?: readonly [number, number];
+  /** O tamanho do mundo (pista.mundo): 1000 no traçado cru, maior na escala real. */
+  mundo?: number;
 }
 
 /** A câmera da pista inteira. */
 export const CAMERA_DA_PISTA: CameraDaCorrida = { x: 500, y: 500, zoom: 1 };
 
+/** A câmera da pista inteira num mundo deste tamanho. */
+export const cameraDaPista = (mundo = 1000): CameraDaCorrida => ({
+  x: mundo / 2,
+  y: mundo / 2,
+  zoom: 1,
+  mundo,
+});
+
 /** Centro que mantém a vista dentro da pista (com a margem), num eixo. */
-function centroNoLimite(centro: number, metade: number) {
-  const minimo = -MARGEM + metade;
-  const maximo = 1000 + MARGEM - metade;
-  return minimo >= maximo ? 500 : Math.min(maximo, Math.max(minimo, centro));
+function centroNoLimite(centro: number, metade: number, mundo: number, margem: number) {
+  const minimo = -margem + metade;
+  const maximo = mundo + margem - metade;
+  return minimo >= maximo ? mundo / 2 : Math.min(maximo, Math.max(minimo, centro));
 }
 
 /**
@@ -447,12 +466,14 @@ function centroNoLimite(centro: number, metade: number) {
  */
 export function vistaDaCamera(largura: number, altura: number, camera: CameraDaCorrida) {
   const zoom = Math.max(1, camera.zoom);
-  const escala = (Math.min(largura, altura) / (1000 + MARGEM * 2)) * zoom;
+  const mundo = camera.mundo ?? 1000;
+  const margem = (MARGEM * mundo) / 1000;
+  const escala = (Math.min(largura, altura) / (mundo + margem * 2)) * zoom;
   return {
     zoom,
     escala,
-    centroX: centroNoLimite(camera.x, largura / (2 * escala)),
-    centroY: centroNoLimite(camera.y, altura / (2 * escala)),
+    centroX: centroNoLimite(camera.x, largura / (2 * escala), mundo, margem),
+    centroY: centroNoLimite(camera.y, altura / (2 * escala), mundo, margem),
   };
 }
 
@@ -493,11 +514,14 @@ export function desenharCorrida(
   chuva: boolean,
   prova: EstadoDaProva = {},
 ) {
-  const camera = prova.camera ?? CAMERA_DA_PISTA;
+  const mundo = mundoDa(pista);
+  // Quantas vezes o mundo é maior que o quadro de 1000 (escala real: 3× a 9×).
+  const real = mundo / 1000;
+  const camera = { ...(prova.camera ?? cameraDaPista(mundo)), mundo };
   const { zoom, escala, centroX, centroY } = vistaDaCamera(largura, altura, camera);
   // Os textos crescem menos que a pista no zoom, para não tapar os carros; de
   // perto (zoom acima de 3) ficam do mesmo tamanho na tela.
-  const letra = zoom <= 3 ? 1 / Math.sqrt(zoom) : Math.sqrt(3) / zoom;
+  const letra = (zoom <= 3 ? 1 / Math.sqrt(zoom) : Math.sqrt(3) / zoom) * real;
 
   const { cenario } = prova;
   contexto.setTransform(1, 0, 0, 1, 0, 0);
@@ -553,7 +577,7 @@ export function desenharCorrida(
       );
     } else {
       pintarFundo(contexto, pista, cenario, chuva, zoom, letra);
-      luzDoHorario(contexto, cenario, -2000, -2000, 5000, 5000);
+      luzDoHorario(contexto, cenario, -2000 * real, -2000 * real, 5000 * real, 5000 * real);
     }
   } else {
     contexto.strokeStyle = chuva ? '#24303a' : '#2b2b30';
@@ -624,11 +648,11 @@ export function desenharCorrida(
     contexto.fillRect(-24, -2.5, 48, 5);
     contexto.restore();
     const [tx, ty] = pista.pontoEm(inicio + tamanho / 2);
-    contexto.font = `bold ${Math.round(22 / Math.sqrt(zoom))}px system-ui, sans-serif`;
+    contexto.font = `bold ${Math.round((22 * real) / Math.sqrt(zoom))}px system-ui, sans-serif`;
     contexto.textAlign = 'center';
     contexto.textBaseline = 'middle';
     contexto.fillStyle = ativa ? '#00d278' : 'rgba(255,255,255,0.35)';
-    contexto.fillText('DRS', tx, ty - 34 / Math.sqrt(zoom));
+    contexto.fillText('DRS', tx, ty - (34 * real) / Math.sqrt(zoom));
   }
 
   // Linha de chegada: quadriculado curto sobre o primeiro ponto.
@@ -800,7 +824,13 @@ export function desenharCorrida(
     const lado = noGrid
       ? ideal + Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
       : (arrumado?.lado ?? ideal);
-    let [x, y] = pontoNoCaminho(pista, progresso, lado);
+    // Como um carro de verdade: as rodas de trás e as da frente (3,6 m de entre-eixos)
+    // andam no caminho e o chassi fica entre elas, apontando de uma para a outra.
+    const eixo = METADE_DO_ENTRE_EIXOS / metrosDaPista(pista);
+    const [tx0, ty0] = pontoNoCaminho(pista, progresso - eixo, lado);
+    const [fx0, fy0] = pontoNoCaminho(pista, progresso + eixo, lado);
+    let x = (tx0 + fx0) / 2;
+    let y = (ty0 + fy0) / 2;
     // Rumo como no 3D: a frente pelo caminho + o tanto que o carro anda de lado.
     let rumos = RUMOS.get(pista);
     if (!rumos) {
@@ -813,7 +843,9 @@ export function desenharCorrida(
     const velocidade =
       ((carro.kmh ?? 0) / 3.6) * (comprimentoDaPista(pista) / metrosDaPista(pista));
     const deLado = valeDt && guardado ? (lado - guardado.lado) / dt : 0;
-    let direcao = rumoNoCaminho(pista, progresso, lado, deLado, velocidade);
+    let direcao =
+      Math.atan2(fy0 - ty0, fx0 - tx0) +
+      (velocidade > 1 ? Math.atan(Math.max(-0.35, Math.min(0.35, deLado / velocidade))) : 0);
     if (guardado && !prova.parado) {
       // Sem tremer: o chassi segue o rumo com uma mola curta (~0,1 s).
       let giro = direcao - guardado.rumo;
@@ -918,7 +950,18 @@ export function desenharCorrida(
     }
 
     const foto = posicao.ativo ? carro.foto?.imagem : null;
-    if (carro.foto && foto?.complete && foto.naturalWidth > 0) {
+    // De longe (escala real: o carro com poucos pixels) vira uma ficha de TV, sempre legível.
+    const pixelsDoCarro = COMPRIMENTO_DO_CARRO * tamanho * escala;
+    if (pixelsDoCarro < FICHA_ABAIXO_DE) {
+      const raio = ((carro.destaque === 'voce' ? 7 : 5) * densidadeDaTela(largura)) / escala;
+      contexto.fillStyle = posicao.ativo ? carro.cor : '#5a5a60';
+      contexto.strokeStyle = carro.destaque === 'voce' ? '#f5c400' : 'rgba(255,255,255,0.9)';
+      contexto.lineWidth = (1.6 * densidadeDaTela(largura)) / escala;
+      contexto.beginPath();
+      contexto.arc(x, y, raio, 0, Math.PI * 2);
+      contexto.fill();
+      contexto.stroke();
+    } else if (carro.foto && foto?.complete && foto.naturalWidth > 0) {
       desenharCarroComFoto(contexto, {
         x,
         y,

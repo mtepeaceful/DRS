@@ -41,9 +41,16 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens
 
       reply.header('cache-control', 'public, max-age=30');
 
-      const deCorrida = await corridas?.perfil(request.params.apelido, CORRIDAS_NO_PERFIL);
+      const [deCorrida, rival] = await Promise.all([
+        corridas?.perfil(request.params.apelido, CORRIDAS_NO_PERFIL),
+        corridas?.rivalDoApelido(request.params.apelido).catch(() => null),
+      ]);
 
-      return deCorrida ? { ...perfil, corridas: deCorrida } : perfil;
+      return {
+        ...perfil,
+        ...(deCorrida ? { corridas: deCorrida } : {}),
+        ...(rival ? { rival } : {}),
+      };
     },
   );
 

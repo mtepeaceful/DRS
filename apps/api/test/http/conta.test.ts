@@ -1391,7 +1391,7 @@ describe('corridas ao vivo', () => {
     expect(depois.tentativas.usadas).toBe(0);
   });
 
-  it('modo carreira: 6 GPs com rival, objetivos, pontos da F1 e o campeão', async () => {
+  it('modo carreira: começa no Kart, 6 GPs com rival, pontos e a corrida de promoção', async () => {
     await criarApp();
     const cookie = await piloto('Mello');
     const ver = async () =>
@@ -1401,33 +1401,91 @@ describe('corridas ao vivo', () => {
     const semCarreira = await postar('/corridas', { ...largada, modo: 'carreira' }, cookie);
     expect(semCarreira.json().codigo).toBe('SEM_CARREIRA');
 
+    const fechada = await postar('/carreira', { vaga: 0, divisao: 'f2' }, cookie);
+    expect(fechada.statusCode).toBe(403);
+    expect(fechada.json().codigo).toBe('DIVISAO_BLOQUEADA');
+
     const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
+    expect(criada).toMatchObject({ divisao: 'kart', metaDePontos: 60, promocao: 'nenhuma' });
     expect(criada.calendario).toHaveLength(6);
-    expect(criada.rival).toMatchObject({ id: expect.any(String), nome: expect.any(String) });
+    expect(criada.rival.id).toMatch(/^kart_/);
     expect((await postar('/carreira', { vaga: 0 }, cookie)).statusCode).toBe(409);
 
-    let fim = null;
-    for (let gp = 0; gp < 6; gp += 1) {
+    const fins = [];
+    for (let gp = 0; ; gp += 1) {
       const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
-      expect(inicio.circuito).toBe(criada.calendario[gp]);
+      const promocao = gp === 6;
       expect(inicio.carreira).toMatchObject({
         gp,
-        total: 6,
+        total: promocao ? 7 : 6,
+        divisao: 'kart',
         objetivo: { tipo: expect.any(String) },
       });
-      expect(inicio.carros[inicio.carreira.rival].piloto.id).toBe(criada.rival.id);
+      if (!promocao) expect(inicio.circuito).toBe(criada.calendario[gp]);
+      else expect(criada.calendario).not.toContain(inicio.circuito);
+      expect(Boolean(inicio.carreira.promocao)).toBe(promocao);
+      // No Kart: pilotos do Kart, nome de verdade da equipe e o carro da F1 parecida.
+      const rival = inicio.carros[inicio.carreira.rival];
+      expect(rival.piloto.id).toBe(criada.rival.id);
+      expect(rival.nomeDaEquipe).toEqual(expect.any(String));
+      expect(rival.equipe).not.toMatch(/^kart-/);
       await classificar(inicio.id, cookie);
-      ({ fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json());
-      expect(fim.carreira).toMatchObject({ gp, terminada: gp === 5 });
+      const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
+      fins.push(fim);
+      expect(fim.carreira.gp).toBe(gp);
+      if (fim.carreira.terminada) break;
+      expect(gp).toBeLessThan(6);
     }
+    const fim = fins.at(-1);
     expect(fim.carreira.posicaoNoCampeonato).toBeGreaterThan(0);
+    expect(['promovido', 'falhou']).toContain(fim.carreira.promocao);
     expect((await ver()).carreira).toBeNull();
+
+    const jornada = (
+      await app.inject({ method: 'GET', url: '/conta/jornada', headers: { cookie } })
+    ).json();
+    expect(jornada.divisao).toBe(fim.carreira.promocao === 'promovido' ? 'f4' : 'kart');
 
     const campeoes = (await app.inject({ method: 'GET', url: '/carreira/campeoes' })).json();
     expect(campeoes.campeoes[0]).toMatchObject({
       apelido: 'Mello',
       posicao: fim.carreira.posicaoNoCampeonato,
     });
+  });
+
+  it('jornada: contratos (um troca por dia), rival do mês e o duelo no fim da corrida', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const ver = async () =>
+      (await app.inject({ method: 'GET', url: '/conta/jornada', headers: { cookie } })).json();
+
+    const antes = await ver();
+    expect(antes).toMatchObject({
+      divisao: 'kart',
+      contratos: { trocasRestantes: 1, cumpridos: 0 },
+    });
+    expect(antes.contratos.ativos).toHaveLength(3);
+    expect(antes.rival).toMatchObject({ tipo: 'piloto', vitorias: 0, derrotas: 0 });
+
+    const primeiro = antes.contratos.ativos[0].id;
+    const trocada = (await postar('/contratos/trocar', { id: primeiro }, cookie)).json();
+    expect(trocada.contratos.trocasRestantes).toBe(0);
+    expect(trocada.contratos.ativos.map((c: { id: string }) => c.id)).not.toContain(primeiro);
+    const outra = await postar('/contratos/trocar', { id: trocada.contratos.ativos[1].id }, cookie);
+    expect(outra.statusCode).toBe(409);
+
+    const inicio = (await postar('/corridas', largada, cookie)).json();
+    await classificar(inicio.id, cookie);
+    const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
+    expect(fim.jornada).toMatchObject({ creditosDosContratos: expect.any(Number) });
+    expect(fim.jornada.rival).toMatchObject({ nome: antes.rival.nome });
+    const depois = await ver();
+    expect(depois.rival.vitorias + depois.rival.derrotas).toBe(1);
+    expect(depois.contratos.ativos).toHaveLength(3);
+    expect(depois.contratos.cumpridos).toBe(fim.jornada.contratos.length);
+
+    const perfil = (await app.inject({ method: 'GET', url: '/perfis/mello' })).json();
+    expect(perfil.rival).toMatchObject({ nome: antes.rival.nome });
   });
 
   it('volta de onde parou: a corrida no meio continua depois de um F5', async () => {

@@ -9,6 +9,10 @@ import type {
   EscolhaDeClima,
   InventarioDTO,
   PilotoNoRankingDTO,
+  ContratoDTO,
+  DivisaoDaCarreira,
+  Promocao,
+  RivalDTO,
 } from '@drs/contracts';
 
 export type TipoDeCorridaGuardada = 'ranking' | 'desafio';
@@ -50,7 +54,29 @@ export interface NovaCorrida {
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
-    1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23;
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;
@@ -154,6 +180,15 @@ export interface NovaCarreira {
   rival: { id: string; nome: string; equipe: string };
   /** O carro travado da carreira (null nas carreiras antigas: vale o da vaga). */
   carroGuardado?: CarroMontadoDTO | null;
+  /** A divisão da carreira (as antigas são da F1). */
+  divisao?: DivisaoDaCarreira;
+}
+
+/** A jornada guardada: divisão liberada, contratos e o rival do mês. */
+export interface JornadaGuardada {
+  divisao: DivisaoDaCarreira;
+  contratos: { ativos: ContratoDTO[]; dia: string | null; trocas: number; cumpridos: number };
+  rival: RivalDTO | null;
 }
 
 /** O progresso de quem joga: XP, sequência de dias, missões do dia e créditos do dia. */
@@ -177,6 +212,8 @@ export interface CarreiraGuardada extends NovaCarreira {
   objetivo: ObjetivoDTO | null;
   terminada: boolean;
   posicaoFinal: number | null;
+  divisao: DivisaoDaCarreira;
+  promocao: Promocao;
   criadaEm: Date;
   terminadaEm: Date | null;
 }
@@ -204,6 +241,11 @@ export interface CorridaRepository {
   atualizarCarreira(carreira: CarreiraGuardada): Promise<void>;
   /** As carreiras terminadas, dos campeões para baixo. */
   campeoes(limite: number): Promise<CampeaoGuardado[]>;
+  /** A jornada do piloto (null se ainda não tem). */
+  jornada(usuarioId: string): Promise<JornadaGuardada | null>;
+  guardarJornada(usuarioId: string, jornada: JornadaGuardada): Promise<void>;
+  /** O rival do mês de quem tem esse apelido (para o perfil público). */
+  rivalDoApelido(apelido: string): Promise<RivalDTO | null>;
 
   /** Guarda a corrida ao vivo em andamento do usuário (uma por vez). */
   guardarEmAndamento(usuarioId: string, id: string, dados: unknown): Promise<void>;

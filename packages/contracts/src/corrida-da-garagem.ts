@@ -1,5 +1,6 @@
 import { recompensasDaCorridaSchema } from './recompensas.js';
 import { oficinaDaCorridaSchema } from './oficina.js';
+import { jornadaNaCorridaSchema } from './jornada.js';
 import { z } from 'zod';
 import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
 import {
@@ -281,6 +282,8 @@ export const fimDaCorridaSchema = z.object({
   recompensas: recompensasDaCorridaSchema.optional(),
   /** Oficina Lendária: baús ganhos e a maestria das peças. */
   oficina: oficinaDaCorridaSchema.optional(),
+  /** Contratos cumpridos e o duelo com o rival do mês. */
+  jornada: jornadaNaCorridaSchema.optional(),
 });
 
 export type FimDaCorridaDTO = z.infer<typeof fimDaCorridaSchema>;

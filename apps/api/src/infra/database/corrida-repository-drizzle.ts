@@ -6,12 +6,14 @@ import {
   type EscolhaDeClima,
   garagemDoUsuarioSchema,
   inventarioSchema,
+  type RivalDTO,
 } from '@drs/contracts';
 import { and, between, desc, eq, gt, gte, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type {
   Candidato,
   CarreiraGuardada,
+  JornadaGuardada,
   CorridaGuardada,
   NovaCarreira,
   ProgressoGuardado,
@@ -27,6 +29,7 @@ import type {
 import type { Database } from './client.js';
 import {
   carreiras,
+  jornadaDoPiloto,
   carteiras,
   corridas,
   corridasEmAndamento,
@@ -110,6 +113,8 @@ function paraCarreira(linha: LinhaDaCarreira): CarreiraGuardada {
     terminada: linha.terminada,
     posicaoFinal: linha.posicaoFinal,
     carroGuardado: (linha.carroGuardado as CarreiraGuardada['carroGuardado']) ?? null,
+    divisao: linha.divisao as CarreiraGuardada['divisao'],
+    promocao: linha.promocao as CarreiraGuardada['promocao'],
     criadaEm: linha.criadaEm,
     terminadaEm: linha.terminadaEm,
   };
@@ -216,8 +221,44 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
         terminada: carreira.terminada,
         posicaoFinal: carreira.posicaoFinal,
         terminadaEm: carreira.terminadaEm,
+        calendario: carreira.calendario,
+        promocao: carreira.promocao,
       })
       .where(eq(carreiras.id, carreira.id));
+  }
+
+  async jornada(usuarioId: string) {
+    const [linha] = await this.db
+      .select()
+      .from(jornadaDoPiloto)
+      .where(eq(jornadaDoPiloto.usuarioId, usuarioId));
+    return linha
+      ? {
+          divisao: linha.divisao as JornadaGuardada['divisao'],
+          contratos: linha.contratos as JornadaGuardada['contratos'],
+          rival: (linha.rival as JornadaGuardada['rival']) ?? null,
+        }
+      : null;
+  }
+
+  async guardarJornada(usuarioId: string, jornada: JornadaGuardada) {
+    const agora = new Date();
+    await this.db
+      .insert(jornadaDoPiloto)
+      .values({ usuarioId, ...jornada, atualizadaEm: agora })
+      .onConflictDoUpdate({
+        target: jornadaDoPiloto.usuarioId,
+        set: { ...jornada, atualizadaEm: agora },
+      });
+  }
+
+  async rivalDoApelido(apelido: string) {
+    const [linha] = await this.db
+      .select({ rival: jornadaDoPiloto.rival })
+      .from(jornadaDoPiloto)
+      .innerJoin(usuarios, eq(jornadaDoPiloto.usuarioId, usuarios.id))
+      .where(and(eq(usuarios.emailVerified, true), eq(usuarios.username, apelido.toLowerCase())));
+    return (linha?.rival as RivalDTO | null | undefined) ?? null;
   }
 
   async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {

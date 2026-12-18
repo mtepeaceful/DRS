@@ -21,6 +21,9 @@ import {
   desafioDaSemanaSchema,
   pedidoDeCarreiraSchema,
   progressoSchema,
+  jornadaSchema,
+  pedidoDeRivalSchema,
+  pedidoDeTrocaDeContratoSchema,
 } from '@drs/contracts';
 import { z } from 'zod';
 import type { CorridaRepository } from '../../application/ports/corrida-repository.js';
@@ -57,7 +60,7 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
   app,
   { corridas, ranking, ...conta },
 ) => {
-  const { exigirOrigem, exigirUsuario } = guardasDaConta(conta);
+  const { exigirOrigem, exigirUsuario, godModeDe } = guardasDaConta(conta);
 
   // As corridas paradas há muito tempo terminam no piloto automático.
   const varredura = setInterval(() => void corridas.varrer(), 60_000);
@@ -359,7 +362,65 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
       if (!usuario) return reply;
 
       try {
-        return await corridas.criarCarreira(usuario.id, request.body);
+        return await corridas.criarCarreira(usuario.id, request.body, {
+          godMode: godModeDe(usuario).ligado,
+        });
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  // A jornada: divisão liberada, maestria das peças, contratos e o rival do mês.
+  app.get(
+    '/conta/jornada',
+    { schema: { response: { 200: jornadaSchema, ...erros } } },
+    async (request, reply) => {
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.jornada(usuario.id);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/contratos/trocar',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { body: pedidoDeTrocaDeContratoSchema, response: { 200: jornadaSchema, ...erros } },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.trocarContrato(usuario.id, request.body.id);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/rival',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      schema: { body: pedidoDeRivalSchema, response: { 200: jornadaSchema, ...erros } },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.escolherRival(usuario.id, request.body.apelido || undefined);
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }

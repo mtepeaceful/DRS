@@ -141,6 +141,13 @@
       "when": 1797273668153,
       "tag": "0019_guarda_a_corrida_e_o_progresso",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797594061958,
+      "tag": "0020_guarda_a_jornada_e_as_divisoes",
+      "breakpoints": true
     }
   ]
 }

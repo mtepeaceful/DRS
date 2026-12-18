@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { carroMontadoSchema } from './garagem.js';
+import { DIVISOES_DA_CARREIRA } from './divisoes.js';
 import { CIRCUITOS_DA_CORRIDA, sorteador } from './corrida.js';
 import {
   ESCOLHAS_DE_CLIMA,
@@ -229,6 +230,14 @@ export const linhaDosConstrutoresSchema = z.object({
 
 export type LinhaDosConstrutoresDTO = z.infer<typeof linhaDosConstrutoresSchema>;
 
+/**
+ * A corrida de promoção: `nenhuma` (ainda correndo a temporada ou não bateu a
+ * meta), `pendente` (bateu a meta: falta a corrida), `promovido` (pódio nela) ou
+ * `falhou`.
+ */
+export const PROMOCOES = ['nenhuma', 'pendente', 'promovido', 'falhou'] as const;
+export type Promocao = (typeof PROMOCOES)[number];
+
 /** Os construtores pela tabela de pilotos: cada equipe soma os pontos dos carros dela. */
 export function construtoresDoCampeonato(
   campeonato: readonly LinhaDoCampeonatoDTO[],
@@ -248,6 +257,11 @@ export function construtoresDoCampeonato(
 
 export const carreiraDoJogoSchema = z.object({
   id: z.string(),
+  /** A divisão desta carreira (Kart a F1). */
+  divisao: z.enum(DIVISOES_DA_CARREIRA).default('f1'),
+  /** Pontos na temporada para ganhar a corrida de promoção (0 na F1). */
+  metaDePontos: z.number().int().default(0),
+  promocao: z.enum(PROMOCOES).default('nenhuma'),
   vaga: z.number().int(),
   carro: z.string(),
   calendario: z.array(z.string()),
@@ -272,6 +286,8 @@ export type CarreiraDoJogoDTO = z.infer<typeof carreiraDoJogoSchema>;
 
 export const pedidoDeCarreiraSchema = z.object({
   vaga: z.number().int().min(0).max(4),
+  /** A divisão (sem ela, a mais alta já liberada). */
+  divisao: z.enum(DIVISOES_DA_CARREIRA).optional(),
   /** Abandona a carreira que estiver em andamento e começa outra. */
   recomecar: z.boolean().default(false),
 });
@@ -298,6 +314,9 @@ export const gpNaTelaSchema = z.object({
   objetivo: objetivoSchema,
   /** O índice do carro do rival na corrida. */
   rival: z.number().int(),
+  /** A divisão e se este GP é a corrida de promoção. */
+  divisao: z.enum(DIVISOES_DA_CARREIRA).optional(),
+  promocao: z.boolean().optional(),
 });
 
 export type GpNaTelaDTO = z.infer<typeof gpNaTelaSchema>;
@@ -314,6 +333,10 @@ export const fimDoGpSchema = z.object({
   posicaoDaEquipe: z.number().int().optional(),
   terminada: z.boolean(),
   campeao: z.boolean(),
+  /** Depois do último GP: ganhou a corrida de promoção, subiu de divisão ou não. */
+  promocao: z.enum(PROMOCOES).optional(),
+  /** A divisão nova, quando subiu. */
+  subiuPara: z.enum(DIVISOES_DA_CARREIRA).optional(),
 });
 
 export type FimDoGpDTO = z.infer<typeof fimDoGpSchema>;

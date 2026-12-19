@@ -175,8 +175,9 @@ describe('carros sem se sobrepor na tela da corrida', () => {
         expect(pior).toBeLessThanOrEqual(limite + 1e-9);
         // Mola: no máximo 0,5 de lado por quadro (a faixa tem 10,4).
         expect(maiorPulo).toBeLessThan(0.6);
-        // Depois de 1 s (o bolo do começo se arruma), ninguém é jogado para trás num pulo.
-        expect(saltoDeTras).toBeLessThan(8);
+        // Depois de 1 s (o bolo do começo se arruma), ninguém é jogado para trás num pulo:
+        // o "ficar atrás" cresce freando (antes chegava a um carro inteiro de uma vez).
+        expect(saltoDeTras).toBeLessThan(3);
       }
     });
   }

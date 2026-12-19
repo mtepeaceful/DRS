@@ -2033,3 +2033,22 @@ kbd {
   color: var(--cor-texto-suave);
   font-size: 0.85rem;
 }
+
+/* Defender (motor em tempo real): os dois lados lado a lado. */
+.botoesDaDefesa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.botoesDaDefesa button {
+  min-height: 48px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Lado escolhido em branco; o outro apaga para não parecer o escolhido. */
+.botoesDaDefesa:has([aria-pressed='true']) .botaoDoBoost:not(:disabled) {
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+}

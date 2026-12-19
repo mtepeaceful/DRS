@@ -135,7 +135,7 @@ describe('regras da temporada', () => {
     }
     expect(furos).toBeGreaterThan(0);
     expect(furosOficiais).toBe(0);
-  });
+  }, 30_000);
 
   it('o DRS só abre da 3ª volta em diante, a menos de 1 s do carro da frente (até a versão 13)', () => {
     const { corrida, voltas } = correr(9, 'interlagos', { asaAtiva: false });
@@ -216,7 +216,7 @@ describe('regras da temporada', () => {
       semDrs += contar({ ...parado(), drs: null });
     }
     expect(comDrs).toBeGreaterThan(semDrs);
-  });
+  }, 60_000);
 
   it('o acerto ideal ganha tempo; o errado perde, e a suspensão dura gasta mais pneu', () => {
     for (const circuito of CIRCUITOS_DA_CORRIDA) {

@@ -77,8 +77,10 @@ import {
   bandeiraSemOvertake,
   distanciaNaLinha,
   overtakeNoRelogio,
+  ameacaAtras,
   segundosNaVolta,
   temOvertakeNaHora,
+  temTempoReal,
 } from './overtake';
 import {
   ARRANQUE,
@@ -242,6 +244,14 @@ const TEXTOS = {
     overtake11Dica:
       'O motor elétrico anda a 50%. O Overtake sobe para 100% na hora, por 11 s: acelera e ajuda a passar, mas gasta bateria.',
     overtakeLigado: 'Overtake ligado ·',
+    defender: 'Defender',
+    defenderDica:
+      'Feche a porta: escolha o lado em que o carro de trás vai atacar. Do lado certo ele quase não passa; do lado errado a porta fica aberta.',
+    porDentro: 'Por dentro',
+    porFora: 'Por fora',
+    defendendo: (lado: string) => `Defendendo ${lado.toLowerCase()} nesta volta.`,
+    ameaca: (quem: string, segundos: string) => `${quem} a ${segundos} s atrás: defenda!`,
+    semAmeaca: 'Ninguém colado atrás.',
     overtakeUsado: 'Um Overtake por volta: ele volta na próxima.',
     overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale a passagem pela linha, retardatário também), com bateria: aí liga em qualquer ponto da volta.`,
     recarregando: (voltas: number) =>
@@ -391,6 +401,14 @@ const TEXTOS = {
     overtake11Dica:
       'The electric motor runs at 50%. Overtake takes it to 100% right away, for 11 s: faster and easier to pass, but it drains the battery.',
     overtakeLigado: 'Overtake on ·',
+    defender: 'Defend',
+    defenderDica:
+      'Close the door: pick the side the car behind will attack. On the right side it can hardly pass; on the wrong side the door is open.',
+    porDentro: 'Inside',
+    porFora: 'Outside',
+    defendendo: (lado: string) => `Defending ${lado.toLowerCase()} this lap.`,
+    ameaca: (quem: string, segundos: string) => `${quem} ${segundos} s behind: defend!`,
+    semAmeaca: 'Nobody right behind.',
     overtakeUsado: 'One Overtake per lap: it is back next lap.',
     overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (as you cross the line, lapped cars count too), with battery: then it works anywhere on that lap.`,
     recarregando: (voltas: number) =>
@@ -493,6 +511,8 @@ interface Quadro {
   kmhNoPit?: number | null;
   /** A sua velocidade na pista: a do quadro (quadro.ts), a mesma que o 3D mostra. */
   kmh?: number | null;
+  /** Motor em tempo real: quem está a menos de 1 s atrás de você. */
+  ameaca?: { carro: number; distancia: number } | null;
 }
 
 interface Props {
@@ -648,6 +668,8 @@ export function CorridaAoVivoTela({
   const [carroDoPainel, setCarroDoPainel] = useState<number | null>(null);
   const [painelAberto, setPainelAberto] = useState(true);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** A defesa escolhida em cada volta (motor em tempo real). */
+  const [defesas, setDefesas] = useState<Record<number, LadoDoDuelo>>({});
   // O Duelo de DRS: a qualidade de cada volta em que você abriu a asa.
   const [drsUsado, setDrsUsado] = useState<Record<number, number>>({});
   const barraDoDrs = useRef<HTMLSpanElement | null>(null);
@@ -1410,6 +1432,10 @@ export function CorridaAoVivoTela({
           relogio: relogio.current,
           kmhNoPit: quadroDoPit.current,
           kmh: voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null,
+          ameaca:
+            voce !== null && quadroAgora && temTempoReal(voltas.current)
+              ? ameacaAtras(quadroAgora.carros, voce)
+              : null,
         });
       }
       if (acabou) setTerminou(true);
@@ -1553,6 +1579,10 @@ export function CorridaAoVivoTela({
   const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
   const boostPendente = voltaDoMeu > andadas && decisao.boost;
   const overtake11 = temOvertakeNaHora(conhecidas);
+  // Motor em tempo real: o botão Defender aparece com alguém a menos de 1 s atrás.
+  const tempoReal = temTempoReal(conhecidas);
+  const defesaNaVolta = defesas[voltaDoMeu];
+  const ameaca = tempoReal ? (quadro.ameaca ?? null) : null;
   // Overtake de 11 s: ligado só enquanto dura, não na volta inteira.
   const boostLigado = overtake11
     ? apertando ||
@@ -1789,6 +1819,22 @@ export function CorridaAoVivoTela({
     if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) {
       setAviso(realista ? t.overtakeNaoPegou : t.boostNaoPegou);
     }
+  }
+
+  /** Defender: vai o lado e a hora do aperto; vale dali até o fim da volta. */
+  async function defender(lado: LadoDoDuelo) {
+    if (voce === null || !tempoReal) return;
+    const volta = voltaDoMeu;
+    if (defesas[volta] === lado) return;
+    setDefesas((atual) => ({ ...atual, [volta]: lado }));
+    if (volta > voltas.current.length - 1) {
+      setDecisao((atual) => ({ ...atual, defesa: lado, defesaEm: 0 }));
+      return;
+    }
+    await mudarVolta(volta, {
+      defesa: lado,
+      defesaEm: segundosNaVolta(voltas.current, voce, volta, relogio.current),
+    });
   }
 
   async function confirmarBox(composto: Composto) {
@@ -2086,6 +2132,9 @@ export function CorridaAoVivoTela({
         void usarBoost();
       } else if (realista && tecla === 'o' && podeOvertake && !boostLigado) {
         void usarBoost();
+      } else if (tempoReal && (tecla === 'arrowleft' || tecla === 'arrowright')) {
+        evento.preventDefault();
+        void defender(tecla === 'arrowleft' ? 'dentro' : 'fora');
       } else if (tecla === 'p' && !ultimaVolta && !confirmandoBox) {
         primeiroPneu.current?.focus();
       } else if (['1', '2', '3'].includes(tecla)) {
@@ -2885,6 +2934,35 @@ export function CorridaAoVivoTela({
                         : t.overtakeLonge
                     : '')}
               </p>
+              {tempoReal && (
+                <>
+                  <span className={st.rotulo} title={t.defenderDica}>
+                    {t.defender}
+                  </span>
+                  <span className={st.botoesDaDefesa}>
+                    {(['dentro', 'fora'] as const).map((lado) => (
+                      <button
+                        key={lado}
+                        type="button"
+                        aria-pressed={defesaNaVolta === lado}
+                        className={defesaNaVolta === lado ? st.botaoDoBoostLigado : st.botaoDoBoost}
+                        disabled={!ameaca && defesaNaVolta === undefined}
+                        onClick={() => void defender(lado)}
+                      >
+                        {lado === 'dentro' ? t.porDentro : t.porFora}{' '}
+                        <kbd>{lado === 'dentro' ? '←' : '→'}</kbd>
+                      </button>
+                    ))}
+                  </span>
+                  <p className={st.detalheDoDock} role="status">
+                    {defesaNaVolta
+                      ? t.defendendo(defesaNaVolta === 'dentro' ? t.porDentro : t.porFora)
+                      : ameaca
+                        ? t.ameaca(nome(ameaca.carro), ameaca.distancia.toFixed(1))
+                        : t.semAmeaca}
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <div className={st.cartaoDoBoost}>

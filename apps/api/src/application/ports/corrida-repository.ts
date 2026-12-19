@@ -51,6 +51,7 @@ export interface NovaCorrida {
    * 18/19 = integridade das peças: 7 peças que gastam, têm defeito, se machucam e se consertam no box.
    * 20/21 = Overtake de 11 s, ligado na hora em que aperta.
    * 22/23 = Overtake pela distância na pista na linha (retardatário também conta).
+   * 24/25 = motor em tempo real: passos de 0,1 s, ultrapassagem na hora em que abre, defesa.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
@@ -76,7 +77,9 @@ export interface NovaCorrida {
     | 20
     | 21
     | 22
-    | 23;
+    | 23
+    | 24
+    | 25;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

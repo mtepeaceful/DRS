@@ -1816,8 +1816,14 @@ kbd {
 .pitPop {
   position: absolute;
   inset: 0;
-  display: none;
   z-index: 3;
+  /* Entra e sai em fade: a pista aparece por baixo da cena, sem corte seco. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 320ms var(--curva-sai),
+    visibility 0s linear 320ms;
   background: #1d1e22;
   touch-action: manipulation;
   user-select: none;
@@ -1826,7 +1832,12 @@ kbd {
 }
 
 .pitPop[data-visivel='sim'] {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--mov-medio) var(--curva-sai),
+    visibility 0s;
 }
 
 .pitPop canvas {

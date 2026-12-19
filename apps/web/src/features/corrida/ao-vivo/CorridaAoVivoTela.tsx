@@ -817,6 +817,8 @@ export function CorridaAoVivoTela({
   } | null>(null);
   const [pitPopNaTela, setPitPopNaTela] = useState(false);
   const pitPopNaTelaAgora = useRef(false);
+  /** A volta da parada cuja cena já terminou (não abre de novo). */
+  const pitPopFeito = useRef<number | null>(null);
   const [escolhaDoBox, setEscolhaDoBox] = useState<EscolhaDaParada>(escolhaDaParada);
   const escolhaDoBoxAtual = useRef(escolhaDoBox);
   useEffect(() => {
@@ -1266,7 +1268,12 @@ export function CorridaAoVivoTela({
           voce !== null &&
           relogio.current >= minhaParada.trabalho - ANTES_DO_PIT_POP
         ) {
-          if (!pitPop.current || pitPop.current.volta !== minhaParada.volta) {
+          // A cena de uma parada que já acabou não volta: antes ela era recriada do zero
+          // a cada quadro enquanto a parada ainda contava, e a saída do box piscava.
+          if (
+            pitPopFeito.current !== minhaParada.volta &&
+            (!pitPop.current || pitPop.current.volta !== minhaParada.volta)
+          ) {
             const mecanicos = corrida.carros[voce]?.mecanicos ?? 50;
             pitPop.current = {
               volta: minhaParada.volta,
@@ -1335,7 +1342,10 @@ export function CorridaAoVivoTela({
               })
               .catch(() => undefined);
           }
-          if (acabou) pitPop.current = null;
+          if (acabou) {
+            pitPopFeito.current = cena.volta;
+            pitPop.current = null;
+          }
         }
 
         // O mini-mapa: a pista inteira, os setores e os carros.
@@ -1548,6 +1558,7 @@ export function CorridaAoVivoTela({
     relogio.current = -ARRANQUE;
     efeitos.current.limpar();
     comemorou.current = false;
+    pitPopFeito.current = null;
     setTerminou(false);
     setPausado(false);
   }

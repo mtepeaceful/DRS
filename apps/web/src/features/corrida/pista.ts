@@ -85,7 +85,7 @@ const MAIS_LENTO = 0.34;
 const KMH_NA_CURVA = 80;
 const KMH_NA_RETA = 330;
 /** A curva mais lenta do calendário (o grampo de Mônaco) passa disso. */
-const KMH_MINIMO = 50;
+const KMH_MINIMO = 40;
 
 /**
  * O perfil de velocidade da pista pela curva do traçado: a mudança de direção
@@ -382,6 +382,7 @@ export function pistaDoCircuito(id: string): Pista | null {
           circuito.tempoDaVolta,
           maximaNaVolta(circuito, media) ?? 330,
           Y,
+          id,
         );
       }
     }

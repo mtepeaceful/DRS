@@ -16,6 +16,14 @@ import {
   REGRAS_DAS_CATEGORIAS,
 } from './garagem.js';
 import { pinturaGuardavel } from './sua-pintura.js';
+import {
+  dentroDaZona,
+  freandoNoMapa,
+  type MapaDaVolta,
+  mapaDaVolta,
+  ritmoNoMapa,
+  type ZonaDeAtaque,
+} from './volta-real.js';
 import { paradaJogadaSchema, tempoDaParadaJogada } from './pit-pop.js';
 import {
   chanceDeQuebrarAPeca,
@@ -541,41 +549,73 @@ export const TEMPO_REAL = {
   ladoDaDefesa: 0.35,
   ladoPorSegundo: 0.8,
   chanceDeDefender: 0.75,
-  arSujo: 10,
+  /**
+   * Segundos em que quem acabou de ser passado não ataca de volta o mesmo
+   * carro (só para não trocar duas vezes na mesma curva). Em 2026 o troco vem
+   * na reta seguinte, com vácuo e Overtake (o "yo-yo").
+   */
+  arSujo: 2,
+} as const;
+
+/**
+ * A corrida pela volta real de cada pista (telemetria): o que muda ao andar
+ * colado (a menos de `janela` s do carro da frente) e numa disputa.
+ * - vácuo: ritmo a mais no fim das retas (cresce com o quadrado da velocidade);
+ * - arSujo: ritmo a menos nas curvas rápidas (de 45% a 80% da máxima);
+ * - overtake: o Overtake rende no fim das retas (peso 0 a 200 km/h, cheio na máxima);
+ * - defesa: quem fecha a porta sai pior da curva (ritmo a menos por `saidaRuim` s)
+ *   e gasta bateria para segurar na reta;
+ * - porFora: s a mais que o atacante precisa para passar por fora;
+ * - cruzamento: s a menos na próxima zona para quem ficou lado a lado e não passou
+ *   (cruza na saída), por `ateCruzar` s.
+ */
+export const PILOTAGEM_REAL = {
+  janela: 1,
+  vacuo: 0.03,
+  arSujo: 0.015,
+  overtake: 1.6,
+  custoDaDefesa: 0.04,
+  saidaRuim: 1.5,
+  bateriaDaDefesa: 2,
+  porFora: 0.2,
+  quasePassou: 0.25,
+  cruzamento: 0.15,
+  ateCruzar: 12,
 } as const;
 
 /**
  * Quanto custa passar em cada pista no motor em tempo real (soma no que o
- * carro de trás precisa ganhar, em s). Calibrado com 4 corridas por pista
- * para a média de ultrapassagens de verdade por corrida em 2025 (f1technical,
- * proporcional às voltas simuladas): Mônaco ~4 na corrida inteira, Suzuka
- * ~15, Interlagos ~55, Abu Dhabi ~60. Pista sem valor: 1,7.
+ * carro de trás precisa ganhar, em s). Calibrado com 3 corridas por pista
+ * para as ultrapassagens de verdade de 2026 (OpenF1 overtakes, sem as trocas
+ * de box e da largada), proporcional às voltas simuladas: Monza ~260 na
+ * corrida real, Las Vegas ~280, Mônaco ~55, Madri ~67. Bahrein e Jidá (sem
+ * GP em 2026) usam 2025 × 1,56, o aumento da temporada. Pista sem valor: 0,5.
  */
 export const DIFICULDADE_DA_PISTA: Readonly<Record<string, number>> = {
-  albert_park: 1.98,
-  shanghai: 1.62,
-  suzuka: 2.14,
-  bahrain: 1.62,
-  jeddah: 1.47,
-  miami: 1.68,
-  villeneuve: 1.69,
-  monaco: 3.01,
-  catalunya: 1.73,
-  red_bull_ring: 1.39,
-  silverstone: 1.7,
-  spa: 1.68,
-  hungaroring: 1.91,
-  zandvoort: 2.26,
-  monza: 1.6,
-  madring: 2.27,
-  baku: 1.58,
-  marina_bay: 2.17,
-  americas: 1.68,
-  rodriguez: 1.32,
-  interlagos: 1.59,
-  vegas: 1.51,
-  losail: 2,
-  yas_marina: 1.37,
+  albert_park: 0.56,
+  shanghai: 0.28,
+  suzuka: 0.29,
+  bahrain: 0.63,
+  jeddah: 0.57,
+  miami: 0.31,
+  villeneuve: 0.45,
+  monaco: 1.9,
+  catalunya: 0.54,
+  red_bull_ring: 0.6,
+  silverstone: 0.2,
+  spa: 0.32,
+  hungaroring: 0.85,
+  zandvoort: 0.41,
+  monza: -0.32,
+  madring: 0.79,
+  baku: 0.2,
+  marina_bay: 1.03,
+  americas: 0.55,
+  rodriguez: 0.25,
+  interlagos: 0.4,
+  vegas: -0.42,
+  losail: 0.36,
+  yas_marina: 0.39,
 };
 /** Marcos de cada volta no motor em tempo real (a tela liga os carros por eles). */
 export const MARCOS_DA_VOLTA = 24;
@@ -862,6 +902,8 @@ export const eventoAoVivoSchema = z.object({
   defesa: z.enum(LADOS_DO_DUELO).optional(),
   /** Motor realista: o setor da tentativa e da ultrapassagem (1 = reta principal). */
   setor: z.number().int().min(1).max(3).optional(),
+  /** Tempo real com a volta de 2026: a disputa foi na freada (aí `setor` é o setor da volta). */
+  freada: z.boolean().optional(),
   /**
    * Integridade das peças: a peça do aviso (ou da quebra), como ficou, se foi
    * um defeito de repente; na parada, se consertou as peças.
@@ -1239,6 +1281,8 @@ export class CorridaAoVivo {
   /** Motor em tempo real: passos de 0,1 s, ultrapassagem na hora e defesa (versões 24 e 25). */
   readonly tempoReal: boolean;
   private readonly dificuldadeDaPista: number;
+  /** A volta real da pista (retas, curvas e zonas de ataque), quando tem telemetria. */
+  private readonly mapa: MapaDaVolta | null;
   /** Motor em tempo real: os marcos e os lados de cada carro na volta que acabou de andar. */
   private readonly trajetos = new Map<
     number,
@@ -1269,8 +1313,9 @@ export class CorridaAoVivo {
     this.overtakeNaPista = this.overtakeNaHora && (pedido.overtakeNaPista ?? true);
     this.tempoReal = this.overtakeNaPista && (pedido.tempoReal ?? true);
     this.dificuldadeDaPista = this.tempoReal
-      ? (DIFICULDADE_DA_PISTA[pedido.circuito.id] ?? 1.7)
+      ? (DIFICULDADE_DA_PISTA[pedido.circuito.id] ?? 0.5)
       : 0;
+    this.mapa = this.tempoReal ? mapaDaVolta(pedido.circuito.id) : null;
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.climas = climasDaCorrida(
       pedido.semente,
@@ -3160,7 +3205,17 @@ export class CorridaAoVivo {
       revanche: { carro: number; ate: number } | null;
       marcos: number[];
       lados: number[];
+      /** Segundos até o carro da frente (no passo anterior). */
+      gap: number;
+      /** Até quando sai pior da curva (fechou a porta). */
+      saidaRuimAte: number;
+      /** Ficou lado a lado e não passou: cruza na saída e chega mais forte na próxima zona. */
+      cruzar: { alvo: number; ate: number } | null;
+      /** Ritmo da pista (fração da máxima) e se está freando, no começo do passo. */
+      r: number;
+      freando: boolean;
     }
+    const mapa = this.mapa;
 
     const aguardando = naHora ? [...naHora.pedidos] : [];
     if (naHora) {
@@ -3197,6 +3252,11 @@ export class CorridaAoVivo {
         revanche: null,
         marcos: [],
         lados: [0],
+        gap: Infinity,
+        saidaRuimAte: -Infinity,
+        cruzar: null,
+        r: 1,
+        freando: false,
       });
     }
     const porIndice = new Map(carros.map((carro) => [carro.indice, carro]));
@@ -3208,28 +3268,56 @@ export class CorridaAoVivo {
       const intervalo = carro.piloto.overtake;
       if (!naHora || !boosts[carro.indice] || !intervalo) return 1;
       if (t < intervalo[0] || t >= intervalo[1]) return 1;
-      const ganho = OVERTAKE_NA_HORA.ganhoPorSegundo * tracaoDoOvertake(carro.piloto.carro);
+      // Na volta real o Overtake rende no fim das retas (o motor elétrico não cai).
+      const peso = mapa
+        ? PILOTAGEM_REAL.overtake * Math.min(1, Math.max(0, (carro.r - 0.6) / 0.4))
+        : 1;
+      const ganho = OVERTAKE_NA_HORA.ganhoPorSegundo * tracaoDoOvertake(carro.piloto.carro) * peso;
       return 1 / (1 - ganho);
     };
+    // Colado no carro da frente: vácuo no fim da reta, ar sujo nas curvas rápidas.
+    // E quem fechou a porta sai pior da curva.
+    const fatorDaPista = (carro: NaPista, t: number) => {
+      if (!mapa) return 1;
+      let fator = t < carro.saidaRuimAte ? 1 - PILOTAGEM_REAL.custoDaDefesa : 1;
+      if (carro.gap > PILOTAGEM_REAL.janela) return fator;
+      const r = carro.r;
+      if (carro.freando) return fator;
+      fator += PILOTAGEM_REAL.vacuo * Math.max(0, (r - 0.6) / 0.4) ** 2;
+      if (r >= 0.45 && r <= 0.8) fator -= PILOTAGEM_REAL.arSujo;
+      return fator;
+    };
     const ritmo = (carro: NaPista, t: number) =>
-      carro.v * fatorDoOvertake(carro, t) * (carro.atraso > 0 ? 0.4 : 1);
+      carro.v * fatorDoOvertake(carro, t) * fatorDaPista(carro, t) * (carro.atraso > 0 ? 0.4 : 1);
+    // As zonas de ataque: as freadas fortes da volta real, ou as 3 de sempre.
+    const zonas: ZonaDeAtaque[] = mapa
+      ? mapa.zonas
+      : ZONAS_DE_ATAQUE.map(([inicio, fim]) => ({ inicio, freada: inicio, fim }));
+    const voltaLocal = (x: number) => ((x % 1) + 1) % 1;
     const zonaEm = (x: number) => {
-      for (let zona = 0; zona < ZONAS_DE_ATAQUE.length; zona += 1) {
-        const faixa = ZONAS_DE_ATAQUE[zona] as readonly [number, number];
-        if (x >= faixa[0] && x < faixa[1]) return zona;
+      for (let zona = 0; zona < zonas.length; zona += 1) {
+        if (dentroDaZona(zonas[zona] as ZonaDeAtaque, x)) return zona;
       }
       return -1;
     };
+    /** Ainda chegando na freada da zona (antes do ponto de frear)? */
+    const antesDaFreada = (zona: ZonaDeAtaque, x: number) =>
+      voltaLocal(x - zona.inicio) < voltaLocal(zona.freada - zona.inicio);
+    /** Passou por este ponto da volta entre `de` e `ate`? */
+    const cruzou = (de: number, ate: number, ponto: number) =>
+      Math.floor(ate - ponto) > Math.floor(de - ponto);
+    // A defesa de cada carro em cada zona (decidida na chegada, um movimento só).
+    const defesasNaZona = new Map<number, LadoDoDuelo | null>();
     const noBox = (carro: NaPista, t: number) => t < carro.saida;
 
     // O que cada carro já viveu em cada zona: o melhor que chegou perto e de quem.
     const tentativas = new Map<
-      string,
+      number,
       { alvo: number; melhor: number; passou: boolean; zona: number; fechada: boolean }
     >();
 
     const fecharZona = (carro: NaPista, zona: number, t: number) => {
-      const chave = `${carro.indice}:${zona}`;
+      const chave = carro.indice * 16 + zona;
       const tentativa = tentativas.get(chave);
       if (!tentativa || tentativa.fechada) return;
       tentativa.fechada = true;
@@ -3241,7 +3329,12 @@ export class CorridaAoVivo {
           tipo: 'tentativa',
           carro: carro.indice,
           alvo: tentativa.alvo,
-          setor: zona + 1,
+          ...(mapa
+            ? {
+                setor: Math.min(3, Math.floor(voltaLocal(zonas[zona]?.freada ?? 0) * 3) + 1),
+                freada: true,
+              }
+            : { setor: zona + 1 }),
         });
       }
       if (!this.incidentes || !alvo || tentativa.melhor <= -0.12) return;
@@ -3313,6 +3406,12 @@ export class CorridaAoVivo {
       }
 
       // Onde cada um quer chegar neste passo, sozinho.
+      if (mapa) {
+        for (const carro of carros) {
+          carro.r = ritmoNoMapa(mapa, carro.x);
+          carro.freando = freandoNoMapa(mapa, carro.x);
+        }
+      }
       for (const carro of carros) {
         if (carro.fora) continue;
         if (noBox(carro, agora)) {
@@ -3364,21 +3463,49 @@ export class CorridaAoVivo {
         if (carro.passando !== null || carro.atraso > 0) continue;
         const zona = zonaEm(carro.x);
         if (zona < 0) continue;
+        const aZona = zonas[zona] as ZonaDeAtaque;
         const frente = naOrdem[k - 1] as NaPista;
         if (frente.passando === carro.indice) continue;
-        // Quem acabou de ser passado está no ar sujo: não dá o troco na mesma hora.
+        // Quem acabou de ser passado não troca de novo na mesma curva.
         if (carro.revanche && carro.revanche.carro === frente.indice && t < carro.revanche.ate) {
           continue;
         }
         const distancia = (frente.x - carro.x) / carro.v;
         if (distancia > TEMPO_REAL.colado) continue;
-        const chave = `${carro.indice}:${zona}`;
+        const chave = carro.indice * 16 + zona;
         let tentativa = tentativas.get(chave);
         if (tentativa?.passou || tentativa?.fechada) continue;
         if (!tentativa || tentativa.alvo !== frente.indice) {
           tentativa = { alvo: frente.indice, melhor: -9, passou: false, zona, fechada: false };
           tentativas.set(chave, tentativa);
         }
+
+        // A defesa: na volta real, o da frente escolhe o lado na chegada (antes da
+        // freada), um movimento só; fechar a porta custa a saída da curva e bateria.
+        const chaveDaDefesa = (frente.indice * 16 + zona) * 1024 + carro.indice;
+        let defesa: LadoDoDuelo | null;
+        if (defesasNaZona.has(chaveDaDefesa)) {
+          defesa = defesasNaZona.get(chaveDaDefesa) ?? null;
+        } else {
+          defesa = this.defesaNaHora(volta, frente.indice, zona, t, defesas, mapa !== null);
+          defesasNaZona.set(chaveDaDefesa, defesa);
+          if (defesa !== null && mapa) {
+            const ateOFim = voltaLocal(aZona.fim - frente.x) / Math.max(1e-6, frente.v);
+            frente.saidaRuimAte = agora + ateOFim + PILOTAGEM_REAL.saidaRuim;
+            frente.piloto.bateria = Math.max(
+              0,
+              frente.piloto.bateria - PILOTAGEM_REAL.bateriaDaDefesa,
+            );
+          }
+        }
+        // O da frente mostra a defesa: fecha a porta do lado escolhido.
+        if (defesa !== null && frente.passando === null) {
+          frente.ladoAlvo = (defesa === 'dentro' ? -1 : 1) * TEMPO_REAL.ladoDaDefesa;
+          frente.ladoAte = agora + 2;
+        }
+        // Na volta real a passada se decide na freada (quem freia mais tarde), não na chegada.
+        if (mapa && antesDaFreada(aZona, carro.x)) continue;
+        if (mapa && tentativa.melhor > -9) continue;
 
         // As contas do motor por setores, com o ritmo de agora.
         // O Overtake conta pelos segundos que ainda vai ficar ligado no setor (como no
@@ -3404,35 +3531,52 @@ export class CorridaAoVivo {
           : 0;
         const naReta = zona === 0;
         const sorte = this.sorte(volta, carro.indice, 81 + zona)();
-        const ladoDoAtaque =
-          duelo.ataque[carro.indice] ??
-          (this.sorte(volta, carro.indice, 84 + zona)() < 0.5 ? 'dentro' : 'fora');
-        const defesa = this.defesaNaHora(volta, frente.indice, zona, t, ladoDoAtaque, defesas);
-        const lado =
-          defesa === null ? -SEM_DEFESA : defesa === ladoDoAtaque ? DEFESA_CERTA : -DEFESA_ERRADA;
+        // O atacante reage à defesa: vai pelo lado livre (por fora é mais difícil).
+        // Quem joga escolhe o lado; contra a porta fechada quase não passa.
+        const escolhido = duelo.ataque[carro.indice];
+        const ladoDoAtaque: LadoDoDuelo = mapa
+          ? (escolhido ?? (defesa === 'dentro' ? 'fora' : 'dentro'))
+          : (escolhido ?? (this.sorte(volta, carro.indice, 84 + zona)() < 0.5 ? 'dentro' : 'fora'));
+        const lado = mapa
+          ? defesa === ladoDoAtaque
+            ? DEFESA_CERTA
+            : (ladoDoAtaque === 'fora' ? PILOTAGEM_REAL.porFora : 0) -
+              (defesa === null ? SEM_DEFESA : 0)
+          : defesa === null
+            ? -SEM_DEFESA
+            : defesa === ladoDoAtaque
+              ? DEFESA_CERTA
+              : -DEFESA_ERRADA;
+        const cruzando =
+          mapa && carro.cruzar && carro.cruzar.alvo === frente.indice && t < carro.cruzar.ate
+            ? PILOTAGEM_REAL.cruzamento
+            : 0;
+        // Sem DRS em 2026 (volta real): a ajuda de quem ataca é só o Overtake e o vácuo.
+        const drs =
+          naReta && !mapa ? AJUDA_DO_DRS * Math.min(1.2, duelo.asas[carro.indice] ?? 0) : 0;
         const precisa =
-          ((this.precisaParaPassar -
-            (naReta ? AJUDA_DO_DRS * Math.min(1.2, duelo.asas[carro.indice] ?? 0) : 0) -
-            ajuda) *
-            habilidade +
+          ((this.precisaParaPassar - drs - ajuda) * habilidade +
             lado -
-            (naReta && clipping[frente.indice] ? VULNERAVEL_NO_CLIPPING : 0) +
+            cruzando -
+            ((mapa || naReta) && clipping[frente.indice] ? VULNERAVEL_NO_CLIPPING : 0) +
             (sorte - 0.5) * 0.3 +
             margem +
             this.dificuldadeDaPista) *
-          (PESO_DO_SETOR[zona] ?? 0.35);
+          (mapa ? 0.35 : (PESO_DO_SETOR[zona] ?? 0.35));
         tentativa.melhor = Math.max(tentativa.melhor, ganho - precisa);
 
-        // O da frente mostra a defesa: fecha a porta do lado escolhido.
-        if (defesa !== null && frente.passando === null) {
-          frente.ladoAlvo = (defesa === 'dentro' ? -1 : 1) * TEMPO_REAL.ladoDaDefesa;
-          frente.ladoAte = agora + 2;
-        }
         if (ganho > precisa) {
           tentativa.passou = true;
           carro.passando = frente.indice;
+          carro.cruzar = null;
           carro.ladoAlvo = (ladoDoAtaque === 'dentro' ? -1 : 1) * TEMPO_REAL.ladoDoAtaque;
           carro.ladoAte = agora + 6;
+        } else if (mapa && ganho > precisa - PILOTAGEM_REAL.quasePassou * 0.35) {
+          // Lado a lado na freada, mas sem o eixo na frente: desiste e cruza na saída,
+          // chegando mais forte na próxima zona.
+          carro.cruzar = { alvo: frente.indice, ate: agora + PILOTAGEM_REAL.ateCruzar };
+          carro.ladoAlvo = (ladoDoAtaque === 'dentro' ? -1 : 1) * TEMPO_REAL.ladoDoAtaque * 0.7;
+          carro.ladoAte = agora + 1.5;
         }
       }
 
@@ -3452,9 +3596,8 @@ export class CorridaAoVivo {
           } else carro.marcos.push(quando);
           carro.lados.push(Math.round(carro.lado * 100) / 100);
         }
-        for (let zona = 0; zona < ZONAS_DE_ATAQUE.length; zona += 1) {
-          const fim = (ZONAS_DE_ATAQUE[zona] as readonly [number, number])[1];
-          if (de < fim && ate >= fim) fecharZona(carro, zona, agora);
+        for (let zona = 0; zona < zonas.length; zona += 1) {
+          if (cruzou(de, ate, (zonas[zona] as ZonaDeAtaque).fim)) fecharZona(carro, zona, agora);
         }
         carro.x = ate;
 
@@ -3472,7 +3615,9 @@ export class CorridaAoVivo {
               tipo: 'ultrapassagem',
               carro: carro.indice,
               alvo: alvo.indice,
-              setor: Math.max(1, zonaEm(carro.x) + 1),
+              ...(mapa
+                ? { setor: Math.min(3, Math.floor(voltaLocal(carro.x) * 3) + 1), freada: true }
+                : { setor: Math.max(1, zonaEm(carro.x) + 1) }),
             });
           }
           carro.passando = null;
@@ -3483,6 +3628,12 @@ export class CorridaAoVivo {
         if (carro.ladoAte <= agora && carro.passando === null) carro.ladoAlvo = 0;
         const andaDeLado = TEMPO_REAL.ladoPorSegundo * passo;
         carro.lado += Math.max(-andaDeLado, Math.min(andaDeLado, carro.ladoAlvo - carro.lado));
+      }
+      // Quanto cada um está do carro da frente (vácuo e ar sujo no próximo passo).
+      for (let k = 0; k < naOrdem.length; k += 1) {
+        const carro = naOrdem[k] as NaPista;
+        const frente = k > 0 ? (naOrdem[k - 1] as NaPista) : undefined;
+        carro.gap = frente ? (frente.x - carro.x) / carro.v : Infinity;
       }
       t = agora;
     }
@@ -3523,17 +3674,18 @@ export class CorridaAoVivo {
     frente: number,
     zona: number,
     t: number,
-    ladoDoAtaque: LadoDoDuelo,
     defesas: readonly ({ lado: LadoDoDuelo; desde: number } | null)[],
+    real: boolean,
   ): LadoDoDuelo | null {
     const escolhida = defesas[frente];
     if (escolhida && t >= escolhida.desde) return escolhida.lado;
     const piloto = this.pilotos[frente] as Piloto;
     const sorte = this.sorte(volta, frente, 86 + zona);
     if (sorte() > TEMPO_REAL.chanceDeDefender) return null;
-    const acerta = 0.45 + (piloto.notas.consistencia - 50) / 250;
-    const outro: LadoDoDuelo = ladoDoAtaque === 'dentro' ? 'fora' : 'dentro';
-    return sorte() < acerta ? ladoDoAtaque : outro;
+    // Na volta real o bot escolhe primeiro e quase sempre fecha por dentro (o
+    // normal na F1); os mais consistentes fecham por dentro mais vezes.
+    const porDentro = real ? 0.7 + (piloto.notas.consistencia - 50) / 250 : 0.5;
+    return sorte() < porDentro ? 'dentro' : 'fora';
   }
 
   /** Quanto o carro de trás precisa ser mais rápido para passar, com a asa aberta ou não. */

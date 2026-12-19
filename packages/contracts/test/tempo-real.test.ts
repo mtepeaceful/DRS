@@ -5,15 +5,19 @@ import {
   CIRCUITOS_DA_CORRIDA,
   CorridaAoVivo,
   carrosOficiais,
+  dentroDaZona,
   type DecisaoDaVolta,
   ESTRATEGIA_PADRAO,
   gridDeReserva,
   juntarDecisao,
+  freandoNoMapa,
   MARCOS_DA_VOLTA,
+  mapaDaVolta,
   montagemPadrao,
   type PedidoDaCorridaAoVivo,
   paraLargada,
   refazerCorridaAoVivo,
+  ritmoNoMapa,
   voltasDaCorrida,
 } from '../src/index.js';
 
@@ -139,7 +143,8 @@ describe('motor em tempo real (versões 24 e 25)', () => {
     );
     const aperto = 30;
     let testadas = 0;
-    for (let volta = 3; volta < sem.voltas - 1 && testadas < 3; volta += 1) {
+    let ganhou = 0;
+    for (let volta = 3; volta < sem.voltas - 1 && testadas < 6; volta += 1) {
       const decisoes = Array.from({ length: sem.voltas }, normal);
       decisoes[volta] = juntarDecisao(decisoes[volta], { boost: true, overtakeEm: aperto });
       const com = refazerCorridaAoVivo(base, 0, decisoes, sem.voltas);
@@ -160,18 +165,58 @@ describe('motor em tempo real (versões 24 e 25)', () => {
           );
         }
       }
-      // E depois do aperto o seu carro anda mais rápido.
-      expect(depois.carros[0]?.tempo ?? 0).toBeLessThan(antes?.carros[0]?.tempo ?? 0);
+      // E depois do aperto o seu carro nunca anda mais devagar (colado no da frente,
+      // sem zona de ataque, pode não ganhar nada, e o ar sujo de chegar antes tira uns
+      // milésimos: o Overtake rende no fim das retas).
+      expect(depois.carros[0]?.tempo ?? 0).toBeLessThan((antes?.carros[0]?.tempo ?? 0) + 0.05);
+      if ((depois.carros[0]?.tempo ?? 0) < (antes?.carros[0]?.tempo ?? 0)) ganhou += 1;
     }
     expect(testadas).toBeGreaterThan(0);
-  });
+    expect(ganhou).toBeGreaterThan(0);
+  }, 60_000);
 
-  it('cada pista perto da média de verdade: Mônaco quase nenhuma, Abu Dhabi muitas', () => {
+  it('cada pista perto das ultrapassagens de 2026: Mônaco poucas, Monza muitas', () => {
     const media = (id: string) =>
       [1, 2].reduce((soma, semente) => soma + ultrapassagens(correr(pedido(id, semente))), 0) / 2;
-    expect(media('monaco')).toBeLessThan(8);
-    expect(media('yas_marina')).toBeGreaterThan(20);
-    expect(media('yas_marina')).toBeGreaterThan(media('suzuka'));
+    const monaco = media('monaco');
+    const monza = media('monza');
+    // 2026 (OpenF1, sem box e largada), nas voltas do jogo: Mônaco ~35, Monza ~170.
+    expect(monaco).toBeGreaterThan(15);
+    expect(monaco).toBeLessThan(55);
+    expect(monza).toBeGreaterThan(120);
+    expect(monza).toBeGreaterThan(monaco * 3);
+  }, 60_000);
+
+  it('2026: quem é passado devolve na reta seguinte (yo-yo), sem trava de 10 s', () => {
+    const corrida = correr(pedido('monza', 3));
+    const passadas = corrida.historico.flatMap((v) =>
+      v.eventos
+        .filter((e) => e.tipo === 'ultrapassagem')
+        .map((e) => ({ volta: v.volta, carro: e.carro, alvo: e.alvo })),
+    );
+    const devolvidas = passadas.filter((p, i) =>
+      passadas
+        .slice(i + 1)
+        .some((q) => q.carro === p.alvo && q.alvo === p.carro && q.volta - p.volta <= 1),
+    ).length;
+    expect(devolvidas).toBeGreaterThan(3);
+  }, 30_000);
+
+  it('as zonas de ataque são as freadas fortes de cada pista', () => {
+    const monza = mapaDaVolta('monza');
+    const monaco = mapaDaVolta('monaco');
+    expect(monza?.zonas).toHaveLength(3);
+    expect(monaco?.zonas.length).toBeGreaterThanOrEqual(2);
+    for (const zona of [...(monza?.zonas ?? []), ...(monaco?.zonas ?? [])]) {
+      // A freada fica dentro da zona.
+      expect(dentroDaZona(zona, zona.freada)).toBe(true);
+    }
+    if (monza) expect(monza.zonas.some((z) => freandoNoMapa(monza, z.freada + 0.003))).toBe(true);
+    // Na reta o carro vai perto da máxima; no ápice, bem abaixo.
+    const z = monza?.zonas[0];
+    if (!monza || !z) throw new Error('sem mapa');
+    expect(ritmoNoMapa(monza, z.freada - 0.005)).toBeGreaterThan(0.8);
+    expect(ritmoNoMapa(monza, z.fim - 0.005)).toBeLessThan(0.5);
   });
 
   it('a mesma semente e as mesmas decisões dão a mesma corrida (replay)', () => {

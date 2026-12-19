@@ -6,6 +6,12 @@
 // Calibrado para a volta dar exatamente o tempo da pista. Daí saem
 // `distanciaNoTempo` (o 2D anda por ela) e o km/h (o painel mostra ela),
 // então 2D, 3D e painel andam juntos.
+//
+// Pista com telemetria (voltaReal, @drs/contracts): o ritmo da volta é o da
+// volta real da pole, casado com o desenho (curvas, freadas e retas de verdade).
+// A conta pela curvatura do desenho fica só para pista sem telemetria e para
+// casar o desenho com a volta real.
+import { type VoltaReal, voltaReal } from '@drs/contracts';
 
 export interface Tracado {
   N: number;
@@ -130,12 +136,30 @@ export interface Perfil {
   gLat: Float64Array;
 }
 
+/**
+ * Quanto a volta de corrida perde em cada trecho. Na corrida (mais lenta que a
+ * volta de referência) o carro perde mais no fim das retas (energia, tirar o pé)
+ * e nas curvas rápidas (pneu) do que nas curvas lentas, onde quem segura é o
+ * pneu e todo mundo passa parecido. 0,4 = curva lenta, 1,3 = fim de reta.
+ */
+export const PERDA_NA_RETA = { lenta: 0.4, reta: 1.3 } as const;
+
+export function ritmoNoTrecho(kmh: number, kmhMaximo: number, ritmo: number) {
+  const peso =
+    PERDA_NA_RETA.lenta +
+    (PERDA_NA_RETA.reta - PERDA_NA_RETA.lenta) * Math.min(1, Math.max(0, kmh / kmhMaximo));
+  return kmh * ritmo ** peso;
+}
+
 export function perfilFisico(
   t: Tracado,
   tempoDaVolta: number,
   maxima: number,
   altura?: Float64Array,
+  id?: string,
 ): Perfil {
+  const real = id ? voltaReal(id) : null;
+  if (real) return perfilDaVoltaReal(t, tempoDaVolta, real, altura);
   const { N, LX, LZ } = t;
   const em = (a: ArrayLike<number>, i: number) => a[((i % N) + N) % N]!;
   const dl = new Float64Array(N);
@@ -262,4 +286,73 @@ export function perfilFisico(
     return k * (media / mediaRef);
   }
   return { kmh, tempo, dl, ajuste, distanciaNoTempo, velocidadeNaVolta, gLong, gLat };
+}
+
+/**
+ * O perfil da volta pela telemetria real: o tempo de cada ponto do desenho é o
+ * tempo em que o carro real passou no ponto casado (alinhamento), na escala do
+ * tempo da volta do jogo. O km/h é o real, na mesma escala.
+ */
+function perfilDaVoltaReal(
+  t: Tracado,
+  tempoDaVolta: number,
+  real: VoltaReal,
+  altura?: Float64Array,
+): Perfil {
+  const { N, LX, LZ } = t;
+  const em = (a: ArrayLike<number>, i: number) => a[((i % N) + N) % N]!;
+  const dl = new Float64Array(N);
+  let metros = 0;
+  for (let i = 0; i < N; i += 1) {
+    const dx = em(LX, i + 1) - LX[i]!;
+    const dz = em(LZ, i + 1) - LZ[i]!;
+    const dy = altura ? em(altura, i + 1) - altura[i]! : 0;
+    dl[i] = Math.hypot(Math.hypot(dx, dz), dy);
+    metros += dl[i]!;
+  }
+  const escala = real.volta / tempoDaVolta;
+  const tempo = new Float64Array(N + 1);
+  const kmh = new Float64Array(N);
+  let andou = 0;
+  for (let i = 0; i < N; i += 1) {
+    const d = real.realNoJogo(andou / metros);
+    tempo[i] = (real.tempoEm(d) - real.inicioNoTempo) * tempoDaVolta;
+    kmh[i] = real.kmhEm(d) * escala;
+    andou += dl[i]!;
+  }
+  tempo[0] = 0;
+  tempo[N] = tempoDaVolta;
+  // Segurança: o tempo só cresce (o alinhamento é liso, mas não custa garantir).
+  for (let i = 1; i <= N; i += 1) if (tempo[i]! <= tempo[i - 1]!) tempo[i] = tempo[i - 1]! + 1e-4;
+  const kmhMaximo = Math.max(...kmh);
+  const gLong = new Float64Array(N);
+  const gLat = new Float64Array(N);
+  for (let i = 0; i < N; i += 1) {
+    const a = kmh[i]! / 3.6;
+    const b = em(kmh, i + 1) / 3.6;
+    gLong[i] = (b * b - a * a) / (2 * dl[i]!) / G;
+    gLat[i] = 0;
+  }
+  const mediaRef = (metros / tempoDaVolta) * 3.6;
+  function distanciaNoTempo(fracao: number) {
+    const voltas = Math.floor(fracao);
+    const alvo = (fracao - voltas) * tempoDaVolta;
+    let a = 0;
+    let b = N;
+    while (b - a > 1) {
+      const m = (a + b) >> 1;
+      if (tempo[m]! <= alvo) a = m;
+      else b = m;
+    }
+    const u = (alvo - tempo[a]!) / (tempo[a + 1]! - tempo[a]! || 1);
+    return voltas + (a + Math.min(1, Math.max(0, u))) / N;
+  }
+  function velocidadeNaVolta(fracao: number, media: number) {
+    const f = (((fracao % 1) + 1) % 1) * N;
+    const i = Math.floor(f);
+    const u = f - i;
+    const k = kmh[i]! + (em(kmh, i + 1) - kmh[i]!) * u;
+    return ritmoNoTrecho(k, kmhMaximo, media / mediaRef);
+  }
+  return { kmh, tempo, dl, ajuste: 1, distanciaNoTempo, velocidadeNaVolta, gLong, gLat };
 }

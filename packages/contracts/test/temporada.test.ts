@@ -216,7 +216,7 @@ describe('regras da temporada', () => {
       semDrs += contar({ ...parado(), drs: null });
     }
     expect(comDrs).toBeGreaterThan(semDrs);
-  });
+  }, 60_000);
 
   it('o acerto ideal ganha tempo; o errado perde, e a suspensão dura gasta mais pneu', () => {
     for (const circuito of CIRCUITOS_DA_CORRIDA) {

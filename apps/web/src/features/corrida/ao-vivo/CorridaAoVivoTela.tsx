@@ -97,6 +97,7 @@ import {
 import { useApelido } from '../../conta/api';
 import { abrirPonte } from '../primeira-pessoa/ponte';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
+import { nivelDaCorrida } from '../primeira-pessoa/nivel-da-corrida';
 import {
   centroQueSegue,
   escalaDoZoom,
@@ -2397,7 +2398,7 @@ export function CorridaAoVivoTela({
             data-visivel={primeiraPessoa ? 'sim' : 'nao'}
             aria-hidden={!primeiraPessoa}
             tabIndex={primeiraPessoa ? 0 : -1}
-            src={`/primeira-pessoa.html?de=tela&nivel=${nivelDo3d() === 'leve' ? 'leve' : 'medio'}${locale.startsWith('en') ? '&lang=en' : ''}`}
+            src={`/primeira-pessoa.html?de=tela&nivel=${nivelDaCorrida()}${locale.startsWith('en') ? '&lang=en' : ''}`}
             title={t.primeiraPessoaRotulo}
           />
         )}

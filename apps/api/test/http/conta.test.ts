@@ -29,6 +29,7 @@ async function criarApp({
   limitarTentativas = false,
   carteiroQuebrado = false,
   emailsDoGodMode = [] as string[],
+  sortear = undefined as (() => number) | undefined,
 } = {}) {
   emails = [];
   lista = [];
@@ -49,6 +50,7 @@ async function criarApp({
     },
     {
       ...configuracaoDeTeste,
+      ...(sortear ? { relogioDasCorridas: { agora: () => new Date(), sortear } } : {}),
       conta: {
         urlDoSite: SITE,
         emailsDoGodMode,
@@ -237,6 +239,31 @@ describe('entrar e sair', () => {
     expect((await tentativa()).statusCode).toBe(429);
   });
 
+  it('não deixa um IP inventado no X-Forwarded-For zerar o limite', async () => {
+    await criarApp({ limitarTentativas: true });
+    // Pelo Render: visitante 203.0.113.7 → Cloudflare (104.16.0.1) → proxy interno (10.0.0.5).
+    const tentativa = (ip: string, forjado: number) =>
+      app.inject({
+        method: 'POST',
+        url: '/conta/sign-in/email',
+        payload: { email: 'mello@exemplo.com', password: 'senha-errada-123' },
+        remoteAddress: '10.0.0.5',
+        headers: {
+          origin: SITE,
+          'x-forwarded-for': `198.51.100.${forjado}, ${ip}, 104.16.0.1`,
+          'x-drs-ip-do-visitante': `192.0.2.${forjado}`,
+        },
+      });
+
+    for (let i = 0; i < 5; i++) {
+      await tentativa('203.0.113.7', i);
+    }
+
+    expect((await tentativa('203.0.113.7', 99)).statusCode).toBe(429);
+    // Outro visitante de verdade continua podendo tentar.
+    expect((await tentativa('203.0.113.8', 100)).statusCode).not.toBe(429);
+  });
+
   it('recusa pedidos vindos de outro site', async () => {
     await criarApp();
     await cadastrar();
@@ -249,6 +276,27 @@ describe('entrar e sair', () => {
     });
 
     expect(resposta.statusCode).toBe(403);
+  });
+
+  it('só aceita escrita sem o Origin quando o navegador diz que é do próprio site', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    const ligar = (headers: Record<string, string>) =>
+      app.inject({
+        method: 'PUT',
+        url: '/conta/god-mode',
+        payload: { ligado: true },
+        headers: { cookie, ...headers },
+      });
+
+    const semNada = await ligar({});
+    expect(semNada.statusCode).toBe(403);
+    expect(semNada.json()).toMatchObject({ codigo: 'ORIGEM_RECUSADA' });
+    expect((await ligar({ 'sec-fetch-site': 'cross-site' })).statusCode).toBe(403);
+    // Do próprio site, passa da origem e para na regra seguinte (a conta não tem god mode).
+    expect((await ligar({ 'sec-fetch-site': 'same-origin' })).json()).toMatchObject({
+      codigo: 'SEM_GOD_MODE',
+    });
   });
 });
 
@@ -918,8 +966,9 @@ describe('corridas ao vivo', () => {
     return { inicio, ...fim };
   }
 
-  it('Oficina: a corrida dá o baú do dia e maestria às peças do carro', async () => {
-    await criarApp();
+  async function correrNaOficina(sorteio: number) {
+    // Sorteio fixo: a mesma semente sempre, então a corrida é sempre a mesma.
+    await criarApp({ sortear: () => sorteio });
     const cookie = await piloto('Mello');
     await postar('/loja/comprar', { categoria: 'asa-traseira', peca: 'arrasto' }, cookie);
     await app.inject({
@@ -929,20 +978,34 @@ describe('corridas ao vivo', () => {
       headers: { origin: SITE, cookie },
     });
 
-    const { oficina } = (await correr(cookie)).fim;
+    return { cookie, oficina: (await correr(cookie)).fim.oficina };
+  }
+
+  it('Oficina: a corrida dá o baú do dia e maestria às peças do carro', async () => {
+    const { cookie, oficina } = await correrNaOficina(0.5);
 
     expect(oficina.baus).toContain('dia');
     expect(oficina.fechados).toBe(3 + oficina.baus.length);
     expect(oficina.maestria).toEqual([
-      expect.objectContaining({ categoria: 'asa-traseira', peca: 'arrasto', antes: 0 }),
+      expect.objectContaining({
+        categoria: 'asa-traseira',
+        peca: 'arrasto',
+        antes: 0,
+        voltas: VOLTAS,
+      }),
     ]);
-    // A maestria conta as voltas que o carro andou: a semente é sorteada e às vezes o carro
-    // quebra ou bate no meio da corrida (antes o teste esperava a corrida inteira e falhava
-    // de vez em quando).
-    expect(oficina.maestria[0].voltas).toBeGreaterThan(0);
-    expect(oficina.maestria[0].voltas).toBeLessThanOrEqual(VOLTAS);
     const segunda = await correr(cookie);
     expect(segunda.fim.oficina.baus).not.toContain('dia');
+  });
+
+  it('Oficina: o carro que para cedo ganha o baú e só a maestria das voltas que andou', async () => {
+    // Com este sorteio o carro abandona na volta 2.
+    const { oficina } = await correrNaOficina(0.7);
+
+    expect(oficina.baus).toContain('dia');
+    expect(oficina.maestria).toEqual([
+      expect.objectContaining({ peca: 'arrasto', antes: 0, voltas: 2, depois: 2 }),
+    ]);
   });
 
   it('larga com o grid cheio e anda volta a volta com as suas decisões', async () => {

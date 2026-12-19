@@ -10,7 +10,7 @@ import { CanvasTexture, Color, type Material, MeshStandardMaterial, SRGBColorSpa
  */
 export type CompostoDoPneu = 'macio' | 'medio' | 'duro' | 'intermediario' | 'chuva';
 
-export const COR_DO_PNEU: Record<CompostoDoPneu, string> = {
+const COR_DO_PNEU: Record<CompostoDoPneu, string> = {
   macio: '#e8261b',
   medio: '#ffcc00',
   duro: '#f2f2f2',
@@ -19,7 +19,7 @@ export const COR_DO_PNEU: Record<CompostoDoPneu, string> = {
 };
 
 /** Onde fica cada coisa no flanco, pelo raio (1 = banda de rodagem). */
-export const DESENHO_DO_PNEU = {
+const DESENHO_DO_PNEU = {
   /** A faixa contínua perto da borda. */
   faixa: [0.858, 0.9] as const,
   /** O meio das letras e a altura delas. */
@@ -55,7 +55,7 @@ function textoEmArco(
 }
 
 /** O canvas do flanco de um composto (transparente onde é só borracha). */
-export function desenharFlanco(contexto: CanvasRenderingContext2D, composto: CompostoDoPneu) {
+function desenharFlanco(contexto: CanvasRenderingContext2D, composto: CompostoDoPneu) {
   const meio = TAMANHO / 2;
   const cor = COR_DO_PNEU[composto];
   const { faixa, letras, alturaDasLetras } = DESENHO_DO_PNEU;

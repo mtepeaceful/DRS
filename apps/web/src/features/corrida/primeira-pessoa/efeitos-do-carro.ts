@@ -1,0 +1,269 @@
+// 1ª pessoa: o que o carro mostra correndo. Faixa do composto nos pneus (gasta com a
+// volta), disco de freio em brasa na freada forte, luz de chuva piscando (chuva ou
+// recarga da bateria na freada), faíscas do assoalho.
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- índices das tabelas de partículas são sempre válidos */
+import * as THREE from 'three';
+import { COR_DO_COMPOSTO } from '../ao-vivo/pitPop';
+import { CHUVA } from './contexto';
+import { cena } from './cena';
+import { QUALIDADE } from './qualidade';
+import type { Carro } from './carros';
+
+type Composto = keyof typeof COR_DO_COMPOSTO;
+
+interface Roupa {
+  faixa: THREE.MeshStandardMaterial;
+  disco: THREE.MeshBasicMaterial;
+  luz: THREE.MeshBasicMaterial;
+  borrao: THREE.MeshBasicMaterial;
+  /** O assoalho, no carro (onde saem as faíscas). */
+  assoalho: { x0: number; x1: number; y: number };
+  composto: string;
+  desgaste: number;
+  brasa: number;
+  relogio: number;
+}
+const roupas = new WeakMap<Carro, Roupa>();
+const LIGADO = QUALIDADE.efeitosDoCarro;
+const GASTO = new THREE.Color('#5d5650');
+
+/** Mede o carro e põe as peças: faixas, discos e a luz de chuva. Chamar logo depois de montar. */
+export function vestirCarro(c: Carro) {
+  c.raiz.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(c.raiz.matrixWorld).invert();
+  const caixa = new THREE.Box3();
+  const canto = new THREE.Vector3();
+  c.raiz.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.visible) return;
+    o.geometry.computeBoundingBox();
+    const b = o.geometry.boundingBox!;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < 8; i += 1)
+      caixa.expandByPoint(
+        canto
+          .set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)
+          .applyMatrix4(m),
+      );
+  });
+  const chao = caixa.min.y;
+  const faixa = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 });
+  const disco = new THREE.MeshBasicMaterial({
+    color: '#000000',
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const luz = new THREE.MeshBasicMaterial({ color: '#2a0505', toneMapped: false });
+  // Borrão do aro: roda girando rápido vira um disco cinza (como na TV e no olho).
+  const borrao = new THREE.MeshBasicMaterial({
+    color: '#3b3d40',
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  for (const giro of c.rodas) {
+    // A largura do pneu: a malha da roda medida no eixo dela (z do giro).
+    giro.updateMatrixWorld(true);
+    const giroInv = new THREE.Matrix4().copy(giro.matrixWorld).invert();
+    let zMin = Infinity;
+    let zMax = -Infinity;
+    giro.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const b =
+        o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox!);
+      const m = new THREE.Matrix4().multiplyMatrices(giroInv, o.matrixWorld);
+      for (let i = 0; i < 8; i += 1) {
+        canto
+          .set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)
+          .applyMatrix4(m);
+        zMin = Math.min(zMin, canto.z);
+        zMax = Math.max(zMax, canto.z);
+      }
+    });
+    if (!Number.isFinite(zMin)) continue;
+    const r = c.raioRoda;
+    const anel = new THREE.TorusGeometry(r * 0.8, r * 0.035, 6, 40);
+    const tampa = new THREE.CircleGeometry(r * 0.74, 32);
+    for (const [z, lado] of [
+      [zMin + 0.004, -1],
+      [zMax - 0.004, 1],
+    ] as const) {
+      const f = new THREE.Mesh(anel, faixa);
+      f.position.z = z;
+      giro.add(f);
+      const b = new THREE.Mesh(tampa, borrao);
+      b.position.z = z + lado * 0.002;
+      if (lado < 0) b.rotation.y = Math.PI;
+      b.renderOrder = 3;
+      giro.add(b);
+    }
+    if (LIGADO) {
+      // O disco fica do lado de dentro da roda (lado do carro): aparece pelos raios do aro.
+      const pivo = giro.parent!;
+      const dentro = pivo.position.z > 0 ? -1 : 1;
+      const d = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.035, 24).rotateX(Math.PI / 2),
+        disco,
+      );
+      d.position.z = (zMin + zMax) / 2 + dentro * (zMax - zMin) * 0.18;
+      d.renderOrder = 2;
+      giro.add(d);
+    }
+  }
+  if (LIGADO) {
+    const lampada = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.16), luz);
+    lampada.position.set(caixa.min.x + 0.32, chao + 0.48, 0);
+    c.raiz.add(lampada);
+  }
+  roupas.set(c, {
+    faixa,
+    disco,
+    luz,
+    borrao,
+    assoalho: { x0: caixa.min.x + 1.2, x1: caixa.min.x + 2.6, y: chao + 0.02 },
+    composto: '',
+    desgaste: -1,
+    brasa: 0,
+    relogio: 0,
+  });
+}
+
+/** Cor da faixa pelo composto; quanto mais gasto, mais apagada e marrom. */
+export function pneusDoCarro(c: Carro, composto: Composto | null, desgaste: number | null) {
+  const r = roupas.get(c);
+  if (!r || !composto) return;
+  const gasto = Math.round(Math.min(100, Math.max(0, desgaste ?? 0)) / 5) * 5;
+  if (r.composto === composto && r.desgaste === gasto) return;
+  r.composto = composto;
+  r.desgaste = gasto;
+  r.faixa.color.set(COR_DO_COMPOSTO[composto]).lerp(GASTO, (gasto / 100) * 0.75);
+  r.faixa.roughness = 0.45 + (gasto / 100) * 0.5;
+}
+
+// ---------- faíscas do assoalho ----------
+const MAX = LIGADO ? 600 : 0;
+const pos = new Float32Array(MAX * 3).fill(-1e4);
+const vel = new Float32Array(MAX * 3);
+const vida = new Float32Array(MAX);
+const piso = new Float32Array(MAX);
+const cores = new Float32Array(MAX * 3);
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+const faiscas = new THREE.Points(
+  geo,
+  new THREE.PointsMaterial({
+    size: 0.06,
+    map: (() => {
+      // Faísca redonda, quente no meio.
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      const g = c.getContext('2d')!;
+      const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 32, 32);
+      return new THREE.CanvasTexture(c);
+    })(),
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  }),
+);
+faiscas.frustumCulled = false;
+if (MAX) cena.add(faiscas);
+let proxima = 0;
+const ponto = new THREE.Vector3();
+const direcao = new THREE.Vector3();
+function soltar(x: number, y: number, z: number, vx: number, vz: number) {
+  const i = proxima;
+  proxima = (proxima + 1) % MAX;
+  pos[i * 3] = x;
+  pos[i * 3 + 1] = y;
+  pos[i * 3 + 2] = z;
+  piso[i] = y;
+  vel[i * 3] = vx * 0.75 + (Math.random() - 0.5) * 4;
+  vel[i * 3 + 1] = 0.6 + Math.random() * 1.8;
+  vel[i * 3 + 2] = vz * 0.75 + (Math.random() - 0.5) * 4;
+  vida[i] = 0.25 + Math.random() * 0.25;
+}
+
+/**
+ * Depois de pôr o carro no lugar: brasa nos discos (freada forte), luz de chuva e
+ * faíscas (alta velocidade, mais quando o carro afunda na freada ou numa ondulação).
+ */
+export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, compressao: number) {
+  const r = roupas.get(c);
+  if (!r) return;
+  // O borrão aparece de ~90 km/h e fica firme acima de ~220 km/h (todos os níveis).
+  r.borrao.opacity = Math.min(1, Math.max(0, (kmh - 90) / 130)) * 0.6;
+  if (!LIGADO) return;
+  r.relogio += dt;
+  // Brasa: sobe rápido acima de 2,5 g de freada e esfria devagar.
+  const alvo = kmh > 80 ? Math.min(1, Math.max(0, (-gLong - 2.5) / 2.5)) : 0;
+  r.brasa += (alvo - r.brasa) * Math.min(1, dt * (alvo > r.brasa ? 5 : 0.8));
+  const b = r.brasa;
+  r.disco.color.setRGB(1.6 * b, 0.45 * b * b, 0.06 * b * b);
+  // Luz de chuva: pisca sempre na chuva; no seco, pisca recarregando na freada.
+  const recarga = gLong < -1.2 && kmh > 60;
+  const acesa = (CHUVA || recarga) && Math.floor(r.relogio * 4) % 2 === 0;
+  if (acesa) r.luz.color.setRGB(1, 0.12, 0.08);
+  else r.luz.color.set('#2a0505');
+  // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e
+  // ele bate no fundo das compressões (descida que vira subida, ondulação) ou mergulha
+  // numa freada muito forte. Em reta lisa, nada.
+  if (!c.raiz.visible || kmh < 180) return;
+  const noFundo = Math.max(0, (compressao - 0.05) / 0.15);
+  const mergulho = gLong < -3.5 && kmh > 250 ? 0.25 : 0;
+  const chance = dt * 12 * Math.min(1, noFundo + mergulho) * (kmh / 300);
+  if (chance <= 0) return;
+  if (Math.random() > chance) return;
+  const n = 2 + Math.floor(Math.random() * 6);
+  direcao.set(kmh / 3.6, 0, 0).applyQuaternion(c.raiz.quaternion);
+  for (let k = 0; k < n; k += 1) {
+    ponto
+      .set(
+        r.assoalho.x0 + Math.random() * (r.assoalho.x1 - r.assoalho.x0),
+        r.assoalho.y,
+        (Math.random() - 0.5) * 0.7,
+      )
+      .applyMatrix4(c.raiz.matrixWorld);
+    soltar(ponto.x, ponto.y, ponto.z, direcao.x, direcao.z);
+  }
+}
+
+/** As faíscas andam, caem e apagam (uma vez por quadro). */
+export function animarFaiscas(dt: number) {
+  if (!MAX) return;
+  for (let i = 0; i < MAX; i += 1) {
+    if (vida[i]! <= 0) {
+      // Apagada: some de vez (bem embaixo do chão), nem a oclusão a enxerga.
+      cores[i * 3] = cores[i * 3 + 1] = cores[i * 3 + 2] = 0;
+      pos[i * 3 + 1] = -1e4;
+      continue;
+    }
+    vida[i] = vida[i]! - dt;
+    vel[i * 3 + 1] = vel[i * 3 + 1]! - 9.8 * dt;
+    vel[i * 3] = vel[i * 3]! * (1 - dt * 2);
+    vel[i * 3 + 2] = vel[i * 3 + 2]! * (1 - dt * 2);
+    pos[i * 3] = pos[i * 3]! + vel[i * 3]! * dt;
+    pos[i * 3 + 1] = pos[i * 3 + 1]! + vel[i * 3 + 1]! * dt;
+    if (pos[i * 3 + 1]! < piso[i]!) {
+      // Bate no asfalto e quica baixo.
+      pos[i * 3 + 1] = piso[i]!;
+      vel[i * 3 + 1] = Math.abs(vel[i * 3 + 1]!) * 0.3;
+    }
+    pos[i * 3 + 2] = pos[i * 3 + 2]! + vel[i * 3 + 2]! * dt;
+    const f = Math.min(1, vida[i]! * 4);
+    cores[i * 3] = 1.0 * f;
+    cores[i * 3 + 1] = (0.55 + f * 0.3) * f;
+    cores[i * 3 + 2] = 0.18 * f;
+  }
+  geo.attributes.position!.needsUpdate = true;
+  geo.attributes.color!.needsUpdate = true;
+}

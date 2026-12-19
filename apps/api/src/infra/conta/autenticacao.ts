@@ -4,8 +4,9 @@ import type { DBAdapterInstance } from 'better-auth/types';
 import { username } from 'better-auth/plugins/username';
 import type { Carteiro, EmailDaConta } from '../../application/ports/carteiro.js';
 import type { ListaDaNewsletter } from '../../application/ports/lista-da-newsletter.js';
+import { CABECALHO_DO_IP } from '../http/proxies-confiaveis.js';
 
-export const CAMINHO_DA_CONTA = '/api/conta';
+const CAMINHO_DA_CONTA = '/api/conta';
 
 export interface ConfiguracaoDaConta {
   /** Segredo que assina os cookies e os links dos emails. */
@@ -146,7 +147,9 @@ export function criarAutenticacao({
       // A biblioteca desliga a checagem de origem nos testes; aqui ela vale sempre.
       disableOriginCheck: false,
       useSecureCookies: site.startsWith('https://'),
-      ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
+      // O IP que a API já resolveu (rotas-conta.ts), e não o X-Forwarded-For cru,
+      // que o visitante pode inventar para escapar dos limites.
+      ipAddress: { ipAddressHeaders: [CABECALHO_DO_IP] },
     },
     telemetry: { enabled: false },
     logger: { disabled: true },

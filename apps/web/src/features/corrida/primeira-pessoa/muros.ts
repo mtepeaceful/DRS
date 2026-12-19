@@ -1,0 +1,191 @@
+// 1ª pessoa: Muros, propaganda, guard-rail, alambrado, postes e pneus.
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import * as THREE from 'three';
+import { ALTURA, MEIA, N, NX, NZ, PASSO, X, Z, em } from './contexto';
+import { cena, leve } from './cena';
+import { QUALIDADE } from './qualidade';
+import { paraTextura, tela } from './texturas';
+import {
+  BRITA,
+  PIT_L,
+  PIT_MEIA,
+  RUA,
+  TEM_MURO,
+  ateLado,
+  muroEm,
+  naReta,
+  pitDist,
+} from './tracado3d';
+import { std } from './chao';
+
+// ---------- muros, alambrado, pneus ----------
+export function fita(
+  l: 1 | -1,
+  y0: number,
+  y1: number,
+  material: THREE.Material,
+  desloca = 0,
+  uvPorMetro = 0.25,
+  dist: (i: number) => number = (i) => muroEm(l, i),
+  onde: (i: number) => boolean = (i) => em(TEM_MURO[l], i) === 1,
+) {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  let v = 0;
+  for (let i = 0; i <= N; i += 1) {
+    const k = i % N;
+    const d = l * (dist(k) + desloca);
+    const p = [em(X, k) + NX(k) * d, em(Z, k) + NZ(k) * d];
+    const h = em(ALTURA, k);
+    pos.push(p[0]!, y0 + h, p[1]!, p[0]!, y1 + h, p[1]!);
+    uv.push(l > 0 ? v : -v, 0, l > 0 ? v : -v, 1);
+    v += PASSO * uvPorMetro;
+    if (i > 0 && onde(k) && onde((k - 1 + N) % N)) {
+      const b = (i - 1) * 2;
+      idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, material);
+  m.castShadow = m.receiveShadow = !leve;
+  m.userData.muro = true;
+  m.userData.porAmostra = true;
+  cena.add(m);
+  return m;
+}
+export const aco = std({ color: '#b8bcc2', metalness: 0.85, roughness: 0.35 });
+export const alambrado = (() => {
+  const [c, g] = tela(128);
+  g.clearRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(70,72,76,1)';
+  g.lineWidth = 2;
+  for (let k = -128; k < 256; k += 16) {
+    g.beginPath();
+    g.moveTo(k, 0);
+    g.lineTo(k + 128, 128);
+    g.moveTo(k + 128, 0);
+    g.lineTo(k, 128);
+    g.stroke();
+  }
+  g.fillStyle = '#3a3d42';
+  g.fillRect(0, 0, 128, 4);
+  return paraTextura(c);
+})();
+export const placaPub = (() => {
+  // Placas de propaganda inventadas (nenhuma marca real).
+  // Do alto para cima, o dobro de pixels: as letras ficam nítidas de perto.
+  const f = QUALIDADE.nivel === 'alto' || QUALIDADE.nivel === 'ultra' ? 2 : 1;
+  const [c, g] = tela(512 * f);
+  g.scale(f, f);
+  const cores = [
+    ['#0b1d3a', '#f5c400', 'DRS'],
+    ['#e10600', '#ffffff', 'PIT POP'],
+    ['#111111', '#1fd655', 'ASA ATIVA'],
+    ['#f4f4f0', '#0b1d3a', 'BOX BOX'],
+  ];
+  cores.forEach(([fundo, letra, texto], k) => {
+    g.fillStyle = fundo!;
+    g.fillRect(k * 128, 0, 128, 512);
+    g.fillStyle = letra!;
+    g.font = `bold ${texto!.length > 4 ? 24 : 40}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.save();
+    g.translate(k * 128 + 64, 256);
+    g.scale(1, 4);
+    g.fillText(texto!, 0, 14);
+    g.restore();
+  });
+  return paraTextura(c);
+})();
+export const MSAA = !leve;
+for (const l of [1, -1] as const) {
+  // Concreto com placas de propaganda (a face para a pista).
+  fita(l, 0, 1.0, std({ map: placaPub, roughness: 0.7 }), 0.25, 1 / 14);
+  // Guard-rail duplo por cima (na rua o muro é só concreto + alambrado).
+  if (!RUA) {
+    fita(l, 1.0, 1.25, aco, 0.05);
+    fita(l, 1.32, 1.55, aco, 0.05);
+  }
+  const al = alambrado.clone();
+  al.needsUpdate = true;
+  fita(
+    l,
+    0.9,
+    4.2,
+    std({
+      map: al,
+      alphaTest: 0.45,
+      alphaToCoverage: MSAA,
+      transparent: false,
+      roughness: 0.6,
+      metalness: 0.4,
+    }),
+    RUA ? 0.4 : 1.2,
+    1 / 1.2,
+  );
+}
+// Muro e alambrado do lado de fora da pit lane (entre os boxes e a pista fica o muro dos boxes).
+{
+  const dentro = (i: number) => {
+    const k = naReta(i);
+    return k !== null && Math.abs(k) / PIT_MEIA <= 0.8;
+  };
+  fita(
+    PIT_L,
+    0,
+    1.1,
+    std({ color: '#d9d9d6', roughness: 0.8 }),
+    0,
+    0.25,
+    (i) => (pitDist(i) ?? MEIA) - 6.5,
+    (i) => dentro(i) && ateLado(PIT_L, i) > (pitDist(i) ?? 0) + 30,
+  );
+}
+// Postes do alambrado e barreira de pneus nas áreas de escape.
+{
+  const postes: THREE.Matrix4[] = [];
+  const pneus: THREE.Matrix4[] = [];
+  for (const l of [1, -1] as const) {
+    for (let i = 0; i < N; i += 2) {
+      if (!em(TEM_MURO[l], i)) continue;
+      const d = l * (muroEm(l, i) + (RUA ? 0.4 : 1.2));
+      postes.push(
+        new THREE.Matrix4().makeTranslation(em(X, i) + NX(i) * d, 2.2, em(Z, i) + NZ(i) * d),
+      );
+      if (!RUA && em(BRITA[l], i) > 6 && !leve) {
+        for (let h = 0; h < 3; h += 1) {
+          const dd = l * (muroEm(l, i) - 0.5);
+          pneus.push(
+            new THREE.Matrix4().makeTranslation(
+              em(X, i) + NX(i) * dd,
+              0.14 + h * 0.27,
+              em(Z, i) + NZ(i) * dd,
+            ),
+          );
+        }
+      }
+    }
+  }
+  const poste = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6),
+    aco,
+    postes.length,
+  );
+  postes.forEach((m, k) => poste.setMatrixAt(k, m));
+  cena.add(poste);
+  if (pneus.length) {
+    const pneu = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(0.28, 0.14, 6, 10).rotateX(Math.PI / 2),
+      std({ color: '#1a1a1a', roughness: 0.9 }),
+      pneus.length,
+    );
+    pneus.forEach((m, k) => pneu.setMatrixAt(k, m));
+    pneu.castShadow = true;
+    cena.add(pneu);
+  }
+}

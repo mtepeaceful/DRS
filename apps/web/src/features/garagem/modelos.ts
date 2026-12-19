@@ -27,7 +27,7 @@ export type ModeloDoSite = (typeof CARROS)[keyof typeof CARROS];
  * a mesma malha das três equipes pintadas pelo site. O carro antigo, feito
  * em código, não existe mais.
  */
-export const MODELO_DE_RESERVA: ModeloDoSite = 'fw48';
+const MODELO_DE_RESERVA: ModeloDoSite = 'fw48';
 
 /** O carro que aparece para a equipe: o dela ou, sem um, o de reserva. */
 export function carroDaEquipe(equipe: string): ModeloDoSite {

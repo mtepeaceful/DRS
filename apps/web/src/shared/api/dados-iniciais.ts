@@ -15,10 +15,10 @@ import { z } from 'zod';
  * primeira vez vê essas páginas na hora, mesmo com a API ainda acordando, e os
  * dados novos entram assim que ela responder.
  */
-export const ENDERECO = '/dados-iniciais.json';
+const ENDERECO = '/dados-iniciais.json';
 
 /** Os caminhos copiados no build, com a chave e o formato de cada consulta. */
-export const COPIADOS: { caminho: string; chave: QueryKey; schema: z.ZodType }[] = [
+const COPIADOS: { caminho: string; chave: QueryKey; schema: z.ZodType }[] = [
   { caminho: '/painel', chave: ['painel'], schema: painelSchema },
   { caminho: '/calendario', chave: ['calendario'], schema: z.array(etapaSchema) },
   {

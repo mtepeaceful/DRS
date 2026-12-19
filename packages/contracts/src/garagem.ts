@@ -117,7 +117,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
       { id: 'arrasto', nivel: 1, custo: 2, efeito: { reta: 7, curva: -5 } },
-      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 7, reta: -8 } },
+      { id: 'carga', nivel: 1, custo: 2, efeito: { curva: 7, reta: -6 } },
       { id: 'evolucao', nivel: 3, custo: 5, efeito: { curva: 5, reta: 3, confiabilidade: -4 } },
     ],
   },
@@ -125,7 +125,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'assoalho',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'canais', nivel: 2, custo: 3, efeito: { curva: 6, tracao: 2, energia: -6, reta: -3 } },
+      { id: 'canais', nivel: 2, custo: 3, efeito: { curva: 6, tracao: 2, energia: -6 } },
       { id: 'borda', nivel: 3, custo: 5, efeito: { curva: 8, confiabilidade: -5 } },
     ],
   },
@@ -141,7 +141,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'suspensao-dianteira',
     pecas: [
       { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
-      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 3, curva: -2 } },
+      { id: 'macia', nivel: 1, custo: 1, efeito: { tracao: 4, curva: -2 } },
       { id: 'pull-rod', nivel: 2, custo: 3, efeito: { curva: 4, tracao: 1, confiabilidade: -4 } },
       {
         id: 'anti-mergulho',
@@ -244,7 +244,7 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
     id: 'diferencial',
     pecas: [
       { id: 'medio', nivel: 1, custo: 0, efeito: {} },
-      { id: 'aberto', nivel: 1, custo: 0, efeito: { curva: 5, tracao: -6 } },
+      { id: 'aberto', nivel: 1, custo: 0, efeito: { curva: 5, tracao: -4 } },
       { id: 'travado', nivel: 1, custo: 0, efeito: { tracao: 6, reta: 3, curva: -5 } },
     ],
   },

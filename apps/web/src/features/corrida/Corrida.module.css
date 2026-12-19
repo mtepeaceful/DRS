@@ -750,6 +750,55 @@
   border-left-color: var(--cor-sucesso);
 }
 
+/*
+ * O resultado aparece em ordem: manchete, posição, prêmio, o resto e os botões
+ * por último. Na tela da corrida ele espera o pódio (--atraso-do-resultado).
+ */
+.vitoria > *,
+.derrota > * {
+  animation: linhaDoResultado var(--mov-medio) var(--curva-sai) both;
+  animation-delay: calc(var(--atraso-do-resultado, 0ms) + var(--ordem, 0) * 80ms);
+}
+
+.vitoria > :nth-child(2),
+.derrota > :nth-child(2) {
+  --ordem: 1;
+}
+
+.vitoria > :nth-child(3),
+.derrota > :nth-child(3) {
+  --ordem: 2;
+}
+
+.vitoria > :nth-child(4),
+.derrota > :nth-child(4) {
+  --ordem: 3;
+}
+
+.vitoria > :nth-child(n + 5),
+.derrota > :nth-child(n + 5) {
+  --ordem: 4;
+}
+
+.vitoria > :last-child,
+.derrota > :last-child {
+  --ordem: 5;
+}
+
+@keyframes linhaDoResultado {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vitoria > *,
+  .derrota > * {
+    animation: none;
+  }
+}
+
 .manchete {
   font-family: var(--fonte-display);
   font-size: 1.6rem;

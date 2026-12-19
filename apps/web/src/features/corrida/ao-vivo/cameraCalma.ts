@@ -39,9 +39,15 @@ export function zoomPelaVelocidade(kmh: number, zoomDaPista = 1): number {
  * segue o carro; na troca de vista (pista inteira ↔ seguir) vai sem limite.
  */
 export function passoDoZoom(atual: number, alvo: number, segundos: number, escala = 1): number {
-  const suave = atual + (alvo - atual) * (1 - Math.exp(-segundos * 1.2));
   const seguindo = atual >= ZOOM_LONGE * escala * 0.9 && alvo >= ZOOM_LONGE * escala * 0.9;
-  if (!seguindo) return suave;
+  if (!seguindo) {
+    // Troca de vista: anda na escala do olho (logaritmo), não em linha reta. Em linha
+    // reta, quase todo o zoom acontecia no começo e a câmera parecia pular de uma vez.
+    if (atual <= 0 || alvo <= 0) return alvo;
+    const k = 1 - Math.exp(-segundos * 2.4);
+    return Math.exp(Math.log(atual) + (Math.log(alvo) - Math.log(atual)) * k);
+  }
+  const suave = atual + (alvo - atual) * (1 - Math.exp(-segundos * 1.2));
   const limite = ZOOM_POR_SEGUNDO * escala * segundos;
   return atual + Math.max(-limite, Math.min(limite, suave - atual));
 }
@@ -57,6 +63,8 @@ export interface CameraQueSegue {
   sobra: [number, number];
   /** O centro do quadro anterior. */
   centro: [number, number] | null;
+  /** O zoom do quadro anterior (para a troca de vista andar junto com o zoom). */
+  zoom?: number | null;
 }
 
 export function novaCameraQueSegue(): CameraQueSegue {
@@ -75,8 +83,15 @@ export function centroQueSegue(
   alvo: { carro: readonly [number, number]; frente: readonly [number, number]; kmh: number } | null,
   vazio: readonly [number, number],
   segundos: number,
+  /** O zoom de agora (o do quadro anterior serve). Sem ele, a sobra some no ritmo de sempre. */
+  zoom?: number,
 ): [number, number] {
-  const k = 1 - Math.exp(-segundos * 4);
+  let k = 1 - Math.exp(-segundos * 4);
+  // Aproximando (pista inteira → seguir): a sobra some na tela, não no mundo. Assim o
+  // carro desliza de onde estava até o centro junto com o zoom, em vez de voar pela tela.
+  const aproximando = zoom !== undefined && estado.zoom ? Math.min(1, estado.zoom / zoom) : 1;
+  if (aproximando < 1) k = 1 - Math.exp(-segundos * 2.4) * aproximando;
+  if (zoom !== undefined) estado.zoom = zoom;
   let base: [number, number];
   if (alvo) {
     const dx = alvo.frente[0] - alvo.carro[0];

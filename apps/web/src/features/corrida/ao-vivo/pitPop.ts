@@ -152,7 +152,8 @@ export const T_ENTRA = (2 * ENTRA.total) / V;
 export const T_SAI = (2 * SAI.total) / V;
 /** Quanto antes da parada a cena aparece e quanto depois da saída ela some. */
 export const ANTES_DO_PIT_POP = T_ENTRA + 0.9;
-export const DEPOIS_DO_PIT_POP = T_SAI + 2.4;
+// Depois da saída, o placar da parada fica ~1,8 s e a cena some em fade (TelaDaCorrida.module.css).
+export const DEPOIS_DO_PIT_POP = T_SAI + 1.8;
 
 interface Rotulo {
   roda: number;
@@ -631,7 +632,6 @@ export class CenaDoPitPop {
       const perfeitas = this.notas().filter((item) => item === 'perfeito').length;
       const e = mola((saindo - 0.15) / 0.3);
       c.save();
-      c.globalAlpha = 1 - suave((saindo - T_SAI - 1.6) / 0.5);
       c.translate(largura / 2, 96 * ui);
       c.scale(e * ui, e * ui);
       caixa(c, -160, -50, 320, 100, cor);

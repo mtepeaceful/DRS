@@ -3461,10 +3461,11 @@ export class CorridaAoVivo {
       for (let k = 1; k < naOrdem.length; k += 1) {
         const carro = naOrdem[k] as NaPista;
         if (carro.passando !== null || carro.atraso > 0) continue;
+        const frente = naOrdem[k - 1] as NaPista;
+        if ((frente.x - carro.x) / carro.v > TEMPO_REAL.colado) continue;
         const zona = zonaEm(carro.x);
         if (zona < 0) continue;
         const aZona = zonas[zona] as ZonaDeAtaque;
-        const frente = naOrdem[k - 1] as NaPista;
         if (frente.passando === carro.indice) continue;
         // Quem acabou de ser passado não troca de novo na mesma curva.
         if (carro.revanche && carro.revanche.carro === frente.indice && t < carro.revanche.ate) {

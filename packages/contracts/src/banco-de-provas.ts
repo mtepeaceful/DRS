@@ -124,6 +124,9 @@ export function correrNaProva(
     voltas,
     carros: [testado, ...oficiais],
     clima: 'seco',
+    // O banco mede o ritmo do carro (motor por setores): o passo a passo de 0,1 s
+    // da corrida em tempo real só muda o tráfego e custa ~12× mais (o banco não cabe no CI).
+    tempoReal: false,
   });
   const historico = [corrida.largada(), ...corrida.terminar()];
 

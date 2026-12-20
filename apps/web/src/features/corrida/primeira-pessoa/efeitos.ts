@@ -75,7 +75,8 @@ export const lente = new ShaderPass({
       uv.y += cos(uv.x * 300.0 + tempo * 5.0) * 0.0009 * faixa * miragem.y;
     }
     vec2 centro = vec2(0.5,0.55); vec2 d = uv-centro; float r = length(d);
-    float forca = velocidade*smoothstep(0.18,0.75,r)*0.045;
+    // Borrão radial nas bordas e mais forte no chão perto da câmera (asfalto passando rápido).
+    float forca = velocidade*(smoothstep(0.18,0.75,r)*0.045 + smoothstep(0.32,0.0,uv.y)*0.035);
     vec3 cor = vec3(0.0); float soma = 0.0;
     for (int k=0;k<12;k++){ if(k>=amostras) break; float t=float(k)/float(amostras); cor += texture2D(tDiffuse, uv - d*forca*t).rgb; soma+=1.0; }
     cor/=soma;
@@ -109,7 +110,7 @@ export const cor = new ShaderPass({
   uniforms: { tDiffuse: { value: null } },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; float l=dot(c,vec3(0.299,0.587,0.114)); c=mix(vec3(l),c,1.12); c=smoothstep(-0.03,1.02,c); gl_FragColor=vec4(c,1.0);} `,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; float l=dot(c,vec3(0.299,0.587,0.114)); c=mix(vec3(l),c,0.94); c=smoothstep(-0.03,1.02,c); c*=vec3(1.0,0.995,0.975); gl_FragColor=vec4(c,1.0);} `,
 });
 compositor.addPass(cor);
 

@@ -13,8 +13,9 @@ import {
 import { QUALIDADE } from './qualidade';
 
 // ---------- câmeras e acabamento de lente ----------
-// Na tela da corrida começa na câmera livre (3ª pessoa, 360°): dá para ver a sua pintura.
-export let CAMERA = (q.get('camera') ?? (DA_TELA ? 'livre' : 'cockpit')) as
+// Na tela da corrida começa atrás do carro, como numa transmissão (a livre 360° continua a um
+// arrasto de distância para ver a pintura).
+export let CAMERA = (q.get('camera') ?? (DA_TELA ? 'chase' : 'cockpit')) as
   'livre' | 'cockpit' | 'halo' | 'tcam' | 'chase' | 'cima';
 /** O laço (motor.ts) liga aqui a troca do carro em foco: as setas e o [ ] usam. */
 export const focoDaCamera = { focarProximo: (_passo: 1 | -1): void => undefined };
@@ -22,10 +23,13 @@ export const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 
 export const POSES = {
   // A livre usa só o campo de visão: a posição vem da órbita (orbita.ts).
   livre: { pos: new THREE.Vector3(-7.5, 2.1, 0), olha: new THREE.Vector3(4, 0.8, 0), fov: 58 },
-  cockpit: { pos: new THREE.Vector3(0.32, 0.82, 0), olha: new THREE.Vector3(10, 0.52, 0), fov: 76 },
-  halo: { pos: new THREE.Vector3(0.3, 1.04, 0), olha: new THREE.Vector3(10, 0.74, 0), fov: 74 },
-  tcam: { pos: new THREE.Vector3(-0.12, 1.36, 0), olha: new THREE.Vector3(10, 0.5, 0), fov: 66 },
-  chase: { pos: new THREE.Vector3(-7.5, 2.1, 0), olha: new THREE.Vector3(4, 0.8, 0), fov: 56 },
+  // Lentes medidas em vídeos de transmissão e de jogos de F1: mais fechadas que antes (com a
+  // lente aberta o carro encolhia e a pista esticava, cara de brinquedo).
+  cockpit: { pos: new THREE.Vector3(0.32, 0.86, 0), olha: new THREE.Vector3(10, 0.56, 0), fov: 60 },
+  halo: { pos: new THREE.Vector3(0.3, 1.06, 0), olha: new THREE.Vector3(10, 0.76, 0), fov: 58 },
+  tcam: { pos: new THREE.Vector3(-0.45, 1.42, 0), olha: new THREE.Vector3(12, 0.7, 0), fov: 50 },
+  // Atrás: ~3,5 m da asa e 1,3 m de altura; o carro ocupa ~40% da largura da tela.
+  chase: { pos: new THREE.Vector3(-5.6, 1.25, 0), olha: new THREE.Vector3(6, 0.55, 0), fov: 40 },
   cima: { pos: new THREE.Vector3(-40, 160, 0.01), olha: new THREE.Vector3(60, 0, 0), fov: 60 },
 };
 export const ORDEM_DAS_CAMERAS = ['livre', 'chase', 'tcam', 'halo', 'cockpit'] as const;

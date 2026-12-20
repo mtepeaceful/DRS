@@ -77,28 +77,57 @@ export const alambrado = (() => {
   return paraTextura(c);
 })();
 export const placaPub = (() => {
-  // Placas de propaganda inventadas (nenhuma marca real).
+  // Placas do muro: amarelo e preto do pneu oficial alternando com as do próprio jogo.
   // Do alto para cima, o dobro de pixels: as letras ficam nítidas de perto.
   const f = QUALIDADE.nivel === 'alto' || QUALIDADE.nivel === 'ultra' ? 2 : 1;
   const [c, g] = tela(512 * f);
   g.scale(f, f);
   const cores = [
+    ['#f5d000', '#111111', 'PIRELLI'],
     ['#0b1d3a', '#f5c400', 'DRS'],
+    ['#111111', '#f5d000', 'PIRELLI'],
     ['#e10600', '#ffffff', 'PIT POP'],
-    ['#111111', '#1fd655', 'ASA ATIVA'],
-    ['#f4f4f0', '#0b1d3a', 'BOX BOX'],
   ];
   cores.forEach(([fundo, letra, texto], k) => {
     g.fillStyle = fundo!;
     g.fillRect(k * 128, 0, 128, 512);
     g.fillStyle = letra!;
-    g.font = `bold ${texto!.length > 4 ? 24 : 40}px system-ui, sans-serif`;
+    g.font = `italic 900 ${texto!.length > 4 ? 22 : 40}px system-ui, sans-serif`;
     g.textAlign = 'center';
     g.save();
     g.translate(k * 128 + 64, 256);
     g.scale(1, 4);
     g.fillText(texto!, 0, 14);
     g.restore();
+  });
+  return paraTextura(c);
+})();
+/** Lona presa no alambrado (faixas de patrocínio esticadas, com ilhoses). */
+export const lonaPub = (() => {
+  const f = QUALIDADE.nivel === 'alto' || QUALIDADE.nivel === 'ultra' ? 2 : 1;
+  const [c, g] = tela(512 * f);
+  g.scale(f, f);
+  const blocos = [
+    ['#f5d000', '#111111', 'PIRELLI'],
+    ['#111111', '#f5d000', 'P ZERO'],
+  ];
+  blocos.forEach(([fundo, letra, texto], k) => {
+    g.fillStyle = fundo!;
+    g.fillRect(k * 256, 0, 256, 512);
+    g.fillStyle = letra!;
+    // 4 m por bloco e 0,9 m de altura: a letra é esticada 8× na vertical para não sair achatada.
+    g.font = 'italic 900 44px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.save();
+    g.translate(k * 256 + 128, 256);
+    g.scale(1, 8);
+    g.fillText(texto!, 0, 16);
+    g.restore();
+    g.fillStyle = '#00000055';
+    for (let x = 12; x < 256; x += 40) {
+      g.fillRect(k * 256 + x, 14, 5, 5);
+      g.fillRect(k * 256 + x, 493, 5, 5);
+    }
   });
   return paraTextura(c);
 })();
@@ -127,6 +156,18 @@ for (const l of [1, -1] as const) {
     }),
     RUA ? 0.4 : 1.2,
     1 / 1.2,
+  );
+  // Trechos de lona no alambrado: 3 de cada 5 blocos de ~40 m, na altura dos olhos.
+  const bloco = Math.max(1, Math.round(40 / PASSO));
+  fita(
+    l,
+    1.7,
+    2.6,
+    std({ map: lonaPub, roughness: 0.85, side: THREE.DoubleSide }),
+    (RUA ? 0.4 : 1.2) - 0.03,
+    1 / 8,
+    undefined,
+    (i) => em(TEM_MURO[l], i) === 1 && Math.floor(i / bloco) % 5 < 3,
   );
 }
 // Muro e alambrado do lado de fora da pit lane (entre os boxes e a pista fica o muro dos boxes).

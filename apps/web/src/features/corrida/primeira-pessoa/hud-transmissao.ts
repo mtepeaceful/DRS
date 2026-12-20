@@ -1,0 +1,125 @@
+// HUD de transmissão da corrida 3D: torre de posições no alto à esquerda, relógio da volta
+// com setores no alto à direita e etiquetas com a sigla em cima dos rivais por perto.
+// Tudo em DOM leve: a torre e o relógio mudam a cada 0,25 s, as etiquetas a cada quadro.
+import * as THREE from 'three';
+import type { QuadroDaCorrida } from '../ao-vivo/quadro';
+
+const el = (id: string) => document.getElementById(id) as HTMLElement;
+
+export interface InfoDoCarro {
+  sigla: (k: number) => string;
+  cor: (k: number) => string;
+}
+
+let ultimaTorre = -1;
+
+function tempo(s: number): string {
+  const m = Math.floor(s / 60);
+  const r = s - m * 60;
+  return `${m}:${r.toFixed(3).padStart(6, '0')}`;
+}
+
+/** Torre (5 linhas em volta do carro em foco) e relógio da volta dele. */
+export function atualizarTorre(
+  Q: QuadroDaCorrida,
+  foco: number,
+  total: number,
+  tempoDaVolta: number,
+  info: InfoDoCarro,
+  agora: number,
+) {
+  if (agora - ultimaTorre < 0.25) return;
+  ultimaTorre = agora;
+  const torre = el('torre');
+  const relogio = el('relogio-da-volta');
+  torre.hidden = false;
+  relogio.hidden = false;
+  const ordem = [...Q.carros].sort((a, b) => a.posicao - b.posicao);
+  const minha = Math.max(
+    0,
+    ordem.findIndex((c) => c.indice === foco),
+  );
+  const ini = Math.max(0, Math.min(ordem.length - 5, minha - 2));
+  const linhas = ordem.slice(ini, ini + 5);
+  const html = [
+    `<div class="t-topo"><b>V${Math.min(total, Math.max(1, Q.volta))}</b><span>| ${total}</span></div>`,
+  ];
+  for (const c of linhas) {
+    const frente = ordem[c.posicao - 2];
+    const dif =
+      c.posicao === 1
+        ? 'Intervalo'
+        : c.diferenca !== null && frente?.diferenca !== null && frente
+          ? `+${Math.max(0, c.diferenca - (frente.diferenca ?? 0)).toFixed(3)}`
+          : '';
+    html.push(
+      `<div class="t-linha${c.indice === foco ? ' eu' : ''}${c.noBox ? ' box' : ''}">` +
+        `<span class="t-pos">${c.posicao}</span>` +
+        `<i style="background:${info.cor(c.indice)}"></i>` +
+        `<span class="t-nome">${info.sigla(c.indice)}</span>` +
+        `<span class="t-dif">${c.noBox ? 'BOX' : dif}</span></div>`,
+    );
+  }
+  torre.innerHTML = html.join('');
+
+  const meu = Q.carros[foco];
+  if (!meu) return;
+  const f = Math.max(0, Math.min(0.9999, meu.fracao));
+  el('rv-titulo').textContent = `V${Math.min(total, Math.max(1, Q.volta))} | ${total}`;
+  el('rv-atual').textContent = tempo(f * tempoDaVolta);
+  const setor = Math.floor(f * 3);
+  const barras = el('rv-setores').children;
+  for (let i = 0; i < barras.length; i += 1)
+    (barras[i] as HTMLElement).className = i < setor ? 'feito' : i === setor ? 'agora' : '';
+}
+
+// Etiquetas: um pool fixo de 6, reaproveitado (nada de criar DOM a cada quadro).
+const POOL: HTMLElement[] = [];
+const v = new THREE.Vector3();
+
+/** Sigla flutuando em cima de cada rival a menos de 70 m, que some com a distância. */
+export function atualizarEtiquetas(
+  camera: THREE.PerspectiveCamera,
+  carros: { k: number; raiz: THREE.Object3D }[],
+  foco: number,
+  info: InfoDoCarro,
+) {
+  const caixa = el('etiquetas');
+  const perto = carros
+    .filter((c) => c.k !== foco && c.raiz.visible)
+    .map((c) => ({ c, d: c.raiz.position.distanceTo(camera.position) }))
+    .filter((x) => x.d > 4 && x.d < 70)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 6);
+  while (POOL.length < 6) {
+    const e = document.createElement('span');
+    e.className = 'etiqueta';
+    caixa.appendChild(e);
+    POOL.push(e);
+  }
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  POOL.forEach((e, i) => {
+    const x = perto[i];
+    if (!x) {
+      e.style.display = 'none';
+      return;
+    }
+    v.copy(x.c.raiz.position);
+    v.y += 1.45;
+    v.project(camera);
+    if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) {
+      e.style.display = 'none';
+      return;
+    }
+    const sigla = info.sigla(x.c.k);
+    if (e.dataset.k !== String(x.c.k)) {
+      e.dataset.k = String(x.c.k);
+      e.textContent = sigla;
+      e.style.setProperty('--cor', info.cor(x.c.k));
+    }
+    e.style.display = '';
+    e.style.opacity = String(Math.min(1, (70 - x.d) / 25));
+    e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -100%)`;
+  });
+}

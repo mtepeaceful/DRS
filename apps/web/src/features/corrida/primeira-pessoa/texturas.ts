@@ -81,11 +81,11 @@ export const asfaltoCor = paraTextura(
   pintar(TA, (_x, _y, i) => {
     // A cor do asfalto do circuito (circuitos3d.ts); sem dados, o cinza de sempre.
     const [r0, g0, b0] = REAL?.asfalto ?? [50, 50, 53];
-    const v = (CHUVA ? -16 : 0) + graoAsfalto[i]! * (CHUVA ? 14 : 16) + (sorte() > 0.992 ? 14 : 0);
+    const v = (CHUVA ? -16 : 0) + graoAsfalto[i]! * (CHUVA ? 10 : 9) + (sorte() > 0.996 ? 8 : 0);
     return [r0 + v, g0 + v, b0 + v];
   }),
 );
-export const asfaltoNormal = paraTextura(normalDe(graoAsfalto, TA, 3), false);
+export const asfaltoNormal = paraTextura(normalDe(graoAsfalto, TA, 1.6), false);
 export const asfaltoAspereza = paraTextura(
   pintar(TA, (_x, _y, i) => {
     const v = (CHUVA ? 70 : 215) + graoAsfalto[i]! * 40;

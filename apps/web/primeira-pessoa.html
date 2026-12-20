@@ -22,14 +22,29 @@
             <span class="etq" id="dica-livre"
                 >Arraste para girar · roda ou pinça: zoom · 2 cliques: atrás do carro</span
             >
-            <div id="painel">
-                <div id="leds"></div>
-                <div>
-                    <div id="kmh">0</div>
-                    <div class="un dir">km/h</div>
+            <div id="torre" hidden></div>
+            <div id="relogio-da-volta" hidden>
+                <div id="rv-titulo"></div>
+                <div id="rv-linha">
+                    <span>Atual<b id="rv-atual">0:00.000</b></span>
                 </div>
+                <div id="rv-setores"><i></i><i></i><i></i></div>
+            </div>
+            <div id="etiquetas"></div>
+            <div id="painel">
                 <div id="marcha">N</div>
-                <div id="asa">ASA ATIVA</div>
+                <div id="painel-dados">
+                    <div id="painel-topo">
+                        <div id="asa">ASA ATIVA</div>
+                        <span id="ers-texto">ERS</span>
+                        <span id="ers"><i></i></span>
+                    </div>
+                    <div id="painel-linha">
+                        <span><b id="kmh">0</b><small>km/h</small></span>
+                        <span><b id="rpm">0</b><small>rpm</small></span>
+                    </div>
+                    <div id="leds"></div>
+                </div>
             </div>
             <span class="etq" id="dica">C: câmera · [ ]: outro carro · Espaço: Pit Pop</span>
             <canvas id="mini" width="220" height="220"></canvas>

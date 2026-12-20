@@ -43,51 +43,93 @@ canvas {
   font-size: 12px;
   opacity: 0.8;
 }
+/* Painel no canto de baixo à direita, como numa transmissão: marcha grande, km/h, rpm,
+   barra de giro e a bateria (ERS). Fundo escuro translúcido em paralelogramo. */
 #painel {
   position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  transition: 0.3s;
-  background: #0b0d12d9;
-  border-radius: 12px;
-  padding: 10px 18px 12px;
-  display: grid;
-  grid-template-columns: auto auto auto;
-  gap: 4px 18px;
+  bottom: 3.2vh;
+  right: 2.4vw;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  background: linear-gradient(100deg, transparent 0 14px, #0b0d12c2 14px);
+  padding: 8px 18px 8px 26px;
+  min-width: 300px;
+  font-variant-numeric: tabular-nums;
+}
+#marcha {
+  font: 800 64px/1 system-ui;
+  color: #fff;
+  min-width: 1.2ch;
+  text-align: center;
+  padding-right: 14px;
+  margin-right: 14px;
+  border-right: 2px solid #ffffff2a;
+  align-self: center;
+}
+#painel-dados {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+}
+#painel-topo {
+  display: flex;
   align-items: center;
-  min-width: 280px;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+#ers-texto {
+  opacity: 0.7;
+}
+#ers {
+  flex: 1;
+  height: 6px;
+  background: #ffffff22;
+  position: relative;
+}
+#ers i {
+  position: absolute;
+  inset: 0;
+  background: #f5c400;
+  transform-origin: left;
+  transform: scaleX(var(--ers, 0));
+}
+#painel-linha {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+}
+#painel-linha b {
+  font: 800 34px/1 system-ui;
+  min-width: 3ch;
+  display: inline-block;
+  text-align: right;
+}
+#painel-linha #rpm {
+  font-size: 20px;
+  min-width: 5ch;
+  opacity: 0.85;
+}
+#painel-linha small {
+  font-size: 11px;
+  opacity: 0.65;
+  margin-left: 4px;
 }
 #leds {
-  grid-column: 1/4;
-  height: 6px;
-  border-radius: 3px;
+  height: 5px;
   background: linear-gradient(90deg, #1fd655 0 40%, #e10600 40% 75%, #4b7bff 75%);
   mask: linear-gradient(90deg, #000 calc(var(--rpm, 0) * 100%), #0003 0);
 }
-#kmh {
-  font: 800 40px/1 system-ui;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  min-width: 3ch;
-}
-.un {
-  font-size: 11px;
-  opacity: 0.7;
-}
-#marcha {
-  font: 800 40px/1 system-ui;
-  color: #f5c400;
-  text-align: center;
-  min-width: 1ch;
-}
 #asa {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  padding: 4px 8px;
-  border-radius: 4px;
+  padding: 2px 6px;
   border: 1px solid #fff4;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 #asa.aberta {
   background: #1fd655;
@@ -96,25 +138,152 @@ canvas {
   opacity: 1;
   text-shadow: none;
 }
+/* Torre de posições (alto à esquerda) e relógio da volta (alto à direita). */
+#torre {
+  position: absolute;
+  top: 3vh;
+  left: 2vw;
+  width: min(23vw, 300px);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+.t-topo {
+  background: #0b0d12e0;
+  padding: 6px 10px;
+  display: flex;
+  gap: 6px;
+  font-size: 15px;
+}
+.t-topo span {
+  opacity: 0.6;
+}
+.t-linha {
+  display: grid;
+  grid-template-columns: 2.2em 4px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  background: #0b0d12b8;
+  padding: 4px 10px 4px 0;
+  border-top: 1px solid #ffffff12;
+}
+.t-linha i {
+  height: 1.1em;
+}
+.t-pos {
+  text-align: center;
+  background: #ffffff14;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+}
+.t-linha.eu {
+  background: #ffffffe6;
+  color: #0b0d12;
+}
+.t-linha.box .t-dif {
+  color: #f5c400;
+}
+.t-dif {
+  opacity: 0.8;
+  font-size: 12px;
+}
+#relogio-da-volta {
+  position: absolute;
+  top: 3vh;
+  right: 2.4vw;
+  width: min(20vw, 260px);
+  background: #0b0d12c2;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+#rv-titulo {
+  padding: 5px 10px;
+  font-weight: 800;
+  background: #0b0d12e0;
+}
+#rv-linha span {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 10px;
+  font-size: 12px;
+  opacity: 0.9;
+}
+#rv-linha b {
+  font-size: 16px;
+}
+#rv-setores {
+  display: flex;
+  gap: 3px;
+  padding: 0 10px 7px;
+}
+#rv-setores i {
+  flex: 1;
+  height: 4px;
+  background: #ffffff30;
+}
+#rv-setores i.feito {
+  background: #1fd655;
+}
+#rv-setores i.agora {
+  background: #f5c400;
+}
+#etiquetas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.etiqueta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #0b0d12b0;
+  border-left: 3px solid var(--cor, #fff);
+  text-shadow: none;
+  will-change: transform;
+}
+/* Com a torre na tela, a etiqueta antiga de posição/volta sai, e as câmeras descem. */
+body:has(#torre:not([hidden])) #topo {
+  display: none;
+}
+body:has(#relogio-da-volta:not([hidden])) #cams {
+  top: calc(3vh + 90px);
+}
+body:has(#relogio-da-volta:not([hidden])) #cam {
+  display: none;
+}
+/* Botões de câmera somem depois de uns segundos sem mexer (tela limpa, como na TV). */
+#cams {
+  transition: opacity 0.5s;
+}
+body[data-ocioso='sim'] #dica,
+body[data-ocioso='sim'] #cams {
+  opacity: 0;
+}
+body.na-tela #torre,
+body.na-tela #relogio-da-volta {
+  display: none !important;
+}
 #dica {
   position: absolute;
   bottom: 18px;
-  right: 16px;
+  left: 50%;
+  transform: translateX(-50%);
   font-size: 12px;
   opacity: 0.75;
 }
-body[data-camera='cockpit'] #painel {
-  left: 24px;
-  transform: none;
-}
+/* Mini-mapa no canto de baixo à esquerda, sem fundo: só o traçado e os pontos. */
 #mini {
   position: absolute;
-  top: 56px;
-  left: 12px;
-  width: 170px;
-  height: 170px;
-  background: #0b0d1299;
-  border-radius: 10px;
+  bottom: 3vh;
+  left: 2vw;
+  width: min(14vw, 190px);
+  height: min(14vw, 190px);
+  filter: drop-shadow(0 1px 2px #000c);
 }
 #lim {
   position: absolute;

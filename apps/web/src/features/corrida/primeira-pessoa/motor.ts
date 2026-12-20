@@ -136,6 +136,11 @@ interface Carro3D extends Carro {
   /** O caminho (m) no quadro anterior e a velocidade de verdade nele (m/s). */
   sAlvoAntes?: number;
   vNoCaminho?: number;
+  /** Velocidade de lado suavizada (só para o rumo do bico). */
+  vlRumo?: number;
+  /** Rumo filtrado (alfa-beta) e o giro dele (rad/s). */
+  rumoF?: number;
+  giroF?: number;
   /** Progresso suave (m) e velocidade (m/s): segue o quadro sem o degrau da troca de setor. */
   p3?: number;
   v3: number;
@@ -211,6 +216,19 @@ function colocar(
     while (rumo - c.rumoAnterior < -Math.PI) rumo += Math.PI * 2;
   }
   c.rumoAnterior = rumo;
+  // Filtro alfa-beta no rumo: tira o tremido de quadro a quadro (o caminho anda aos
+  // degrauzinhos) sem atrasar o bico na curva (ele acompanha o giro constante).
+  if (c.rumoF === undefined || dt <= 0 || Math.abs(rumo - c.rumoF) > 0.6) {
+    c.rumoF = rumo;
+    c.giroF = 0;
+  } else {
+    const previsto = c.rumoF + (c.giroF ?? 0) * dt;
+    const erro = rumo - previsto;
+    c.rumoF = previsto + 0.3 * erro;
+    c.giroF = (c.giroF ?? 0) + (0.05 * erro) / dt;
+  }
+  if (Number.isFinite(c.rumoF)) rumo = c.rumoF;
+  else delete c.rumoF;
   const v = kmh / 3.6;
   // Força lateral (g) e longitudinal (g) do que o carro está fazendo agora.
   const gLat = (v * v * emCurva) / 9.81;
@@ -645,14 +663,22 @@ function moverCarro(
     // km/h do quadro: senão o carro anda de lado como caranguejo quando freia por trás de outro.
     if (dt > 0 && c.sAlvoAntes !== undefined) {
       const andou = sAlvo - c.sAlvoAntes;
-      if (Math.abs(andou) < 60) c.vNoCaminho = andou / dt;
+      // Suavizada: o caminho anda aos degraus (correções do quadro) e o bico tremia
+      // de um quadro para o outro.
+      if (Math.abs(andou) < 60)
+        c.vNoCaminho =
+          c.vNoCaminho === undefined
+            ? andou / dt
+            : c.vNoCaminho + (andou / dt - c.vNoCaminho) * Math.min(1, dt * 5);
     }
     if (dt > 0) c.sAlvoAntes = sAlvo;
     const frente = Math.max(1, c.vNoCaminho ?? v);
     const i = idx(sAlvo);
     const tx = Math.cos(p.rumo),
       tz = -Math.sin(p.rumo);
-    rumo = -Math.atan2(frente * tz + (c.vl ?? 0) * NZ(i), frente * tx + (c.vl ?? 0) * NX(i));
+    c.vlRumo = (c.vlRumo ?? 0) + ((c.vl ?? 0) - (c.vlRumo ?? 0)) * Math.min(1, dt * 5);
+    if (!Number.isFinite(c.vlRumo)) c.vlRumo = 0;
+    rumo = -Math.atan2(frente * tz + c.vlRumo * NZ(i), frente * tx + c.vlRumo * NX(i));
   }
   const ds =
     c.sAnterior === undefined ? 0 : Math.hypot(x - c.raiz.position.x, z - c.raiz.position.z);
@@ -670,7 +696,8 @@ function moverCarro(
   if (!pit && kmh > 25 && !calmo) {
     const l = (Math.sign(c.lado) || 1) as 1 | -1;
     if (ZEBRA[l][idx(sPista)] === 1 && Math.abs(c.lado) > meiaEm(sPista) - 1.15) {
-      const batida = Math.sin(sPista * 4.2) * Math.sin(sPista * 9.7);
+      // Ondas de ~3 m: a 30 quadros/s não vira chiado (dente curto demais pisca).
+      const batida = Math.sin(sPista * 2.1) * (0.6 + 0.4 * Math.sin(sPista * 0.7));
       c.raiz.rotation.x += l * 0.012 * batida;
       c.raiz.position.y += 0.012 * Math.abs(batida);
     }
@@ -1267,20 +1294,17 @@ function quadro(agora: number) {
     }
     while (alvo - camDeTras.rumo > Math.PI) alvo -= Math.PI * 2;
     while (alvo - camDeTras.rumo < -Math.PI) alvo += Math.PI * 2;
-    // Mola criticamente amortecida (~0,35 s para alcançar o carro); até 18° de atraso.
-    const w = calmo ? 30 : 7.5;
+    // Mola criticamente amortecida (~0,25 s para alcançar o carro). O atraso mostrado é
+    // limitado de forma suave (tanh, até ~13°): sem trava dura, que dava tranco na curva.
+    const w = calmo ? 30 : 10;
     const acc = w * w * (alvo - camDeTras.rumo) - 2 * w * camDeTras.vel;
     camDeTras.vel += acc * Math.min(dt, 0.05);
     camDeTras.rumo += camDeTras.vel * Math.min(dt, 0.05);
-    const limite = 0.32;
-    if (alvo - camDeTras.rumo > limite) camDeTras.rumo = alvo - limite;
-    if (camDeTras.rumo - alvo > limite) camDeTras.rumo = alvo + limite;
+    const limite = 0.22;
+    const atraso = limite * Math.tanh((alvo - camDeTras.rumo) / limite);
     // Altura: acompanha subidas e descidas, mas sem o quique do carro.
     camDeTras.y += (r.position.y - camDeTras.y) * Math.min(1, dt * 10);
-    const giro = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      camDeTras.rumo,
-    );
+    const giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), alvo - atraso);
     const base = new THREE.Vector3(r.position.x, camDeTras.y, r.position.z);
     camera.position.copy(pose.pos).applyQuaternion(giro).add(base);
     camera.up.set(0, 1, 0);

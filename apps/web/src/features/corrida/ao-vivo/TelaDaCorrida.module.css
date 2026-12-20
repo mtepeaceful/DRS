@@ -9,6 +9,27 @@
   background: var(--cor-fundo);
   color: var(--cor-texto);
   outline: none;
+  /* Abrir a corrida: a tela cheia aparece por cima das configurações, sem corte seco. */
+  animation: corridaAbre var(--mov-medio) var(--curva-sai) both;
+}
+
+.camada[data-saindo] {
+  animation: corridaFecha var(--mov-rapido) var(--curva-entra) both;
+  pointer-events: none;
+}
+
+@keyframes corridaAbre {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes corridaFecha {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
 }
 
 .camada > :last-child {
@@ -211,7 +232,7 @@ kbd {
   border-radius: 12px;
   border-left: 4px solid currentColor;
   background: var(--cor-superficie-alta);
-  animation: entrar 0.35s ease-out;
+  animation: entrar var(--mov-medio) var(--curva-sai);
 }
 
 .mensagemPrincipal .textoDoRadio {
@@ -441,14 +462,21 @@ kbd {
   background: rgb(216 21 0 / 0.9);
 }
 
+/*
+ * O resultado é a tela do fim: a pista escurece por baixo e o cartão fica no
+ * centro, sem nada da corrida por cima ou por baixo dele.
+ */
 .resultadoNaTela {
   position: absolute;
   z-index: 4;
-  inset: 1rem;
+  inset: 0;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
+  align-items: safe center;
+  padding: 1rem;
   overflow: auto;
+  background: rgb(5 5 6 / 0.62);
+  animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
 }
 
 .resultadoNaTela > * {
@@ -458,6 +486,105 @@ kbd {
   border-radius: 16px;
   background: rgb(19 19 21 / 0.97);
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+  animation: subirCurto var(--mov-medio) var(--curva-sai) both;
+}
+
+/*
+ * A ordem do fim, como na TV: o pódio sobe (3º, 2º, 1º), depois os momentos,
+ * depois o seu resultado e os botões. --atraso-do-resultado é onde o
+ * ResultadoFinal começa (ele escalona os próprios filhos a partir dali).
+ */
+.fimDaCorrida {
+  --atraso-do-resultado: 760ms;
+}
+
+@keyframes subirCurto {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* A bandeirada: uma faixa quadriculada que cruza a pista antes do resultado. */
+.bandeirada {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border: 0;
+  background: rgb(5 5 6 / 0.92);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transform: translateY(-50%);
+  animation:
+    faixaCruza var(--mov-medio) var(--curva-sai) both,
+    faixaSai var(--mov-rapido) var(--curva-entra) 1140ms forwards;
+}
+
+.bandeirada[data-rapida='sim'] {
+  animation:
+    faixaCruza var(--mov-medio) var(--curva-sai) both,
+    faixaSai var(--mov-rapido) var(--curva-entra) 540ms forwards;
+}
+
+.bandeirada strong {
+  font-family: var(--fonte-display);
+  font-size: clamp(1.4rem, 3.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.bandeirada > span:last-child {
+  color: var(--cor-texto-suave);
+  font-family: var(--fonte-display);
+  font-size: clamp(1rem, 2.2vw, 1.3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* O xadrez nas duas pontas da faixa, sem imagem. */
+.bandeirada::before,
+.bandeirada::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42px;
+  background: repeating-conic-gradient(#fff 0 25%, #050506 0 50%) 0 0 / 14px 14px;
+}
+
+.bandeirada::before {
+  left: 0;
+}
+
+.bandeirada::after {
+  right: 0;
+}
+
+@keyframes faixaCruza {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes faixaSai {
+  to {
+    opacity: 0;
+  }
 }
 
 .fimDaCorrida > section:last-child {
@@ -492,6 +619,7 @@ kbd {
 }
 
 .linhaDaTorre {
+  position: relative;
   display: grid;
   grid-template-columns: 24px 6px minmax(0, 1fr) auto auto;
   align-items: center;
@@ -501,6 +629,21 @@ kbd {
   border-radius: 6px;
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
+  /* Cortado no Q1/Q2 ou abaixo da linha de corte: escurece, não pisca. */
+  transition:
+    opacity var(--mov-medio) var(--curva-sai),
+    color var(--mov-medio) var(--curva-sai);
+}
+
+/* O traço de quem ganhou (verde) ou perdeu (vermelho) posição: useDeslizarLinhas o acende. */
+.linhaDaTorre::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 0;
+  width: 3px;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .linhaSua {
@@ -989,6 +1132,19 @@ kbd {
   padding: 0.75rem 0.75rem 1rem;
   text-align: center;
   pointer-events: none;
+  /* A pista escurece só em cima e embaixo: os carros no grid continuam à vista no meio. */
+  background: linear-gradient(
+    rgb(5 5 6 / 0.55),
+    transparent 32%,
+    transparent 72%,
+    rgb(5 5 6 / 0.55)
+  );
+  animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
+}
+
+/* Apagou e reagiu: o painel sai da frente antes de a corrida tomar a tela. */
+.luzes[data-saindo] {
+  animation: corridaFecha var(--mov-rapido) var(--curva-entra) both;
 }
 
 .topoDasLuzes,
@@ -1371,7 +1527,7 @@ kbd {
   background: rgb(10 10 11 / 0.9);
   text-align: center;
   pointer-events: none;
-  animation: faixaEntra 0.35s ease-out;
+  animation: faixaEntra var(--mov-medio) var(--curva-sai);
 }
 
 .faixa strong {
@@ -1660,8 +1816,14 @@ kbd {
 .pitPop {
   position: absolute;
   inset: 0;
-  display: none;
   z-index: 3;
+  /* Entra e sai em fade: a pista aparece por baixo da cena, sem corte seco. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 320ms var(--curva-sai),
+    visibility 0s linear 320ms;
   background: #1d1e22;
   touch-action: manipulation;
   user-select: none;
@@ -1670,7 +1832,12 @@ kbd {
 }
 
 .pitPop[data-visivel='sim'] {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--mov-medio) var(--curva-sai),
+    visibility 0s;
 }
 
 .pitPop canvas {
@@ -1876,12 +2043,25 @@ kbd {
   height: 100%;
   border: 0;
   background: #000;
+  /* 2D ↔ 3D: um crossfade curto por cima do 2D, que continua desenhando embaixo. */
+  transition:
+    opacity 300ms var(--curva-sai),
+    visibility 0s;
 }
 
 /* Escondido: continua carregado (sem desenhar) para a troca ser na hora. */
 .primeiraPessoa[data-visivel='nao'] {
+  opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transition:
+    opacity var(--mov-medio) var(--curva-sai),
+    visibility 0s linear var(--mov-medio);
+}
+
+/* Ainda sem o 1º quadro: transparente (nada de quadro preto ou cinza no lugar da pista). */
+.primeiraPessoa[data-pronto='nao'] {
+  opacity: 0;
 }
 
 .carregando3d {
@@ -1891,10 +2071,17 @@ kbd {
   display: grid;
   place-items: center;
   margin: 0;
-  background: rgb(0 0 0 / 0.72);
+  background: rgb(5 5 6 / 0.55);
   color: #fff;
   font-weight: 700;
   letter-spacing: 0.04em;
+  animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
+}
+
+@keyframes aparecerSuave {
+  from {
+    opacity: 0;
+  }
 }
 
 /* O grid durante a corrida (tecla G). */
@@ -2002,6 +2189,8 @@ kbd {
   top: 50%;
   left: 50%;
   z-index: 6;
+  /* A pista escurece em volta (a sombra cobre o resto do mapa) e o cartão sobe um pouco. */
+  animation: pausaEntra var(--mov-rapido) var(--curva-sai) both;
   display: grid;
   gap: 0.55rem;
   width: min(300px, calc(100% - 2rem));
@@ -2010,9 +2199,18 @@ kbd {
   border-radius: 14px;
   background: rgb(10 10 11 / 0.9);
   backdrop-filter: blur(4px);
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.55);
+  box-shadow:
+    0 18px 48px rgb(0 0 0 / 0.55),
+    0 0 0 100vmax rgb(5 5 6 / 0.45);
   text-align: center;
   transform: translate(-50%, -50%);
+}
+
+@keyframes pausaEntra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
 }
 
 .menuDaPausa > button {
@@ -2032,4 +2230,116 @@ kbd {
   margin: 0 0 0.3rem;
   color: var(--cor-texto-suave);
   font-size: 0.85rem;
+}
+
+/* Defender (motor em tempo real): os dois lados lado a lado. */
+.botoesDaDefesa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.botoesDaDefesa button {
+  min-height: 48px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Lado escolhido em branco; o outro apaga para não parecer o escolhido. */
+.botoesDaDefesa:has([aria-pressed='true']) .botaoDoBoost:not(:disabled) {
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camada,
+  .camada[data-saindo],
+  .resultadoNaTela,
+  .resultadoNaTela > *,
+  .menuDaPausa,
+  .luzes,
+  .luzes[data-saindo],
+  .carregando3d,
+  .faixaDoGrid,
+  .bandeirada,
+  .bandeirada[data-rapida='sim'] {
+    animation: none;
+  }
+}
+
+/*
+ * Entre a classificação e as luzes: a faixa "Grid formado", estilo transmissão
+ * (entra da esquerda, fica ~1,5 s e some). Clique pula.
+ */
+.faixaDoGrid {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: 0;
+  display: flex;
+  align-items: stretch;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 12px 12px 0;
+  overflow: hidden;
+  background: rgb(5 5 6 / 0.94);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform: translateY(-50%);
+  animation:
+    faixaCruza var(--mov-medio) var(--curva-sai) both,
+    faixaSai var(--mov-rapido) var(--curva-entra) 1440ms forwards;
+}
+
+.posicaoDaFaixa {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.7rem 1.1rem;
+  background: var(--cor-corrida-fundo);
+  font-family: var(--fonte-display);
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 800;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.posicaoDaFaixa small {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.textoDaFaixa {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.7rem 1.4rem 0.7rem 1rem;
+}
+
+.textoDaFaixa strong {
+  font-family: var(--fonte-display);
+  font-size: clamp(1.2rem, 3vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.textoDaFaixa span {
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+}
+
+.controlesDaCamera[hidden],
+.botaoDoGridNaCorrida[hidden] {
+  display: none;
 }

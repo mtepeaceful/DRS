@@ -52,6 +52,8 @@ describe('Overtake na tela x servidor (motor 22 e 23)', () => {
           clima: 'seco' as const,
           overtakeNaHora: true,
           overtakeNaPista: true,
+          // O motor 22 e 23 (por setores); o em tempo real usa a mesma regra da linha.
+          tempoReal: false,
           regras2026: true,
           realista: true,
           asaAtiva: true,

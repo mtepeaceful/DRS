@@ -73,12 +73,16 @@ import { PodioEMomentos } from './PodioEMomentos';
 import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
+import { useDeslizarLinhas } from '../../../shared/lib/useDeslizarLinhas';
+import { movimentoReduzido } from '../../../shared/lib/movimento';
 import {
   bandeiraSemOvertake,
   distanciaNaLinha,
   overtakeNoRelogio,
+  ameacaAtras,
   segundosNaVolta,
   temOvertakeNaHora,
+  temTempoReal,
 } from './overtake';
 import {
   ARRANQUE,
@@ -172,6 +176,8 @@ const TEXTOS = {
         ? `Você está em ${posicao}º de ${total}. As posições estão na lista ao lado.`
         : 'As posições estão na lista ao lado.',
     pausado: 'Pausado',
+    bandeirada: 'Bandeirada',
+    chegouEm: (posicao: number, total: number) => `P${posicao} de ${total}`,
     atalhos:
       'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
     atalhosDaAsaAtiva:
@@ -242,6 +248,14 @@ const TEXTOS = {
     overtake11Dica:
       'O motor elétrico anda a 50%. O Overtake sobe para 100% na hora, por 11 s: acelera e ajuda a passar, mas gasta bateria.',
     overtakeLigado: 'Overtake ligado ·',
+    defender: 'Defender',
+    defenderDica:
+      'Feche a porta: escolha o lado em que o carro de trás vai atacar. Do lado certo ele quase não passa; do lado errado a porta fica aberta.',
+    porDentro: 'Por dentro',
+    porFora: 'Por fora',
+    defendendo: (lado: string) => `Defendendo ${lado.toLowerCase()} nesta volta.`,
+    ameaca: (quem: string, segundos: string) => `${quem} a ${segundos} s atrás: defenda!`,
+    semAmeaca: 'Ninguém colado atrás.',
     overtakeUsado: 'Um Overtake por volta: ele volta na próxima.',
     overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale a passagem pela linha, retardatário também), com bateria: aí liga em qualquer ponto da volta.`,
     recarregando: (voltas: number) =>
@@ -320,6 +334,8 @@ const TEXTOS = {
         ? `You are P${posicao} of ${total}. The positions are in the list beside.`
         : 'The positions are in the list beside.',
     pausado: 'Paused',
+    bandeirada: 'Chequered flag',
+    chegouEm: (posicao: number, total: number) => `P${posicao} of ${total}`,
     atalhos:
       'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
     atalhosDaAsaAtiva:
@@ -391,6 +407,14 @@ const TEXTOS = {
     overtake11Dica:
       'The electric motor runs at 50%. Overtake takes it to 100% right away, for 11 s: faster and easier to pass, but it drains the battery.',
     overtakeLigado: 'Overtake on ·',
+    defender: 'Defend',
+    defenderDica:
+      'Close the door: pick the side the car behind will attack. On the right side it can hardly pass; on the wrong side the door is open.',
+    porDentro: 'Inside',
+    porFora: 'Outside',
+    defendendo: (lado: string) => `Defending ${lado.toLowerCase()} this lap.`,
+    ameaca: (quem: string, segundos: string) => `${quem} ${segundos} s behind: defend!`,
+    semAmeaca: 'Nobody right behind.',
     overtakeUsado: 'One Overtake per lap: it is back next lap.',
     overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (as you cross the line, lapped cars count too), with battery: then it works anywhere on that lap.`,
     recarregando: (voltas: number) =>
@@ -493,6 +517,8 @@ interface Quadro {
   kmhNoPit?: number | null;
   /** A sua velocidade na pista: a do quadro (quadro.ts), a mesma que o 3D mostra. */
   kmh?: number | null;
+  /** Motor em tempo real: quem está a menos de 1 s atrás de você. */
+  ameaca?: { carro: number; distancia: number } | null;
 }
 
 interface Props {
@@ -628,9 +654,24 @@ export function CorridaAoVivoTela({
   const [conhecidas, setConhecidas] = useState<VoltaDaCorrida[]>(corrida.voltasDaCorrida);
   const [velocidade, setVelocidade] = useState<(typeof VELOCIDADES)[number]>(1);
   const [pausado, setPausado] = useState(false);
+  const [saindoDaTela, setSaindoDaTela] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [fim, setFim] = useState<FimDaCorridaDTO | null>(null);
   const [terminou, setTerminou] = useState(false);
+  // A bandeirada: uma faixa de ~1 s antes do resultado (mais curta quando pulou para o fim).
+  const [bandeirada, setBandeirada] = useState(false);
+  const [bandeiradaRapida, setBandeiradaRapida] = useState(false);
+  const [terminouVisto, setTerminouVisto] = useState(terminou);
+  if (terminou !== terminouVisto) {
+    setTerminouVisto(terminou);
+    setBandeirada(terminou && !movimentoReduzido());
+  }
+  useEffect(() => {
+    if (!bandeirada) return;
+    const tempo = window.setTimeout(() => setBandeirada(false), bandeiradaRapida ? 700 : 1300);
+    return () => window.clearTimeout(tempo);
+  }, [bandeirada, bandeiradaRapida]);
+  const mostrandoResultado = terminou && !bandeirada && Boolean(resultado || !fonte);
   const [pulando, setPulando] = useState(false);
   const [explicando, setExplicando] = useState(false);
   const [decisao, setDecisao] = useState<DecisaoDaVolta>(() => ({
@@ -648,6 +689,8 @@ export function CorridaAoVivoTela({
   const [carroDoPainel, setCarroDoPainel] = useState<number | null>(null);
   const [painelAberto, setPainelAberto] = useState(true);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** A defesa escolhida em cada volta (motor em tempo real). */
+  const [defesas, setDefesas] = useState<Record<number, LadoDoDuelo>>({});
   // O Duelo de DRS: a qualidade de cada volta em que você abriu a asa.
   const [drsUsado, setDrsUsado] = useState<Record<number, number>>({});
   const barraDoDrs = useRef<HTMLSpanElement | null>(null);
@@ -796,6 +839,8 @@ export function CorridaAoVivoTela({
   } | null>(null);
   const [pitPopNaTela, setPitPopNaTela] = useState(false);
   const pitPopNaTelaAgora = useRef(false);
+  /** A volta da parada cuja cena já terminou (não abre de novo). */
+  const pitPopFeito = useRef<number | null>(null);
   const [escolhaDoBox, setEscolhaDoBox] = useState<EscolhaDaParada>(escolhaDaParada);
   const escolhaDoBoxAtual = useRef(escolhaDoBox);
   useEffect(() => {
@@ -1182,6 +1227,7 @@ export function CorridaAoVivoTela({
             : null,
           [mundo / 2, mundo / 2],
           parado ? 0 : segundos,
+          zoomQueSegue.current ?? undefined,
         );
         const fatorDoZoom = escalaDoZoom(mundo);
         const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) * fatorDoZoom : 1;
@@ -1244,7 +1290,12 @@ export function CorridaAoVivoTela({
           voce !== null &&
           relogio.current >= minhaParada.trabalho - ANTES_DO_PIT_POP
         ) {
-          if (!pitPop.current || pitPop.current.volta !== minhaParada.volta) {
+          // A cena de uma parada que já acabou não volta: antes ela era recriada do zero
+          // a cada quadro enquanto a parada ainda contava, e a saída do box piscava.
+          if (
+            pitPopFeito.current !== minhaParada.volta &&
+            (!pitPop.current || pitPop.current.volta !== minhaParada.volta)
+          ) {
             const mecanicos = corrida.carros[voce]?.mecanicos ?? 50;
             pitPop.current = {
               volta: minhaParada.volta,
@@ -1313,7 +1364,10 @@ export function CorridaAoVivoTela({
               })
               .catch(() => undefined);
           }
-          if (acabou) pitPop.current = null;
+          if (acabou) {
+            pitPopFeito.current = cena.volta;
+            pitPop.current = null;
+          }
         }
 
         // O mini-mapa: a pista inteira, os setores e os carros.
@@ -1410,6 +1464,10 @@ export function CorridaAoVivoTela({
           relogio: relogio.current,
           kmhNoPit: quadroDoPit.current,
           kmh: voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null,
+          ameaca:
+            voce !== null && quadroAgora && temTempoReal(voltas.current)
+              ? ameacaAtras(quadroAgora.carros, voce)
+              : null,
         });
       }
       if (acabou) setTerminou(true);
@@ -1500,6 +1558,7 @@ export function CorridaAoVivoTela({
   }, [terminou, fim, fonte, fechado, aoTerminar, voce]);
 
   async function pularParaOFim() {
+    setBandeiradaRapida(true);
     if (!fonte) {
       relogio.current = fimDoRelogio(voltas.current);
       efeitos.current.limpar();
@@ -1525,12 +1584,16 @@ export function CorridaAoVivoTela({
     relogio.current = -ARRANQUE;
     efeitos.current.limpar();
     comemorou.current = false;
+    pitPopFeito.current = null;
     setTerminou(false);
     setPausado(false);
   }
 
   const ultima = conhecidas.at(-1);
   const lider = quadro.ordem[0] ?? 0;
+  // Quem ultrapassa desliza na torre (com um traço verde/vermelho), em vez de trocar de linha seco.
+  const listaDaTorre = useRef<HTMLOListElement | null>(null);
+  useDeslizarLinhas(listaDaTorre, quadro.ordem.join(','), { marcarQuemMudou: true });
   const meu = voce !== null ? ultima?.carros[voce] : undefined;
   const pneu = voce !== null ? pneuNaTela(conhecidas, voce, quadro.posicoes[voce]) : null;
   const indiceDoPainel = carroDoPainel ?? voce ?? lider;
@@ -1553,6 +1616,10 @@ export function CorridaAoVivoTela({
   const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
   const boostPendente = voltaDoMeu > andadas && decisao.boost;
   const overtake11 = temOvertakeNaHora(conhecidas);
+  // Motor em tempo real: o botão Defender aparece com alguém a menos de 1 s atrás.
+  const tempoReal = temTempoReal(conhecidas);
+  const defesaNaVolta = defesas[voltaDoMeu];
+  const ameaca = tempoReal ? (quadro.ameaca ?? null) : null;
   // Overtake de 11 s: ligado só enquanto dura, não na volta inteira.
   const boostLigado = overtake11
     ? apertando ||
@@ -1789,6 +1856,22 @@ export function CorridaAoVivoTela({
     if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) {
       setAviso(realista ? t.overtakeNaoPegou : t.boostNaoPegou);
     }
+  }
+
+  /** Defender: vai o lado e a hora do aperto; vale dali até o fim da volta. */
+  async function defender(lado: LadoDoDuelo) {
+    if (voce === null || !tempoReal) return;
+    const volta = voltaDoMeu;
+    if (defesas[volta] === lado) return;
+    setDefesas((atual) => ({ ...atual, [volta]: lado }));
+    if (volta > voltas.current.length - 1) {
+      setDecisao((atual) => ({ ...atual, defesa: lado, defesaEm: 0 }));
+      return;
+    }
+    await mudarVolta(volta, {
+      defesa: lado,
+      defesaEm: segundosNaVolta(voltas.current, voce, volta, relogio.current),
+    });
   }
 
   async function confirmarBox(composto: Composto) {
@@ -2086,6 +2169,9 @@ export function CorridaAoVivoTela({
         void usarBoost();
       } else if (realista && tecla === 'o' && podeOvertake && !boostLigado) {
         void usarBoost();
+      } else if (tempoReal && (tecla === 'arrowleft' || tecla === 'arrowright')) {
+        evento.preventDefault();
+        void defender(tecla === 'arrowleft' ? 'dentro' : 'fora');
       } else if (tecla === 'p' && !ultimaVolta && !confirmandoBox) {
         primeiroPneu.current?.focus();
       } else if (['1', '2', '3'].includes(tecla)) {
@@ -2096,7 +2182,7 @@ export function CorridaAoVivoTela({
   });
 
   const posicoes = (
-    <ol className={st.linhasDaTorre} aria-label={t.posicoes}>
+    <ol ref={listaDaTorre} className={st.linhasDaTorre} aria-label={t.posicoes}>
       {quadro.ordem.map((indice, posicao) => {
         const estado = pneuNaTela(conhecidas, indice, quadro.posicoes[indice]);
         const diferenca =
@@ -2112,7 +2198,7 @@ export function CorridaAoVivoTela({
               );
         const naTela = quadro.posicoes[indice];
         return (
-          <li key={indice} className={st.itemDaTorre}>
+          <li key={indice} data-linha={indice} className={st.itemDaTorre}>
             <div
               className={`${st.linhaDaTorre} ${
                 indice === voce ? st.linhaSua : ehRival(indice) ? st.linhaRival : ''
@@ -2330,7 +2416,8 @@ export function CorridaAoVivoTela({
       <div ref={caixa} className={st.mapa}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
-        {corrida.carros[indiceDoPainel] && (
+        {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
+        {corrida.carros[indiceDoPainel] && !largada && !terminou && (
           <PainelDoCarro
             carro={corrida.carros[indiceDoPainel]}
             estado={estadoDoPainel}
@@ -2347,6 +2434,8 @@ export function CorridaAoVivoTela({
           <iframe
             className={st.primeiraPessoa}
             data-visivel={primeiraPessoa ? 'sim' : 'nao'}
+            // Até o 1º quadro do 3D, o 2D continua na tela (escurecido); aí entra em fade.
+            data-pronto={pronto3d ? 'sim' : 'nao'}
             aria-hidden={!primeiraPessoa}
             tabIndex={primeiraPessoa ? 0 : -1}
             src={`/primeira-pessoa.html?de=tela&nivel=${nivelDaCorrida()}${locale.startsWith('en') ? '&lang=en' : ''}`}
@@ -2391,7 +2480,8 @@ export function CorridaAoVivoTela({
         </div>
         <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
         {largada?.painel}
-        <div className={st.controlesDaCamera}>
+        {/* Nas luzes e no resultado, os controles da câmera saem da frente. */}
+        <div className={st.controlesDaCamera} hidden={Boolean(largada) || mostrandoResultado}>
           {dicaDaCamera && !primeiraPessoa && (
             <span className={st.dicaDaCamera} aria-hidden="true">
               {t.dicaDaCamera}
@@ -2433,6 +2523,7 @@ export function CorridaAoVivoTela({
         </div>
         <button
           type="button"
+          hidden={Boolean(largada) || mostrandoResultado}
           className={st.botaoDoGridNaCorrida}
           aria-pressed={verGrid}
           onClick={() => setVerGrid((valor) => !valor)}
@@ -2493,7 +2584,7 @@ export function CorridaAoVivoTela({
             )}
           </div>
         )}
-        {pausado && !terminou && !saida && (
+        {pausado && !terminou && !saida && !saindoDaTela && (
           <div className={st.menuDaPausa} role="group" aria-label={t.pausado}>
             <p className={st.tituloDaPausa} role="status">
               {t.pausado}
@@ -2536,6 +2627,8 @@ export function CorridaAoVivoTela({
               saida.cancelar?.();
             }}
             aoSair={() => {
+              // A tela some em fade: o menu da pausa não volta a aparecer no meio dele.
+              setSaindoDaTela(true);
               setSaida(null);
               saida.sair();
             }}
@@ -2556,7 +2649,7 @@ export function CorridaAoVivoTela({
           </p>
         )}
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
-        {dica && fonte && !terminou && (
+        {dica && fonte && !terminou && !largada && (
           <div className={st.dicaDosAtalhos} role="note">
             <p>{asaAtiva ? t.atalhosDaAsaAtiva : t.atalhos}</p>
             <button type="button" className={styles.botaoLink} onClick={fecharDica}>
@@ -2572,7 +2665,20 @@ export function CorridaAoVivoTela({
             </button>
           </p>
         )}
-        {terminou && (resultado || !fonte) && (
+        {terminou && bandeirada && (
+          <button
+            type="button"
+            className={st.bandeirada}
+            data-rapida={bandeiradaRapida ? 'sim' : 'nao'}
+            onClick={() => setBandeirada(false)}
+          >
+            <strong>{t.bandeirada}</strong>
+            {fonte && voce !== null && minhaPosicao > 0 && (
+              <span>{t.chegouEm(minhaPosicao, corrida.carros.length)}</span>
+            )}
+          </button>
+        )}
+        {mostrandoResultado && (
           <div className={st.resultadoNaTela}>
             <div className={st.fimDaCorrida}>
               <PodioEMomentos
@@ -2885,6 +2991,35 @@ export function CorridaAoVivoTela({
                         : t.overtakeLonge
                     : '')}
               </p>
+              {tempoReal && (
+                <>
+                  <span className={st.rotulo} title={t.defenderDica}>
+                    {t.defender}
+                  </span>
+                  <span className={st.botoesDaDefesa}>
+                    {(['dentro', 'fora'] as const).map((lado) => (
+                      <button
+                        key={lado}
+                        type="button"
+                        aria-pressed={defesaNaVolta === lado}
+                        className={defesaNaVolta === lado ? st.botaoDoBoostLigado : st.botaoDoBoost}
+                        disabled={!ameaca && defesaNaVolta === undefined}
+                        onClick={() => void defender(lado)}
+                      >
+                        {lado === 'dentro' ? t.porDentro : t.porFora}{' '}
+                        <kbd>{lado === 'dentro' ? '←' : '→'}</kbd>
+                      </button>
+                    ))}
+                  </span>
+                  <p className={st.detalheDoDock} role="status">
+                    {defesaNaVolta
+                      ? t.defendendo(defesaNaVolta === 'dentro' ? t.porDentro : t.porFora)
+                      : ameaca
+                        ? t.ameaca(nome(ameaca.carro), ameaca.distancia.toFixed(1))
+                        : t.semAmeaca}
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <div className={st.cartaoDoBoost}>

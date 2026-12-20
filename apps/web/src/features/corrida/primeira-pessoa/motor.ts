@@ -113,6 +113,7 @@ import {
   planoDe,
   SESSOES,
 } from './corrida3d';
+import { RPM_MAX, RPM_SOBE, marchaCerta, rpmDe } from './cambio';
 import { DENTRO, LADO_DA_VAGA_3D, PILOTO, idx, ladoDoPiloto, ladosDoQuadro } from './piloto';
 import {
   DURACAO_Q,
@@ -289,13 +290,8 @@ function relogioInicial() {
 // ---------- painel ----------
 const el = (id: string) => document.getElementById(id)!;
 const hud = document.getElementById('hud')!;
-// Relação fixa da temporada (8 marchas, corte a 12 000 rpm): a 8ª vai até ~365 km/h (Monza com asa aberta).
-const CORTE = [0, 100, 140, 176, 211, 246, 282, 320, 365];
-const RPM_MAX = 12000;
-const RPM_SOBE = 11600;
 let marcha = 1;
 let trocando = 0;
-const rpmDe = (kmh: number, m: number) => Math.max(4200, (kmh / CORTE[m]!) * RPM_MAX);
 /** Tranco da troca de marcha (1 na hora da troca, some em ~0,2 s). */
 let tranco = 0;
 let gLong = 0;
@@ -312,10 +308,6 @@ function cambio(kmh: number, dt: number) {
     trocando = 0.08;
   }
 }
-const marchaCerta = (kmh: number) => {
-  const m = CORTE.findIndex((v, k) => k > 0 && rpmDe(kmh, k) <= RPM_SOBE);
-  return m < 1 ? 8 : m;
-};
 function pintarTela(c: Carro, kmh: number, limitador: boolean) {
   if (!c.tela) return;
   const texto = `${marcha}|${Math.round(kmh)}|${limitador}`;

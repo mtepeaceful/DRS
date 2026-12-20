@@ -124,3 +124,33 @@ export function bandeiraSemOvertake(voltas: readonly VoltaDaCorrida[], volta: nu
   const valendo = atual ?? anterior;
   return valendo === 'vsc' || valendo === 'sc' || valendo === 'vermelha';
 }
+
+/** A corrida é do motor em tempo real (versões 24 e 25): as voltas trazem os marcos. */
+export function temTempoReal(voltas: readonly VoltaDaCorrida[]) {
+  return voltas.some((volta) => volta.carros.some((carro) => (carro.marcos?.length ?? 0) > 0));
+}
+
+/** Distância (s) em que o carro de trás já ameaça: aparece o botão Defender. */
+export const AMEACA_ATRAS = 1;
+
+/**
+ * O carro logo atrás do seu na pista, se estiver a menos de 1 s (pela
+ * diferença para o líder na tela). null: ninguém ameaçando.
+ */
+export function ameacaAtras(
+  carros: readonly {
+    indice: number;
+    posicao: number;
+    diferenca: number | null;
+    ativo: boolean;
+    noBox: boolean;
+  }[],
+  voce: number,
+) {
+  const meu = carros[voce];
+  if (!meu || !meu.ativo || meu.noBox || meu.diferenca === null) return null;
+  const atras = carros.find((carro) => carro.posicao === meu.posicao + 1);
+  if (!atras || !atras.ativo || atras.noBox || atras.diferenca === null) return null;
+  const distancia = atras.diferenca - meu.diferenca;
+  return distancia >= 0 && distancia <= AMEACA_ATRAS ? { carro: atras.indice, distancia } : null;
+}

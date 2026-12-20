@@ -140,7 +140,8 @@ describe('integridade das peças (motor v18/v19)', () => {
     expect(quebras.every((e) => e.peca === 'motor' || e.peca === 'cambio')).toBe(true);
     // A quebra fica perto da de antes (uns 2% dos carros por corrida, não uma chuva de abandonos).
     expect(quebras.length / (30 * 23)).toBeLessThan(0.06);
-  });
+    // 30 corridas no motor em tempo real (passos de 0,1 s) passam dos 5 s padrão.
+  }, 30_000);
 
   it('a corrida com peças passa no contrato da tela', () => {
     const historico = correr(8);

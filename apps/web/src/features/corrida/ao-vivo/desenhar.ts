@@ -19,6 +19,7 @@ import {
   type EstadoDosLados,
   type ObstaculoNaPista,
   arrumarCarros,
+  LARGURA_DO_CARRO,
   novoEstadoDosLados,
 } from './semSobrepor';
 import { textura } from './texturas';
@@ -482,6 +483,19 @@ const AMBAR = '#f5c400';
 /** Quanto a vaga do grid fica para o lado do centro da pista (a pista tem 40 de largura). */
 const LADO_DA_VAGA = 8;
 
+/**
+ * A linha ideal com o lado que o motor em tempo real mandou (−1 a 1): na
+ * ultrapassagem o atacante sai para o lado e o defensor fecha a porta.
+ */
+function ladoComOMotor(pista: Pista, posicao: PosicaoNaTela) {
+  const ideal = ladoNaLinhaIdeal(pista, posicao.progresso);
+  if (!posicao.lado) return ideal;
+  const [menor, maior] = limitesDoLado(pista, posicao.progresso);
+  const metade = Math.max(0, pista.largura / 2 - LARGURA_DO_CARRO / 2 - 0.8);
+  const alvo = posicao.lado * metade;
+  return Math.max(Math.max(-metade, menor), Math.min(Math.min(metade, maior), alvo));
+}
+
 /** O lado e a fila de cada carro, de um quadro para o outro (mola sem teletransporte). */
 const LADOS = new WeakMap<Pista, EstadoDosLados>();
 /** O que cada carro lembra do quadro anterior: lado (para a velocidade de lado) e rumo. */
@@ -697,7 +711,8 @@ export function desenharCorrida(
       indice,
       // Em voltas medidas pela linha ideal: a fila e o espaço são os da tela.
       progresso: distanciaNaLinha(pista, posicao.progresso) / voltaNaLinha(pista),
-      ideal: ladoNaLinhaIdeal(pista, posicao.progresso),
+      // Motor em tempo real: o lado do ataque e da defesa vem do motor, por cima da linha ideal.
+      ideal: ladoComOMotor(pista, posicao),
       limites: limitesDoLado(pista, posicao.progresso),
       encolhe: (lado: number) => encolheNoLado(pista, posicao.progresso, lado),
       atras: (recuo: number) => {

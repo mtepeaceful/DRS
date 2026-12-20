@@ -13,8 +13,9 @@ describe('velocidade de verdade na tela', () => {
       );
       const maxima = Math.max(...velocidades);
       expect(maxima, circuito.id).toBeLessThanOrEqual(circuito.velocidadeMaxima);
-      expect(maxima, circuito.id).toBeGreaterThan(circuito.velocidadeMaxima - 15);
-      expect(Math.min(...velocidades), circuito.id).toBeGreaterThanOrEqual(50);
+      // A máxima vem da volta da pole (telemetria a ~4 Hz corta um pouco o pico).
+      expect(maxima, circuito.id).toBeGreaterThan(circuito.velocidadeMaxima - 20);
+      expect(Math.min(...velocidades), circuito.id).toBeGreaterThanOrEqual(40); // grampo de Mônaco ~48 km/h na pole real
     }
   });
 

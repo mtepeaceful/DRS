@@ -7,7 +7,7 @@ export const EFEITOS_PROVADOS: Record<string, EfeitoProvado> = {
     reta: 0.02,
     mista: -0.07,
     travada: -0.18,
-    posicoes: 0.9,
+    posicoes: 1,
     quebra: 0,
   },
   'asa-dianteira:arrasto': {
@@ -126,7 +126,7 @@ export const EFEITOS_PROVADOS: Record<string, EfeitoProvado> = {
     reta: -0.11,
     mista: -0.13,
     travada: -0.12,
-    posicoes: 1.3,
+    posicoes: 1.4,
     quebra: 0,
   },
   'cambio:curtas': {
@@ -210,7 +210,7 @@ export const EFEITOS_PROVADOS: Record<string, EfeitoProvado> = {
     reta: -0.02,
     mista: 0,
     travada: 0.06,
-    posicoes: -0.2,
+    posicoes: -0.1,
     quebra: 0,
   },
   'balanco-de-freio:tras': {

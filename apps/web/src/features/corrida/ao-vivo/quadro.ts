@@ -39,7 +39,7 @@ export interface CarroNoQuadro {
   /** Ponto no traçado (mundo de 0 a 1000) e a direção (rad) para onde aponta. */
   ponto: readonly [number, number];
   direcao: number;
-  /** Lado na pista, de −1 a 1. Fica em 0 até o motor mandar o lado. */
+  /** Lado na pista, de −1 a 1 (o motor em tempo real manda; nas corridas antigas, 0). */
   faixa: number;
   /**
    * Velocidade na tela (km/h): o perfil do traçado escalado pela média real
@@ -141,7 +141,8 @@ export function quadroDaCorrida(
       fracao,
       ponto: [x, y],
       direcao: Math.atan2(fy - y, fx - x),
-      faixa: 0,
+      // Motor em tempo real: o lado que o motor mandou (ataque, defesa); senão, 0.
+      faixa: posicao.lado ?? 0,
       // No grid parado: 0; na arrancada, sobe ~45 km/h por segundo até a velocidade da pista
       // (e, na volta 1, nunca acima disso). O 2D e o 3D mostram este mesmo número.
       kmh: kmhDaLargada(
@@ -156,7 +157,8 @@ export function quadroDaCorrida(
                     fracao,
                     daVolta?.kmh ?? velocidadeMedia(circuito, corrida.tempoDaVolta),
                   ) * (comOvertake ? 1 + OVERTAKE_NA_HORA.ganhoPorSegundo : 1)
-                : pista.velocidadeEm(fracao))
+                : pista.velocidadeEm(fracao)) *
+              (posicao.ritmo ?? 1)
           : 0,
       ),
       noBox: posicao.noBox,

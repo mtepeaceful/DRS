@@ -365,11 +365,13 @@ export function setorDoIncidente(onde: number | undefined) {
 /** O setor da ultrapassagem (motor realista): o 1º é a reta principal. */
 function noSetorPt(evento: EventoAoVivo) {
   if (!evento.setor) return '';
+  if (evento.freada) return ` na freada do setor ${evento.setor}`;
   return evento.setor === 1 ? ' na reta' : ` na freada do setor ${evento.setor}`;
 }
 
 function noSetorEn(evento: EventoAoVivo) {
   if (!evento.setor) return '';
+  if (evento.freada) return ` under braking in sector ${evento.setor}`;
   return evento.setor === 1 ? ' on the straight' : ` under braking in sector ${evento.setor}`;
 }
 

@@ -85,7 +85,7 @@ export const alturaEm = (s: number) => {
   return em(ALTURA, i) * (1 - t) + em(ALTURA, i + 1) * t;
 };
 // A física da volta: o 2D (distanciaNoTempo), o painel (km/h) e o 3D usam a mesma.
-export const PERFIL = perfilFisico(TR, circuito.tempoDaVolta, maxima ?? 330, ALTURA);
+export const PERFIL = perfilFisico(TR, circuito.tempoDaVolta, maxima ?? 330, ALTURA, ID);
 export const PERFIL_ANTIGO = {
   distanciaNoTempo: pista.distanciaNoTempo,
   velocidadeNaVolta: pista.velocidadeNaVolta,

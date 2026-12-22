@@ -298,25 +298,35 @@ interface MisturaDeReflexos {
   parte: THREE.IUniform<number>;
 }
 let mistura: MisturaDeReflexos | null = null;
-/** Em quantos passos os reflexos trocam (um a cada meio segundo, uns 30 desenhos pequenos). */
+/** Em quantos passos os reflexos trocam (um a cada meio segundo). */
 const PASSOS_DA_MISTURA = 24;
 let passoDaMistura = 0;
+/** O nível do cubo que falta misturar neste passo (Infinity = pronto). */
+let nivelQueFalta = Infinity;
 function misturarReflexos(n: number) {
   const passo = Math.round(n * PASSOS_DA_MISTURA);
-  if (!mistura || passo === passoDaMistura) return;
-  passoDaMistura = passo;
-  mistura.parte.value = passo / PASSOS_DA_MISTURA;
-  // O reflexo é um cubo com um nível para cada aspereza: mistura nível por nível.
-  const { agora, olho, caixa, nivel } = mistura;
-  for (let k = 0; k < agora.texture.mipmaps!.length; k += 1) {
-    nivel.value = k;
-    olho.activeMipmapLevel = k;
-    agora.viewport.set(0, 0, agora.width >> k, agora.height >> k);
-    olho.update(renderer, caixa as unknown as THREE.Scene);
+  if (!mistura) return;
+  const { agora, olho, caixa, nivel, parte } = mistura;
+  const niveis = agora.texture.mipmaps!.length;
+  if (passo !== passoDaMistura && nivelQueFalta >= niveis) {
+    passoDaMistura = passo;
+    parte.value = passo / PASSOS_DA_MISTURA;
+    // Com o céu do seco inteiro, a cena usa o reflexo dele sem mistura nenhuma.
+    if (passo) nivelQueFalta = 0;
+    else cena.environment = mistura.seco.texture;
   }
+  if (nivelQueFalta >= niveis) return;
+  // O reflexo é um cubo com um nível para cada aspereza: um nível por quadro (6 desenhos
+  // pequenos), em vez de todos de uma vez no mesmo quadro.
+  const k = nivelQueFalta;
+  nivelQueFalta += 1;
+  nivel.value = k;
+  olho.activeMipmapLevel = k;
+  agora.viewport.set(0, 0, agora.width >> k, agora.height >> k);
+  olho.update(renderer, caixa as unknown as THREE.Scene);
   agora.viewport.set(0, 0, agora.width, agora.height);
-  // Com o céu do seco inteiro, a cena usa o reflexo dele sem mistura nenhuma.
-  cena.environment = (passo ? mistura.agora : mistura.seco).texture;
+  // Só entra na cena com todos os níveis no lugar.
+  if (nivelQueFalta === niveis) cena.environment = agora.texture;
 }
 function prepararMistura(gerador: THREE.PMREMGenerator, luz: THREE.Texture) {
   const seco = reflexos;

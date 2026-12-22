@@ -76,6 +76,11 @@ export function atualizarTorre(
 // Etiquetas: um pool fixo de 6, reaproveitado (nada de criar DOM a cada quadro).
 const POOL: HTMLElement[] = [];
 const v = new THREE.Vector3();
+interface Perto {
+  c: { k: number; raiz: THREE.Object3D } | null;
+  d: number;
+}
+const PERTO: Perto[] = Array.from({ length: 6 }, () => ({ c: null, d: 0 }));
 
 /** Sigla flutuando em cima de cada rival a menos de 70 m, que some com a distância. */
 export function atualizarEtiquetas(
@@ -84,25 +89,34 @@ export function atualizarEtiquetas(
   foco: number,
   info: InfoDoCarro,
 ) {
-  const caixa = el('etiquetas');
-  const perto = carros
-    .filter((c) => c.k !== foco && c.raiz.visible)
-    .map((c) => ({ c, d: c.raiz.position.distanceTo(camera.position) }))
-    .filter((x) => x.d > 4 && x.d < 70)
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 6);
   while (POOL.length < 6) {
     const e = document.createElement('span');
     e.className = 'etiqueta';
-    caixa.appendChild(e);
+    el('etiquetas').appendChild(e);
     POOL.push(e);
+  }
+  // Os 6 mais perto, em ordem, sem criar lista a cada quadro.
+  let quantos = 0;
+  for (const c of carros) {
+    if (c.k === foco || !c.raiz.visible) continue;
+    const d = c.raiz.position.distanceTo(camera.position);
+    if (d <= 4 || d >= 70) continue;
+    let i = Math.min(quantos, 6);
+    while (i > 0 && d < (PERTO[i - 1] as Perto).d) i -= 1;
+    if (i >= 6) continue;
+    // A vaga do último é reaproveitada para quem entra.
+    const vaga = PERTO.splice(5, 1)[0] as Perto;
+    vaga.c = c;
+    vaga.d = d;
+    PERTO.splice(i, 0, vaga);
+    quantos = Math.min(6, quantos + 1);
   }
   const W = window.innerWidth;
   const H = window.innerHeight;
   POOL.forEach((e, i) => {
-    const x = perto[i];
-    if (!x) {
-      e.style.display = 'none';
+    const x = PERTO[i];
+    if (!x?.c || i >= quantos) {
+      if (e.style.display !== 'none') e.style.display = 'none';
       return;
     }
     v.copy(x.c.raiz.position);

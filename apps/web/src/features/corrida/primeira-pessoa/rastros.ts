@@ -53,7 +53,8 @@ for (let k = 0; k < TRECHOS; k += 1) {
   indices.set([b, b + 1, b + 2, b + 1, b + 3, b + 2], k * 6);
 }
 const chaoGeo = new THREE.BufferGeometry();
-chaoGeo.setAttribute('position', new THREE.BufferAttribute(chaoPos, 3));
+const posicoes = new THREE.BufferAttribute(chaoPos, 3).setUsage(THREE.DynamicDrawUsage);
+chaoGeo.setAttribute('position', posicoes);
 chaoGeo.setIndex(new THREE.BufferAttribute(indices, 1));
 const marcas = new THREE.Mesh(
   chaoGeo,
@@ -77,35 +78,57 @@ interface PontoDaMarca {
   y: number;
   z: number;
 }
-const ultimos = new WeakMap<object, PontoDaMarca[]>();
+/** Onde cada roda riscou por último (x, y, z das quatro). */
+interface UltimaMarca {
+  pontos: Float64Array;
+  quantas: number;
+  valendo: boolean;
+}
+const ultimos = new WeakMap<object, UltimaMarca>();
 /** Risca o asfalto do último ponto de cada roda até o de agora (`rodas` no mundo). */
 export function riscar(dono: object, rodas: readonly PontoDaMarca[], ligado: boolean) {
-  const antes = ultimos.get(dono);
+  let antes = ultimos.get(dono);
   if (!ligado) {
-    if (antes) ultimos.delete(dono);
+    if (antes) antes.valendo = false;
     return;
   }
-  ultimos.set(dono, [...rodas]);
-  if (!antes) return;
-  rodas.forEach((b, i) => {
-    const a = antes[i];
-    if (!a) return;
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 0.02 || d > 25) return;
-    const nx = (-dz / d) * 0.13;
-    const nz = (dx / d) * 0.13;
-    chaoPos.set(
-      [
-        ...[a.x + nx, a.y, a.z + nz, a.x - nx, a.y, a.z - nz],
-        ...[b.x + nx, b.y, b.z + nz, b.x - nx, b.y, b.z - nz],
-      ],
-      trecho * 12,
-    );
-    trecho = (trecho + 1) % TRECHOS;
-    chaoGeo.attributes.position!.needsUpdate = true;
-  });
+  if (!antes) {
+    antes = { pontos: new Float64Array(12), quantas: 0, valendo: false };
+    ultimos.set(dono, antes);
+  }
+  const { pontos } = antes;
+  for (let i = 0; i < rodas.length; i += 1) {
+    const b = rodas[i]!;
+    if (antes.valendo && i < antes.quantas)
+      marcar(pontos[i * 3]!, pontos[i * 3 + 1]!, pontos[i * 3 + 2]!, b);
+    pontos[i * 3] = b.x;
+    pontos[i * 3 + 1] = b.y;
+    pontos[i * 3 + 2] = b.z;
+  }
+  antes.quantas = rodas.length;
+  antes.valendo = true;
+}
+function marcar(ax: number, ay: number, az: number, b: PontoDaMarca) {
+  const dx = b.x - ax;
+  const dz = b.z - az;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.02 || d > 25) return;
+  const nx = (-dz / d) * 0.13;
+  const nz = (dx / d) * 0.13;
+  const k = trecho * 12;
+  canto(k, ax + nx, ay, az + nz);
+  canto(k + 3, ax - nx, ay, az - nz);
+  canto(k + 6, b.x + nx, b.y, b.z + nz);
+  canto(k + 9, b.x - nx, b.y, b.z - nz);
+  trecho = (trecho + 1) % TRECHOS;
+  // Só o trecho novo vai para a placa (o buffer inteiro tem 14 mil números).
+  posicoes.addUpdateRange(k, 12);
+  posicoes.needsUpdate = true;
+}
+function canto(k: number, x: number, y: number, z: number) {
+  chaoPos[k] = x;
+  chaoPos[k + 1] = y;
+  chaoPos[k + 2] = z;
 }
 
 /** Uma vez por quadro. */

@@ -96,6 +96,11 @@ services:
       - path: /modelos/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
+      # Céus, texturas e decodificadores da corrida 3D: o nome não muda com o conteúdo. Um
+      # dia sem perguntar e, por um mês, usa o guardado enquanto confere se há um novo.
+      - path: /corrida3d/*
+        name: Cache-Control
+        value: public, max-age=86400, stale-while-revalidate=2592000
       - path: /manifest.webmanifest
         name: Content-Type
         value: application/manifest+json

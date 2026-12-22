@@ -22,7 +22,9 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = QUALIDADE.fotos ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping;
 renderer.toneMappingExposure = Number(q.get('exp') ?? '1');
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// O three aposentou a PCFSoft: no primeiro quadro ele trocava para esta e compilava todos os
+// materiais de novo.
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
 export const cena = new THREE.Scene();

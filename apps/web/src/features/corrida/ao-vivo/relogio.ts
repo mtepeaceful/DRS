@@ -438,13 +438,52 @@ export function parteNosMarcos(
   return { parte, ...ladoNaVolta(parte, lados) };
 }
 
-/** Os marcos da volta e, no meio deles, o começo e o fim de cada erro. */
+interface NosDaVolta {
+  tempos: readonly number[];
+  partes: readonly number[];
+}
+interface NosGuardados {
+  saida: number;
+  fim: number;
+  marcos: number;
+  deslizes: readonly Deslize[] | undefined;
+  erros: number;
+  nos: NosDaVolta;
+}
+/**
+ * Os nós de cada volta, prontos: a tela pergunta umas cinco vezes por carro a cada quadro e a
+ * volta que já chegou não muda. Montar tudo de novo era mais da metade do lixo do laço.
+ */
+const NOS_GUARDADOS = new WeakMap<readonly number[], NosGuardados>();
 function nosDaVolta(
   saida: number,
   marcos: readonly number[],
   fim: number,
   deslizes: readonly Deslize[] | undefined,
-) {
+): NosDaVolta {
+  const pronto = NOS_GUARDADOS.get(marcos);
+  const erros = deslizes?.length ?? 0;
+  if (
+    pronto &&
+    pronto.saida === saida &&
+    pronto.fim === fim &&
+    pronto.marcos === marcos.length &&
+    pronto.deslizes === deslizes &&
+    pronto.erros === erros
+  )
+    return pronto.nos;
+  const nos = montarNos(saida, marcos, fim, deslizes);
+  NOS_GUARDADOS.set(marcos, { saida, fim, marcos: marcos.length, deslizes, erros, nos });
+  return nos;
+}
+
+/** Os marcos da volta e, no meio deles, o começo e o fim de cada erro. */
+function montarNos(
+  saida: number,
+  marcos: readonly number[],
+  fim: number,
+  deslizes: readonly Deslize[] | undefined,
+): NosDaVolta {
   const K = marcos.length + 1;
   const nos = [saida, ...marcos, fim].map((tempo, k) => [tempo, k / K] as const);
   for (const d of deslizes ?? []) nos.push([d.em, d.onde], [d.ate, d.fim]);

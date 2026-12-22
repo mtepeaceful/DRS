@@ -8,6 +8,8 @@ import { renderer } from './cena';
 /** O pedaço que some (m, no carro): da frente das rodas até o bico, de um lado só. */
 const DE_ONDE = 2.2;
 const DO_MEIO = 0.28;
+const PARA_TRAS = new THREE.Vector3(-1, 0, 0);
+const PARA_O_LADO = new THREE.Vector3(0, 0, -1);
 
 renderer.localClippingEnabled = true;
 
@@ -27,6 +29,8 @@ export function asaQuebradaEm(
 interface AsaCortada {
   planos: THREE.Plane[];
   originais: Map<THREE.Mesh, THREE.Material | THREE.Material[]>;
+  /** As cópias com o corte (são só deste carro). */
+  novos: THREE.Material[];
 }
 const cortadas = new WeakMap<THREE.Object3D, AsaCortada>();
 
@@ -36,6 +40,8 @@ export function mostrarAsa(raiz: THREE.Object3D, quebrada: boolean) {
   if (!quebrada) {
     if (!corte) return;
     for (const [malha, material] of corte.originais) malha.material = material;
+    // Asa nova: os materiais do corte saem da placa de vídeo.
+    for (const m of corte.novos) m.dispose();
     cortadas.delete(raiz);
     return;
   }
@@ -59,10 +65,10 @@ export function mostrarAsa(raiz: THREE.Object3D, quebrada: boolean) {
       originais.set(o, antes);
       o.material = Array.isArray(antes) ? antes.map(cortar) : cortar(antes);
     });
-    corte = { planos, originais };
+    corte = { planos, originais, novos: [...novos.values()] };
     cortadas.set(raiz, corte);
   }
   raiz.updateMatrixWorld();
-  corte.planos[0]?.set(new THREE.Vector3(-1, 0, 0), DE_ONDE).applyMatrix4(raiz.matrixWorld);
-  corte.planos[1]?.set(new THREE.Vector3(0, 0, -1), DO_MEIO).applyMatrix4(raiz.matrixWorld);
+  corte.planos[0]?.set(PARA_TRAS, DE_ONDE).applyMatrix4(raiz.matrixWorld);
+  corte.planos[1]?.set(PARA_O_LADO, DO_MEIO).applyMatrix4(raiz.matrixWorld);
 }

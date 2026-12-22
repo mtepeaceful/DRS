@@ -30,6 +30,7 @@ import './corrida3d';
 import './piloto';
 import './classificacao3d';
 import { VISUAL } from './controle-visual';
+import { descartar } from './limpeza';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 import { fotosChegaram } from './ativos3d';
 import { quadroDaCorrida, type QuadroDaCorrida } from '../ao-vivo/quadro';
@@ -75,7 +76,7 @@ import {
   INGLES,
 } from './contexto';
 import { cena, leve, renderer } from './cena';
-import { QUALIDADE } from './qualidade';
+import { FPS_ALVO, QUALIDADE } from './qualidade';
 import { MODO_FOTO, salvarSePedido } from './modo-foto';
 import { atualizarTeloes, empolgar } from './ambientacao';
 import {
@@ -100,7 +101,14 @@ import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
 import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
-import { ajustarQualidade, compositor, degrau, escalaAgora, mediaDoQuadro } from './efeitos';
+import {
+  ajustarQualidade,
+  compilarTudo,
+  compositor,
+  degrau,
+  escalaAgora,
+  escalaAutomatica,
+} from './efeitos';
 import { soltarSpray } from './chuva';
 import { CLIMA } from './clima';
 import {
@@ -194,6 +202,8 @@ interface Carro3D extends Carro {
 }
 let eu: Carro3D;
 const outros: Carro3D[] = [];
+/** O seu e os outros, nesta ordem (montada quando os carros chegam). */
+const todos: Carro3D[] = [];
 /** O carro em que a câmera está: o seu, ou outro que você escolheu (aqui ou na tela da corrida). */
 let focoK: number | null = null;
 function carroEmFoco(): Carro3D {
@@ -224,6 +234,8 @@ function curvaturaEm(s: number, lado: number, meia = 3) {
   while (d < -Math.PI) d += Math.PI * 2;
   return d / (meia * 2);
 }
+const MOLAS_DO_CHASSI = ['deriva', 'inclinaChassi', 'arfaChassi', 'rumoAnterior'] as const;
+const MOLAS_DO_CAMINHO = ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const;
 const EIXOS = 3.6; // entre-eixos de um F1 (m)
 const Z0 = new THREE.Vector3(0, 0, 1);
 const qGiro = new THREE.Quaternion();
@@ -285,8 +297,7 @@ function colocar(
     (Math.max(-0.025, Math.min(0.015, Math.max(-6, Math.min(3, gLong)) * 0.0035)) -
       (c.arfaChassi ?? 0)) *
       Math.min(1, dt * 4);
-  for (const chave of ['deriva', 'inclinaChassi', 'arfaChassi', 'rumoAnterior'] as const)
-    if (!Number.isFinite(c[chave] ?? 0)) c[chave] = 0;
+  for (const chave of MOLAS_DO_CHASSI) if (!Number.isFinite(c[chave] ?? 0)) c[chave] = 0;
   if (!Number.isFinite(rumo)) rumo = c.rumoAnterior ?? 0;
   c.raiz.rotation.order = 'YZX';
   // Na rodada o carro gira em volta de si, sem mudar para onde anda.
@@ -348,6 +359,42 @@ function relogioInicial() {
 
 // ---------- painel ----------
 const el = (id: string) => document.getElementById(id)!;
+// O painel só mexe na página quando o valor muda: escrever o mesmo texto de novo refaz o
+// desenho dele, e são uns quinze campos por quadro.
+const peca = new Map<string, { no: HTMLElement; texto?: string; some?: boolean }>();
+function pecaDoPainel(id: string) {
+  let p = peca.get(id);
+  if (!p) peca.set(id, (p = { no: el(id) }));
+  return p;
+}
+function escrever(id: string, texto: string) {
+  const p = pecaDoPainel(id);
+  if (p.texto === texto) return;
+  p.texto = texto;
+  p.no.textContent = texto;
+}
+function esconder(id: string, some: boolean) {
+  const p = pecaDoPainel(id);
+  if (p.some === some) return;
+  p.some = some;
+  p.no.hidden = some;
+}
+/** Uma variável do CSS (barra da bateria, luzes do giro), com três casas. */
+function medida(id: string, nome: string, valor: number) {
+  const p = pecaDoPainel(id);
+  const texto = valor.toFixed(3);
+  if (p.texto === texto) return;
+  p.texto = texto;
+  p.no.style.setProperty(nome, texto);
+}
+const NOME_DA_CAMERA = {
+  livre: 'CÂMERA: LIVRE 360°',
+  cima: 'DE CIMA',
+  cockpit: 'CÂMERA: OLHOS DO PILOTO',
+  halo: 'CÂMERA: ACIMA DO HALO',
+  tcam: 'CÂMERA: T-CAM',
+  chase: 'CÂMERA: ATRÁS',
+};
 const INFO_DO_CARRO: InfoDoCarro = {
   sigla: (k) =>
     (DTO.carros[k]?.piloto?.sigla ?? DTO.carros[k]?.nome.slice(0, 10) ?? `#${k + 1}`).toUpperCase(),
@@ -434,34 +481,43 @@ const caixa2D = (() => {
   }
   return { a, b, c, d };
 })();
-function desenharMini(pontos: { x: number; y: number; cor: string; eu: boolean }[]) {
-  const W = mini.width,
-    H = mini.height;
-  const esc = Math.min((W - 16) / (caixa2D.b - caixa2D.a), (H - 16) / (caixa2D.d - caixa2D.c));
-  const P = (x: number, y: number) =>
-    [8 + (x - caixa2D.a) * esc, 8 + (y - caixa2D.c) * esc] as const;
-  miniCtx.clearRect(0, 0, W, H);
+const escalaDoMini = Math.min(
+  (mini.width - 16) / (caixa2D.b - caixa2D.a),
+  (mini.height - 16) / (caixa2D.d - caixa2D.c),
+);
+const miniX = (x: number) => 8 + (x - caixa2D.a) * escalaDoMini;
+const miniY = (y: number) => 8 + (y - caixa2D.c) * escalaDoMini;
+/** O traçado do mini-mapa não muda: uma vez só (eram 300 pontos por quadro). */
+const tracadoDoMini = new Path2D();
+for (let i = 0; i <= 300; i += 1) {
+  const [x, y] = pista.pontoEm(i / 300);
+  if (i) tracadoDoMini.lineTo(miniX(x), miniY(y));
+  else tracadoDoMini.moveTo(miniX(x), miniY(y));
+}
+interface PontoDoMini {
+  x: number;
+  y: number;
+  cor: string;
+  eu: boolean;
+}
+function pontoNoMini(p: PontoDoMini) {
+  miniCtx.fillStyle = p.cor;
+  miniCtx.beginPath();
+  miniCtx.arc(miniX(p.x), miniY(p.y), p.eu ? 6 : 3.5, 0, Math.PI * 2);
+  miniCtx.fill();
+  if (!p.eu) return;
+  miniCtx.strokeStyle = '#fff';
+  miniCtx.lineWidth = 2;
+  miniCtx.stroke();
+}
+function desenharMini(pontos: readonly PontoDoMini[]) {
+  miniCtx.clearRect(0, 0, mini.width, mini.height);
   miniCtx.strokeStyle = '#ffffffcc';
   miniCtx.lineWidth = 3;
-  miniCtx.beginPath();
-  for (let i = 0; i <= 300; i += 1) {
-    const [x, y] = P(...pista.pontoEm(i / 300));
-    if (i) miniCtx.lineTo(x, y);
-    else miniCtx.moveTo(x, y);
-  }
-  miniCtx.stroke();
-  for (const p of [...pontos].sort((a, b) => Number(a.eu) - Number(b.eu))) {
-    const [x, y] = P(p.x, p.y);
-    miniCtx.fillStyle = p.cor;
-    miniCtx.beginPath();
-    miniCtx.arc(x, y, p.eu ? 6 : 3.5, 0, Math.PI * 2);
-    miniCtx.fill();
-    if (p.eu) {
-      miniCtx.strokeStyle = '#fff';
-      miniCtx.lineWidth = 2;
-      miniCtx.stroke();
-    }
-  }
+  miniCtx.stroke(tracadoDoMini);
+  // O seu por cima dos outros.
+  for (const p of pontos) if (!p.eu) pontoNoMini(p);
+  for (const p of pontos) if (p.eu) pontoNoMini(p);
 }
 
 // Pit Pop dentro do 3D: na sua parada a câmera vai para o box (sem corte), a equipe
@@ -566,9 +622,13 @@ function equipeNoBox(p: ParadaNoPit | undefined) {
     const rumo = -Math.atan2(b.z - a.z, b.x - a.x);
     const g = noTracado(a.s, PIT_L * (pitDistEm(a.s) + 14));
     const garagem = Math.sign((g.x - a.x) * Math.sin(rumo) + (g.z - a.z) * Math.cos(rumo)) || -1;
-    if (equipeDoBox) cena.remove(equipeDoBox.equipe.grupo);
-    const equipe = new EquipeNoBox3D(CORES[VOCE] ?? '#ff8000', eu.raioRoda, garagem);
-    cena.add(equipe.grupo);
+    // A mesma equipe em todas as paradas: montar outra deixava a de antes na placa de vídeo.
+    let equipe = equipeDoBox?.equipe;
+    if (equipe?.ladoDaGaragem !== garagem) {
+      if (equipe) descartar(equipe.grupo.removeFromParent());
+      equipe = new EquipeNoBox3D(CORES[VOCE] ?? '#ff8000', eu.raioRoda, garagem);
+      cena.add(equipe.grupo);
+    }
     equipe.colocar(a.x, alturaEm(a.s), a.z, rumo);
     equipeDoBox = { equipe, volta: p.volta };
   }
@@ -652,11 +712,17 @@ let arfagem = 0;
 // horizonte reto. Na curva o carro escorrega para o lado da tela e mostra a lateral, e a
 // carroceria rola e quica na frente da câmera (antes a câmera era presa no carro: tudo
 // parecia andar num trilho).
+const PARA_CIMA = new THREE.Vector3(0, 1, 0);
+const PARA_A_FRENTE = new THREE.Vector3(1, 0, 0);
+const giroDaCamera = new THREE.Quaternion();
+const baseDaCamera = new THREE.Vector3();
+const balanco = new THREE.Vector3();
+const olhar = new THREE.Vector3();
 const camDeTras = { rumo: 0, vel: 0, y: 0, k: -1 };
 let kmhAnterior = 0;
 let ultimoQuadro: QuadroDaCorrida | null = null;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
-const pontosDoMini: { x: number; y: number; cor: string; eu: boolean }[] = [];
+const pontosDoMini: PontoDoMini[] = [];
 
 /** De lado o carro anda no máximo isto (m por segundo de corrida), em qualquer velocidade da tela. */
 const LADO_POR_SEGUNDO = 2.4;
@@ -699,20 +765,25 @@ function ladoNoErro(c: Carro3D, s: number, normal: number) {
 }
 const TRAS = [-1.75, 0.8] as const;
 const FRENTE = [1.75, 0.8] as const;
+const SEM_RODAS: readonly THREE.Vector3[] = [];
 /** Fumaça, poeira, faísca e borracha do erro de agora. */
 function rastroDoErro(c: Carro3D, kmh: number, dt: number) {
   const e = c.erro?.cena;
+  if (!e) {
+    riscar(c, SEM_RODAS, false);
+    return;
+  }
   const perto =
     c.raiz.visible && c.raiz.position.distanceToSquared(camera.position) < VER_FRENTE * VER_FRENTE;
   const roda = (x: number, z: number) =>
     new THREE.Vector3(x, 0, z).applyEuler(c.raiz.rotation).add(c.sombra.position);
-  const queima = Boolean(e && e.fumaca > 0.3 && kmh > 15 && perto);
+  const queima = e.fumaca > 0.3 && kmh > 15 && perto;
   riscar(
     c,
-    queima ? [FRENTE, TRAS].flatMap(([x, z]) => [roda(x, z), roda(x, -z)]) : [],
+    queima ? [FRENTE, TRAS].flatMap(([x, z]) => [roda(x, z), roda(x, -z)]) : SEM_RODAS,
     queima && Math.abs(c.naPista ?? 0) < meiaEm(c.sAnterior ?? 0) + 1,
   );
-  if (!e || !perto || dt <= 0) return;
+  if (!perto || dt <= 0) return;
   const v = kmh / 3.6;
   const vx = Math.cos(c.rumoF ?? 0) * v;
   const vz = -Math.sin(c.rumoF ?? 0) * v;
@@ -749,7 +820,7 @@ function moverCarro(
   if (!Number.isFinite(sAlvo) || !Number.isFinite(dt)) return;
   if (!Number.isFinite(kmh)) kmh = c.kmh ?? 0;
   if (!Number.isFinite(lado)) lado = Number.isFinite(c.lado) ? c.lado : 0;
-  for (const chave of ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const)
+  for (const chave of MOLAS_DO_CAMINHO)
     if (c[chave] !== undefined && !Number.isFinite(c[chave])) c[chave] = 0;
   if (c.sAlvoAntes !== undefined && !Number.isFinite(c.sAlvoAntes)) delete c.sAlvoAntes;
   // O tempo que passou na corrida (a 8× o carro anda 8 vezes mais por quadro, também de lado).
@@ -854,6 +925,20 @@ interface NaPista {
 /** A caixa de cada carro (m): ~5,6 de comprido e 2 de largo, com uma folguinha. */
 const HITBOX_COMPRIMENTO = 5.7;
 const HITBOX_LARGURA = 2.05;
+/** Onde cada carro da pista estava no começo da conta (s e lado), reaproveitados. */
+const baseS = new Float64Array(64);
+const baseLado = new Float64Array(64);
+/** Quantos metros `para` está na frente de `de` (negativo: atrás), pelo lado mais curto. */
+function dist(de: number, para: number) {
+  const d = para - de;
+  return (((d % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
+}
+/** Gasta até `quanto` da folga que o carro ainda tem neste quadro. */
+function usar(c: Carro3D, qual: 'folga' | 'folgaDeLado', quanto: number) {
+  const pode = Math.min(quanto, c[qual] ?? 0);
+  c[qual] = (c[qual] ?? 0) - pode;
+  return pode;
+}
 /** Lados de todos os carros na pista: piloto, espaço entre eles e o "tirar o pé" sem tranco. */
 function resolverPista(pendentes: NaPista[], dt: number, peloMotor = false) {
   // Cada empurrão da hitbox cabe num quadro: o que faltar, o próximo quadro faz.
@@ -862,11 +947,10 @@ function resolverPista(pendentes: NaPista[], dt: number, peloMotor = false) {
   // em 3D). Quem está até 7,5 m atrás e na mesma faixa vai para o lado com espaço.
   pendentes.sort((a, b) => b.s - a.s);
   if (PILOTO) {
-    const dist = (de: number, para: number) => {
-      const d = para - de;
-      return (((d % COMPRIMENTO) + COMPRIMENTO * 1.5) % COMPRIMENTO) - COMPRIMENTO / 2;
-    };
-    const base = pendentes.map((x) => ({ s: x.s, lado: linhaEm(x.s) + (x.c.lado ?? 0) }));
+    pendentes.forEach((x, i) => {
+      baseS[i] = x.s;
+      baseLado[i] = linhaEm(x.s) + (x.c.lado ?? 0);
+    });
     for (let i = 0; i < pendentes.length; i += 1) {
       const a = pendentes[i]!;
       let frente: { d: number; lado: number } | undefined,
@@ -874,12 +958,14 @@ function resolverPista(pendentes: NaPista[], dt: number, peloMotor = false) {
       let lado_a_lado = false;
       for (let j = 0; j < pendentes.length; j += 1) {
         if (j === i) continue;
-        const d = dist(a.s, base[j]!.s);
-        if (Math.abs(d) < 7 && Math.abs(base[j]!.lado - base[i]!.lado) < 4) lado_a_lado = true;
-        if (d > 0.5 && d < 60 && (!frente || d < frente.d)) frente = { d, lado: base[j]!.lado };
+        const s = baseS[j]!;
+        const lado = baseLado[j]!;
+        const d = dist(a.s, s);
+        if (Math.abs(d) < 7 && Math.abs(lado - baseLado[i]!) < 4) lado_a_lado = true;
+        if (d > 0.5 && d < 60 && (!frente || d < frente.d)) frente = { d, lado };
         // Atrás na pista mas uma volta (ou mais) na frente na corrida: bandeira azul.
         if (d < -0.5 && d > -70 && (!atras || -d < atras.d))
-          atras = { d: -d, lado: base[j]!.lado, azul: base[j]!.s - a.s > COMPRIMENTO / 2 };
+          atras = { d: -d, lado, azul: s - a.s > COMPRIMENTO / 2 };
       }
       // Roda com roda: ninguém joga o carro em cima do outro, cada um segura a sua linha.
       // Quem está devagar (volta de saída ou de desaceleração, na classificação) fica fora da linha.
@@ -1010,11 +1096,6 @@ function resolverPista(pendentes: NaPista[], dt: number, peloMotor = false) {
       const lim = meiaEm(a.s) - 1.3;
       const cabeDeLado = Math.abs(la + sentido * entrouLat) <= lim;
       const cabeOutro = Math.abs(lb - sentido * entrouLat) <= lim;
-      const usar = (c: Carro3D, qual: 'folga' | 'folgaDeLado', quanto: number) => {
-        const pode = Math.min(quanto, c[qual] ?? 0);
-        c[qual] = (c[qual] ?? 0) - pode;
-        return pode;
-      };
       // Quem está errando segue o caminho do erro: aí só o de trás tira o pé.
       const errando = Boolean(a.c.erro ?? pior.b.c.erro);
       if (!errando && entrouLat < entrouLon && cabeDeLado) {
@@ -1037,7 +1118,7 @@ function resolverPista(pendentes: NaPista[], dt: number, peloMotor = false) {
 }
 
 // Leve e celular: 30 quadros por segundo (gasta metade e não esquenta).
-const LIMITE_30 = QUALIDADE.fpsAlvo === 30 || matchMedia('(pointer: coarse)').matches;
+const LIMITE_30 = FPS_ALVO === 30;
 let ultimoTelao = -10;
 let posDoFocoAntes = 0;
 let posDoFocoK = -1;
@@ -1045,7 +1126,7 @@ let posDoFocoK = -1;
 // (o mesmo do seu carro). Um de cada vez, sem travar o quadro.
 let trocandoModelo = false;
 async function completarPerto() {
-  if (!QUALIDADE.completoPerto || trocandoModelo) return;
+  if (trocandoModelo) return;
   const alvo = outros.find(
     (c) =>
       !c.completo && c.raiz.visible && c.raiz.position.distanceToSquared(camera.position) < 2500,
@@ -1094,7 +1175,7 @@ function quadro(agora: number) {
   const dt = GRAVAR
     ? Number(q.get('acelera') ?? '1') / 30
     : Math.min(0.05, (agora - ultimo) / 1000);
-  tempos.push(agora - ultimo);
+  if (MEDIR) tempos.push(agora - ultimo);
   ultimo = agora;
   decorrido += dt;
   if (MODO_FOTO.ativo) {
@@ -1147,7 +1228,7 @@ function quadro(agora: number) {
     const peloMotor = VOLTAS.some((volta) => volta.carros.some((carro) => carro.lados));
     const lados = ladosDoQuadro(Q, noPit);
     const pendentes: NaPista[] = [];
-    for (const c of [eu, ...outros]) {
+    for (const c of todos) {
       const qc = Q.carros[c.k]!;
       pneusDoCarro(c, qc.composto, qc.desgaste);
       const parada = planos.get(c.k);
@@ -1178,9 +1259,8 @@ function quadro(agora: number) {
         // Aqui o carro segue o quadro com a velocidade contínua (erro de posição < 1 m).
         const h = 0.05;
         const p2 = qc.progresso * COMPRIMENTO;
-        const p2b =
-          posicaoNoRelogio(VOLTAS, c.k, relogio + h, circuito.tempoDaVolta, mapa).progresso *
-          COMPRIMENTO;
+        const depois = posicaoNoRelogio(VOLTAS, c.k, relogio + h, circuito.tempoDaVolta, mapa);
+        const p2b = depois.progresso * COMPRIMENTO;
         // Velocidade pela diferença centrada de ±0,3 s: sem atraso na freada, degrau espalhado em 0,6 s.
         const w = 0.3;
         const pa =
@@ -1201,7 +1281,6 @@ function quadro(agora: number) {
         // km/h de verdade: o perfil com a média do trecho que o carro está andando agora.
         // No grid a posição não traz noTempo: usa o progresso (antes virava NaN e o carro e a
         // câmera dele sumiam numa tela preta).
-        const depois = posicaoNoRelogio(VOLTAS, c.k, relogio + h, circuito.tempoDaVolta, mapa);
         const agoraNo = Q.posicoes[c.k];
         const rate =
           (depois.noTempo !== undefined && agoraNo?.noTempo !== undefined
@@ -1254,13 +1333,13 @@ function quadro(agora: number) {
       c.raiz.visible = Boolean(naCena) && d > -VER_ATRAS && d < VER_FRENTE;
       c.sombra.visible = c.raiz.visible;
     }
-    for (const c of [eu, ...outros])
+    for (const c of todos)
       if (c.raiz.visible)
         mostrarAsa(
           c.raiz,
           asaQuebradaEm(VOLTAS, c.k, Math.floor(Q.carros[c.k]!.progresso) + 1, relogio),
         );
-    void completarPerto();
+    if (QUALIDADE.completoPerto) void completarPerto();
     // Pontos do 2D de todos (para o mini-mapa), não só dos que têm modelo.
     for (const qc of Q.carros)
       if (!outros.some((c) => c.k === qc.indice) && qc.indice !== VOCE)
@@ -1298,7 +1377,7 @@ function quadro(agora: number) {
     // Classificação: a sessão inteira, todo mundo na pista ao mesmo tempo.
     const pendentes: NaPista[] = [];
     const naPistaAgora = new Map<number, Extract<NaSessao, { tipo: 'pista' }>>();
-    for (const c of [eu, ...outros]) {
+    for (const c of todos) {
       const r = naSessao(c.k, relogio);
       if (!r) {
         c.raiz.visible = c.sombra.visible = false;
@@ -1325,7 +1404,7 @@ function quadro(agora: number) {
     // Quem está devagar abre a linha quando vem alguém em volta rápida até 250 m atrás:
     // vai para o lado de FORA da próxima curva e deixa o de dentro livre.
     const rapidos = [...naPistaAgora.values()].filter((r) => r.fase === 'rapida').map((r) => r.s);
-    for (const c of [eu, ...outros]) {
+    for (const c of todos) {
       const r = naPistaAgora.get(c.k);
       if (!r) continue;
       const devagar = r.fase !== 'rapida';
@@ -1467,30 +1546,30 @@ function quadro(agora: number) {
     const atraso = limite * Math.tanh((alvo - camDeTras.rumo) / limite);
     // Altura: acompanha subidas e descidas, mas sem o quique do carro.
     camDeTras.y += (r.position.y - camDeTras.y) * Math.min(1, dt * 10);
-    const giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), alvo - atraso);
-    const base = new THREE.Vector3(r.position.x, camDeTras.y, r.position.z);
-    camera.position.copy(pose.pos).applyQuaternion(giro).add(base);
+    giroDaCamera.setFromAxisAngle(PARA_CIMA, alvo - atraso);
+    baseDaCamera.set(r.position.x, camDeTras.y, r.position.z);
+    camera.position.copy(pose.pos).applyQuaternion(giroDaCamera).add(baseDaCamera);
     camera.up.set(0, 1, 0);
-    camera.lookAt(pose.olha.clone().applyQuaternion(giro).add(base));
+    camera.lookAt(olhar.copy(pose.olha).applyQuaternion(giroDaCamera).add(baseDaCamera));
   } else if (CAMERA === 'tcam' || CAMERA === 'halo') {
     // Câmeras presas no carro (no santantônio e em cima do halo): firmes nele. Quem inclina e
     // balança é o mundo, como na transmissão.
     camera.position.copy(pose.pos).applyMatrix4(foco.raiz.matrixWorld);
     camera.up.set(0, 1, 0).transformDirection(foco.raiz.matrixWorld);
-    camera.lookAt(pose.olha.clone().applyMatrix4(foco.raiz.matrixWorld));
+    camera.lookAt(olhar.copy(pose.olha).applyMatrix4(foco.raiz.matrixWorld));
   } else {
     camera.position
       .copy(pose.pos)
-      .add(new THREE.Vector3(doOutro ? 0 : cabeca, tremor, 0))
+      .add(balanco.set(doOutro ? 0 : cabeca, tremor, 0))
       .applyMatrix4(foco.raiz.matrixWorld);
     camera.up
       .set(0, 1, 0)
-      .applyAxisAngle(new THREE.Vector3(1, 0, 0), doOutro ? 0 : rolagem)
+      .applyAxisAngle(PARA_A_FRENTE, doOutro ? 0 : rolagem)
       .transformDirection(foco.raiz.matrixWorld);
     camera.lookAt(
-      pose.olha
-        .clone()
-        .add(new THREE.Vector3(0, doOutro ? 0 : arfagem * 10 - (calmo ? 0 : tranco * 0.06), 0))
+      olhar
+        .copy(pose.olha)
+        .add(balanco.set(0, doOutro ? 0 : arfagem * 10 - (calmo ? 0 : tranco * 0.06), 0))
         .applyMatrix4(foco.raiz.matrixWorld),
     );
   }
@@ -1514,22 +1593,19 @@ function quadro(agora: number) {
   VISUAL.seguirCamera();
 
   const rpm = rpmDe(kmh, marcha);
-  el('kmh').textContent = String(Math.round(kmh));
-  el('rpm').textContent = String(Math.round(rpm / 50) * 50);
-  el('ers').style.setProperty('--ers', String(Math.max(0, Math.min(1, (bateria ?? 0) / 100))));
-  el('ers').hidden = bateria === null;
-  el('ers-texto').hidden = bateria === null;
-  el('marcha').textContent = limitador ? 'L' : kmh < 1 ? 'N' : String(marcha);
-  el('leds').style.setProperty(
-    '--rpm',
-    String(Math.max(0, Math.min(1, (rpm - 9000) / (RPM_MAX - 9000)))),
-  );
+  escrever('kmh', String(Math.round(kmh)));
+  escrever('rpm', String(Math.round(rpm / 50) * 50));
+  medida('ers', '--ers', Math.max(0, Math.min(1, (bateria ?? 0) / 100)));
+  esconder('ers', bateria === null);
+  esconder('ers-texto', bateria === null);
+  escrever('marcha', limitador ? 'L' : kmh < 1 ? 'N' : String(marcha));
+  medida('leds', '--rpm', Math.max(0, Math.min(1, (rpm - 9000) / (RPM_MAX - 9000))));
   el('asa').classList.toggle('aberta', asaAberta);
-  el('asa').hidden = MODO !== 'corrida';
-  el('lim').hidden = !limitador;
-  el('lim').textContent = `LIMITADOR ${Math.round(limitador)}`;
-  el('volta').textContent = textoVolta;
-  el('pos').textContent = textoPos;
+  esconder('asa', MODO !== 'corrida');
+  esconder('lim', !limitador);
+  escrever('lim', `LIMITADOR ${Math.round(limitador)}`);
+  escrever('volta', textoVolta);
+  escrever('pos', textoPos);
   const nomeDoFoco =
     foco === eu ? '' : (DTO.carros[foco.k]?.piloto?.sigla ?? `#${foco.k + 1}`).toUpperCase();
   const etiquetaDoFoco = el('foco');
@@ -1537,15 +1613,8 @@ function quadro(agora: number) {
     etiquetaDoFoco.textContent = nomeDoFoco;
     etiquetaDoFoco.hidden = !nomeDoFoco;
   }
-  el('cam').textContent = {
-    livre: 'CÂMERA: LIVRE 360°',
-    cima: 'DE CIMA',
-    cockpit: 'CÂMERA: OLHOS DO PILOTO',
-    halo: 'CÂMERA: ACIMA DO HALO',
-    tcam: 'CÂMERA: T-CAM',
-    chase: 'CÂMERA: ATRÁS',
-  }[CAMERA];
-  document.body.dataset.camera = CAMERA;
+  escrever('cam', NOME_DA_CAMERA[CAMERA]);
+  if (document.body.dataset.camera !== CAMERA) document.body.dataset.camera = CAMERA;
   pintarTela(eu, kmh, Boolean(limitador));
   desenharMini(pontosDoMini);
 
@@ -1571,7 +1640,8 @@ const camaraBoa = {
 function camaraValida() {
   const P = camera.position,
     Q = camera.quaternion;
-  const ok = [P.x, P.y, P.z, Q.x, Q.y, Q.z, Q.w, camera.fov].every(Number.isFinite);
+  // Um só número inválido estraga a soma inteira.
+  const ok = Number.isFinite(P.x + P.y + P.z + Q.x + Q.y + Q.z + Q.w + camera.fov);
   if (ok) {
     camaraBoa.p.copy(P);
     camaraBoa.q.copy(Q);
@@ -1634,14 +1704,17 @@ function medir() {
   for (const k of perto) void baixar(carroDaEquipe(DTO.carros[k]!.equipe), 'leve').catch(() => {});
   eu = await meu;
   outros.push(...(await rivais));
+  todos.push(eu, ...outros);
   const Q0 =
     MODO === 'corrida' ? quadroDaCorrida(DTO, VOLTAS, relogio, pista, mapa, { voce: VOCE }) : null;
   marcha = marchaCerta(Q0?.carros[VOCE]?.kmh ?? naVoltaRapida3D(0, relogio)?.kmh ?? 120);
   await fotosChegaram();
   if (VISUAL.limpo) return;
   hud.hidden = false;
-  // Compila os materiais agora: a primeira troca para o 3D não engasga.
-  renderer.compile(cena, camera);
+  // Compila os materiais e desenha um quadro ainda atrás da tela de carregamento: sombra,
+  // lente e texturas sobem para a placa agora, e a primeira imagem não engasga.
+  compilarTudo();
+  VISUAL.desenhar(0, false);
   document.body.dataset.pronto = '1';
   DA_TELA?.aoFicarPronto?.();
   ultimo = performance.now();
@@ -1653,7 +1726,7 @@ function medir() {
   visual: VISUAL,
   perfil: PERFIL_VISUAL,
   get qualidade() {
-    return { escala: escalaAgora, degrau, media: mediaDoQuadro };
+    return { escala: escalaAgora, degrau, media: escalaAutomatica.media };
   },
   THREE,
   cena,

@@ -32,6 +32,25 @@ const SAIDAS = [
 const frente = new THREE.Vector3();
 const inteiro = (n: number) => Math.floor(n + Math.random());
 
+/** O carro que está soltando agora (um objeto só, reaproveitado). */
+const DE = { x: 0, z: 0, cos: 1, sen: 0, v: 0, chao: 0, ladeira: 0 };
+function soltar(saida: (typeof SAIDAS)[number], arrasto: number) {
+  const { cos, sen, v, ladeira } = DE;
+  // Espalhadas no caminho que o carro andou no quadro: sem isto o rastro sai em bolinhas.
+  const tras = 2.5 + Math.random() * v * dtAgora;
+  const lado = saida.lado + (Math.random() - 0.5) * 0.5;
+  const abre = Math.sign(saida.lado) * saida.abre * Math.random() + (Math.random() - 0.5) * 2;
+  NASCE.x = DE.x - cos * tras - sen * lado;
+  NASCE.z = DE.z - sen * tras + cos * lado;
+  const chaoAtras = DE.chao - ladeira * tras;
+  NASCE.y = chaoAtras + saida.alto;
+  NASCE.vx = cos * v * arrasto - sen * abre;
+  NASCE.vz = sen * v * arrasto + cos * abre;
+  NASCE.chao = chaoAtras;
+  NASCE.ladeira = ladeira * v * arrasto;
+  nascer();
+}
+
 /** O que um carro levanta neste quadro. Chamar para cada carro, depois de ele andar. */
 export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
   if (dtAgora <= 0 || kmh <= 60 || !raiz.visible) return;
@@ -46,21 +65,13 @@ export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
   const chao = raiz.position.y + ((raiz.userData.chao as number | undefined) ?? 0);
   // De longe, menos nuvens e maiores: a mesma cara com menos trabalho.
   const detalhe = 1 - 0.6 * Math.min(1, longe / ALCANCE);
-  const soltar = (saida: (typeof SAIDAS)[number], arrasto: number) => {
-    // Espalhadas no caminho que o carro andou no quadro: sem isto o rastro sai em bolinhas.
-    const tras = 2.5 + Math.random() * v * dtAgora;
-    const lado = saida.lado + (Math.random() - 0.5) * 0.5;
-    const abre = Math.sign(saida.lado) * saida.abre * Math.random() + (Math.random() - 0.5) * 2;
-    NASCE.x = raiz.position.x - cos * tras - sen * lado;
-    NASCE.z = raiz.position.z - sen * tras + cos * lado;
-    const chaoAtras = chao - ladeira * tras;
-    NASCE.y = chaoAtras + saida.alto;
-    NASCE.vx = cos * v * arrasto - sen * abre;
-    NASCE.vz = sen * v * arrasto + cos * abre;
-    NASCE.chao = chaoAtras;
-    NASCE.ladeira = ladeira * v * arrasto;
-    nascer();
-  };
+  DE.x = raiz.position.x;
+  DE.z = raiz.position.z;
+  DE.cos = cos;
+  DE.sen = sen;
+  DE.v = v;
+  DE.chao = chao;
+  DE.ladeira = ladeira;
   if (molhado > 0.03 && E.spray > 0) {
     const rapido = Math.min(1, kmh / 280);
     const quantas = inteiro(POR_SEGUNDO * detalhe * (0.35 + 0.65 * rapido) * dtAgora);

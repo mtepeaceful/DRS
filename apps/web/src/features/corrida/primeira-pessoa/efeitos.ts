@@ -8,10 +8,11 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { q } from './contexto';
-import { cena, leve, renderer } from './cena';
+import { POS, cena, leve, renderer } from './cena';
 import { solDir } from './ceu';
 import { SOL } from './luz';
-import { QUALIDADE } from './qualidade';
+import { FPS_ALVO, QUALIDADE } from './qualidade';
+import { criarEscalaAutomatica } from './escala-automatica';
 import { CLIMA } from './clima';
 import { camera } from './cameras';
 import { MIRAGEM } from './ambientacao';
@@ -334,33 +335,32 @@ export function prepararLente(v: QuadroVisual) {
 }
 
 // ---------- PC lento: a qualidade se ajusta sozinha ----------
-// Mede o tempo de cada quadro; abaixo de ~40 quadros por segundo baixa a resolução aos
-// poucos, depois tira a sombra e os efeitos de lente. Sobrando folga, volta a subir.
+// Quem decide quando baixar e quando subir é escala-automatica.ts.
 export const ESCALA_BASE = renderer.getPixelRatio();
 export let escalaAgora = ESCALA_BASE;
 export let posLigado = true;
-export let mediaDoQuadro = 16;
-export let ultimoAjuste = 0;
-export let ultimoQuadroReal = 0;
+export const escalaAutomatica = criarEscalaAutomatica(FPS_ALVO);
 export let degrau = 0; // 0 normal · 1 sem sombra · 2 sem efeitos de lente
 export function trocarEscala(nova: number) {
   escalaAgora = nova;
+  // setPixelRatio já refaz o tamanho: chamar setSize em seguida alocava tudo duas vezes.
   renderer.setPixelRatio(nova);
   compositor.setPixelRatio(nova);
-  renderer.setSize(innerWidth, innerHeight);
-  compositor.setSize(innerWidth, innerHeight);
 }
+/**
+ * Compila os materiais da cena para onde ela é desenhada de verdade (o alvo do compositor, sem
+ * a curva de tons, que entra no fim). Compilar para a tela fazia outra versão de cada um, que
+ * nunca era usada, e a certa só nascia no primeiro quadro.
+ */
+export function compilarTudo() {
+  if (POS && posLigado) renderer.setRenderTarget(alvo);
+  renderer.compile(cena, camera);
+  renderer.setRenderTarget(null);
+}
+/** Primeiro a resolução cai (até a metade), depois a sombra, depois os efeitos de lente. */
 export function ajustarQualidade(agora: number) {
-  const passo = ultimoQuadroReal ? agora - ultimoQuadroReal : 16;
-  ultimoQuadroReal = agora;
-  if (passo > 1500) return; // aba escondida ou pausa longa: não conta
-  mediaDoQuadro += (Math.min(100, passo) - mediaDoQuadro) * 0.05;
-  if (agora - ultimoAjuste < 1500) return;
-  // A meta do nível (60 ou 30 quadros): primeiro a resolução cai (até a metade), depois a
-  // sombra, depois os efeitos de lente. Com folga, volta a subir até a do nível.
-  const meta = 1000 / QUALIDADE.fpsAlvo;
-  if (mediaDoQuadro > Math.max(meta * 1.12, 18)) {
-    ultimoAjuste = agora;
+  const ajuste = escalaAutomatica.quadro(agora, degrau === 2 || escalaAgora < ESCALA_BASE);
+  if (ajuste === 'baixar') {
     if (escalaAgora > 0.55) trocarEscala(Math.max(0.5, escalaAgora * 0.85));
     else if (degrau === 0) {
       degrau = 1;
@@ -370,12 +370,11 @@ export function ajustarQualidade(agora: number) {
       degrau = 2;
       posLigado = false;
     }
-  } else if (mediaDoQuadro < meta * 0.8 && agora - ultimoAjuste > 6000) {
-    ultimoAjuste = agora;
+  } else if (ajuste === 'subir') {
     if (degrau === 2) {
       degrau = 1;
       posLigado = true;
-    } else if (escalaAgora < ESCALA_BASE) trocarEscala(Math.min(ESCALA_BASE, escalaAgora / 0.85));
+    } else trocarEscala(Math.min(ESCALA_BASE, escalaAgora / 0.85));
   }
 }
 

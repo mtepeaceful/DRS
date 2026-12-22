@@ -74,20 +74,18 @@ AMBIENTE.registrar({
   },
 });
 AMBIENTE.registrar({ nome: 'cenario', animar: (v) => animarAmbiente(v.decorrido, v.dt) });
-AMBIENTE.registrar({
-  // A esfera de Las Vegas muda de cor.
-  nome: 'esfera',
-  animar(v) {
-    cena.traverse((o) => {
-      if (o.userData.esfera)
-        ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissive.setHSL(
-          (v.decorrido * 0.05) % 1,
-          0.9,
-          0.5,
-        );
-    });
-  },
+// A esfera de Las Vegas muda de cor. Procurada uma vez só: a cena tem centenas de objetos.
+const daEsfera: THREE.MeshStandardMaterial[] = [];
+cena.traverse((o) => {
+  if (o.userData.esfera) daEsfera.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
 });
+if (daEsfera.length)
+  AMBIENTE.registrar({
+    nome: 'esfera',
+    animar(v) {
+      for (const m of daEsfera) m.emissive.setHSL((v.decorrido * 0.05) % 1, 0.9, 0.5);
+    },
+  });
 AMBIENTE.registrar({
   nome: 'ceu-em-volta',
   fase: 'camera',

@@ -88,21 +88,35 @@ if (NOITE && QUALIDADE.luzesDeNoite > 0 && POSTES_DE_LUZ.length) {
   for (const p of POSTES_DE_LUZ) p.y = CHAO.H(p.x, p.z) + 13.6;
 }
 let quadrosDasLuzes = 0;
+const distancias = new Float64Array(luzes.length);
+const maisPerto: THREE.Vector3[] = [];
 export function acenderRefletores(perto: THREE.Vector3) {
   if (!luzes.length || quadrosDasLuzes++ % 8) return;
-  const ordem = POSTES_DE_LUZ.map((p) => [p.distanceToSquared(perto), p] as const)
-    .sort((a, b) => a[0] - b[0])
-    .slice(0, luzes.length);
-  luzes.forEach((l, k) => {
-    const alvo = ordem[k];
-    if (!alvo) {
-      l.intensity = 0;
-      return;
+  // Os mais perto, em ordem: são centenas de postes e no máximo 8 luzes.
+  distancias.fill(Infinity);
+  for (const p of POSTES_DE_LUZ) {
+    const d = p.distanceToSquared(perto);
+    let k = luzes.length - 1;
+    if (d >= (distancias[k] ?? 0)) continue;
+    for (; k > 0 && d < (distancias[k - 1] ?? 0); k -= 1) {
+      distancias[k] = distancias[k - 1] ?? Infinity;
+      maisPerto[k] = maisPerto[k - 1] ?? p;
     }
-    l.position.copy(alvo[1]);
+    distancias[k] = d;
+    maisPerto[k] = p;
+  }
+  for (let k = 0; k < luzes.length; k += 1) {
+    const l = luzes[k];
+    const alvo = maisPerto[k];
+    if (!l) continue;
+    if (!alvo || distancias[k] === Infinity) {
+      l.intensity = 0;
+      continue;
+    }
+    l.position.copy(alvo);
     // Some devagar na borda do grupo: a troca de poste não pisca.
     l.intensity = 380 * Math.min(1, (luzes.length - k) / 2);
-  });
+  }
 }
 
 // ---------- reflexo ao vivo: o carro reflete a pista, os muros e os outros carros ----------

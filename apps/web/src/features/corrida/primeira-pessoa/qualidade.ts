@@ -156,6 +156,10 @@ for (const chave of Object.keys(QUALIDADE) as (keyof Qualidade)[]) {
     typeof atual === 'boolean' ? v === '1' : Number(v);
 }
 
+/** A meta de quadros: em tela de toque, 30 em qualquer nível (gasta metade e não esquenta). */
+export const FPS_ALVO =
+  QUALIDADE.fpsAlvo === 30 || matchMedia('(pointer: coarse)').matches ? 30 : QUALIDADE.fpsAlvo;
+
 /** Escala de pixel inicial: a altura alvo do nível, sem passar do teto dele. */
 export function escalaInicial(alturaDaTela: number) {
   if (QUALIDADE.nivel === 'medio') return Math.min(devicePixelRatio, QUALIDADE.escalaMaxima);

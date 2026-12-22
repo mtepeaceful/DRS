@@ -334,6 +334,7 @@ export const faiscaEm = (x: number, y: number, z: number, vx: number, vz: number
   if (MAX) soltar(x, y, z, vx, vz);
 };
 function soltar(x: number, y: number, z: number, vx: number, vz: number) {
+  acesas = true;
   const i = proxima;
   proxima = (proxima + 1) % MAX;
   pos[i * 3] = x;
@@ -401,9 +402,12 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, co
   }
 }
 
+/** Alguma faísca ainda acesa: sem nenhuma, não há conta nem envio para a placa. */
+let acesas = false;
 /** As faíscas andam, caem e apagam (uma vez por quadro). */
 export function animarFaiscas(dt: number) {
-  if (!MAX) return;
+  if (!acesas) return;
+  acesas = false;
   for (let i = 0; i < MAX; i += 1) {
     if (vida[i]! <= 0) {
       // Apagada: some de vez (bem embaixo do chão), nem a oclusão a enxerga.
@@ -411,6 +415,7 @@ export function animarFaiscas(dt: number) {
       pos[i * 3 + 1] = -1e4;
       continue;
     }
+    acesas = true;
     vida[i] = vida[i]! - dt;
     vel[i * 3 + 1] = vel[i * 3 + 1]! - 9.8 * dt;
     vel[i * 3] = vel[i * 3]! * (1 - dt * 2);

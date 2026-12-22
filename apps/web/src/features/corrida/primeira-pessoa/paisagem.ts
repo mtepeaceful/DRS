@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHUVA, ID, MEIA, hora } from './contexto';
 import { cena, leve, sorte } from './cena';
-import { NOITE } from './ceu';
+import { HORIZONTE, NOITE } from './ceu';
+import { AMBIENTE } from './ambiente';
+import { CLIMA } from './clima';
 import { paraTextura, ruido, tela } from './texturas';
 import { AREIA, FLORESTA, LIVRE, MARCA, RUA, livreDeObra, mx, mz, ocupado } from './tracado3d';
 import { aguas, naAgua, std } from './chao';
@@ -212,7 +214,7 @@ function fachadaDe(tipo: TipoDePredio) {
       envMapIntensity: tipo === 'vidro' ? 1.2 : 0.3,
       emissiveMap: acende ? janelas : null,
       emissive: acende ? '#ffffff' : '#000000',
-      emissiveIntensity: NOITE ? 1.4 : 0.6,
+      emissiveIntensity: NOITE ? 1 : 0.6,
       side: THREE.FrontSide,
     });
     const pr = new THREE.Mesh(mergeGeometries(geos)!, mat);
@@ -421,7 +423,8 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
   ])!;
   const nn = geo.getAttribute('normal') as THREE.BufferAttribute;
   for (let k = 0; k < nn.count; k += 1) nn.setXYZ(k, 0.25, 0.95, 0.15);
-  const mat = new THREE.MeshBasicMaterial({
+  // Recebe a luz da cena: com o céu fechado ou no fim da tarde, escurece junto com o resto.
+  const mat = new THREE.MeshLambertMaterial({
     map: t,
     alphaTest: 0.5,
     alphaToCoverage: MSAA,
@@ -513,18 +516,33 @@ if (MARCA !== 'neon') {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
   t.repeat.x = 3;
-  const anel = new THREE.Mesh(
-    new THREE.CylinderGeometry(3800, 3800, 420, 64, 1, true),
-    new THREE.MeshBasicMaterial({
-      map: t,
-      transparent: true,
-      side: THREE.BackSide,
-      fog: false,
-      color: hora === 'entardecer' ? '#e8b99a' : '#ffffff',
-      opacity: CHUVA ? 0.35 : 0.85,
-      depthWrite: false,
-    }),
-  );
+  const serra = new THREE.MeshBasicMaterial({
+    map: t,
+    transparent: true,
+    side: THREE.BackSide,
+    fog: false,
+    color: hora === 'entardecer' ? '#e8b99a' : '#ffffff',
+    opacity: CHUVA ? 0.35 : 0.85,
+    depthWrite: false,
+  });
+  if (QUALIDADE.fotos) {
+    // Com céu de foto, a serra é o próprio ar do horizonte, um pouco mais escuro: some no
+    // céu como longe de verdade, e fecha junto quando a tempestade chega.
+    const base = new THREE.Color(NOITE ? '#141a26' : AREIA ? '#b9a27f' : '#7d93a6');
+    const ganho = new THREE.Color(1 / base.r, 1 / base.g, 1 / base.b).multiplyScalar(0.72);
+    serra.color.copy(HORIZONTE).multiply(ganho);
+    if (CLIMA.podeMudar && !CHUVA) {
+      const ar = cena.fog as THREE.FogExp2;
+      AMBIENTE.registrar({
+        nome: 'serra',
+        animar() {
+          serra.color.copy(ar.color).multiply(ganho);
+          serra.opacity = 0.85 - 0.5 * CLIMA.nublado;
+        },
+      });
+    }
+  }
+  const anel = new THREE.Mesh(new THREE.CylinderGeometry(3800, 3800, 420, 64, 1, true), serra);
   anel.position.set(mx, 170, mz);
   anel.renderOrder = -30;
   cena.add(anel);

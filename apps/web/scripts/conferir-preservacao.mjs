@@ -149,7 +149,12 @@ function preparar(sorte) {
         semDesenhar() {
             if (window.desenhos) return;
             window.desenhos = [DBG.renderer.render, DBG.compositor.render];
-            DBG.renderer.render = () => {};
+            // Só a cena da corrida: os desenhos pequenos (mistura dos reflexos) mudam poucas
+            // vezes e fazem falta na foto que vem depois.
+            const [desenhar] = window.desenhos;
+            DBG.renderer.render = function (cena, ...resto) {
+                if (cena !== DBG.cena) desenhar.call(this, cena, ...resto);
+            };
             DBG.compositor.render = () => {};
         },
         desenhar() {

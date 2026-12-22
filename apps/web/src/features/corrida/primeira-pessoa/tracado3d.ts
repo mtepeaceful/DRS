@@ -250,7 +250,8 @@ for (const l of [1, -1] as const) {
   const desejo = new Float64Array(N);
   for (let k = 0; k < N; k += 1) {
     if (RUA) desejo[k] = meia(k) + 2.2 + (ZEBRA[l][k] ? 1.2 : 0);
-    else desejo[k] = Math.max(meia(k) + 10, meia(k) + 4 + em(BRITA[l], k) + 6);
+    // Muro perto da pista (o que dá a sensação de velocidade): 6 m nas retas, logo depois da brita nas curvas.
+    else desejo[k] = Math.max(meia(k) + 6, meia(k) + 3 + em(BRITA[l], k) + 4);
     const pd = l === PIT_L ? pitDist(k) : null;
     // Na reta dos boxes o muro deste lado é o muro dos boxes (entre a pista e a pit lane).
     if (pd !== null && Math.abs(naReta(k)!) / PIT_MEIA <= 0.8) desejo[k] = meia(k) + 3;

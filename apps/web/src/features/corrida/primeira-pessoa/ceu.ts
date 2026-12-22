@@ -26,7 +26,7 @@ const NUVENS = (() => {
   if (hora === 'noite') return { cobertura: 0.25, densidade: 0.2, altura: 0.6, inicio: h };
   if (hora === 'entardecer')
     return { cobertura: 0.35 + acaso * 0.2, densidade: 0.45, altura: 0.55, inicio: h };
-  return { cobertura: 0.18 + acaso * 0.3, densidade: 0.35 + acaso * 0.2, altura: 0.5, inicio: h };
+  return { cobertura: 0.22 + acaso * 0.28, densidade: 0.35 + acaso * 0.2, altura: 0.5, inicio: h };
 })();
 export function montarCeu() {
   const ceu = new Sky();
@@ -56,7 +56,7 @@ cena.add(ceu);
 export const HORIZONTE = new THREE.Color(
   NOITE0 ? '#0c1220' : CHUVA ? '#9aa3ab' : hora === 'entardecer' ? '#e0b08a' : '#b4cce6',
 );
-cena.fog = new THREE.FogExp2(HORIZONTE, CHUVA ? 0.0042 : hora === 'entardecer' ? 0.0011 : 0.00085);
+cena.fog = new THREE.FogExp2(HORIZONTE, CHUVA ? 0.0042 : hora === 'entardecer' ? 0.0014 : 0.0011);
 if (QUALIDADE.atmosfera) arComProfundidade();
 
 /**

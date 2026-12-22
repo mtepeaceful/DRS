@@ -311,8 +311,9 @@ export const asfaltoPista = std({
   map: asfaltoCor,
   normalMap: asfaltoNormal,
   roughnessMap: asfaltoAspereza,
-  normalScale: new THREE.Vector2(0.5, 0.5),
-  color: CHUVA ? '#8d8a86' : '#dcd6cc',
+  // Asfalto de pista é liso: o grão quase não aparece de longe, só o brilho fosco.
+  normalScale: new THREE.Vector2(0.2, 0.2),
+  color: CHUVA ? '#8d8a86' : '#d2d0cc',
   roughness: CHUVA ? 0.35 : 1,
   envMapIntensity: CHUVA ? 2.4 : 0.12,
 });
@@ -405,6 +406,24 @@ faixa(
 }
 // Zebras: as mesmas do 2D (dentro no ápice, fora na saída).
 export const zebraMat = std({ map: zebraCor, roughness: 0.55 });
+// Faixa adicional depois da zebra: pintura verde lisa no chão (área de escape pintada),
+// esticada um pouco depois do fim da zebra, como nas saídas de curva de verdade.
+{
+  const perto = (l: 1 | -1, i: number) => {
+    for (let d = -3; d <= 6; d += 1) if (em(ZEBRA[l], (i - d + N) % N) === 1) return true;
+    return false;
+  };
+  const verde = std({ color: CHUVA ? '#1d4a33' : '#2c6b47', roughness: 0.5 });
+  for (const l of [1, -1] as const)
+    faixa(
+      (i) => l * (meia(i) + 1.5),
+      (i) => l * Math.min(meia(i) + 4.2, ateLado(l, i) - 0.2),
+      (i) => perto(l, i) && ateLado(l, i) > meia(i) + 2.5,
+      verde,
+      0.045,
+      6,
+    );
+}
 for (const l of [1, -1] as const)
   faixa(
     (i) => l * (meia(i) - 0.05),

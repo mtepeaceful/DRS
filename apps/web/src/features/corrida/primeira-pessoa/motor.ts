@@ -114,6 +114,7 @@ import {
   SESSOES,
 } from './corrida3d';
 import { RPM_MAX, RPM_SOBE, marchaCerta, rpmDe } from './cambio';
+import { atualizarEtiquetas, atualizarTorre, type InfoDoCarro } from './hud-transmissao';
 import { DENTRO, LADO_DA_VAGA_3D, PILOTO, idx, ladoDoPiloto, ladosDoQuadro } from './piloto';
 import {
   DURACAO_Q,
@@ -135,6 +136,11 @@ interface Carro3D extends Carro {
   /** O caminho (m) no quadro anterior e a velocidade de verdade nele (m/s). */
   sAlvoAntes?: number;
   vNoCaminho?: number;
+  /** Velocidade de lado suavizada (só para o rumo do bico). */
+  vlRumo?: number;
+  /** Rumo filtrado (alfa-beta) e o giro dele (rad/s). */
+  rumoF?: number;
+  giroF?: number;
   /** Progresso suave (m) e velocidade (m/s): segue o quadro sem o degrau da troca de setor. */
   p3?: number;
   v3: number;
@@ -210,6 +216,19 @@ function colocar(
     while (rumo - c.rumoAnterior < -Math.PI) rumo += Math.PI * 2;
   }
   c.rumoAnterior = rumo;
+  // Filtro alfa-beta no rumo: tira o tremido de quadro a quadro (o caminho anda aos
+  // degrauzinhos) sem atrasar o bico na curva (ele acompanha o giro constante).
+  if (c.rumoF === undefined || dt <= 0 || Math.abs(rumo - c.rumoF) > 0.6) {
+    c.rumoF = rumo;
+    c.giroF = 0;
+  } else {
+    const previsto = c.rumoF + (c.giroF ?? 0) * dt;
+    const erro = rumo - previsto;
+    c.rumoF = previsto + 0.3 * erro;
+    c.giroF = (c.giroF ?? 0) + (0.05 * erro) / dt;
+  }
+  if (Number.isFinite(c.rumoF)) rumo = c.rumoF;
+  else delete c.rumoF;
   const v = kmh / 3.6;
   // Força lateral (g) e longitudinal (g) do que o carro está fazendo agora.
   const gLat = (v * v * emCurva) / 9.81;
@@ -222,7 +241,7 @@ function colocar(
   c.deriva = (c.deriva ?? 0) + (derivaAlvo - (c.deriva ?? 0)) * k;
   c.inclinaChassi =
     (c.inclinaChassi ?? 0) +
-    (Math.max(-0.03, Math.min(0.03, gLat * 0.0045)) - (c.inclinaChassi ?? 0)) * k;
+    (Math.max(-0.045, Math.min(0.045, gLat * 0.0065)) - (c.inclinaChassi ?? 0)) * k;
   c.arfaChassi =
     (c.arfaChassi ?? 0) +
     (Math.max(-0.025, Math.min(0.015, Math.max(-6, Math.min(3, gLong)) * 0.0035)) -
@@ -289,6 +308,21 @@ function relogioInicial() {
 
 // ---------- painel ----------
 const el = (id: string) => document.getElementById(id)!;
+const INFO_DO_CARRO: InfoDoCarro = {
+  sigla: (k) =>
+    (DTO.carros[k]?.piloto?.sigla ?? DTO.carros[k]?.nome.slice(0, 10) ?? `#${k + 1}`).toUpperCase(),
+  cor: (k) => CORES[k] ?? '#fff',
+};
+// Tela limpa: os botões de câmera somem 2,5 s depois do último movimento do mouse/toque.
+let ocioso = 0;
+const acordarHud = () => {
+  document.body.dataset.ocioso = 'nao';
+  clearTimeout(ocioso);
+  ocioso = window.setTimeout(() => (document.body.dataset.ocioso = 'sim'), 2500);
+};
+for (const ev of ['pointermove', 'pointerdown', 'keydown'] as const)
+  window.addEventListener(ev, acordarHud, { passive: true });
+acordarHud();
 const hud = document.getElementById('hud')!;
 let marcha = 1;
 let trocando = 0;
@@ -573,6 +607,11 @@ let ultimo = performance.now();
 let giro = 0;
 let rolagem = 0;
 let arfagem = 0;
+// Câmera de trás: segue o rumo do carro com atraso (mola), na altura do carro e com o
+// horizonte reto. Na curva o carro escorrega para o lado da tela e mostra a lateral, e a
+// carroceria rola e quica na frente da câmera (antes a câmera era presa no carro: tudo
+// parecia andar num trilho).
+const camDeTras = { rumo: 0, vel: 0, y: 0, k: -1 };
 let kmhAnterior = 0;
 let tunel = 0;
 let ultimoQuadro: QuadroDaCorrida | null = null;
@@ -624,14 +663,22 @@ function moverCarro(
     // km/h do quadro: senão o carro anda de lado como caranguejo quando freia por trás de outro.
     if (dt > 0 && c.sAlvoAntes !== undefined) {
       const andou = sAlvo - c.sAlvoAntes;
-      if (Math.abs(andou) < 60) c.vNoCaminho = andou / dt;
+      // Suavizada: o caminho anda aos degraus (correções do quadro) e o bico tremia
+      // de um quadro para o outro.
+      if (Math.abs(andou) < 60)
+        c.vNoCaminho =
+          c.vNoCaminho === undefined
+            ? andou / dt
+            : c.vNoCaminho + (andou / dt - c.vNoCaminho) * Math.min(1, dt * 5);
     }
     if (dt > 0) c.sAlvoAntes = sAlvo;
     const frente = Math.max(1, c.vNoCaminho ?? v);
     const i = idx(sAlvo);
     const tx = Math.cos(p.rumo),
       tz = -Math.sin(p.rumo);
-    rumo = -Math.atan2(frente * tz + (c.vl ?? 0) * NZ(i), frente * tx + (c.vl ?? 0) * NX(i));
+    c.vlRumo = (c.vlRumo ?? 0) + ((c.vl ?? 0) - (c.vlRumo ?? 0)) * Math.min(1, dt * 5);
+    if (!Number.isFinite(c.vlRumo)) c.vlRumo = 0;
+    rumo = -Math.atan2(frente * tz + c.vlRumo * NZ(i), frente * tx + c.vlRumo * NX(i));
   }
   const ds =
     c.sAnterior === undefined ? 0 : Math.hypot(x - c.raiz.position.x, z - c.raiz.position.z);
@@ -644,6 +691,17 @@ function moverCarro(
   // Compressão: o carro no fundo de uma descida/ondulação (a pista sobe dos dois lados).
   const compressao = pit ? 0 : alturaEm(sPista - 12) + alturaEm(sPista + 12) - 2 * alturaEm(sPista);
   animarCarro(c, c.gLong ?? 0, kmh, dt, compressao);
+  // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica rápido, uns
+  // 2 a 3 quadros por batida, como nos vídeos onboard).
+  if (!pit && kmh > 25 && !calmo) {
+    const l = (Math.sign(c.lado) || 1) as 1 | -1;
+    if (ZEBRA[l][idx(sPista)] === 1 && Math.abs(c.lado) > meiaEm(sPista) - 1.15) {
+      // Ondas de ~3 m: a 30 quadros/s não vira chiado (dente curto demais pisca).
+      const batida = Math.sin(sPista * 2.1) * (0.6 + 0.4 * Math.sin(sPista * 0.7));
+      c.raiz.rotation.x += l * 0.012 * batida;
+      c.raiz.position.y += 0.012 * Math.abs(batida);
+    }
+  }
   c.kmh = kmh;
   c.noPit = Boolean(pit);
   if (spray && kmh > 60 && c.raiz.visible) {
@@ -919,6 +977,7 @@ function quadro(agora: number) {
   let textoPos: string;
   let textoVolta: string;
   let asaAberta = false;
+  let bateria: number | null = null;
   if (MODO === 'corrida') {
     const Q = quadroDaCorrida(DTO, VOLTAS, relogio, pista, mapa, { voce: VOCE });
     ultimoQuadro = Q;
@@ -1039,6 +1098,8 @@ function quadro(agora: number) {
         });
     textoPos = `P${Q.carros[VOCE]!.posicao}`;
     textoVolta = `VOLTA ${Math.min(TOTAL, Q.volta)}/${TOTAL}`;
+    atualizarTorre(Q, focado.k, TOTAL, circuito.tempoDaVolta, INFO_DO_CARRO, decorrido);
+    bateria = Q.carros[focado.k]!.bateria;
     // Telões (a cada segundo) e o público: pula na largada e quando o carro em foco ganha posição.
     if (decorrido - ultimoTelao > 1) {
       ultimoTelao = decorrido;
@@ -1222,6 +1283,38 @@ function quadro(agora: number) {
     camera.position.copy(posicao);
     camera.up.set(0, 1, 0);
     camera.lookAt(centro);
+  } else if (CAMERA === 'chase') {
+    const r = foco.raiz;
+    let alvo = r.rotation.y;
+    if (camDeTras.k !== foco.k || !Number.isFinite(camDeTras.rumo)) {
+      camDeTras.rumo = alvo;
+      camDeTras.vel = 0;
+      camDeTras.y = r.position.y;
+      camDeTras.k = foco.k;
+    }
+    while (alvo - camDeTras.rumo > Math.PI) alvo -= Math.PI * 2;
+    while (alvo - camDeTras.rumo < -Math.PI) alvo += Math.PI * 2;
+    // Mola criticamente amortecida (~0,25 s para alcançar o carro). O atraso mostrado é
+    // limitado de forma suave (tanh, até ~13°): sem trava dura, que dava tranco na curva.
+    const w = calmo ? 30 : 10;
+    const acc = w * w * (alvo - camDeTras.rumo) - 2 * w * camDeTras.vel;
+    camDeTras.vel += acc * Math.min(dt, 0.05);
+    camDeTras.rumo += camDeTras.vel * Math.min(dt, 0.05);
+    const limite = 0.22;
+    const atraso = limite * Math.tanh((alvo - camDeTras.rumo) / limite);
+    // Altura: acompanha subidas e descidas, mas sem o quique do carro.
+    camDeTras.y += (r.position.y - camDeTras.y) * Math.min(1, dt * 10);
+    const giro = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), alvo - atraso);
+    const base = new THREE.Vector3(r.position.x, camDeTras.y, r.position.z);
+    camera.position.copy(pose.pos).applyQuaternion(giro).add(base);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(pose.olha.clone().applyQuaternion(giro).add(base));
+  } else if (CAMERA === 'tcam' || CAMERA === 'halo') {
+    // Câmeras presas no carro (no santantônio e em cima do halo): firmes nele. Quem inclina e
+    // balança é o mundo, como na transmissão.
+    camera.position.copy(pose.pos).applyMatrix4(foco.raiz.matrixWorld);
+    camera.up.set(0, 1, 0).transformDirection(foco.raiz.matrixWorld);
+    camera.lookAt(pose.olha.clone().applyMatrix4(foco.raiz.matrixWorld));
   } else {
     camera.position
       .copy(pose.pos)
@@ -1257,6 +1350,10 @@ function quadro(agora: number) {
 
   const rpm = rpmDe(kmh, marcha);
   el('kmh').textContent = String(Math.round(kmh));
+  el('rpm').textContent = String(Math.round(rpm / 50) * 50);
+  el('ers').style.setProperty('--ers', String(Math.max(0, Math.min(1, (bateria ?? 0) / 100))));
+  el('ers').hidden = bateria === null;
+  el('ers-texto').hidden = bateria === null;
   el('marcha').textContent = limitador ? 'L' : kmh < 1 ? 'N' : String(marcha);
   el('leds').style.setProperty(
     '--rpm',
@@ -1295,6 +1392,7 @@ function quadro(agora: number) {
   refazerReflexo(foco.raiz);
   animarFaiscas(dt);
   prepararLente();
+  if (MODO === 'corrida') atualizarEtiquetas(camera, outros, foco.k, INFO_DO_CARRO);
   if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);
   if (MEDIR) medir();

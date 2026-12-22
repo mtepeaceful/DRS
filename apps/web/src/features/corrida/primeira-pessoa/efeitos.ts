@@ -9,9 +9,10 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { CHUVA, hora, q } from './contexto';
 import { cena, leve, renderer } from './cena';
-import { NOITE, solDir } from './ceu';
+import { CEU, type CeuDeFoto, NOITE, solDir } from './ceu';
 import { SOL } from './luz';
 import { QUALIDADE } from './qualidade';
+import { CLIMA } from './clima';
 import { camera } from './cameras';
 import { MIRAGEM } from './ambientacao';
 
@@ -61,10 +62,12 @@ export const lente = new ShaderPass({
     raios: { value: 0 },
     // Miragem do deserto: onde está o horizonte na tela (y) e a força.
     miragem: { value: new THREE.Vector2(0.5, 0) },
+    // O carro em foco na tela (caixa em 0..1: x0, y0, x1, y1): fica sempre nítido.
+    nitido: { value: new THREE.Vector4(0, 0, 0, 0) },
   },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; uniform vec4 nitido; varying vec2 vUv;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
     vec2 uv = vUv;
@@ -77,11 +80,17 @@ export const lente = new ShaderPass({
     vec2 centro = vec2(0.5,0.55); vec2 d = uv-centro; float r = length(d);
     // Borrão radial nas bordas e mais forte no chão perto da câmera (asfalto passando rápido).
     float forca = velocidade*(smoothstep(0.18,0.75,r)*0.045 + smoothstep(0.32,0.0,uv.y)*0.035);
+    // O carro em foco não borra (nem separa as cores): só a pista e o cenário.
+    vec2 folga = vec2(0.03);
+    vec2 dentroDoCarro = smoothstep(nitido.xy - folga, nitido.xy, uv) * smoothstep(nitido.zw + folga, nitido.zw, uv);
+    float carro = dentroDoCarro.x * dentroDoCarro.y;
+    forca *= 1.0 - carro;
+    float separar = 0.0025 * (1.0 - carro);
     vec3 cor = vec3(0.0); float soma = 0.0;
     for (int k=0;k<12;k++){ if(k>=amostras) break; float t=float(k)/float(amostras); cor += texture2D(tDiffuse, uv - d*forca*t).rgb; soma+=1.0; }
     cor/=soma;
-    cor.r = mix(cor.r, texture2D(tDiffuse, uv + d*0.0025*r).r, 0.5);
-    cor.b = mix(cor.b, texture2D(tDiffuse, uv - d*0.0025*r).b, 0.5);
+    cor.r = mix(cor.r, texture2D(tDiffuse, uv + d*separar*r).r, 0.5);
+    cor.b = mix(cor.b, texture2D(tDiffuse, uv - d*separar*r).b, 0.5);
     if (raios > 0.0) {
       // Raios de sol: o que é claro (céu) arrastado na direção do sol; árvores e prédios
       // cortam a luz em fachos.
@@ -90,13 +99,31 @@ export const lente = new ShaderPass({
       float perto = smoothstep(0.55, 0.0, length((vUv - solTela)*vec2(1.6,1.0)));
       cor += vec3(1.0,0.78,0.5) * luz/24.0 * raios * perto * perto;
     }
-    if (chuva > 0.5) {
+    if (chuva > 0.01) {
       // Riscos de chuva passando pela tela (rápidos, finos, inclinados pela velocidade).
       vec2 p = vec2(vUv.x*90.0 + vUv.y*(8.0+velocidade*20.0), vUv.y*3.0 + tempo*6.0);
       float coluna = floor(p.x); float fase = h(vec2(coluna,1.0));
-      float gota = smoothstep(0.92,1.0,fract(p.y + fase*7.0)) * step(0.55, fase) * smoothstep(0.45,0.0,abs(fract(p.x)-0.5));
-      cor = mix(cor, vec3(0.82,0.86,0.9), gota*0.35);
-      cor = mix(cor, vec3(0.6,0.64,0.68), 0.12);
+      float gota = smoothstep(0.92,1.0,fract(p.y + fase*7.0)) * step(1.0 - 0.22*chuva, fase) * smoothstep(0.45,0.0,abs(fract(p.x)-0.5));
+      cor = mix(cor, vec3(0.82,0.86,0.9), gota*0.2);
+      cor = mix(cor, vec3(0.6,0.64,0.68), 0.12*chuva);
+      // Gotas na lente: cada gota distorce o que está atrás (lente de água) e, com o carro
+      // rápido, escorre para fora do meio da tela até sumir.
+      vec2 g = vUv*vec2(16.0,9.0);
+      vec2 cel = floor(g); vec2 f = fract(g)-0.5;
+      float sorteio = h(cel+3.7);
+      float vida = fract(tempo*(0.08+velocidade*0.25) + sorteio*7.0);
+      vec2 meio = (vec2(h(cel+1.3), h(cel+8.1))-0.5)*0.5 + normalize(d+1e-4)*vida*velocidade*0.9;
+      float raio = mix(0.1,0.26,h(cel+5.0))*(1.0-vida*0.5);
+      float dd = length(f-meio);
+      float existe = step(sorteio, 0.28*chuva);
+      float dentro = existe*smoothstep(raio, raio*0.8, dd);
+      // A gota clareia e amacia o que está atrás, com um brilho no alto e a borda escura.
+      vec2 rel = (f-meio)/max(raio,0.01);
+      float brilho = smoothstep(0.35, 0.0, length(rel - vec2(-0.3, 0.35)));
+      float borda = existe*smoothstep(raio*0.6, raio, dd)*smoothstep(raio*1.08, raio*0.95, dd);
+      cor = mix(cor, cor*1.08 + 0.03, dentro*0.8);
+      cor += dentro*brilho*0.25;
+      cor *= 1.0 - borda*0.18;
     }
     float vin = smoothstep(0.95,0.35,r);
     cor *= mix(0.72,1.0,vin);
@@ -106,12 +133,110 @@ export const lente = new ShaderPass({
 compositor.addPass(lente);
 compositor.addPass(new OutputPass());
 if (!leve) compositor.addPass(new SMAAPass());
+/**
+ * Acerto de cor por clima (o "LUT"): saturação, contraste, cor nas sombras e nas luzes,
+ * e grão. O modo foto troca o acerto na hora; ?lut= escolhe um na URL.
+ */
+export const ACERTOS = {
+  neutro: { saturacao: 0.94, contraste: 1.04, sombra: [1, 1, 1], luz: [1, 0.995, 0.975], grao: 0 },
+  transmissao: {
+    saturacao: 1.04,
+    contraste: 1.1,
+    sombra: [0.97, 1, 1.04],
+    luz: [1.03, 1, 0.95],
+    grao: 0.012,
+  },
+  nublado: {
+    saturacao: 0.9,
+    contraste: 1.08,
+    sombra: [0.96, 1, 1.05],
+    luz: [1, 1, 1.01],
+    grao: 0.014,
+  },
+  dourado: {
+    saturacao: 1.08,
+    contraste: 1.08,
+    sombra: [0.92, 0.95, 1.06],
+    luz: [1.08, 0.98, 0.86],
+    grao: 0.012,
+  },
+  tempestade: {
+    saturacao: 0.78,
+    contraste: 1.12,
+    sombra: [0.94, 1, 1.06],
+    luz: [0.98, 1, 1.03],
+    grao: 0.02,
+  },
+  noite: {
+    saturacao: 0.92,
+    contraste: 1.1,
+    sombra: [0.9, 0.96, 1.12],
+    luz: [1.04, 1, 0.94],
+    grao: 0.025,
+  },
+  cinema: {
+    saturacao: 0.86,
+    contraste: 1.16,
+    sombra: [0.9, 1.0, 1.08],
+    luz: [1.08, 1.0, 0.9],
+    grao: 0.03,
+  },
+  'preto-e-branco': { saturacao: 0, contraste: 1.2, sombra: [1, 1, 1], luz: [1, 1, 1], grao: 0.03 },
+} as const;
+export type Acerto = keyof typeof ACERTOS;
+const ACERTO_DO_CEU: Record<CeuDeFoto, Acerto> = {
+  sol: 'transmissao',
+  nublado: 'nublado',
+  entardecer: 'dourado',
+  tempestade: 'tempestade',
+  noite: 'noite',
+};
 export const cor = new ShaderPass({
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: {
+    tDiffuse: { value: null },
+    saturacao: { value: 0.94 },
+    contraste: { value: 1.04 },
+    sombra: { value: new THREE.Vector3(1, 1, 1) },
+    luz: { value: new THREE.Vector3(1, 0.995, 0.975) },
+    grao: { value: 0 },
+    clarear: { value: 1 },
+    tempo: { value: 0 },
+  },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; float l=dot(c,vec3(0.299,0.587,0.114)); c=mix(vec3(l),c,0.94); c=smoothstep(-0.03,1.02,c); c*=vec3(1.0,0.995,0.975); gl_FragColor=vec4(c,1.0);} `,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float saturacao; uniform float contraste; uniform vec3 sombra; uniform vec3 luz; uniform float grao; uniform float clarear; uniform float tempo; varying vec2 vUv;
+  void main(){
+    vec3 c = texture2D(tDiffuse,vUv).rgb * clarear;
+    float l = dot(c, vec3(0.299,0.587,0.114));
+    c = mix(vec3(l), c, saturacao);
+    c = (c - 0.5) * contraste + 0.5;
+    c *= mix(sombra, luz, smoothstep(0.0, 0.8, l));
+    float n = fract(sin(dot(vUv * 913.0 + tempo, vec2(12.9898,78.233))) * 43758.5453) - 0.5;
+    c += n * grao;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+  }`,
 });
+/** Põe um acerto de cor (modo foto e clima). */
+export function usarAcerto(nome: Acerto) {
+  const a = ACERTOS[nome];
+  const u = cor.uniforms as Record<
+    'saturacao' | 'contraste' | 'sombra' | 'luz' | 'grao',
+    THREE.IUniform
+  >;
+  u.saturacao.value = a.saturacao;
+  u.contraste.value = a.contraste;
+  (u.sombra.value as THREE.Vector3).set(a.sombra[0], a.sombra[1], a.sombra[2]);
+  (u.luz.value as THREE.Vector3).set(a.luz[0], a.luz[1], a.luz[2]);
+  u.grao.value = a.grao;
+}
+const pedido = q.get('lut');
+usarAcerto(
+  pedido && pedido in ACERTOS
+    ? (pedido as Acerto)
+    : QUALIDADE.fotos
+      ? ACERTO_DO_CEU[CEU]
+      : 'neutro',
+);
 compositor.addPass(cor);
 
 // Raios de sol (entardecer) e miragem: o motor chama antes de desenhar.
@@ -119,6 +244,9 @@ const FORCA_DOS_RAIOS =
   !QUALIDADE.atmosfera || CHUVA || NOITE ? 0 : hora === 'entardecer' ? 0.35 : 0;
 const ponto = new THREE.Vector3();
 export function prepararLente() {
+  (lente.uniforms.chuva as THREE.IUniform<number>).value = CLIMA.chuva;
+  const tempoDoGrao = cor.uniforms.tempo as THREE.IUniform<number>;
+  tempoDoGrao.value = (tempoDoGrao.value + 0.37) % 97;
   const u = lente.uniforms as Record<'solTela' | 'raios' | 'miragem', THREE.IUniform>;
   if (MIRAGEM) {
     camera.getWorldDirection(ponto);
@@ -187,3 +315,45 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 });
+
+// A caixa do carro em foco na tela (para o borrão de velocidade não pegar nele).
+const caixaDoCarro = new THREE.Box3();
+const cantoNaTela = new THREE.Vector3();
+export function carroNitido(raiz: THREE.Object3D | null) {
+  const v = (lente.uniforms.nitido as THREE.IUniform<THREE.Vector4>).value;
+  if (!raiz || !raiz.visible) {
+    v.set(0, 0, 0, 0);
+    return;
+  }
+  let local = raiz.userData.caixaLocal as THREE.Box3 | undefined;
+  if (!local) {
+    raiz.updateMatrixWorld(true);
+    local = new THREE.Box3().setFromObject(raiz).applyMatrix4(raiz.matrixWorld.clone().invert());
+    raiz.userData.caixaLocal = local;
+  }
+  caixaDoCarro.makeEmpty();
+  let atras = false;
+  for (let i = 0; i < 8; i += 1) {
+    cantoNaTela
+      .set(
+        i & 1 ? local.max.x : local.min.x,
+        i & 2 ? local.max.y : local.min.y,
+        i & 4 ? local.max.z : local.min.z,
+      )
+      .applyMatrix4(raiz.matrixWorld)
+      .project(camera);
+    // Canto atrás da câmera (câmera dentro do carro): a caixa vale a tela de baixo inteira.
+    if (cantoNaTela.z > 1) atras = true;
+    caixaDoCarro.expandByPoint(cantoNaTela);
+  }
+  if (atras) {
+    v.set(0, 0, 1, 0.45);
+    return;
+  }
+  v.set(
+    caixaDoCarro.min.x * 0.5 + 0.5,
+    caixaDoCarro.min.y * 0.5 + 0.5,
+    caixaDoCarro.max.x * 0.5 + 0.5,
+    caixaDoCarro.max.y * 0.5 + 0.5,
+  );
+}

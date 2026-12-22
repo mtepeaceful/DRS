@@ -37,6 +37,10 @@ export interface Qualidade {
   pedrinhas: number;
   /** Efeitos do carro: disco em brasa, faísca, luz de chuva. */
   efeitosDoCarro: boolean;
+  /** Céu de foto (HDR), texturas fotográficas e árvores de verdade (arquivos CC0). */
+  fotos: boolean;
+  /** Paredões de floresta: fileiras de árvores atrás do muro (quantas fileiras). */
+  fileirasDeArvores: number;
 }
 
 const TABELA: Record<NivelDaCorrida, Qualidade> = {
@@ -62,6 +66,8 @@ const TABELA: Record<NivelDaCorrida, Qualidade> = {
     tufos: 0,
     pedrinhas: 0,
     efeitosDoCarro: false,
+    fotos: false,
+    fileirasDeArvores: 0,
   },
   medio: {
     nivel: 'medio',
@@ -85,6 +91,8 @@ const TABELA: Record<NivelDaCorrida, Qualidade> = {
     tufos: 6000,
     pedrinhas: 4000,
     efeitosDoCarro: true,
+    fotos: false,
+    fileirasDeArvores: 2,
   },
   alto: {
     nivel: 'alto',
@@ -108,6 +116,8 @@ const TABELA: Record<NivelDaCorrida, Qualidade> = {
     tufos: 8000,
     pedrinhas: 6000,
     efeitosDoCarro: true,
+    fotos: true,
+    fileirasDeArvores: 4,
   },
   ultra: {
     nivel: 'ultra',
@@ -131,6 +141,8 @@ const TABELA: Record<NivelDaCorrida, Qualidade> = {
     tufos: 14000,
     pedrinhas: 10000,
     efeitosDoCarro: true,
+    fotos: true,
+    fileirasDeArvores: 6,
   },
 };
 

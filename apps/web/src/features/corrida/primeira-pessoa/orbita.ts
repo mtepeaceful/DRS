@@ -109,6 +109,12 @@ export function criarOrbita(elemento: HTMLElement, aoMexer?: () => void) {
   return {
     voltarParaTras,
     aproximar,
+    /** Vai para um ângulo pronto (modo foto). */
+    definir(o: Partial<Orbita>) {
+      Object.assign(alvo, o);
+      alvo.elevacao = prender(alvo.elevacao, ELEVACAO.min, ELEVACAO.max);
+      alvo.distancia = prender(alvo.distancia, DISTANCIA.min, DISTANCIA.max);
+    },
     /** Gira pelo teclado (setas com Shift, por exemplo). */
     girar(radianos: number) {
       alvo.azimute += radianos;

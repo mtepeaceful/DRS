@@ -123,3 +123,30 @@ export function atualizarEtiquetas(
     e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -100%)`;
   });
 }
+
+/** Faixa no alto, no meio: "TEMPESTADE CHEGANDO" (some sozinha em alguns segundos). */
+let faixaDoClima: HTMLDivElement | null = null;
+export function avisoDoClima(segundos: number, ingles: boolean) {
+  if (!faixaDoClima) {
+    if (segundos <= 0) return;
+    faixaDoClima = document.createElement('div');
+    faixaDoClima.textContent = ingles ? 'STORM INCOMING' : 'TEMPESTADE CHEGANDO';
+    Object.assign(faixaDoClima.style, {
+      position: 'fixed',
+      top: '64px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      padding: '8px 22px 8px 18px',
+      background: 'rgba(12,14,20,0.86)',
+      borderLeft: '4px solid #1a6fd6',
+      color: '#fff',
+      font: '800 15px/1.1 system-ui, sans-serif',
+      letterSpacing: '0.14em',
+      pointerEvents: 'none',
+      transition: 'opacity 0.4s',
+      zIndex: '5',
+    });
+    document.body.appendChild(faixaDoClima);
+  }
+  faixaDoClima.style.opacity = segundos > 0.4 ? '1' : '0';
+}

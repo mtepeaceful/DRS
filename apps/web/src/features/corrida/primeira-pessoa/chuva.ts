@@ -1,13 +1,15 @@
-// 1ª pessoa: Spray de chuva atrás dos carros.
+// 1ª pessoa: a chuva. Pingos caindo em volta da câmera e spray atrás dos carros; os dois
+// seguem o clima ao vivo (clima.ts): somem no seco e aparecem quando a chuva chega.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
 import { CHUVA } from './contexto';
-import { cena } from './cena';
+import { cena, leve } from './cena';
+import { CLIMA } from './clima';
 import { tela } from './texturas';
 
 // ---------- chuva: spray atrás dos carros ----------
 export const spray = (() => {
-  if (!CHUVA) return null;
+  if (!CHUVA && (!CLIMA.podeMudar || leve)) return null;
   const [c, g] = tela(64);
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(225,230,235,0.5)');
@@ -22,10 +24,10 @@ export const spray = (() => {
     geo,
     new THREE.PointsMaterial({
       map: t,
-      size: 3.2,
+      size: 2.4,
       transparent: true,
       depthWrite: false,
-      opacity: 0.55,
+      opacity: 0.22,
       sizeAttenuation: true,
       color: '#cfd6dc',
     }),
@@ -66,3 +68,68 @@ export const spray = (() => {
     },
   };
 })();
+
+// ---------- pingos caindo: riscos finos numa caixa que anda com a câmera (tudo no shader) ----------
+const PINGOS = leve ? 1200 : 4000;
+const CAIXA = new THREE.Vector3(60, 24, 60);
+const pingos = (() => {
+  if (!CHUVA && !CLIMA.podeMudar) return null;
+  const base = new Float32Array(PINGOS * 2 * 3);
+  const ponta = new Float32Array(PINGOS * 2);
+  for (let k = 0; k < PINGOS; k += 1) {
+    const x = Math.random() * CAIXA.x,
+      y = Math.random() * CAIXA.y,
+      z = Math.random() * CAIXA.z;
+    base.set([x, y, z, x, y, z], k * 6);
+    ponta[k * 2 + 1] = 1;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(base, 3));
+  geo.setAttribute('ponta', new THREE.BufferAttribute(ponta, 1));
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      tempo: { value: 0 },
+      centro: { value: new THREE.Vector3() },
+      caixa: { value: CAIXA },
+      vento: { value: new THREE.Vector3() },
+      forca: { value: 0 },
+    },
+    vertexShader: `uniform float tempo; uniform vec3 centro; uniform vec3 caixa; uniform vec3 vento;
+    attribute float ponta; varying float vPonta; varying float vLonge;
+    void main(){
+      vec3 queda = vec3(0.0, -11.0, 0.0) - vento;
+      vec3 p = mod(position + queda * tempo - centro + caixa * 0.5, caixa) + centro - caixa * 0.5;
+      p += normalize(queda) * ponta * 0.55;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vPonta = ponta; vLonge = -mv.z;
+      gl_Position = projectionMatrix * mv;
+    }`,
+    fragmentShader: `uniform float forca; varying float vPonta; varying float vLonge;
+    void main(){
+      float a = forca * (0.18 + 0.22 * vPonta) * smoothstep(30.0, 2.0, vLonge);
+      gl_FragColor = vec4(vec3(0.78, 0.82, 0.86), a);
+    }`,
+    transparent: true,
+    depthWrite: false,
+  });
+  const linhas = new THREE.LineSegments(geo, material);
+  linhas.frustumCulled = false;
+  linhas.renderOrder = 5;
+  cena.add(linhas);
+  return { linhas, material };
+})();
+
+/** A cada quadro: pingos em volta da câmera (inclinados pela velocidade do carro). */
+export function animarChuva(decorrido: number, camera: THREE.Camera, vx: number, vz: number) {
+  if (!pingos) return;
+  const u = pingos.material.uniforms as Record<
+    'tempo' | 'centro' | 'vento' | 'forca',
+    THREE.IUniform
+  >;
+  pingos.linhas.visible = CLIMA.chuva > 0.01;
+  u.forca.value = CLIMA.chuva;
+  u.tempo.value = decorrido % 1000;
+  (u.centro.value as THREE.Vector3).copy(camera.position);
+  // O carro anda contra a chuva: o pingo vem inclinado na direção da câmera.
+  (u.vento.value as THREE.Vector3).set(vx * 0.25, 0, vz * 0.25);
+}

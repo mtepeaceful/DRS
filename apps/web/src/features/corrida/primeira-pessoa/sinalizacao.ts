@@ -141,6 +141,141 @@ if (NOITE) {
   cena.add(portico);
 }
 
+// ---------- placas 150/100/50, chevrons nas curvas lentas e pórtico de patrocínio ----------
+{
+  const metros = (circuito.comprimento ?? 5) * 1000;
+  const porMetro = A2 / metros;
+  const placa = (texto: string, fundo: string, letra: string, listras = false) => {
+    const [c, g] = tela(128);
+    g.fillStyle = fundo;
+    g.fillRect(0, 0, 128, 128);
+    if (listras) {
+      // Chevron: setas brancas no vermelho, apontando para dentro da curva.
+      g.fillStyle = letra;
+      for (const x of [14, 58]) {
+        g.beginPath();
+        g.moveTo(x, 14);
+        g.lineTo(x + 34, 64);
+        g.lineTo(x, 114);
+        g.lineTo(x + 20, 114);
+        g.lineTo(x + 54, 64);
+        g.lineTo(x + 20, 14);
+        g.fill();
+      }
+    } else {
+      g.strokeStyle = letra;
+      g.lineWidth = 6;
+      g.strokeRect(5, 5, 118, 118);
+      g.fillStyle = letra;
+      g.font = 'bold 54px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.fillText(texto, 64, 84);
+    }
+    return std({ map: paraTextura(c), roughness: 0.6 });
+  };
+  const numeros = ['150', '100', '50'].map((t) => placa(t, '#f4f4f0', '#111'));
+  const seta = placa('', '#d01c1c', '#f6f6f2', true);
+  const tampa = std({ color: '#2b2e33', roughness: 0.7 });
+  for (const t of DOIS.trechos) {
+    let maisRapida = 0;
+    for (let j = 1; j <= 40; j += 1) maisRapida = Math.max(maisRapida, DOIS.vel(t.inicio - j));
+    if (maisRapida < 0.85 || DOIS.vel(t.apice) > 0.45) continue;
+    const l = foraDa(t.apice);
+    // Do lado de dentro (o 3-2-1 fica do lado de fora), menores e mais baixas.
+    [150, 100, 50].forEach((m, k) => {
+      const i = ((de2(t.inicio - Math.round(m * porMetro)) % N) + N) % N;
+      const d = Math.min(meia(i) + 2.2, muroEm(-l as 1 | -1, i) - 0.6);
+      if (d < meia(i) + 1) return;
+      const caixa = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.8, 0.8), [
+        numeros[k]!,
+        numeros[k]!,
+        tampa,
+        tampa,
+        tampa,
+        tampa,
+      ]);
+      caixa.position.copy(ponto(i, -l * d)).setY(em(ALTURA, i) + 0.75);
+      caixa.rotation.y = anguloDa(i);
+      caixa.castShadow = true;
+      cena.add(caixa);
+    });
+    // Chevrons no muro de fora, do ponto de virar até depois do ápice.
+    const apice = ((de2(t.apice) % N) + N) % N;
+    const passo = Math.max(1, Math.round(5 / PASSO));
+    for (let k = -3; k <= 2; k += 1) {
+      const i = (((apice + k * passo) % N) + N) % N;
+      const d = muroEm(l, i) - 0.15;
+      if (d < meia(i) + 1.5 || d > meia(i) + 40) continue;
+      const chevron = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.0, 1.4), [
+        seta,
+        seta,
+        tampa,
+        tampa,
+        tampa,
+        tampa,
+      ]);
+      chevron.position.copy(ponto(i, l * d)).setY(em(ALTURA, i) + 1.55);
+      // De frente para a pista (virada 90° em relação às placas de freada).
+      chevron.rotation.y = anguloDa(i) + Math.PI / 2;
+      if (l < 0) chevron.scale.z = -1;
+      cena.add(chevron);
+    }
+  }
+  // Pórtico de patrocínio por cima da reta mais rápida (longe da largada).
+  let melhor = -1;
+  let maior = -1;
+  for (let j = 0; j < A2; j += 1) {
+    const i = ((de2(j) % N) + N) % N;
+    if (Math.min(i, N - i) < N * 0.15) continue;
+    const v = DOIS.vel(j);
+    if (v > maior) {
+      maior = v;
+      melhor = i;
+    }
+  }
+  if (melhor >= 0) {
+    const [c, g] = tela(512);
+    g.fillStyle = '#111111';
+    g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#f5d000';
+    g.font = 'italic 900 64px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.save();
+    g.translate(256, 256);
+    g.scale(1, 5);
+    g.fillText('PIRELLI', -128, 22);
+    g.fillStyle = '#ffffff';
+    g.fillText('DRS', 128, 22);
+    g.restore();
+    const faixaDoPortico = std({ map: paraTextura(c), roughness: 0.6 });
+    const metal = std({ color: '#2a2d33', metalness: 0.6, roughness: 0.45 });
+    const vao = meia(melhor) * 2 + 8;
+    const grupo = new THREE.Group();
+    const viga = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, vao), [
+      faixaDoPortico,
+      faixaDoPortico,
+      metal,
+      metal,
+      metal,
+      metal,
+    ]);
+    viga.position.y = 8.2;
+    grupo.add(viga);
+    // Treliça: dois pés de tubo de cada lado.
+    const tubo = new THREE.CylinderGeometry(0.12, 0.12, 8.9, 8).translate(0, 4.45, 0);
+    for (const z of [vao / 2 - 0.3, -vao / 2 + 0.3])
+      for (const x of [-0.35, 0.35]) {
+        const pe = new THREE.Mesh(tubo, metal);
+        pe.position.set(x, 0, z);
+        grupo.add(pe);
+      }
+    grupo.position.copy(ponto(melhor, 0)).setY(em(ALTURA, melhor));
+    grupo.rotation.y = anguloDa(melhor);
+    grupo.traverse((o) => (o.castShadow = true));
+    cena.add(grupo);
+  }
+}
+
 // ---------- ponte de Suzuka: a reta de trás passa por cima ----------
 if (PONTE) {
   const concreto = std({ color: '#9d9a93', roughness: 0.85 });

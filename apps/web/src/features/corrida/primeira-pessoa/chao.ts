@@ -25,6 +25,8 @@ import {
 } from './contexto';
 import { cena, sorte } from './cena';
 import { NOITE } from './ceu';
+import { trocarQuandoChegar } from './ativos3d';
+import { QUALIDADE } from './qualidade';
 import {
   asfaltoAspereza,
   asfaltoCor,
@@ -143,6 +145,13 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
     m.map!.needsUpdate = true;
   }
   const grama = !RUA && !AREIA;
+  if (grama && QUALIDADE.fotos) {
+    // Foto de grama (detalhe em cinza): a cor vem do material, o tom muda pela mancha.
+    trocarQuandoChegar(m, 'map', 'grama_cor', () => m.color.setRGB(0.09, 0.26, 0.05));
+    trocarQuandoChegar(m, 'normalMap', 'grama_normal');
+  } else if (QUALIDADE.fotos) {
+    trocarQuandoChegar(m, 'normalMap', 'asfalto_normal');
+  }
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
@@ -158,7 +167,7 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
       .replace(
         '#include <map_fragment>',
         grama
-          ? `#include <map_fragment>\nfloat faixaCorte = step(0.5, fract(vMundo.x/14.0));\nfloat mancha = vn(vMundo.xz/90.0)*0.6+vn(vMundo.xz/23.0)*0.4;\ndiffuseColor.rgb *= mix(0.86,1.08,faixaCorte*0.5+mancha*0.5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.15,1.05,0.7), smoothstep(0.55,0.85,mancha)*0.5);`
+          ? `#include <map_fragment>\nfloat faixaCorte = step(0.5, fract(vMundo.x/14.0));\nfloat mancha = vn(vMundo.xz/90.0)*0.6+vn(vMundo.xz/23.0)*0.4;\ndiffuseColor.rgb *= mix(0.86,1.08,faixaCorte*0.5+mancha*0.5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.15,1.05,0.7), smoothstep(0.55,0.85,mancha)*0.5);\n// Terceiro tom: verde-escuro (grama alta e úmida) em manchas grandes.\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.72,0.88,0.68), smoothstep(0.52,0.78,vn(vMundo.xz/38.0+17.0))*0.65);`
           : `#include <map_fragment>\nfloat mancha = vn(vMundo.xz/60.0)*0.6+vn(vMundo.xz/17.0)*0.4;\ndiffuseColor.rgb *= mix(0.85,1.1,mancha);`,
       );
   };
@@ -258,7 +267,7 @@ for (const l of [1, -1] as const)
     (i) => l * (meia(i) + 1.6),
     (i) => l * britaFim(l, i),
     (i) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5 && !ESCAPE_ASFALTO[i],
-    std({ map: britaCor, normalMap: britaNormal, roughness: 1 }),
+    fotos(std({ map: britaCor, normalMap: britaNormal, roughness: 1 }), 'brita'),
     0.01,
     6,
     4,
@@ -307,17 +316,45 @@ for (const l of [1, -1] as const)
     12,
     0.5,
   );
+/**
+ * Alto e Ultra: as texturas de foto (CC0) no lugar das geradas, quando chegam. O asfalto
+ * mantém a cor do circuito: a foto entra pelo relevo e pela aspereza, e a cor só ganha o
+ * grão da foto (misturado com o tom do circuito no material).
+ */
+function fotos(m: THREE.MeshStandardMaterial, tipo: 'asfalto' | 'brita') {
+  if (!QUALIDADE.fotos) return m;
+  if (tipo === 'brita') {
+    trocarQuandoChegar(m, 'map', 'brita_cor');
+    trocarQuandoChegar(m, 'normalMap', 'brita_normal');
+  } else {
+    trocarQuandoChegar(m, 'map', 'asfalto_cor', () => {
+      const [r, g, b] = REAL?.asfalto ?? [50, 50, 53];
+      // A foto é um asfalto escuro (média 31/255): o material puxa para o tom do circuito.
+      const base = new THREE.Color().setRGB(31 / 255, 31 / 255, 31 / 255, THREE.SRGBColorSpace);
+      m.color
+        .setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
+        .multiply(new THREE.Color(1 / base.r, 1 / base.g, 1 / base.b))
+        .multiply(m.userData.tom as THREE.Color);
+    });
+    trocarQuandoChegar(m, 'normalMap', 'asfalto_normal');
+    trocarQuandoChegar(m, 'roughnessMap', 'asfalto_aspereza');
+  }
+  return m;
+}
 export const asfaltoPista = std({
   map: asfaltoCor,
   normalMap: asfaltoNormal,
   roughnessMap: asfaltoAspereza,
   // Asfalto de pista é liso: o grão quase não aparece de longe, só o brilho fosco.
   normalScale: new THREE.Vector2(0.2, 0.2),
-  color: CHUVA ? '#8d8a86' : '#d2d0cc',
-  roughness: CHUVA ? 0.35 : 1,
-  envMapIntensity: CHUVA ? 2.4 : 0.12,
+  // Seco; a chuva escurece e dá brilho no shader (pista-detalhes), na hora, pelo clima.
+  color: '#d2d0cc',
+  roughness: 1,
+  envMapIntensity: 0.12,
 });
-faixa(
+asfaltoPista.userData.tom = asfaltoPista.color.clone();
+fotos(asfaltoPista, 'asfalto');
+export const malhaDoAsfalto = faixa(
   (i) => -meia(i),
   (i) => meia(i),
   sempre,

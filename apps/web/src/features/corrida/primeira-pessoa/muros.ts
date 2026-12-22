@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ALTURA, MEIA, N, NX, NZ, PASSO, X, Z, em } from './contexto';
 import { cena, leve } from './cena';
 import { QUALIDADE } from './qualidade';
-import { paraTextura, tela } from './texturas';
+import { normalDe, paraTextura, tela } from './texturas';
 import {
   BRITA,
   PIT_L,
@@ -59,6 +59,21 @@ export function fita(
   return m;
 }
 export const aco = std({ color: '#b8bcc2', metalness: 0.85, roughness: 0.35 });
+/** Guard-rail de aço com perfil em W (duas ondas na altura da lâmina), galvanizado. */
+const acoW = (() => {
+  const n = 64;
+  const alt = new Float32Array(n * n);
+  for (let y = 0; y < n; y += 1)
+    for (let x = 0; x < n; x += 1) alt[y * n + x] = 0.5 - 0.5 * Math.cos((y / n) * Math.PI * 4);
+  const relevo = paraTextura(normalDe(alt, n, 5), false);
+  return std({
+    color: '#aeb3b8',
+    metalness: 0.8,
+    roughness: 0.42,
+    normalMap: relevo,
+    normalScale: new THREE.Vector2(1.4, 1.4),
+  });
+})();
 export const alambrado = (() => {
   const [c, g] = tela(128);
   g.clearRect(0, 0, 128, 128);
@@ -137,8 +152,8 @@ for (const l of [1, -1] as const) {
   fita(l, 0, 1.0, std({ map: placaPub, roughness: 0.7 }), 0.25, 1 / 14);
   // Guard-rail duplo por cima (na rua o muro é só concreto + alambrado).
   if (!RUA) {
-    fita(l, 1.0, 1.25, aco, 0.05);
-    fita(l, 1.32, 1.55, aco, 0.05);
+    fita(l, 1.0, 1.25, acoW, 0.05);
+    fita(l, 1.32, 1.55, acoW, 0.05);
   }
   const al = alambrado.clone();
   al.needsUpdate = true;

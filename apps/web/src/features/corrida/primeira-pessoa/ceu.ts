@@ -5,18 +5,119 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { CHUVA, ID, dados, hora, q } from './contexto';
 import { cena, leve, renderer } from './cena';
 import { QUALIDADE } from './qualidade';
+import { ceuDeFoto } from './ativos3d';
+import { CLIMA } from './clima';
 
 const FLORESTA = dados.marca === 'floresta';
 
+// ---------- céu de foto (HDR CC0): 5 climas ----------
+/**
+ * Medidas de cada céu (tiradas do HDR original na conversão): onde está o sol (posição
+ * na imagem, 0–1, e elevação em graus), a cor do horizonte (para a névoa) e a escala que
+ * deixa o céu com o mesmo brilho médio. Mais o acerto de luz e cor de cada clima.
+ */
+export type CeuDeFoto = 'sol' | 'nublado' | 'entardecer' | 'tempestade' | 'noite';
+export const CEUS: Record<
+  CeuDeFoto,
+  {
+    u: number;
+    elevacao: number;
+    escala: number;
+    horizonte: [number, number, number];
+    corDoSol: string;
+    sol: number;
+    ceu: number;
+    exposicao: number;
+  }
+> = {
+  sol: {
+    u: 214.2 / 360,
+    elevacao: 47.9,
+    escala: 1.677,
+    horizonte: [0.446, 0.48, 0.584],
+    corDoSol: '#fff4e6',
+    sol: 3.4,
+    ceu: 0.25,
+    exposicao: 1,
+  },
+  nublado: {
+    u: 209.4 / 360,
+    elevacao: 23.1,
+    escala: 0.35,
+    horizonte: [0.694, 0.741, 0.833],
+    corDoSol: '#e9eef5',
+    sol: 0.9,
+    ceu: 0.55,
+    exposicao: 1.1,
+  },
+  entardecer: {
+    u: 217.6 / 360,
+    elevacao: 6,
+    escala: 0.339,
+    horizonte: [4.445, 2.759, 1.608],
+    corDoSol: '#ffb070',
+    sol: 2.4,
+    ceu: 0.3,
+    exposicao: 1,
+  },
+  tempestade: {
+    u: 215.3 / 360,
+    elevacao: 9,
+    escala: 0.151,
+    horizonte: [0.942, 0.8, 0.817],
+    corDoSol: '#c9d2e0',
+    sol: 0.35,
+    ceu: 0.45,
+    exposicao: 1.15,
+  },
+  noite: {
+    u: 200.8 / 360,
+    elevacao: 50.4,
+    escala: 0.061,
+    horizonte: [1.59, 2.057, 2.055],
+    corDoSol: '#c8d6ff',
+    sol: 0.25,
+    ceu: 0.5,
+    exposicao: 1,
+  },
+};
+/** O céu desta corrida: pelo clima e pela hora; sem chuva, cada pista tem o seu (sorteio fixo). */
+export const CEU: CeuDeFoto = (() => {
+  const pedido = q.get('ceu');
+  if (pedido && pedido in CEUS) return pedido as CeuDeFoto;
+  if (CHUVA) return 'tempestade';
+  if (hora === 'noite') return 'noite';
+  if (hora === 'entardecer') return 'entardecer';
+  let h = 3;
+  for (const c of ID) h = (h * 37 + c.charCodeAt(0)) % 1009;
+  return FLORESTA || h % 10 < 3 ? 'nublado' : 'sol';
+})();
+const FOTO = QUALIDADE.fotos ? CEUS[CEU] : null;
+
 // ---------- céu, sol e reflexos ----------
 export const NOITE0 = hora === 'noite';
-export const elevacao = hora === 'entardecer' ? 6 : hora === 'noite' ? -8 : CHUVA ? 30 : 38;
+export const elevacao = FOTO
+  ? FOTO.elevacao
+  : hora === 'entardecer'
+    ? 6
+    : hora === 'noite'
+      ? -8
+      : CHUVA
+        ? 30
+        : 38;
 export const azimute = 215;
-export const solDir = new THREE.Vector3().setFromSphericalCoords(
-  1,
-  THREE.MathUtils.degToRad(90 - elevacao),
-  THREE.MathUtils.degToRad(azimute),
-);
+export const solDir = FOTO
+  ? (() => {
+      // Mesma conta do three para o fundo equiretangular: u = atan2(z, x) / 2π + 0,5.
+      const fi = (FOTO.u - 0.5) * Math.PI * 2;
+      const e = THREE.MathUtils.degToRad(FOTO.elevacao);
+      return new THREE.Vector3(Math.cos(fi) * Math.cos(e), Math.sin(e), Math.sin(fi) * Math.cos(e));
+    })()
+  : new THREE.Vector3().setFromSphericalCoords(
+      1,
+      THREE.MathUtils.degToRad(90 - elevacao),
+      THREE.MathUtils.degToRad(azimute),
+    );
 // Nuvens por pista: o mesmo céu sempre que voltar à pista (sorteio pelo nome dela).
 const NUVENS = (() => {
   let h = 7;
@@ -46,17 +147,48 @@ export function montarCeu() {
   u.time!.value = NUVENS.inicio;
   return ceu;
 }
-/** O céu anda devagar (as nuvens se mexem). */
-export function animarCeu(decorrido: number) {
+/** O céu anda devagar (as nuvens se mexem) e fecha quando a tempestade chega (clima.ts). */
+export function animarCeu(decorrido: number, _dt = 0) {
   ceu.material.uniforms.time!.value = NUVENS.inicio + decorrido;
+  if (CHUVA || !CLIMA.podeMudar) return;
+  const n = CLIMA.nublado;
+  ceu.material.uniforms.cloudCoverage!.value = NUVENS.cobertura + (0.9 - NUVENS.cobertura) * n;
+  ceu.material.uniforms.turbidity!.value = 4.5 + 13 * n;
+  const nevoa = cena.fog as THREE.FogExp2;
+  nevoa.density = NEVOA_SECA + (0.0032 - NEVOA_SECA) * n;
+  nevoa.color.copy(HORIZONTE).lerp(HORIZONTE_DA_CHUVA, n);
+  ATMOSFERA.sol = 1 - 0.85 * n;
+  ATMOSFERA.ceu = 1 + 1.2 * n;
+  if (ceuDaChuva) (ceuDaChuva.material as THREE.MeshBasicMaterial).opacity = n;
+  if (ceuDaChuva) ceuDaChuva.visible = n > 0.001;
+  ATMOSFERA.exposicao = (FOTO?.exposicao ?? 1) + (CEUS.tempestade.exposicao - 1) * n;
 }
 export const ceu = montarCeu();
 ceu.renderOrder = -100; // primeiro: o chão não grava profundidade
 cena.add(ceu);
-export const HORIZONTE = new THREE.Color(
-  NOITE0 ? '#0c1220' : CHUVA ? '#9aa3ab' : hora === 'entardecer' ? '#e0b08a' : '#b4cce6',
-);
-cena.fog = new THREE.FogExp2(HORIZONTE, CHUVA ? 0.0042 : hora === 'entardecer' ? 0.0014 : 0.0011);
+export const HORIZONTE = FOTO
+  ? new THREE.Color().setRGB(
+      ...(FOTO.horizonte.map((c) => Math.min(1, c * FOTO.escala * 0.75)) as [
+        number,
+        number,
+        number,
+      ]),
+    )
+  : new THREE.Color(
+      NOITE0 ? '#0c1220' : CHUVA ? '#9aa3ab' : hora === 'entardecer' ? '#e0b08a' : '#b4cce6',
+    );
+const NEVOA_SECA = hora === 'entardecer' ? 0.0014 : 0.0011;
+cena.fog = new THREE.FogExp2(HORIZONTE.clone(), CHUVA ? 0.0032 : NEVOA_SECA);
+// A cor do ar quando a tempestade chega no meio da corrida.
+const HORIZONTE_DA_CHUVA = QUALIDADE.fotos
+  ? new THREE.Color().setRGB(
+      ...(CEUS.tempestade.horizonte.map((c) => c * CEUS.tempestade.escala * 0.75) as [
+        number,
+        number,
+        number,
+      ]),
+    )
+  : new THREE.Color('#9aa3ab');
 if (QUALIDADE.atmosfera) arComProfundidade();
 
 /**
@@ -119,12 +251,75 @@ function arComProfundidade() {
   cena.environment = gerador.fromScene(sala, 0, 1, 10000).texture;
   cena.environmentIntensity = Number(q.get('env') ?? (NOITE0 ? '0.12' : '0.3'));
 }
+/** Luz de base do céu (o motor tira um pouco no túnel e a chuva muda). */
+export const ATMOSFERA = {
+  env: cena.environmentIntensity,
+  exposicao: FOTO?.exposicao ?? 1,
+  ceuDeFoto: false,
+  /** Quanto do sol e da luz do céu passam (a tempestade apaga o sol e clareia o céu). */
+  sol: 1,
+  ceu: 1,
+};
+// Tempestade que pode chegar: o céu de chuva fica pronto numa esfera por cima do céu de
+// agora e aparece aos poucos (a opacidade segue o céu fechando).
+let ceuDaChuva: THREE.Mesh | null = null;
+if (!CHUVA && CLIMA.podeMudar && QUALIDADE.fotos) {
+  void ceuDeFoto('tempestade').then(([fundo]) => {
+    if (!fundo) return;
+    fundo.mapping = THREE.UVMapping;
+    const esfera = new THREE.Mesh(
+      new THREE.SphereGeometry(8000, 48, 24),
+      new THREE.MeshBasicMaterial({
+        map: fundo,
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    // A esfera do three começa o "u" no -x e gira ao contrário do fundo equiretangular.
+    esfera.scale.x = -1;
+    esfera.rotation.y = Math.PI / 2;
+    esfera.renderOrder = -99;
+    esfera.visible = false;
+    esfera.onBeforeRender = (_r, _c, cam) => esfera.position.copy(cam.position);
+    cena.add(esfera);
+    ceuDaChuva = esfera;
+  });
+}
+// Céu de foto: troca o fundo e os reflexos quando o arquivo chega (a corrida já está rodando).
+if (FOTO) {
+  void ceuDeFoto(CEU).then(([fundo, luz]) => {
+    if (fundo) {
+      cena.background = fundo;
+      cena.backgroundIntensity = 1;
+      ceu.visible = false;
+      ATMOSFERA.ceuDeFoto = true;
+    }
+    if (luz) {
+      const gerador = new THREE.PMREMGenerator(renderer);
+      const anterior = cena.environment;
+      cena.environment = gerador.fromEquirectangular(luz).texture;
+      anterior?.dispose();
+      gerador.dispose();
+      luz.dispose();
+      ATMOSFERA.env = Number(q.get('env') ?? String(FOTO.escala * 0.4));
+    }
+  });
+}
 // De noite o sol fica abaixo do horizonte: a luz forte vem dos refletores, de cima (antes vinha de baixo do chão).
 export const NOITE = hora === 'noite';
 export const luzDir = NOITE ? new THREE.Vector3(0.25, 1, 0.15).normalize() : solDir.clone();
 export const sol = new THREE.DirectionalLight(
-  NOITE ? '#fff6e8' : hora === 'entardecer' ? '#ffb27a' : '#fff4e2',
-  NOITE ? 1.6 : hora === 'entardecer' ? 2.2 : CHUVA ? 0.9 : 3.2,
+  FOTO && !NOITE
+    ? FOTO.corDoSol
+    : NOITE
+      ? '#fff6e8'
+      : hora === 'entardecer'
+        ? '#ffb27a'
+        : '#fff4e2',
+  FOTO && !NOITE ? FOTO.sol : NOITE ? 1.6 : hora === 'entardecer' ? 2.2 : CHUVA ? 0.9 : 3.2,
 );
 sol.castShadow = true;
 sol.shadow.mapSize.set(leve ? 1024 : 2048, leve ? 1024 : 2048); // luz.ts ajusta pelo nível
@@ -138,7 +333,7 @@ cena.add(sol, sol.target);
 export const ceuLuz = new THREE.HemisphereLight(
   NOITE ? '#8fa3c8' : hora === 'entardecer' ? '#ffd2b0' : '#c9dcf5',
   NOITE ? '#2a2a30' : '#3b4a30',
-  NOITE ? 0.9 : CHUVA ? 0.9 : 0.35,
+  FOTO && !NOITE ? FOTO.ceu : NOITE ? 0.9 : CHUVA ? 0.9 : 0.35,
 );
 cena.add(ceuLuz);
 export const LUZ_BASE = { sol: sol.intensity, ceu: ceuLuz.intensity, env: 0 };

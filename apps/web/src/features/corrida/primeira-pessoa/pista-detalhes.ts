@@ -38,7 +38,17 @@ import {
   muroEm,
   pitDist,
 } from './tracado3d';
-import { asfaltoPista, britaFim, faixa, naAgua, std, zebraMat } from './chao';
+import {
+  asfaltoPista,
+  britaFim,
+  faixa,
+  malhaDoAsfalto,
+  naAgua,
+  std,
+  tinta,
+  zebraMat,
+} from './chao';
+import { CLIMA } from './clima';
 import { fita } from './muros';
 import { FREADAS } from './sinalizacao';
 
@@ -55,25 +65,74 @@ export const setorDe = (i: number) => Math.min(2, Math.floor((((i % N) + N) % N)
 const tempo = { value: 0 };
 export function animarPista(decorrido: number) {
   tempo.value = decorrido;
+  // Pista molhada reflete o céu; seca, quase nada.
+  asfaltoPista.envMapIntensity = 0.12 + CLIMA.molhado.value * 2.3;
 }
 
 const RUIDO = `
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
 
-// ---------- asfalto: sem repetição, com remendos e poças na chuva ----------
+// ---------- asfalto vivo: remendos, trincas, borracha, freadas, poças e linha seca ----------
+// Cada vértice da pista sabe onde está (metros do meio), onde passa a linha do carro e
+// quanto se freia ali; a pit lane (sem esses dados) fica só com remendos e manchas.
+{
+  const n = (N + 1) * 2;
+  const lado = new Float32Array(n);
+  const linha = new Float32Array(n);
+  const freada = new Float32Array(n);
+  const naPista = new Float32Array(n).fill(1);
+  const forca = new Float32Array(N);
+  for (const f of FREADAS) {
+    const total = (((f.ate - f.de) % N) + N) % N;
+    for (let k = 0; k <= total; k += 1) {
+      const i = (f.de + k) % N;
+      forca[i] = Math.max(forca[i]!, (k / Math.max(1, total)) ** 1.5);
+    }
+  }
+  for (let i = 0; i <= N; i += 1) {
+    const k = i % N;
+    for (const [j, d] of [
+      [0, -meia(k)],
+      [1, meia(k)],
+    ] as const) {
+      lado[i * 2 + j] = d;
+      linha[i * 2 + j] = em(LINHA_LISA, k);
+      freada[i * 2 + j] = forca[k]!;
+    }
+  }
+  const g = malhaDoAsfalto.geometry;
+  g.setAttribute('aLado', new THREE.BufferAttribute(lado, 1));
+  g.setAttribute('aLinha', new THREE.BufferAttribute(linha, 1));
+  g.setAttribute('aFreada', new THREE.BufferAttribute(freada, 1));
+  g.setAttribute('aNaPista', new THREE.BufferAttribute(naPista, 1));
+}
+// Na largada com chuva a textura do asfalto já vem escura: o shader escurece menos.
+const ESCURECER_MOLHADO = CHUVA ? '0.18' : '0.42';
 asfaltoPista.onBeforeCompile = (s) => {
-  s.uniforms.chuva = { value: CHUVA ? 1 : 0 };
+  s.uniforms.molhado = CLIMA.molhado;
+  s.uniforms.linhaSeca = CLIMA.linhaSeca;
   s.vertexShader = s.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vAsfalto;')
+    .replace(
+      '#include <common>',
+      `#include <common>
+      varying vec3 vAsfalto;
+      attribute float aLado; attribute float aLinha; attribute float aFreada; attribute float aNaPista;
+      varying float vLado; varying float vLinha; varying float vFreada; varying float vNaPista;`,
+    )
     .replace(
       '#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\nvAsfalto = (modelMatrix * vec4(transformed,1.0)).xyz;',
+      `#include <worldpos_vertex>
+      vAsfalto = (modelMatrix * vec4(transformed,1.0)).xyz;
+      vLado = aLado; vLinha = aLinha; vFreada = aFreada; vNaPista = aNaPista;`,
     );
   s.fragmentShader = s.fragmentShader
     .replace(
       '#include <common>',
-      `#include <common>\nvarying vec3 vAsfalto;\nuniform float chuva;${RUIDO}`,
+      `#include <common>
+      varying vec3 vAsfalto;
+      varying float vLado; varying float vLinha; varying float vFreada; varying float vNaPista;
+      uniform float molhado; uniform float linhaSeca;${RUIDO}`,
     )
     .replace(
       '#include <map_fragment>',
@@ -85,21 +144,58 @@ asfaltoPista.onBeforeCompile = (s) => {
       diffuseColor *= mix(graoA, graoB, smoothstep(0.3, 0.7, vn(vAsfalto.xz / 9.0)));
       #endif
       float mancha = vn(vAsfalto.xz / 45.0) * 0.6 + vn(vAsfalto.xz / 11.0) * 0.4;
-      float remendo = smoothstep(0.7, 0.72, vn(vAsfalto.xz / 16.0 + 31.0)) * step(0.5, vn(vAsfalto.xz / 70.0));
-      diffuseColor.rgb *= mix(0.9, 1.07, mancha) * (1.0 - remendo * 0.16);
-      float poca = chuva * smoothstep(0.58, 0.72, vn(vAsfalto.xz / 5.0) * 0.7 + vn(vAsfalto.xz / 1.3) * 0.3);
-      diffuseColor.rgb *= 1.0 - poca * 0.45;`,
+      // Remendos retangulares (recapeamento) e trincas finas, só em alguns trechos.
+      vec2 bloco = floor(vAsfalto.xz / vec2(7.0, 4.0));
+      float remendo = step(0.86, h2(bloco + 13.0)) * step(0.5, vn(vAsfalto.xz / 70.0));
+      remendo = max(remendo, smoothstep(0.7, 0.72, vn(vAsfalto.xz / 16.0 + 31.0)) * step(0.5, vn(vAsfalto.xz / 70.0)));
+      float trinca = smoothstep(0.018, 0.0, abs(vn(vAsfalto.xz / 2.3 + 7.0) - 0.5)) * smoothstep(0.62, 0.8, vn(vAsfalto.xz / 37.0));
+      // Borracha: os dois rastros de pneu da linha do carro (bitola ~1,6 m), mais escuros.
+      float dLinha = abs(vLado - vLinha);
+      float rastro = smoothstep(1.5, 0.5, dLinha) * vNaPista;
+      // Freadas: riscos de pneu na frente das curvas, mais fortes perto do ponto de virar.
+      float risco = smoothstep(0.6, 0.85, vn(vec2(vLado * 9.0, vAsfalto.x * 0.05 + vAsfalto.z * 0.05)));
+      float freada = vFreada * vNaPista * smoothstep(1.3, 0.3, abs(dLinha - 0.8)) * (0.35 + 0.65 * risco);
+      diffuseColor.rgb *= mix(0.9, 1.07, mancha) * (1.0 - remendo * 0.2) * (1.0 - trinca * 0.45);
+      diffuseColor.rgb *= (1.0 - rastro * 0.16) * (1.0 - freada * 0.35);
+      // Chuva: a pista escurece; a linha do carro seca primeiro quando a chuva para.
+      float molhadoAqui = molhado * (1.0 - linhaSeca * smoothstep(1.8, 0.6, dLinha) * vNaPista);
+      float poca = molhadoAqui * smoothstep(0.58, 0.72, vn(vAsfalto.xz / 5.0) * 0.7 + vn(vAsfalto.xz / 1.3) * 0.3 + remendo * 0.15 + (1.0 - rastro) * 0.05);
+      diffuseColor.rgb *= 1.0 - molhadoAqui * ${ESCURECER_MOLHADO} - poca * 0.45;`,
     )
     .replace(
       '#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.04, poca);',
+      `#include <roughnessmap_fragment>
+      roughnessFactor *= 1.0 - rastro * 0.12;
+      roughnessFactor = mix(roughnessFactor, 0.32, molhadoAqui);
+      roughnessFactor = mix(roughnessFactor, 0.03, poca);`,
     )
     .replace(
       '#include <normal_fragment_maps>',
       '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, poca));',
     );
 };
-asfaltoPista.customProgramCacheKey = () => 'asfalto-v2';
+asfaltoPista.customProgramCacheKey = () => 'asfalto-v3';
+
+// Pintura gasta: as linhas brancas com falhas e sujeira de pneu, sem repetir.
+tinta.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vTinta;')
+    .replace(
+      '#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvTinta = (modelMatrix * vec4(transformed,1.0)).xyz;',
+    );
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', `#include <common>\nvarying vec3 vTinta;${RUIDO}`)
+    .replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float gasto = smoothstep(0.55, 0.8, vn(vTinta.xz * 1.7) * 0.6 + vn(vTinta.xz * 9.0) * 0.4);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.09, 0.095), gasto * 0.7);
+      diffuseColor.rgb *= 0.88 + 0.12 * vn(vTinta.xz * 3.0);`,
+    );
+};
+tinta.customProgramCacheKey = () => 'tinta-gasta';
+tinta.needsUpdate = true;
 asfaltoPista.needsUpdate = true;
 
 // ---------- zebra: cor viva e relevo ----------

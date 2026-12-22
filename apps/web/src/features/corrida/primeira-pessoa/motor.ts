@@ -69,12 +69,16 @@ import {
   Z,
   curvaLisa,
   kmhEm,
+  INGLES,
 } from './contexto';
 import { POS, cena, leve, renderer } from './cena';
-import { LUZ_BASE, NOITE0, animarCeu, ceu, ceuLuz } from './ceu';
+import { ATMOSFERA, LUZ_BASE, animarCeu, ceu, ceuLuz } from './ceu';
 import { SOL, acenderRefletores, refazerReflexo } from './luz';
 import { QUALIDADE } from './qualidade';
 import { animarPista } from './pista-detalhes';
+import { animarFloresta } from './floresta';
+import { MODO_FOTO, cameraDeComparacao, salvarSePedido } from './modo-foto';
+import { desenharComGpu } from './gpu-teste';
 import { animarAmbiente, atualizarTeloes, empolgar } from './ambientacao';
 import { PIT_L, ATE, BRITA, DOIS, LIVRE, MURO, TEM_MURO, ZEBRA } from './tracado3d';
 import { noTunel } from './marcos';
@@ -84,6 +88,8 @@ import { animarCarro, animarFaiscas, pneusDoCarro, vestirCarro } from './efeitos
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
 import {
   ajustarQualidade,
+  carroNitido,
+  usarAcerto,
   compositor,
   escalaAgora,
   lente,
@@ -92,7 +98,8 @@ import {
   degrau,
   prepararLente,
 } from './efeitos';
-import { spray } from './chuva';
+import { animarChuva, spray } from './chuva';
+import { CLIMA, animarClima } from './clima';
 import {
   CORES,
   DTO,
@@ -114,7 +121,12 @@ import {
   SESSOES,
 } from './corrida3d';
 import { RPM_MAX, RPM_SOBE, marchaCerta, rpmDe } from './cambio';
-import { atualizarEtiquetas, atualizarTorre, type InfoDoCarro } from './hud-transmissao';
+import {
+  atualizarEtiquetas,
+  atualizarTorre,
+  avisoDoClima,
+  type InfoDoCarro,
+} from './hud-transmissao';
 import { DENTRO, LADO_DA_VAGA_3D, PILOTO, idx, ladoDoPiloto, ladosDoQuadro } from './piloto';
 import {
   DURACAO_Q,
@@ -613,6 +625,7 @@ let arfagem = 0;
 // parecia andar num trilho).
 const camDeTras = { rumo: 0, vel: 0, y: 0, k: -1 };
 let kmhAnterior = 0;
+let acertoDaChuva = false;
 let tunel = 0;
 let ultimoQuadro: QuadroDaCorrida | null = null;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
@@ -704,7 +717,7 @@ function moverCarro(
   }
   c.kmh = kmh;
   c.noPit = Boolean(pit);
-  if (spray && kmh > 60 && c.raiz.visible) {
+  if (spray && kmh > 60 && c.raiz.visible && Math.random() < CLIMA.molhado.value) {
     const tras = new THREE.Vector3(-2.6, 0.3, 0)
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), c.raiz.rotation.y)
       .add(c.raiz.position);
@@ -712,7 +725,7 @@ function moverCarro(
       new THREE.Vector3(0, 1, 0),
       c.raiz.rotation.y,
     );
-    for (let k = 0; k < 2; k += 1) spray.soltar(tras.x, tras.y, tras.z, v.x, v.z);
+    for (let k = 0; k < 3; k += 1) spray.soltar(tras.x, tras.y, tras.z, v.x, v.z);
   }
 }
 
@@ -958,7 +971,10 @@ function quadro(agora: number) {
   tempos.push(agora - ultimo);
   ultimo = agora;
   decorrido += dt;
-  if (DA_TELA) {
+  if (MODO_FOTO.ativo) {
+    // Modo foto: a cena congela (a câmera ainda gira em volta do carro).
+    dtCorrida = 0;
+  } else if (DA_TELA) {
     acompanharVoltas();
     const antes = relogio;
     relogio = DA_TELA.relogio();
@@ -1232,15 +1248,28 @@ function quadro(agora: number) {
   // A câmera (e a luz e a sombra) vão no carro em foco.
   const foco = carroEmFoco();
   tunel += ((noTunel(foco.sAnterior ?? 0) ? 1 : 0) - tunel) * Math.min(1, dt * 5);
-  ceuLuz.intensity = LUZ_BASE.ceu * (1 - tunel * 0.75) + tunel * 0.25;
-  SOL.intensidade(SOL.base * (1 - tunel));
-  cena.environmentIntensity = (NOITE0 ? 0.12 : 0.3) * (1 - tunel * 0.8);
+  ceuLuz.intensity = LUZ_BASE.ceu * ATMOSFERA.ceu * (1 - tunel * 0.75) + tunel * 0.25;
+  SOL.intensidade(SOL.base * ATMOSFERA.sol * (1 - tunel));
+  cena.environmentIntensity = ATMOSFERA.env * (1 - tunel * 0.8);
   // O olho se acostuma: no túnel a imagem clareia devagar; na saída fica estourada um
   // instante e volta (como numa câmera onboard).
   olho += (1 + tunel * 0.9 - olho) * Math.min(1, dt * (tunel > 0.5 ? 1.2 : 0.9));
-  renderer.toneMappingExposure = EXPOSICAO * olho;
-  animarCeu(decorrido);
+  renderer.toneMappingExposure =
+    EXPOSICAO * ATMOSFERA.exposicao * olho * (MODO_FOTO.ativo ? MODO_FOTO.exposicao : 1);
+  animarClima(dt, decorrido);
+  avisoDoClima(CLIMA.aviso, INGLES);
+  if (CLIMA.podeMudar && !acertoDaChuva && CLIMA.nublado > 0.5) {
+    acertoDaChuva = true;
+    usarAcerto('tempestade');
+  }
+  animarCeu(decorrido, dt);
   animarPista(decorrido);
+  animarFloresta(decorrido);
+  {
+    const rumo = foco.raiz.rotation.y;
+    const v = (foco.kmh ?? 0) / 3.6;
+    animarChuva(decorrido, camera, Math.cos(rumo) * v, -Math.sin(rumo) * v);
+  }
   animarAmbiente(decorrido, dt);
   cena.traverse((o) => {
     if (o.userData.esfera)
@@ -1343,9 +1372,13 @@ function quadro(agora: number) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
-  lente.uniforms.velocidade!.value = calmo
-    ? 0
-    : Math.max(0, (kmh - 120) / 220) + Math.max(0, gLong) * 0.08;
+  // Livre 360°: sem borrão de velocidade (é a câmera de olhar o carro).
+  lente.uniforms.velocidade!.value = MODO_FOTO.ativo
+    ? MODO_FOTO.borrao
+    : calmo || CAMERA === 'livre'
+      ? 0
+      : Math.max(0, (kmh - 120) / 220) + Math.max(0, gLong) * 0.08;
+  carroNitido(foco.raiz);
   lente.uniforms.tempo!.value = decorrido;
 
   const rpm = rpmDe(kmh, marcha);
@@ -1391,10 +1424,14 @@ function quadro(agora: number) {
   acenderRefletores(camera.position);
   refazerReflexo(foco.raiz);
   animarFaiscas(dt);
+  cameraDeComparacao(camera);
   prepararLente();
   if (MODO === 'corrida') atualizarEtiquetas(camera, outros, foco.k, INFO_DO_CARRO);
-  if (POS && posLigado) compositor.render(dt);
+  if (desenharComGpu(camera)) {
+    // ?gpu=webgpu: o teste desenha no canvas dele.
+  } else if (POS && posLigado) compositor.render(dt);
   else renderer.render(cena, camera);
+  salvarSePedido(() => (POS && posLigado ? compositor.render(0) : renderer.render(cena, camera)));
   if (MEDIR) medir();
   if (!GRAVAR) requestAnimationFrame(quadro);
 }

@@ -86,6 +86,14 @@ describe('Pilotos da história', () => {
 
   it('mostra a ficha com as equipes e os anos de título ligados ao resto do dicionário', async () => {
     const ficha: FichaDoPilotoDaF1DTO = {
+      acervo: {
+        voltasRapidas: 19,
+        grandChelem: 4,
+        falecimento: '1994-05-01',
+        pilotoDoDia: [],
+        parentes: [{ id: 'bruno_senna', nome: 'Bruno Senna', tipo: 'SIBLINGS_CHILD' }],
+        companheiros: [{ id: 'prost', nome: 'Alain Prost', corridas: 32, anos: [1988, 1989] }],
+      },
       ...piloto('senna', 'Ayrton Senna', 3),
       temporadas: [1984, 1994],
       corridas: 161,
@@ -105,6 +113,13 @@ describe('Pilotos da história', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ayrton Senna' })).toBeVisible();
     expect(screen.getByText('Correu de 1984 a 1994')).toBeInTheDocument();
     expect(screen.getByText('Vitórias').nextSibling).toHaveTextContent('41');
+    expect(screen.getByRole('link', { name: 'Bruno Senna' })).toHaveAttribute(
+      'href',
+      '/historia/pilotos/bruno_senna',
+    );
+    expect(screen.getByRole('region', { name: 'Companheiros de equipe' })).toHaveTextContent(
+      '32 corridas',
+    );
     expect(screen.getByRole('link', { name: 'Toleman' })).toHaveAttribute(
       'href',
       '/equipes/toleman',

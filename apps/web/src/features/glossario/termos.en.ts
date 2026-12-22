@@ -309,4 +309,46 @@ export const TERMOS_EN: Record<string, TermoEn> = {
     definicao:
       'A yearly limit on how much each team can spend to develop and race its cars, in force since 2021 to bring the big teams closer to the small ones.',
   },
+  ecu: {
+    nome: 'ECU',
+    tambem: 'Electronic control unit',
+    definicao:
+      'The car’s central computer. By FIA rule it is the same for every team, and it runs the engine, gearbox and electric system. It also gathers the sensor readings.',
+    noSite: 'Follow the car’s data to your screen',
+  },
+  telemetria: {
+    nome: 'Telemetry',
+    definicao:
+      'The data the car sends to the team as it runs, such as speed, braking, gear and temperatures. It is one-way: the team reads it but cannot change the car remotely.',
+    noSite: 'See the path telemetry takes',
+  },
+  transponder: {
+    nome: 'Transponder',
+    definicao:
+      'A transmitter that identifies the car as it crosses the loops buried in the track. Each car carries two, and lap times and gaps come from them.',
+    noSite: 'See where it sits on the car',
+  },
+  'super-clipping': {
+    nome: 'Super clipping',
+    definicao:
+      'When the combustion engine charges the battery even with the driver flat out. The car loses speed at the end of the straight but stores energy for later.',
+    noSite: 'See what changes for the battery in 2027',
+  },
+  'pit-wall': {
+    nome: 'Pit wall',
+    definicao:
+      'The desk by the track where the team boss and the strategists follow the race and decide when to stop.',
+    noSite: 'See what reaches it',
+  },
+  'lift-and-coast': {
+    nome: 'Lift and coast',
+    definicao:
+      'Lifting off the throttle before the braking point and letting the car roll. It burns less fuel and spares the brakes, at the cost of a little time.',
+  },
+  'controle-de-prova': {
+    nome: 'Race control',
+    definicao:
+      'The FIA room that runs the race: it calls the flags and the safety car and sends incidents to the stewards, who decide the penalties.',
+    noSite: 'See how it talks to the cars',
+  },
 };

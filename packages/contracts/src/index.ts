@@ -1,5 +1,6 @@
 import './sem-eval.js';
 
+export * from './acervo.js';
 export * from './banco-de-provas.js';
 export * from './calendario.js';
 export * from './calendario-2027.js';
@@ -8,6 +9,7 @@ export * from './voltas-de-referencia.js';
 export * from './volta-real.js';
 export * from './alinhamento-das-voltas.js';
 export * from './classificacao.js';
+export * from './como-foi.js';
 export * from './conta.js';
 export * from './corrida.js';
 export * from './corrida-da-garagem.js';

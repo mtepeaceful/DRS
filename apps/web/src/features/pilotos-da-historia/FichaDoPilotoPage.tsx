@@ -12,6 +12,8 @@ import { FotoDoCommons } from '../../shared/ui/FotoDoCommons';
 import botao from '../../shared/ui/botao.module.css';
 import { COMUNS } from '../../shared/i18n/comuns';
 import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { AcervoDoPiloto } from '../acervo/AcervoDoPiloto';
+import { CreditoDoAcervo } from '../acervo/CreditoDoAcervo';
 import { fichaDoPilotoDaF1 } from './api';
 import styles from './FichaDoPilotoPage.module.css';
 
@@ -39,6 +41,9 @@ const TEXTOS = {
     vitorias: 'Vitórias',
     podios: 'Pódios',
     poles: 'Largadas na pole',
+    falecimento: 'Falecimento',
+    voltasRapidas: 'Voltas mais rápidas',
+    grandChelem: 'Grand Chelem',
     titulos: 'Títulos mundiais',
     pilotoDeF1: 'Piloto de Fórmula 1',
     correuEm: (ano: number) => `Correu em ${ano}`,
@@ -66,6 +71,9 @@ const TEXTOS = {
     vitorias: 'Wins',
     podios: 'Podiums',
     poles: 'Pole positions',
+    falecimento: 'Died',
+    voltasRapidas: 'Fastest laps',
+    grandChelem: 'Grand slams',
     titulos: 'World titles',
     pilotoDeF1: 'Formula 1 driver',
     correuEm: (ano: number) => `Raced in ${ano}`,
@@ -187,11 +195,17 @@ export function FichaDoPilotoPage() {
   const ultima = dados.temporadas.at(-1);
   const numeros = [
     [t.nascimento, dados.nascimento ? dataCurta().format(new Date(dados.nascimento)) : null],
+    [
+      t.falecimento,
+      dados.acervo?.falecimento ? dataCurta().format(new Date(dados.acervo.falecimento)) : null,
+    ],
     [t.temporadas, dados.temporadas.length],
     [t.corridas, dados.corridas],
     [t.vitorias, dados.vitorias],
     [t.podios, dados.podios],
     [t.poles, dados.poles],
+    [t.voltasRapidas, dados.acervo?.voltasRapidas ?? null],
+    [t.grandChelem, dados.acervo?.grandChelem || null],
     [t.titulos, dados.anosDeTitulo.length],
   ].filter((item): item is [string, string | number] => item[1] !== null);
 
@@ -285,6 +299,12 @@ export function FichaDoPilotoPage() {
                 ))}
               </p>
             </section>
+          )}
+          {dados.acervo && (
+            <>
+              <AcervoDoPiloto acervo={dados.acervo} key={dados.id} />
+              <CreditoDoAcervo />
+            </>
           )}
         </div>
       </div>

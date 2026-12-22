@@ -34,6 +34,12 @@
   touch-action: none;
 }
 
+/* Antes do primeiro quadro do 3D, o número ainda não tem lugar. */
+.marcador:not([style]),
+.marcadorAtivo:not([style]) {
+  visibility: hidden;
+}
+
 .marcadores[hidden],
 .marcador[hidden],
 .marcadorAtivo[hidden] {
@@ -198,6 +204,74 @@
 .atalho:hover,
 .atalho:focus-visible {
   text-decoration: underline;
+}
+
+/* A camada dos números não tem tamanho; os arcos são desenhados para fora do quadro. */
+.arcos {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arcos path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 9 8;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
+  animation: andar 900ms linear infinite;
+}
+
+.marcador[data-apagado],
+.arcos [data-apagado] {
+  opacity: 0.3;
+}
+
+@keyframes andar {
+  to {
+    stroke-dashoffset: -17;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcos path {
+    animation: none;
+  }
+}
+
+.vistas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.vista {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  color: var(--cor-texto-suave);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.vista:hover,
+.vista:focus-visible {
+  border-color: var(--cor-texto);
+  color: var(--cor-texto);
+}
+
+.vista[aria-current='page'] {
+  border-color: var(--cor-corrida);
+  background: var(--cor-corrida-fundo);
+  color: #fff;
 }
 
 @media (max-width: 900px) {

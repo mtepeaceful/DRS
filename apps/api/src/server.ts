@@ -4,9 +4,16 @@ import { criarRepositorios } from './infra/criar-repositorios.js';
 import { criarAutenticacao } from './infra/conta/autenticacao.js';
 import { Brevo } from './infra/conta/brevo.js';
 import { CarteiroNoRegistro } from './infra/conta/carteiro-no-registro.js';
+import {
+  circuitosComAcervo,
+  equipesComAcervo,
+  historiaComAcervo,
+} from './application/acervo/com-acervo.js';
+import { AcervoF1db } from './infra/acervo/acervo-f1db.js';
 import { comCache, comCachePorChave } from './infra/cache/com-cache.js';
 import { FonteCampeonatoJolpica } from './infra/f1/fonte-campeonato-jolpica.js';
 import { FonteCircuitosJolpica } from './infra/f1/fonte-circuitos-jolpica.js';
+import { FonteCorridaOpenF1 } from './infra/f1/fonte-corrida-openf1.js';
 import { FonteEquipesJolpica } from './infra/f1/fonte-equipes-jolpica.js';
 import { FonteGridJolpica } from './infra/f1/fonte-grid-jolpica.js';
 import { FonteHistoriaJolpica } from './infra/f1/fonte-historia-jolpica.js';
@@ -48,6 +55,7 @@ const resultadoEmCache = comCachePorChave(
   undefined,
   AO_VIVO,
 );
+const acervo = new AcervoF1db();
 const historia = new FonteHistoriaJolpica();
 const temporadaHistoricaEmCache = comCachePorChave(
   (ano: number) => historia.buscarTemporada(ano),
@@ -123,20 +131,25 @@ const app = await buildApp(
   repositorios,
   {
     fonteDeDados: new FonteJolpicaOpenF1(),
-    historia: {
-      buscarCampeoes: (anos) => historia.buscarCampeoes(anos),
-      buscarTemporada: temporadaHistoricaEmCache,
-      listarPilotos: () => historia.listarPilotos(),
-      buscarCarreira: carreiraEmCache,
-    },
-    equipesDaHistoria: {
-      listar: () => equipesDaHistoria.listar(),
-      numeros: numerosDaEquipeEmCache,
-    },
-    circuitos: {
-      listar: () => circuitos.listar(),
-      vencedores: vencedoresNoCircuitoEmCache,
-    },
+    acervo,
+    corridaContada: new FonteCorridaOpenF1(),
+    historia: historiaComAcervo(
+      {
+        buscarCampeoes: (anos) => historia.buscarCampeoes(anos),
+        buscarTemporada: temporadaHistoricaEmCache,
+        listarPilotos: () => historia.listarPilotos(),
+        buscarCarreira: carreiraEmCache,
+      },
+      acervo,
+    ),
+    equipesDaHistoria: equipesComAcervo(
+      { listar: () => equipesDaHistoria.listar(), numeros: numerosDaEquipeEmCache },
+      acervo,
+    ),
+    circuitos: circuitosComAcervo(
+      { listar: () => circuitos.listar(), vencedores: vencedoresNoCircuitoEmCache },
+      acervo,
+    ),
     enciclopedia: { verbete: (artigo, idioma = 'pt') => verbeteEmCache[idioma](artigo) },
     galeria: { foto: fotoEmCache },
     grid: new FonteGridJolpica(env.TEMPORADA),

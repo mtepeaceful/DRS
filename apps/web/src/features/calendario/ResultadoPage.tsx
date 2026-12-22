@@ -13,6 +13,7 @@ import { Aviso } from '../../shared/ui/Aviso';
 import { Bandeira } from '../../shared/ui/Bandeira';
 import botao from '../../shared/ui/botao.module.css';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
+import { ComoFoi } from '../como-foi/ComoFoi';
 import { resultadoDaEtapa } from './api';
 import { CORES_NEUTRAS } from './cores';
 import { Podio } from './Podio';
@@ -422,6 +423,7 @@ export function ResultadoPage() {
             </section>
           )}
           <Classificacao linhas={classificacao} legenda={t.finalDaCorrida} />
+          <ComoFoi ano={new Date(etapa.inicio).getUTCFullYear()} rodada={etapa.rodada} />
         </>
       )}
 

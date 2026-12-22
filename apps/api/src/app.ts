@@ -7,6 +7,7 @@ import type { FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { ConsultarCalendario } from './application/calendario/consultar-calendario.js';
 import { ConsultarCircuitos } from './application/circuitos/consultar-circuitos.js';
+import { ConsultarComoFoi } from './application/como-foi/consultar-como-foi.js';
 import { ConsultarDesempenho } from './application/desempenho/consultar-desempenho.js';
 import { ConsultarDicionario } from './application/equipes/consultar-dicionario.js';
 import { ImportarTemporada } from './application/importacao/importar-temporada.js';
@@ -24,6 +25,7 @@ import { ConsultarCarreira } from './application/pilotos/consultar-carreira.js';
 import { PreencherFotosDosPilotos } from './application/pilotos/preencher-fotos-dos-pilotos.js';
 import { ListarPilotos } from './application/pilotos/listar-pilotos.js';
 import { ObterPiloto } from './application/pilotos/obter-piloto.js';
+import type { Acervo } from './application/ports/acervo.js';
 import type { CampeoesRepository } from './application/ports/campeoes-repository.js';
 import type { CarteiraRepository } from './application/ports/carteira-repository.js';
 import type { CorridaRepository } from './application/ports/corrida-repository.js';
@@ -44,6 +46,7 @@ import type {
 import type { FonteDosCircuitos } from './application/ports/fonte-dos-circuitos.js';
 import type { FonteDeDadosDaF1 } from './application/ports/fonte-de-dados-da-f1.js';
 import type { FonteDeNoticias } from './application/ports/fonte-de-noticias.js';
+import type { FonteDaCorridaContada } from './application/ports/fonte-da-corrida-contada.js';
 import type { FonteDoCampeonato } from './application/ports/fonte-do-campeonato.js';
 import type { FonteDoGrid } from './application/ports/fonte-do-grid.js';
 import type { ImportacaoRepository } from './application/ports/importacao-repository.js';
@@ -51,6 +54,7 @@ import type { PilotoRepository } from './application/ports/piloto-repository.js'
 import { agendarTarefas } from './infra/agendar-tarefas.js';
 import type { Autenticacao } from './infra/conta/autenticacao.js';
 import { rotasCalendario } from './infra/http/rotas-calendario.js';
+import { rotasComoFoi } from './infra/http/rotas-como-foi.js';
 import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
 import { rotasLoja } from './infra/http/rotas-loja.js';
@@ -94,6 +98,10 @@ export interface ConfiguracaoDoApp {
   galeria: GaleriaDeFotos;
   campeonato: FonteDoCampeonato;
   noticias: FonteDeNoticias;
+  /** Os dados históricos que moram no repositório. Sem eles, as fichas saem sem esse bloco. */
+  acervo?: Acervo;
+  /** Pneus, paradas e mensagens de cada corrida. Sem ela, a página do GP só tem o resultado. */
+  corridaContada?: FonteDaCorridaContada;
   /** Resultados da temporada para as notas do grid da corrida. Sem ela, vale a reserva. */
   grid?: FonteDoGrid;
   /** Cadastro e login dos usuários. Sem ela, a API não atende /conta. */
@@ -131,6 +139,8 @@ export async function buildApp(
     galeria,
     campeonato,
     noticias,
+    acervo,
+    corridaContada,
     grid,
     conta,
     origensPermitidas = [],
@@ -252,7 +262,7 @@ export async function buildApp(
 
   await app.register(rotasCircuitos, {
     prefix: '/circuitos',
-    circuitos: new ConsultarCircuitos(circuitos, enciclopedia, campeonato),
+    circuitos: new ConsultarCircuitos(circuitos, enciclopedia, campeonato, acervo),
   });
   await app.register(rotasPilotosDaHistoria, {
     prefix: '/historia/pilotos',
@@ -260,6 +270,7 @@ export async function buildApp(
       reserva ? historiaComReserva(historia, reserva) : historia,
       campeoesComODoAno,
       enciclopedia,
+      acervo,
     ),
   });
   await app.register(rotasDicionario, {
@@ -269,12 +280,23 @@ export async function buildApp(
       enciclopedia,
       campeoesComODoAno,
       campeonato,
+      acervo,
     ),
   });
   await app.register(rotasHistoria, {
     prefix: '/historia',
     historia: new ConsultarHistoria(campeoesComODoAno, historia),
+    ...(acervo ? { acervo } : {}),
   });
+
+  const comoFoi = new ConsultarComoFoi(
+    campeonato,
+    historia,
+    corridaContada ?? null,
+    reserva ?? null,
+    (erro) => app.log.warn({ err: erro }, 'Falhou a importação de uma corrida'),
+  );
+  await app.register(rotasComoFoi, { prefix: '/historia', comoFoi });
 
   if (tarefasEmSegundoPlano) {
     const preencherFotos = new PreencherFotosDosPilotos(pilotos, historia, galeria);
@@ -313,6 +335,15 @@ export async function buildApp(
               ignorados: resultado.pilotos.ignorados.length,
             }
           );
+        },
+      },
+      {
+        descricao: 'Corridas do ano contadas',
+        primeiraEmMs: 60_000,
+        executar: async () => {
+          const importadas = await comoFoi.importarPendentes(new Date());
+
+          return importadas > 0 ? { importadas } : null;
         },
       },
     ]);

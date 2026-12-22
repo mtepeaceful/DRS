@@ -1,4 +1,4 @@
-import type { TemporadaHistoricaDTO } from '@drs/contracts';
+import { PRIMEIRO_ANO_DO_COMO_FOI, type TemporadaHistoricaDTO } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
@@ -27,6 +27,7 @@ const TEXTOS = {
     semConstrutores: 'Sem classificação de construtores para esta temporada.',
     equipe: 'Equipe',
     corridas: 'Corridas',
+    comoFoi: 'Como foi',
     vencedor: 'Vencedor: ',
     semResultado: 'Sem resultado registrado',
     historia: '← História',
@@ -52,6 +53,7 @@ const TEXTOS = {
     semConstrutores: 'No constructors’ standings for this season.',
     equipe: 'Team',
     corridas: 'Races',
+    comoFoi: 'How it went',
     vencedor: 'Winner: ',
     semResultado: 'No result on record',
     historia: '← History',
@@ -180,7 +182,7 @@ function Construtores({
   );
 }
 
-function Corridas({ corridas }: { corridas: TemporadaHistoricaDTO['corridas'] }) {
+function Corridas({ ano, corridas }: { ano: number; corridas: TemporadaHistoricaDTO['corridas'] }) {
   const t = useTextos(TEXTOS);
 
   return (
@@ -205,6 +207,15 @@ function Corridas({ corridas }: { corridas: TemporadaHistoricaDTO['corridas'] })
                   {corrida.circuito}
                 </Link>{' '}
                 · {nomeDoPaisEmPortugues(corrida.pais)}
+                {ano >= PRIMEIRO_ANO_DO_COMO_FOI && corrida.vencedor && (
+                  <>
+                    {' · '}
+                    <Link to={`/historia/${ano}/${corrida.rodada}`} className={styles.circuito}>
+                      {t.comoFoi}
+                      <span className="apenas-leitor"> {nomeDoGp(corrida.nome)}</span>
+                    </Link>
+                  </>
+                )}
               </span>
             </span>
             <span className={styles.vencedor}>
@@ -318,7 +329,7 @@ export function TemporadaHistoricaPage() {
         <Pilotos pilotos={pilotos} />
         <Construtores ano={numero} construtores={construtores} />
       </div>
-      <Corridas corridas={corridas} />
+      <Corridas ano={numero} corridas={corridas} />
     </>
   );
 }

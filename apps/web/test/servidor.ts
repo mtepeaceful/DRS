@@ -80,6 +80,10 @@ export const servidor = setupServer(
 
   http.get('*/api/historia/equipes', () => HttpResponse.json([])),
 
+  http.get('*/api/historia/:ano/:rodada/como-foi', () =>
+    HttpResponse.json({ situacao: 'indisponivel', corrida: null, temporada: null }),
+  ),
+
   http.get('*/api/circuitos', () => HttpResponse.json([])),
 
   http.get('*/api/historia/pilotos', () => HttpResponse.json([])),

@@ -1,0 +1,240 @@
+.cartao {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.titulo {
+  font-size: 1.1rem;
+}
+
+.nota,
+.credito {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.credito a {
+  color: var(--cor-texto);
+}
+
+.medidas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.medidas dt {
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+}
+
+.medidas dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lista {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--cor-linha);
+}
+
+.lista li:first-child {
+  border-top: 0;
+}
+
+.quem {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.detalhe {
+  color: var(--cor-texto-suave);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.valor {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.link {
+  color: inherit;
+  text-decoration-color: var(--cor-linha-forte);
+  text-underline-offset: 3px;
+}
+
+.linhagem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linhagem li {
+  display: flex;
+  align-items: center;
+}
+
+.linhagem li:not(:last-child)::after {
+  content: '→';
+  margin: 0 10px;
+  color: var(--cor-texto-suave);
+}
+
+.nome {
+  display: grid;
+  padding: 8px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.atual {
+  composes: nome;
+  border-color: var(--cor-corrida);
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela th,
+.tabela td {
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid var(--cor-linha);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela thead th {
+  border-top: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mais {
+  justify-self: start;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--cor-linha-forte);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.leitura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  min-height: 2.2rem;
+  color: var(--cor-texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.leitura strong {
+  color: var(--cor-texto);
+  font-family: var(--fonte-display);
+  font-size: 1.4rem;
+}
+
+.grafico {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.grade {
+  stroke: var(--cor-linha);
+}
+
+.eixo {
+  fill: var(--cor-texto-suave);
+  font-size: 11px;
+}
+
+.linha {
+  fill: none;
+  stroke: var(--cor-piloto-b);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.freada {
+  fill: var(--cor-corrida);
+}
+
+.cursor {
+  stroke: var(--cor-texto-suave);
+}
+
+.ponto {
+  fill: var(--cor-piloto-b);
+  stroke: var(--cor-superficie);
+  stroke-width: 2;
+}
+
+.percurso {
+  width: 100%;
+  accent-color: var(--cor-piloto-b);
+}
+
+.amostra {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--cor-corrida);
+  vertical-align: 2px;
+}
+
+@media (max-width: 520px) {
+  .cartao {
+    padding: 18px 14px;
+  }
+}
+
+/* O gráfico encolhe com a tela; no celular, o texto dele cresce para continuar legível. */
+@media (max-width: 640px) {
+  .eixo {
+    font-size: 20px;
+  }
+}

@@ -1,5 +1,6 @@
 import type { FichaDoCircuitoDTO } from '@drs/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router';
 import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import {
@@ -13,10 +14,17 @@ import { Bandeira } from '../../shared/ui/Bandeira';
 import { FotoDoCommons } from '../../shared/ui/FotoDoCommons';
 import botao from '../../shared/ui/botao.module.css';
 import { fichaDoCircuito } from './api';
+import { CreditoDoAcervo } from '../acervo/CreditoDoAcervo';
+import { PistaDoCircuito } from '../acervo/PistaDoCircuito';
 import { NomeDoPiloto } from '../pilotos-da-historia/NomeDoPiloto';
 import styles from './FichaDoCircuitoPage.module.css';
 import { porIdioma, useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { COMUNS } from '../../shared/i18n/comuns';
+
+// A telemetria das 24 pistas só é baixada depois da ficha.
+const VoltaDaPole = lazy(() =>
+  import('../acervo/VoltaDaPole').then((m) => ({ default: m.VoltaDaPole })),
+);
 
 const dataEHora = porIdioma(
   (locale) => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }),
@@ -25,7 +33,7 @@ const dataEHora = porIdioma(
 const TEXTOS = {
   pt: {
     circuitos: '← Circuitos',
-    carregando: '{t.carregando}',
+    carregando: 'Carregando o circuito…',
     naoEncontrado: 'Circuito não encontrado',
     erro: 'Não foi possível carregar o circuito',
     verTodos: 'Ver todos os circuitos',
@@ -232,6 +240,10 @@ export function FichaDoCircuitoPage() {
             </section>
           )}
 
+          <Suspense fallback={null}>
+            <VoltaDaPole circuito={dados.id} key={dados.id} />
+          </Suspense>
+
           {dados.vitorias.length > 0 && (
             <section className={styles.cartao} aria-labelledby="vencedores">
               <h2 id="vencedores" className={styles.tituloDoCartao}>
@@ -279,8 +291,10 @@ export function FichaDoCircuitoPage() {
         </div>
 
         <div className={styles.pilha}>
+          {dados.pista && <PistaDoCircuito pista={dados.pista} />}
           <Maiores titulo={t.quemMais} lista={dados.maioresPilotos} pilotos />
           <Maiores titulo={t.equipesMais} lista={dados.maioresEquipes} />
+          {dados.pista && <CreditoDoAcervo />}
         </div>
       </div>
     </>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { acervoDaEquipeSchema } from './acervo.js';
 import { verbeteSchema } from './verbete.js';
 
 export const resumoDaEquipeSchema = z.object({
@@ -33,6 +34,8 @@ export const fichaDaEquipeSchema = resumoDaEquipeSchema.extend({
   anosDeTitulo: z.array(z.number().int()),
   campeoesDePilotos: z.array(z.object({ ano: z.number().int(), piloto: z.string() })),
   verbete: verbeteSchema.nullable(),
+  /** Carros e linhagem do acervo; nulo quando a equipe não está nele. */
+  acervo: acervoDaEquipeSchema.nullable().default(null),
   perfil: perfilDaEquipeSchema.nullable(),
   temporadaAtual: z
     .object({

@@ -1,4 +1,5 @@
 import { PilotoNaoEncontrado } from '../../domain/erros.js';
+import type { Acervo, AcervoDoPiloto } from '../ports/acervo.js';
 import type { CampeoesRepository } from '../ports/campeoes-repository.js';
 import type { CarreiraNaF1, FonteDaHistoria, PilotoDaF1 } from '../ports/fonte-da-historia.js';
 import type { Enciclopedia, Idioma, Verbete } from '../ports/fonte-das-equipes.js';
@@ -11,6 +12,7 @@ export interface ResumoDoPilotoDaF1 extends PilotoDaF1 {
 export interface FichaDoPilotoDaF1 extends PilotoDaF1, CarreiraNaF1 {
   anosDeTitulo: number[];
   verbete: Verbete | null;
+  acervo: AcervoDoPiloto | null;
 }
 
 export class ConsultarPilotosDaHistoria {
@@ -18,6 +20,7 @@ export class ConsultarPilotosDaHistoria {
     private readonly fonte: FonteDaHistoria,
     private readonly campeoes: CampeoesRepository,
     private readonly enciclopedia: Enciclopedia,
+    private readonly acervo: Pick<Acervo, 'piloto'> | null = null,
   ) {}
 
   async listar(): Promise<ResumoDoPilotoDaF1[]> {
@@ -61,6 +64,7 @@ export class ConsultarPilotosDaHistoria {
         .map((campeao) => campeao.ano)
         .toSorted((a, b) => a - b),
       verbete,
+      acervo: this.acervo?.piloto(id) ?? null,
     };
   }
 }

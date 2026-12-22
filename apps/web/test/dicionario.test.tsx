@@ -70,6 +70,11 @@ describe('Dicionário de equipes', () => {
 
   it('mostra a ficha só com os dados que existem e o crédito da Wikipédia', async () => {
     const ficha: FichaDaEquipeDTO = {
+      acervo: {
+        voltasRapidas: 71,
+        carros: [{ ano: 1978, chassis: ['78', '79'], motores: ['Ford Cosworth DFV'] }],
+        linhagem: [],
+      },
       ...equipe({
         id: 'team_lotus',
         nome: 'Team Lotus',
@@ -101,6 +106,11 @@ describe('Dicionário de equipes', () => {
     expect(screen.getByText('Correu de 1958 a 1994')).toBeInTheDocument();
     expect(screen.getByText('Fundação por').nextSibling).toHaveTextContent('Colin Chapman');
     expect(screen.queryByText('Sede')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Carros e motores' })).getByRole('row', {
+        name: /1978/,
+      }),
+    ).toHaveTextContent('Ford Cosworth DFV');
     expect(screen.getByRole('link', { name: /Wikipédia/ })).toHaveAttribute(
       'href',
       'https://pt.wikipedia.org/wiki/Team_Lotus',
@@ -114,6 +124,7 @@ describe('Dicionário de equipes', () => {
 
   it('mostra o perfil oficial da equipe do grid atual', async () => {
     const ficha: FichaDaEquipeDTO = {
+      acervo: null,
       ...equipe({ id: 'mclaren', nome: 'McLaren', titulosDeConstrutores: 10 }),
       temporadas: [1966, 2026],
       corridas: 1000,

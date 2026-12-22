@@ -194,7 +194,8 @@ if (NOITE) {
         tampa,
         tampa,
       ]);
-      caixa.position.copy(ponto(i, -l * d)).setY(em(ALTURA, i) + 0.75);
+      // Altura do chão: o assentar.ts põe o relevo por baixo depois.
+      caixa.position.copy(ponto(i, -l * d)).setY(0.75);
       caixa.rotation.y = anguloDa(i);
       caixa.castShadow = true;
       cena.add(caixa);
@@ -214,7 +215,7 @@ if (NOITE) {
         tampa,
         tampa,
       ]);
-      chevron.position.copy(ponto(i, l * d)).setY(em(ALTURA, i) + 1.55);
+      chevron.position.copy(ponto(i, l * d)).setY(1.55);
       // De frente para a pista (virada 90° em relação às placas de freada).
       chevron.rotation.y = anguloDa(i) + Math.PI / 2;
       if (l < 0) chevron.scale.z = -1;
@@ -269,7 +270,7 @@ if (NOITE) {
         pe.position.set(x, 0, z);
         grupo.add(pe);
       }
-    grupo.position.copy(ponto(melhor, 0)).setY(em(ALTURA, melhor));
+    grupo.position.copy(ponto(melhor, 0)).setY(0);
     grupo.rotation.y = anguloDa(melhor);
     grupo.traverse((o) => (o.castShadow = true));
     cena.add(grupo);

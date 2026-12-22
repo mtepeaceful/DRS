@@ -36,7 +36,7 @@ interface Extra {
   ate?: number;
 }
 
-interface DadosDoCenario {
+export interface DadosDoCenario {
   hora: HoraDaCorrida;
   marca: Marca;
   agua?: Agua[];

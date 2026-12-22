@@ -6,7 +6,6 @@ import { VAGAS_NO_GRID } from '../ao-vivo/relogio';
 import {
   ALTURA,
   CHAO,
-  CHUVA,
   ESCAPE_ASFALTO,
   LINHA_LISA,
   M,
@@ -27,6 +26,7 @@ import { cena, sorte } from './cena';
 import { NOITE } from './ceu';
 import { trocarQuandoChegar } from './ativos3d';
 import { QUALIDADE } from './qualidade';
+import { PERFIL_VISUAL } from './perfil-da-pista';
 import {
   asfaltoAspereza,
   asfaltoCor,
@@ -478,7 +478,7 @@ export const temFaixaVerde = (l: 1 | -1, i: number) => {
   return false;
 };
 {
-  const verde = std({ color: CHUVA ? '#1d4a33' : '#2c6b47', roughness: 0.5 });
+  const verde = std({ color: PERFIL_VISUAL.superficie.corDaFaixaDeEscape, roughness: 0.5 });
   for (const l of [1, -1] as const)
     faixa(
       (i) => l * (meia(i) + 1.5),

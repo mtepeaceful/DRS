@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { CHAO } from './contexto';
 import { cena, renderer } from './cena';
-import { NOITE, luzDir, sol } from './ceu';
+import { ATMOSFERA, LUZ_BASE, NOITE, ceuLuz, luzDir, sol } from './ceu';
 import { camera } from './cameras';
 import { QUALIDADE } from './qualidade';
 import { POSTES_DE_LUZ } from './sinalizacao';
+import { AMBIENTE } from './ambiente';
 
 // ---------- sombra: nítida perto e longe na frente da câmera ----------
 // Uma luz só, com o quadro da sombra puxado para a frente de onde a câmera olha (o que
@@ -58,6 +59,22 @@ export const SOL = {
   },
 };
 
+// ---------- túnel e olho: a luz do quadro ----------
+const EXPOSICAO = renderer.toneMappingExposure;
+let tunel = 0;
+let olho = 1;
+/** Túnel: o céu e os reflexos somem, sobra a luz das lâmpadas. `ganho` é a do modo foto. */
+export function animarLuz(dt: number, noTunel: boolean, ganho: number) {
+  tunel += ((noTunel ? 1 : 0) - tunel) * Math.min(1, dt * 5);
+  ceuLuz.intensity = LUZ_BASE.ceu * ATMOSFERA.ceu * (1 - tunel * 0.75) + tunel * 0.25;
+  SOL.intensidade(SOL.base * ATMOSFERA.sol * (1 - tunel));
+  cena.environmentIntensity = ATMOSFERA.env * (1 - tunel * 0.8);
+  // O olho se acostuma: no túnel a imagem clareia devagar; na saída fica estourada um
+  // instante e volta (como numa câmera onboard).
+  olho += (1 + tunel * 0.9 - olho) * Math.min(1, dt * (tunel > 0.5 ? 1.2 : 0.9));
+  renderer.toneMappingExposure = EXPOSICAO * ATMOSFERA.exposicao * olho * ganho;
+}
+
 // ---------- noite: refletores que acendem a pista e os carros de verdade ----------
 // Centenas de postes ficam com o brilho pintado no chão; os mais perto da câmera
 // ganham uma luz de verdade (o número de luzes não muda: nada recompila).
@@ -97,6 +114,7 @@ const reflexo =
         const cubo = new THREE.CubeCamera(0.5, 1500, alvo);
         const gerador = new THREE.PMREMGenerator(renderer);
         const saida = gerador.fromCubemap(alvo.texture);
+        for (const r of [alvo, gerador, saida]) AMBIENTE.guardar(r);
         return { alvo, cubo, gerador, saida, quadro: 0 };
       })()
     : null;

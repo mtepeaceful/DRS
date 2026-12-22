@@ -52,6 +52,9 @@ import {
 import { CLIMA } from './clima';
 import { fita } from './muros';
 import { FREADAS } from './sinalizacao';
+import { PERFIL_VISUAL } from './perfil-da-pista';
+
+const S = PERFIL_VISUAL.superficie;
 
 // Sorteio próprio: não mexe na ordem do sorteio da cena (árvores, prédios e público
 // continuam no mesmo lugar de antes).
@@ -67,7 +70,7 @@ const tempo = { value: 0 };
 export function animarPista(decorrido: number) {
   tempo.value = decorrido;
   // Pista molhada reflete o céu; seca, quase nada.
-  asfaltoPista.envMapIntensity = 0.12 + CLIMA.molhado.value * 2.3;
+  asfaltoPista.envMapIntensity = S.reflexoSeco + CLIMA.molhado.value * S.reflexoMolhado;
 }
 
 const RUIDO = `
@@ -108,8 +111,8 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
   g.setAttribute('aFreada', new THREE.BufferAttribute(freada, 1));
   g.setAttribute('aNaPista', new THREE.BufferAttribute(naPista, 1));
 }
-// Na largada com chuva a textura do asfalto já vem escura: o shader escurece menos.
-const ESCURECER_MOLHADO = CHUVA ? '0.18' : '0.42';
+/** Um número do perfil dentro do shader. */
+const n = (v: number) => v.toFixed(4);
 asfaltoPista.onBeforeCompile = (s) => {
   s.uniforms.molhado = CLIMA.molhado;
   s.uniforms.linhaSeca = CLIMA.linhaSeca;
@@ -156,19 +159,19 @@ asfaltoPista.onBeforeCompile = (s) => {
       // Freadas: riscos de pneu na frente das curvas, mais fortes perto do ponto de virar.
       float risco = smoothstep(0.6, 0.85, vn(vec2(vLado * 9.0, vAsfalto.x * 0.05 + vAsfalto.z * 0.05)));
       float freada = vFreada * vNaPista * smoothstep(1.3, 0.3, abs(dLinha - 0.8)) * (0.35 + 0.65 * risco);
-      diffuseColor.rgb *= mix(0.9, 1.07, mancha) * (1.0 - remendo * 0.2) * (1.0 - trinca * 0.45);
-      diffuseColor.rgb *= (1.0 - rastro * 0.16) * (1.0 - freada * 0.35);
+      diffuseColor.rgb *= mix(0.9, 1.07, mancha) * (1.0 - remendo * ${n(S.remendos)}) * (1.0 - trinca * ${n(S.trincas)});
+      diffuseColor.rgb *= (1.0 - rastro * ${n(S.borracha)}) * (1.0 - freada * ${n(S.freadas)});
       // Chuva: a pista escurece; a linha do carro seca primeiro quando a chuva para.
       float molhadoAqui = molhado * (1.0 - linhaSeca * smoothstep(1.8, 0.6, dLinha) * vNaPista);
-      float poca = molhadoAqui * smoothstep(0.58, 0.72, vn(vAsfalto.xz / 5.0) * 0.7 + vn(vAsfalto.xz / 1.3) * 0.3 + remendo * 0.15 + (1.0 - rastro) * 0.05);
-      diffuseColor.rgb *= 1.0 - molhadoAqui * ${ESCURECER_MOLHADO} - poca * 0.45;`,
+      float poca = molhadoAqui * smoothstep(${n(S.pocas.comeca)}, ${n(S.pocas.cheia)}, vn(vAsfalto.xz / 5.0) * 0.7 + vn(vAsfalto.xz / 1.3) * 0.3 + remendo * 0.15 + (1.0 - rastro) * 0.05);
+      diffuseColor.rgb *= 1.0 - molhadoAqui * ${n(S.escurecerMolhado)} - poca * ${n(S.pocas.escurecer)};`,
     )
     .replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
       roughnessFactor *= 1.0 - rastro * 0.12;
-      roughnessFactor = mix(roughnessFactor, 0.32, molhadoAqui);
-      roughnessFactor = mix(roughnessFactor, 0.03, poca);`,
+      roughnessFactor = mix(roughnessFactor, ${n(S.asperezaMolhada)}, molhadoAqui);
+      roughnessFactor = mix(roughnessFactor, ${n(S.pocas.aspereza)}, poca);`,
     )
     .replace(
       '#include <normal_fragment_maps>',

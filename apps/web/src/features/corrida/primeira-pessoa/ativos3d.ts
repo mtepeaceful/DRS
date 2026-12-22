@@ -7,12 +7,16 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { renderer } from './cena';
 import { QUALIDADE } from './qualidade';
+import { AMBIENTE } from './ambiente';
 
 const BASE = '/corrida3d';
 let ktx2: KTX2Loader | null = null;
 function carregadorKtx2() {
   if (!ktx2) {
-    ktx2 = new KTX2Loader().setTranscoderPath(`${BASE}/basis/`).detectSupport(renderer);
+    // Os decodificadores rodam em workers: param junto com a pista.
+    ktx2 = AMBIENTE.guardar(
+      new KTX2Loader().setTranscoderPath(`${BASE}/basis/`).detectSupport(renderer),
+    );
   }
   return ktx2;
 }
@@ -42,7 +46,7 @@ export function texturaDeFoto(nome: string, cor: boolean, repete = true) {
         if (repete) t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = QUALIDADE.anisotropia;
         t.needsUpdate = true;
-        return t as THREE.Texture;
+        return AMBIENTE.guardar(t as THREE.Texture);
       })
       .catch(() => null);
     cache.set(chave, p);
@@ -58,7 +62,7 @@ export function ceuDeFoto(nome: string) {
     .then((t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.mapping = THREE.EquirectangularReflectionMapping;
-      return t as THREE.Texture;
+      return AMBIENTE.guardar(t as THREE.Texture);
     })
     .catch(() => null);
   const luz = new HDRLoader()

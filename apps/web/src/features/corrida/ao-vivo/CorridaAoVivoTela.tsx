@@ -836,7 +836,9 @@ export function CorridaAoVivoTela({
   const emPrimeiraPessoa = useRef(false);
   // O 3D fica montado (escondido) depois de carregar uma vez: a troca não recarrega tudo.
   const [montar3d, setMontar3d] = useState(false);
-  const [pronto3d, setPronto3d] = useState(false);
+  // O circuito que o 3D já mostra: trocou de pista, espera o novo ficar pronto.
+  const [pistaNo3d, setPistaNo3d] = useState<string | null>(null);
+  const pronto3d = pistaNo3d === corrida.circuito;
   const pitPopVisivel = useRef(false);
   const quadroDoPit = useRef<number | null>(null);
   const pitPop = useRef<{
@@ -1975,7 +1977,7 @@ export function CorridaAoVivoTela({
         return atual ? { cena: atual.cena, trabalho: atual.trabalho, volta: atual.volta } : null;
       },
       apertarPorca: () => apertarPorca(),
-      aoFicarPronto: () => setPronto3d(true),
+      aoFicarPronto: () => setPistaNo3d(corrida.circuito),
       // O foco da câmera é um só para o 2D e o 3D.
       foco: () => focoAgora.current,
       focar: (indice) => focar(indice),
@@ -2461,6 +2463,8 @@ export function CorridaAoVivoTela({
         )}
         {montar3d && voce !== null && (
           <iframe
+            // Uma página = uma pista: outro circuito desmonta o 3D (e solta a placa de vídeo).
+            key={corrida.circuito}
             className={st.primeiraPessoa}
             data-visivel={primeiraPessoa ? 'sim' : 'nao'}
             // Até o 1º quadro do 3D, o 2D continua na tela (escurecido); aí entra em fade.

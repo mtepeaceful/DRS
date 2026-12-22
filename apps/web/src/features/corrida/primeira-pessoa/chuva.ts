@@ -6,6 +6,9 @@ import { CHUVA } from './contexto';
 import { cena, leve } from './cena';
 import { CLIMA } from './clima';
 import { tela } from './texturas';
+import { PERFIL_VISUAL } from './perfil-da-pista';
+
+const E = PERFIL_VISUAL.efeitos;
 
 // ---------- chuva: spray atrás dos carros ----------
 export const spray = (() => {
@@ -27,7 +30,7 @@ export const spray = (() => {
       size: 2.4,
       transparent: true,
       depthWrite: false,
-      opacity: 0.22,
+      opacity: 0.22 * E.spray,
       sizeAttenuation: true,
       color: '#cfd6dc',
     }),
@@ -129,7 +132,7 @@ export function animarChuva(dt: number, camera: THREE.Camera, vx: number, vz: nu
     THREE.IUniform
   >;
   pingos.linhas.visible = CLIMA.chuva > 0.01;
-  u.forca.value = CLIMA.chuva;
+  u.forca.value = CLIMA.chuva * E.pingos;
   (u.centro.value as THREE.Vector3).copy(camera.position);
   // O carro anda contra a chuva: o pingo vem inclinado na direção da câmera.
   const vento = (u.vento.value as THREE.Vector3).set(vx * 0.25, 0, vz * 0.25);
@@ -138,4 +141,15 @@ export function animarChuva(dt: number, camera: THREE.Camera, vx: number, vz: nu
   andou.y = (andou.y - 11 * dt) % CAIXA.y;
   andou.z = (andou.z - vento.z * dt) % CAIXA.z;
   (u.andou.value as THREE.Vector3).copy(andou);
+}
+
+/** O spray de um carro neste quadro: sai de trás das rodas, na velocidade dele. */
+export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
+  if (!spray || kmh <= 60 || !raiz.visible || Math.random() >= CLIMA.molhado.value) return;
+  const eixo = new THREE.Vector3(0, 1, 0);
+  const tras = new THREE.Vector3(-2.6, 0.3, 0)
+    .applyAxisAngle(eixo, raiz.rotation.y)
+    .add(raiz.position);
+  const v = new THREE.Vector3(kmh / 3.6, 0, 0).applyAxisAngle(eixo, raiz.rotation.y);
+  for (let k = 0; k < 3; k += 1) spray.soltar(tras.x, tras.y, tras.z, v.x, v.z);
 }

@@ -2,13 +2,17 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { CHUVA, ID, dados, hora, q } from './contexto';
+import { CHUVA, hora, q } from './contexto';
 import { cena, leve, renderer } from './cena';
 import { QUALIDADE } from './qualidade';
 import { ceuDeFoto } from './ativos3d';
 import { CLIMA } from './clima';
+import { AMBIENTE } from './ambiente';
+import { descartar } from './limpeza';
+import { PERFIL_VISUAL } from './perfil-da-pista';
+import type { CeuDeFoto } from './perfil';
 
-const FLORESTA = dados.marca === 'floresta';
+const PERFIL = PERFIL_VISUAL.atmosfera;
 
 // ---------- céu de foto (HDR CC0): 5 climas ----------
 /**
@@ -16,7 +20,7 @@ const FLORESTA = dados.marca === 'floresta';
  * na imagem, 0–1, e elevação em graus), a cor do horizonte (para a névoa) e a escala que
  * deixa o céu com o mesmo brilho médio. Mais o acerto de luz e cor de cada clima.
  */
-export type CeuDeFoto = 'sol' | 'nublado' | 'entardecer' | 'tempestade' | 'noite';
+export type { CeuDeFoto };
 export const CEUS: Record<
   CeuDeFoto,
   {
@@ -81,31 +85,15 @@ export const CEUS: Record<
     exposicao: 1,
   },
 };
-/** O céu desta corrida: pelo clima e pela hora; sem chuva, cada pista tem o seu (sorteio fixo). */
-export const CEU: CeuDeFoto = (() => {
-  const pedido = q.get('ceu');
-  if (pedido && pedido in CEUS) return pedido as CeuDeFoto;
-  if (CHUVA) return 'tempestade';
-  if (hora === 'noite') return 'noite';
-  if (hora === 'entardecer') return 'entardecer';
-  let h = 3;
-  for (const c of ID) h = (h * 37 + c.charCodeAt(0)) % 1009;
-  return FLORESTA || h % 10 < 3 ? 'nublado' : 'sol';
-})();
+/** O céu desta corrida (perfil/atmosfera.ts; ?ceu= força um). */
+export const CEU = PERFIL.ceu;
 const FOTO = QUALIDADE.fotos ? CEUS[CEU] : null;
+const CEU_DA_CHUVA = CEUS[PERFIL.ceuDaChuva];
 
 // ---------- céu, sol e reflexos ----------
 export const NOITE0 = hora === 'noite';
-export const elevacao = FOTO
-  ? FOTO.elevacao
-  : hora === 'entardecer'
-    ? 6
-    : hora === 'noite'
-      ? -8
-      : CHUVA
-        ? 30
-        : 38;
-export const azimute = 215;
+export const elevacao = FOTO ? FOTO.elevacao : PERFIL.sol.elevacao;
+export const { azimute } = PERFIL.sol;
 export const solDir = FOTO
   ? (() => {
       // Mesma conta do three para o fundo equiretangular: u = atan2(z, x) / 2π + 0,5.
@@ -118,24 +106,14 @@ export const solDir = FOTO
       THREE.MathUtils.degToRad(90 - elevacao),
       THREE.MathUtils.degToRad(azimute),
     );
-// Nuvens por pista: o mesmo céu sempre que voltar à pista (sorteio pelo nome dela).
-const NUVENS = (() => {
-  let h = 7;
-  for (const c of ID) h = (h * 31 + c.charCodeAt(0)) % 9973;
-  const acaso = (h % 1000) / 1000;
-  if (CHUVA) return { cobertura: 0.85, densidade: 0.75, altura: 0.35, inicio: h };
-  if (hora === 'noite') return { cobertura: 0.25, densidade: 0.2, altura: 0.6, inicio: h };
-  if (hora === 'entardecer')
-    return { cobertura: 0.35 + acaso * 0.2, densidade: 0.45, altura: 0.55, inicio: h };
-  return { cobertura: 0.22 + acaso * 0.28, densidade: 0.35 + acaso * 0.2, altura: 0.5, inicio: h };
-})();
+const NUVENS = PERFIL.nuvens;
 export function montarCeu() {
   const ceu = new Sky();
   ceu.scale.setScalar(9000);
   const u = ceu.material.uniforms;
-  u.turbidity!.value = CHUVA ? 18 : hora === 'entardecer' ? 8 : 4.5;
-  u.rayleigh!.value = CHUVA ? 0.6 : hora === 'entardecer' ? 2.6 : 1.6;
-  u.mieCoefficient!.value = CHUVA ? 0.03 : 0.005;
+  u.turbidity!.value = PERFIL.ar.turbidez;
+  u.rayleigh!.value = PERFIL.ar.rayleigh;
+  u.mieCoefficient!.value = PERFIL.ar.mie;
   u.mieDirectionalG!.value = 0.8;
   u.sunPosition!.value.copy(solDir);
   // Nuvens de verdade (o céu do three.js já tem): quantas e onde mudam por pista e hora.
@@ -155,13 +133,14 @@ export function animarCeu(decorrido: number, _dt = 0) {
   ceu.material.uniforms.cloudCoverage!.value = NUVENS.cobertura + (0.9 - NUVENS.cobertura) * n;
   ceu.material.uniforms.turbidity!.value = 4.5 + 13 * n;
   const nevoa = cena.fog as THREE.FogExp2;
-  nevoa.density = NEVOA_SECA + (0.0032 - NEVOA_SECA) * n;
+  nevoa.density = NEVOA_SECA + (PERFIL.nevoa.densidadeNaChuva - NEVOA_SECA) * n;
   nevoa.color.copy(HORIZONTE).lerp(HORIZONTE_DA_CHUVA, n);
-  ATMOSFERA.sol = 1 - 0.85 * n;
-  ATMOSFERA.ceu = 1 + 1.2 * n;
+  ATMOSFERA.sol = 1 + (PERFIL.tempestade.sol - 1) * n;
+  ATMOSFERA.ceu = 1 + (PERFIL.tempestade.ceu - 1) * n;
   if (ceuDaChuva) (ceuDaChuva.material as THREE.MeshBasicMaterial).opacity = n;
   if (ceuDaChuva) ceuDaChuva.visible = n > 0.001;
-  ATMOSFERA.exposicao = (FOTO?.exposicao ?? 1) + (CEUS.tempestade.exposicao - 1) * n;
+  ATMOSFERA.exposicao =
+    (FOTO?.exposicao ?? 1) * PERFIL.ajuste.exposicao + (CEU_DA_CHUVA.exposicao - 1) * n;
 }
 export const ceu = montarCeu();
 ceu.renderOrder = -100; // primeiro: o chão não grava profundidade
@@ -174,21 +153,19 @@ export const HORIZONTE = FOTO
         number,
       ]),
     )
-  : new THREE.Color(
-      NOITE0 ? '#0c1220' : CHUVA ? '#9aa3ab' : hora === 'entardecer' ? '#e0b08a' : '#b4cce6',
-    );
-const NEVOA_SECA = hora === 'entardecer' ? 0.0014 : 0.0011;
-cena.fog = new THREE.FogExp2(HORIZONTE.clone(), CHUVA ? 0.0032 : NEVOA_SECA);
+  : new THREE.Color(PERFIL.nevoa.cor);
+const NEVOA_SECA = PERFIL.nevoa.densidade;
+cena.fog = new THREE.FogExp2(HORIZONTE.clone(), CHUVA ? PERFIL.nevoa.densidadeNaChuva : NEVOA_SECA);
 // A cor do ar quando a tempestade chega no meio da corrida.
 const HORIZONTE_DA_CHUVA = QUALIDADE.fotos
   ? new THREE.Color().setRGB(
-      ...(CEUS.tempestade.horizonte.map((c) => c * CEUS.tempestade.escala * 0.75) as [
+      ...(CEU_DA_CHUVA.horizonte.map((c) => c * CEU_DA_CHUVA.escala * 0.75) as [
         number,
         number,
         number,
       ]),
     )
-  : new THREE.Color('#9aa3ab');
+  : new THREE.Color(PERFIL.nevoa.corNaChuva);
 if (QUALIDADE.atmosfera) arComProfundidade();
 
 /**
@@ -200,12 +177,8 @@ function arComProfundidade() {
     x instanceof THREE.Color
       ? `vec3(${x.r.toFixed(4)},${x.g.toFixed(4)},${x.b.toFixed(4)})`
       : `vec3(${x.x.toFixed(4)},${x.y.toFixed(4)},${x.z.toFixed(4)})`;
-  const corDoSol = new THREE.Color(
-    NOITE0 ? '#1a2236' : hora === 'entardecer' ? '#ffb57a' : CHUVA ? '#c4c8cc' : '#fff1d6',
-  );
-  const forcaDoSol = NOITE0 ? 0 : hora === 'entardecer' ? 0.45 : CHUVA ? 0.05 : 0.2;
-  // Floresta (Spa) e chuva: névoa baixa entre as árvores.
-  const nevoaBaixa = FLORESTA ? 0.5 : CHUVA ? 0.15 : 0.1;
+  const corDoSol = new THREE.Color(PERFIL.nevoa.corDoSol);
+  const { forcaDoSol, baixa: nevoaBaixa } = PERFIL.nevoa;
   THREE.ShaderChunk.fog_pars_vertex =
     '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogDir;\n#endif';
   THREE.ShaderChunk.fog_vertex =
@@ -238,6 +211,7 @@ function arComProfundidade() {
 #endif`;
 }
 
+let reflexos: THREE.WebGLRenderTarget;
 {
   // Reflexos: o próprio céu + um chão verde-acinzentado, uma vez só.
   const sala = new THREE.Scene();
@@ -248,13 +222,16 @@ function arComProfundidade() {
   );
   sala.add(chao);
   const gerador = new THREE.PMREMGenerator(renderer);
-  cena.environment = gerador.fromScene(sala, 0, 1, 10000).texture;
-  cena.environmentIntensity = Number(q.get('env') ?? (NOITE0 ? '0.12' : '0.3'));
+  reflexos = AMBIENTE.guardar(gerador.fromScene(sala, 0, 1, 10000));
+  gerador.dispose();
+  descartar(sala);
+  cena.environment = reflexos.texture;
+  cena.environmentIntensity = Number(q.get('env') ?? PERFIL.reflexos * PERFIL.ajuste.reflexos);
 }
 /** Luz de base do céu (o motor tira um pouco no túnel e a chuva muda). */
 export const ATMOSFERA = {
   env: cena.environmentIntensity,
-  exposicao: FOTO?.exposicao ?? 1,
+  exposicao: (FOTO?.exposicao ?? 1) * PERFIL.ajuste.exposicao,
   ceuDeFoto: false,
   /** Quanto do sol e da luz do céu passam (a tempestade apaga o sol e clareia o céu). */
   sol: 1,
@@ -264,7 +241,10 @@ export const ATMOSFERA = {
 // agora e aparece aos poucos (a opacidade segue o céu fechando).
 let ceuDaChuva: THREE.Mesh | null = null;
 if (!CHUVA && CLIMA.podeMudar && QUALIDADE.fotos) {
-  void ceuDeFoto('tempestade').then(([fundo]) => {
+  void ceuDeFoto(PERFIL.ceuDaChuva).then(([fundo, luz]) => {
+    // A pista foi embora enquanto o arquivo baixava.
+    if (AMBIENTE.limpo) return;
+    luz?.dispose();
     if (!fundo) return;
     fundo.mapping = THREE.UVMapping;
     const esfera = new THREE.Mesh(
@@ -291,6 +271,8 @@ if (!CHUVA && CLIMA.podeMudar && QUALIDADE.fotos) {
 // Céu de foto: troca o fundo e os reflexos quando o arquivo chega (a corrida já está rodando).
 if (FOTO) {
   void ceuDeFoto(CEU).then(([fundo, luz]) => {
+    // A pista foi embora enquanto o arquivo baixava.
+    if (AMBIENTE.limpo) return;
     if (fundo) {
       cena.background = fundo;
       cena.backgroundIntensity = 1;
@@ -299,12 +281,13 @@ if (FOTO) {
     }
     if (luz) {
       const gerador = new THREE.PMREMGenerator(renderer);
-      const anterior = cena.environment;
-      cena.environment = gerador.fromEquirectangular(luz).texture;
-      anterior?.dispose();
+      const nova = AMBIENTE.guardar(gerador.fromEquirectangular(luz));
+      cena.environment = nova.texture;
+      AMBIENTE.soltar(reflexos);
+      reflexos = nova;
       gerador.dispose();
       luz.dispose();
-      ATMOSFERA.env = Number(q.get('env') ?? String(FOTO.escala * 0.4));
+      ATMOSFERA.env = Number(q.get('env') ?? FOTO.escala * 0.4 * PERFIL.ajuste.reflexos);
     }
   });
 }
@@ -336,4 +319,6 @@ export const ceuLuz = new THREE.HemisphereLight(
   FOTO && !NOITE ? FOTO.ceu : NOITE ? 0.9 : CHUVA ? 0.9 : 0.35,
 );
 cena.add(ceuLuz);
+sol.intensity *= PERFIL.ajuste.sol;
+ceuLuz.intensity *= PERFIL.ajuste.ceu;
 export const LUZ_BASE = { sol: sol.intensity, ceu: ceuLuz.intensity, env: 0 };

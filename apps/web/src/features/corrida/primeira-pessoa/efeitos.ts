@@ -7,14 +7,20 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { CHUVA, hora, q } from './contexto';
+import { CHUVA, q } from './contexto';
 import { cena, leve, renderer } from './cena';
-import { CEU, type CeuDeFoto, NOITE, solDir } from './ceu';
+import { solDir } from './ceu';
 import { SOL } from './luz';
 import { QUALIDADE } from './qualidade';
 import { CLIMA } from './clima';
 import { camera } from './cameras';
 import { MIRAGEM } from './ambientacao';
+import { AMBIENTE } from './ambiente';
+import type { Acerto } from './perfil';
+import { PERFIL_VISUAL } from './perfil-da-pista';
+
+export type { Acerto };
+const E = PERFIL_VISUAL.efeitos;
 
 // Antisserrilhado: MSAA 4x no quadro do compositor (bordas do carro, muros, alambrado)
 // + SMAA no fim. No PC fraco, só o SMAA.
@@ -44,12 +50,12 @@ if (contato) {
 }
 export const brilho = new UnrealBloomPass(
   new THREE.Vector2(innerWidth / 2, innerHeight / 2),
-  NOITE ? 0.28 : 0.22,
-  0.5,
-  NOITE ? 0.9 : 0.92,
+  E.brilho.forca,
+  E.brilho.raio,
+  E.brilho.limiar,
 );
 // Brilho: à noite (de dia o céu claro virava névoa branca).
-if (!leve && (q.get('brilho') === '1' || NOITE)) compositor.addPass(brilho);
+if (!leve && (q.get('brilho') === '1' || E.brilho.ligado)) compositor.addPass(brilho);
 export const lente = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
@@ -115,7 +121,7 @@ export const lente = new ShaderPass({
       vec2 meio = (vec2(h(cel+1.3), h(cel+8.1))-0.5)*0.5 + normalize(d+1e-4)*vida*velocidade*0.9;
       float raio = mix(0.1,0.26,h(cel+5.0))*(1.0-vida*0.5);
       float dd = length(f-meio);
-      float existe = step(sorteio, 0.28*chuva);
+      float existe = step(sorteio, ${(0.28 * E.gotasNaLente).toFixed(4)}*chuva);
       float dentro = existe*smoothstep(raio, raio*0.8, dd);
       // A gota clareia e amacia o que está atrás, com um brilho no alto e a borda escura.
       vec2 rel = (f-meio)/max(raio,0.01);
@@ -182,15 +188,7 @@ export const ACERTOS = {
     grao: 0.03,
   },
   'preto-e-branco': { saturacao: 0, contraste: 1.2, sombra: [1, 1, 1], luz: [1, 1, 1], grao: 0.03 },
-} as const;
-export type Acerto = keyof typeof ACERTOS;
-const ACERTO_DO_CEU: Record<CeuDeFoto, Acerto> = {
-  sol: 'transmissao',
-  nublado: 'nublado',
-  entardecer: 'dourado',
-  tempestade: 'tempestade',
-  noite: 'noite',
-};
+} as const satisfies Record<Acerto, object>;
 export const cor = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
@@ -230,18 +228,27 @@ export function usarAcerto(nome: Acerto) {
   u.grao.value = a.grao;
 }
 const pedido = q.get('lut');
-usarAcerto(
-  pedido && pedido in ACERTOS
-    ? (pedido as Acerto)
-    : QUALIDADE.fotos
-      ? ACERTO_DO_CEU[CEU]
-      : 'neutro',
-);
+usarAcerto(pedido && pedido in ACERTOS ? (pedido as Acerto) : E.acerto);
 compositor.addPass(cor);
+/** A tempestade chegou no meio da corrida: o acerto de cor troca uma vez só. */
+let acertoDaChuva = false;
+export function acertoPeloClima() {
+  if (!CLIMA.podeMudar || acertoDaChuva || CLIMA.nublado <= 0.5) return;
+  acertoDaChuva = true;
+  usarAcerto(E.acertoDaChuva);
+}
+AMBIENTE.registrar({
+  nome: 'compositor',
+  limpar() {
+    for (const passe of compositor.passes) passe.dispose();
+    // O brilho só entra na fila à noite, mas já nasce com os alvos dele.
+    brilho.dispose();
+    compositor.dispose();
+  },
+});
 
 // Raios de sol (entardecer) e miragem: o motor chama antes de desenhar.
-const FORCA_DOS_RAIOS =
-  !QUALIDADE.atmosfera || CHUVA || NOITE ? 0 : hora === 'entardecer' ? 0.35 : 0;
+const FORCA_DOS_RAIOS = QUALIDADE.atmosfera ? E.raiosDeSol : 0;
 const ponto = new THREE.Vector3();
 export function prepararLente() {
   (lente.uniforms.chuva as THREE.IUniform<number>).value = CLIMA.chuva;

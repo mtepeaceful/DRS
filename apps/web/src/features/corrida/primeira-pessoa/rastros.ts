@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { cena, leve } from './cena';
 import { tela } from './texturas';
+import { PERFIL_VISUAL } from './perfil-da-pista';
 
 const MAX = leve ? 160 : 500;
 const pos = new Float32Array(MAX * 3).fill(-1e3);
@@ -77,7 +78,7 @@ export function soltarNuvem(
   dura[k] = vida[k] = tipo === 'fumaca' ? 1.6 + Math.random() * 0.8 : 1.3 + Math.random() * 0.9;
   const [r, g, b, a] = CORES[tipo];
   cor.set([r, g, b, 0], k * 4);
-  forca[k] = a;
+  forca[k] = tipo === 'fumaca' ? a : a * PERFIL_VISUAL.efeitos.poeira;
   tamanho[k] = 0.8;
   vivas = Math.max(vivas, 1);
 }

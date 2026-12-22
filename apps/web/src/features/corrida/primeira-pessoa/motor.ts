@@ -29,6 +29,7 @@ import './chuva';
 import './corrida3d';
 import './piloto';
 import './classificacao3d';
+import { fotosChegaram } from './ativos3d';
 import { quadroDaCorrida, type QuadroDaCorrida } from '../ao-vivo/quadro';
 import { posicaoNoRelogio, tempoEm } from '../ao-vivo/relogio';
 import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from '../ao-vivo/pitPop';
@@ -1702,6 +1703,7 @@ function medir() {
   const Q0 =
     MODO === 'corrida' ? quadroDaCorrida(DTO, VOLTAS, relogio, pista, mapa, { voce: VOCE }) : null;
   marcha = marchaCerta(Q0?.carros[VOCE]?.kmh ?? naVoltaRapida3D(0, relogio)?.kmh ?? 120);
+  await fotosChegaram();
   hud.hidden = false;
   // Compila os materiais agora: a primeira troca para o 3D não engasga.
   renderer.compile(cena, camera);

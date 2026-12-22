@@ -1,7 +1,7 @@
 // 1ª pessoa: arquivos de foto da corrida (céu HDR, texturas KTX2 e árvores em placas).
 // Todos CC0 (Poly Haven), em /corrida3d/ (créditos em public/corrida3d/CREDITOS.md).
-// Carregam depois que a corrida aparece: a cena começa com o que é gerado no navegador
-// e troca para as fotos quando elas chegam, sem segurar a largada.
+// Carregam junto com os carros; a corrida só aparece quando elas chegam (ou depois de um
+// limite, e aí a cena fica com o que é gerado no navegador até a foto chegar).
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
@@ -18,6 +18,17 @@ function carregadorKtx2() {
 }
 
 const cache = new Map<string, Promise<THREE.Texture | null>>();
+const pendentes: Promise<unknown>[] = [];
+
+/**
+ * Espera as fotos pedidas até agora (com limite): a corrida só aparece com elas no lugar,
+ * sem árvore, grama ou céu surgindo do nada depois da largada.
+ */
+export function fotosChegaram(limite = 10000) {
+  return Promise.race([Promise.all(pendentes), new Promise((ok) => setTimeout(ok, limite))]).then(
+    () => undefined,
+  );
+}
 
 /** Uma textura KTX2 de /corrida3d/texturas (null se falhar: fica a gerada no navegador). */
 export function texturaDeFoto(nome: string, cor: boolean, repete = true) {
@@ -35,6 +46,7 @@ export function texturaDeFoto(nome: string, cor: boolean, repete = true) {
       })
       .catch(() => null);
     cache.set(chave, p);
+    pendentes.push(p);
   }
   return p;
 }
@@ -56,7 +68,9 @@ export function ceuDeFoto(nome: string) {
       return t as THREE.Texture;
     })
     .catch(() => null);
-  return Promise.all([fundo, luz]);
+  const par = Promise.all([fundo, luz]);
+  pendentes.push(par);
+  return par;
 }
 
 /** Troca o mapa de um material quando a foto chega (mantém o resto do material). */

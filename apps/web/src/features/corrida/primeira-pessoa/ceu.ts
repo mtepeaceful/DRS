@@ -113,8 +113,28 @@ export const solDir = FOTO
       THREE.MathUtils.degToRad(azimute),
     );
 const NUVENS = PERFIL.nuvens;
+/**
+ * O céu gerado não sabe fechar: com o ar carregado, o clarão em volta do sol passava de 10
+ * vezes o branco e estourava a pista molhada. `fechado` (0 a 1) cobre tudo com nuvem cinza, que
+ * termina no horizonte na cor da névoa da chuva.
+ */
+const CEU_FECHADO = `
+  float ondas = fbm( direction.xz / ( max( direction.y, 0.0 ) + 0.25 ) * 1.5 + time * 0.002, time * 0.01 );
+  vec3 cinza = corFechada * mix( 1.0, 0.6, smoothstep( 0.0, 0.6, direction.y ) ) * ( 1.0 + 0.22 * ondas );
+  texColor = mix( texColor, cinza, fechado );
+  gl_FragColor = vec4( texColor, 1.0 );`;
 export function montarCeu() {
   const ceu = new Sky();
+  ceu.material.fragmentShader = ceu.material.fragmentShader
+    .replace(
+      'uniform float time;',
+      'uniform float time; uniform float fechado; uniform vec3 corFechada;',
+    )
+    .replace('gl_FragColor = vec4( texColor, 1.0 );', CEU_FECHADO);
+  ceu.material.uniforms.fechado = { value: CHUVA ? 1 : 0 };
+  ceu.material.uniforms.corFechada = {
+    value: new THREE.Color(PERFIL.nevoa.corNaChuva).multiply(new THREE.Color(PERFIL.nevoa.tom)),
+  };
   ceu.scale.setScalar(9000);
   const u = ceu.material.uniforms;
   u.turbidity!.value = PERFIL.ar.turbidez;
@@ -136,8 +156,7 @@ export function animarCeu(decorrido: number, _dt = 0) {
   ceu.material.uniforms.time!.value = NUVENS.inicio + decorrido;
   if (CHUVA || !CLIMA.podeMudar) return;
   const n = CLIMA.nublado;
-  ceu.material.uniforms.cloudCoverage!.value = NUVENS.cobertura + (0.9 - NUVENS.cobertura) * n;
-  ceu.material.uniforms.turbidity!.value = 4.5 + 13 * n;
+  ceu.material.uniforms.fechado!.value = n;
   const nevoa = cena.fog as THREE.FogExp2;
   nevoa.density = NEVOA_SECA + (PERFIL.nevoa.densidadeNaChuva - NEVOA_SECA) * n;
   nevoa.color.copy(HORIZONTE).lerp(HORIZONTE_DA_CHUVA, n);
@@ -415,6 +434,8 @@ if (!FOTO && hora === 'noite') {
 // De noite o sol fica abaixo do horizonte: a luz forte vem dos refletores, de cima (antes vinha de baixo do chão).
 export const NOITE = hora === 'noite';
 export const luzDir = NOITE ? new THREE.Vector3(0.25, 1, 0.15).normalize() : solDir.clone();
+/** Sem céu de foto, na chuva: pouco sol (senão a pista molhada brilha) e muita luz do céu. */
+const GERADO_NA_CHUVA = { sol: 0.35, ceu: 1.5 };
 export const sol = new THREE.DirectionalLight(
   FOTO && !NOITE
     ? FOTO.corDoSol
@@ -423,7 +444,15 @@ export const sol = new THREE.DirectionalLight(
       : hora === 'entardecer'
         ? '#ffb27a'
         : '#fff4e2',
-  FOTO && !NOITE ? FOTO.sol : NOITE ? 1.6 : CHUVA ? 0.9 : hora === 'entardecer' ? 2.2 : 3.2,
+  FOTO && !NOITE
+    ? FOTO.sol
+    : NOITE
+      ? 1.6
+      : CHUVA
+        ? GERADO_NA_CHUVA.sol
+        : hora === 'entardecer'
+          ? 2.2
+          : 3.2,
 );
 sol.castShadow = true;
 sol.shadow.mapSize.set(leve ? 1024 : 2048, leve ? 1024 : 2048); // luz.ts ajusta pelo nível
@@ -437,7 +466,7 @@ cena.add(sol, sol.target);
 export const ceuLuz = new THREE.HemisphereLight(
   NOITE ? '#8fa3c8' : hora === 'entardecer' ? '#ffd2b0' : '#c9dcf5',
   NOITE ? '#2a2a30' : '#3b4a30',
-  FOTO && !NOITE ? FOTO.ceu : NOITE ? 0.9 : CHUVA ? 0.9 : 0.55,
+  FOTO && !NOITE ? FOTO.ceu : NOITE ? 0.9 : CHUVA ? GERADO_NA_CHUVA.ceu : 0.55,
 );
 cena.add(ceuLuz);
 const { ajuste, tempestade } = PERFIL;
@@ -446,7 +475,13 @@ ceuLuz.intensity *= ajuste.ceu * (CHUVA ? tempestade.ceu : 1);
 export const LUZ_BASE = { sol: sol.intensity, ceu: ceuLuz.intensity, env: 0 };
 /** A luz com a tempestade fechada: a mesma de quem larga na chuva. À noite, os refletores ficam. */
 const NA_CHUVA = {
-  sol: (NOITE ? 1.6 : QUALIDADE.fotos ? CEU_DA_CHUVA.sol : 0.9) * ajuste.sol * tempestade.sol,
-  ceu: (NOITE ? 0.9 : QUALIDADE.fotos ? CEU_DA_CHUVA.ceu : 0.9) * ajuste.ceu * tempestade.ceu,
+  sol:
+    (NOITE ? 1.6 : QUALIDADE.fotos ? CEU_DA_CHUVA.sol : GERADO_NA_CHUVA.sol) *
+    ajuste.sol *
+    tempestade.sol,
+  ceu:
+    (NOITE ? 0.9 : QUALIDADE.fotos ? CEU_DA_CHUVA.ceu : GERADO_NA_CHUVA.ceu) *
+    ajuste.ceu *
+    tempestade.ceu,
   exposicao: exposicaoDe(QUALIDADE.fotos ? CEU_DA_CHUVA : null),
 };

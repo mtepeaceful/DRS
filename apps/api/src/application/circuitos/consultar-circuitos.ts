@@ -1,4 +1,5 @@
 import { CircuitoNaoEncontrado } from '../../domain/erros.js';
+import type { Acervo, AcervoDoCircuito } from '../ports/acervo.js';
 import type { Enciclopedia, Idioma, Verbete } from '../ports/fonte-das-equipes.js';
 import type {
   Circuito,
@@ -23,6 +24,7 @@ export interface FichaDoCircuito extends ResumoDoCircuito {
   maioresPilotos: Maior[];
   maioresEquipes: Maior[];
   verbete: Verbete | null;
+  pista: AcervoDoCircuito | null;
   proximaCorrida: { rodada: number; nome: string; inicio: Date } | null;
 }
 
@@ -45,6 +47,7 @@ export class ConsultarCircuitos {
     private readonly circuitos: FonteDosCircuitos,
     private readonly enciclopedia: Enciclopedia,
     private readonly campeonato: FonteDoCampeonato,
+    private readonly acervo: Pick<Acervo, 'circuito'> | null = null,
   ) {}
 
   async listar(): Promise<ResumoDoCircuito[]> {
@@ -83,6 +86,7 @@ export class ConsultarCircuitos {
       maioresPilotos: ranking(vitorias, (vitoria) => vitoria.piloto),
       maioresEquipes: ranking(vitorias, (vitoria) => vitoria.equipe),
       verbete,
+      pista: this.acervo?.circuito(id) ?? null,
       proximaCorrida: proxima
         ? { rodada: proxima.rodada, nome: proxima.nome, inicio: proxima.inicio }
         : null,

@@ -1,0 +1,1995 @@
+{
+  "sessions": [
+    { "session_key": 11400, "date_start": "2026-11-29T16:00:00+00:00", "is_cancelled": false },
+    { "session_key": 11436, "date_start": "2026-12-06T13:00:00+00:00", "is_cancelled": false }
+  ],
+  "session_result": [
+    {
+      "driver_number": 3,
+      "position": 1,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 81,
+      "position": 2,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 12,
+      "position": 3,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 63,
+      "position": 4,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 1,
+      "position": 5,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 44,
+      "position": 6,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 16,
+      "position": 7,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 6,
+      "position": 8,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 10,
+      "position": 9,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 87,
+      "position": 10,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 43,
+      "position": 11,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 27,
+      "position": 12,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 30,
+      "position": 13,
+      "number_of_laps": 58,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 55,
+      "position": 14,
+      "number_of_laps": 57,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 51,
+      "position": 15,
+      "number_of_laps": 57,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 14,
+      "position": 16,
+      "number_of_laps": 57,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 23,
+      "position": 17,
+      "number_of_laps": 57,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 18,
+      "position": 18,
+      "number_of_laps": 57,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 11,
+      "position": 19,
+      "number_of_laps": 56,
+      "dnf": false,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 5,
+      "position": null,
+      "number_of_laps": 36,
+      "dnf": true,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 77,
+      "position": null,
+      "number_of_laps": 23,
+      "dnf": true,
+      "dns": false,
+      "dsq": false
+    },
+    {
+      "driver_number": 41,
+      "position": null,
+      "number_of_laps": 0,
+      "dnf": true,
+      "dns": false,
+      "dsq": false
+    }
+  ],
+  "drivers": [
+    {
+      "driver_number": 1,
+      "full_name": "Lando NORRIS",
+      "first_name": "Lando",
+      "last_name": "Norris",
+      "name_acronym": "NOR",
+      "team_name": "McLaren",
+      "team_colour": "F47600"
+    },
+    {
+      "driver_number": 3,
+      "full_name": "Max VERSTAPPEN",
+      "first_name": "Max",
+      "last_name": "Verstappen",
+      "name_acronym": "VER",
+      "team_name": "Red Bull Racing",
+      "team_colour": "4781D7"
+    },
+    {
+      "driver_number": 5,
+      "full_name": "Gabriel BORTOLETO",
+      "first_name": "Gabriel",
+      "last_name": "Bortoleto",
+      "name_acronym": "BOR",
+      "team_name": "Audi",
+      "team_colour": "F50537"
+    },
+    {
+      "driver_number": 6,
+      "full_name": "Isack HADJAR",
+      "first_name": "Isack",
+      "last_name": "Hadjar",
+      "name_acronym": "HAD",
+      "team_name": "Red Bull Racing",
+      "team_colour": "4781D7"
+    },
+    {
+      "driver_number": 10,
+      "full_name": "Pierre GASLY",
+      "first_name": "Pierre",
+      "last_name": "Gasly",
+      "name_acronym": "GAS",
+      "team_name": "Alpine",
+      "team_colour": "00A1E8"
+    },
+    {
+      "driver_number": 11,
+      "full_name": "Sergio PEREZ",
+      "first_name": "Sergio",
+      "last_name": "Perez",
+      "name_acronym": "PER",
+      "team_name": "Cadillac",
+      "team_colour": "909090"
+    },
+    {
+      "driver_number": 12,
+      "full_name": "Kimi ANTONELLI",
+      "first_name": "Kimi",
+      "last_name": "Antonelli",
+      "name_acronym": "ANT",
+      "team_name": "Mercedes",
+      "team_colour": "00D7B6"
+    },
+    {
+      "driver_number": 14,
+      "full_name": "Fernando ALONSO",
+      "first_name": "Fernando",
+      "last_name": "Alonso",
+      "name_acronym": "ALO",
+      "team_name": "Aston Martin",
+      "team_colour": "229971"
+    },
+    {
+      "driver_number": 16,
+      "full_name": "Charles LECLERC",
+      "first_name": "Charles",
+      "last_name": "Leclerc",
+      "name_acronym": "LEC",
+      "team_name": "Ferrari",
+      "team_colour": "ED1131"
+    },
+    {
+      "driver_number": 18,
+      "full_name": "Lance STROLL",
+      "first_name": "Lance",
+      "last_name": "Stroll",
+      "name_acronym": "STR",
+      "team_name": "Aston Martin",
+      "team_colour": "229971"
+    },
+    {
+      "driver_number": 23,
+      "full_name": "Alexander ALBON",
+      "first_name": "Alexander",
+      "last_name": "Albon",
+      "name_acronym": "ALB",
+      "team_name": "Williams",
+      "team_colour": "1868DB"
+    },
+    {
+      "driver_number": 27,
+      "full_name": "Nico HULKENBERG",
+      "first_name": "Nico",
+      "last_name": "Hulkenberg",
+      "name_acronym": "HUL",
+      "team_name": "Audi",
+      "team_colour": "F50537"
+    },
+    {
+      "driver_number": 30,
+      "full_name": "Liam LAWSON",
+      "first_name": "Liam",
+      "last_name": "Lawson",
+      "name_acronym": "LAW",
+      "team_name": "Racing Bulls",
+      "team_colour": "6C98FF"
+    },
+    {
+      "driver_number": 41,
+      "full_name": "Arvid LINDBLAD",
+      "first_name": "Arvid",
+      "last_name": "Lindblad",
+      "name_acronym": "LIN",
+      "team_name": "Racing Bulls",
+      "team_colour": "6C98FF"
+    },
+    {
+      "driver_number": 43,
+      "full_name": "Franco COLAPINTO",
+      "first_name": "Franco",
+      "last_name": "Colapinto",
+      "name_acronym": "COL",
+      "team_name": "Alpine",
+      "team_colour": "00A1E8"
+    },
+    {
+      "driver_number": 44,
+      "full_name": "Lewis HAMILTON",
+      "first_name": "Lewis",
+      "last_name": "Hamilton",
+      "name_acronym": "HAM",
+      "team_name": "Ferrari",
+      "team_colour": "ED1131"
+    },
+    {
+      "driver_number": 51,
+      "full_name": "Rafael CAMARA",
+      "first_name": "Rafael",
+      "last_name": "Camara",
+      "name_acronym": "CAM",
+      "team_name": "Haas F1 Team",
+      "team_colour": "9C9FA2"
+    },
+    {
+      "driver_number": 55,
+      "full_name": "Carlos SAINZ",
+      "first_name": "Carlos",
+      "last_name": "Sainz",
+      "name_acronym": "SAI",
+      "team_name": "Williams",
+      "team_colour": "1868DB"
+    },
+    {
+      "driver_number": 63,
+      "full_name": "George RUSSELL",
+      "first_name": "George",
+      "last_name": "Russell",
+      "name_acronym": "RUS",
+      "team_name": "Mercedes",
+      "team_colour": "00D7B6"
+    },
+    {
+      "driver_number": 77,
+      "full_name": "Valtteri BOTTAS",
+      "first_name": "Valtteri",
+      "last_name": "Bottas",
+      "name_acronym": "BOT",
+      "team_name": "Cadillac",
+      "team_colour": "909090"
+    },
+    {
+      "driver_number": 81,
+      "full_name": "Oscar PIASTRI",
+      "first_name": "Oscar",
+      "last_name": "Piastri",
+      "name_acronym": "PIA",
+      "team_name": "McLaren",
+      "team_colour": "F47600"
+    },
+    {
+      "driver_number": 87,
+      "full_name": "Oliver BEARMAN",
+      "first_name": "Oliver",
+      "last_name": "Bearman",
+      "name_acronym": "BEA",
+      "team_name": "Haas F1 Team",
+      "team_colour": "9C9FA2"
+    }
+  ],
+  "stints": [
+    {
+      "driver_number": 16,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 21,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 44,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 16,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 6,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 15,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 3,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 14,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 10,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 16,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 30,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 1,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 81,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 34,
+      "compound": "SOFT",
+      "tyre_age_at_start": 2
+    },
+    {
+      "driver_number": 87,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 21,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 43,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 14,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 14,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 15,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 5,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 15,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 63,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 19,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 27,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 20,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 18,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 23,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 11,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 16,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 51,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 24,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 77,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 23,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 55,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 18,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 41,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 1,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 12,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 15,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 23,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 15,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 1,
+      "stint_number": 1,
+      "lap_start": 1,
+      "lap_end": 31,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 30,
+      "stint_number": 2,
+      "lap_start": 2,
+      "lap_end": 58,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 3,
+      "stint_number": 2,
+      "lap_start": 15,
+      "lap_end": 34,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 43,
+      "stint_number": 2,
+      "lap_start": 15,
+      "lap_end": 34,
+      "compound": "HARD",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 12,
+      "stint_number": 2,
+      "lap_start": 16,
+      "lap_end": 31,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 6,
+      "stint_number": 2,
+      "lap_start": 16,
+      "lap_end": 35,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 5,
+      "stint_number": 2,
+      "lap_start": 16,
+      "lap_end": 30,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 23,
+      "stint_number": 2,
+      "lap_start": 16,
+      "lap_end": 42,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 14,
+      "stint_number": 2,
+      "lap_start": 16,
+      "lap_end": 37,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 44,
+      "stint_number": 2,
+      "lap_start": 17,
+      "lap_end": 36,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 10,
+      "stint_number": 2,
+      "lap_start": 17,
+      "lap_end": 58,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 11,
+      "stint_number": 2,
+      "lap_start": 17,
+      "lap_end": 37,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 55,
+      "stint_number": 2,
+      "lap_start": 19,
+      "lap_end": 34,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 63,
+      "stint_number": 2,
+      "lap_start": 20,
+      "lap_end": 32,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 27,
+      "stint_number": 2,
+      "lap_start": 21,
+      "lap_end": 38,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 16,
+      "stint_number": 2,
+      "lap_start": 22,
+      "lap_end": 38,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 87,
+      "stint_number": 2,
+      "lap_start": 22,
+      "lap_end": 38,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 18,
+      "stint_number": 2,
+      "lap_start": 24,
+      "lap_end": 36,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 51,
+      "stint_number": 2,
+      "lap_start": 25,
+      "lap_end": 41,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 5,
+      "stint_number": 3,
+      "lap_start": 31,
+      "lap_end": 36,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 1,
+      "stint_number": 2,
+      "lap_start": 32,
+      "lap_end": 58,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 12,
+      "stint_number": 3,
+      "lap_start": 32,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 63,
+      "stint_number": 3,
+      "lap_start": 33,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 81,
+      "stint_number": 2,
+      "lap_start": 35,
+      "lap_end": 58,
+      "compound": "MEDIUM",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 3,
+      "stint_number": 3,
+      "lap_start": 35,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 43,
+      "stint_number": 3,
+      "lap_start": 35,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 55,
+      "stint_number": 3,
+      "lap_start": 35,
+      "lap_end": 57,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 6,
+      "stint_number": 3,
+      "lap_start": 36,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 44,
+      "stint_number": 3,
+      "lap_start": 37,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 18,
+      "stint_number": 3,
+      "lap_start": 37,
+      "lap_end": 57,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 14,
+      "stint_number": 3,
+      "lap_start": 38,
+      "lap_end": 57,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 16,
+      "stint_number": 3,
+      "lap_start": 39,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 11,
+      "stint_number": 3,
+      "lap_start": 38,
+      "lap_end": 56,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 87,
+      "stint_number": 3,
+      "lap_start": 39,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 27,
+      "stint_number": 3,
+      "lap_start": 39,
+      "lap_end": 58,
+      "compound": "SOFT",
+      "tyre_age_at_start": 3
+    },
+    {
+      "driver_number": 51,
+      "stint_number": 3,
+      "lap_start": 42,
+      "lap_end": 57,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    },
+    {
+      "driver_number": 23,
+      "stint_number": 3,
+      "lap_start": 43,
+      "lap_end": 57,
+      "compound": "SOFT",
+      "tyre_age_at_start": 0
+    }
+  ],
+  "pit": [
+    { "driver_number": 23, "lap_number": 15, "lane_duration": 20.983, "stop_duration": 2.0 },
+    { "driver_number": 23, "lap_number": 42, "lane_duration": 28.18, "stop_duration": 9.3 },
+    { "driver_number": 1, "lap_number": 31, "lane_duration": 21.162, "stop_duration": 2.1 },
+    { "driver_number": 30, "lap_number": 22, "lane_duration": 21.625, "stop_duration": 2.2 },
+    { "driver_number": 44, "lap_number": 16, "lane_duration": 21.397, "stop_duration": 2.2 },
+    { "driver_number": 44, "lap_number": 36, "lane_duration": 21.609, "stop_duration": 2.2 },
+    { "driver_number": 81, "lap_number": 34, "lane_duration": 21.265, "stop_duration": 2.2 },
+    { "driver_number": 16, "lap_number": 21, "lane_duration": 21.967, "stop_duration": 3.1 },
+    { "driver_number": 16, "lap_number": 38, "lane_duration": 21.351, "stop_duration": 2.2 },
+    { "driver_number": 63, "lap_number": 19, "lane_duration": 21.135, "stop_duration": 2.3 },
+    { "driver_number": 63, "lap_number": 32, "lane_duration": 22.422, "stop_duration": 3.6 },
+    { "driver_number": 12, "lap_number": 15, "lane_duration": 22.886, "stop_duration": 4.1 },
+    { "driver_number": 12, "lap_number": 31, "lane_duration": 21.266, "stop_duration": 2.3 },
+    { "driver_number": 14, "lap_number": 15, "lane_duration": 21.635, "stop_duration": 2.4 },
+    { "driver_number": 14, "lap_number": 37, "lane_duration": 21.439, "stop_duration": 2.3 },
+    { "driver_number": 3, "lap_number": 14, "lane_duration": 21.464, "stop_duration": 2.5 },
+    { "driver_number": 3, "lap_number": 34, "lane_duration": 21.884, "stop_duration": 2.9 },
+    { "driver_number": 6, "lap_number": 15, "lane_duration": 22.132, "stop_duration": 3.0 },
+    { "driver_number": 6, "lap_number": 35, "lane_duration": 21.968, "stop_duration": 2.5 },
+    { "driver_number": 43, "lap_number": 14, "lane_duration": 22.062, "stop_duration": 2.7 },
+    { "driver_number": 43, "lap_number": 34, "lane_duration": 22.3, "stop_duration": 3.1 },
+    { "driver_number": 5, "lap_number": 15, "lane_duration": 22.202, "stop_duration": 3.9 },
+    { "driver_number": 5, "lap_number": 30, "lane_duration": 22.708, "stop_duration": 3.6 },
+    { "driver_number": 10, "lap_number": 16, "lane_duration": 27.97, "stop_duration": 8.8 },
+    { "driver_number": 11, "lap_number": 16, "lane_duration": 22.293, "stop_duration": 2.6 },
+    { "driver_number": 11, "lap_number": 37, "lane_duration": 22.064, "stop_duration": 2.8 },
+    { "driver_number": 55, "lap_number": 18, "lane_duration": 23.798, "stop_duration": 4.7 },
+    { "driver_number": 55, "lap_number": 34, "lane_duration": 21.388, "stop_duration": 2.6 },
+    { "driver_number": 27, "lap_number": 20, "lane_duration": 21.613, "stop_duration": 3.6 },
+    { "driver_number": 27, "lap_number": 38, "lane_duration": 21.664, "stop_duration": 2.9 },
+    { "driver_number": 87, "lap_number": 21, "lane_duration": 23.306, "stop_duration": 4.4 },
+    { "driver_number": 87, "lap_number": 38, "lane_duration": 22.05, "stop_duration": 3.1 },
+    { "driver_number": 18, "lap_number": 23, "lane_duration": 27.294, "stop_duration": 8.1 },
+    { "driver_number": 18, "lap_number": 36, "lane_duration": 24.778, "stop_duration": 5.7 },
+    { "driver_number": 51, "lap_number": 24, "lane_duration": 22.316, "stop_duration": 3.0 },
+    { "driver_number": 51, "lap_number": 41, "lane_duration": 22.045, "stop_duration": 2.8 }
+  ],
+  "race_control": [
+    {
+      "date": "2026-12-06T12:20:00+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "GREEN",
+      "driver_number": null,
+      "message": "GREEN LIGHT - PIT EXIT OPEN"
+    },
+    {
+      "date": "2026-12-06T12:20:35+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "DOUBLE YELLOW",
+      "driver_number": null,
+      "message": "DOUBLE YELLOW IN TRACK SECTOR 5"
+    },
+    {
+      "date": "2026-12-06T12:20:35+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "YELLOW",
+      "driver_number": null,
+      "message": "YELLOW IN TRACK SECTOR 4"
+    },
+    {
+      "date": "2026-12-06T12:20:37+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "YELLOW",
+      "driver_number": null,
+      "message": "YELLOW IN TRACK SECTOR 5"
+    },
+    {
+      "date": "2026-12-06T12:26:33+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "INCIDENT INVOLVING CAR 51 (CAM) NOTED - FAILING TO FOLLOW RACE DIRECTORS INSTRUCTIONS \u2013 PRACTICE START INFRINGEMENT (16:24:15)"
+    },
+    {
+      "date": "2026-12-06T12:27:07+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: INCIDENT INVOLVING CAR 51 (CAM) WILL BE INVESTIGATED AFTER THE RACE - FAILING TO FOLLOW RACE DIRECTORS INSTRUCTIONS \u2013 PRACTICE START INFRINGEMENT (16:24:15)"
+    },
+    {
+      "date": "2026-12-06T12:30:00+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "PIT EXIT CLOSED"
+    },
+    {
+      "date": "2026-12-06T12:45:14+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "RISK OF RAIN FOR THE F1 RACE IS 0%"
+    },
+    {
+      "date": "2026-12-06T12:57:01+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "OVERTAKE DISABLED"
+    },
+    {
+      "date": "2026-12-06T13:03:31+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "RACE START"
+    },
+    {
+      "date": "2026-12-06T13:03:31.436000+00:00",
+      "lap_number": 1,
+      "category": "SessionStatus",
+      "flag": null,
+      "driver_number": null,
+      "message": "SESSION STARTED"
+    },
+    {
+      "date": "2026-12-06T13:04:27+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "YELLOW",
+      "driver_number": null,
+      "message": "YELLOW IN TRACK SECTOR 15"
+    },
+    {
+      "date": "2026-12-06T13:04:27+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "YELLOW",
+      "driver_number": null,
+      "message": "YELLOW IN TRACK SECTOR 14"
+    },
+    {
+      "date": "2026-12-06T13:04:30+00:00",
+      "lap_number": 1,
+      "category": "Flag",
+      "flag": "DOUBLE YELLOW",
+      "driver_number": null,
+      "message": "DOUBLE YELLOW IN TRACK SECTOR 15"
+    },
+    {
+      "date": "2026-12-06T13:04:48+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "OVERTAKE ENABLED"
+    },
+    {
+      "date": "2026-12-06T13:05:02+00:00",
+      "lap_number": 1,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "MARSHALS ON TRACK AT TURN 7"
+    },
+    {
+      "date": "2026-12-06T13:05:28+00:00",
+      "lap_number": 2,
+      "category": "SafetyCar",
+      "flag": null,
+      "driver_number": null,
+      "message": "VSC DEPLOYED"
+    },
+    {
+      "date": "2026-12-06T13:06:09+00:00",
+      "lap_number": 2,
+      "category": "SafetyCar",
+      "flag": null,
+      "driver_number": null,
+      "message": "VSC ENDING"
+    },
+    {
+      "date": "2026-12-06T13:07:55+00:00",
+      "lap_number": 3,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "TURN 6 INCIDENT INVOLVING CARS 41 (LIN) AND 10 (GAS) NOTED (17:04:14)"
+    },
+    {
+      "date": "2026-12-06T13:10:45+00:00",
+      "lap_number": 5,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "TURN 7 INCIDENT INVOLVING CARS 81 (PIA) AND 44 (HAM) NOTED (17:04:19)"
+    },
+    {
+      "date": "2026-12-06T13:12:24+00:00",
+      "lap_number": 6,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: TURN 6 INCIDENT INVOLVING CARS 41 (LIN) AND 10 (GAS) - CAUSING A COLLISION - UNDER INVESTIGATION (17:04:14)"
+    },
+    {
+      "date": "2026-12-06T13:13:24+00:00",
+      "lap_number": 7,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 30 (LAW) TIME 1:31.134 DELETED - TRACK LIMITS AT TURN 1 LAP 5 17:10:13"
+    },
+    {
+      "date": "2026-12-06T13:13:37+00:00",
+      "lap_number": 7,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 10 (GAS) - CAUSING A COLLISION (17:04:14)"
+    },
+    {
+      "date": "2026-12-06T13:14:03+00:00",
+      "lap_number": 7,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: TURN 7 INCIDENT INVOLVING CARS 81 (PIA) AND 44 (HAM) REVIEWED NO FURTHER INVESTIGATION (17:04:19)"
+    },
+    {
+      "date": "2026-12-06T13:15:47+00:00",
+      "lap_number": 9,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 3 (VER) TIME 1:29.220 DELETED - TRACK LIMITS AT TURN 1 LAP 3 17:06:58"
+    },
+    {
+      "date": "2026-12-06T13:15:57+00:00",
+      "lap_number": 9,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 23 (ALB) TIME 1:51.165 DELETED - TRACK LIMITS AT TURN 1 LAP 2 17:05:21"
+    },
+    {
+      "date": "2026-12-06T13:16:08+00:00",
+      "lap_number": 9,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 55 (SAI) TIME 1:49.903 DELETED - TRACK LIMITS AT TURN 1 LAP 2 17:05:19"
+    },
+    {
+      "date": "2026-12-06T13:16:31+00:00",
+      "lap_number": 9,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 5 (BOR) TIME 1:49.382 DELETED - TRACK LIMITS AT TURN 1 LAP 2 17:05:19"
+    },
+    {
+      "date": "2026-12-06T13:19:19+00:00",
+      "lap_number": 11,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 16 (LEC) TIME 1:30.547 DELETED - TRACK LIMITS AT TURN 1 LAP 10 17:17:34"
+    },
+    {
+      "date": "2026-12-06T13:19:23+00:00",
+      "lap_number": 11,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 1 (NOR) TIME 1:30.191 DELETED - TRACK LIMITS AT TURN 1 LAP 10 17:17:32"
+    },
+    {
+      "date": "2026-12-06T13:19:39+00:00",
+      "lap_number": 11,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 18 (STR) TIME 1:32.032 DELETED - TRACK LIMITS AT TURN 1 LAP 9 17:16:22"
+    },
+    {
+      "date": "2026-12-06T13:20:48+00:00",
+      "lap_number": 12,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 44 (HAM) TIME 1:30.153 DELETED - TRACK LIMITS AT TURN 1 LAP 9 17:16:00"
+    },
+    {
+      "date": "2026-12-06T13:20:52+00:00",
+      "lap_number": 12,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 16 (LEC) TIME 1:30.280 DELETED - TRACK LIMITS AT TURN 1 LAP 11 17:19:05"
+    },
+    {
+      "date": "2026-12-06T13:23:45+00:00",
+      "lap_number": 14,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 44 (HAM) TIME 1:29.428 DELETED - TRACK LIMITS AT TURN 7 LAP 5 17:10:40"
+    },
+    {
+      "date": "2026-12-06T13:27:31+00:00",
+      "lap_number": 16,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 87 (BEA) TIME 1:31.526 DELETED - TRACK LIMITS AT TURN 1 LAP 14 17:23:49"
+    },
+    {
+      "date": "2026-12-06T13:28:46+00:00",
+      "lap_number": 17,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 18 (STR) TIME 1:32.144 DELETED - TRACK LIMITS AT TURN 1 LAP 16 17:27:07"
+    },
+    {
+      "date": "2026-12-06T13:30:13+00:00",
+      "lap_number": 18,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 18 (STR) TIME 1:32.157 DELETED - TRACK LIMITS AT TURN 1 LAP 17 17:28:39"
+    },
+    {
+      "date": "2026-12-06T13:30:22+00:00",
+      "lap_number": 18,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 18,
+      "message": "BLACK AND WHITE FLAG FOR CAR 18 (STR) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T13:30:39+00:00",
+      "lap_number": 18,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "YELLOW IN PIT LANE"
+    },
+    {
+      "date": "2026-12-06T13:30:47+00:00",
+      "lap_number": 18,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "MARSHALS ON TRACK AT PIT LANE"
+    },
+    {
+      "date": "2026-12-06T13:30:49+00:00",
+      "lap_number": 18,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "PIT LANE CLEAR"
+    },
+    {
+      "date": "2026-12-06T13:31:30+00:00",
+      "lap_number": 19,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "INCIDENT INVOLVING CAR 18 (STR) NOTED - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T13:31:41+00:00",
+      "lap_number": 19,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 18 (STR) TIME 1:33.429 DELETED - TRACK LIMITS AT TURN 1 LAP 18 17:30:12"
+    },
+    {
+      "date": "2026-12-06T13:31:47+00:00",
+      "lap_number": 19,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: INCIDENT INVOLVING CAR 18 (STR) UNDER INVESTIGATION - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T13:31:54+00:00",
+      "lap_number": 19,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T13:33:20+00:00",
+      "lap_number": 20,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 30 (LAW) TIME 1:31.331 DELETED - TRACK LIMITS AT TURN 1 LAP 19 17:31:30"
+    },
+    {
+      "date": "2026-12-06T13:34:08+00:00",
+      "lap_number": 21,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 10 (GAS) (17:04:14)"
+    },
+    {
+      "date": "2026-12-06T13:36:15+00:00",
+      "lap_number": 22,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 10 (GAS) TIME 1:30.215 DELETED - TRACK LIMITS AT TURN 1 LAP 21 17:34:47"
+    },
+    {
+      "date": "2026-12-06T13:39:30+00:00",
+      "lap_number": 24,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 23 (ALB) TIME 1:30.732 DELETED - TRACK LIMITS AT TURN 1 LAP 23 17:38:04"
+    },
+    {
+      "date": "2026-12-06T13:39:38+00:00",
+      "lap_number": 24,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 23 (ALB) TIME 1:30.732 DELETED - TRACK LIMITS AT TURN 4 LAP 23 17:38:12"
+    },
+    {
+      "date": "2026-12-06T13:39:51+00:00",
+      "lap_number": 24,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 23,
+      "message": "BLACK AND WHITE FLAG FOR CAR 23 (ALB) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T13:40:33+00:00",
+      "lap_number": 25,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "TURN 7 INCIDENT INVOLVING CAR 6 (HAD) NOTED - LEAVING THE TRACK AND GAINING AN ADVANTAGE (17:39:21)"
+    },
+    {
+      "date": "2026-12-06T13:41:04+00:00",
+      "lap_number": 25,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: TURN 7 INCIDENT INVOLVING CAR 6 (HAD) UNDER INVESTIGATION - LEAVING THE TRACK AND GAINING AN ADVANTAGE (17:39:21)"
+    },
+    {
+      "date": "2026-12-06T13:42:30+00:00",
+      "lap_number": 26,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: TURN 7 INCIDENT INVOLVING CAR 6 (HAD) NO FURTHER ACTION - LEAVING THE TRACK AND GAINING AN ADVANTAGE (17:39:21)"
+    },
+    {
+      "date": "2026-12-06T13:42:38+00:00",
+      "lap_number": 26,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 43 (COL) TIME 1:30.440 DELETED - TRACK LIMITS AT TURN 1 LAP 25 17:41:02"
+    },
+    {
+      "date": "2026-12-06T13:42:53+00:00",
+      "lap_number": 27,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 6 (HAD) TIME 1:30.700 DELETED - TRACK LIMITS AT TURN 7 LAP 24 17:39:23"
+    },
+    {
+      "date": "2026-12-06T13:46:28+00:00",
+      "lap_number": 29,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 18 (STR) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T13:49:07+00:00",
+      "lap_number": 31,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 3 (VER) TIME 1:30.148 DELETED - TRACK LIMITS AT TURN 1 LAP 30 17:47:40"
+    },
+    {
+      "date": "2026-12-06T13:50:47+00:00",
+      "lap_number": 32,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 1 (NOR) LAP DELETED - TRACK LIMITS AT TURN 7 LAP 31 17:49:40 (PIT)"
+    },
+    {
+      "date": "2026-12-06T14:00:31+00:00",
+      "lap_number": 38,
+      "category": "Flag",
+      "flag": "DOUBLE YELLOW",
+      "driver_number": null,
+      "message": "DOUBLE YELLOW IN TRACK SECTOR 22"
+    },
+    {
+      "date": "2026-12-06T14:00:31+00:00",
+      "lap_number": 38,
+      "category": "Flag",
+      "flag": "YELLOW",
+      "driver_number": null,
+      "message": "YELLOW IN TRACK SECTOR 21"
+    },
+    {
+      "date": "2026-12-06T14:00:43+00:00",
+      "lap_number": 38,
+      "category": "SafetyCar",
+      "flag": null,
+      "driver_number": null,
+      "message": "VSC DEPLOYED"
+    },
+    {
+      "date": "2026-12-06T14:00:57+00:00",
+      "lap_number": 38,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "MARSHALS ON TRACK AT TURN 10"
+    },
+    {
+      "date": "2026-12-06T14:01:59+00:00",
+      "lap_number": 39,
+      "category": "SafetyCar",
+      "flag": null,
+      "driver_number": null,
+      "message": "VSC ENDING"
+    },
+    {
+      "date": "2026-12-06T14:02:27+00:00",
+      "lap_number": 39,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 30 (LAW) TIME 1:55.069 DELETED - TRACK LIMITS AT TURN 1 LAP 38 18:00:30"
+    },
+    {
+      "date": "2026-12-06T14:03:01+00:00",
+      "lap_number": 39,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 30,
+      "message": "BLACK AND WHITE FLAG FOR CAR 30 (LAW) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:03:12+00:00",
+      "lap_number": 40,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 81 (PIA) TIME 1:43.921 DELETED - TRACK LIMITS AT TURN 7 LAP 39 18:02:20"
+    },
+    {
+      "date": "2026-12-06T14:03:35+00:00",
+      "lap_number": 40,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "INCIDENT INVOLVING CAR 30 (LAW) NOTED - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:03:49+00:00",
+      "lap_number": 40,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: INCIDENT INVOLVING CAR 30 (LAW) UNDER INVESTIGATION - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:03:55+00:00",
+      "lap_number": 40,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 30 (LAW) TIME 1:30.501 DELETED - TRACK LIMITS AT TURN 1 LAP 39 18:02:25"
+    },
+    {
+      "date": "2026-12-06T14:04:22+00:00",
+      "lap_number": 40,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 30 (LAW) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:07:16+00:00",
+      "lap_number": 42,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 23 (ALB) TIME 1:31.406 DELETED - TRACK LIMITS AT TURN 1 LAP 41 18:05:48"
+    },
+    {
+      "date": "2026-12-06T14:07:29+00:00",
+      "lap_number": 43,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "INCIDENT INVOLVING CAR 23 (ALB) NOTED - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:07:41+00:00",
+      "lap_number": 43,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 63 (RUS) TIME 1:28.742 DELETED - TRACK LIMITS AT TURN 1 LAP 42 18:06:16"
+    },
+    {
+      "date": "2026-12-06T14:07:47+00:00",
+      "lap_number": 43,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: INCIDENT INVOLVING CAR 23 (ALB) UNDER INVESTIGATION - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:08:13+00:00",
+      "lap_number": 43,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: 5 SECOND TIME PENALTY FOR CAR 23 (ALB) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:12:20+00:00",
+      "lap_number": 46,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: PENALTY SERVED - 5 SECOND TIME PENALTY FOR CAR 23 (ALB) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:14:58+00:00",
+      "lap_number": 48,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 1 (NOR) TIME 1:28.697 DELETED - TRACK LIMITS AT TURN 1 LAP 47 18:13:31"
+    },
+    {
+      "date": "2026-12-06T14:15:29+00:00",
+      "lap_number": 48,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 43 (COL) TIME 1:29.086 DELETED - TRACK LIMITS AT TURN 1 LAP 46 18:13:21"
+    },
+    {
+      "date": "2026-12-06T14:15:57+00:00",
+      "lap_number": 48,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 44 (HAM) TIME 1:28.165 DELETED - TRACK LIMITS AT TURN 1 LAP 47 18:13:48"
+    },
+    {
+      "date": "2026-12-06T14:16:06+00:00",
+      "lap_number": 48,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 44,
+      "message": "BLACK AND WHITE FLAG FOR CAR 44 (HAM) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:20:51+00:00",
+      "lap_number": 52,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 81 (PIA) TIME 1:28.653 DELETED - TRACK LIMITS AT TURN 1 LAP 51 18:19:27"
+    },
+    {
+      "date": "2026-12-06T14:23:51+00:00",
+      "lap_number": 54,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 12 (ANT) TIME 1:29.137 DELETED - TRACK LIMITS AT TURN 1 LAP 53 18:22:26"
+    },
+    {
+      "date": "2026-12-06T14:25:25+00:00",
+      "lap_number": 55,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 3 (VER) TIME 1:28.530 DELETED - TRACK LIMITS AT TURN 1 LAP 54 18:23:54"
+    },
+    {
+      "date": "2026-12-06T14:25:40+00:00",
+      "lap_number": 55,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 51 (CAM) TIME 1:29.104 DELETED - TRACK LIMITS AT TURN 1 LAP 53 18:24:17"
+    },
+    {
+      "date": "2026-12-06T14:25:57+00:00",
+      "lap_number": 55,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 3,
+      "message": "BLACK AND WHITE FLAG FOR CAR 3 (VER) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:26:38+00:00",
+      "lap_number": 55,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 27 (HUL) TIME 1:29.895 DELETED - TRACK LIMITS AT TURN 1 LAP 54 18:25:14"
+    },
+    {
+      "date": "2026-12-06T14:28:20+00:00",
+      "lap_number": 57,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 1 (NOR) TIME 1:29.310 DELETED - TRACK LIMITS AT TURN 1 LAP 56 18:26:55"
+    },
+    {
+      "date": "2026-12-06T14:28:21+00:00",
+      "lap_number": 57,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 63 (RUS) TIME 1:29.341 DELETED - TRACK LIMITS AT TURN 1 LAP 56 18:26:56"
+    },
+    {
+      "date": "2026-12-06T14:28:26+00:00",
+      "lap_number": 57,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 1,
+      "message": "BLACK AND WHITE FLAG FOR CAR 1 (NOR) - TRACK LIMITS"
+    },
+    {
+      "date": "2026-12-06T14:28:58+00:00",
+      "lap_number": 57,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 51 (CAM) TIME 1:29.320 DELETED - TRACK LIMITS AT TURN 1 LAP 55 18:27:15"
+    },
+    {
+      "date": "2026-12-06T14:31:07+00:00",
+      "lap_number": 58,
+      "category": "Flag",
+      "flag": "CHEQUERED",
+      "driver_number": null,
+      "message": "CHEQUERED FLAG"
+    },
+    {
+      "date": "2026-12-06T14:31:08.306000+00:00",
+      "lap_number": 58,
+      "category": "SessionStatus",
+      "flag": null,
+      "driver_number": null,
+      "message": "SESSION FINISHED"
+    },
+    {
+      "date": "2026-12-06T14:31:59+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "TURN 6 INCIDENT INVOLVING CAR 1 (NOR) NOTED - LEAVING THE TRACK AND GAINING AN ADVANTAGE (18:28:59)"
+    },
+    {
+      "date": "2026-12-06T14:32:04+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 6 (HAD) TIME 1:28.989 DELETED - TRACK LIMITS AT TURN 1 LAP 57 18:28:42"
+    },
+    {
+      "date": "2026-12-06T14:32:10+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 63 (RUS) TIME 1:30.050 DELETED - TRACK LIMITS AT TURN 1 LAP 57 18:28:25"
+    },
+    {
+      "date": "2026-12-06T14:32:19+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 11 (PER) TIME 1:33.764 DELETED - TRACK LIMITS AT TURN 1 LAP 55 18:28:23"
+    },
+    {
+      "date": "2026-12-06T14:32:49+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "ALL PASS HOLDERS MAY ACCESS THE PIT LANE"
+    },
+    {
+      "date": "2026-12-06T14:33:57+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: TURN 6 INCIDENT INVOLVING CAR 1 (NOR) UNDER INVESTIGATION - LEAVING THE TRACK AND GAINING AN ADVANTAGE (18:28:59)"
+    },
+    {
+      "date": "2026-12-06T14:37:00+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "FIA STEWARDS: TURN 6 INCIDENT INVOLVING CAR 1 (NOR) WILL BE INVESTIGATED AFTER THE RACE - LEAVING THE TRACK AND GAINING AN ADVANTAGE (18:28:59)"
+    },
+    {
+      "date": "2026-12-06T14:37:46+00:00",
+      "lap_number": 58,
+      "category": "Other",
+      "flag": null,
+      "driver_number": null,
+      "message": "CAR 1 (NOR) TIME 1:30.111 DELETED - TRACK LIMITS AT TURN 7 LAP 57 18:28:59"
+    },
+    {
+      "date": "2026-12-06T14:38:27+00:00",
+      "lap_number": 58,
+      "category": "Flag",
+      "flag": "BLACK AND WHITE",
+      "driver_number": 63,
+      "message": "BLACK AND WHITE FLAG FOR CAR 63 (RUS) - TRACK LIMITS"
+    }
+  ],
+  "weather": [
+    {
+      "air_temperature": 26.8,
+      "track_temperature": 32.6,
+      "humidity": 64.1,
+      "wind_speed": 0.9,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 26.6,
+      "track_temperature": 31.9,
+      "humidity": 65.9,
+      "wind_speed": 1.1,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 26.6,
+      "track_temperature": 31.3,
+      "humidity": 65.1,
+      "wind_speed": 1.1,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 26.4,
+      "track_temperature": 31.4,
+      "humidity": 66.5,
+      "wind_speed": 1.2,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 26.3,
+      "track_temperature": 30.8,
+      "humidity": 67.1,
+      "wind_speed": 1.9,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 26.1,
+      "track_temperature": 30.3,
+      "humidity": 67.5,
+      "wind_speed": 1.5,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 25.9,
+      "track_temperature": 29.4,
+      "humidity": 68.5,
+      "wind_speed": 1.9,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 25.7,
+      "track_temperature": 29.2,
+      "humidity": 68.8,
+      "wind_speed": 2.2,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 25.7,
+      "track_temperature": 28.9,
+      "humidity": 69.2,
+      "wind_speed": 1.7,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 25.6,
+      "track_temperature": 28.5,
+      "humidity": 70.5,
+      "wind_speed": 1.0,
+      "rainfall": 0
+    },
+    {
+      "air_temperature": 25.4,
+      "track_temperature": 28.8,
+      "humidity": 71.2,
+      "wind_speed": 1.3,
+      "rainfall": 0
+    }
+  ],
+  "laps": [
+    {
+      "driver_number": 63,
+      "lap_number": 7,
+      "duration_sector_1": 18.255,
+      "duration_sector_2": 37.358,
+      "duration_sector_3": 34.047,
+      "st_speed": 331
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 21,
+      "duration_sector_1": 18.336,
+      "duration_sector_2": 37.228,
+      "duration_sector_3": 33.625,
+      "st_speed": 329
+    },
+    {
+      "driver_number": 55,
+      "lap_number": 23,
+      "duration_sector_1": 18.669,
+      "duration_sector_2": 37.015,
+      "duration_sector_3": 34.7,
+      "st_speed": 328
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 24,
+      "duration_sector_1": 18.298,
+      "duration_sector_2": 37.417,
+      "duration_sector_3": 34.606,
+      "st_speed": 340
+    },
+    {
+      "driver_number": 55,
+      "lap_number": 26,
+      "duration_sector_1": 18.654,
+      "duration_sector_2": 37.367,
+      "duration_sector_3": 34.744,
+      "st_speed": 328
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 32,
+      "duration_sector_1": 18.248,
+      "duration_sector_2": 37.167,
+      "duration_sector_3": 36.558,
+      "st_speed": 330
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 36,
+      "duration_sector_1": 18.028,
+      "duration_sector_2": 36.734,
+      "duration_sector_3": 32.573,
+      "st_speed": 316
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 40,
+      "duration_sector_1": 17.844,
+      "duration_sector_2": 36.361,
+      "duration_sector_3": 33.159,
+      "st_speed": 327
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 41,
+      "duration_sector_1": 17.897,
+      "duration_sector_2": 36.842,
+      "duration_sector_3": 34.148,
+      "st_speed": 330
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 41,
+      "duration_sector_1": 17.936,
+      "duration_sector_2": 36.519,
+      "duration_sector_3": 33.201,
+      "st_speed": 335
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 42,
+      "duration_sector_1": 17.997,
+      "duration_sector_2": 36.781,
+      "duration_sector_3": 33.964,
+      "st_speed": 330
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 45,
+      "duration_sector_1": 18.003,
+      "duration_sector_2": 36.582,
+      "duration_sector_3": 33.402,
+      "st_speed": 327
+    },
+    {
+      "driver_number": 43,
+      "lap_number": 45,
+      "duration_sector_1": 18.234,
+      "duration_sector_2": 36.742,
+      "duration_sector_3": 33.865,
+      "st_speed": 327
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 46,
+      "duration_sector_1": 17.991,
+      "duration_sector_2": 36.594,
+      "duration_sector_3": 33.479,
+      "st_speed": 327
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 49,
+      "duration_sector_1": 18.007,
+      "duration_sector_2": 36.805,
+      "duration_sector_3": 33.378,
+      "st_speed": 335
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 53,
+      "duration_sector_1": 18.069,
+      "duration_sector_2": 36.655,
+      "duration_sector_3": 33.471,
+      "st_speed": 336
+    },
+    {
+      "driver_number": 44,
+      "lap_number": 53,
+      "duration_sector_1": 18.041,
+      "duration_sector_2": 36.934,
+      "duration_sector_3": 33.469,
+      "st_speed": 328
+    },
+    {
+      "driver_number": 12,
+      "lap_number": 54,
+      "duration_sector_1": 18.007,
+      "duration_sector_2": 37.335,
+      "duration_sector_3": 33.72,
+      "st_speed": 328
+    },
+    {
+      "driver_number": 43,
+      "lap_number": 54,
+      "duration_sector_1": 18.271,
+      "duration_sector_2": 36.907,
+      "duration_sector_3": 34.122,
+      "st_speed": 329
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 55,
+      "duration_sector_1": 17.974,
+      "duration_sector_2": 37.022,
+      "duration_sector_3": 33.877,
+      "st_speed": 328
+    },
+    {
+      "driver_number": 14,
+      "lap_number": 54,
+      "duration_sector_1": 18.515,
+      "duration_sector_2": 37.893,
+      "duration_sector_3": 34.573,
+      "st_speed": 329
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 56,
+      "duration_sector_1": 18.221,
+      "duration_sector_2": 37.257,
+      "duration_sector_3": 33.863,
+      "st_speed": 336
+    },
+    {
+      "driver_number": 3,
+      "lap_number": 57,
+      "duration_sector_1": 17.988,
+      "duration_sector_2": 36.598,
+      "duration_sector_3": 33.462,
+      "st_speed": 328
+    },
+    {
+      "driver_number": 63,
+      "lap_number": 57,
+      "duration_sector_1": 18.031,
+      "duration_sector_2": 37.667,
+      "duration_sector_3": 34.352,
+      "st_speed": 336
+    },
+    {
+      "driver_number": 23,
+      "lap_number": 57,
+      "duration_sector_1": 18.463,
+      "duration_sector_2": 37.382,
+      "duration_sector_3": 36.545,
+      "st_speed": 335
+    },
+    {
+      "driver_number": 43,
+      "lap_number": 58,
+      "duration_sector_1": 18.383,
+      "duration_sector_2": 36.984,
+      "duration_sector_3": 33.754,
+      "st_speed": 331
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { acervoDoCircuitoSchema } from './acervo.js';
 import { verbeteSchema } from './verbete.js';
 
 export const resumoDoCircuitoSchema = z.object({
@@ -27,6 +28,8 @@ export const fichaDoCircuitoSchema = resumoDoCircuitoSchema.extend({
   maioresPilotos: z.array(maiorSchema),
   maioresEquipes: z.array(maiorSchema),
   verbete: verbeteSchema.nullable(),
+  /** Medidas e traçados do acervo; nulo quando o circuito não está nele. */
+  pista: acervoDoCircuitoSchema.nullable().default(null),
   proximaCorrida: z
     .object({ rodada: z.number().int(), nome: z.string(), inicio: z.iso.datetime() })
     .nullable(),

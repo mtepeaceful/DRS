@@ -1,4 +1,5 @@
 import { EquipeNaoEncontrada } from '../../domain/erros.js';
+import type { Acervo, AcervoDaEquipe } from '../ports/acervo.js';
 import type { CampeoesRepository } from '../ports/campeoes-repository.js';
 import type { Campeao } from '../ports/fonte-da-historia.js';
 import type {
@@ -27,6 +28,7 @@ export interface FichaDaEquipe extends ResumoDaEquipe, NumerosDaEquipe {
   anosDeTitulo: number[];
   campeoesDePilotos: TituloDePiloto[];
   verbete: Verbete | null;
+  acervo: AcervoDaEquipe | null;
   perfil: PerfilDaEquipe | null;
   temporadaAtual: {
     posicao: number;
@@ -41,6 +43,7 @@ export class ConsultarDicionario {
     private readonly enciclopedia: Enciclopedia,
     private readonly campeoes: CampeoesRepository,
     private readonly campeonato: FonteDoCampeonato,
+    private readonly acervo: Pick<Acervo, 'equipe'> | null = null,
   ) {}
 
   async listar(agora: Date): Promise<ResumoDaEquipe[]> {
@@ -76,6 +79,7 @@ export class ConsultarDicionario {
       ...this.resumir(equipe, campeoes, new Set(campeonato?.construtores.map((c) => c.nome))),
       ...numeros,
       verbete,
+      acervo: this.acervo?.equipe(id) ?? null,
       perfil: PERFIS_DO_GRID[id] ?? null,
       anosDeTitulo: campeoes
         .filter((campeao) => campeao.construtor?.nome === equipe.nome)

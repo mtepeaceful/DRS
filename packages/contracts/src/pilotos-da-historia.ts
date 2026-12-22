@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { acervoDoPilotoSchema } from './acervo.js';
 import { verbeteSchema } from './verbete.js';
 
 const pilotoDaF1Schema = z.object({
@@ -20,6 +21,8 @@ export const fichaDoPilotoDaF1Schema = pilotoDaF1Schema.extend({
   equipes: z.array(z.object({ id: z.string(), nome: z.string() })),
   anosDeTitulo: z.array(z.number().int()),
   verbete: verbeteSchema.nullable(),
+  /** Números e pessoas do acervo; nulo quando o piloto não está nele. */
+  acervo: acervoDoPilotoSchema.nullable().default(null),
 });
 
 export type ResumoDoPilotoDaF1DTO = z.infer<typeof resumoDoPilotoDaF1Schema>;

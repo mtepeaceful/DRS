@@ -264,6 +264,7 @@ if (!QUALIDADE.publico3d) {
     });
     for (const x of [corpo, vidro]) {
       x.castShadow = x.receiveShadow = true;
+      x.userData.porAmostra = true;
       cena.add(x);
     }
   }
@@ -292,6 +293,7 @@ if (!QUALIDADE.publico3d) {
       torre.traverse((o) => {
         if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
       });
+      torre.userData.porAmostra = true;
       cena.add(torre);
       ocupado.push({ x: p.x, z: p.z, r: 7 });
     }

@@ -41,6 +41,7 @@ import {
 import {
   asfaltoPista,
   britaFim,
+  temFaixaVerde,
   faixa,
   malhaDoAsfalto,
   naAgua,
@@ -277,6 +278,7 @@ asfaltoPista.needsUpdate = true;
     const m = new THREE.Mesh(geo, mat);
     m.renderOrder = -9;
     m.material.side = THREE.DoubleSide;
+    m.userData.porAmostra = true;
     cena.add(m);
   }
 }
@@ -336,6 +338,7 @@ CORES_DOS_SETORES.forEach((cor, setor) => {
     m.position.set(em(X, i) + NX(i) * d, em(ALTURA, i) + 0.034, em(Z, i) + NZ(i) * d);
     m.rotation.y = anguloDa(i) - Math.PI / 2;
     m.renderOrder = -8;
+    m.userData.porAmostra = true;
     cena.add(m);
   }
 }
@@ -354,6 +357,7 @@ function emBlocos(
     malha.computeBoundingSphere();
     malha.receiveShadow = true;
     malha.castShadow = sombra;
+    malha.userData.porAmostra = true;
     cena.add(malha);
   }
 }
@@ -361,8 +365,10 @@ const BLOCO = Math.max(8, Math.round(120 / PASSO)); // ~120 m de pista por bloco
 const blocos = () => Array.from({ length: Math.ceil(N / BLOCO) }, () => [] as THREE.Matrix4[]);
 const chaoEm = (x: number, z: number, i: number) =>
   CHAO.plano ? em(ALTURA, i) - 0.01 : Math.min(em(ALTURA, i), CHAO.H(x, z) - 0.04);
-const temBrita = (l: 1 | -1, i: number) =>
-  em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5 && !ESCAPE_ASFALTO[i];
+const temEscape = (l: 1 | -1, i: number) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5;
+const temBrita = (l: 1 | -1, i: number) => temEscape(l, i) && !ESCAPE_ASFALTO[i];
+/** Onde acaba o que é pintado ao lado da pista (zebra e faixa verde), a partir do meio dela. */
+const depoisDaPintura = (l: 1 | -1, i: number) => meia(i) + (temFaixaVerde(l, i) ? 4.3 : 1.7);
 const q = new THREE.Quaternion();
 const eixoY = new THREE.Vector3(0, 1, 0);
 const escala = new THREE.Vector3();
@@ -379,7 +385,9 @@ if (QUALIDADE.pedrinhas > 0 && !RUA) {
     const n = Math.floor(porTrecho) + (acaso() < porTrecho % 1 ? 1 : 0);
     for (let k = 0; k < n; k += 1) {
       // Mais pedrinhas na borda de perto (onde a câmera passa rente).
-      const d = meia(i) + 1.7 + Math.min(britaFim(l, i) - meia(i) - 1.8, 6) * acaso() ** 1.8;
+      const de = depoisDaPintura(l, i);
+      const d = de + Math.max(0, Math.min(britaFim(l, i) - de - 0.1, 6)) * acaso() ** 1.8;
+      if (d > britaFim(l, i)) continue;
       const ao = (acaso() - 0.5) * PASSO;
       const x = em(X, i) + NX(i) * l * d + (em(X, i + 1) - em(X, i)) * (ao / PASSO);
       const z = em(Z, i) + NZ(i) * l * d + (em(Z, i + 1) - em(Z, i)) * (ao / PASSO);
@@ -409,7 +417,7 @@ if (QUALIDADE.tufos > 0 && !RUA && !AREIA) {
   for (let i = 0; i < N; i += 1)
     for (const l of [1, -1] as const) {
       if (l === PIT_L && pitDist(i) !== null) continue;
-      const de = temBrita(l, i) ? britaFim(l, i) + 0.4 : meia(i) + 1.9;
+      const de = temEscape(l, i) ? britaFim(l, i) + 0.4 : depoisDaPintura(l, i) + 0.2;
       const ate = Math.min(de + 7, ateLado(l, i) - 0.6, muroEm(l, i) - 0.8);
       if (ate > de + 0.5) lugares.push([i, l, de, ate]);
     }

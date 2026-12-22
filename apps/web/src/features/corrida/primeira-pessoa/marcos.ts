@@ -245,6 +245,7 @@ export const noTunel = (s: number) => {
       g.rotation.y = Math.atan2(nx, nz);
       g.position.set(p.x, chaoEm(p.x, p.z), p.z);
       g.traverse((o) => (o.castShadow = true));
+      g.userData.porAmostra = true;
       cena.add(g);
       ocupado.push({ x: p.x, z: p.z, r: largura / 2 + 2 });
     } else if (marco.tipo === 'passarela') {
@@ -278,6 +279,7 @@ export const noTunel = (s: number) => {
       g.position.set(p.x, em(ALTURA, i), p.z);
       g.rotation.y = anguloDa(i);
       g.traverse((o) => (o.castShadow = true));
+      g.userData.porAmostra = true;
       cena.add(g);
     } else if (marco.tipo === 'piscina') {
       const i = amostra(marco.fracao);
@@ -313,6 +315,7 @@ export const noTunel = (s: number) => {
       }
       g.position.set(p.x, chaoEm(p.x, p.z), p.z);
       g.rotation.y = anguloDa(i);
+      g.userData.porAmostra = true;
       cena.add(g);
       ocupado.push({ x: p.x, z: p.z, r: 30 });
     } else if (marco.tipo === 'iates') {
@@ -363,6 +366,7 @@ export const noTunel = (s: number) => {
       g.position.set(p.x, em(ALTURA, i), p.z);
       g.rotation.y = anguloDa(i);
       g.traverse((o) => (o.castShadow = true));
+      g.userData.porAmostra = true;
       cena.add(g);
     } else if (marco.tipo === 'oval-antigo') {
       // A curva inclinada do oval antigo: concreto que sobe para fora, ao lado da pista atual.
@@ -395,6 +399,7 @@ export const noTunel = (s: number) => {
           std({ color: '#8f8b83', roughness: 0.95, side: THREE.DoubleSide }),
         );
         oval.receiveShadow = true;
+        oval.userData.porAmostra = true;
         cena.add(oval);
       }
     }

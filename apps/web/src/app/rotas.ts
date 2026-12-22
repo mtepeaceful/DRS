@@ -246,6 +246,20 @@ export const rotas: RouteObject[] = [
               })),
           },
           {
+            path: 'historia/recordes',
+            lazy: () =>
+              import('../features/historia/RecordesPage').then((m) => ({
+                Component: m.RecordesPage,
+              })),
+          },
+          {
+            path: 'regras-de-2027',
+            lazy: () =>
+              import('../features/regras-2027/Regras2027Page').then((m) => ({
+                Component: m.Regras2027Page,
+              })),
+          },
+          {
             path: 'historia/pilotos',
             lazy: () =>
               import('../features/pilotos-da-historia/PilotosDaHistoriaPage').then((m) => ({
@@ -264,6 +278,13 @@ export const rotas: RouteObject[] = [
             lazy: () =>
               import('../features/historia/TemporadaHistoricaPage').then((m) => ({
                 Component: m.TemporadaHistoricaPage,
+              })),
+          },
+          {
+            path: 'historia/:ano/:rodada',
+            lazy: () =>
+              import('../features/historia/CorridaHistoricaPage').then((m) => ({
+                Component: m.CorridaHistoricaPage,
               })),
           },
           { path: '*', Component: NaoEncontrada },

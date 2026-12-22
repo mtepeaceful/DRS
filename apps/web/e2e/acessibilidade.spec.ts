@@ -66,3 +66,19 @@ test.describe('acessibilidade da garagem', () => {
     expect(await violacoes(page)).toEqual([]);
   });
 });
+
+test.describe('acessibilidade das informações da F1', () => {
+  for (const pagina of [
+    '/historia/recordes',
+    '/regras-de-2027',
+    '/carro?ver=dados&parada=laco',
+    '/carro?ver=dados&parada=tela',
+  ]) {
+    test(`${pagina} não tem violações do WCAG AA`, async ({ page }) => {
+      await page.goto(pagina);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+      expect(await violacoes(page)).toEqual([]);
+    });
+  }
+});

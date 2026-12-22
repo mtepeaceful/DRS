@@ -58,6 +58,12 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'calendario',
         },
         {
+          para: '/regras-de-2027',
+          nome: 'O que muda em 2027',
+          descricao: 'As novas regras e o grid, em números',
+          icone: 'glossario',
+        },
+        {
           para: '/comparar',
           nome: 'Comparar pilotos',
           descricao: 'Dois pilotos lado a lado',
@@ -106,6 +112,12 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Campeões',
           descricao: 'Todos os campeões, ano a ano',
           icone: 'campeoes',
+        },
+        {
+          para: '/historia/recordes',
+          nome: 'Recordes',
+          descricao: 'Quem mais venceu, na história e em cada década',
+          icone: 'classificacao',
         },
         {
           para: '/historia/pilotos',
@@ -214,6 +226,12 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'calendario',
         },
         {
+          para: '/regras-de-2027',
+          nome: 'What changes in 2027',
+          descricao: 'The new rules and the grid, in numbers',
+          icone: 'glossario',
+        },
+        {
           para: '/comparar',
           nome: 'Compare drivers',
           descricao: 'Two drivers side by side',
@@ -262,6 +280,12 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Champions',
           descricao: 'Every champion, year by year',
           icone: 'campeoes',
+        },
+        {
+          para: '/historia/recordes',
+          nome: 'Records',
+          descricao: 'Who won the most, all time and by decade',
+          icone: 'classificacao',
         },
         {
           para: '/historia/pilotos',

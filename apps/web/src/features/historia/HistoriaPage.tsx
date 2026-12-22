@@ -27,6 +27,7 @@ const TEXTOS = {
     todosOsPilotos: 'Todos os pilotos →',
     todasAsEquipes: 'Todas as equipes →',
     todosOsCircuitos: 'Todos os circuitos →',
+    recordes: 'Recordes →',
     carros: 'A evolução dos carros →',
     senna: 'Ayrton Senna',
     faltam: (n: number) => `Buscando o restante das temporadas: faltam ${n}.`,
@@ -49,6 +50,7 @@ const TEXTOS = {
     todosOsPilotos: 'All drivers →',
     todasAsEquipes: 'All teams →',
     todosOsCircuitos: 'All circuits →',
+    recordes: 'Records →',
     carros: 'How the cars evolved →',
     senna: 'Ayrton Senna',
     faltam: (n: number) => `Fetching the remaining seasons: ${n} to go.`,
@@ -176,6 +178,7 @@ export function HistoriaPage() {
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
         <nav aria-label={t.dicionario} className={styles.atalhos}>
+          <Link to="/historia/recordes">{t.recordes}</Link>
           <Link to="/historia/pilotos">{t.todosOsPilotos}</Link>
           <Link to="/equipes">{t.todasAsEquipes}</Link>
           <Link to="/circuitos">{t.todosOsCircuitos}</Link>

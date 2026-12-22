@@ -10,6 +10,7 @@ const nomesDosGps: Record<string, string> = {
   'Bahrain Grand Prix': 'GP do Bahrein',
   'Bahrain Grand Prix in Malaysia': 'GP do Bahrein (na Malásia)',
   'Barcelona Grand Prix': 'GP de Barcelona',
+  'Barcelona-Catalunya Grand Prix': 'GP de Barcelona',
   'Belgian Grand Prix': 'GP da Bélgica',
   'Brazilian Grand Prix': 'GP de São Paulo',
   'British Grand Prix': 'GP da Inglaterra',

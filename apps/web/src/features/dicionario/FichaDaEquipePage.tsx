@@ -16,6 +16,8 @@ import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { COMUNS } from '../../shared/i18n/comuns';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { fichaDaEquipe } from './api';
+import { CarrosDaEquipe, LinhagemDaEquipe } from '../acervo/AcervoDaEquipe';
+import { CreditoDoAcervo } from '../acervo/CreditoDoAcervo';
 import { NomeDoPiloto } from '../pilotos-da-historia/NomeDoPiloto';
 import styles from './FichaDaEquipePage.module.css';
 
@@ -34,6 +36,7 @@ const TEXTOS = {
     vitorias: 'Vitórias',
     podios: 'Pódios',
     poles: 'Largadas na pole',
+    voltasRapidas: 'Voltas mais rápidas',
     titulos: 'Títulos',
     deConstrutores: (n: number) => `${n} ${n === 1 ? 'título' : 'títulos'} de construtores`,
     dePilotos: (n: number) => `${n} ${n === 1 ? 'título' : 'títulos'} de pilotos`,
@@ -75,6 +78,7 @@ const TEXTOS = {
     vitorias: 'Wins',
     podios: 'Podiums',
     poles: 'Pole positions',
+    voltasRapidas: 'Fastest laps',
     titulos: 'Titles',
     deConstrutores: (n: number) => `${n} constructors’ ${n === 1 ? 'title' : 'titles'}`,
     dePilotos: (n: number) => `${n} drivers’ ${n === 1 ? 'title' : 'titles'}`,
@@ -139,6 +143,7 @@ function Ficha({ ficha }: { ficha: FichaDaEquipeDTO }) {
     [t.vitorias, ficha.vitorias],
     [t.podios, ficha.podios],
     [t.poles, ficha.poles],
+    [t.voltasRapidas, ficha.acervo?.voltasRapidas],
   ].filter((item): item is [string, string | number] => item[1] !== null && item[1] !== undefined);
 
   return (
@@ -360,7 +365,14 @@ export function FichaDaEquipePage() {
               </p>
             </section>
           )}
+          {dados.acervo && <LinhagemDaEquipe id={dados.id} acervo={dados.acervo} />}
           <Titulos ficha={dados} />
+          {dados.acervo && (
+            <>
+              <CarrosDaEquipe acervo={dados.acervo} key={dados.id} />
+              <CreditoDoAcervo />
+            </>
+          )}
         </div>
 
         {dados.temporadaAtual && (

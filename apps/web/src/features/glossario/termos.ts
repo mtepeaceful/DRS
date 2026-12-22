@@ -500,4 +500,73 @@ export const TERMOS: Termo[] = [
       'Limite anual de quanto cada equipe pode gastar para desenvolver e correr com os carros, em vigor desde 2021 para aproximar as grandes das pequenas.',
     relacionados: ['campeonato-de-construtores'],
   },
+  {
+    id: 'ecu',
+    nome: 'ECU',
+    tambem: 'Central eletrônica',
+    categoria: 'carro',
+    definicao:
+      'O computador central do carro. É igual para todas as equipes por ordem da FIA e comanda motor, câmbio e parte elétrica. Também junta as leituras dos sensores.',
+    relacionados: ['telemetria', 'unidade-de-potencia'],
+    noSite: { texto: 'Siga os dados do carro até a sua tela', para: '/carro?ver=dados&parada=ecu' },
+  },
+  {
+    id: 'telemetria',
+    nome: 'Telemetria',
+    categoria: 'carro',
+    definicao:
+      'Os dados que o carro manda para a equipe enquanto anda, como velocidade, freio, marcha e temperaturas. É mão única: a equipe lê, mas não pode mudar o carro à distância.',
+    relacionados: ['ecu', 'pit-wall'],
+    noSite: { texto: 'Veja o caminho da telemetria', para: '/carro?ver=dados&parada=antena' },
+  },
+  {
+    id: 'transponder',
+    nome: 'Transponder',
+    categoria: 'carro',
+    definicao:
+      'Emissor que identifica o carro quando ele passa pelos laços enterrados na pista. Cada carro leva dois, e deles saem os tempos de volta e os intervalos.',
+    relacionados: ['classificacao', 'volta-mais-rapida'],
+    noSite: { texto: 'Veja onde ele fica no carro', para: '/carro?ver=dados&parada=transponders' },
+  },
+  {
+    id: 'super-clipping',
+    nome: 'Super clipping',
+    categoria: 'carro',
+    definicao:
+      'Quando o motor a combustão carrega a bateria mesmo com o piloto de pé embaixo. O carro perde velocidade no fim da reta, mas guarda energia para usar depois.',
+    relacionados: ['ers', 'lift-and-coast'],
+    noSite: { texto: 'Veja o que muda na bateria em 2027', para: '/regras-de-2027' },
+  },
+  {
+    id: 'pit-wall',
+    nome: 'Pit wall',
+    tambem: 'Mureta dos boxes',
+    categoria: 'estrategia',
+    definicao:
+      'A bancada na beira da pista onde o chefe e os estrategistas acompanham a corrida e decidem quando parar.',
+    relacionados: ['pit-stop', 'undercut', 'telemetria'],
+    noSite: { texto: 'Veja o que chega até ela', para: '/carro?ver=dados&parada=pit-wall' },
+  },
+  {
+    id: 'lift-and-coast',
+    nome: 'Lift and coast',
+    tambem: 'Tirar o pé e deixar rolar',
+    categoria: 'estrategia',
+    definicao:
+      'Soltar o acelerador antes do ponto de freada e deixar o carro rolar. Gasta menos combustível e poupa os freios, em troca de um pouco de tempo.',
+    relacionados: ['super-clipping', 'ers'],
+  },
+  {
+    id: 'controle-de-prova',
+    nome: 'Direção de prova',
+    tambem: 'Race control, controle de prova',
+    categoria: 'regras',
+    definicao:
+      'A sala da FIA que comanda a corrida: aciona bandeiras e safety car e manda os incidentes aos comissários, que decidem as punições.',
+    relacionados: ['safety-car', 'limites-de-pista'],
+    noSite: {
+      texto: 'Veja como ela fala com os carros',
+      para: '/carro?ver=dados&parada=direcao-de-prova',
+    },
+  },
 ];

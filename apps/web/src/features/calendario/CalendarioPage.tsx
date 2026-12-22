@@ -40,6 +40,7 @@ const TEXTOS = {
       `${disputadas} de ${total} etapas disputadas. Toque numa corrida encerrada para ver a classificação completa.`,
     mais: 'Mais do calendário',
     classificacao: 'Classificação do campeonato →',
+    regrasDe2027: 'O que muda em 2027 →',
     circuitos: 'Todos os circuitos →',
     irParaProxima: 'Ir para a próxima corrida ↓',
     lembrar: 'Lembrar das próximas corridas',
@@ -66,6 +67,7 @@ const TEXTOS = {
       `${disputadas} of ${total} rounds completed. Tap a finished race to see the full result.`,
     mais: 'More from the calendar',
     classificacao: 'Championship standings →',
+    regrasDe2027: 'What changes in 2027 →',
     circuitos: 'All circuits →',
     irParaProxima: 'Jump to the next race ↓',
     lembrar: 'Remind me of the next races',
@@ -306,6 +308,7 @@ export function CalendarioPage() {
         <nav aria-label={t.mais} className={styles.atalhos}>
           <Link to="/classificacao">{t.classificacao}</Link>
           <Link to="/circuitos">{t.circuitos}</Link>
+          <Link to="/regras-de-2027">{t.regrasDe2027}</Link>
           {proxima && <a href="#proxima-corrida">{t.irParaProxima}</a>}
         </nav>
         <BotaoDeLembrete

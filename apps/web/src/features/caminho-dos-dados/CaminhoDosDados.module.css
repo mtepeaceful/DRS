@@ -1,0 +1,353 @@
+.caminho {
+  display: grid;
+  gap: 20px;
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.cenas,
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opcao,
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: none;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.opcao:hover:not(:disabled),
+.opcao:focus-visible,
+.filtro:hover,
+.filtro:focus-visible {
+  border-color: var(--cor-texto);
+  color: var(--cor-texto);
+}
+
+.opcao:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.opcao[aria-current='step'],
+.filtro[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-superficie-alta);
+  color: var(--cor-texto);
+}
+
+.cor {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 20px;
+}
+
+.quadro {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.palco {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: radial-gradient(circle at 50% 40%, #1d1d24, var(--cor-superficie) 70%);
+}
+
+.desenho {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.asfalto {
+  fill: none;
+  stroke: #34343c;
+  stroke-width: 26;
+  stroke-linejoin: round;
+}
+
+.eixoDaPista {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.14);
+  stroke-width: 1.5;
+  stroke-dasharray: 10 12;
+}
+
+.pitLane {
+  fill: none;
+  stroke: #2b2b32;
+  stroke-width: 14;
+}
+
+.lacoNoChao {
+  fill: none;
+  stroke: #d95926;
+  stroke-width: 2.5;
+}
+
+.predio {
+  fill: #24242b;
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.porta {
+  fill: #15151a;
+}
+
+.janela {
+  fill: rgb(255 255 255 / 0.16);
+}
+
+.antena {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.45);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.carro {
+  fill: var(--cor-corrida);
+}
+
+.arco {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 2 9;
+  opacity: 0.75;
+  animation: andar 900ms linear infinite;
+}
+
+.arco[data-forte] {
+  stroke-width: 4;
+  opacity: 1;
+}
+
+.arco[data-apagado] {
+  opacity: 0.15;
+}
+
+@keyframes andar {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arco {
+    animation: none;
+  }
+}
+
+.ponto {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 12px 2px 3px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.86);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.ponto:hover,
+.ponto:focus-visible {
+  border-color: var(--cor-texto);
+}
+
+.ponto[aria-pressed='true'] {
+  z-index: 1;
+  border-color: var(--cor-corrida);
+}
+
+.ponto[data-apagado] {
+  opacity: 0.4;
+}
+
+.numero {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cor-superficie-alta);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[aria-pressed='true'] > .numero {
+  background: var(--cor-corrida-fundo);
+}
+
+.sem3d {
+  padding: 24px;
+  border: 1px dashed var(--cor-linha-forte);
+  border-radius: var(--raio);
+  color: var(--cor-texto-suave);
+}
+
+.lateral {
+  display: grid;
+  gap: 16px;
+}
+
+.detalhe {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.fala {
+  display: grid;
+  gap: 10px;
+}
+
+.contador,
+.nota {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nota a {
+  color: var(--cor-texto);
+  text-underline-offset: 3px;
+}
+
+.nome {
+  font-size: 1.4rem;
+}
+
+.tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.tipos li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.texto,
+.segue {
+  line-height: 1.6;
+}
+
+.passos {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.passos button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 999px;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  border-color: var(--cor-texto);
+}
+
+.item[aria-pressed='true'] {
+  border-color: var(--cor-corrida);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* No celular o nome não cabe no desenho: fica o número, e o nome vai na lista. */
+@media (max-width: 640px) {
+  .nomeDoPonto {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .ponto {
+    min-height: 0;
+    padding: 2px;
+  }
+}

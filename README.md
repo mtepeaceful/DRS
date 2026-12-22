@@ -16,14 +16,19 @@ A sigla é um trocadilho com o DRS da F1, o Drag Reduction System, a asa traseir
 - **Lembrete antes da corrida:** um botão adiciona o fim de semana ou as próximas corridas ao calendário do celular ou do computador (arquivo `.ics`), com aviso uma hora antes da largada e meia hora antes da classificação e da sprint
 - **Fotos de uso livre:** as fichas de pilotos, equipes e circuitos mostram a foto principal do artigo da Wikipédia quando ela está no Wikimedia Commons, com autor e licença
 - **Calendário e fim de semana:** todas as etapas com data, circuito e vencedor; em cada GP, a corrida (largada, posições ganhas, tempo, abandonos e volta mais rápida), a sprint e a classificação com Q1, Q2 e Q3
+- **Como foi a corrida:** desde 2023, cada GP mostra os pneus volta a volta, as paradas mais rápidas da corrida e do ano, o que a direção de prova decidiu, clima, velocidade máxima e melhores setores. Pneus que não batem com as paradas ficam de fora
+- **O que muda em 2027:** regras de motor, carro e corrida comparadas com 2026, com o texto da FIA como fonte
 - **Campeonato completo:** classificação de todos os pilotos e construtores
 - **História da F1:** os campeões de pilotos e de construtores de cada ano desde 1950, o ranking dos maiores campeões e a página de qualquer temporada encerrada, com classificação, equipes e o vencedor de cada corrida. A API guarda os campeões no banco na primeira vez e não consulta de novo
+- **Recordes:** vitórias, poles, voltas mais rápidas, pódios, Grand Chelem e sequências de pilotos, equipes e motores, em toda a história ou por década
+- **Fichas com dados históricos:** traçados antigos e telemetria da volta da pole nos circuitos, carros, motores e linhagem nas equipes, companheiros, parentes e prêmios de piloto do dia nos pilotos
 - **Dicionário de equipes:** as 214 equipes que já correram na F1, com busca e o grid atual em destaque. Cada equipe tem ficha com fundação, fundador e sede (do Wikidata, quando existem), estreia, corridas, vitórias, pódios, poles, títulos de construtores e de pilotos, a temporada atual e um resumo da história com o crédito da Wikipédia
 - **Dicionário de circuitos:** as 78 pistas que já receberam a F1, com inauguração, quantos GPs recebeu, quem mais venceu (pilotos e equipes), o vencedor de cada ano e a próxima corrida no calendário. Ligado ao resultado de cada GP e às temporadas antigas
 - **Pilotos da história:** os 885 pilotos que já correram na F1, com busca, os campeões em destaque e a ficha de cada um (nascimento, temporadas, corridas, vitórias, pódios, poles, títulos, equipes e resumo da Wikipédia). O nome dos pilotos nas temporadas antigas, nas equipes e nos circuitos leva até a ficha
-- **Glossário da F1:** 54 termos e regras explicados em português (DRS, undercut, safety car, parc fermé, teto de gastos...), com busca sem acento, filtro por categoria, link direto para cada termo e atalhos para as páginas do site. As siglas do resultado do GP e o botão do DRS na garagem levam até a explicação
+- **Glossário da F1:** 62 termos e regras explicados em português (DRS, undercut, safety car, parc fermé, teto de gastos...), com busca sem acento, filtro por categoria, link direto para cada termo e atalhos para as páginas do site. As siglas do resultado do GP e o botão do DRS na garagem levam até a explicação
 - **Evolução dos carros:** as dez eras da F1, do motor dianteiro de 1950 à aerodinâmica ativa de 2026, com o que mudou em cada uma, os carros que marcaram época e links para as temporadas e para o glossário
 - **O carro por dentro:** carro em 3D com nove peças numeradas (asa dianteira, pneus, assoalho, volante, halo, sidepods, unidade de potência, asa traseira e difusor). Ao escolher uma, a câmera foca nela e aparece o que ela faz, com links para o glossário
+- **Caminho dos dados:** em `/carro?ver=dados`, um tour de 20 paradas do sensor no pneu até a tela, passando pelo circuito e pela central de TV, com filtro por tipo de dado e fonte em cada parada. Funciona em lista para quem não tem 3D
 - **Comparar pilotos:** dois pilotos lado a lado, com quem terminou à frente nas corridas e no grid, os números da temporada e um gráfico dos pontos acumulados etapa a etapa
 - **Grid de pilotos:** busca ao vivo por piloto ou equipe, filtro por equipe e paginação
 - **Garagem 3D:** o carro de 2026 da equipe de cada piloto em 3D, com o número dele, mostrado com three.js. Oito equipes usam modelos do Sketchfab com licença CC BY 4.0 (créditos em `apps/web/public/modelos/*/CREDITOS.txt`), e Alpine, Racing Bulls e Williams usam a mesma malha com pintura feita pelo site. Dá para girar, aproximar e abrir o DRS. Quem prefere menos movimento vê o carro parado, sem WebGL aparece uma foto do carro de lado, e a biblioteca 3D só é baixada nessa página
@@ -68,6 +73,14 @@ packages/
 A regra de dependência entre as camadas da API é verificada pelo ESLint: o domínio não importa a aplicação nem a infraestrutura, e a aplicação não importa a infraestrutura.
 
 Os dados externos (OpenF1, Jolpica e o RSS de notícias) entram pela infraestrutura, são validados com Zod antes de chegar aos casos de uso e ficam em cache por alguns minutos. Se uma fonte falhar, a API mantém o último dado bom.
+
+Os recordes e os dados históricos das fichas saem do [F1DB](https://github.com/f1db/f1db), resumidos em `apps/api/src/infra/acervo/dados`. Para atualizar depois de uma temporada, baixe o SQLite da versão nova e as listas `drivers`, `constructors` e `circuits` da Jolpica, e rode em `apps/api`:
+
+```bash
+node scripts/importar-f1db.mjs caminho/f1db.db pasta/das-listas-da-jolpica
+```
+
+Pneus, paradas e mensagens da direção de prova são importados da OpenF1 uma vez por corrida e guardados no banco.
 
 ## Decisões
 
@@ -141,7 +154,7 @@ pnpm test:e2e
 O que ainda não funciona tão bem quanto deveria, e por onde seguir.
 
 - **Servidor gratuito que dorme.** A API roda no plano gratuito do Render, que a desliga depois de 15 minutos parada. O workflow `API acordada` chama a API a cada 5 minutos para ela não dormir, mas o GitHub pode atrasar essas chamadas em horários cheios, e aí a primeira visita espera de 30 a 60 segundos. O cache em memória também se perde a cada reinício. _Próximo passo:_ guardar no banco os dados que mudam pouco ou passar para um plano que não dorme.
-- **Jolpica instável.** As listas completas de equipes e de pilotos da história são paginadas e ficam só no cache em memória. Quando a Jolpica falha, `/equipes` mostra apenas o grid atual e as páginas da história ficam sem dados. _Próximo passo:_ guardar essas listas no banco, como já acontece com os campeões e as fotos dos pilotos.
+- **Jolpica instável.** O resultado das corridas e o campeonato atual vêm dela. As listas de pilotos, equipes e circuitos têm uma cópia no repositório (F1DB), usada quando ela falha.
 - **Dependência de fontes externas.** OpenF1, Jolpica, Wikipédia, Wikidata e o RSS de notícias são de terceiros. Se uma delas mudar o formato, a validação recusa a resposta e a página fica sem aquele dado, e hoje não há registro de erros em produção para avisar. _Próximo passo:_ registrar os erros da API e do site num serviço de monitoramento.
 - **Fotos de pilotos mal enquadradas.** A foto é a principal do artigo da Wikipédia, e algumas cortam o rosto no cartão. _Próximo passo:_ guardar no banco um enquadramento por piloto, ou escolher a foto à mão quando a automática não serve.
 - **Carros 3D grandes e três pinturas próprias.** Os carros vêm de modelos do Sketchfab com licença CC BY 4.0. Com a malha comprimida em meshopt, cada um baixa uns 3 a 4,5 MB de malha e texturas na primeira vez, e depois fica guardado no navegador. Antes dele aparece uma versão leve de ~300 KB, com menos detalhes e texturas menores, que ocupa o palco por um ou dois segundos. Alpine, Racing Bulls e Williams não têm modelo gratuito com licença, então usam a malha do FW48 com pintura feita pelo site, que não reproduz todos os detalhes do carro real. _Próximo passo:_ trocar as três pinturas próprias se surgirem modelos licenciados.
@@ -154,4 +167,4 @@ A primeira versão, em Laravel, está preservada na tag [`v1.0.0`](https://githu
 
 ## Aviso
 
-Projeto pessoal, sem fins lucrativos e sem afiliação com a Fórmula 1, a FIA ou as equipes. Nomes, marcas e logos pertencem aos seus respectivos donos e são usados apenas para identificação. Dados da temporada fornecidos pela [OpenF1](https://openf1.org) e pela [Jolpica](https://github.com/jolpica/jolpica-f1).
+Projeto pessoal, sem fins lucrativos e sem afiliação com a Fórmula 1, a FIA ou as equipes. Nomes, marcas e logos pertencem aos seus respectivos donos e são usados apenas para identificação. Dados da temporada fornecidos pela [OpenF1](https://openf1.org) e pela [Jolpica](https://github.com/jolpica/jolpica-f1). Dados históricos do [F1DB](https://github.com/f1db/f1db), sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resumidos e adaptados. Os dados da OpenF1 estão sob a licença CC BY-NC-SA 4.0, só para uso não comercial.

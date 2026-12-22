@@ -1,0 +1,147 @@
+.voltar {
+  display: inline-block;
+  margin-bottom: 20px;
+  padding: 8px 0;
+  color: var(--cor-texto-suave);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.voltar:hover {
+  color: var(--cor-texto);
+}
+
+.topo {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.titulo {
+  font-size: clamp(2.6rem, 7vw, 5rem);
+  font-weight: 800;
+}
+
+.resumo,
+.texto {
+  max-width: 62ch;
+  color: var(--cor-texto-suave);
+  line-height: 1.6;
+}
+
+.grupo {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.grupo h2,
+.bloco h2 {
+  font-size: 1.5rem;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela th,
+.tabela td {
+  padding: 14px 16px 14px 0;
+  border-bottom: 1px solid var(--cor-linha);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabela thead th {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.tabela th:nth-child(1) {
+  width: 27%;
+}
+
+.tabela th:nth-child(2),
+.tabela th:nth-child(3) {
+  width: 15%;
+}
+
+.tabela td[data-ano='2026'],
+.efeito {
+  color: var(--cor-texto-suave);
+}
+
+.tabela .depois {
+  font-weight: 800;
+}
+
+.blocos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin: 32px 0;
+}
+
+.bloco {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  line-height: 1.6;
+}
+
+.rodape {
+  display: grid;
+  gap: 8px;
+  color: var(--cor-texto-suave);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.rodape a {
+  color: var(--cor-texto);
+  text-underline-offset: 3px;
+}
+
+/* No celular cada mudança vira um bloco: tema, 2026 → 2027 e o efeito embaixo. */
+@media (max-width: 640px) {
+  .tabela thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .tabela tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--cor-linha);
+  }
+
+  .tabela tbody tr > :nth-child(n) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .tabela tbody th,
+  .tabela .efeito {
+    grid-column: 1 / -1;
+  }
+
+  .tabela td[data-ano]::before {
+    content: attr(data-ano) ' ';
+    display: block;
+    color: var(--cor-texto-suave);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+}

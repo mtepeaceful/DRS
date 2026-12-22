@@ -9,13 +9,13 @@ const TEXTOS = {
     inicio: 'DRS, página inicial',
     nome: 'Data Retrieval System. Um projeto de fã sobre a Fórmula 1.',
     aviso:
-      'Projeto pessoal, sem fins lucrativos e sem afiliação com a Fórmula 1, a FIA ou as equipes. Nomes, marcas e logos pertencem aos seus donos. Dados da OpenF1 e da Jolpica.',
+      'Projeto pessoal, sem fins lucrativos e sem afiliação com a Fórmula 1, a FIA ou as equipes. Nomes, marcas e logos pertencem aos seus donos. Dados da OpenF1, da Jolpica e do F1DB.',
   },
   en: {
     inicio: 'DRS, home page',
     nome: 'Data Retrieval System. A fan project about Formula 1.',
     aviso:
-      'Personal, non-profit project with no affiliation to Formula 1, the FIA or the teams. Names, trademarks and logos belong to their owners. Data from OpenF1 and Jolpica.',
+      'Personal, non-profit project with no affiliation to Formula 1, the FIA or the teams. Names, trademarks and logos belong to their owners. Data from OpenF1, Jolpica and F1DB.',
   },
 };
 

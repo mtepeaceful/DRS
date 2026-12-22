@@ -50,6 +50,16 @@ describe('Circuitos', () => {
   it('mostra a ficha com os maiores vencedores e cada vitória ligada ao seu ano', async () => {
     const ficha: FichaDoCircuitoDTO = {
       ...circuito('monza', 'Autodromo Nazionale di Monza', 'Italy', true),
+      pista: {
+        tipo: 'RACE',
+        sentido: 'CLOCKWISE',
+        comprimento: 5.793,
+        curvas: 11,
+        tracados: [
+          { comprimento: 6.3, curvas: 8, corridas: 5, anos: [1950, 1954] },
+          { comprimento: 5.793, curvas: 11, corridas: 27, anos: [2000, 2026] },
+        ],
+      },
       vitorias: [
         {
           ano: 2019,
@@ -90,6 +100,9 @@ describe('Circuitos', () => {
       within(screen.getByRole('region', { name: 'Quem mais venceu aqui' })).getByText('5 vitórias'),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '1950' })).toHaveAttribute('href', '/historia/1950');
+    const pista = screen.getByRole('region', { name: 'A pista' });
+    expect(within(pista).getByText('Extensão').nextSibling).toHaveTextContent('5,793 km');
+    expect(pista).toHaveTextContent('6,300 km, 8 curvas');
   });
 
   it('avisa quando o circuito não existe', async () => {

@@ -1269,7 +1269,7 @@ function quadro(agora: number) {
   {
     const rumo = foco.raiz.rotation.y;
     const v = (foco.kmh ?? 0) / 3.6;
-    animarChuva(decorrido, camera, Math.cos(rumo) * v, -Math.sin(rumo) * v);
+    animarChuva(dt, camera, Math.cos(rumo) * v, -Math.sin(rumo) * v);
   }
   animarAmbiente(decorrido, dt);
   cena.traverse((o) => {

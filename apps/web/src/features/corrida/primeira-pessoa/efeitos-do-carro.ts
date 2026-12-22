@@ -38,7 +38,10 @@ const TEXTURA_DO_HALO = (() => {
   const g = c.getContext('2d')!;
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.25, 'rgba(255,255,255,0.45)');
+  // Cai depressa e termina bem devagar: com queda reta via-se a borda do disco.
+  gr.addColorStop(0.12, 'rgba(255,255,255,0.5)');
+  gr.addColorStop(0.3, 'rgba(255,255,255,0.17)');
+  gr.addColorStop(0.55, 'rgba(255,255,255,0.045)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
@@ -70,7 +73,7 @@ function espelharLuz(c: Carro, espelho: NonNullable<Roupa['espelho']>, forca: nu
     (olho.z / longe) * noEspelho,
   );
   espelho.rotation.y = -Math.atan2(olho.z, dx);
-  espelho.scale.set(metade * 2, 1, 0.45);
+  espelho.scale.set(metade * 2, 1, 0.6);
   espelho.material.opacity = forca;
 }
 
@@ -366,13 +369,13 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, co
   if (acesa) r.luz.color.setRGB(7, 0.35, 0.2);
   else r.luz.color.setRGB(0.023, 0.002, 0.002);
   // Na chuva a luz acende o spray em volta (o vermelho que se vê de longe na TV).
-  r.halo.opacity = acesa ? Math.min(1, CLIMA.chuva) * 0.55 : 0;
+  r.halo.opacity = acesa ? Math.min(1, CLIMA.chuva) * 0.6 : 0;
   if (r.espelho)
     espelharLuz(
       c,
       r.espelho,
       acesa && c.raiz.visible
-        ? CLIMA.molhado.value * PERFIL_VISUAL.efeitos.reflexoDasLuzes * 0.55
+        ? CLIMA.molhado.value * PERFIL_VISUAL.efeitos.reflexoDasLuzes * 0.8
         : 0,
     );
   // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e

@@ -22,13 +22,14 @@ const COR_DO_SPRAY = new THREE.Color(0.95, 0.97, 1);
 const COR_DA_POEIRA = new THREE.Color(PERFIL_VISUAL.superficie.corDaPoeira);
 /** Até onde (m) um carro solta spray: mais longe a névoa já esconde. */
 const ALCANCE = leve ? 140 : 320;
-const POR_SEGUNDO = leve ? 14 : 46;
+const POR_SEGUNDO = leve ? 16 : 64;
 /** De onde sai: as duas rodas de trás e o difusor (que joga mais alto). */
 const SAIDAS = [
   { lado: -0.8, alto: 0.25, sobe: 1.6, abre: 1.6 },
   { lado: 0.8, alto: 0.25, sobe: 1.6, abre: 1.6 },
   { lado: 0, alto: 0.45, sobe: 3.4, abre: 0.9 },
 ] as const;
+const frente = new THREE.Vector3();
 const inteiro = (n: number) => Math.floor(n + Math.random());
 
 /** O que um carro levanta neste quadro. Chamar para cada carro, depois de ele andar. */
@@ -40,6 +41,8 @@ export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
   const v = kmh / 3.6;
   const cos = Math.cos(raiz.rotation.y);
   const sen = -Math.sin(raiz.rotation.y);
+  // A subida da pista, pela frente do carro.
+  const ladeira = frente.set(1, 0, 0).applyQuaternion(raiz.quaternion).y;
   const chao = raiz.position.y + ((raiz.userData.chao as number | undefined) ?? 0);
   // De longe, menos nuvens e maiores: a mesma cara com menos trabalho.
   const detalhe = 1 - 0.6 * Math.min(1, longe / ALCANCE);
@@ -50,10 +53,12 @@ export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
     const abre = Math.sign(saida.lado) * saida.abre * Math.random() + (Math.random() - 0.5) * 2;
     NASCE.x = raiz.position.x - cos * tras - sen * lado;
     NASCE.z = raiz.position.z - sen * tras + cos * lado;
-    NASCE.y = chao + saida.alto;
+    const chaoAtras = chao - ladeira * tras;
+    NASCE.y = chaoAtras + saida.alto;
     NASCE.vx = cos * v * arrasto - sen * abre;
     NASCE.vz = sen * v * arrasto + cos * abre;
-    NASCE.chao = chao;
+    NASCE.chao = chaoAtras;
+    NASCE.ladeira = ladeira * v * arrasto;
     nascer();
   };
   if (molhado > 0.03 && E.spray > 0) {
@@ -63,11 +68,11 @@ export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
       const saida = SAIDAS[Math.floor(Math.random() * SAIDAS.length)] ?? SAIDAS[0];
       NASCE.vy = saida.sobe * (0.5 + rapido) * (0.6 + Math.random() * 0.8);
       NASCE.dura = 0.9 + rapido * (0.7 + Math.random() * 0.7);
-      NASCE.tamanho = 0.7;
-      NASCE.tamanhoNoFim = (2.2 + 2.6 * rapido) / Math.sqrt(detalhe);
+      NASCE.tamanho = 0.9;
+      NASCE.tamanhoNoFim = (2.8 + 3 * rapido) / Math.sqrt(detalhe);
       NASCE.freio = 1.6;
       NASCE.cor.copy(COR_DO_SPRAY);
-      NASCE.forca = Math.min(1, 0.85 * E.spray * molhado * (0.3 + 0.7 * rapido));
+      NASCE.forca = Math.min(1, 0.65 * E.spray * molhado * (0.3 + 0.7 * rapido));
       soltar(saida, 0.3 + Math.random() * 0.25);
     }
   }
@@ -81,7 +86,7 @@ export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
       NASCE.tamanhoNoFim = 2.6;
       NASCE.freio = 2;
       NASCE.cor.copy(COR_DA_POEIRA);
-      NASCE.forca = 0.3 * E.poeiraNoRastro * seco * Math.min(1, kmh / 300);
+      NASCE.forca = 0.5 * E.poeiraNoRastro * seco * Math.min(1, kmh / 300);
       soltar(SAIDAS[Math.random() < 0.5 ? 0 : 1], 0.15 + Math.random() * 0.2);
     }
   }

@@ -34,6 +34,7 @@ export function soltarNuvem(
   NASCE.vy = 0.5 + Math.random() * 1.2;
   NASCE.vz = vz * 0.25 + (Math.random() - 0.5) * 2;
   NASCE.chao = y - 0.3;
+  NASCE.ladeira = 0;
   NASCE.dura = tipo === 'fumaca' ? 1.6 + Math.random() * 0.8 : 1.3 + Math.random() * 0.9;
   NASCE.tamanho = 0.9;
   NASCE.tamanhoNoFim = 4.3;

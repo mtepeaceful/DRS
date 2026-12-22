@@ -9,7 +9,7 @@ const fabrica = ({ marca }: Condicao): PerfilDaSuperficie => {
     grao: 0.45,
     brilhoDoSol: 0.6,
     reflexoSeco: 0.6,
-    reflexoMolhado: 0.5,
+    reflexoMolhado: 0.42,
     escurecerMolhado: 0.45,
     asperezaMolhada: 0.32,
     pocas: { comeca: 0.58, cheia: 0.7, aspereza: 0.03, escurecer: 0.3 },

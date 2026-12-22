@@ -55,6 +55,11 @@ export const brilho = new UnrealBloomPass(
   E.brilho.raio,
   E.brilho.limiar,
 );
+// O reflexo do poste numa onda da poça passa de 100 vezes o branco e virava uma bola de luz.
+brilho.materialHighPassFilter.fragmentShader = brilho.materialHighPassFilter.fragmentShader.replace(
+  'texture2D( tDiffuse, vUv )',
+  'min( texture2D( tDiffuse, vUv ), vec4( 6.0 ) )',
+);
 // Brilho: à noite, e só no que tem luz própria (o limiar do perfil fica acima do branco).
 if (!leve && (q.get('brilho') === '1' || E.brilho.ligado)) compositor.addPass(brilho);
 export const lente = new ShaderPass({
@@ -133,7 +138,7 @@ export const lente = new ShaderPass({
       vec3 miuda = pousadas(p + 3.7, 26.0, 0.2*agua, 0.24);
       vec3 fio = escorrendo(dl, length(dl));
       vec3 gota = grande.z > 0.0 ? grande : miuda;
-      float forcaDaGota = grande.z > 0.0 ? 0.045 : 0.025;
+      float forcaDaGota = grande.z > 0.0 ? 0.06 : 0.035;
       if (fio.z > gota.z) { gota = fio; forcaDaGota = 0.03; }
       gota.z *= 1.0 - carro;
       uv -= gota.xy*vec2(1.0/proporcao, 1.0)*forcaDaGota*gota.z;
@@ -158,7 +163,7 @@ export const lente = new ShaderPass({
       float perto = smoothstep(0.55, 0.0, length((vUv - solTela)*vec2(1.6,1.0)));
       cor += vec3(1.0,0.78,0.5) * luz/24.0 * raios * perto * perto;
     }
-    cor *= 1.0 - 0.12*bordaDaGota;
+    cor *= 1.0 - 0.16*bordaDaGota;
     float vin = smoothstep(0.95,0.35,r);
     cor *= mix(0.72,1.0,vin);
     gl_FragColor = vec4(cor,1.0);

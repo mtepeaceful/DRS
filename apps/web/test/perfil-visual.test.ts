@@ -7,6 +7,7 @@ import {
   type Condicao,
   perfilVisualDe,
 } from '../src/features/corrida/primeira-pessoa/perfil';
+import { EFEITOS_POR_CIRCUITO } from '../src/features/corrida/primeira-pessoa/perfil/efeitos';
 import { SUPERFICIE_POR_CIRCUITO } from '../src/features/corrida/primeira-pessoa/perfil/superficie';
 import { comAjustes } from '../src/features/corrida/primeira-pessoa/perfil/juntar';
 
@@ -48,6 +49,24 @@ describe('perfil visual por circuito', () => {
 
   it('o acerto da superfície só cita circuito que existe', () => {
     for (const id of Object.keys(SUPERFICIE_POR_CIRCUITO)) expect(IDS_DOS_CIRCUITOS).toContain(id);
+  });
+
+  it('o acerto dos efeitos só cita circuito que existe', () => {
+    for (const id of Object.keys(EFEITOS_POR_CIRCUITO)) expect(IDS_DOS_CIRCUITOS).toContain(id);
+  });
+
+  it('o brilho só liga à noite e só pega o que é mais claro que o branco', () => {
+    for (const id of IDS_DOS_CIRCUITOS) {
+      const { brilho } = perfilVisualDe(condicao(id)).efeitos;
+      expect(brilho.ligado, id).toBe(CENARIOS[id]?.hora === 'noite');
+      expect(brilho.limiar, id).toBeGreaterThan(1);
+    }
+  });
+
+  it('o carro levanta poeira no deserto, e não na floresta', () => {
+    const poeira = (id: string) => perfilVisualDe(condicao(id)).efeitos.poeiraNoRastro;
+    expect(poeira('bahrain')).toBeGreaterThan(0.5);
+    expect(poeira('spa')).toBe(0);
   });
 
   it('o céu forçado leva o acerto de cor junto, e os níveis leves ficam no neutro', () => {

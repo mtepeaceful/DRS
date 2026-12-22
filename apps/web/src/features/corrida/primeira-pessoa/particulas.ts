@@ -3,7 +3,7 @@
 // entra o que nasce no quadro. A cor segue a luz do ar: à noite e na tempestade nada brilha
 // sozinho.
 import * as THREE from 'three';
-import { cena, leve, renderer } from './cena';
+import { cena, leve } from './cena';
 import { NOITE, sol } from './ceu';
 import { QUALIDADE } from './qualidade';
 import { tela } from './texturas';
@@ -13,7 +13,7 @@ export const LUZ_DO_AR = { value: new THREE.Color(1, 1, 1) };
 /** Quanto o carro em foco está coberto (0 = céu aberto, 1 = túnel): lá dentro não chove. */
 export const ABRIGO = { value: 0 };
 
-const POSTES = new THREE.Color(0.15, 0.14, 0.125);
+const POSTES = new THREE.Color(0.08, 0.075, 0.066);
 const doSol = new THREE.Color();
 function iluminar() {
   const luz = LUZ_DO_AR.value.copy((cena.fog as THREE.FogExp2).color);
@@ -55,6 +55,8 @@ export const NASCE = {
   vz: 0,
   /** A altura do chão embaixo dela (a nuvem se apaga ao encostar nele). */
   chao: 0,
+  /** Quanto o chão sobe por segundo no caminho dela (m/s): a nuvem acompanha a ladeira. */
+  ladeira: 0,
   dura: 1,
   tamanho: 1,
   tamanhoNoFim: 2,
@@ -64,19 +66,27 @@ export const NASCE = {
   forca: 1,
 };
 
-const MAX = leve ? 500 : QUALIDADE.fotos ? 2600 : 1400;
+const MAX = leve ? 500 : QUALIDADE.fotos ? 3200 : 1800;
 const atributo = (n: number) =>
-  new THREE.BufferAttribute(new Float32Array(MAX * n), n).setUsage(THREE.DynamicDrawUsage);
+  new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n).setUsage(THREE.DynamicDrawUsage);
 const atributos = {
-  position: atributo(3),
+  origem: atributo(3),
   velocidade: atributo(3),
   // Nascimento, duração, tamanho no começo e no fim.
   vida: atributo(4),
   tinta: atributo(4),
-  // Sorteio, freio do ar e altura do chão.
-  jeito: atributo(3),
+  // Sorteio, freio do ar, altura do chão e quanto ele sobe na direção em que a nuvem anda.
+  jeito: atributo(4),
 };
-const geometria = new THREE.BufferGeometry();
+// Um quadrado por partícula, sempre virado para a câmera. Não são pontos (THREE.Points): a placa
+// limita o tamanho deles e apaga de uma vez o que tem o centro fora da tela.
+const geometria = new THREE.InstancedBufferGeometry();
+geometria.instanceCount = MAX;
+geometria.setAttribute(
+  'position',
+  new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+);
+geometria.setIndex([0, 1, 2, 0, 2, 3]);
 for (const [nome, a] of Object.entries(atributos)) geometria.setAttribute(nome, a);
 
 const relogio = { value: 0 };
@@ -86,54 +96,53 @@ const uniforms = {
   desenho: { value: desenhoDaNuvem() },
   corDoAr: { value: new THREE.Color() },
   densidade: { value: 0 },
-  altura: { value: 1 },
 };
 const material = new THREE.ShaderMaterial({
   uniforms,
-  vertexShader: `uniform float agora; uniform float altura; uniform float densidade;
-  attribute vec3 velocidade; attribute vec4 vida; attribute vec4 tinta; attribute vec3 jeito;
-  varying vec4 vTinta; varying vec2 vGiro; varying vec3 vChao; varying float vAr;
+  vertexShader: `uniform float agora; uniform float densidade;
+  attribute vec3 origem; attribute vec3 velocidade; attribute vec4 vida; attribute vec4 tinta; attribute vec4 jeito;
+  varying vec4 vTinta; varying vec2 vGiro; varying vec3 vChao; varying float vAr; varying vec2 vCanto;
   void main(){
     float idade = agora - vida.x;
     float f = idade / max(vida.y, 0.001);
-    if (f < 0.0 || f >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
-    vec3 p = position + velocidade * (1.0 - exp(-jeito.y * idade)) / jeito.y;
+    if (f < 0.0 || f >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    float andou = (1.0 - exp(-jeito.y * idade)) / jeito.y;
+    vec3 p = origem + velocidade * andou;
+    float subiu = jeito.w * andou;
+    p.y += subiu;
     vec4 mv = viewMatrix * vec4(p, 1.0);
     float tamanho = mix(vida.z, vida.w, 1.0 - (1.0 - f) * (1.0 - f));
     float longe = -mv.z;
     // Colada na câmera a nuvem taparia a tela (e o carro): some antes de chegar.
-    float perto = smoothstep(1.5, 6.0, longe);
+    float perto = smoothstep(3.5, 11.0, longe);
+    if (perto <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vTinta = vec4(tinta.rgb, tinta.a * smoothstep(0.0, 0.08, f) * pow(1.0 - f, 1.3) * perto);
     float giro = jeito.x * 6.283 + (jeito.x - 0.5) * idade * 1.5;
     vGiro = vec2(cos(giro), sin(giro));
-    vChao = vec3(p.y - jeito.z, tamanho * viewMatrix[1][1], tamanho * 0.22);
+    vChao = vec3(p.y - jeito.z - subiu, tamanho * viewMatrix[1][1], tamanho * 0.22);
     vAr = 1.0 - exp(-densidade * densidade * longe * longe);
+    vCanto = position.xy * 0.5;
+    mv.xy += vCanto * tamanho;
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = perto > 0.0 ? tamanho * altura * projectionMatrix[1][1] / max(longe, 0.1) : 0.0;
   }`,
   fragmentShader: `uniform sampler2D desenho; uniform vec3 luz; uniform vec3 corDoAr;
-  varying vec4 vTinta; varying vec2 vGiro; varying vec3 vChao; varying float vAr;
+  varying vec4 vTinta; varying vec2 vGiro; varying vec3 vChao; varying float vAr; varying vec2 vCanto;
   void main(){
-    vec2 c = gl_PointCoord - 0.5;
+    vec2 c = vCanto;
     vec2 g = vec2(c.x * vGiro.x - c.y * vGiro.y, c.x * vGiro.y + c.y * vGiro.x);
     // Encostando no asfalto a nuvem se apaga: sem isto o chão cortava ela em linha reta.
-    float solta = smoothstep(0.0, vChao.z, vChao.x - c.y * vChao.y);
+    float solta = smoothstep(0.0, vChao.z, vChao.x + c.y * vChao.y);
     float a = texture2D(desenho, g + 0.5).a * vTinta.a * solta;
     if (a < 0.003) discard;
-    vec3 cor = vTinta.rgb * luz * (0.95 - c.y * 0.35);
+    vec3 cor = vTinta.rgb * luz * (0.95 + c.y * 0.35);
     gl_FragColor = vec4(mix(cor, corDoAr, vAr), a);
   }`,
   transparent: true,
   depthWrite: false,
 });
-const nuvens = new THREE.Points(geometria, material);
+const nuvens = new THREE.Mesh(geometria, material);
 nuvens.frustumCulled = false;
 nuvens.renderOrder = 6;
-const quadro = new THREE.Vector2();
-nuvens.onBeforeRender = () => {
-  // O tamanho do ponto é em pixels do alvo: a foto em 4K e a resolução automática mudam isso.
-  uniforms.altura.value = renderer.getDrawingBufferSize(quadro).y / 2;
-};
 cena.add(nuvens);
 
 let proxima = 0;
@@ -144,12 +153,12 @@ export function nascer() {
   const k = proxima;
   proxima = (proxima + 1) % MAX;
   novas += 1;
-  const { position, velocidade, vida, tinta, jeito } = atributos;
-  position.setXYZ(k, NASCE.x, NASCE.y, NASCE.z);
+  const { origem, velocidade, vida, tinta, jeito } = atributos;
+  origem.setXYZ(k, NASCE.x, NASCE.y, NASCE.z);
   velocidade.setXYZ(k, NASCE.vx, NASCE.vy, NASCE.vz);
   vida.setXYZW(k, relogio.value, NASCE.dura, NASCE.tamanho, NASCE.tamanhoNoFim);
   tinta.setXYZW(k, NASCE.cor.r, NASCE.cor.g, NASCE.cor.b, NASCE.forca);
-  jeito.setXYZ(k, Math.random(), NASCE.freio, NASCE.chao);
+  jeito.setXYZW(k, Math.random(), NASCE.freio, NASCE.chao, NASCE.ladeira);
 }
 
 /** Manda para a placa só o trecho do buffer que mudou neste quadro. */

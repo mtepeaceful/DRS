@@ -74,6 +74,11 @@ export interface PerfilDaAtmosfera {
   /** O céu de foto do começo da corrida e o que entra quando a tempestade chega. */
   ceu: CeuDeFoto;
   ceuDaChuva: CeuDeFoto;
+  /**
+   * Gira o céu de foto (e o sol dele) em volta da pista, em graus: muda de que lado vem a luz
+   * na reta e nas curvas. No céu gerado quem manda é `sol.azimute`.
+   */
+  giroDoCeu: number;
   /** Onde o sol fica no céu gerado (graus); no céu de foto quem manda é a foto. */
   sol: { elevacao: number; azimute: number };
   nuvens: { cobertura: number; densidade: number; altura: number; inicio: number };
@@ -85,6 +90,8 @@ export interface PerfilDaAtmosfera {
     /** A cor do horizonte no céu gerado; no de foto vem da foto. */
     cor: string;
     corNaChuva: string;
+    /** Pinta o ar por cima da cor do horizonte (branco = igual): poeira, maresia, poluição. */
+    tom: string;
     /** Névoa mais grossa perto do chão. */
     baixa: number;
     /** O sol clareando o ar na direção dele. */
@@ -95,8 +102,11 @@ export interface PerfilDaAtmosfera {
   reflexos: number;
   /** Multiplicam a luz de fábrica: 1 = igual. É por aqui que se acerta uma pista. */
   ajuste: { sol: number; ceu: number; reflexos: number; exposicao: number };
-  /** Com a tempestade fechada: quanto do sol sobra e quanto a luz do céu cresce. */
-  tempestade: { sol: number; ceu: number };
+  /**
+   * Com a tempestade fechada (na largada ou chegando no meio): multiplicam o sol e a luz do céu
+   * de chuva. `brilho` é o do próprio céu, que é uma foto de dia: à noite ele apaga.
+   */
+  tempestade: { sol: number; ceu: number; brilho: number };
 }
 
 /** Pós-processamento e partículas (dono: efeitos). */

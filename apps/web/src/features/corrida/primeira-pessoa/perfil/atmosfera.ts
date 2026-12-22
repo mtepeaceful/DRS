@@ -57,7 +57,8 @@ function fabrica(condicao: Condicao): PerfilDaAtmosfera {
       corDoSol: noite ? '#1a2236' : entardecer ? '#ffb57a' : chuva ? '#c4c8cc' : '#fff1d6',
       forcaDoSol: noite ? 0 : entardecer ? 0.45 : chuva ? 0.05 : 0.2,
     },
-    reflexos: noite ? 0.12 : 0.3,
+    // Na chuva o céu gerado é cinza e sem sol: reflete com o brilho que tem no fundo.
+    reflexos: noite ? 0.12 : chuva ? 0.9 : 0.3,
     ajuste: { sol: 1, ceu: 1, reflexos: 1, exposicao: 1 },
     tempestade: { sol: 1, ceu: 1, brilho: noite ? 0.25 : entardecer ? 0.6 : 1 },
   };

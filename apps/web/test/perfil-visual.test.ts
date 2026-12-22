@@ -7,6 +7,7 @@ import {
   type Condicao,
   perfilVisualDe,
 } from '../src/features/corrida/primeira-pessoa/perfil';
+import { SUPERFICIE_POR_CIRCUITO } from '../src/features/corrida/primeira-pessoa/perfil/superficie';
 import { comAjustes } from '../src/features/corrida/primeira-pessoa/perfil/juntar';
 
 const condicao = (id: string, resto: Partial<Condicao> = {}): Condicao => ({
@@ -38,8 +39,15 @@ describe('perfil visual por circuito', () => {
           expect(Number.isFinite(valor), `${id} ${nome}`).toBe(true);
         const { comeca, cheia } = perfil.superficie.pocas;
         expect(comeca, id).toBeLessThan(cheia);
+        // Asfalto de verdade devolve de 5% a 12% da luz: fora disso a pista fica preta ou cinza-claro.
+        expect(perfil.superficie.refletancia, id).toBeGreaterThanOrEqual(0.05);
+        expect(perfil.superficie.refletancia, id).toBeLessThanOrEqual(0.12);
         if (chuva) expect(perfil.atmosfera.ceu, id).toBe('tempestade');
       }
+  });
+
+  it('o acerto da superfície só cita circuito que existe', () => {
+    for (const id of Object.keys(SUPERFICIE_POR_CIRCUITO)) expect(IDS_DOS_CIRCUITOS).toContain(id);
   });
 
   it('o céu forçado leva o acerto de cor junto, e os níveis leves ficam no neutro', () => {

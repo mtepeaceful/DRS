@@ -29,6 +29,15 @@ export type Acerto =
 
 /** Asfalto, água na pista e pintura (dono: materiais). */
 export interface PerfilDaSuperficie {
+  /**
+   * Quanto da luz o asfalto seco devolve (0 a 1). Recapeado há pouco ~0,06; gasto de sol e
+   * de uso ~0,09.
+   */
+  refletancia: number;
+  /** O contraste do grão do asfalto (0 = liso, 1 = o da foto). */
+  grao: number;
+  /** Quanto sobra do brilho do sol raspando no asfalto seco (1 = inteiro). */
+  brilhoDoSol: number;
   /** Quanto o asfalto espelha o céu: seco, e o que a pista molhada soma. */
   reflexoSeco: number;
   reflexoMolhado: number;
@@ -45,11 +54,19 @@ export interface PerfilDaSuperficie {
   /** Força (0 a 1) da borracha na linha do carro e das marcas de freada. */
   borracha: number;
   freadas: number;
-  /** Remendos de recapeamento e trincas. */
+  /** Remendos de recapeamento: o contraste deles e quanto da pista cobrem (0 a 1). */
   remendos: number;
+  areaDeRemendos: number;
   trincas: number;
+  /** Bolinhas de borracha fora da linha do carro (0 a 1). */
+  pedacosDeBorracha: number;
+  /** Poeira ou areia nas beiradas da pista e nos escapes (0 a 1), e a cor dela. */
+  poeira: number;
+  corDaPoeira: string;
   /** A pintura da área de escape (faixa verde depois da zebra). */
   corDaFaixaDeEscape: string;
+  /** As duas cores das faixas pintadas no escape de asfalto. */
+  coresDoEscape: readonly [string, string];
 }
 
 /** Céu, sol, luz do céu, reflexos e ar (dono: atmosfera). */

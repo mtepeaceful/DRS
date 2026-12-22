@@ -27,7 +27,9 @@ import { NOITE } from './ceu';
 import { trocarQuandoChegar } from './ativos3d';
 import { QUALIDADE } from './qualidade';
 import { PERFIL_VISUAL } from './perfil-da-pista';
+import { CHAO_VIVO, REFLETANCIA, acabamento, corDoAsfalto } from './materiais';
 import {
+  ASFALTO_BASE,
   asfaltoAspereza,
   asfaltoCor,
   asfaltoNormal,
@@ -60,6 +62,8 @@ import {
   pitSeparado,
   ponto,
 } from './tracado3d';
+
+const S = PERFIL_VISUAL.superficie;
 
 // ---------- chão ----------
 export const camadaChao = { n: 0 };
@@ -105,8 +109,12 @@ export function faixa(
   const nor = new Float32Array(pos.length);
   for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  // O relevo das texturas acompanha a pista: u atravessa, v anda no sentido da corrida.
   const tan = new Float32Array((pos.length / 3) * 4);
-  for (let i = 0; i < tan.length; i += 4) tan.set([1, 0, 0, 1], i);
+  for (let i = 0; i <= N; i += 1) {
+    const l = b(i % N) >= a(i % N) ? 1 : -1;
+    for (const j of [i * 2, i * 2 + 1]) tan.set([l * NX(i), 0, l * NZ(i), -l], j * 4);
+  }
   geo.setAttribute('tangent', new THREE.BufferAttribute(tan, 4));
   material.depthWrite = false;
   // Com relevo o chão grava profundidade (morro esconde o que está atrás): a faixa fica por cima dele.
@@ -124,6 +132,15 @@ export const sempre = () => true;
 export const std = (o: THREE.MeshStandardMaterialParameters) =>
   new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
 
+/** A malha do relevo desenhada (nula na pista plana). */
+let relevo3d: {
+  geo: THREE.BufferGeometry;
+  x0: number;
+  z0: number;
+  C: number;
+  colunas: number;
+} | null = null;
+
 // Chão de fora: grama (parque, campo, floresta), areia (deserto, dunas) ou calçada (rua).
 {
   const g = new THREE.PlaneGeometry(9000, 9000);
@@ -135,6 +152,9 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
     : AREIA
       ? new THREE.Color(MARCA === 'dunas' ? '#d9c79a' : '#e3c08a')
       : new THREE.Color('#ffffff');
+  // A textura de asfalto é escura: calçada e areia pedem a claridade delas.
+  if (RUA) tom.copy(corDoAsfalto(0.11, false, tom));
+  else if (AREIA) tom.copy(corDoAsfalto(0.3, false, tom));
   const m = std({
     map: RUA || AREIA ? asfaltoCor.clone() : gramaCor,
     normalMap: RUA || AREIA ? asfaltoNormal : gramaNormal,
@@ -148,6 +168,8 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
     m.map!.needsUpdate = true;
   }
   const grama = !RUA && !AREIA;
+  // Capim, não couro: o relevo da foto só dá textura de perto.
+  if (grama) m.normalScale.set(0.55, 0.55);
   if (grama && QUALIDADE.fotos) {
     // Foto de grama (detalhe em cinza): a cor vem do material, o tom muda pela mancha.
     trocarQuandoChegar(m, 'map', 'grama_cor', () => m.color.setRGB(0.09, 0.26, 0.05));
@@ -156,6 +178,7 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
     trocarQuandoChegar(m, 'normalMap', 'asfalto_normal');
   }
   m.onBeforeCompile = (s) => {
+    s.uniforms.molhado = CHAO_VIVO.molhado;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
       .replace(
@@ -165,13 +188,17 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vMundo;\nfloat h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`,
+        `#include <common>\nvarying vec3 vMundo;\nuniform float molhado;\nfloat h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`,
       )
       .replace(
         '#include <map_fragment>',
         grama
           ? `#include <map_fragment>\nfloat faixaCorte = step(0.5, fract(vMundo.x/14.0));\nfloat mancha = vn(vMundo.xz/90.0)*0.6+vn(vMundo.xz/23.0)*0.4;\ndiffuseColor.rgb *= mix(0.86,1.08,faixaCorte*0.5+mancha*0.5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.15,1.05,0.7), smoothstep(0.55,0.85,mancha)*0.5);\n// Terceiro tom: verde-escuro (grama alta e úmida) em manchas grandes.\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.72,0.88,0.68), smoothstep(0.52,0.78,vn(vMundo.xz/38.0+17.0))*0.65);`
           : `#include <map_fragment>\nfloat mancha = vn(vMundo.xz/60.0)*0.6+vn(vMundo.xz/17.0)*0.4;\ndiffuseColor.rgb *= mix(0.85,1.1,mancha);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>\ndiffuseColor.rgb *= 1.0 - molhado * 0.28;\nroughnessFactor = mix(roughnessFactor, 0.6, molhado);`,
       );
   };
   const chao = new THREE.Mesh(g, m);
@@ -181,7 +208,7 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
   chao.userData.porAmostra = true;
   cena.add(chao);
   if (!CHAO.plano) {
-    // Relevo: malha de 6 m seguindo o campo de altura, 4 cm abaixo da pista, gravando profundidade.
+    // Relevo (onde passa por cima da pista, `baixarRelevo` corrige no fim do arquivo): malha de 6 m seguindo o campo de altura, 4 cm abaixo da pista, gravando profundidade.
     const C = 6;
     const W = Math.ceil((CHAO.x1 - CHAO.x0) / C),
       A = Math.ceil((CHAO.z1 - CHAO.z0) / C);
@@ -193,7 +220,7 @@ export const std = (o: THREE.MeshStandardMaterialParameters) =>
       P.setXYZ(k, x, CHAO.H(x, z) - 0.04, z);
       geo.attributes.uv!.setXY(k, x / 9000, -z / 9000);
     }
-    geo.computeVertexNormals();
+    relevo3d = { geo, x0: P.getX(0), z0: P.getZ(0), C, colunas: W + 1 };
     const mr = m.clone();
     mr.onBeforeCompile = m.onBeforeCompile;
     mr.depthWrite = true;
@@ -270,7 +297,12 @@ for (const l of [1, -1] as const)
     (i) => l * (meia(i) + 1.6),
     (i) => l * britaFim(l, i),
     (i) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5 && !ESCAPE_ASFALTO[i],
-    fotos(std({ map: britaCor, normalMap: britaNormal, roughness: 1 }), 'brita'),
+    acabamento(fotos(std({ map: britaCor, normalMap: britaNormal, roughness: 1 }), 'brita'), {
+      sujeira: 0.35,
+      poeira: 0.4,
+      escurece: 0.4,
+      aspereza: 0.75,
+    }),
     0.01,
     6,
     4,
@@ -278,13 +310,13 @@ for (const l of [1, -1] as const)
 // Escape de asfalto (Silverstone, Spa, Monza…): onde seria brita, asfalto mais claro com faixas.
 export const escapePintado = (() => {
   const [c, g] = tela(128);
-  const [r0, g0, b0] = REAL?.asfalto ?? [50, 50, 53];
+  const [r0, g0, b0] = REAL?.asfalto ?? ASFALTO_BASE;
   g.fillStyle = `rgb(${r0 + 22},${g0 + 22},${b0 + 26})`;
   g.fillRect(0, 0, 128, 128);
   // Faixas azuis e vermelhas pintadas no chão, como nos escapes de verdade.
-  g.fillStyle = '#2f5fa8';
+  g.fillStyle = S.coresDoEscape[0];
   g.fillRect(0, 0, 128, 18);
-  g.fillStyle = '#b8322c';
+  g.fillStyle = S.coresDoEscape[1];
   g.fillRect(0, 64, 128, 10);
   for (let k = 0; k < 600; k += 1) {
     g.fillStyle = `rgba(20,20,20,${sorte() * 0.1})`;
@@ -297,7 +329,16 @@ for (const l of [1, -1] as const)
     (i) => l * (meia(i) + 1.6),
     (i) => l * britaFim(l, i),
     (i) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5 && ESCAPE_ASFALTO[i] === 1,
-    std({ map: escapePintado, normalMap: asfaltoNormal, roughness: 0.85 }),
+    acabamento(
+      std({
+        map: escapePintado,
+        normalMap: asfaltoNormal,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        roughness: 0.85,
+        color: new THREE.Color(1.5, 1.5, 1.5),
+      }),
+      { sujeira: 0.45, poeira: 0.8, gasto: 0.35, aspereza: 0.4 },
+    ),
     0.01,
     8,
     2,
@@ -309,12 +350,16 @@ for (const l of [1, -1] as const)
     (i) =>
       l * (RUA ? Math.max(meia(i) + 0.3, muroEm(l, i)) : Math.min(meia(i) + 1.6, ateLado(l, i))),
     sempre,
-    std({
-      map: asfaltoCor,
-      normalMap: asfaltoNormal,
-      roughnessMap: asfaltoAspereza,
-      color: '#b9b9b9',
-    }),
+    acabamento(
+      std({
+        map: asfaltoCor,
+        normalMap: asfaltoNormal,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        roughnessMap: asfaltoAspereza,
+        color: corDoAsfalto(REFLETANCIA * 0.88),
+      }),
+      { sujeira: 0.5, poeira: 1, aspereza: 0.48 },
+    ),
     0.015,
     12,
     0.5,
@@ -331,13 +376,7 @@ function fotos(m: THREE.MeshStandardMaterial, tipo: 'asfalto' | 'brita') {
     trocarQuandoChegar(m, 'normalMap', 'brita_normal');
   } else {
     trocarQuandoChegar(m, 'map', 'asfalto_cor', () => {
-      const [r, g, b] = REAL?.asfalto ?? [50, 50, 53];
-      // A foto é um asfalto escuro (média 31/255): o material puxa para o tom do circuito.
-      const base = new THREE.Color().setRGB(31 / 255, 31 / 255, 31 / 255, THREE.SRGBColorSpace);
-      m.color
-        .setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
-        .multiply(new THREE.Color(1 / base.r, 1 / base.g, 1 / base.b))
-        .multiply(m.userData.tom as THREE.Color);
+      m.color.copy(corDoAsfalto(REFLETANCIA, true));
     });
     trocarQuandoChegar(m, 'normalMap', 'asfalto_normal');
     trocarQuandoChegar(m, 'roughnessMap', 'asfalto_aspereza');
@@ -351,11 +390,9 @@ export const asfaltoPista = std({
   // Asfalto de pista é liso: o grão quase não aparece de longe, só o brilho fosco.
   normalScale: new THREE.Vector2(0.2, 0.2),
   // Seco; a chuva escurece e dá brilho no shader (pista-detalhes), na hora, pelo clima.
-  color: '#d2d0cc',
+  color: corDoAsfalto(REFLETANCIA),
   roughness: 1,
-  envMapIntensity: 0.12,
 });
-asfaltoPista.userData.tom = asfaltoPista.color.clone();
 fotos(asfaltoPista, 'asfalto');
 export const malhaDoAsfalto = faixa(
   (i) => -meia(i),
@@ -392,7 +429,11 @@ faixa(
   0.025,
   10,
 );
-export const tinta = std({ color: '#ecebe6', roughness: 0.6 });
+export const tinta = acabamento(std({ color: '#dddcd6', roughness: 0.6 }), {
+  sujeira: 0.3,
+  escurece: 0.25,
+  gasto: 0.7,
+});
 // As linhas do pit lane: onde o limitador liga e desliga, e a que separa a rampa da pista.
 {
   const centro = (i: number) => PIT_L * (pitDist(i) ?? meia(i));
@@ -402,7 +443,7 @@ export const tinta = std({ color: '#ecebe6', roughness: 0.6 });
       (i) => centro(i) - MEIA_DO_PIT_LANE,
       (i) => centro(i) + MEIA_DO_PIT_LANE,
       (i) => i === k || i === (k + 1) % N,
-      std({ color: '#f4f4f0', roughness: 0.6 }),
+      tinta,
       0.034,
       10,
     );
@@ -446,7 +487,7 @@ faixa(
     (i) => -meia(i),
     (i) => meia(i),
     (i) => i === 0 || i === 1,
-    std({ map: t, roughness: 0.6 }),
+    acabamento(std({ map: t, roughness: 0.6 }), { sujeira: 0.4, escurece: 0.3, gasto: 0.3 }),
     0.032,
     2.5,
     6,
@@ -469,7 +510,12 @@ faixa(
   }
 }
 // Zebras: as mesmas do 2D (dentro no ápice, fora na saída).
-export const zebraMat = std({ map: zebraCor, roughness: 0.55 });
+export const zebraMat = acabamento(std({ map: zebraCor, roughness: 0.55 }), {
+  sujeira: 0.35,
+  poeira: 0.5,
+  escurece: 0.25,
+  aspereza: 0.18,
+});
 // Faixa adicional depois da zebra: pintura verde lisa no chão (área de escape pintada),
 // esticada um pouco depois do fim da zebra, como nas saídas de curva de verdade.
 export const temFaixaVerde = (l: 1 | -1, i: number) => {
@@ -478,7 +524,13 @@ export const temFaixaVerde = (l: 1 | -1, i: number) => {
   return false;
 };
 {
-  const verde = std({ color: PERFIL_VISUAL.superficie.corDaFaixaDeEscape, roughness: 0.5 });
+  const verde = acabamento(std({ color: S.corDaFaixaDeEscape, roughness: 0.7 }), {
+    sujeira: 0.6,
+    poeira: 0.7,
+    escurece: 0.35,
+    aspereza: 0.25,
+    gasto: 0.3,
+  });
   for (const l of [1, -1] as const)
     faixa(
       (i) => l * (meia(i) + 1.5),
@@ -498,3 +550,87 @@ for (const l of [1, -1] as const)
     0.05,
     4,
   );
+
+// ---------- relevo por baixo da pista ----------
+/** A altura da malha do relevo em (x, z) e os três cantos do triângulo (com o peso de cada um). */
+const cantos = [0, 0, 0];
+const pesos = [0, 0, 0];
+function alturaDoRelevo(r: NonNullable<typeof relevo3d>, x: number, z: number) {
+  const fx = (x - r.x0) / r.C;
+  const fz = (z - r.z0) / r.C;
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const u = fx - ix;
+  const v = fz - iz;
+  const k = iz * r.colunas + ix;
+  // PlaneGeometry corta cada quadrado pela diagonal (x+1, z) – (x, z+1).
+  if (u + v <= 1) {
+    cantos[0] = k;
+    pesos[0] = 1 - u - v;
+  } else {
+    cantos[0] = k + r.colunas + 1;
+    pesos[0] = u + v - 1;
+  }
+  cantos[1] = k + 1;
+  pesos[1] = u + v <= 1 ? u : 1 - v;
+  cantos[2] = k + r.colunas;
+  pesos[2] = u + v <= 1 ? v : 1 - u;
+  const P = r.geo.attributes.position!;
+  return P.getY(cantos[0]) * pesos[0] + P.getY(cantos[1]) * pesos[1] + P.getY(cantos[2]) * pesos[2];
+}
+/** A altura do chão desenhado: a mesma de CHAO.H, menos onde o relevo desceu sob a pista. */
+export const chaoDesenhado = (x: number, z: number) =>
+  relevo3d ? alturaDoRelevo(relevo3d, x, z) : CHAO.media - 0.02;
+
+/**
+ * O relevo é uma malha de 6 m: em lombada, ou onde outro trecho passa mais alto ao lado, os
+ * triângulos sobem por cima da pista. Aqui cada triângulo que passa do limite desce só o que
+ * falta. CHAO.H não muda: é a altura que os carros e a corrida usam.
+ */
+function baixarRelevo(r: NonNullable<typeof relevo3d>) {
+  const FOLGA = 0.04;
+  const P = r.geo.attributes.position!;
+  const acima: number[] = [];
+  const conferir = (i: number, t: number, lado: number, beira: boolean) => {
+    const x =
+      em(X, i) + NX(i) * lado + (em(X, i + 1) + NX(i + 1) * lado - em(X, i) - NX(i) * lado) * t;
+    const z =
+      em(Z, i) + NZ(i) * lado + (em(Z, i + 1) + NZ(i + 1) * lado - em(Z, i) - NZ(i) * lado) * t;
+    const h = em(ALTURA, i) * (1 - t) + em(ALTURA, i + 1) * t;
+    const sobra = alturaDoRelevo(r, x, z) - h;
+    // Longe do asfalto, um barranco alto é de outro trecho da pista: fica.
+    if (sobra > -FOLGA + 0.01 && !(beira && sobra > 1.2)) acima.push(x, z, h - FOLGA);
+  };
+  const naBorda = (i: number, l: 1 | -1) => {
+    if (RUA) return Math.max(meia(i) + 0.3, muroEm(l, i));
+    const verde = temFaixaVerde(l, i) ? Math.min(meia(i) + 4.2, ateLado(l, i) - 0.2) : 0;
+    const brita = em(BRITA[l], i) > 0.5 ? britaFim(l, i) : 0;
+    return Math.max(meia(i) + 1.6, verde, brita, MARCA === 'dunas' ? meia(i) + 30 : 0);
+  };
+  for (let i = 0; i < N; i += 1)
+    for (const l of [1, -1] as const) {
+      // O pit lane é pista: vale até a borda dele.
+      const pit = l === PIT_L && pitDist(i) !== null ? pitFora(i) + 0.3 : 0;
+      // Na rua, o asfalto vai até o muro (e o muro precisa aparecer).
+      const asfalto = Math.max(meia(i) + 1.6, pit, RUA ? muroEm(l, i) + 0.6 : 0);
+      const fim = Math.max(asfalto, naBorda(i, l));
+      for (let d = 0; d < fim + 1; d += 1)
+        for (const t of [0, 0.33, 0.67]) conferir(i, t, l * Math.min(d, fim), d > asfalto + 1);
+    }
+  for (let vez = 0; vez < 60; vez += 1) {
+    let pior = 0;
+    for (let k = 0; k < acima.length; k += 3) {
+      const falta = alturaDoRelevo(r, acima[k]!, acima[k + 1]!) - acima[k + 2]!;
+      if (falta <= 0.002) continue;
+      pior = Math.max(pior, falta);
+      const soma = pesos[0]! ** 2 + pesos[1]! ** 2 + pesos[2]! ** 2;
+      for (let j = 0; j < 3; j += 1) {
+        const c = cantos[j]!;
+        P.setY(c, P.getY(c) - (falta * pesos[j]!) / soma);
+      }
+    }
+    if (pior < 0.01) break;
+  }
+  r.geo.computeVertexNormals();
+}
+if (relevo3d) baixarRelevo(relevo3d);

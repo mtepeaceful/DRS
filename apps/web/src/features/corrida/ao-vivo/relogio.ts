@@ -1,4 +1,5 @@
-import { OVERTAKE_NA_HORA, type VoltaDaCorrida } from '@drs/contracts';
+import { type Deslize, OVERTAKE_NA_HORA, type VoltaDaCorrida } from '@drs/contracts';
+import { CARRO_PARADO, type DeslizeNaTela, deslizeNoRelogio } from './deslize';
 
 /**
  * As contas da tela da corrida ao vivo. O "relógio" é o tempo de corrida (s)
@@ -28,6 +29,15 @@ export interface PosicaoNaTela {
    * linha ideal). Sem: a tela escolhe o lado sozinha.
    */
   lado?: number;
+  /**
+   * Onde (fração da volta) este lado começou a valer: a curva que vem
+   * depois dali diz o que é "por dentro" enquanto durar a manobra.
+   */
+  ladoDesde?: number;
+  /** O erro de pilotagem que está acontecendo (deslize.ts). */
+  deslize?: DeslizeNaTela;
+  /** Quebrou ou bateu e está parado, à mostra, fora da pista. */
+  parado?: boolean;
   /**
    * Depois da quadriculada: o quanto da velocidade de corrida o carro ainda
    * tem na volta de desaceleração (1 na linha, ~0,45 depois).
@@ -123,7 +133,15 @@ export function posicaoNoRelogio(
   const naPista = (volta: number, parte: number, extras: Omit<PosicaoNaTela, 'progresso'>) => {
     const progresso = volta + mapa(parte);
     const lado = vaga && volta === 0 ? ladoNoGrid(vaga, progresso, grid?.vaga ?? 0) : 0;
-    return { progresso, noTempo: volta + parte, ...extras, ...(lado ? { noGrid: lado } : {}) };
+    const deslize = deslizeNoRelogio(voltas, carro, volta + 1, t);
+    return {
+      progresso,
+      noTempo: volta + parte,
+      ...extras,
+      ...(lado ? { noGrid: lado } : {}),
+      ...(extras.ladoDesde === undefined ? {} : { ladoDesde: mapa(extras.ladoDesde) }),
+      ...(deslize ? { deslize: { ...deslize, onde: mapa(deslize.onde) } } : {}),
+    };
   };
   if (t < largada) {
     if (!vaga) {
@@ -142,7 +160,19 @@ export function posicaoNoRelogio(
 
     if (inicio === null) break;
     if (fim === null) {
-      // Quebrou ou bateu nesta volta: fica parado no meio dela.
+      // Quebrou ou bateu num ponto certo da volta: chega até lá, encosta e fica parado.
+      const ultimo = voltas[volta]?.carros[carro]?.deslizes?.at(-1);
+      if (ultimo?.tipo === 'batida' || ultimo?.tipo === 'parou') {
+        const freia = ultimo.tipo === 'batida' ? 2 : 6;
+        const parte = atePararEm(t - inicio, ultimo.em - inicio, ultimo.onde, freia);
+        const parou = t >= ultimo.em + freia / 2;
+        return naPista(volta - 1, parte, {
+          noBox: false,
+          ativo: !parou,
+          ...(parou && t < ultimo.em + CARRO_PARADO ? { parado: true } : {}),
+        });
+      }
+      // Corridas antigas: fica parado no meio da volta.
       const quebrou = voltas[volta]?.eventos.some(
         (evento) =>
           (evento.tipo === 'quebra' || evento.tipo === 'batida' || evento.tipo === 'furo') &&
@@ -166,14 +196,15 @@ export function posicaoNoRelogio(
       const marcos = dados?.marcos;
       if (marcos && marcos.length > 0) {
         const saida = inicio + (box ?? 0);
-        const { parte, lado } = parteNosMarcos(t, saida, marcos, fim, dados?.lados, {
+        const { parte, lado, desde } = parteNosMarcos(t, saida, marcos, fim, dados?.lados, {
           antes: box === null ? ritmoNoMarco(voltas, carro, volta - 1, 'fim') : undefined,
           depois: ritmoNoMarco(voltas, carro, volta + 1, 'comeco'),
+          deslizes: dados?.deslizes,
         });
         return naPista(volta - 1, Math.min(1, Math.max(0, parte)), {
           noBox: false,
           ativo: true,
-          ...(lado ? { lado } : {}),
+          ...(lado ? { lado, ladoDesde: desde } : {}),
         });
       }
       const parciais = dados?.parciais;
@@ -204,8 +235,12 @@ export function posicaoNoRelogio(
   if (ativo && ultima > 0 && corridaAcabou(voltas)) {
     // Depois da quadriculada: volta de desaceleração, na ordem da chegada e
     // com a distância de verdade (antes todos paravam em cima da linha).
-    const inicio = tempoEm(voltas, carro, ultima - 1);
-    const ritmo = inicio !== null && chegada > inicio ? 1 / (chegada - inicio) : 1 / tempoDaVolta;
+    // Todos no ritmo do vencedor: quem errou na última volta não perde posição depois da linha.
+    const vencedor = voltas[ultima]?.ordem[0] ?? carro;
+    const inicio = tempoEm(voltas, vencedor, ultima - 1);
+    const fim = tempoEm(voltas, vencedor, ultima);
+    const ritmo =
+      inicio !== null && fim !== null && fim > inicio ? 1 / (fim - inicio) : 1 / tempoDaVolta;
     const { andou, fator } = desacelerar(Math.max(0, t - chegada), ritmo);
     return {
       progresso: ultima + andou,
@@ -351,17 +386,21 @@ export function parteNosMarcos(
   marcos: readonly number[],
   fim: number,
   lados: readonly number[] | undefined,
-  vizinhos: { antes?: number | undefined; depois?: number | undefined } = {},
+  vizinhos: {
+    antes?: number | undefined;
+    depois?: number | undefined;
+    /** Os erros da volta: o carro quase para no lugar, e não na volta toda. */
+    deslizes?: readonly Deslize[] | undefined;
+  } = {},
 ) {
-  const n = marcos.length + 1;
-  const tempos = [saida, ...marcos, fim];
-  const ritmos: number[] = [];
-  for (let k = 0; k < n; k += 1) {
+  const { tempos, partes } = nosDaVolta(saida, marcos, fim, vizinhos.deslizes);
+  const n = tempos.length - 1;
+  const ritmo = (k: number) => {
     const duracao = (tempos[k + 1] as number) - (tempos[k] as number);
-    ritmos.push(duracao > 0 ? 1 / n / duracao : 0);
-  }
+    return duracao > 0 ? ((partes[k + 1] as number) - (partes[k] as number)) / duracao : 0;
+  };
   const junta = (a: number, b: number) => (a > 0 && b > 0 ? (2 * a * b) / (a + b) : 0);
-  // Acha o trecho do relógio (busca binária: 24 trechos).
+  // Acha o trecho do relógio (busca binária).
   let k = 0;
   let hi = n - 1;
   while (k < hi) {
@@ -371,37 +410,85 @@ export function parteNosMarcos(
   }
   const de = tempos[k] as number;
   const ate = tempos[k + 1] as number;
+  const pa = partes[k] as number;
+  const pb = partes[k + 1] as number;
   const h = ate - de;
-  const ritmoAqui = ritmos[k] as number;
+  const ritmoAqui = ritmo(k);
   const noComeco =
     k === 0
       ? vizinhos.antes !== undefined
         ? junta(vizinhos.antes, ritmoAqui)
         : ritmoAqui
-      : junta(ritmos[k - 1] as number, ritmoAqui);
+      : junta(ritmo(k - 1), ritmoAqui);
   const noFim =
     k === n - 1
       ? vizinhos.depois !== undefined
         ? junta(ritmoAqui, vizinhos.depois)
         : ritmoAqui
-      : junta(ritmoAqui, ritmos[k + 1] as number);
+      : junta(ritmoAqui, ritmo(k + 1));
   const x = h > 0 ? Math.min(1, Math.max(0, (t - de) / h)) : 1;
   const x2 = x * x;
   const x3 = x2 * x;
   const valor =
-    (2 * x3 - 3 * x2 + 1) * (k / n) +
+    (2 * x3 - 3 * x2 + 1) * pa +
     (x3 - 2 * x2 + x) * h * noComeco +
-    (-2 * x3 + 3 * x2) * ((k + 1) / n) +
+    (-2 * x3 + 3 * x2) * pb +
     (x3 - x2) * h * noFim;
-  const parte = Math.min((k + 1) / n, Math.max(k / n, valor));
-  let lado = 0;
-  if (lados && lados.length > k + 1) {
-    const a = lados[k] as number;
-    const b = lados[k + 1] as number;
-    const suave = x2 * (3 - 2 * x);
-    lado = a + (b - a) * suave;
+  const parte = Math.min(pb, Math.max(pa, valor));
+  return { parte, ...ladoNaVolta(parte, lados) };
+}
+
+/** Os marcos da volta e, no meio deles, o começo e o fim de cada erro. */
+function nosDaVolta(
+  saida: number,
+  marcos: readonly number[],
+  fim: number,
+  deslizes: readonly Deslize[] | undefined,
+) {
+  const K = marcos.length + 1;
+  const nos = [saida, ...marcos, fim].map((tempo, k) => [tempo, k / K] as const);
+  for (const d of deslizes ?? []) nos.push([d.em, d.onde], [d.ate, d.fim]);
+  if (deslizes?.length) nos.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const tempos: number[] = [];
+  const partes: number[] = [];
+  for (const [tempo, parte] of nos) {
+    // Fora de ordem ou colado demais (arredondamento): fica com o que já tem.
+    const antes = tempos.at(-1);
+    const parteAntes = partes.at(-1) ?? 0;
+    if (antes !== undefined && (tempo < antes + 0.02 || parte <= parteAntes) && parte < 1) continue;
+    tempos.push(tempo);
+    partes.push(parte);
   }
-  return { parte, lado };
+  return { tempos, partes };
+}
+
+/** O lado neste ponto da volta e onde ele começou a valer (mesmo sinal, sem voltar ao meio). */
+function ladoNaVolta(parte: number, lados: readonly number[] | undefined) {
+  const L = (lados?.length ?? 0) - 1;
+  if (!lados || L < 1) return { lado: 0, desde: 0 };
+  const f = Math.min(L - 1e-6, Math.max(0, parte * L));
+  const k = Math.floor(f);
+  const x = f - k;
+  const a = lados[k] as number;
+  const b = lados[k + 1] as number;
+  const lado = a + (b - a) * x * x * (3 - 2 * x);
+  if (!lado) return { lado: 0, desde: 0 };
+  let j = (a || b) * lado > 0 && a ? k : k + 1;
+  while (j > 0 && (lados[j - 1] as number) * lado > 0) j -= 1;
+  return { lado, desde: Math.max(0, j - 1) / L };
+}
+
+/**
+ * Quem abandona: anda no ritmo dele, freia (desaceleração constante, `freia` s) e
+ * para exatamente em `onde`. Devolve a fração da volta andada `t` s depois da linha.
+ */
+export function atePararEm(t: number, em: number, onde: number, freia: number) {
+  const f = Math.min(freia, Math.max(0.1, em));
+  const v = onde / Math.max(0.1, em);
+  const comeca = em - f / 2;
+  if (t <= comeca) return Math.max(0, t * v);
+  const u = Math.min(f, t - comeca);
+  return Math.min(onde, comeca * v + v * u - (v * u * u) / (2 * f));
 }
 
 /** O ritmo (fração da volta por segundo) no começo ou no fim de uma volta com marcos. */

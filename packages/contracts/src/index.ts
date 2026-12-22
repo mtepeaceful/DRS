@@ -6,6 +6,7 @@ export * from './calendario.js';
 export * from './calendario-2027.js';
 export * from './circuitos.js';
 export * from './voltas-de-referencia.js';
+export * from './erros-na-pista.js';
 export * from './volta-real.js';
 export * from './alinhamento-das-voltas.js';
 export * from './classificacao.js';

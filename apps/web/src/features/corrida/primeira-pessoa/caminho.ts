@@ -13,15 +13,17 @@ for (let i = 0; i < N; i += 1) {
 }
 export const LXs = suavizar(LX as Float64Array, 2, 2);
 export const LZs = suavizar(LZ as Float64Array, 2, 2);
-export function noCaminho(s: number, lado: number) {
+/** `solto`: num erro o carro pode sair do asfalto. */
+export function noCaminho(s: number, lado: number, solto = false) {
   const f = (((s % COMPRIMENTO) + COMPRIMENTO) % COMPRIMENTO) / PASSO;
   const i = Math.floor(f);
   const t = f - i;
   // O desvio de lado nunca tira o carro do asfalto (antes, na chicane, rival ia parar na brita).
   const P = (k: number) => {
-    const ok =
-      Math.max(-(meia(k) - 1.3), Math.min(meia(k) - 1.3, em(LINHA_LISA, k) + lado)) -
-      em(LINHA_LISA, k);
+    const linha = em(LINHA_LISA, k);
+    // (Onde a linha ideal já pisa na zebra, vale ela.)
+    const limite = Math.max(meia(k) - 1.3, Math.abs(linha));
+    const ok = solto ? lado : Math.max(-limite, Math.min(limite, linha + lado)) - linha;
     return [em(LXs, k) + NX(k) * ok, em(LZs, k) + NZ(k) * ok] as const;
   };
   const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)];

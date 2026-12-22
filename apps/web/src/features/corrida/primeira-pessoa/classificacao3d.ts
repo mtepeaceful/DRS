@@ -1,8 +1,10 @@
 // 1ª pessoa: A sessão de classificação inteira, como na F1.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
-import { boxDaEquipe, MEIA_DO_PIT } from '../ao-vivo/box';
+import { boxDaEquipe } from '../ao-vivo/box';
+import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { COMPRIMENTO, VOCE, pista, q } from './contexto';
-import { DTO, EQUIPES, PIT_M, SEMENTE, SESSAO, SESSOES, mapa, suave } from './corrida3d';
+import { DTO, EQUIPES, PIT_ATE, PIT_DE, SEMENTE, SESSAO, SESSOES, mapa, suave } from './corrida3d';
+import { LANE } from './tracado3d';
 
 // ---------- classificação: a sessão inteira, como na F1 ----------
 // Todo mundo vai para a pista: sai do box no limitador, volta de saída devagar, volta
@@ -12,7 +14,7 @@ export const RES = SESSOES[SESSAO]!;
 export const tempoQ = new Map(RES.tempos.map((x) => [x.carro, x.tempo] as const));
 export const MELHOR_Q = Math.min(...RES.tempos.map((x) => x.tempo));
 export const DURACAO_Q = [18, 15, 12][SESSAO]! * 60;
-export const LIM_PIT = 80 / 3.6;
+export const LIM_PIT = LANE.limite;
 export const fracao = (x: number) => x - Math.floor(x);
 /** Distância (voltas) para um "tempo de volta rápida" u (voltas): passa de 1 sem problema. */
 export const distU = (u: number) => Math.floor(u) + mapa(fracao(u));
@@ -29,20 +31,25 @@ export function tempoDaDistancia(d: number) {
 export interface Amostras {
   h: number;
   tipo: Uint8Array; // 0 pit (saindo), 1 pista, 2 pit (entrando)
-  valor: Float32Array; // pit: posição no pit lane (0–1); pista: u
+  valor: Float32Array; // pit: metros a partir da linha; pista: u
   kmh: Float32Array;
   push: number; // segundos do começo da tentativa até a volta rápida começar
   T: number;
   dur: number;
 }
-export const U_SAIDA = tempoDaDistancia(MEIA_DO_PIT) - 1;
-export const U_ENTRADA = 1 + tempoDaDistancia(1 - MEIA_DO_PIT);
+/** O "tempo" u de um ponto do pit lane (m a partir da linha) na volta `volta`. */
+const uDoPit = (metros: number, volta: number) => {
+  const d = metros / COMPRIMENTO;
+  return volta + Math.floor(d) + tempoDaDistancia(fracao(d));
+};
+export const U_SAIDA = uDoPit(PIT_ATE, -1);
+export const U_ENTRADA = uDoPit(PIT_DE, 2);
 export function tentativa(T: number, garagem: number): Amostras {
   const h = 0.05;
   const media = (COMPRIMENTO / T) * 3.6;
   const vNa = (u: number) => pista.velocidadeNaVolta(fracao(distU(u)), media);
-  const r0 = Math.min(0.72, (LIM_PIT * 3.6) / vNa(U_SAIDA));
   const r1 = Math.min(0.62, (LIM_PIT * 3.6) / vNa(U_ENTRADA));
+  let r0 = 0.72;
   const fator = (u: number) => {
     if (u < 0) {
       let f = r0 + (0.72 - r0) * suave(Math.min(1, (u - U_SAIDA) / 0.05));
@@ -57,17 +64,19 @@ export function tentativa(T: number, garagem: number): Amostras {
   const tipo: number[] = [],
     valor: number[] = [],
     kmh: number[] = [];
-  // Saindo do box: acelera até o limitador e anda até o fim do pit lane.
+  // Saindo do box: acelera até o limitador, anda até a linha e acelera na rampa.
   let pu = garagem,
     v = 0;
-  while (pu < 1) {
+  const vSaida = (0.72 * vNa(U_SAIDA)) / 3.6;
+  while (pu < PIT_ATE) {
     tipo.push(0);
     valor.push(pu);
     kmh.push(v * 3.6);
-    v = Math.min(LIM_PIT, v + 8 * h);
-    pu += (v * h) / PIT_M;
+    v = Math.min(pu < LANE.desliga ? LIM_PIT : Math.max(LIM_PIT, vSaida), v + 8 * h);
+    pu += v * h;
   }
   // Na pista: volta de saída, volta rápida, desaceleração.
+  r0 = Math.min(0.72, (v * 3.6) / vNa(U_SAIDA));
   let u = U_SAIDA,
     push = 0;
   while (u < U_ENTRADA) {
@@ -79,15 +88,15 @@ export function tentativa(T: number, garagem: number): Amostras {
     if (antes < 0 && u >= 0) push = (tipo.length - 1 + -antes / (u - antes)) * h;
   }
   // Entrando: limitador até perto da garagem, freia e para.
-  pu = 0;
+  pu = PIT_DE;
   v = LIM_PIT;
   while (v > 0.05) {
     tipo.push(2);
     valor.push(Math.min(pu, garagem));
     kmh.push(v * 3.6);
-    const falta = (garagem - pu) * PIT_M;
+    const falta = garagem - pu;
     if (falta < (v * v) / 20) v = Math.max(0, v - 10 * h);
-    pu += (v * h) / PIT_M;
+    pu += v * h;
   }
   return {
     h,
@@ -118,7 +127,7 @@ export const PROGRAMA = new Map<number, Programa>();
     // Os dois carros da equipe dividem a garagem: o segundo fica mais para dentro (lado a lado).
     const equipe = DTO.carros[k]!.equipe;
     const segundo = DTO.carros.findIndex((c) => c.equipe === equipe) !== k;
-    const garagem = boxDaEquipe(EQUIPES, equipe);
+    const garagem = lugarDoBox(LANE, boxDaEquipe(EQUIPES, equipe));
     const a1 = tentativa(T * (1.004 + acaso() * 0.01), garagem);
     const a2 = tentativa(T, garagem);
     // A volta rápida final acaba antes da bandeira: saem em fila, ~4 s um do outro.

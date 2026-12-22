@@ -4,8 +4,9 @@
 // (letreiros piscando na cidade, cabine nos barcos).
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
+import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CHAO, CHUVA, MEIA, N, hora } from './contexto';
+import { CHAO, CHUVA, MEIA, hora } from './contexto';
 import { cena } from './cena';
 import { NOITE } from './ceu';
 import { QUALIDADE } from './qualidade';
@@ -14,7 +15,7 @@ import {
   AREIA,
   MARCA,
   PIT_L,
-  PIT_MEIA,
+  LANE,
   RUA,
   anguloDa,
   ateLado,
@@ -22,6 +23,7 @@ import {
   mx,
   mz,
   ocupado,
+  amostraDoPit,
   pitDist,
   ponto,
 } from './tracado3d';
@@ -229,7 +231,7 @@ if (!QUALIDADE.publico3d) {
   const casas: THREE.Matrix4[] = [];
   const cores: THREE.Color[] = [];
   for (let k = 0; k < 11; k += 1) {
-    const i = (((-Math.round(PIT_MEIA * 0.6) + Math.round((k / 10) * PIT_MEIA * 1.2)) % N) + N) % N;
+    const i = amostraDoPit(lugarDoBox(LANE, 0.04 + (k / 10) * 0.92));
     const d = (pitDist(i) ?? MEIA + 15) + 44;
     if (d + 8 > ateLado(PIT_L, i)) continue;
     const p = ponto(i, PIT_L * d);
@@ -265,11 +267,12 @@ if (!QUALIDADE.publico3d) {
       cena.add(x);
     }
   }
-  // A torre de controle, atrás dos boxes, na linha de chegada.
+  // A torre de controle, atrás dos boxes.
   {
-    const d = (pitDist(0) ?? MEIA + 15) + 36;
-    const p = ponto(0, PIT_L * d);
-    if (d + 6 < ateLado(PIT_L, 0) && livreDeObra(p.x, p.z, 6)) {
+    const meioDosBoxes = amostraDoPit(lugarDoBox(LANE, 0.5));
+    const d = (pitDist(meioDosBoxes) ?? MEIA + 15) + 36;
+    const p = ponto(meioDosBoxes, PIT_L * d);
+    if (d + 6 < ateLado(PIT_L, meioDosBoxes) && livreDeObra(p.x, p.z, 6)) {
       const torre = new THREE.Group();
       const base = new THREE.Mesh(
         new THREE.BoxGeometry(6, 22, 6).translate(0, 11, 0),
@@ -285,7 +288,7 @@ if (!QUALIDADE.publico3d) {
       );
       torre.add(base, topo, faixa);
       torre.position.copy(p).setY(CHAO.plano ? CHAO.media : CHAO.H(p.x, p.z));
-      torre.rotation.y = anguloDa(0);
+      torre.rotation.y = anguloDa(meioDosBoxes);
       torre.traverse((o) => {
         if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
       });

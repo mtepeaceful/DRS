@@ -1093,7 +1093,7 @@ export class Corridas {
     if ((tipo === 'ranking' || tipo === 'desafio') && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 24,
+        versao: 26,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -1935,7 +1935,8 @@ export class Corridas {
       guardada.versao === 19 ||
       guardada.versao === 21 ||
       guardada.versao === 23 ||
-      guardada.versao === 25
+      guardada.versao === 25 ||
+      guardada.versao === 27
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -1957,7 +1958,8 @@ export class Corridas {
       guardada.versao === 18 ||
       guardada.versao === 20 ||
       guardada.versao === 22 ||
-      guardada.versao === 24
+      guardada.versao === 24 ||
+      guardada.versao === 26
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -1986,6 +1988,7 @@ export class Corridas {
                 overtakeNaHora: guardada.versao >= 20,
                 overtakeNaPista: guardada.versao >= 22,
                 tempoReal: guardada.versao >= 24,
+                errosNaPista: guardada.versao >= 26,
                 ...largadaDoReplay(guardada.largada),
               },
               0,
@@ -2117,7 +2120,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 25,
+            versao: 27,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -2216,6 +2219,7 @@ export class Corridas {
         overtakeNaHora: guardada.versao >= 21,
         overtakeNaPista: guardada.versao >= 23,
         tempoReal: guardada.versao >= 25,
+        errosNaPista: guardada.versao >= 27,
         ...largadaDoReplay(guardada.largada),
       },
       sala.porCarro,

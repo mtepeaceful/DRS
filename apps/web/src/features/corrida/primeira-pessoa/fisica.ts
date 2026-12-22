@@ -12,6 +12,8 @@
 // A conta pela curvatura do desenho fica só para pista sem telemetria e para
 // casar o desenho com a volta real.
 import { type VoltaReal, voltaReal } from '@drs/contracts';
+import { type Circuito3D, larguraPorAmostra } from './circuitos3d';
+import { curvaturaDa, G_MAXIMO, linhaIdeal, MEIO_CARRO, RODA_NA_ZEBRA } from './tracado-ideal';
 
 export interface Tracado {
   N: number;
@@ -25,18 +27,23 @@ export interface Tracado {
   curvaLisa: Float64Array;
   /** Desvio da linha ideal (m, + = esquerda). */
   LINHA_LISA: Float64Array;
+  /** Meia largura do asfalto (m). */
+  MEIA: Float64Array;
   /** A linha ideal (m), lisa. */
   LX: Float64Array;
   LZ: Float64Array;
 }
 
 const G = 9.81;
+/** Curvatura do centro (1/m) a partir da qual o trecho é curva e tem zebra. */
+export const CURVA_COM_ZEBRA = 1 / 450;
 const MASSA = 800; // 768 kg mínimo + piloto e gasolina
 const POTENCIA = 750_000; // 400 kW do motor + 350 kW elétricos (2026)
 
 export function tracadoEmMetros(
   pontoEm: (f: number) => readonly [number, number],
   comprimento: number,
+  dados: Circuito3D | null = null,
 ): Tracado & { M: number } {
   let perimetro = 0;
   let [ax, ay] = pontoEm(0);
@@ -72,6 +79,7 @@ export function tracadoEmMetros(
   }
   const X = suavizar(cx, 3, 2);
   const Z = suavizar(cz, 3, 2);
+  const MEIA = larguraPorAmostra(dados, N);
   const TX = new Float64Array(N);
   const TZ = new Float64Array(N);
   for (let i = 0; i < N; i += 1) {
@@ -91,13 +99,17 @@ export function tracadoEmMetros(
     CURVA[i] = -g / (4 * PASSO);
   }
   const curvaLisa = suavizar(CURVA, 4, 2);
-  const dentro = new Float64Array(N);
-  for (let i = 0; i < N; i += 1) dentro[i] = Math.max(-4.2, Math.min(4.2, em(curvaLisa, i) * 260));
-  const largo = suavizar(dentro, 18, 2);
-  const LINHA = new Float64Array(N);
-  for (let i = 0; i < N; i += 1)
-    LINHA[i] = Math.max(-4.6, Math.min(4.6, em(dentro, i) * 1.4 - em(largo, i) * 1.2));
-  const LINHA_LISA = suavizar(LINHA, 6, 2);
+  // A linha ideal usa a largura toda: nas curvas a roda encosta na zebra; na reta
+  // sobra um palmo até a linha branca.
+  const perto = suavizar(
+    curvaLisa.map((k) => (Math.abs(k) > CURVA_COM_ZEBRA ? 1 : 0)),
+    12,
+    2,
+  );
+  const limite = MEIA.map(
+    (m, i) => m - MEIO_CARRO - 0.4 + (RODA_NA_ZEBRA + 0.4) * Math.min(1, perto[i]! * 2),
+  );
+  const LINHA_LISA = suavizar(linhaIdeal(X, Z, limite), 2, 1);
   const lx = new Float64Array(N);
   const lz = new Float64Array(N);
   for (let i = 0; i < N; i += 1) {
@@ -114,6 +126,7 @@ export function tracadoEmMetros(
     TZ,
     curvaLisa,
     LINHA_LISA,
+    MEIA,
     LX: suavizar(lx, 2, 2),
     LZ: suavizar(lz, 2, 2),
   };
@@ -289,9 +302,105 @@ export function perfilFisico(
 }
 
 /**
- * O perfil da volta pela telemetria real: o tempo de cada ponto do desenho é o
- * tempo em que o carro real passou no ponto casado (alinhamento), na escala do
- * tempo da volta do jogo. O km/h é o real, na mesma escala.
+ * A velocidade (m/s) em cada amostra da linha: a da volta real no ponto casado,
+ * mas nunca mais do que a curva desenhada aguenta (`G_MAXIMO`). Onde o desenho é
+ * mais fechado que a curva de verdade, o carro freia um pouco antes e perde
+ * alguns décimos; o resto da volta devolve esse tempo, e ela fecha no tempo da pista.
+ */
+function velocidadeNaLinha(
+  real: VoltaReal,
+  tempoDaVolta: number,
+  dl: Float64Array,
+  metros: number,
+  curva: Float64Array,
+) {
+  const N = dl.length;
+  const escala = real.volta / tempoDaVolta;
+  const tempoEm = (d: number) => real.tempoEm(real.realNoJogo(d)) * tempoDaVolta;
+  const telemetria = new Float64Array(N);
+  let folga = new Float64Array(N);
+  let andou = 0;
+  let topo = 0;
+  for (let i = 0; i < N; i += 1) {
+    const d = dl[i]!;
+    telemetria[i] = Math.max(8, (real.kmhEm(real.realNoJogo(andou / metros)) * escala) / 3.6);
+    topo = Math.max(topo, telemetria[i]!);
+    // O desenho e a volta real têm trechos um pouco mais curtos ou longos: a diferença
+    // entra devagar (±300 m), para o carro passar em cada curva na hora certa.
+    const gasto = tempoEm((andou + d) / metros) - tempoEm(andou / metros);
+    folga[i] = d / Math.max(1e-6, gasto) / telemetria[i]!;
+    andou += d;
+  }
+  for (let vez = 0; vez < 2; vez += 1) folga = mediaMovel(folga, 60);
+  // O teto de cada curva, sem dentes: o menor em ±20 m, alisado (nunca passa do teto).
+  const teto = curva.map((k) => Math.sqrt((G_MAXIMO * G) / Math.max(1e-6, Math.abs(k))));
+  const JANELA = 8;
+  let baixo = teto.map((_, i) => {
+    let m = 200;
+    for (let k = -JANELA; k <= JANELA; k += 1) m = Math.min(m, teto[(i + k + N) % N]!);
+    return m;
+  });
+  baixo = mediaMovel(baixo, JANELA);
+  // Curva que só o desenho fecha demais: o piloto tira o pé antes (~1,3 g), não dá uma freada
+  // que a volta real não tem. Perto (±100 m) de uma freada de verdade, freia de verdade.
+  const freia = new Uint8Array(N);
+  andou = 0;
+  for (let i = 0; i < N; i += 1) {
+    if (real.freandoEm(real.realNoJogo(andou / metros)))
+      for (let k = -40; k <= 40; k += 1) freia[(i + k + N) % N] = 1;
+    andou += dl[i]!;
+  }
+  for (let volta = 0; volta < 2; volta += 1)
+    for (let i = N - 1; i >= 0; i -= 1)
+      baixo[i] = Math.min(
+        baixo[i]!,
+        Math.sqrt(baixo[(i + 1) % N]! ** 2 + 2 * (freia[i] ? 40 : 12.5) * dl[i]!),
+      );
+  const livre = telemetria.map((v, i) => Math.min(topo * 1.02, v * folga[i]!));
+  let fecha = 1;
+  let v = livre;
+  // O tempo que as curvas cobram volta espalhado na volta: algumas passadas bastam.
+  for (let vez = 0; vez < 10; vez += 1) {
+    v = livre.map((x, i) => Math.min(topo * 1.03, x * fecha, baixo[i]!));
+    for (let volta = 0; volta < 2; volta += 1) {
+      for (let i = 0; i < N; i += 1) {
+        const n = (i + 1) % N;
+        const acel = Math.min(13, POTENCIA / (MASSA * v[i]!) + 3);
+        v[n] = Math.min(v[n]!, Math.sqrt(v[i]! ** 2 + 2 * acel * dl[i]!));
+      }
+      for (let i = N - 1; i >= 0; i -= 1) {
+        const n = (i + 1) % N;
+        const freio = 22 + 0.0033 * v[n]! ** 2;
+        v[i] = Math.min(v[i]!, Math.sqrt(v[n]! ** 2 + 2 * freio * dl[i]!));
+      }
+    }
+    let total = 0;
+    for (let i = 0; i < N; i += 1) total += dl[i]! / v[i]!;
+    fecha *= total / tempoDaVolta;
+  }
+  // A sobra (milésimos) fecha a volta exata.
+  let total = 0;
+  for (let i = 0; i < N; i += 1) total += dl[i]! / v[i]!;
+  return v.map((x) => (x * total) / tempoDaVolta);
+}
+
+/** Média numa janela de ±`r` amostras (volta fechada). */
+function mediaMovel(a: Float64Array, r: number) {
+  const n = a.length;
+  const nova = new Float64Array(n);
+  let soma = 0;
+  for (let k = -r; k <= r; k += 1) soma += a[((k % n) + n) % n]!;
+  for (let i = 0; i < n; i += 1) {
+    nova[i] = soma / (2 * r + 1);
+    soma += a[(i + r + 1) % n]! - a[(((i - r) % n) + n) % n]!;
+  }
+  return nova;
+}
+
+/**
+ * O perfil da volta pela telemetria real: cada ponto do desenho anda na
+ * velocidade do carro real no ponto casado (alinhamento), na escala do tempo da
+ * volta do jogo. O km/h do painel é o mesmo com que o carro anda na tela.
  */
 function perfilDaVoltaReal(
   t: Tracado,
@@ -310,20 +419,17 @@ function perfilDaVoltaReal(
     dl[i] = Math.hypot(Math.hypot(dx, dz), dy);
     metros += dl[i]!;
   }
-  const escala = real.volta / tempoDaVolta;
+  // A janela curta pega o miolo da curva, a longa o resto: vale a mais fechada das duas.
+  const curta = curvaturaDa(LX, LZ, 2);
+  const curva = curvaturaDa(LX, LZ).map((k, i) => Math.max(Math.abs(k), Math.abs(curta[i]!)));
+  const v = velocidadeNaLinha(real, tempoDaVolta, dl, metros, curva);
   const tempo = new Float64Array(N + 1);
   const kmh = new Float64Array(N);
-  let andou = 0;
   for (let i = 0; i < N; i += 1) {
-    const d = real.realNoJogo(andou / metros);
-    tempo[i] = (real.tempoEm(d) - real.inicioNoTempo) * tempoDaVolta;
-    kmh[i] = real.kmhEm(d) * escala;
-    andou += dl[i]!;
+    tempo[i + 1] = tempo[i]! + dl[i]! / v[i]!;
+    kmh[i] = v[i]! * 3.6;
   }
-  tempo[0] = 0;
   tempo[N] = tempoDaVolta;
-  // Segurança: o tempo só cresce (o alinhamento é liso, mas não custa garantir).
-  for (let i = 1; i <= N; i += 1) if (tempo[i]! <= tempo[i - 1]!) tempo[i] = tempo[i - 1]! + 1e-4;
   const kmhMaximo = Math.max(...kmh);
   const gLong = new Float64Array(N);
   const gLat = new Float64Array(N);
@@ -331,7 +437,7 @@ function perfilDaVoltaReal(
     const a = kmh[i]! / 3.6;
     const b = em(kmh, i + 1) / 3.6;
     gLong[i] = (b * b - a * a) / (2 * dl[i]!) / G;
-    gLat[i] = 0;
+    gLat[i] = (a * a * Math.abs(curva[i]!)) / G;
   }
   const mediaRef = (metros / tempoDaVolta) * 3.6;
   function distanciaNoTempo(fracao: number) {

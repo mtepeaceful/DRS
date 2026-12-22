@@ -70,7 +70,7 @@ const ultrapassagens = (corrida: CorridaAoVivo) =>
     .length;
 
 describe('motor em tempo real (versões 24 e 25)', () => {
-  it('cada volta traz 23 marcos em ordem e 25 lados; o último marco vem antes da chegada', () => {
+  it('cada volta traz 23 marcos em ordem e 97 lados (4 por trecho); o último marco vem antes da chegada', () => {
     const corrida = correr(pedido('interlagos', 3));
     let comMarcos = 0;
     for (const volta of corrida.historico.slice(1)) {
@@ -79,7 +79,7 @@ describe('motor em tempo real (versões 24 e 25)', () => {
         comMarcos += 1;
         const inicio = corrida.historico[volta.volta - 1]?.carros[indice]?.tempo ?? 0;
         expect(carro.marcos).toHaveLength(MARCOS_DA_VOLTA - 1);
-        expect(carro.lados).toHaveLength(MARCOS_DA_VOLTA + 1);
+        expect(carro.lados).toHaveLength(MARCOS_DA_VOLTA * 4 + 1);
         const tempos = [inicio + (carro.box ?? 0), ...carro.marcos, carro.tempo];
         for (let k = 1; k < tempos.length; k += 1) {
           expect(tempos[k] as number).toBeGreaterThanOrEqual((tempos[k - 1] as number) - 1e-3);
@@ -110,15 +110,13 @@ describe('motor em tempo real (versões 24 e 25)', () => {
               if (Math.abs(antesA - antesB) > 1) continue;
               if (Math.sign(antesA - antesB) === Math.sign(depoisA - depoisB)) continue;
               if (Math.abs(depoisA - depoisB) < 0.02 || Math.abs(antesA - antesB) < 0.02) continue;
-              const lados = [
-                a.carro.lados?.[k] ?? 0,
-                a.carro.lados?.[k + 1] ?? 0,
-                b.carro.lados?.[k] ?? 0,
-                b.carro.lados?.[k + 1] ?? 0,
-              ];
+              // Os lados vêm 4 por trecho: vale o ponto em que estavam mais separados.
               const deLado = Math.max(
-                Math.abs((lados[0] as number) - (lados[2] as number)),
-                Math.abs((lados[1] as number) - (lados[3] as number)),
+                ...Array.from({ length: 5 }, (_, passo) =>
+                  Math.abs(
+                    (a.carro.lados?.[k * 4 + passo] ?? 0) - (b.carro.lados?.[k * 4 + passo] ?? 0),
+                  ),
+                ),
               );
               expect(
                 deLado,

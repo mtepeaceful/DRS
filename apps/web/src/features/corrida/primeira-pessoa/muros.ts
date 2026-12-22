@@ -1,20 +1,21 @@
 // 1ª pessoa: Muros, propaganda, guard-rail, alambrado, postes e pneus.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
-import { ALTURA, MEIA, N, NX, NZ, PASSO, X, Z, em } from './contexto';
+import { ALTURA, N, NX, NZ, PASSO, X, Z, em } from './contexto';
 import { cena, leve } from './cena';
 import { QUALIDADE } from './qualidade';
 import { normalDe, paraTextura, tela } from './texturas';
 import {
   BRITA,
   PIT_L,
-  PIT_MEIA,
   RUA,
   TEM_MURO,
-  ateLado,
   muroEm,
-  naReta,
+  cabeGaragem,
+  naGaragem,
   pitDist,
+  pitFora,
+  pitSeparado,
 } from './tracado3d';
 import { std } from './chao';
 
@@ -185,21 +186,23 @@ for (const l of [1, -1] as const) {
     (i) => em(TEM_MURO[l], i) === 1 && Math.floor(i / bloco) % 5 < 3,
   );
 }
-// Muro e alambrado do lado de fora da pit lane (entre os boxes e a pista fica o muro dos boxes).
+// O pit lane: a face de trás do muro dos boxes e o muro de fora, da ponta do muro dos boxes
+// até as garagens (na rampa o muro de fora é o da pista mesmo).
 {
-  const dentro = (i: number) => {
-    const k = naReta(i);
-    return k !== null && Math.abs(k) / PIT_MEIA <= 0.8;
-  };
+  const branco = std({ color: '#d9d9d6', roughness: 0.8, side: THREE.DoubleSide });
+  fita(PIT_L, 0, 1.1, branco, 0.6, 0.25, (i) => muroEm(PIT_L, i), pitSeparado);
   fita(
     PIT_L,
     0,
     1.1,
-    std({ color: '#d9d9d6', roughness: 0.8 }),
+    branco,
     0,
     0.25,
-    (i) => (pitDist(i) ?? MEIA) - 6.5,
-    (i) => dentro(i) && ateLado(PIT_L, i) > (pitDist(i) ?? 0) + 30,
+    pitFora,
+    (i) =>
+      pitDist(i) !== null &&
+      (pitSeparado(i) || pitSeparado(i + 1) || pitSeparado(i - 1)) &&
+      !(naGaragem(i) && cabeGaragem(i)),
   );
 }
 // Postes do alambrado e barreira de pneus nas áreas de escape.

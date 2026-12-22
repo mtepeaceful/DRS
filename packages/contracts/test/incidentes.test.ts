@@ -106,16 +106,21 @@ describe('incidentes, safety car e bandeiras', () => {
   });
 
   it('depois da vermelha: relargada com troca de pneu grátis', () => {
-    const achada = corridas.find((item) =>
-      item.voltas.some((v) => v.bandeira === 'vermelha' && v.volta < 12),
-    );
-    expect(achada).toBeDefined();
-    const vermelha = achada?.voltas.find((v) => v.bandeira === 'vermelha') as VoltaDaCorrida;
-    const seguinte = achada?.voltas.find((v) => v.volta === vermelha.volta + 1) as VoltaDaCorrida;
-    expect(seguinte.eventos.some((e) => e.tipo === 'relargada')).toBe(true);
-    const paradas = seguinte.eventos.filter((e) => e.tipo === 'parada');
-    expect(paradas.length).toBeGreaterThan(0);
-    expect(paradas.every((e) => e.parado === 0)).toBe(true);
+    // Quem já está com pneu novo não troca: olha todas as corridas com vermelha.
+    let trocas = 0;
+    let vermelhas = 0;
+    for (const { voltas } of corridas) {
+      const vermelha = voltas.find((v) => v.bandeira === 'vermelha' && v.volta < 12);
+      if (!vermelha) continue;
+      vermelhas += 1;
+      const seguinte = voltas.find((v) => v.volta === vermelha.volta + 1) as VoltaDaCorrida;
+      expect(seguinte.eventos.some((e) => e.tipo === 'relargada')).toBe(true);
+      const paradas = seguinte.eventos.filter((e) => e.tipo === 'parada');
+      expect(paradas.every((e) => e.parado === 0)).toBe(true);
+      trocas += paradas.length;
+    }
+    expect(vermelhas).toBeGreaterThan(0);
+    expect(trocas).toBeGreaterThan(0);
   });
 
   it('asa danificada: o carro vai ao box e o dano some', () => {

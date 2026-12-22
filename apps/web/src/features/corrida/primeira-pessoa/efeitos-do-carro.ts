@@ -272,6 +272,10 @@ if (MAX) cena.add(faiscas);
 let proxima = 0;
 const ponto = new THREE.Vector3();
 const direcao = new THREE.Vector3();
+/** Uma faísca solta neste ponto do mundo (raspada no muro). */
+export const faiscaEm = (x: number, y: number, z: number, vx: number, vz: number) => {
+  if (MAX) soltar(x, y, z, vx, vz);
+};
 function soltar(x: number, y: number, z: number, vx: number, vz: number) {
   const i = proxima;
   proxima = (proxima + 1) % MAX;

@@ -1,6 +1,7 @@
 // 1ª pessoa: Boxes, sorteio do cenário e arquibancadas.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
+import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { QUALIDADE } from './qualidade';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ID, MEIA, N, PASSO, dados, em } from './contexto';
@@ -11,7 +12,7 @@ import {
   DOIS,
   LIVRE,
   PIT_L,
-  PIT_MEIA,
+  LANE,
   RUA,
   TEM_MURO,
   anguloDa,
@@ -20,6 +21,8 @@ import {
   foraDa,
   muroEm,
   ocupado,
+  amostraDoPit,
+  cabeGaragem,
   pitDist,
   ponto,
 } from './tracado3d';
@@ -40,34 +43,60 @@ export const CORES_DOS_BOXES = [
   '#c8c8c8',
 ];
 {
-  const predio = new THREE.Group();
   const garagem = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const corpo = std({ color: '#5b5d64', roughness: 0.7 });
+  const corpo = std({ color: '#c4c7cc', roughness: 0.7 });
   const lista: THREE.Matrix4[] = [];
   const cores: THREE.Color[] = [];
   for (let k = 0; k < 22; k += 1) {
-    const i = (((-Math.round(PIT_MEIA * 0.7) + Math.round((k / 21) * PIT_MEIA * 1.4)) % N) + N) % N;
+    const i = amostraDoPit(lugarDoBox(LANE, k / 21));
     const d = (pitDist(i) ?? MEIA + 15) + 6 + 10 + 6;
-    if (d > ateLado(PIT_L, i) - 4) continue;
+    if (!cabeGaragem(i)) continue;
     const p = ponto(i, PIT_L * d);
     lista.push(
       new THREE.Matrix4().compose(
         p,
         new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), anguloDa(i)),
-        new THREE.Vector3(PASSO * 3.1, 7, 12),
+        new THREE.Vector3(((LANE.ultimoBox - LANE.primeiroBox) / 21) * 0.97, 7, 12),
       ),
     );
     cores.push(new THREE.Color(CORES_DOS_BOXES[Math.floor(k / 2) % CORES_DOS_BOXES.length]!));
     ocupado.push({ x: p.x, z: p.z, r: 12 });
   }
-  const g = new THREE.InstancedMesh(garagem, corpo, lista.length);
-  lista.forEach((m, k) => {
-    g.setMatrixAt(k, m);
-    g.setColorAt(k, cores[k]!.clone().lerp(new THREE.Color('#5b5d64'), 0.55));
-  });
-  g.castShadow = g.receiveShadow = true;
-  predio.add(g);
-  cena.add(predio);
+  // Cada garagem: o prédio claro, a porta aberta (escura) e a faixa com a cor da equipe.
+  const partes: {
+    mat: THREE.Material;
+    tamanho: [number, number, number];
+    y: number;
+    cor: boolean;
+  }[] = [
+    { mat: corpo, tamanho: [1, 1, 1], y: 0, cor: false },
+    {
+      mat: std({ color: '#15171c', roughness: 0.9 }),
+      tamanho: [0.86, 0.6, 1.01],
+      y: 0,
+      cor: false,
+    },
+    {
+      mat: std({ color: '#ffffff', roughness: 0.5 }),
+      tamanho: [1, 0.16, 1.02],
+      y: 0.68,
+      cor: true,
+    },
+  ];
+  for (const { mat, tamanho, y, cor } of partes) {
+    const geo = garagem
+      .clone()
+      .scale(...tamanho)
+      .translate(0, y, 0);
+    const g = new THREE.InstancedMesh(geo, mat, lista.length);
+    lista.forEach((m, k) => {
+      g.setMatrixAt(k, m);
+      if (cor) g.setColorAt(k, cores[k]!);
+    });
+    g.castShadow = g.receiveShadow = true;
+    // Direto na cena: assentar.ts sobe cada garagem até o chão dela.
+    cena.add(g);
+  }
 }
 
 // ---------- árvores (quantas e onde, pela marca do 2D) ----------
@@ -131,6 +160,7 @@ export const ARQUIBANCADAS: THREE.Matrix4[] = [];
     for (let k = -Math.floor(amostras / 2); k <= Math.floor(amostras / 2); k += passoMod) {
       const i = (((centro + k) % N) + N) % N;
       const base = muroEm(l, i) + (RUA ? 3 : 6);
+      if (l === PIT_L && pitDist(i) !== null) continue;
       // Precisa caber: 14 m de fundo sem chegar perto de outro trecho.
       if (base + 15 > ateLado(l, i) || !em(TEM_MURO[l], i)) continue;
       const p = ponto(i, l * base);

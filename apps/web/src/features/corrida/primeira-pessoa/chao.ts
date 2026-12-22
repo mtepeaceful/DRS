@@ -45,7 +45,6 @@ import {
   BRITA,
   MARCA,
   PIT_L,
-  PIT_MEIA,
   RUA,
   ZEBRA,
   ateLado,
@@ -53,8 +52,12 @@ import {
   muroEm,
   mx,
   mz,
-  naReta,
+  LANE,
+  MEIA_DO_PIT_LANE,
+  amostraDoPit,
   pitDist,
+  pitFora,
+  pitSeparado,
   ponto,
 } from './tracado3d';
 
@@ -365,9 +368,10 @@ export const malhaDoAsfalto = faixa(
 );
 // Pit lane e área dos boxes.
 faixa(
-  (i) => PIT_L * ((pitDist(i) ?? MEIA) - 6),
   (i) =>
-    PIT_L * ((pitDist(i) ?? MEIA) + 6 + (Math.abs(naReta(i) ?? 99) / PIT_MEIA <= 0.8 ? 10 : 0)),
+    PIT_L *
+    (pitSeparado(i) ? (pitDist(i) ?? MEIA) - 6 : Math.min(meia(i), (pitDist(i) ?? MEIA) - 6)),
+  (i) => PIT_L * (pitFora(i) + 0.3),
   (i) => pitDist(i) !== null,
   asfaltoPista,
   0.018,
@@ -389,6 +393,29 @@ faixa(
   10,
 );
 export const tinta = std({ color: '#ecebe6', roughness: 0.6 });
+// As linhas do pit lane: onde o limitador liga e desliga, e a que separa a rampa da pista.
+{
+  const centro = (i: number) => PIT_L * (pitDist(i) ?? meia(i));
+  for (const m of [LANE.liga, LANE.desliga]) {
+    const k = amostraDoPit(m);
+    faixa(
+      (i) => centro(i) - MEIA_DO_PIT_LANE,
+      (i) => centro(i) + MEIA_DO_PIT_LANE,
+      (i) => i === k || i === (k + 1) % N,
+      std({ color: '#f4f4f0', roughness: 0.6 }),
+      0.034,
+      10,
+    );
+  }
+  faixa(
+    (i) => PIT_L * (pitFora(i) - 0.5),
+    (i) => PIT_L * (pitFora(i) - 0.3),
+    (i) => pitDist(i) !== null && (pitDist(i) ?? 0) > meia(i),
+    tinta,
+    0.031,
+    10,
+  );
+}
 faixa(
   (i) => meia(i) - 0.35,
   (i) => meia(i) - 0.12,

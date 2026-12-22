@@ -7,11 +7,11 @@ import {
   NX,
   NZ,
   PASSO,
-  REAL,
   TX,
   TZ,
   X,
   Z,
+  circuito,
   curvaLisa,
   dados,
   em,
@@ -20,6 +20,7 @@ import {
   pista,
   suavizar,
 } from './contexto';
+import { dentroDoPit, pitDaPista } from '../ao-vivo/pit-lane';
 
 // =====================================================================
 // v3 (revisão): o cenário segue as mesmas regras do 2D (cenario.ts) e nada
@@ -221,21 +222,76 @@ for (let i = 0; i < N; i += 1) {
   for (const l of [1, -1] as const) BRITA[l] = suavizar(BRITA[l], 4, 2);
 }
 
-// ---------- pit lane (lado dos boxes do 2D = direita no 3D) ----------
-// Lado do pit lane: o real do circuito; sem dados, a direita (o lado dos boxes do 2D).
-export const PIT_L: 1 | -1 = REAL?.pit === 'esquerda' ? 1 : -1;
-export const PIT_MEIA = Math.round(N * 0.035);
-export const naReta = (i: number) => {
+// ---------- pit lane (o mesmo do 2D: pit-lane.ts) ----------
+/** As linhas, a rampa e os boxes, em metros a partir da linha de chegada. */
+export const LANE = pitDaPista(pista, circuito);
+export const PIT_L: 1 | -1 = LANE.lado;
+/** Metros da amostra até a linha de chegada (antes dela, negativos). */
+export const metroDoPit = (i: number) => {
   const k = ((i % N) + N) % N;
-  return k <= PIT_MEIA ? k : k >= N - PIT_MEIA ? k - N : null;
+  return (k > N / 2 ? k - N : k) * PASSO;
 };
-/** Distância do meio da pit lane até o meio da pista (entra e sai em rampa, como no 2D). */
-export const pitDist = (i: number) => {
-  const k = naReta(i);
-  if (k === null) return null;
-  const parte = Math.abs(k) / PIT_MEIA;
-  return parte > 0.8 ? meia(i) + 3 + 12 * ((1 - parte) / 0.2) : meia(i) + 15;
+/** A amostra que fica a `m` metros da linha de chegada. */
+export const amostraDoPit = (m: number) => ((Math.round(m / PASSO) % N) + N) % N;
+const PIT_COMECA = LANE.liga - LANE.rampa;
+const PIT_ACABA = LANE.desliga + LANE.rampa;
+/** Meia largura do asfalto do pit lane e distância dele até a frente das garagens (m). */
+export const MEIA_DO_PIT_LANE = 5.5;
+const ATE_AS_GARAGENS = 16;
+/** Do meio da pista até o meio do pit lane, de lado: sai da borda do asfalto e abre em rampa. */
+const PIT_D = (() => {
+  const d = new Float64Array(N);
+  for (let k = 0; k < N; k += 1) d[k] = meia(k) - 3 + 18 * dentroDoPit(LANE, metroDoPit(k));
+  const cabe = Float64Array.from(d, (x, k) =>
+    Math.min(x, Math.max(meia(k) - 3, em(ATE[PIT_L], k) - MEIA_DO_PIT_LANE - 1)),
+  );
+  return cabe.some((x, k) => x < d[k]! - 0.1) ? suavizar(cabe, 6, 3) : d;
+})();
+const noPit = (i: number) => {
+  const m = metroDoPit(i);
+  return m >= PIT_COMECA && m <= PIT_ACABA;
 };
+/** Distância do meio da pit lane até o meio da pista (null fora do pit lane). */
+export const pitDist = (i: number) => (noPit(i) ? em(PIT_D, i) : null);
+/** O mesmo, em qualquer ponto `s` (m) da volta e sem degrau (fora do pit lane: a borda da pista). */
+export const pitDistEm = (s: number) => {
+  const f = s / PASSO;
+  const i = Math.floor(f);
+  return em(PIT_D, i) * (1 - f + i) + em(PIT_D, i + 1) * (f - i);
+};
+/** Já existe o muro dos boxes entre a pista e o pit lane (na rampa os dois são um asfalto só). */
+export const pitSeparado = (i: number) =>
+  noPit(i) && em(PIT_D, i) - MEIA_DO_PIT_LANE >= meia(i) + 3.5;
+/** Na altura das garagens. */
+export const naGaragem = (i: number) => {
+  const m = metroDoPit(i);
+  return m >= LANE.primeiroBox - 8 && m <= LANE.ultimoBox + 8;
+};
+/** Cabe garagem deste lado (outro trecho da pista pode estar perto demais). */
+export const cabeGaragem = (i: number) => em(PIT_D, i) + 22 <= ateLado(PIT_L, i) - 4;
+/** A borda de fora do pit lane: colada na faixa e aberta na frente das garagens. */
+export const pitFora = (i: number) => {
+  const m = metroDoPit(i);
+  const perto = Math.min(
+    1,
+    Math.max(0, Math.min(m - LANE.primeiroBox + 38, LANE.ultimoBox + 38 - m) / 30),
+  );
+  const abre = perto * perto * (3 - 2 * perto);
+  return Math.min(
+    em(PIT_D, i) + MEIA_DO_PIT_LANE + (ATE_AS_GARAGENS - MEIA_DO_PIT_LANE) * abre,
+    Math.max(em(PIT_D, i) + MEIA_DO_PIT_LANE, ateLado(PIT_L, i) - 1),
+  );
+};
+// O pit lane e as garagens são obra: nada de árvore, prédio ou placa em cima deles.
+for (let k = 0; k < N; k += 2) {
+  const eixo = pitDist(k);
+  if (eixo === null) continue;
+  const fundo = naGaragem(k) && cabeGaragem(k) ? pitFora(k) + 13 : pitFora(k) + 3;
+  const p = ponto(k, (PIT_L * (eixo - 6 + fundo)) / 2);
+  ocupado.push({ x: p.x, z: p.z, r: (fundo - eixo + 6) / 2 });
+}
+// Ao lado do pit lane não tem brita (é asfalto e muro).
+for (let k = 0; k < N; k += 1) if (noPit(k)) BRITA[PIT_L][k] = 0;
 
 // ---------- muros ----------
 export const MURO = { 1: new Float64Array(N), [-1]: new Float64Array(N) } as Record<
@@ -252,15 +308,20 @@ for (const l of [1, -1] as const) {
     if (RUA) desejo[k] = meia(k) + 2.2 + (ZEBRA[l][k] ? 1.2 : 0);
     // Muro perto da pista (o que dá a sensação de velocidade): 6 m nas retas, logo depois da brita nas curvas.
     else desejo[k] = Math.max(meia(k) + 6, meia(k) + 3 + em(BRITA[l], k) + 4);
-    const pd = l === PIT_L ? pitDist(k) : null;
-    // Na reta dos boxes o muro deste lado é o muro dos boxes (entre a pista e a pit lane).
-    if (pd !== null && Math.abs(naReta(k)!) / PIT_MEIA <= 0.8) desejo[k] = meia(k) + 3;
   }
   const liso = suavizar(desejo, 6, 2);
   for (let k = 0; k < N; k += 1) {
-    const d = Math.min(liso[k]!, ateLado(l, k) - 1.2);
+    const doPit = l === PIT_L && noPit(k);
+    const d = doPit
+      ? // Entre a pista e o pit lane, o muro dos boxes; na rampa ele abre: o muro é o de fora.
+        pitSeparado(k)
+        ? meia(k) + 3
+        : Math.max(Math.min(liso[k]!, ateLado(l, k) - 1.2), em(PIT_D, k) + MEIA_DO_PIT_LANE)
+      : Math.min(liso[k]!, ateLado(l, k) - 1.2);
     MURO[l][k] = d;
-    TEM_MURO[l][k] = d >= meia(k) + 1.2 ? 1 : 0;
+    // A ponta do muro dos boxes não encosta no de fora: é por ali que o carro entra e sai.
+    const ponta = l === PIT_L && pitSeparado(k) !== pitSeparado(k + 1);
+    TEM_MURO[l][k] = d >= meia(k) + 1.2 && !ponta ? 1 : 0;
   }
 }
 export const muroEm = (l: 1 | -1, i: number) => em(MURO[l], i);

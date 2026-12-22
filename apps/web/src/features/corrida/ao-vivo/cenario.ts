@@ -1,5 +1,7 @@
+import { circuitoDaCorrida } from '@drs/contracts';
 import type { Pista } from '../pista';
 import { pontoNaLinhaIdeal } from './linhaIdeal';
+import { dentroDoPit, ladoDoPitNo2D, lugarDoBox, PIT_NO_2D, pitDaPista } from './pit-lane';
 import { type Textura, textura } from './texturas';
 
 /**
@@ -867,7 +869,9 @@ export function montarCenario(
       }
     }
   };
-  const ladoDosBoxes = 1;
+  const doCircuito = circuitoDaCorrida(id);
+  const lane = doCircuito && pista.tracado ? pitDaPista(pista, doCircuito) : null;
+  const ladoDosBoxes = ladoDoPitNo2D(pista);
   arquibancada(0, -ladoDosBoxes, 40 * M);
 
   // Nomes das curvas: no ápice mais perto da fração dada.
@@ -904,23 +908,54 @@ export function montarCenario(
     pesado: true,
   });
 
-  // Pit lane e boxes, do lado do box na reta de chegada.
-  const pitLane = new Path2D();
-  const meia = Math.round(AMOSTRAS * 0.035);
-  paralela(pitLane, a, -meia, meia, (i) => {
-    const parte = Math.abs(i) / meia;
-    return ladoDosBoxes * (parte > 0.8 ? 26 + mais + 18 * ((1 - parte) / 0.2) : 44 + mais);
-  });
-  embaixo.push({ caminho: pitLane, contorno: escurecer('#2f2f35', tom), largura: 11 });
+  // Pit lane e boxes: sai da pista e volta para ela em rampa, com as linhas do limitador.
+  const metros = Math.max(1, comprimento * 1000);
+  const daMetragem = (m: number) => (m / metros) * AMOSTRAS;
+  const naFaixa = (m: number) => {
+    const k = lane ? dentroDoPit(lane, m) : 1;
+    const naBorda = pista.largura / 2 - 5;
+    return ladoDosBoxes * (naBorda + (PIT_NO_2D.faixa + mais - naBorda) * k);
+  };
+  if (lane) {
+    const pitLane = new Path2D();
+    const de = Math.floor(daMetragem(lane.liga - lane.rampa));
+    const ate = Math.ceil(daMetragem(lane.desliga + lane.rampa));
+    for (let i = de; i <= ate; i += 1) {
+      const [px, py] = aoLado(a, i, naFaixa((i / AMOSTRAS) * metros));
+      if (i === de) pitLane.moveTo(px, py);
+      else pitLane.lineTo(px, py);
+    }
+    embaixo.push({ caminho: pitLane, contorno: escurecer('#2f2f35', tom), largura: 13 });
+    const linhas = new Path2D();
+    for (const m of [lane.liga, lane.desliga]) {
+      const i = Math.round(daMetragem(m));
+      const [px, py] = aoLado(a, i, naFaixa(m) - 6.5);
+      const [qx, qy] = aoLado(a, i, naFaixa(m) + 6.5);
+      linhas.moveTo(px, py);
+      linhas.lineTo(qx, qy);
+    }
+    embaixo.push({ caminho: linhas, contorno: '#f2f2f2', largura: 1.4 });
+  }
   const boxes = CORES_DOS_BOXES.map(() => new Path2D());
   const garagens = new Path2D();
+  let voltaNoMundo = 0;
+  for (let i = 0; i < AMOSTRAS; i += 1)
+    voltaNoMundo += Math.hypot(em(a.x, i + 1) - em(a.x, i), em(a.y, i + 1) - em(a.y, i));
+  const larguraDoBox = lane
+    ? ((lane.ultimoBox - lane.primeiroBox) / 21 / metros) * voltaNoMundo * 0.94
+    : 6;
   for (let k = 0; k < 22; k += 1) {
-    const i = -Math.round(meia * 0.7) + Math.round((k / 21) * meia * 1.4);
-    const [px, py] = aoLado(a, i, ladoDosBoxes * (56 + mais));
+    const m = lane ? lugarDoBox(lane, k / 21) : (k / 21 - 0.5) * 250;
+    const f = daMetragem(m);
+    const i = Math.floor(f);
+    const [ax, ay] = aoLado(a, i, ladoDosBoxes * (PIT_NO_2D.garagem + mais));
+    const [bx, by] = aoLado(a, i + 1, ladoDosBoxes * (PIT_NO_2D.garagem + mais));
+    const px = ax + (bx - ax) * (f - i);
+    const py = ay + (by - ay) * (f - i);
     const angulo = Math.atan2(em(a.ty, i), em(a.tx, i));
-    retanguloGirado(garagens, px, py, angulo, 6, 8);
+    retanguloGirado(garagens, px, py, angulo, larguraDoBox, 8);
     const daEquipe = boxes[Math.floor(k / 2) % CORES_DOS_BOXES.length];
-    if (daEquipe) retanguloGirado(daEquipe, px, py, angulo, 6, 8);
+    if (daEquipe) retanguloGirado(daEquipe, px, py, angulo, larguraDoBox, 8);
   }
   embaixo.push({ caminho: garagens, preencher: '#55565e' });
   boxes.forEach((caminho, k) =>

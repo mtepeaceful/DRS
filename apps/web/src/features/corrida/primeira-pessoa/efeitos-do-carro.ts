@@ -4,10 +4,12 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- índices das tabelas de partículas são sempre válidos */
 import * as THREE from 'three';
 import { COR_DO_COMPOSTO } from '../ao-vivo/pitPop';
+import { camera } from './cameras';
 import { cena } from './cena';
 import { QUALIDADE } from './qualidade';
 import type { Carro } from './carros';
 import { CLIMA } from './clima';
+import { PERFIL_VISUAL } from './perfil-da-pista';
 
 type Composto = keyof typeof COR_DO_COMPOSTO;
 
@@ -17,6 +19,8 @@ interface Roupa {
   luz: THREE.MeshBasicMaterial;
   /** O brilho vermelho da luz de chuva no spray (só na chuva). */
   halo: THREE.SpriteMaterial;
+  /** A luz de chuva espelhada no asfalto molhado. */
+  espelho: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null;
   borrao: THREE.MeshBasicMaterial;
   /** O assoalho, no carro (onde saem as faíscas). */
   assoalho: { x0: number; x1: number; y: number };
@@ -40,6 +44,35 @@ const TEXTURA_DO_HALO = (() => {
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 })();
+
+/** A luz de trás do carro, no próprio carro: altura do chão (m). */
+const ALTURA_DA_LUZ = 0.48;
+/** O reflexo da luz no chão: um risco macio, mais forte no meio. */
+const CHAO_ESPELHADO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const olho = new THREE.Vector3();
+/**
+ * O reflexo fica entre a luz e a câmera, no ponto em que o asfalto faz espelho, e se estica
+ * na direção dela (água sobre asfalto áspero, não vidro).
+ */
+function espelharLuz(c: Carro, espelho: NonNullable<Roupa['espelho']>, forca: number) {
+  const luz = espelho.userData.luz as { x: number; chao: number };
+  c.raiz.worldToLocal(olho.copy(camera.position));
+  const dx = olho.x - luz.x;
+  const longe = Math.hypot(dx, olho.z);
+  const alto = Math.max(0.2, olho.y - luz.chao);
+  espelho.visible = forca > 0.01 && longe > 1.5 && longe < 160;
+  if (!espelho.visible) return;
+  const noEspelho = (longe * ALTURA_DA_LUZ) / (ALTURA_DA_LUZ + alto);
+  const metade = Math.min(noEspelho, 1 + longe * 0.2);
+  espelho.position.set(
+    luz.x + (dx / longe) * noEspelho,
+    luz.chao + 0.015,
+    (olho.z / longe) * noEspelho,
+  );
+  espelho.rotation.y = -Math.atan2(olho.z, dx);
+  espelho.scale.set(metade * 2, 1, 0.45);
+  espelho.material.opacity = forca;
+}
 
 /** O disco de freio em brasa, do lado de dentro da roda (aparece pelos raios do aro). */
 function discoDeFreio(
@@ -198,13 +231,33 @@ export function vestirCarro(c: Carro) {
     }
     if (LIGADO) discoDeFreio(giro, r, zMin, zMax, disco);
   }
+  c.raiz.userData.chao = chao;
+  let espelho: Roupa['espelho'] = null;
   if (LIGADO) {
+    espelho = new THREE.Mesh(
+      CHAO_ESPELHADO,
+      new THREE.MeshBasicMaterial({
+        map: TEXTURA_DO_HALO,
+        color: '#ff2a1a',
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -8,
+        polygonOffsetUnits: -8,
+      }),
+    );
+    espelho.userData.luz = { x: caixa.min.x + 0.2, chao };
+    espelho.visible = false;
+    espelho.renderOrder = 2;
+    c.raiz.add(espelho);
     const lampada = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.16), luz);
-    lampada.position.set(caixa.min.x + 0.32, chao + 0.48, 0);
+    lampada.position.set(caixa.min.x + 0.32, chao + ALTURA_DA_LUZ, 0);
     c.raiz.add(lampada);
     const brilho = new THREE.Sprite(halo);
     brilho.scale.set(0.9, 0.6, 1);
-    brilho.position.set(caixa.min.x + 0.2, chao + 0.48, 0);
+    brilho.position.set(caixa.min.x + 0.2, chao + ALTURA_DA_LUZ, 0);
     c.raiz.add(brilho);
   }
   roupas.set(c, {
@@ -212,6 +265,7 @@ export function vestirCarro(c: Carro) {
     disco,
     luz,
     halo,
+    espelho,
     borrao,
     assoalho: { x0: caixa.min.x + 1.2, x1: caixa.min.x + 2.6, y: chao + 0.02 },
     composto: '',
@@ -304,14 +358,23 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, co
   const alvo = kmh > 80 ? Math.min(1, Math.max(0, (-gLong - 2.5) / 2.5)) : 0;
   r.brasa += (alvo - r.brasa) * Math.min(1, dt * (alvo > r.brasa ? 5 : 0.8));
   const b = r.brasa;
-  r.disco.color.setRGB(1.6 * b, 0.45 * b * b, 0.06 * b * b);
+  r.disco.color.setRGB(3.2 * b, 0.8 * b * b, 0.1 * b * b);
   // Luz de chuva: pisca sempre na chuva; no seco, pisca recarregando na freada.
   const recarga = gLong < -1.2 && kmh > 60;
   const acesa = (CLIMA.chuva > 0.3 || recarga) && Math.floor(r.relogio * 4) % 2 === 0;
-  if (acesa) r.luz.color.setRGB(1, 0.12, 0.08);
-  else r.luz.color.set('#2a0505');
+  // Mais clara que o branco da tela: é o que o brilho da noite pega.
+  if (acesa) r.luz.color.setRGB(7, 0.35, 0.2);
+  else r.luz.color.setRGB(0.023, 0.002, 0.002);
   // Na chuva a luz acende o spray em volta (o vermelho que se vê de longe na TV).
   r.halo.opacity = acesa ? Math.min(1, CLIMA.chuva) * 0.55 : 0;
+  if (r.espelho)
+    espelharLuz(
+      c,
+      r.espelho,
+      acesa && c.raiz.visible
+        ? CLIMA.molhado.value * PERFIL_VISUAL.efeitos.reflexoDasLuzes * 0.55
+        : 0,
+    );
   // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e
   // ele bate no fundo das compressões (descida que vira subida, ondulação) ou mergulha
   // numa freada muito forte. Em reta lisa, nada.

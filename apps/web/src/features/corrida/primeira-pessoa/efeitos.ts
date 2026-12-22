@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { CHUVA, q } from './contexto';
+import { q } from './contexto';
 import { cena, leve, renderer } from './cena';
 import { solDir } from './ceu';
 import { SOL } from './luz';
@@ -15,8 +15,9 @@ import { QUALIDADE } from './qualidade';
 import { CLIMA } from './clima';
 import { camera } from './cameras';
 import { MIRAGEM } from './ambientacao';
-import { AMBIENTE } from './ambiente';
+import { AMBIENTE, type QuadroVisual } from './ambiente';
 import type { Acerto } from './perfil';
+import { ABRIGO } from './particulas';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
 export type { Acerto };
@@ -54,14 +55,17 @@ export const brilho = new UnrealBloomPass(
   E.brilho.raio,
   E.brilho.limiar,
 );
-// Brilho: à noite (de dia o céu claro virava névoa branca).
+// Brilho: à noite, e só no que tem luz própria (o limiar do perfil fica acima do branco).
 if (!leve && (q.get('brilho') === '1' || E.brilho.ligado)) compositor.addPass(brilho);
 export const lente = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
     velocidade: { value: 0 },
     amostras: { value: leve ? 4 : 10 },
-    chuva: { value: CHUVA ? 1 : 0 },
+    // Água na lente (0 a 1), o relógio das gotas e a proporção da tela.
+    agua: { value: 0 },
+    gotas: { value: new THREE.Vector2() },
+    proporcao: { value: innerWidth / innerHeight },
     tempo: { value: 0 },
     // Raios de sol: onde o sol está na tela (0..1) e a força (entardecer forte, dia de leve).
     solTela: { value: new THREE.Vector2(0.5, 0.5) },
@@ -73,8 +77,40 @@ export const lente = new ShaderPass({
   },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float chuva; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; uniform vec4 nitido; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float agua; uniform vec2 gotas; uniform float proporcao; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; uniform vec4 nitido; varying vec2 vUv;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  // Gotas pousadas na lente: nascem cheias, encolhem e voltam em outro lugar. Devolve onde o
+  // ponto está dentro da gota (-1 a 1) e quanto dela existe ali.
+  vec3 pousadas(vec2 p, float n, float quantas, float tamanho){
+    vec2 g = p*n; vec2 cel = floor(g);
+    float s = h(cel + n);
+    float t = gotas.x*(0.14 + 0.2*s) + s*17.0;
+    float vez = floor(t); float vida = t - vez;
+    float existe = step(h(cel*1.31 + vez*1.7 + n), quantas);
+    vec2 meio = 0.32 + 0.36*vec2(h(cel + vez*3.1), h(cel + vez*5.3 + 9.0));
+    vec2 rel = g - cel - meio;
+    float acaso = h(cel + vez + 2.0);
+    // Contorno torto, cada gota de um jeito: água de verdade não faz círculo.
+    float volta = atan(rel.y, rel.x);
+    float raio = tamanho*(0.3 + 0.7*acaso*acaso)*(1.0 + 0.24*sin(volta*2.0 + s*20.0) + 0.14*sin(volta*3.0 + acaso*30.0));
+    raio *= smoothstep(0.0, 0.03, vida)*(1.0 - 0.6*smoothstep(0.35, 1.0, vida));
+    vec2 dentro = rel/max(raio, 0.001);
+    return vec3(dentro, existe*(1.0 - smoothstep(0.55, 1.0, length(dentro)))*(1.0 - smoothstep(0.85, 1.0, vida)));
+  }
+  // Com o carro rápido o vento arrasta a água do meio para a borda, em fios finos.
+  vec3 escorrendo(vec2 d, float r){
+    float a = atan(d.y, d.x)*12.7324; float fio = floor(a);
+    float s = h(vec2(fio, 4.0));
+    float t = gotas.y*(0.35 + 0.5*s) + s*23.0;
+    float vez = floor(t); float vida = t - vez;
+    float existe = step(h(vec2(fio, vez + 1.0)), 0.3*velocidade);
+    float cabeca = mix(0.2, 1.15, vida*vida);
+    float lado = (fract(a) - 0.5)*r*0.0785/0.0045;
+    float atras = (cabeca - r)/(0.05 + 0.12*vida);
+    float largura = mix(1.0, 0.25, clamp(atras, 0.0, 1.0));
+    float corpo = smoothstep(-0.06, 0.0, atras)*(1.0 - smoothstep(0.5, 1.0, atras));
+    return vec3(normalize(d + 1e-4).yx*vec2(-1.0, 1.0)*lado, existe*corpo*(1.0 - smoothstep(largura*0.6, largura, abs(lado))));
+  }
   void main(){
     vec2 uv = vUv;
     if (miragem.y > 0.0) {
@@ -83,13 +119,30 @@ export const lente = new ShaderPass({
       uv.x += sin(uv.y * 520.0 + tempo * 7.0) * 0.0016 * faixa * miragem.y;
       uv.y += cos(uv.x * 300.0 + tempo * 5.0) * 0.0009 * faixa * miragem.y;
     }
-    vec2 centro = vec2(0.5,0.55); vec2 d = uv-centro; float r = length(d);
-    // Borrão radial nas bordas e mais forte no chão perto da câmera (asfalto passando rápido).
-    float forca = velocidade*(smoothstep(0.18,0.75,r)*0.045 + smoothstep(0.32,0.0,uv.y)*0.035);
-    // O carro em foco não borra (nem separa as cores): só a pista e o cenário.
+    vec2 centro = vec2(0.5,0.55);
+    // O carro em foco fica sempre nítido: sem borrão, sem separar as cores e sem gota na frente.
     vec2 folga = vec2(0.03);
     vec2 dentroDoCarro = smoothstep(nitido.xy - folga, nitido.xy, uv) * smoothstep(nitido.zw + folga, nitido.zw, uv);
     float carro = dentroDoCarro.x * dentroDoCarro.y;
+    float bordaDaGota = 0.0;
+    if (agua > 0.01) {
+      // A gota é uma lente: mostra a cena em volta de cabeça para baixo, sem cor própria.
+      vec2 p = vec2(uv.x*proporcao, uv.y);
+      vec2 dl = vec2((uv.x - centro.x)*proporcao, uv.y - centro.y);
+      vec3 grande = pousadas(p, 11.0, 0.16*agua, 0.2);
+      vec3 miuda = pousadas(p + 3.7, 26.0, 0.2*agua, 0.24);
+      vec3 fio = escorrendo(dl, length(dl));
+      vec3 gota = grande.z > 0.0 ? grande : miuda;
+      float forcaDaGota = grande.z > 0.0 ? 0.045 : 0.025;
+      if (fio.z > gota.z) { gota = fio; forcaDaGota = 0.03; }
+      gota.z *= 1.0 - carro;
+      uv -= gota.xy*vec2(1.0/proporcao, 1.0)*forcaDaGota*gota.z;
+      uv = clamp(uv, 0.001, 0.999);
+      bordaDaGota = gota.z*smoothstep(0.45, 0.95, length(gota.xy));
+    }
+    vec2 d = uv-centro; float r = length(d);
+    // Borrão radial nas bordas e mais forte no chão perto da câmera (asfalto passando rápido).
+    float forca = velocidade*(smoothstep(0.18,0.75,r)*0.045 + smoothstep(0.32,0.0,uv.y)*0.035);
     forca *= 1.0 - carro;
     float separar = 0.0025 * (1.0 - carro);
     vec3 cor = vec3(0.0); float soma = 0.0;
@@ -105,32 +158,7 @@ export const lente = new ShaderPass({
       float perto = smoothstep(0.55, 0.0, length((vUv - solTela)*vec2(1.6,1.0)));
       cor += vec3(1.0,0.78,0.5) * luz/24.0 * raios * perto * perto;
     }
-    if (chuva > 0.01) {
-      // Riscos de chuva passando pela tela (rápidos, finos, inclinados pela velocidade).
-      vec2 p = vec2(vUv.x*90.0 + vUv.y*(8.0+velocidade*20.0), vUv.y*3.0 + tempo*6.0);
-      float coluna = floor(p.x); float fase = h(vec2(coluna,1.0));
-      float gota = smoothstep(0.92,1.0,fract(p.y + fase*7.0)) * step(1.0 - 0.22*chuva, fase) * smoothstep(0.45,0.0,abs(fract(p.x)-0.5));
-      cor = mix(cor, vec3(0.82,0.86,0.9), gota*0.2);
-      cor = mix(cor, vec3(0.6,0.64,0.68), 0.12*chuva);
-      // Gotas na lente: cada gota distorce o que está atrás (lente de água) e, com o carro
-      // rápido, escorre para fora do meio da tela até sumir.
-      vec2 g = vUv*vec2(16.0,9.0);
-      vec2 cel = floor(g); vec2 f = fract(g)-0.5;
-      float sorteio = h(cel+3.7);
-      float vida = fract(tempo*(0.08+velocidade*0.25) + sorteio*7.0);
-      vec2 meio = (vec2(h(cel+1.3), h(cel+8.1))-0.5)*0.5 + normalize(d+1e-4)*vida*velocidade*0.9;
-      float raio = mix(0.1,0.26,h(cel+5.0))*(1.0-vida*0.5);
-      float dd = length(f-meio);
-      float existe = step(sorteio, ${(0.28 * E.gotasNaLente).toFixed(4)}*chuva);
-      float dentro = existe*smoothstep(raio, raio*0.8, dd);
-      // A gota clareia e amacia o que está atrás, com um brilho no alto e a borda escura.
-      vec2 rel = (f-meio)/max(raio,0.01);
-      float brilho = smoothstep(0.35, 0.0, length(rel - vec2(-0.3, 0.35)));
-      float borda = existe*smoothstep(raio*0.6, raio, dd)*smoothstep(raio*1.08, raio*0.95, dd);
-      cor = mix(cor, cor*1.08 + 0.03, dentro*0.8);
-      cor += dentro*brilho*0.25;
-      cor *= 1.0 - borda*0.18;
-    }
+    cor *= 1.0 - 0.12*bordaDaGota;
     float vin = smoothstep(0.95,0.35,r);
     cor *= mix(0.72,1.0,vin);
     gl_FragColor = vec4(cor,1.0);
@@ -203,39 +231,59 @@ export const cor = new ShaderPass({
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float saturacao; uniform float contraste; uniform vec3 sombra; uniform vec3 luz; uniform float grao; uniform float clarear; uniform float tempo; varying vec2 vUv;
+  const float MEIO = 0.42;
   void main(){
     vec3 c = texture2D(tDiffuse,vUv).rgb * clarear;
     float l = dot(c, vec3(0.299,0.587,0.114));
     c = mix(vec3(l), c, saturacao);
-    c = (c - 0.5) * contraste + 0.5;
+    // Contraste em curva, girando no cinza médio: claro e escuro se afastam sem esmagar o preto
+    // nem estourar o branco.
+    c = clamp(c, 0.0, 1.0);
+    c = mix(1.0 - (1.0 - MEIO) * pow((1.0 - c) / (1.0 - MEIO), vec3(contraste)), MEIO * pow(c / MEIO, vec3(contraste)), step(c, vec3(MEIO)));
     c *= mix(sombra, luz, smoothstep(0.0, 0.8, l));
     float n = fract(sin(dot(vUv * 913.0 + tempo, vec2(12.9898,78.233))) * 43758.5453) - 0.5;
     c += n * grao;
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
   }`,
 });
-/** Põe um acerto de cor (modo foto e clima). */
-export function usarAcerto(nome: Acerto) {
-  const a = ACERTOS[nome];
+type Canal = readonly [number, number, number];
+const misturar = (v: THREE.IUniform, a: Canal, b: Canal, t: number) => {
+  (v.value as THREE.Vector3).set(
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  );
+};
+/** Põe o acerto de cor `de`, já `t` (0 a 1) do caminho até o `para`. */
+function porAcerto(de: Acerto, para: Acerto = de, t = 0) {
+  const a = ACERTOS[de];
+  const b = ACERTOS[para];
   const u = cor.uniforms as Record<
     'saturacao' | 'contraste' | 'sombra' | 'luz' | 'grao',
     THREE.IUniform
   >;
-  u.saturacao.value = a.saturacao;
-  u.contraste.value = a.contraste;
-  (u.sombra.value as THREE.Vector3).set(a.sombra[0], a.sombra[1], a.sombra[2]);
-  (u.luz.value as THREE.Vector3).set(a.luz[0], a.luz[1], a.luz[2]);
-  u.grao.value = a.grao;
+  u.saturacao.value = a.saturacao + (b.saturacao - a.saturacao) * t;
+  u.contraste.value = a.contraste + (b.contraste - a.contraste) * t;
+  misturar(u.sombra, a.sombra, b.sombra, t);
+  misturar(u.luz, a.luz, b.luz, t);
+  u.grao.value = a.grao + (b.grao - a.grao) * t;
+}
+/** Alguém escolheu o acerto (modo foto ou ?lut=): o clima não troca mais. */
+let escolhido = false;
+export function usarAcerto(nome: Acerto) {
+  escolhido = true;
+  porAcerto(nome);
 }
 const pedido = q.get('lut');
-usarAcerto(pedido && pedido in ACERTOS ? (pedido as Acerto) : E.acerto);
+if (pedido && pedido in ACERTOS) usarAcerto(pedido as Acerto);
+else porAcerto(E.acerto);
 compositor.addPass(cor);
-/** A tempestade chegou no meio da corrida: o acerto de cor troca uma vez só. */
-let acertoDaChuva = false;
+/** O acerto de cor vai junto com o céu fechando (e volta quando ele abre). */
+let nubladoAntes = 0;
 export function acertoPeloClima() {
-  if (!CLIMA.podeMudar || acertoDaChuva || CLIMA.nublado <= 0.5) return;
-  acertoDaChuva = true;
-  usarAcerto(E.acertoDaChuva);
+  if (escolhido || !CLIMA.podeMudar || CLIMA.nublado === nubladoAntes) return;
+  nubladoAntes = CLIMA.nublado;
+  porAcerto(E.acerto, E.acertoDaChuva, nubladoAntes);
 }
 AMBIENTE.registrar({
   nome: 'compositor',
@@ -250,8 +298,18 @@ AMBIENTE.registrar({
 // Raios de sol (entardecer) e miragem: o motor chama antes de desenhar.
 const FORCA_DOS_RAIOS = QUALIDADE.atmosfera ? E.raiosDeSol : 0;
 const ponto = new THREE.Vector3();
-export function prepararLente() {
-  (lente.uniforms.chuva as THREE.IUniform<number>).value = CLIMA.chuva;
+export function prepararLente(v: QuadroVisual) {
+  ABRIGO.value += ((v.noTunel ? 1 : 0) - ABRIGO.value) * Math.min(1, v.dt * 4);
+  const agua = lente.uniforms as {
+    agua: THREE.IUniform<number>;
+    gotas: THREE.IUniform<THREE.Vector2>;
+    proporcao: THREE.IUniform<number>;
+  };
+  agua.agua.value = CLIMA.chuva * E.gotasNaLente * (1 - ABRIGO.value);
+  // Somado quadro a quadro: com tempo × velocidade, acelerar fazia as gotas pularem.
+  agua.gotas.value.x += v.dt * (1 + v.borrao * 2);
+  agua.gotas.value.y += v.dt * (0.6 + v.borrao);
+  agua.proporcao.value = v.camera.aspect;
   const tempoDoGrao = cor.uniforms.tempo as THREE.IUniform<number>;
   tempoDoGrao.value = (tempoDoGrao.value + 0.37) % 97;
   const u = lente.uniforms as Record<'solTela' | 'raios' | 'miragem', THREE.IUniform>;

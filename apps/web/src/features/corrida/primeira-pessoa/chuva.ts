@@ -1,76 +1,91 @@
-// 1ª pessoa: a chuva. Pingos caindo em volta da câmera e spray atrás dos carros; os dois
-// seguem o clima ao vivo (clima.ts): somem no seco e aparecem quando a chuva chega.
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+// 1ª pessoa: a chuva. Pingos caindo em volta da câmera, spray atrás dos carros e, no seco, a
+// poeira que eles levantam. Tudo segue o clima ao vivo (clima.ts) e a velocidade de cada carro.
 import * as THREE from 'three';
 import { CHUVA } from './contexto';
 import { cena, leve } from './cena';
+import { camera } from './cameras';
 import { CLIMA } from './clima';
-import { tela } from './texturas';
+import { ABRIGO, LUZ_DO_AR, NASCE, nascer } from './particulas';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
 const E = PERFIL_VISUAL.efeitos;
 
-// ---------- chuva: spray atrás dos carros ----------
-export const spray = (() => {
-  if (!CHUVA && (!CLIMA.podeMudar || leve)) return null;
-  const [c, g] = tela(64);
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(225,230,235,0.5)');
-  gr.addColorStop(1, 'rgba(225,230,235,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
-  const MAX = 400;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX * 3), 3));
-  const pts = new THREE.Points(
-    geo,
-    new THREE.PointsMaterial({
-      map: t,
-      size: 2.4,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.22 * E.spray,
-      sizeAttenuation: true,
-      color: '#cfd6dc',
-    }),
-  );
-  pts.frustumCulled = false;
-  cena.add(pts);
-  const vida = new Float32Array(MAX);
-  const vel = new Float32Array(MAX * 3);
-  let prox = 0;
-  return {
-    soltar(x: number, y: number, z: number, vx: number, vz: number) {
-      const k = prox++ % MAX;
-      const P = geo.attributes.position!.array as Float32Array;
-      P.set([x + (Math.random() - 0.5) * 1.6, y, z + (Math.random() - 0.5) * 1.6], k * 3);
-      vel.set(
-        [
-          vx * 0.35 + (Math.random() - 0.5) * 2,
-          1 + Math.random() * 1.5,
-          vz * 0.35 + (Math.random() - 0.5) * 2,
-        ],
-        k * 3,
-      );
-      vida[k] = 0.9;
-    },
-    passo(dt: number) {
-      const P = geo.attributes.position!.array as Float32Array;
-      for (let k = 0; k < MAX; k += 1) {
-        if (vida[k]! <= 0) {
-          P[k * 3 + 1] = -100;
-          continue;
-        }
-        vida[k] = vida[k]! - dt;
-        P[k * 3] = P[k * 3]! + vel[k * 3]! * dt;
-        P[k * 3 + 1] = P[k * 3 + 1]! + vel[k * 3 + 1]! * dt;
-        P[k * 3 + 2] = P[k * 3 + 2]! + vel[k * 3 + 2]! * dt;
-      }
-      geo.attributes.position!.needsUpdate = true;
-    },
+// ---------- atrás dos carros: spray no molhado, poeira no seco ----------
+let dtAgora = 0;
+/** O relógio do que os carros soltam: a quantidade é por segundo, não por quadro. */
+export const spray = {
+  passo(dt: number) {
+    dtAgora = dt;
+  },
+};
+const COR_DO_SPRAY = new THREE.Color(0.95, 0.97, 1);
+const COR_DA_POEIRA = new THREE.Color(PERFIL_VISUAL.superficie.corDaPoeira);
+/** Até onde (m) um carro solta spray: mais longe a névoa já esconde. */
+const ALCANCE = leve ? 140 : 320;
+const POR_SEGUNDO = leve ? 14 : 46;
+/** De onde sai: as duas rodas de trás e o difusor (que joga mais alto). */
+const SAIDAS = [
+  { lado: -0.8, alto: 0.25, sobe: 1.6, abre: 1.6 },
+  { lado: 0.8, alto: 0.25, sobe: 1.6, abre: 1.6 },
+  { lado: 0, alto: 0.45, sobe: 3.4, abre: 0.9 },
+] as const;
+const inteiro = (n: number) => Math.floor(n + Math.random());
+
+/** O que um carro levanta neste quadro. Chamar para cada carro, depois de ele andar. */
+export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
+  if (dtAgora <= 0 || kmh <= 60 || !raiz.visible) return;
+  const longe = raiz.position.distanceTo(camera.position);
+  if (longe > ALCANCE) return;
+  const molhado = CLIMA.molhado.value * (1 - CLIMA.linhaSeca.value * 0.6);
+  const v = kmh / 3.6;
+  const cos = Math.cos(raiz.rotation.y);
+  const sen = -Math.sin(raiz.rotation.y);
+  const chao = raiz.position.y + ((raiz.userData.chao as number | undefined) ?? 0);
+  // De longe, menos nuvens e maiores: a mesma cara com menos trabalho.
+  const detalhe = 1 - 0.6 * Math.min(1, longe / ALCANCE);
+  const soltar = (saida: (typeof SAIDAS)[number], arrasto: number) => {
+    // Espalhadas no caminho que o carro andou no quadro: sem isto o rastro sai em bolinhas.
+    const tras = 2.5 + Math.random() * v * dtAgora;
+    const lado = saida.lado + (Math.random() - 0.5) * 0.5;
+    const abre = Math.sign(saida.lado) * saida.abre * Math.random() + (Math.random() - 0.5) * 2;
+    NASCE.x = raiz.position.x - cos * tras - sen * lado;
+    NASCE.z = raiz.position.z - sen * tras + cos * lado;
+    NASCE.y = chao + saida.alto;
+    NASCE.vx = cos * v * arrasto - sen * abre;
+    NASCE.vz = sen * v * arrasto + cos * abre;
+    NASCE.chao = chao;
+    nascer();
   };
-})();
+  if (molhado > 0.03 && E.spray > 0) {
+    const rapido = Math.min(1, kmh / 280);
+    const quantas = inteiro(POR_SEGUNDO * detalhe * (0.35 + 0.65 * rapido) * dtAgora);
+    for (let k = 0; k < quantas; k += 1) {
+      const saida = SAIDAS[Math.floor(Math.random() * SAIDAS.length)] ?? SAIDAS[0];
+      NASCE.vy = saida.sobe * (0.5 + rapido) * (0.6 + Math.random() * 0.8);
+      NASCE.dura = 0.9 + rapido * (0.7 + Math.random() * 0.7);
+      NASCE.tamanho = 0.7;
+      NASCE.tamanhoNoFim = (2.2 + 2.6 * rapido) / Math.sqrt(detalhe);
+      NASCE.freio = 1.6;
+      NASCE.cor.copy(COR_DO_SPRAY);
+      NASCE.forca = Math.min(1, 0.85 * E.spray * molhado * (0.3 + 0.7 * rapido));
+      soltar(saida, 0.3 + Math.random() * 0.25);
+    }
+  }
+  const seco = 1 - CLIMA.molhado.value * 4;
+  if (E.poeiraNoRastro > 0 && seco > 0 && kmh > 120) {
+    const quantas = inteiro(POR_SEGUNDO * 0.5 * detalhe * dtAgora);
+    for (let k = 0; k < quantas; k += 1) {
+      NASCE.vy = 0.4 + Math.random() * 0.7;
+      NASCE.dura = 0.9 + Math.random() * 0.8;
+      NASCE.tamanho = 0.5;
+      NASCE.tamanhoNoFim = 2.6;
+      NASCE.freio = 2;
+      NASCE.cor.copy(COR_DA_POEIRA);
+      NASCE.forca = 0.3 * E.poeiraNoRastro * seco * Math.min(1, kmh / 300);
+      soltar(SAIDAS[Math.random() < 0.5 ? 0 : 1], 0.15 + Math.random() * 0.2);
+    }
+  }
+}
 
 // ---------- pingos caindo: riscos finos numa caixa que anda com a câmera (tudo no shader) ----------
 const PINGOS = leve ? 1200 : 4000;
@@ -96,22 +111,24 @@ const pingos = (() => {
       caixa: { value: CAIXA },
       vento: { value: new THREE.Vector3() },
       forca: { value: 0 },
+      luz: LUZ_DO_AR,
     },
     vertexShader: `uniform vec3 andou; uniform vec3 centro; uniform vec3 caixa; uniform vec3 vento;
     attribute float ponta; varying float vPonta; varying float vLonge;
     void main(){
       vec3 queda = vec3(0.0, -11.0, 0.0) - vento;
       vec3 p = mod(position + andou - centro + caixa * 0.5, caixa) + centro - caixa * 0.5;
-      p += normalize(queda) * ponta * 0.55;
+      // O risco é o quanto o pingo andou com o obturador aberto: com o carro rápido, estica.
+      p += normalize(queda) * ponta * clamp(length(queda) * 0.034, 0.3, 1.1);
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       vPonta = ponta; vLonge = -mv.z;
       gl_Position = projectionMatrix * mv;
     }`,
-    fragmentShader: `uniform float forca; varying float vPonta; varying float vLonge;
+    fragmentShader: `uniform float forca; uniform vec3 luz; varying float vPonta; varying float vLonge;
     void main(){
       // Colado na câmera o risco vira uma linha atravessando a tela: some antes.
-      float a = forca * (0.18 + 0.22 * vPonta) * smoothstep(30.0, 2.0, vLonge) * smoothstep(1.2, 3.0, vLonge);
-      gl_FragColor = vec4(vec3(0.78, 0.82, 0.86), a);
+      float a = forca * (0.3 + 0.35 * vPonta) * smoothstep(30.0, 2.0, vLonge) * smoothstep(1.2, 3.0, vLonge);
+      gl_FragColor = vec4(luz * 1.35, a);
     }`,
     transparent: true,
     depthWrite: false,
@@ -131,8 +148,9 @@ export function animarChuva(dt: number, camera: THREE.Camera, vx: number, vz: nu
     'andou' | 'centro' | 'vento' | 'forca',
     THREE.IUniform
   >;
-  pingos.linhas.visible = CLIMA.chuva > 0.01;
-  u.forca.value = CLIMA.chuva * E.pingos;
+  const forca = CLIMA.chuva * E.pingos * (1 - ABRIGO.value);
+  pingos.linhas.visible = forca > 0.01;
+  u.forca.value = forca;
   (u.centro.value as THREE.Vector3).copy(camera.position);
   // O carro anda contra a chuva: o pingo vem inclinado na direção da câmera.
   const vento = (u.vento.value as THREE.Vector3).set(vx * 0.25, 0, vz * 0.25);
@@ -141,15 +159,4 @@ export function animarChuva(dt: number, camera: THREE.Camera, vx: number, vz: nu
   andou.y = (andou.y - 11 * dt) % CAIXA.y;
   andou.z = (andou.z - vento.z * dt) % CAIXA.z;
   (u.andou.value as THREE.Vector3).copy(andou);
-}
-
-/** O spray de um carro neste quadro: sai de trás das rodas, na velocidade dele. */
-export function soltarSpray(raiz: THREE.Object3D, kmh: number) {
-  if (!spray || kmh <= 60 || !raiz.visible || Math.random() >= CLIMA.molhado.value) return;
-  const eixo = new THREE.Vector3(0, 1, 0);
-  const tras = new THREE.Vector3(-2.6, 0.3, 0)
-    .applyAxisAngle(eixo, raiz.rotation.y)
-    .add(raiz.position);
-  const v = new THREE.Vector3(kmh / 3.6, 0, 0).applyAxisAngle(eixo, raiz.rotation.y);
-  for (let k = 0; k < 3; k += 1) spray.soltar(tras.x, tras.y, tras.z, v.x, v.z);
 }

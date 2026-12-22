@@ -1,60 +1,22 @@
 // 1ª pessoa: o que o carro deixa para trás quando erra: fumaça de pneu, poeira da brita e da
-// grama, faíscas no muro e a marca de borracha no asfalto. Tudo em dois buffers fixos.
+// grama e a marca de borracha no asfalto.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- buffers fixos: os índices são sempre válidos */
 import * as THREE from 'three';
 import { cena, leve } from './cena';
-import { tela } from './texturas';
+import { NASCE, animarParticulas, nascer } from './particulas';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
-const MAX = leve ? 160 : 500;
-const pos = new Float32Array(MAX * 3).fill(-1e3);
-const cor = new Float32Array(MAX * 4);
-const tamanho = new Float32Array(MAX).fill(1);
-const vel = new Float32Array(MAX * 3);
-const vida = new Float32Array(MAX);
-const dura = new Float32Array(MAX).fill(1);
-const forca = new Float32Array(MAX);
-const geo = new THREE.BufferGeometry();
-geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-geo.setAttribute('color', new THREE.BufferAttribute(cor, 4));
-geo.setAttribute('tamanho', new THREE.BufferAttribute(tamanho, 1));
-const material = new THREE.PointsMaterial({
-  size: 1,
-  map: (() => {
-    const [c, g] = tela(64);
-    g.clearRect(0, 0, 64, 64);
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,0.7)');
-    gr.addColorStop(0.5, 'rgba(255,255,255,0.3)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(c);
-  })(),
-  vertexColors: true,
-  transparent: true,
-  depthWrite: false,
-  sizeAttenuation: true,
-});
-// Cada nuvem cresce enquanto some: o tamanho vem do ponto, não do material.
-material.onBeforeCompile = (s) => {
-  s.vertexShader = s.vertexShader
-    .replace('uniform float size;', 'uniform float size;\nattribute float tamanho;')
-    .replace('gl_PointSize = size;', 'gl_PointSize = size * tamanho;');
-};
-const nuvens = new THREE.Points(geo, material);
-nuvens.frustumCulled = false;
-nuvens.renderOrder = 6;
-cena.add(nuvens);
-
 export type TipoDeNuvem = 'fumaca' | 'brita' | 'grama';
-const CORES: Readonly<Record<TipoDeNuvem, readonly [number, number, number, number]>> = {
-  fumaca: [0.86, 0.87, 0.89, 0.8],
-  brita: [0.62, 0.54, 0.42, 0.75],
-  grama: [0.42, 0.36, 0.24, 0.65],
+const { corDaPoeira } = PERFIL_VISUAL.superficie;
+/** Cor (a da brita puxa para a da poeira do lugar) e força de cada nuvem. */
+const NUVENS: Readonly<Record<TipoDeNuvem, { cor: THREE.Color; forca: number }>> = {
+  fumaca: { cor: new THREE.Color('#eceef0'), forca: 0.85 },
+  brita: {
+    cor: new THREE.Color('#cbbd9f').lerp(new THREE.Color(corDaPoeira), 0.5),
+    forca: 0.8 * PERFIL_VISUAL.efeitos.poeira,
+  },
+  grama: { cor: new THREE.Color('#a39577'), forca: 0.7 * PERFIL_VISUAL.efeitos.poeira },
 };
-let proxima = 0;
-let vivas = 0;
 /** Uma nuvem em (x, y, z), andando com um pouco da velocidade do carro. */
 export function soltarNuvem(
   tipo: TipoDeNuvem,
@@ -64,23 +26,21 @@ export function soltarNuvem(
   vx: number,
   vz: number,
 ) {
-  const k = proxima;
-  proxima = (proxima + 1) % MAX;
-  pos.set([x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.6], k * 3);
-  vel.set(
-    [
-      vx * 0.25 + (Math.random() - 0.5) * 2,
-      0.5 + Math.random() * 1.2,
-      vz * 0.25 + (Math.random() - 0.5) * 2,
-    ],
-    k * 3,
-  );
-  dura[k] = vida[k] = tipo === 'fumaca' ? 1.6 + Math.random() * 0.8 : 1.3 + Math.random() * 0.9;
-  const [r, g, b, a] = CORES[tipo];
-  cor.set([r, g, b, 0], k * 4);
-  forca[k] = tipo === 'fumaca' ? a : a * PERFIL_VISUAL.efeitos.poeira;
-  tamanho[k] = 0.8;
-  vivas = Math.max(vivas, 1);
+  const { cor, forca } = NUVENS[tipo];
+  NASCE.x = x + (Math.random() - 0.5) * 0.6;
+  NASCE.y = y;
+  NASCE.z = z + (Math.random() - 0.5) * 0.6;
+  NASCE.vx = vx * 0.25 + (Math.random() - 0.5) * 2;
+  NASCE.vy = 0.5 + Math.random() * 1.2;
+  NASCE.vz = vz * 0.25 + (Math.random() - 0.5) * 2;
+  NASCE.chao = y - 0.3;
+  NASCE.dura = tipo === 'fumaca' ? 1.6 + Math.random() * 0.8 : 1.3 + Math.random() * 0.9;
+  NASCE.tamanho = 0.9;
+  NASCE.tamanhoNoFim = 4.3;
+  NASCE.freio = 1.4;
+  NASCE.cor.copy(cor);
+  NASCE.forca = Math.min(1, forca);
+  nascer();
 }
 
 // ---------- marcas de borracha ----------
@@ -148,25 +108,4 @@ export function riscar(dono: object, rodas: readonly PontoDaMarca[], ligado: boo
 }
 
 /** Uma vez por quadro. */
-export function animarRastros(dt: number) {
-  if (!vivas) return;
-  vivas = 0;
-  for (let k = 0; k < MAX; k += 1) {
-    if (vida[k]! <= 0) {
-      cor[k * 4 + 3] = 0;
-      pos[k * 3 + 1] = -1e3;
-      continue;
-    }
-    vivas += 1;
-    vida[k] = vida[k]! - dt;
-    for (let j = 0; j < 3; j += 1) {
-      const n = k * 3 + j;
-      vel[n] = vel[n]! * Math.max(0, 1 - dt * 1.4);
-      pos[n] = pos[n]! + vel[n]! * dt;
-    }
-    const f = Math.max(0, vida[k]! / dura[k]!);
-    tamanho[k] = 0.9 + (1 - f) * 3.4;
-    cor[k * 4 + 3] = forca[k]! * Math.min(1, (1 - f) * 8) * f;
-  }
-  for (const nome of ['position', 'color', 'tamanho']) geo.attributes[nome]!.needsUpdate = true;
-}
+export const animarRastros = animarParticulas;

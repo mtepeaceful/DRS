@@ -122,6 +122,10 @@ export interface PerfilDosEfeitos {
   pingos: number;
   poeira: number;
   gotasNaLente: number;
+  /** A poeira fina que os carros levantam da pista seca (0 = nada; deserto ~1). */
+  poeiraNoRastro: number;
+  /** A luz de chuva dos carros espelhada no asfalto molhado (1 = de fábrica). */
+  reflexoDasLuzes: number;
 }
 
 export interface PerfilVisual {

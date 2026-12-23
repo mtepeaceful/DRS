@@ -38,6 +38,8 @@ export interface PerfilDaSuperficie {
   grao: number;
   /** Quanto sobra do brilho do sol raspando no asfalto seco (1 = inteiro). */
   brilhoDoSol: number;
+  /** O mesmo com a pista molhada: à noite são os refletores, que virariam um espelho branco. */
+  brilhoMolhado: number;
   /** Quanto o asfalto espelha o céu: seco, e o que a pista molhada soma. */
   reflexoSeco: number;
   reflexoMolhado: number;

@@ -211,7 +211,7 @@ asfaltoPista.onBeforeCompile = (s) => {
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
       reflectedLight.indirectSpecular *= reflexo;
-      reflectedLight.directSpecular *= mix(${n(S.brilhoDoSol)}, 1.0, molhadoAqui);`,
+      reflectedLight.directSpecular *= mix(${n(S.brilhoDoSol)}, ${n(S.brilhoMolhado)}, molhadoAqui);`,
     );
 };
 asfaltoPista.customProgramCacheKey = () => 'asfalto-v4';

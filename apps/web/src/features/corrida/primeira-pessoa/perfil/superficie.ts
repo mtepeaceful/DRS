@@ -2,15 +2,18 @@
 import { comAjustes } from './juntar';
 import type { AjustesPorCircuito, Condicao, PerfilDaSuperficie } from './tipos';
 
-const fabrica = ({ marca }: Condicao): PerfilDaSuperficie => {
+const fabrica = ({ marca, hora, fotos }: Condicao): PerfilDaSuperficie => {
   const areia = marca === 'deserto' || marca === 'dunas';
+  const noite = hora === 'noite';
   return {
     refletancia: 0.072,
     grao: 0.45,
     brilhoDoSol: 0.6,
+    brilhoMolhado: noite ? (fotos ? 0.22 : 0.5) : 1,
     reflexoSeco: 0.6,
     reflexoMolhado: 0.42,
-    escurecerMolhado: 0.45,
+    // Nos níveis leves poucos refletores (ou nenhum) iluminam: escurecer mais apagaria a pista.
+    escurecerMolhado: noite && !fotos ? 0.12 : 0.45,
     asperezaMolhada: 0.32,
     pocas: { comeca: 0.58, cheia: 0.7, aspereza: 0.03, escurecer: 0.3 },
     borracha: 0.3,

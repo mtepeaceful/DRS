@@ -544,6 +544,33 @@ telaPop.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   apertarPorca();
 });
+/** A parada que já acabou e a hora em que o carro saiu: a cena dela não começa de novo. */
+let popFeito: { volta: number; saida: number } | null = null;
+/** Quem está no caminho do pit agora: onde, e o plano da parada. */
+type PlanosNoPit = Map<
+  number,
+  { onde: ReturnType<typeof ondeNoPit3D>; plano: ReturnType<typeof planoDe> }
+>;
+/**
+ * No ritmo da corrida, mas em cima da rampa: antes do ponto de frear ou logo depois de alcançar
+ * a corrida. Sem isto o carro ficava na linha ideal e pulava uns 15 m para o lado.
+ */
+function naRampaDoPit(
+  k: number,
+  volta: number,
+  plano: ReturnType<typeof planoDe>,
+  planos: PlanosNoPit,
+  noPit: Set<number>,
+) {
+  const naVolta = (t: number) =>
+    (posicaoNoRelogio(VOLTAS, k, t, circuito.tempoDaVolta, mapa).progresso - (volta - 1)) *
+    COMPRIMENTO;
+  const x = naVolta(relogio);
+  if (x <= PIT_DE || x >= PIT_ATE) return;
+  const v = Math.max(0, (x - naVolta(relogio - 0.05)) / 0.05);
+  planos.set(k, { onde: { x, v, parado: false, limitador: false, trabalho: null }, plano });
+  noPit.add(k);
+}
 /** A sua parada agora (u = relógio - trabalho) enquanto a cena dela dura. */
 function popNaTela() {
   if (!pop) return null;
@@ -559,7 +586,10 @@ function acharPitPop(p: ParadaNoPit | undefined) {
   }
   // A equipe começa quando o carro do 3D chega ao box (e espera o colega, se houver).
   const trabalho = p ? p.trabalho : 0;
-  if (p && relogio >= trabalho - ANTES_DO_PIT_POP && (!pop || pop.volta !== p.volta)) {
+  const comecou = p !== undefined && relogio >= trabalho - ANTES_DO_PIT_POP;
+  // O relógio voltou para antes da parada: ela vale de novo.
+  if (p && !comecou && popFeito?.volta === p.volta) popFeito = null;
+  if (p && comecou && popFeito?.volta !== p.volta && (!pop || pop.volta !== p.volta)) {
     pop = {
       volta: p.volta,
       trabalho,
@@ -579,12 +609,16 @@ function acharPitPop(p: ParadaNoPit | undefined) {
       }),
     };
   }
-  if (pop && !popNaTela() && pop.cena.liberado !== undefined) pop = null;
+  if (pop && !popNaTela() && pop.cena.liberado !== undefined) {
+    popFeito = { volta: pop.volta, saida: pop.trabalho + pop.cena.liberado };
+    pop = null;
+  }
 }
 /** Quando o seu carro sai do box: na hora em que a equipe libera (Infinity enquanto trabalha). */
 function saidaDoMeuBox(p: ParadaNoPit) {
   const agora = popNaTela();
-  if (!agora || agora.volta !== p.volta) return undefined;
+  if (!agora || agora.volta !== p.volta)
+    return popFeito?.volta === p.volta ? popFeito.saida : undefined;
   const liberado = agora.cena.liberado;
   return liberado === undefined ? Infinity : agora.trabalho + liberado;
 }
@@ -1205,20 +1239,25 @@ function quadro(agora: number) {
     const Q = quadroDaCorrida(DTO, VOLTAS, relogio, pista, mapa, { voce: VOCE });
     ultimoQuadro = Q;
     const noPit = new Set<number>();
-    const planos = new Map<
-      number,
-      { onde: ReturnType<typeof ondeNoPit3D>; plano: ReturnType<typeof planoDe> }
-    >();
+    const planos: PlanosNoPit = new Map();
     const minhaParada = PARADAS[VOCE]!.find(
       (x) => relogio >= x.entrada - 30 && relogio <= x.saida + 30,
     );
     acharPitPop(minhaParada);
     PARADAS.forEach((lista, k) => {
       for (const parada of lista) {
-        if (relogio < parada.entrada || relogio > parada.saida + 40) continue;
+        if (relogio < parada.entrada - 12) continue;
+        if (relogio < parada.entrada) {
+          naRampaDoPit(k, parada.volta, planoDe(k, parada), planos, noPit);
+          continue;
+        }
+        if (relogio > parada.saida + 40) continue;
         // A sua saída do box é a da equipe (o minigame): o carro fica até ela liberar.
         const plano = planoDe(k, parada, k === VOCE ? saidaDoMeuBox(parada) : undefined);
-        if (relogio > plano.saida && plano.largou !== Infinity) continue;
+        if (relogio > plano.saida && plano.largou !== Infinity) {
+          naRampaDoPit(k, parada.volta, plano, planos, noPit);
+          continue;
+        }
         const onde = ondeNoPit3D(plano, relogio);
         planos.set(k, { onde, plano });
         if (onde.x > PIT_DE && onde.x < PIT_ATE) noPit.add(k);

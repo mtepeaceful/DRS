@@ -99,6 +99,8 @@ node scripts/conferir-preservacao.mjs --dist /tmp/dist-antes --gravar /tmp/antes
 node scripts/conferir-preservacao.mjs --dist /tmp/dist-novo --contra /tmp/antes.json
 ```
 
+Quem mexe no visual do pit stop usa a área `box`, que trava onde o carro está, quando para, quando sai e quando o minigame aparece. Equipe, rodas, câmera e altura no macaco ficam em `box-visual`, que só roda se pedida em `--areas`: ela serve para provar que uma mudança em outro lugar não mexeu na equipe do box.
+
 O script compara números, não imagens, e sai com erro se algo mudou:
 
 - [ ] **Oficina:** pinturas, peças trocadas e acabamento da tinta de cada carro.

@@ -7,7 +7,8 @@
  *   tracado    pista, linha ideal, relevo, largura, muros, zebras e brita (24 circuitos)
  *   pit        paradas, planos e o caminho no pit lane (24 circuitos)
  *   mecanicas  posição, rumo, km/h e ordem dos carros quadro a quadro, mais o painel
- *   box        a parada: relógio, carro no macaco, rodas, equipe, câmera e minigame
+ *   box        a parada: onde o carro está, quando para e sai, e quando o minigame aparece
+ *   box-visual equipe, rodas, câmera e altura no macaco: muda quando se mexe no visual do pit
  *   oficina    peças, cores, acabamento e texturas de cada carro e das pinturas do jogador
  *   troca      abre uma pista atrás da outra e confere que cada uma solta a placa de vídeo
  *
@@ -35,6 +36,7 @@ const opcoes = {};
 for (let k = 2; k < process.argv.length; k += 2)
     opcoes[process.argv[k].replace(/^--/, '')] = process.argv[k + 1];
 const DIST = resolve(opcoes.dist ?? 'dist');
+// box-visual fica de fora do padrão: serve a quem mexe em outra coisa que não o pit stop.
 const AREAS = (opcoes.areas ?? 'tracado,pit,mecanicas,box,oficina,troca').split(',');
 const SORTE = Number(opcoes.sorte ?? 1);
 if (!existsSync(join(DIST, 'primeira-pessoa.html')))
@@ -300,43 +302,47 @@ if (AREAS.includes('mecanicas'))
             contar(`mecânicas: ${nome}`);
         });
 
-if (AREAS.includes('box'))
+if (AREAS.includes('box') || AREAS.includes('box-visual'))
     for (const pista of ['spa', 'red_bull_ring', 'monaco'])
         tarefas.push(async () => {
             const pagina = await abrir(`pista=${pista}&nivel=medio&box=1&antes=3`);
-            guardar(
-                'box',
-                pista,
-                await pagina.evaluate(() => {
-                    const D = DBG;
-                    const { resumo, semDesenhar, pose } = window.IMPRESSAO;
-                    semDesenhar();
-                    const parada = D.PARADAS[D.eu.k][0];
-                    const equipe = () =>
-                        D.cena.children.find((o) => o.isGroup && o.children.length === 22);
-                    const r = { carro: [], rodas: [], equipe: [], camera: [], minigame: [] };
-                    let vista = 0;
-                    const quadros = Math.ceil((parada.plano.saida - D.relogio + 4) * 30);
-                    for (let k = 0; k < quadros; k += 1) {
-                        window.passo();
-                        if (k % 5) continue;
-                        r.carro.push(pose(D.eu.raiz), D.eu.kmh, D.eu.noPit);
-                        r.rodas.push(D.eu.rodas.map((o) => o.visible));
-                        const g = equipe();
-                        if (g?.visible) vista += 1;
-                        r.equipe.push(
-                            g
-                                ? [g.visible, pose(g), g.children.map((o) => [o.visible, pose(o)])]
-                                : 0,
-                        );
-                        r.camera.push(pose(D.camera));
-                        r.minigame.push(document.getElementById('pitpop').hidden);
-                    }
-                    // A equipe tem de aparecer: sem isto a conferência passaria sem ver a parada.
-                    if (!vista) throw new Error('a equipe do box não apareceu');
-                    return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, resumo(v)]));
-                }),
-            );
+            const { box, visual } = await pagina.evaluate(() => {
+                const D = DBG;
+                const { resumo, semDesenhar, pose } = window.IMPRESSAO;
+                semDesenhar();
+                const parada = D.PARADAS[D.eu.k][0];
+                const equipe = () => D.cena.getObjectByName('equipe-do-box');
+                const box = { carro: [], minigame: [] };
+                const visual = { altura: [], rodas: [], equipe: [], camera: [] };
+                const frente = new D.THREE.Vector3();
+                let vista = 0;
+                const quadros = Math.ceil((parada.plano.saida - D.relogio + 4) * 30);
+                for (let k = 0; k < quadros; k += 1) {
+                    window.passo();
+                    if (k % 5) continue;
+                    const { raiz, kmh, noPit } = D.eu;
+                    frente.set(1, 0, 0).applyQuaternion(raiz.quaternion);
+                    const { x, y, z } = raiz.position;
+                    box.carro.push(x, z, Math.atan2(-frente.z, frente.x), kmh, noPit);
+                    // Andando, a pose inteira: o macaco só pode mexer no carro parado.
+                    if (kmh > 1) box.carro.push(pose(raiz));
+                    box.minigame.push(document.getElementById('pitpop').hidden);
+                    visual.altura.push(y);
+                    visual.rodas.push(D.eu.rodas.map((o) => o.visible));
+                    const g = equipe();
+                    if (g?.visible) vista += 1;
+                    visual.equipe.push(g ? [g.visible, pose(g)] : 0);
+                    if (g?.visible) g.traverse((o) => visual.equipe.push(o.visible, pose(o)));
+                    visual.camera.push(pose(D.camera));
+                }
+                // A equipe tem de aparecer: sem isto a conferência passaria sem ver a parada.
+                if (D.pit && !vista) throw new Error('a equipe do box não apareceu');
+                const resumir = (r) =>
+                    Object.fromEntries(Object.entries(r).map(([k, v]) => [k, resumo(v)]));
+                return { box: resumir(box), visual: resumir(visual) };
+            });
+            if (AREAS.includes('box')) guardar('box', pista, box);
+            if (AREAS.includes('box-visual')) guardar('box-visual', pista, visual);
             await pagina.close();
             contar(`box: ${pista}`);
         });

@@ -634,6 +634,8 @@ function montarEquipeDoBox() {
     rodas: medirRodas(eu),
     cor: CORES[VOCE] ?? '#ff8000',
     cor2: '#17171b',
+    // Com pintura do jogador a equipe veste a cor dela, não o uniforme oficial.
+    equipe: DTO.carros[VOCE]?.pintura ? undefined : DTO.carros[VOCE]?.equipe,
     nivel: NIVEL,
   });
   cena.add(equipeDoBox.grupo, equipeDoBox.cenario.grupo);

@@ -419,6 +419,9 @@ const FORMAS: Record<Mao, { raio: number; vira: number; volta: number; afasta: n
   solta: { raio: 0.06, vira: 1.1, volta: 1.45, afasta: 0.004 },
 };
 
+/** Quanto a palma de cada forma olha para o corpo (quem vira o pulso precisa saber). */
+export const viraDaMao = (forma: Mao) => FORMAS[forma].vira;
+
 function mao(s: 1 | -1, forma: Mao, d: Detalhe) {
   const l = s > 0 ? 'D' : 'E';
   const nome = `mao${l}` as const;
@@ -430,7 +433,7 @@ function mao(s: 1 | -1, forma: Mao, d: Detalhe) {
   const dorso = afasta + 0.013;
   const giro = new THREE.Matrix4()
     .makeTranslation(pulso.x, pulso.y, pulso.z)
-    .multiply(new THREE.Matrix4().makeRotationY(s * vira));
+    .multiply(new THREE.Matrix4().makeRotationY(-s * vira));
   const lado = new THREE.Vector3(0, 0, s);
   const partes: THREE.BufferGeometry[] = [];
   const corte = (y: number, x: number, grosso: number, largo: number, v: number, z = 0): Corte => ({

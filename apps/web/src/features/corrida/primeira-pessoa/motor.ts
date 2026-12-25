@@ -40,6 +40,8 @@ import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { type CameraDoBox, filmarParada, VOLTA_PARA_O_CARRO } from './pit/camera-do-box';
 import { casarComACena, medirRodas, porNoMacaco, soltarDoMacaco } from './pit/carro-no-box';
 import { EquipeNoBox3D } from './pit/equipe';
+import { EQUIPE_ENTRA, EQUIPE_SUMIU } from './pit/tempo';
+import type { ColegaNoBox } from './pit/tipos';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
@@ -640,6 +642,27 @@ function montarEquipeDoBox() {
   });
   cena.add(equipeDoBox.grupo, equipeDoBox.cenario.grupo);
 }
+const colegaNoBox: ColegaNoBox = { chega: 0, saiu: 0 };
+/** O outro carro da equipe, se ele usa o box colado na sua parada (em segundos dela). */
+function colegaDaParada(trabalho: number, saiu: number | undefined) {
+  const equipe = DTO.carros[VOCE]?.equipe;
+  for (let k = 0; k < PARADAS.length; k += 1) {
+    if (k === VOCE || DTO.carros[k]?.equipe !== equipe) continue;
+    for (const parada of PARADAS[k] ?? []) {
+      const plano = planoDe(k, parada);
+      // Quem espera na fila só entra na vaga 2 s antes da equipe; os outros, freando.
+      const chega = Math.max(plano.chegou, plano.trabalho) - 2 - trabalho;
+      const sai = plano.largou - trabalho;
+      const antes = chega < 0 && sai > EQUIPE_ENTRA && sai < 0;
+      const depois = chega >= 0 && saiu !== undefined && chega < saiu + EQUIPE_SUMIU;
+      if (!antes && !depois) continue;
+      colegaNoBox.chega = chega;
+      colegaNoBox.saiu = sai;
+      return colegaNoBox;
+    }
+  }
+  return undefined;
+}
 /** A equipe em volta do carro (antes da câmera): levanta o carro e tira e põe as rodas. */
 function equipeNoBox(p: ParadaNoPit | undefined) {
   for (const r of eu.rodas) r.visible = true;
@@ -656,7 +679,13 @@ function equipeNoBox(p: ParadaNoPit | undefined) {
   if (trabalho !== undefined) {
     // Liberado, o carro ainda pode esperar o trânsito do pit lane: ninguém cruza na frente dele.
     const largou = p && feita ? planoDe(VOCE, p, saidaDoMeuBox(p)).largou - trabalho : undefined;
-    q = equipeDoBox.atualizar(feita?.cena ?? null, relogio - trabalho, largou);
+    const saiu = feita?.cena.liberado === undefined ? undefined : (largou ?? feita.cena.liberado);
+    q = equipeDoBox.atualizar(
+      feita?.cena ?? null,
+      relogio - trabalho,
+      largou,
+      colegaDaParada(trabalho, saiu),
+    );
   }
   if (q) porNoMacaco(eu, q, equipeDoBox.rodas);
   else {

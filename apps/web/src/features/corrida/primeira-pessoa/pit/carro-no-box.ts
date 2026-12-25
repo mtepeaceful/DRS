@@ -22,6 +22,8 @@ interface Aparencia {
   faixaNova: THREE.MeshStandardMaterial;
   /** O cubo com o freio, à mostra enquanto não há roda. */
   cubo: THREE.Object3D;
+  /** O disco ainda quente da freada. */
+  brasa: THREE.MeshBasicMaterial;
   /** As cópias soltas: param no mesmo ângulo da roda do carro. */
   soltas: { copia: THREE.Object3D; velha: THREE.MeshStandardMaterial | null }[];
 }
@@ -81,7 +83,19 @@ function vestirRodas(carro: Carro, rodas: readonly RodaNoBox[]) {
     const cubo = cuboDaRoda(r, material);
     cubo.position.set(r.x, r.y - carro.altura, r.z);
     carro.raiz.add(cubo);
-    aparencias.set(r, { carro, giro, malhas, faixaNova, cubo, soltas: [] });
+    // Transparente e somado: frio ele não aparece, e o disco de metal continua embaixo.
+    const brasa = new THREE.MeshBasicMaterial({
+      color: 0,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    });
+    const quente = new THREE.Mesh(
+      new THREE.RingGeometry(r.raio * 0.21, r.raio * 0.4, 28).translate(0, 0, 0.014),
+      brasa,
+    );
+    cubo.add(quente);
+    aparencias.set(r, { carro, giro, malhas, faixaNova, cubo, brasa, soltas: [] });
   }
 }
 
@@ -204,6 +218,9 @@ function vestirRoda(
   const a = aparencias.get(r);
   if (!a) return;
   a.cubo.visible = !a.giro.visible;
+  // Esfria à vista: vermelho quando a roda sai, quase apagado numa parada longa.
+  const calor = Math.exp(-Math.max(0, q.u) / 1.6);
+  a.brasa.color.setRGB(1.5 * calor, 0.3 * calor * calor, 0.03 * calor * calor);
   const nova = q.u >= assentou && cena !== undefined;
   if (nova) a.faixaNova.color.set(COR_DO_COMPOSTO[cena.dados.novo]);
   for (const m of a.malhas) m.malha.material = nova ? m.novo : m.doCarro;

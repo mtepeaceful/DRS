@@ -115,6 +115,7 @@ import {
 } from './efeitos';
 import { soltarSpray } from './chuva';
 import { CLIMA } from './clima';
+import { LUZ_DO_BOX } from './luz';
 import {
   CORES,
   DTO,
@@ -693,32 +694,66 @@ function equipeNoBox(p: ParadaNoPit | undefined) {
     soltarDoMacaco(equipeDoBox.rodas);
   }
 }
+/** Quem risca o asfalto na arrancada do box (os erros de pista usam o próprio carro). */
+const arrancada = { pontos: [new THREE.Vector3(), new THREE.Vector3()] };
+/** O carro sai patinando: borracha e um pouco de fumaça das rodas de trás. */
+function patinarNaSaida(dt: number) {
+  const q = equipeDoBox?.grupo.visible ? equipeDoBox.quadro : null;
+  const ha = q?.saiu === undefined ? -1 : q.u - q.saiu;
+  const patina = ha > 0 && ha < 0.75 && dt > 0 && CLIMA.molhado.value < 0.4;
+  if (patina && equipeDoBox) {
+    eu.raiz.updateMatrixWorld(true);
+    arrancada.pontos.forEach((p, i) => {
+      const r = equipeDoBox?.rodas[i + 2];
+      if (!r) return;
+      eu.raiz.localToWorld(p.set(r.x, 0.012 - eu.altura, r.z));
+      if (Math.random() < dt * 16 * (1 - ha)) soltarNuvem('fumaca', p.x, p.y + 0.2, p.z, 0, 0);
+    });
+  }
+  riscar(arrancada, arrancada.pontos, patina);
+}
 const vistaDoBox: CameraDoBox = {
   onde: { x: 0, y: 0, z: 0 },
   olha: { x: 0, y: 0, z: 0 },
   fov: 46,
+  segue: 0,
 };
 const alvoDoBox = new THREE.Vector3();
 /** Leva a câmera, sem corte, para onde o pit manda (pit/camera-do-box.ts) e de volta. */
 function camerasNoBox(dt: number) {
   const agora = popNaTela();
-  const liberado = agora?.cena.liberado;
+  const parada = equipeDoBox?.grupo.visible ? equipeDoBox.quadro : null;
+  // Liberado mas preso no trânsito do pit lane, o carro segue no meio da equipe: a câmera
+  // espera ele andar.
   const alvo =
-    agora && equipeDoBox && (liberado === undefined || agora.u < liberado + VOLTA_PARA_O_CARRO)
+    parada &&
+    (parada.saiu === undefined
+      ? agora || parada.liberado !== undefined
+      : parada.u < parada.saiu + VOLTA_PARA_O_CARRO)
       ? 1
       : 0;
   naCameraDoBox = Math.max(
     0,
     Math.min(1, naCameraDoBox + (Math.sign(alvo - naCameraDoBox) * dt) / 1.1),
   );
+  // À noite as réguas do pórtico iluminam a troca.
+  LUZ_DO_BOX.acesa = equipeDoBox ? naCameraDoBox : 0;
   if (naCameraDoBox <= 0 || !equipeDoBox) return 0;
   const { grupo, quadro: q, lugar } = equipeDoBox;
   grupo.updateMatrixWorld(true);
-  const { onde, olha, fov } = filmarParada(q, lugar.garagem, vistaDoBox);
+  LUZ_DO_BOX.onde.set(0.4, 5.6, 0).applyMatrix4(grupo.matrixWorld);
+  const { onde, olha, fov, segue } = filmarParada(
+    q,
+    lugar.garagem,
+    vistaDoBox,
+    camera.aspect,
+    calmo,
+  );
   cameraDoBox.fov = fov;
   cameraDoBox.position.set(onde.x, onde.y, onde.z).applyMatrix4(grupo.matrixWorld);
   cameraDoBox.up.set(0, 1, 0);
-  cameraDoBox.lookAt(alvoDoBox.set(olha.x, olha.y, olha.z).applyMatrix4(grupo.matrixWorld));
+  alvoDoBox.set(olha.x, olha.y, olha.z).applyMatrix4(grupo.matrixWorld);
+  cameraDoBox.lookAt(alvoDoBox.lerp(eu.raiz.position, segue));
   const k = naCameraDoBox * naCameraDoBox * (3 - 2 * naCameraDoBox);
   const de = camera.position.clone();
   const giro = camera.quaternion.clone();
@@ -1444,6 +1479,7 @@ function quadro(agora: number) {
     posDoFocoAntes = posDoFoco;
     posDoFocoK = focado.k;
     equipeNoBox(minhaParada);
+    patinarNaSaida(dt);
   } else {
     // Classificação: a sessão inteira, todo mundo na pista ao mesmo tempo.
     const pendentes: NaPista[] = [];
@@ -1647,6 +1683,7 @@ function quadro(agora: number) {
   // Na sua parada (com a câmera no seu carro): a câmera vai, sem corte, para o box e volta
   // quando o carro sai.
   const noBox = MODO === 'corrida' && foco === eu ? camerasNoBox(dt) : 0;
+  if (!noBox) LUZ_DO_BOX.acesa = 0;
   // Campo de visão abre com a velocidade e mais um pouco enquanto acelera forte.
   const fovDoCarro =
     pose.fov + (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);

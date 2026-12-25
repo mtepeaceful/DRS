@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { COR_DO_COMPOSTO, type CenaDoPitPop } from '../../ao-vivo/pitPop';
 import { criarCenarioDoBox, type CenarioDoBox } from './cenario-do-box';
 import { vestirEquipe, type Uniforme } from './corpo';
+import { criarFaiscasDoBox } from './faiscas-do-box';
 import { aplicarPose, criarOssos, criarPose } from './esqueleto';
 import { criarFerramentas, type Ferramenta } from './ferramentas';
 import { criarObjetos, moverObjetos } from './objetos';
@@ -43,6 +44,7 @@ export class EquipeNoBox3D {
   private readonly ferramentas;
   private readonly pecas: { objeto: ObjetoNoBox; ferramenta: Ferramenta }[] = [];
   private readonly contexto: Contexto;
+  private readonly faiscas: ReturnType<typeof criarFaiscasDoBox> | null = null;
 
   constructor(pedido: PedidoDaEquipe) {
     const { lugar, rodas } = pedido;
@@ -87,6 +89,11 @@ export class EquipeNoBox3D {
     por(this.objetos.macacoTras, this.ferramentas.macaco('tras'));
     if (lugar.fundo >= 5)
       for (const o of this.objetos.reservas) por(o, this.ferramentas.macaco('reserva'));
+
+    if (pedido.nivel !== 'leve') {
+      this.faiscas = criarFaiscasDoBox(rodas, pedido.nivel === 'medio' ? 140 : 240);
+      this.grupo.add(this.faiscas.malha);
+    }
 
     this.cenario = criarCenarioDoBox({ lugar, rodas, cor: pedido.cor });
     this.cenario.grupo.name = 'cenario-do-box';
@@ -138,6 +145,7 @@ export class EquipeNoBox3D {
       const c = this.caminhos[i];
       if (c) aplicarPose(ossos, posar(posto, onde, c, this.contexto, this.pose));
     });
+    this.faiscas?.animar(q);
     this.cenario.animar?.(q);
     return q;
   }

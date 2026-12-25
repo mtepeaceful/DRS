@@ -27,16 +27,7 @@ import { cena } from './cena';
 import { QUALIDADE } from './qualidade';
 import { normalDe, paraTextura, tela } from './texturas';
 import { CHAO_VIVO, acabamento, animarMateriais } from './materiais';
-import {
-  AREIA,
-  BRITA,
-  PIT_L,
-  RUA,
-  anguloDa,
-  ateLado,
-  muroEm,
-  pitDist,
-} from './tracado3d';
+import { AREIA, BRITA, PIT_L, RUA, anguloDa, ateLado, muroEm, pitDist } from './tracado3d';
 import {
   asfaltoPista,
   britaFim,

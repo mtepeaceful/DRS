@@ -80,6 +80,16 @@ export function soco(u: number, { apertou, livre, presa }: TempoDaRoda) {
   // Sai devagar e volta com tudo.
   return entre(k, 0.5, 0.78) * (1 - cl((k - 0.82) / 0.12) ** 2);
 }
+/** Quando cada soco pega na porca: `x` o primeiro, `y` o intervalo e `z` quantos (0 = nenhum). */
+export function instantesDoSoco(
+  { apertou, livre, presa }: TempoDaRoda,
+  saida: { x: number; y: number; z: number },
+) {
+  const vale = presa && apertou !== undefined && livre !== undefined;
+  saida.x = vale ? apertou + SOCO * 0.94 : AINDA_NAO;
+  saida.y = SOCO;
+  saida.z = vale ? Math.max(0, Math.floor((livre - apertou - 0.25) / SOCO)) : 0;
+}
 /** Está fazendo força no pneu preso (0 a 1). */
 export const esforco = (u: number, { apertou, livre, presa }: TempoDaRoda) =>
   presa && apertou !== undefined && livre !== undefined

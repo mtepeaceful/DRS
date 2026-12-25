@@ -40,7 +40,9 @@ export function criarMangueira(canto: number, material: THREE.Material) {
   // Os pontos mudam a cada quadro: a caixa medida no começo não vale.
   malha.frustumCulled = false;
   const eixo = new Float32Array((TRECHOS + 1) * 3);
-  const at = (i: number, c: number) => eixo[i * 3 + c] ?? 0;
+  // Direto nas listas: pelas funções do atributo cada número virava um objeto por quadro.
+  const pos = posicoes.array;
+  const nor = normais.array;
 
   return {
     malha,
@@ -78,9 +80,9 @@ export function criarMangueira(canto: number, material: THREE.Material) {
       for (let i = 0; i <= TRECHOS; i += 1) {
         const p = Math.max(0, i - 1);
         const q = Math.min(TRECHOS, i + 1);
-        let tx = at(q, 0) - at(p, 0);
-        let ty = at(q, 1) - at(p, 1);
-        let tz = at(q, 2) - at(p, 2);
+        let tx = (eixo[q * 3] ?? 0) - (eixo[p * 3] ?? 0);
+        let ty = (eixo[q * 3 + 1] ?? 0) - (eixo[p * 3 + 1] ?? 0);
+        let tz = (eixo[q * 3 + 2] ?? 0) - (eixo[p * 3 + 2] ?? 0);
         const longe = Math.hypot(tx, ty, tz) || 1;
         tx /= longe;
         ty /= longe;
@@ -110,9 +112,13 @@ export function criarMangueira(canto: number, material: THREE.Material) {
           const nx = ux * c + vx * d;
           const ny = uy * c + vy * d;
           const nz = uz * c + vz * d;
-          const j = i * LADOS + k;
-          normais.setXYZ(j, nx, ny, nz);
-          posicoes.setXYZ(j, at(i, 0) + nx * RAIO, at(i, 1) + ny * RAIO, at(i, 2) + nz * RAIO);
+          const j = (i * LADOS + k) * 3;
+          nor[j] = nx;
+          nor[j + 1] = ny;
+          nor[j + 2] = nz;
+          pos[j] = (eixo[i * 3] ?? 0) + nx * RAIO;
+          pos[j + 1] = (eixo[i * 3 + 1] ?? 0) + ny * RAIO;
+          pos[j + 2] = (eixo[i * 3 + 2] ?? 0) + nz * RAIO;
         }
       }
       posicoes.needsUpdate = normais.needsUpdate = true;

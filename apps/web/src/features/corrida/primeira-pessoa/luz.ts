@@ -87,11 +87,23 @@ if (NOITE && QUALIDADE.luzesDeNoite > 0 && POSTES_DE_LUZ.length) {
   }
   for (const p of POSTES_DE_LUZ) p.y = CHAO.H(p.x, p.z) + 13.6;
 }
+/**
+ * A luz do box durante a sua parada (as réguas do pórtico). Usa a vaga do poste mais longe: o
+ * número de luzes não muda, então nenhum material recompila. `acesa` de 0 a 1.
+ */
+export const LUZ_DO_BOX = { onde: new THREE.Vector3(), acesa: 0 };
+const FORCA_DO_BOX = 90;
 let quadrosDasLuzes = 0;
 const distancias = new Float64Array(luzes.length);
 const maisPerto: THREE.Vector3[] = [];
 export function acenderRefletores(perto: THREE.Vector3) {
-  if (!luzes.length || quadrosDasLuzes++ % 8) return;
+  if (!luzes.length) return;
+  const doBox = luzes[luzes.length - 1];
+  if (doBox && LUZ_DO_BOX.acesa > 0) {
+    doBox.position.copy(LUZ_DO_BOX.onde);
+    doBox.intensity = FORCA_DO_BOX * LUZ_DO_BOX.acesa;
+  }
+  if (quadrosDasLuzes++ % 8) return;
   // Os mais perto, em ordem: são centenas de postes e no máximo 8 luzes.
   distancias.fill(Infinity);
   for (const p of POSTES_DE_LUZ) {
@@ -108,7 +120,7 @@ export function acenderRefletores(perto: THREE.Vector3) {
   for (let k = 0; k < luzes.length; k += 1) {
     const l = luzes[k];
     const alvo = maisPerto[k];
-    if (!l) continue;
+    if (!l || (l === doBox && LUZ_DO_BOX.acesa > 0)) continue;
     if (!alvo || distancias[k] === Infinity) {
       l.intensity = 0;
       continue;

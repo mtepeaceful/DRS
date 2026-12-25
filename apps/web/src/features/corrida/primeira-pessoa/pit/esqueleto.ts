@@ -3,7 +3,7 @@
 // Pose de repouso (a do bind): em pé, olhando para +x, braços para baixo, todos os giros zero.
 // Cada osso de braço e perna aponta para o próximo em -y. Direita = +z.
 import * as THREE from 'three';
-import { cl } from './contas';
+import { cl, giro } from './contas';
 import type { Ponto } from './pontos';
 
 /** Nome, pai e posição no pai (m). Os pais vêm sempre antes dos filhos. */
@@ -79,8 +79,25 @@ export interface Pose {
   peD: Ponto;
   pontaE: number;
   pontaD: number;
+  /** Para onde cada pé aponta (rotation.y): o corpo vira por cima dele, sem arrastar. */
+  rumoPeE: number;
+  rumoPeD: number;
+  pegaE: Pega;
+  pegaD: Pega;
+}
+/**
+ * O giro do pulso. Os dedos seguem o antebraço, e o eixo diz o resto: para onde a palma olha, ou
+ * para onde aponta o lado do polegar (barra, punho). `k` 0 = a mão vai reta com o antebraço.
+ */
+export interface Pega {
+  k: number;
+  modo: 'palma' | 'polegar';
+  eixo: Ponto;
+  /** Quanto a palma da malha está virada para o corpo no repouso (VIRA_DA_MAO). */
+  vira: number;
 }
 const ponto = (): Ponto => ({ x: 0, y: 0, z: 0 });
+const pega = (): Pega => ({ k: 0, modo: 'palma', eixo: ponto(), vira: 0 });
 export const criarPose = (): Pose => ({
   x: 0,
   y: 0.93,
@@ -96,6 +113,10 @@ export const criarPose = (): Pose => ({
   peD: ponto(),
   pontaE: 0,
   pontaD: 0,
+  rumoPeE: 0,
+  rumoPeD: 0,
+  pegaE: pega(),
+  pegaD: pega(),
 });
 
 const giroDoBox = TABELA.map(() => new THREE.Quaternion());
@@ -180,13 +201,84 @@ function tronco(ossos: readonly THREE.Bone[], i: number, parte: number, p: Pose)
   euler.set(p.tomba * parte, p.rumo - p.torce * parte, -p.inclina * parte);
   girar(ossos, i, passo.setFromEuler(euler));
 }
-function braco(ossos: readonly THREE.Bone[], i: number, mao: Ponto, s: 1 | -1) {
+const dedos = new THREE.Vector3();
+const palma = new THREE.Vector3();
+const polegar = new THREE.Vector3();
+const giroDaMao = new THREE.Quaternion();
+const torcao = new THREE.Quaternion();
+const pulso = new THREE.Vector3();
+/** Até onde o pulso dobra (rad). */
+const PULSO = 1.15;
+
+/** Quanto dá para confiar no último giro de `virarMao` (0 a 1). */
+let firme = 1;
+/** O giro da mão que pega como `g` pede, com o antebraço como está em `Q(i)`. */
+function virarMao(i: number, g: Pega, s: 1 | -1) {
+  const antebraco = Q(i);
+  dedos.set(0, -1, 0).applyQuaternion(antebraco);
+  const eixo = g.modo === 'palma' ? palma : polegar;
+  eixo.set(g.eixo.x, g.eixo.y, g.eixo.z);
+  // Eixo sumindo (trocando de lado) ou antebraço em cima dele: não há giro certo, a mão solta.
+  firme = Math.min(1, eixo.length() / 0.95);
+  eixo.normalize();
+  dedos.addScaledVector(eixo, -dedos.dot(eixo));
+  firme *= Math.min(1, dedos.length() / 0.55);
+  if (firme < 1e-3) return giroDaMao.copy(antebraco);
+  dedos.normalize();
+  if (g.modo === 'polegar') palma.crossVectors(polegar, dedos).multiplyScalar(s);
+  // No repouso: dedos em -y e palma em (a, 0, c).
+  const a = -Math.cos(g.vira);
+  const c = -s * Math.sin(g.vira);
+  eixoY.copy(dedos).negate();
+  polegar.crossVectors(eixoY, palma);
+  eixoX.copy(palma).multiplyScalar(a).addScaledVector(polegar, c);
+  eixoZ.copy(palma).multiplyScalar(c).addScaledVector(polegar, -a);
+  giroDaMao.setFromRotationMatrix(base.makeBasis(eixoX, eixoY, eixoZ));
+  // O pulso tem limite: separa a dobra da torção em volta do antebraço e corta só a dobra.
+  passo.copy(antebraco).invert().multiply(giroDaMao);
+  const t = Math.hypot(passo.y, passo.w) || 1;
+  torcao.set(0, passo.y / t, 0, passo.w / t);
+  // Perto de meia volta o braço tanto faz girar para um lado ou para o outro: também solta.
+  firme *= Math.min(1, (2 * Math.asin(Math.min(1, Math.abs(passo.w) / t))) / 1.4);
+  inverso.copy(torcao).invert();
+  passo.multiply(inverso);
+  if (passo.w < 0) passo.set(-passo.x, -passo.y, -passo.z, -passo.w);
+  const dobra = 2 * Math.acos(Math.min(1, passo.w));
+  if (dobra > PULSO) passo.slerp(inverso.identity(), 1 - PULSO / dobra);
+  giroDaMao.copy(antebraco).multiply(passo).multiply(torcao);
+  return giroDaMao;
+}
+
+function braco(ossos: readonly THREE.Bone[], i: number, mao: Ponto, g: Pega, s: 1 | -1) {
   // Cotovelo para baixo, para trás e um pouco para fora.
   polo.set(-0.45, -1, s * 0.55).applyQuaternion(Q(2));
   const falta = dobrar(ossos, i, BRACO, ANTEBRACO, mao, true);
   // A mão segue o antebraço.
-  girar(ossos, i + 2, Q(i + 1));
-  return falta;
+  if (g.k <= 0) {
+    girar(ossos, i + 2, Q(i + 1));
+    return falta;
+  }
+  // Com a mão virada o pulso muda de lugar: o meio da palma continua no alvo.
+  const vira = virarMao(i + 1, g, s);
+  const k = g.k * firme;
+  if (k < 1) vira.slerp(Q(i + 1), 1 - k);
+  pulso.set(0, PALMA, 0).applyQuaternion(vira);
+  pulso.x += mao.x;
+  pulso.y += mao.y;
+  pulso.z += mao.z;
+  polo.set(-0.45, -1, s * 0.55).applyQuaternion(Q(2));
+  const faltou = dobrar(ossos, i, BRACO, ANTEBRACO - PALMA, pulso, true);
+  // Metade da torção é do antebraço: a manga gira junto em vez de estrangular no pulso.
+  passo
+    .copy(Q(i + 1))
+    .invert()
+    .multiply(vira);
+  const t = 2 * Math.atan2(passo.y, passo.w);
+  const meia = Math.atan2(Math.sin(t), Math.cos(t)) / 2;
+  torcao.set(0, Math.sin(meia / 2), 0, Math.cos(meia / 2));
+  girar(ossos, i + 1, passo.copy(Q(i + 1)).multiply(torcao));
+  girar(ossos, i + 2, vira);
+  return faltou;
 }
 function perna(
   ossos: readonly THREE.Bone[],
@@ -203,11 +295,39 @@ function perna(
   return falta;
 }
 
-/** Leva os ossos à pose. Devolve quanto faltou para cada alvo (sempre o mesmo objeto). */
+const ombro = new THREE.Vector3();
+/** Quanto o corpo tem de ir até a mão que não alcançou. */
+function puxar(i: number, mao: Ponto, falta: number) {
+  if (falta <= 0) return;
+  ombro.set(mao.x, mao.y, mao.z).sub(P(i)).normalize();
+  puxao.addScaledVector(ombro, falta * 0.75);
+}
+const puxao = new THREE.Vector3();
+
+/**
+ * Leva os ossos à pose. Devolve quanto faltou para cada alvo (sempre o mesmo objeto). O braço não
+ * estica: quando a mão não chega, é o corpo que é puxado por ela, como com um peso de verdade.
+ */
 export function aplicarPose(ossos: readonly THREE.Bone[], p: Pose): Falta {
   const raiz = ossos[0];
   if (!raiz) return alcance;
   raiz.position.set(p.x, p.y, p.z);
+  for (let vez = 0; vez < 4; vez += 1) {
+    corpoEBracos(ossos, raiz, p);
+    if (alcance.maoE + alcance.maoD < 2e-3) break;
+    puxar(5, p.maoE, alcance.maoE);
+    puxar(8, p.maoD, alcance.maoD);
+    // As pernas dobram, mas não crescem.
+    raiz.position.x += puxao.x;
+    raiz.position.y += Math.min(0, puxao.y);
+    raiz.position.z += puxao.z;
+    puxao.set(0, 0, 0);
+  }
+  alcance.peE = perna(ossos, 11, p.peE, p.pontaE, -1, p.rumoPeE);
+  alcance.peD = perna(ossos, 14, p.peD, p.pontaD, 1, p.rumoPeD);
+  return alcance;
+}
+function corpoEBracos(ossos: readonly THREE.Bone[], raiz: THREE.Bone, p: Pose) {
   P(0).copy(raiz.position);
   girar(ossos, 0, passo.setFromEuler(euler.set(p.tomba * 0.3, p.rumo, -p.inclina * 0.25)));
   tronco(ossos, 1, 0.6, p);
@@ -226,11 +346,8 @@ export function aplicarPose(ossos: readonly THREE.Bone[], p: Pose): Falta {
   posicionar(4);
   girar(ossos, 4, passo.setFromEuler(euler.set(0, rumoDoPeito + vira, arfa)));
 
-  alcance.maoE = braco(ossos, 5, p.maoE, -1);
-  alcance.maoD = braco(ossos, 8, p.maoD, 1);
-  alcance.peE = perna(ossos, 11, p.peE, p.pontaE, -1, p.rumo);
-  alcance.peD = perna(ossos, 14, p.peD, p.pontaD, 1, p.rumo);
-  return alcance;
+  alcance.maoE = braco(ossos, 5, p.maoE, p.pegaE, -1);
+  alcance.maoD = braco(ossos, 8, p.maoD, p.pegaD, 1);
 }
 
 const misturaPonto = (a: Ponto, b: Ponto, k: number) => {
@@ -238,6 +355,16 @@ const misturaPonto = (a: Ponto, b: Ponto, k: number) => {
   a.y += (b.y - a.y) * k;
   a.z += (b.z - a.z) * k;
 };
+/** Pesos somados: quem larga a ferramenta no meio do caminho desfaz o giro aos poucos. */
+function misturaPega(a: Pega, b: Pega, k: number) {
+  if (b.k > 0 && (a.k <= 0 || (k > 0.5 && a.modo !== b.modo))) {
+    a.modo = b.modo;
+    a.eixo.x = b.eixo.x;
+    a.eixo.y = b.eixo.y;
+    a.eixo.z = b.eixo.z;
+  } else if (b.k > 0) misturaPonto(a.eixo, b.eixo, k);
+  a.k += (b.k - a.k) * k;
+}
 /** Leva a pose `a` até `b` (0 = fica, 1 = vira b). */
 export function misturarPose(a: Pose, b: Pose, quanto: number) {
   const k = cl(quanto);
@@ -254,5 +381,9 @@ export function misturarPose(a: Pose, b: Pose, quanto: number) {
   misturaPonto(a.maoD, b.maoD, k);
   misturaPonto(a.peE, b.peE, k);
   misturaPonto(a.peD, b.peD, k);
+  a.rumoPeE = giro(a.rumoPeE, b.rumoPeE, k);
+  a.rumoPeD = giro(a.rumoPeD, b.rumoPeD, k);
+  misturaPega(a.pegaE, b.pegaE, k);
+  misturaPega(a.pegaD, b.pegaD, k);
   return a;
 }

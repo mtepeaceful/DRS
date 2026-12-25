@@ -79,6 +79,12 @@ export interface TempoDaRoda {
 
 export type FaseDaParada = 'esperando' | 'chegando' | 'trocando' | 'descendo' | 'saindo';
 
+/** O outro carro da equipe no mesmo box (em `u` desta parada): quando chega e quando sai. */
+export interface ColegaNoBox {
+  chega: number;
+  saiu: number;
+}
+
 /** Tudo o que se sabe da parada num instante. As outras partes só leem. */
 export interface QuadroDoPit {
   u: number;
@@ -94,6 +100,8 @@ export interface QuadroDoPit {
   saiu: number | undefined;
   /** O sinal do box: verde no instante em que o carro anda. */
   verde: boolean;
+  /** Só quando o colega para logo antes ou logo depois: a equipe já está (ou fica) no box. */
+  colega?: ColegaNoBox | undefined;
 }
 
 /** Um objeto que a equipe segura, no quadro do box (rotação na ordem YXZ). */
@@ -104,6 +112,8 @@ export interface ObjetoNoBox {
   /** Rotação em y (para onde aponta) e em z (bico para cima). */
   rumo: number;
   arfa: number;
+  /** Rotação em x: o pneu que se deita para um lado. */
+  tomba?: number;
   /** 0 a 1: gatilho da pistola, alavanca do macaco. */
   acao: number;
   visivel: boolean;

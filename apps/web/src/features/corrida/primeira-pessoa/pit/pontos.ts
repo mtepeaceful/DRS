@@ -39,14 +39,25 @@ export const NO_PNEU = [1.25, 0.4] as const;
 
 /** Um ponto do objeto no quadro do box. */
 export function pontoDo(o: ObjetoNoBox, p: Ponto, saida: Ponto) {
+  direcaoDo(o, p, saida);
+  saida.x += o.x;
+  saida.y += o.y;
+  saida.z += o.z;
+  return saida;
+}
+/** Uma direção do objeto (rotação YXZ: arfa, tomba, rumo) no quadro do box. */
+export function direcaoDo(o: ObjetoNoBox, p: Ponto, saida: Ponto) {
   const c = Math.cos(o.arfa);
   const s = Math.sin(o.arfa);
   const x = p.x * c - p.y * s;
-  const y = p.x * s + p.y * c;
+  const alto = p.x * s + p.y * c;
+  const t = o.tomba ?? 0;
+  const y = alto * Math.cos(t) - p.z * Math.sin(t);
+  const z = alto * Math.sin(t) + p.z * Math.cos(t);
   const cr = Math.cos(o.rumo);
   const sr = Math.sin(o.rumo);
-  saida.x = o.x + x * cr + p.z * sr;
-  saida.y = o.y + y;
-  saida.z = o.z - x * sr + p.z * cr;
+  saida.x = x * cr + z * sr;
+  saida.y = y;
+  saida.z = z * cr - x * sr;
   return saida;
 }

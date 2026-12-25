@@ -7,6 +7,8 @@ import { CANTOS, type ObjetoNoBox } from './tipos';
 export const BRACO_DO_PORTICO = { frente: 1.85, tras: -1.65, y: 4.05, z: 1.3 } as const;
 /** O fim do punho, no eixo da pistola. */
 const PUNHO = { x: -0.32, y: -0.2 };
+/** Quanto a barriga da mangueira se afasta de quem usa a pistola (m). */
+const AO_LADO = 0.75;
 const TRECHOS = 16;
 const LADOS = 5;
 const RAIO = 0.014;
@@ -52,9 +54,10 @@ export function criarMangueira(canto: number, material: THREE.Material) {
       const bx = o.x + px * cr;
       const by = o.y + PUNHO.x * sa + PUNHO.y * ca;
       const bz = o.z - px * sr;
-      const cx = bx - cr * 0.55;
+      // Passa ao lado de quem segura (à direita dele), não por dentro do tronco.
+      const cx = bx - cr * 0.55 + sr * AO_LADO;
       const cy = by - 0.75;
-      const cz = bz + sr * 0.55;
+      const cz = bz + sr * 0.55 + cr * AO_LADO;
       const topo = ay - 2.1;
       for (let i = 0; i <= TRECHOS; i += 1) {
         const t = i / TRECHOS;

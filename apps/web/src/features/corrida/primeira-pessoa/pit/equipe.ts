@@ -11,9 +11,16 @@ import { aplicarPose, criarOssos, criarPose } from './esqueleto';
 import { criarFerramentas, type Ferramenta } from './ferramentas';
 import { criarObjetos, moverObjetos } from './objetos';
 import { type Contexto, posar } from './pessoas';
-import { cabeNoBox, caminhoDo, lugarDoPosto, POSTOS } from './postos';
-import { criarQuadro, EQUIPE_ENTRA, EQUIPE_SUMIU, lerParada } from './tempo';
-import type { LugarDoBox, ObjetoNoBox, ObjetosDoBox, QuadroDoPit, RodaNoBox } from './tipos';
+import { cabeNoBox, caminhoDo, entraEm, lugarDoPosto, POSTOS, voltaEm } from './postos';
+import { criarQuadro, EQUIPE_SUMIU, lerParada } from './tempo';
+import type {
+  ColegaNoBox,
+  LugarDoBox,
+  ObjetoNoBox,
+  ObjetosDoBox,
+  QuadroDoPit,
+  RodaNoBox,
+} from './tipos';
 
 export interface PedidoDaEquipe extends Uniforme {
   lugar: LugarDoBox;
@@ -92,13 +99,23 @@ export class EquipeNoBox3D {
 
   /**
    * Leva a equipe até `u`. `cena` null = o minigame ainda não abriu (a equipe já espera). `largou`:
-   * quando o carro anda, se o trânsito do pit lane o segura depois de liberado.
+   * quando o carro anda, se o trânsito do pit lane o segura depois de liberado. `colega`: o outro
+   * carro da equipe, se ele usa o box logo antes ou logo depois.
    * Devolve a parada neste instante, ou null se não há ninguém no box.
    */
-  atualizar(cena: CenaDoPitPop | null, u: number, largou?: number): QuadroDoPit | null {
+  atualizar(
+    cena: CenaDoPitPop | null,
+    u: number,
+    largou?: number,
+    colega?: ColegaNoBox,
+  ): QuadroDoPit | null {
     const { q, lugar, rodas } = this;
     lerParada(cena, u, rodas, q, largou);
-    if (u < EQUIPE_ENTRA || (q.saiu !== undefined && u > q.saiu + EQUIPE_SUMIU)) {
+    q.colega = colega;
+    if (
+      u < entraEm(colega) ||
+      (q.saiu !== undefined && u > voltaEm(q.saiu, colega) + EQUIPE_SUMIU)
+    ) {
       this.esconder();
       return null;
     }
@@ -107,14 +124,14 @@ export class EquipeNoBox3D {
       this.ferramentas.pintar(COR_DO_COMPOSTO[cena.dados.antigo], COR_DO_COMPOSTO[cena.dados.novo]);
     this.pessoas.forEach(({ onde }, i) => {
       const c = this.caminhos[i];
-      if (c) caminhoDo(i, onde, lugar.garagem, lugar.fundo, u, q.saiu, c);
+      if (c) caminhoDo(i, onde, lugar.garagem, lugar.fundo, u, q.saiu, c, colega);
     });
     moverObjetos(q, rodas, lugar.garagem, this.caminhos, this.objetos);
     for (const { objeto: o, ferramenta } of this.pecas) {
       const { raiz } = ferramenta;
       raiz.visible = o.visivel;
       raiz.position.set(o.x, o.y, o.z);
-      raiz.rotation.set(0, o.rumo, o.arfa);
+      raiz.rotation.set(o.tomba ?? 0, o.rumo, o.arfa);
       ferramenta.animar?.(o, u);
     }
     this.pessoas.forEach(({ posto, ossos, onde }, i) => {

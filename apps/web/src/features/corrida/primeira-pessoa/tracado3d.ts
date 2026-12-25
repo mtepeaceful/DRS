@@ -267,6 +267,14 @@ export const naGaragem = (i: number) => {
   const m = metroDoPit(i);
   return m >= LANE.primeiroBox - 8 && m <= LANE.ultimoBox + 8;
 };
+/** Na frente dos prédios dos boxes, da primeira à última vaga: ali não há muro de fora. */
+export const naFrenteDosBoxes = (i: number) => {
+  const m = metroDoPit(i);
+  const meiaVaga = (LANE.ultimoBox - LANE.primeiroBox) / 42;
+  return m > LANE.primeiroBox - meiaVaga && m < LANE.ultimoBox + meiaVaga;
+};
+/** Onde a garagem não cabe, a baia rasa entra isto (m): até o muro do trecho vizinho. */
+export const FUNDO_DA_BAIA = 1.5;
 /** Cabe garagem deste lado (outro trecho da pista pode estar perto demais). */
 export const cabeGaragem = (i: number) => em(PIT_D, i) + 22 <= ateLado(PIT_L, i) - 4;
 /** A borda de fora do pit lane: colada na faixa e aberta na frente das garagens. */

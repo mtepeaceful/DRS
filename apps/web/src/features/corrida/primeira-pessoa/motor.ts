@@ -38,7 +38,7 @@ import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from '../ao-vivo/pi
 import { boxDaEquipe } from '../ao-vivo/box';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { type CameraDoBox, filmarParada, VOLTA_PARA_O_CARRO } from './pit/camera-do-box';
-import { casarComACena, medirRodas, porNoMacaco } from './pit/carro-no-box';
+import { casarComACena, medirRodas, porNoMacaco, soltarDoMacaco } from './pit/carro-no-box';
 import { EquipeNoBox3D } from './pit/equipe';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
@@ -659,7 +659,10 @@ function equipeNoBox(p: ParadaNoPit | undefined) {
     q = equipeDoBox.atualizar(feita?.cena ?? null, relogio - trabalho, largou);
   }
   if (q) porNoMacaco(eu, q, equipeDoBox.rodas);
-  else equipeDoBox.esconder();
+  else {
+    equipeDoBox.esconder();
+    soltarDoMacaco(equipeDoBox.rodas);
+  }
 }
 const vistaDoBox: CameraDoBox = {
   onde: { x: 0, y: 0, z: 0 },

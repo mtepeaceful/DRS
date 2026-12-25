@@ -32,7 +32,6 @@ import {
   BRITA,
   PIT_L,
   RUA,
-  TEM_MURO,
   anguloDa,
   ateLado,
   muroEm,
@@ -50,7 +49,7 @@ import {
   zebraMat,
 } from './chao';
 import { CLIMA } from './clima';
-import { fita } from './muros';
+import { comMuro, fita } from './muros';
 import { FREADAS } from './sinalizacao';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
@@ -331,7 +330,7 @@ CORES_DOS_SETORES.forEach((cor, setor) => {
       0.24,
       0.25,
       undefined,
-      (i) => em(TEM_MURO[l], i) === 1 && setorDe(i) === setor,
+      (i) => comMuro(l, i) && setorDe(i) === setor,
     );
   }
 });

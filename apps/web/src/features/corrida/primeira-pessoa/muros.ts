@@ -11,8 +11,10 @@ import {
   RUA,
   TEM_MURO,
   muroEm,
+  FUNDO_DA_BAIA,
   cabeGaragem,
-  naGaragem,
+  naFrenteDosBoxes,
+  ponto,
   pitDist,
   pitFora,
   pitSeparado,
@@ -147,14 +149,33 @@ export const lonaPub = (() => {
   });
   return paraTextura(c);
 })();
+/** Pontos no meio das baias rasas dos boxes: o muro do trecho vizinho passaria por dentro. */
+const BAIAS = Array.from({ length: N }, (_, i) => i)
+  .filter((i) => naFrenteDosBoxes(i) && !cabeGaragem(i))
+  .map((i) => ponto(i, PIT_L * (pitFora(i) + FUNDO_DA_BAIA / 2)).setY(em(ALTURA, i)));
+const GRADE = RUA ? 0.4 : 1.2;
+/** A baia rasa que o muro deste lado atravessaria (undefined quase sempre). */
+const baiaEm = (l: 1 | -1, i: number) => {
+  if (!BAIAS.length) return undefined;
+  const p = ponto(i, l * (muroEm(l, i) + GRADE));
+  return BAIAS.find((b) => Math.hypot(b.x - p.x, b.z - p.z) <= FUNDO_DA_BAIA / 2 + 1);
+};
+/** Há muro e alambrado aqui (nos boxes apertados o fundo da baia faz o papel deles). */
+export const comMuro = (l: 1 | -1, i: number) => {
+  if (em(TEM_MURO[l], i) !== 1) return false;
+  const baia = baiaEm(l, i);
+  // Em Zandvoort o trecho vizinho passa por cima do prédio, e precisa do muro dele.
+  return !baia || Math.abs(em(ALTURA, i) - baia.y) > 3;
+};
 export const MSAA = !leve;
 for (const l of [1, -1] as const) {
   // Concreto com placas de propaganda (a face para a pista).
-  fita(l, 0, 1.0, std({ map: placaPub, roughness: 0.7 }), 0.25, 1 / 14);
+  const onde = (i: number) => comMuro(l, i);
+  fita(l, 0, 1.0, std({ map: placaPub, roughness: 0.7 }), 0.25, 1 / 14, undefined, onde);
   // Guard-rail duplo por cima (na rua o muro é só concreto + alambrado).
   if (!RUA) {
-    fita(l, 1.0, 1.25, acoW, 0.05);
-    fita(l, 1.32, 1.55, acoW, 0.05);
+    fita(l, 1.0, 1.25, acoW, 0.05, 0.25, undefined, onde);
+    fita(l, 1.32, 1.55, acoW, 0.05, 0.25, undefined, onde);
   }
   const al = alambrado.clone();
   al.needsUpdate = true;
@@ -170,8 +191,10 @@ for (const l of [1, -1] as const) {
       roughness: 0.6,
       metalness: 0.4,
     }),
-    RUA ? 0.4 : 1.2,
+    GRADE,
     1 / 1.2,
+    undefined,
+    onde,
   );
   // Trechos de lona no alambrado: 3 de cada 5 blocos de ~40 m, na altura dos olhos.
   const bloco = Math.max(1, Math.round(40 / PASSO));
@@ -180,10 +203,10 @@ for (const l of [1, -1] as const) {
     1.7,
     2.6,
     std({ map: lonaPub, roughness: 0.85, side: THREE.DoubleSide }),
-    (RUA ? 0.4 : 1.2) - 0.03,
+    GRADE - 0.03,
     1 / 8,
     undefined,
-    (i) => em(TEM_MURO[l], i) === 1 && Math.floor(i / bloco) % 5 < 3,
+    (i) => comMuro(l, i) && Math.floor(i / bloco) % 5 < 3,
   );
 }
 // O pit lane: a face de trás do muro dos boxes e o muro de fora, da ponta do muro dos boxes
@@ -202,7 +225,7 @@ for (const l of [1, -1] as const) {
     (i) =>
       pitDist(i) !== null &&
       (pitSeparado(i) || pitSeparado(i + 1) || pitSeparado(i - 1)) &&
-      !(naGaragem(i) && cabeGaragem(i)),
+      !naFrenteDosBoxes(i),
   );
 }
 // Postes do alambrado e barreira de pneus nas áreas de escape.
@@ -212,11 +235,13 @@ for (const l of [1, -1] as const) {
   for (const l of [1, -1] as const) {
     for (let i = 0; i < N; i += 2) {
       if (!em(TEM_MURO[l], i)) continue;
-      const d = l * (muroEm(l, i) + (RUA ? 0.4 : 1.2));
-      postes.push(
-        new THREE.Matrix4().makeTranslation(em(X, i) + NX(i) * d, 2.2, em(Z, i) + NZ(i) * d),
-      );
-      if (!RUA && em(BRITA[l], i) > 6 && !leve) {
+      const d = l * (muroEm(l, i) + GRADE);
+      const livre = !baiaEm(l, i);
+      if (livre)
+        postes.push(
+          new THREE.Matrix4().makeTranslation(em(X, i) + NX(i) * d, 2.2, em(Z, i) + NZ(i) * d),
+        );
+      if (!RUA && em(BRITA[l], i) > 6 && !leve && livre) {
         for (let h = 0; h < 3; h += 1) {
           const dd = l * (muroEm(l, i) - 0.5);
           pneus.push(

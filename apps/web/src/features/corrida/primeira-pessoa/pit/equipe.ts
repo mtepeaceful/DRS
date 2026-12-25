@@ -64,7 +64,7 @@ export class EquipeNoBox3D {
     });
     this.caminhos = POSTOS.map(() => ({ x: 0, z: 0, rumo: 0, andando: 0, andou: 0 }));
 
-    this.ferramentas = criarFerramentas(pedido.nivel);
+    this.ferramentas = criarFerramentas(pedido.nivel, pedido.cor);
     const por = (objeto: ObjetoNoBox | undefined, ferramenta: Ferramenta) => {
       if (!objeto) return;
       ferramenta.raiz.rotation.order = 'YXZ';

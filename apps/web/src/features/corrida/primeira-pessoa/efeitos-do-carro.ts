@@ -103,7 +103,7 @@ const PNEU = /sidewall|tire|tyre|tread/i;
  * (sem cor) ficam. A cor acompanha o material da faixa (composto e desgaste).
  * Devolve se achou o pneu do modelo.
  */
-function pintarFaixaDoModelo(giro: THREE.Object3D, faixa: THREE.MeshStandardMaterial) {
+export function pintarFaixaDoModelo(giro: THREE.Object3D, faixa: THREE.MeshStandardMaterial) {
   let achou = false;
   const trocados = new Map<THREE.Material, THREE.Material>();
   giro.traverse((o) => {
@@ -277,6 +277,9 @@ export function vestirCarro(c: Carro) {
     relogio: 0,
   });
 }
+
+/** O material da faixa do pneu deste carro (a cor é a do composto e do desgaste). */
+export const faixaDoCarro = (c: Carro) => roupas.get(c)?.faixa;
 
 /** Cor da faixa pelo composto; quanto mais gasto, mais apagada e marrom. */
 export function pneusDoCarro(c: Carro, composto: Composto | null, desgaste: number | null) {

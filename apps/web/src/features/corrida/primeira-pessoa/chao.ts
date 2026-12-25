@@ -55,8 +55,11 @@ import {
   mx,
   mz,
   LANE,
+  FUNDO_DA_BAIA,
   MEIA_DO_PIT_LANE,
   amostraDoPit,
+  cabeGaragem,
+  naFrenteDosBoxes,
   pitDist,
   pitFora,
   pitSeparado,
@@ -610,7 +613,9 @@ function baixarRelevo(r: NonNullable<typeof relevo3d>) {
   for (let i = 0; i < N; i += 1)
     for (const l of [1, -1] as const) {
       // O pit lane é pista: vale até a borda dele.
-      const pit = l === PIT_L && pitDist(i) !== null ? pitFora(i) + 0.3 : 0;
+      // E, nos boxes apertados, até o fundo da baia onde a equipe trabalha.
+      const baia = naFrenteDosBoxes(i) && !cabeGaragem(i) ? FUNDO_DA_BAIA : 0;
+      const pit = l === PIT_L && pitDist(i) !== null ? pitFora(i) + 0.3 + baia : 0;
       // Na rua, o asfalto vai até o muro (e o muro precisa aparecer).
       const asfalto = Math.max(meia(i) + 1.6, pit, RUA ? muroEm(l, i) + 0.6 : 0);
       const fim = Math.max(asfalto, naBorda(i, l));

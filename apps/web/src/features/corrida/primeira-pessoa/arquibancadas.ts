@@ -4,12 +4,18 @@ import * as THREE from 'three';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { QUALIDADE } from './qualidade';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ID, MEIA, N, PASSO, dados, em } from './contexto';
+import { equipePorId } from '../../montagem/catalogo';
+import { coresDosCarros } from '../cores';
+import { ALTURA, CHAO, ID, MEIA, N, PASSO, dados, em } from './contexto';
+import { DTO, EQUIPES } from './corrida3d';
+import { corDoNome, formaDaGaragem, type MedidaDaGaragem, PORTA } from './pit/garagens';
 import { cena, leve } from './cena';
+import { NOITE } from './ceu';
 import { paraTextura, tela } from './texturas';
 import {
   A2,
   DOIS,
+  FUNDO_DA_BAIA,
   LIVRE,
   PIT_L,
   LANE,
@@ -24,11 +30,13 @@ import {
   amostraDoPit,
   cabeGaragem,
   pitDist,
+  pitFora,
   ponto,
 } from './tracado3d';
 import { naAgua, std } from './chao';
 
 // ---------- boxes (garagens) e muro dos boxes ----------
+/** Cores de F1 para o público e os motorhomes (as garagens usam a cor de cada equipe). */
 export const CORES_DOS_BOXES = [
   '#00d2be',
   '#e8002d',
@@ -43,59 +51,165 @@ export const CORES_DOS_BOXES = [
   '#c8c8c8',
 ];
 {
-  const garagem = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const corpo = std({ color: '#c4c7cc', roughness: 0.7 });
-  const lista: THREE.Matrix4[] = [];
-  const cores: THREE.Color[] = [];
+  // Uma garagem por equipe, na vaga dela (box.ts: duas vagas de 22 para cada uma), aberta e com
+  // a cor e o nome dela. Onde outro trecho da pista passa perto, a baia é rasa: a equipe
+  // trabalha dentro dela em vez de atravessar o muro.
+  const passo = (LANE.ultimoBox - LANE.primeiroBox) / 21;
+  const cores = coresDosCarros(DTO.carros);
+  const vagas = new Map<string, { medida: MedidaDaGaragem; lista: Vaga[] }>();
+  interface Vaga {
+    lugar: THREE.Matrix4;
+    cor: THREE.Color;
+    nome: string;
+  }
+  const base = new THREE.Vector3();
+  const ex = new THREE.Vector3();
+  const ez = new THREE.Vector3();
+  const cima = new THREE.Vector3(0, 1, 0);
+  /** O chão da garagem: sobe com o pit lane (x) e com o terreno atrás dele (z). */
+  const porVaga = (equipe: number, de: number, ate: number, rasa: boolean) => {
+    const fundo = rasa ? FUNDO_DA_BAIA : 12;
+    const largura = (ate - de) * 0.985;
+    const [a, b] = [amostraDoPit(de), amostraDoPit(ate)];
+    const [pa, pb] = [ponto(a, PIT_L * pitFora(a)), ponto(b, PIT_L * pitFora(b))];
+    base.addVectors(pa, pb).multiplyScalar(0.5);
+    // +z para o pit lane, com x fechando o triedro (vale dos dois lados da pista).
+    ex.subVectors(pb, pa)
+      .normalize()
+      .multiplyScalar(PIT_L > 0 ? 1 : -1);
+    ez.crossVectors(ex, cima);
+    const [ya, yb] = [em(ALTURA, a), em(ALTURA, b)];
+    const y = (ya + yb) / 2;
+    ex.y = ((yb - ya) / Math.max(1, pa.distanceTo(pb))) * (PIT_L > 0 ? 1 : -1);
+    if (!CHAO.plano && !rasa) {
+      let sobe = -Infinity;
+      for (let d = 2; d <= fundo; d += 2)
+        for (const x of [-0.4, 0, 0.4]) {
+          const alto = CHAO.H(
+            base.x + ex.x * largura * x - ez.x * d,
+            base.z + ex.z * largura * x - ez.z * d,
+          );
+          sobe = Math.max(sobe, (alto - y - ex.y * largura * x) / d);
+        }
+      ez.y = -Math.min(0.12, sobe);
+    }
+    const portas = Math.round((ate - de) / passo);
+    const chave = `${portas}${rasa}`;
+    let grupo = vagas.get(chave);
+    if (!grupo)
+      vagas.set(
+        chave,
+        (grupo = {
+          medida: { largura, fundo, altura: rasa ? 5.6 : 7, portas, cheia: !leve },
+          lista: [],
+        }),
+      );
+    const id = EQUIPES[equipe];
+    const carro = DTO.carros.findIndex((c) => c.equipe === id);
+    grupo.lista.push({
+      lugar: new THREE.Matrix4().makeBasis(ex, cima, ez).setPosition(base.x, y, base.z),
+      cor: new THREE.Color(cores[carro] ?? '#c8c8c8'),
+      nome: id ? (equipePorId(id)?.nome ?? '') : '',
+    });
+  };
+  const cabe: boolean[] = [];
   for (let k = 0; k < 22; k += 1) {
     const i = amostraDoPit(lugarDoBox(LANE, k / 21));
-    const d = (pitDist(i) ?? MEIA + 15) + 6 + 10 + 6;
-    if (!cabeGaragem(i)) continue;
-    const p = ponto(i, PIT_L * d);
-    lista.push(
-      new THREE.Matrix4().compose(
-        p,
-        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), anguloDa(i)),
-        new THREE.Vector3(((LANE.ultimoBox - LANE.primeiroBox) / 21) * 0.97, 7, 12),
-      ),
-    );
-    cores.push(new THREE.Color(CORES_DOS_BOXES[Math.floor(k / 2) % CORES_DOS_BOXES.length]!));
+    cabe.push(cabeGaragem(i));
+    if (!cabe[k]) continue;
+    const p = ponto(i, PIT_L * ((pitDist(i) ?? MEIA + 15) + 6 + 10 + 6));
     ocupado.push({ x: p.x, z: p.z, r: 12 });
   }
-  // Cada garagem: o prédio claro, a porta aberta (escura) e a faixa com a cor da equipe.
-  const partes: {
-    mat: THREE.Material;
-    tamanho: [number, number, number];
-    y: number;
-    cor: boolean;
-  }[] = [
-    { mat: corpo, tamanho: [1, 1, 1], y: 0, cor: false },
-    {
-      mat: std({ color: '#15171c', roughness: 0.9 }),
-      tamanho: [0.86, 0.6, 1.01],
-      y: 0,
-      cor: false,
-    },
-    {
-      mat: std({ color: '#ffffff', roughness: 0.5 }),
-      tamanho: [1, 0.16, 1.02],
-      y: 0.68,
-      cor: true,
-    },
-  ];
-  for (const { mat, tamanho, y, cor } of partes) {
-    const geo = garagem
-      .clone()
-      .scale(...tamanho)
-      .translate(0, y, 0);
-    const g = new THREE.InstancedMesh(geo, mat, lista.length);
-    lista.forEach((m, k) => {
-      g.setMatrixAt(k, m);
-      if (cor) g.setColorAt(k, cores[k]!);
+  for (let t = 0; t < 11; t += 1) {
+    const de = LANE.primeiroBox + (t * 2 - 0.5) * passo;
+    // A curva do pit lane pede baias estreitas; a garagem funda junta as duas vagas.
+    if (cabe[t * 2] && cabe[t * 2 + 1]) porVaga(t, de, de + passo * 2, false);
+    else for (const k of [0, 1]) porVaga(t, de + passo * k, de + passo * (k + 1), !cabe[t * 2 + k]);
+  }
+  /** A luz de dentro da garagem não depende do sol: o material devolve um tanto da cor dele. */
+  const aceso = (quanto: number) => {
+    const m = std({
+      vertexColors: true,
+      roughness: 0.6,
+      emissive: '#ffffff',
+      emissiveIntensity: quanto,
     });
-    g.castShadow = g.receiveShadow = true;
-    // Direto na cena: assentar.ts sobe cada garagem até o chão dela.
-    cena.add(g);
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance *= diffuseColor.rgb;',
+      );
+    };
+    m.customProgramCacheKey = () => 'aceso-por-dentro';
+    return m;
+  };
+  const material = {
+    fora: std({ vertexColors: true, roughness: 0.7 }),
+    dentro: aceso(NOITE ? 0.6 : 0.12),
+    equipe: aceso(NOITE ? 0.6 : 0.14),
+    luz: new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      color: new THREE.Color().setScalar(NOITE ? 3 : 1.4),
+    }),
+  };
+  const todas: { vaga: Vaga; largura: number; altura: number }[] = [];
+  for (const { medida, lista } of vagas.values()) {
+    const forma = formaDaGaragem(medida);
+    for (const parte of ['fora', 'dentro', 'equipe', 'luz'] as const) {
+      const g = new THREE.InstancedMesh(forma[parte], material[parte], lista.length);
+      lista.forEach((vaga, k) => {
+        g.setMatrixAt(k, vaga.lugar);
+        if (parte === 'equipe') g.setColorAt(k, vaga.cor);
+      });
+      g.castShadow = parte === 'fora';
+      g.receiveShadow = parte !== 'luz';
+      // Já nasce na altura do pit lane: assentar.ts não mexe.
+      g.userData.porAmostra = true;
+      cena.add(g);
+    }
+    for (const vaga of lista) todas.push({ vaga, largura: medida.largura, altura: medida.altura });
+  }
+  // O nome de cada equipe na testeira: uma textura com todos, uma malha só.
+  const linhas = [...new Set(todas.map((x) => x.vaga.nome))].filter(Boolean);
+  if (linhas.length) {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 128 * linhas.length;
+    const g = c.getContext('2d')!;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    linhas.forEach((nome, k) => {
+      g.font = '900 92px Archivo, Arial, sans-serif';
+      const cor = todas.find((x) => x.vaga.nome === nome)!.vaga.cor;
+      g.fillStyle = corDoNome(cor);
+      g.fillText(nome.toUpperCase(), 512, 128 * k + 68, 1000);
+    });
+    const placas = todas
+      .filter((x) => x.vaga.nome)
+      .map(({ vaga, largura, altura }) => {
+        const alto = Math.min(1.3, (altura - PORTA) * 0.55);
+        const largo = Math.min(largura * 0.8, alto * 8);
+        const placa = new THREE.PlaneGeometry(largo, largo / 8);
+        const uv = placa.attributes.uv!;
+        const linha = linhas.indexOf(vaga.nome);
+        for (let k = 0; k < uv.count; k += 1)
+          uv.setY(k, 1 - (linha + 1 - uv.getY(k)) / linhas.length);
+        return placa.translate(0, PORTA + 0.35 + alto / 2, 0.075).applyMatrix4(vaga.lugar);
+      });
+    const textura = paraTextura(c);
+    const letreiro = new THREE.Mesh(
+      mergeGeometries(placas),
+      new THREE.MeshStandardMaterial({
+        map: textura,
+        transparent: true,
+        roughness: 0.5,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      }),
+    );
+    letreiro.receiveShadow = true;
+    letreiro.userData.porAmostra = true;
+    cena.add(letreiro);
   }
 }
 

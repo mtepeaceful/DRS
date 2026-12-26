@@ -4,6 +4,8 @@
 // cima, z para a DIREITA de quem dirige. Metros e segundos. `u` é o relógio da parada:
 // 0 = o carro parou e a equipe começa; negativo = chegando.
 
+import type { NotaDaPorca } from '@drs/contracts';
+
 /** Frente/trás e direita (z > 0)/esquerda. A ordem é a de todas as listas de 4. */
 export const CANTOS = ['FD', 'FE', 'TD', 'TE'] as const;
 export type Canto = (typeof CANTOS)[number];
@@ -75,6 +77,8 @@ export interface TempoDaRoda {
   apertou: number | undefined;
   livre: number | undefined;
   presa: boolean;
+  /** A nota do aperto, para o tamanho do efeito (undefined = ainda não apertou). */
+  nota?: NotaDaPorca | undefined;
 }
 
 export type FaseDaParada = 'esperando' | 'chegando' | 'trocando' | 'descendo' | 'saindo';
@@ -100,6 +104,8 @@ export interface QuadroDoPit {
   saiu: number | undefined;
   /** O sinal do box: verde no instante em que o carro anda. */
   verde: boolean;
+  /** As quatro porcas perfeitas: a equipe comemora quando o carro sai. */
+  perfeita?: boolean;
   /** Só quando o colega para logo antes ou logo depois: a equipe já está (ou fica) no box. */
   colega?: ColegaNoBox | undefined;
 }

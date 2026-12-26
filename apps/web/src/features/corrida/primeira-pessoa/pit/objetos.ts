@@ -96,6 +96,12 @@ export const esforco = (u: number, { apertou, livre, presa }: TempoDaRoda) =>
     ? entre(u, apertou + 0.05, apertou + 0.3) * (1 - entre(u, livre, livre + 0.12))
     : 0;
 
+/** O coice da pistola quando a porca trava: num estalo, e volta devagar (0 a 1). */
+export function coice(u: number, { apertou }: TempoDaRoda) {
+  const t = apertou === undefined ? -1 : u - apertou;
+  return t <= 0 || t >= 0.34 ? 0 : cl(t / 0.035) * (1 - cl((t - 0.035) / 0.305)) ** 2;
+}
+
 /** A batida que morre depressa: no contato, no encaixe, no chão. */
 const batida = (t: number, hz: number, dura: number) =>
   t <= 0 || t >= dura ? 0 : Math.sin(t * hz * Math.PI * 2) * (1 - t / dura) ** 2;
@@ -142,14 +148,17 @@ export function moverObjetos(
         : 0;
     // O tranco quando o soquete encosta, e o tremor do motor enquanto gira.
     const bate = batida(u - t.encosta, 9, 0.16) + batida(u - t.assentou - 0.05, 9, 0.16);
+    const tranco = coice(u, t);
     const treme = pistola.acao * Math.sin(u * 190 + i) * naPorca;
     pistola.x = r.x;
     pistola.y = lerp(0.72 + 0.3 * pronto, alto, naPorca) + 0.003 * treme;
-    pistola.z = s * (lerp(z + espera, r.face - PORCA_PARA_DENTRO, naPorca) + 0.13 * socando);
+    pistola.z =
+      s * (lerp(z + espera, r.face - PORCA_PARA_DENTRO, naPorca) + 0.13 * socando + 0.06 * tranco);
     pistola.rumo = (s * Math.PI) / 2;
     // Arma um pouco para cima antes de atacar a porca.
     const arma = entre(u, t.encosta - 0.55, t.encosta - 0.3) * (1 - naPorca);
-    pistola.arfa = lerp(0.42 + 0.12 * arma, 0, cl(naPorca)) + 0.035 * bate + 0.006 * treme;
+    pistola.arfa =
+      lerp(0.42 + 0.12 * arma, 0, cl(naPorca)) + 0.035 * bate + 0.006 * treme + 0.1 * tranco;
     pistola.visivel = true;
 
     // A velha: arranca do cubo, cai com o próprio peso para o lado de quem puxou e quica.

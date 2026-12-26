@@ -25,19 +25,21 @@ export function soltarNuvem(
   z: number,
   vx: number,
   vz: number,
+  /** Tamanho dela (1 = a de um pneu travado). */
+  tamanho = 1,
 ) {
   const { cor, forca } = NUVENS[tipo];
-  NASCE.x = x + (Math.random() - 0.5) * 0.6;
+  NASCE.x = x + (Math.random() - 0.5) * 0.6 * tamanho;
   NASCE.y = y;
-  NASCE.z = z + (Math.random() - 0.5) * 0.6;
+  NASCE.z = z + (Math.random() - 0.5) * 0.6 * tamanho;
   NASCE.vx = vx * 0.25 + (Math.random() - 0.5) * 2;
   NASCE.vy = 0.5 + Math.random() * 1.2;
   NASCE.vz = vz * 0.25 + (Math.random() - 0.5) * 2;
   NASCE.chao = y - 0.3;
   NASCE.ladeira = 0;
   NASCE.dura = tipo === 'fumaca' ? 1.6 + Math.random() * 0.8 : 1.3 + Math.random() * 0.9;
-  NASCE.tamanho = 0.9;
-  NASCE.tamanhoNoFim = 4.3;
+  NASCE.tamanho = 0.9 * tamanho;
+  NASCE.tamanhoNoFim = 4.3 * tamanho;
   NASCE.freio = 1.4;
   NASCE.cor.copy(cor);
   NASCE.forca = Math.min(1, forca);

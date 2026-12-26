@@ -38,7 +38,14 @@ import { ANTES_DO_PIT_POP, CenaDoPitPop, DEPOIS_DO_PIT_POP } from '../ao-vivo/pi
 import { boxDaEquipe } from '../ao-vivo/box';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { type CameraDoBox, filmarParada, VOLTA_PARA_O_CARRO } from './pit/camera-do-box';
-import { casarComACena, medirRodas, porNoMacaco, soltarDoMacaco } from './pit/carro-no-box';
+import {
+  casarComACena,
+  gingarOCarro,
+  medirRodas,
+  porNoMacaco,
+  soltarDoMacaco,
+} from './pit/carro-no-box';
+import { criarGinga, gingar, PATINA } from './pit/ginga-do-carro';
 import { EquipeNoBox3D } from './pit/equipe';
 import { EQUIPE_ENTRA, EQUIPE_SUMIU } from './pit/tempo';
 import type { ColegaNoBox } from './pit/tipos';
@@ -664,6 +671,7 @@ function colegaDaParada(trabalho: number, saiu: number | undefined) {
   }
   return undefined;
 }
+const ginga = criarGinga();
 /** A equipe em volta do carro (antes da câmera): levanta o carro e tira e põe as rodas. */
 function equipeNoBox(p: ParadaNoPit | undefined) {
   for (const r of eu.rodas) r.visible = true;
@@ -688,29 +696,53 @@ function equipeNoBox(p: ParadaNoPit | undefined) {
       colegaDaParada(trabalho, saiu),
     );
   }
-  if (q) porNoMacaco(eu, q, equipeDoBox.rodas);
-  else {
+  if (q) {
+    porNoMacaco(eu, q, equipeDoBox.rodas);
+    gingarOCarro(eu, gingar(q, equipeDoBox.lugar.garagem, ginga, calmo), q, equipeDoBox.rodas);
+  } else {
     equipeDoBox.esconder();
-    soltarDoMacaco(equipeDoBox.rodas);
+    soltarDoMacaco(eu, equipeDoBox.rodas);
   }
 }
-/** Quem risca o asfalto na arrancada do box (os erros de pista usam o próprio carro). */
-const arrancada = { pontos: [new THREE.Vector3(), new THREE.Vector3()] };
-/** O carro sai patinando: borracha e um pouco de fumaça das rodas de trás. */
-function patinarNaSaida(dt: number) {
-  const q = equipeDoBox?.grupo.visible ? equipeDoBox.quadro : null;
-  const ha = q?.saiu === undefined ? -1 : q.u - q.saiu;
-  const patina = ha > 0 && ha < 0.75 && dt > 0 && CLIMA.molhado.value < 0.4;
-  if (patina && equipeDoBox) {
-    eu.raiz.updateMatrixWorld(true);
-    arrancada.pontos.forEach((p, i) => {
-      const r = equipeDoBox?.rodas[i + 2];
-      if (!r) return;
-      eu.raiz.localToWorld(p.set(r.x, 0.012 - eu.altura, r.z));
-      if (Math.random() < dt * 16 * (1 - ha)) soltarNuvem('fumaca', p.x, p.y + 0.2, p.z, 0, 0);
+/** Quem risca o asfalto no box: na freada final e na arrancada. */
+const freada = { rodas: [0, 1], pontos: [new THREE.Vector3(), new THREE.Vector3()] };
+const arrancada = { rodas: [2, 3], pontos: [new THREE.Vector3(), new THREE.Vector3()] };
+/** Borracha e fumaça de um eixo; `porSegundo` = nuvens de cada roda. */
+function queimarNoBox(eixo: typeof freada, liga: boolean, porSegundo: number, tamanho: number) {
+  if (liga) {
+    eixo.pontos.forEach((p, i) => {
+      const r = equipeDoBox?.rodas[eixo.rodas[i] ?? 0];
+      const roda = r && eu.rodas[r.noCarro];
+      if (!roda) return;
+      // O pé do pneu: ele fica no asfalto mesmo com a carroceria mergulhando.
+      roda.getWorldPosition(p).y -= r.y - 0.012;
+      if (Math.random() < porSegundo) soltarNuvem('fumaca', p.x, p.y + 0.2, p.z, 0, 0, tamanho);
     });
   }
-  riscar(arrancada, arrancada.pontos, patina);
+  riscar(eixo, eixo.pontos, liga);
+}
+const naPorca = new THREE.Vector3();
+/** Fumaça do carro e das pistolas: trava ao chegar, patina ao sair, porca que espana. */
+function fumacaNoBox(dt: number) {
+  const q = equipeDoBox?.grupo.visible ? equipeDoBox.quadro : null;
+  const andando = dt > 0;
+  if (q && andando) eu.raiz.updateMatrixWorld(true);
+  const seco = CLIMA.molhado.value < 0.4;
+  queimarNoBox(freada, Boolean(q) && andando && seco && ginga.travada, dt * 15, 0.32);
+  const ha = q?.saiu === undefined ? -1 : q.u - q.saiu;
+  const patina = andando && seco && ha > 0 && ha < PATINA;
+  queimarNoBox(arrancada, patina, dt * 48 * (1 - ha / PATINA), 0.85);
+  if (!q || !andando || !equipeDoBox) return;
+  for (let i = 0; i < 4; i += 1) {
+    const t = q.rodas[i];
+    const r = equipeDoBox.rodas[i];
+    if (!t || !r || t.nota !== 'espanou' || t.apertou === undefined) continue;
+    const desde = q.u - t.apertou;
+    if (desde <= 0 || desde > 0.9 || Math.random() > dt * 30 * (1 - desde)) continue;
+    naPorca.set(r.x, r.y + 0.15, Math.sign(r.z) * (r.face + 0.05));
+    equipeDoBox.grupo.localToWorld(naPorca);
+    soltarNuvem('fumaca', naPorca.x, naPorca.y, naPorca.z, 0, 0, 0.36);
+  }
 }
 const vistaDoBox: CameraDoBox = {
   onde: { x: 0, y: 0, z: 0 },
@@ -1479,7 +1511,7 @@ function quadro(agora: number) {
     posDoFocoAntes = posDoFoco;
     posDoFocoK = focado.k;
     equipeNoBox(minhaParada);
-    patinarNaSaida(dt);
+    fumacaNoBox(dt);
   } else {
     // Classificação: a sessão inteira, todo mundo na pista ao mesmo tempo.
     const pendentes: NaPista[] = [];

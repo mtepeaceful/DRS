@@ -12,6 +12,7 @@ import {
   agachou,
   AO_LADO,
   CABO_DE_LADO,
+  coice,
   ESPERA,
   esforco,
   GIRA,
@@ -257,14 +258,24 @@ const usarPistola: Faz = (posto, onde, { q, objetos, rodas }, p) => {
   );
   const forca = esforco(u, t);
   const soca = soco(u, t);
-  ajoelhar(p, onde.x, onde.z, onde.rumo, k, 0.06 + 0.12 * vai + 0.03 * forca - 0.05 * soca);
+  const tranco = coice(u, t);
+  ajoelhar(
+    p,
+    onde.x,
+    onde.z,
+    onde.rumo,
+    k,
+    0.06 + 0.12 * vai + 0.03 * forca - 0.05 * soca - 0.03 * tranco,
+  );
   const gira = pistola.acao * perto;
   p.inclina =
     lerp(0.12, lerp(0.34, 0.92, Math.min(1, 0.35 * vai + 0.65 * perto)), k) +
     0.08 * forca -
-    0.16 * soca;
+    0.16 * soca -
+    0.06 * tranco;
   // O ombro direito empurra; o motor sacode o tronco, e o pneu preso sacode mais.
-  p.torce = -0.16 * perto * k + (0.012 + 0.03 * forca) * gira * Math.sin(u * 47 + i);
+  p.torce =
+    -0.16 * perto * k + (0.012 + 0.03 * forca) * gira * Math.sin(u * 47 + i) + 0.06 * tranco;
   p.tomba = 0.07 * perto * k + 0.1 * forca * Math.sin(u * 7.4 + i);
   naPistola(p, pistola);
   verOCarro(p, q);
@@ -444,7 +455,10 @@ const macacoDaFrente: Faz = (_posto, _onde, { q, objetos, garagem }, p) => {
     );
   noMacaco(p, m, 0, u, desce);
   // O bico chega no macaco: o tranco passa para os braços.
-  jogar(p, -0.05 * entre(u, -0.06, 0.02) * (1 - entre(u, 0.02, 0.16)));
+  // Com ele crescendo para cima, o corpo recua sem soltar o cabo.
+  const recua = entre(u, -0.5, -0.03) * (1 - entre(u, 0.04, 0.3));
+  jogar(p, -0.09 * recua);
+  p.inclina -= 0.2 * recua;
   if (desce !== undefined) {
     // Solta e arranca o macaco de lado, puxando com o corpo.
     const puxa = entre(u, desce + 0.03, desce + 0.16) * (1 - entre(u, desce + 0.4, desce + 0.75));
@@ -589,6 +603,26 @@ const FAZ: Record<Posto['funcao'], Faz> = {
   vigia: chefiar,
 };
 
+/** As quatro perfeitas: quem está de mãos livres soca o ar quando o carro vai embora. */
+const COMEMORA: Partial<Record<Posto['funcao'], 'esquerda' | 'duas'>> = {
+  pistola: 'esquerda',
+  poe: 'duas',
+  estabiliza: 'duas',
+  asa: 'duas',
+};
+export function comemorar(p: Pose, posto: Posto, q: QuadroDoPit, i: number) {
+  const maos = COMEMORA[posto.funcao];
+  if (!maos || !q.perfeita || q.saiu === undefined) return;
+  const t = q.u - q.saiu - 0.07 * (i % 5);
+  const k = entre(t, 0.15, 0.45) * (1 - entre(t, 1.5, 1.9));
+  if (k <= 0) return;
+  const pulo = Math.sin(t * 11 + i);
+  soltar(p, false, 0.16, p.y + 0.97 + 0.07 * pulo, 0.27, k, 0.6, 0.5);
+  if (maos === 'duas') soltar(p, true, 0.16, p.y + 0.97 - 0.07 * pulo, 0.27, k, 0.6, 0.5);
+  p.inclina = lerp(p.inclina, -0.04 + 0.05 * pulo, k);
+  p.torce += 0.1 * pulo * k;
+}
+
 /** Ninguém fica parado como estátua: respira e troca o peso de perna, cada um no seu tempo. */
 function respirar(p: Pose, u: number, i: number) {
   p.inclina += 0.013 * Math.sin(u * 1.9 + i * 1.7);
@@ -689,6 +723,7 @@ export function posar(posto: Posto, onde: OndeEsta, c: Caminho, cx: Contexto, p:
   p.pegaE.vira = viraDaMao(maos.E);
   p.pegaD.vira = viraDaMao(maos.D);
   FAZ[posto.funcao](posto, onde, cx, p);
+  comemorar(p, posto, cx.q, indiceDo(posto.id));
   const { pes } = c;
   if (c.andando > 0 && pes) {
     andar(posto, c, cx, andando);

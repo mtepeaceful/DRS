@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { COR_DO_COMPOSTO, type CenaDoPitPop } from '../../ao-vivo/pitPop';
 import type { Carro } from '../carros';
 import { faixaDoCarro, pintarFaixaDoModelo } from '../efeitos-do-carro';
+import type { GingaDoCarro } from './ginga-do-carro';
 import { materialDasPecas, Pecas } from './pecas';
 import { ALTURA_NO_MACACO, rodaNoCarro } from './tempo';
 import { CANTOS, type QuadroDoPit, type RodaNoBox, type TempoDaRoda } from './tipos';
@@ -17,6 +18,9 @@ import { CANTOS, type QuadroDoPit, type RodaNoBox, type TempoDaRoda } from './ti
 interface Aparencia {
   carro: Carro;
   giro: THREE.Object3D;
+  /** O eixo da roda na carroceria e a altura dele no modelo. */
+  eixo: THREE.Object3D;
+  alturaDoEixo: number;
   /** A faixa pintada nas malhas do pneu: a do carro e a do pneu novo. */
   malhas: { malha: THREE.Mesh; doCarro: THREE.Material; novo: THREE.Material }[];
   faixaNova: THREE.MeshStandardMaterial;
@@ -65,7 +69,8 @@ function vestirRodas(carro: Carro, rodas: readonly RodaNoBox[]) {
   const doCarro = faixaDoCarro(carro);
   for (const r of rodas) {
     const giro = carro.rodas[r.noCarro];
-    if (!giro) continue;
+    const eixo = giro?.parent;
+    if (!giro || !eixo) continue;
     const faixaNova = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45 });
     // Troca numa cópia e guarda o par: o carro só usa o material novo durante a parada.
     const copia = giro.clone(true);
@@ -95,7 +100,17 @@ function vestirRodas(carro: Carro, rodas: readonly RodaNoBox[]) {
       brasa,
     );
     cubo.add(quente);
-    aparencias.set(r, { carro, giro, malhas, faixaNova, cubo, brasa, soltas: [] });
+    aparencias.set(r, {
+      carro,
+      giro,
+      eixo,
+      alturaDoEixo: eixo.position.y,
+      malhas,
+      faixaNova,
+      cubo,
+      brasa,
+      soltas: [],
+    });
   }
 }
 
@@ -235,12 +250,64 @@ function vestirRoda(
   }
 }
 
+// ---------- a ginga ----------
+/** O que a carroceria mexe por cima da pose do motor. Fica fora de `position` e `rotation`. */
+const porCima = new WeakMap<THREE.Object3D, THREE.Matrix4>();
+/** A matriz do carro passa a ser a pose do motor vezes a ginga. */
+function prepararGinga(raiz: THREE.Object3D) {
+  const feita = porCima.get(raiz);
+  if (feita) return feita;
+  const ginga = new THREE.Matrix4();
+  porCima.set(raiz, ginga);
+  raiz.updateMatrix = function comGinga(this: THREE.Object3D) {
+    THREE.Object3D.prototype.updateMatrix.call(this);
+    this.matrix.multiply(ginga);
+  };
+  return ginga;
+}
+const passo = new THREE.Matrix4();
+const giroDaRoda = new THREE.Quaternion();
+const NO_EIXO = new THREE.Vector3(0, 0, 1);
+
+/** Depois de porNoMacaco: a carroceria mergulha, agacha e escapa; os pneus ficam no asfalto. */
+export function gingarOCarro(
+  carro: Carro,
+  g: GingaDoCarro,
+  q: QuadroDoPit,
+  rodas: readonly RodaNoBox[],
+) {
+  const frente = rodas[0]?.x ?? 1.85;
+  prepararGinga(carro.raiz)
+    .makeTranslation(frente, g.sobe, 0)
+    .multiply(passo.makeRotationY(g.guina))
+    .multiply(passo.makeTranslation(-frente, 0, 0))
+    .multiply(passo.makeRotationZ(g.arfa))
+    .multiply(passo.makeRotationX(g.rola));
+  // No macaco a roda pendura na carroceria; no chão ela fica e só a carroceria mexe.
+  const noChao = 1 - Math.min(1, Math.max(q.frente, q.tras) / ALTURA_NO_MACACO);
+  for (const r of rodas) {
+    const a = aparencias.get(r);
+    if (!a) continue;
+    a.eixo.position.y = a.alturaDoEixo - noChao * (g.sobe + r.x * g.arfa - r.z * g.rola);
+    if (r.x > 0) {
+      a.eixo.rotation.y += g.esterco;
+      // Travada: sempre no mesmo ângulo, enquanto o carro ainda anda.
+      if (g.travada && a.giro.userData.redonda)
+        a.giro.quaternion.copy(a.giro.userData.base as THREE.Quaternion);
+    } else if (g.patinou && a.giro.userData.redonda)
+      a.giro.quaternion.multiply(giroDaRoda.setFromAxisAngle(NO_EIXO, -g.patinou));
+  }
+  if (carro.volante) carro.volante.rotation.x -= g.esterco * 6;
+}
+
 /** A equipe foi embora: o carro volta a usar só o que é dele. */
-export function soltarDoMacaco(rodas: readonly RodaNoBox[]) {
+export function soltarDoMacaco(carro: Carro, rodas: readonly RodaNoBox[]) {
+  porCima.get(carro.raiz)?.identity();
   for (const r of rodas) {
     const a = aparencias.get(r);
     if (!a) continue;
     a.cubo.visible = false;
+    a.eixo.position.y = a.alturaDoEixo;
     for (const m of a.malhas) m.malha.material = m.doCarro;
   }
 }

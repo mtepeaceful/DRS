@@ -12,6 +12,10 @@ import {
   moverObjetos,
   soco,
 } from '../src/features/corrida/primeira-pessoa/pit/objetos';
+import { criarPose } from '../src/features/corrida/primeira-pessoa/pit/esqueleto';
+import { criarGinga, gingar } from '../src/features/corrida/primeira-pessoa/pit/ginga-do-carro';
+import { comemorar } from '../src/features/corrida/primeira-pessoa/pit/pessoas';
+import { POSTOS } from '../src/features/corrida/primeira-pessoa/pit/postos';
 import { criarQuadro } from '../src/features/corrida/primeira-pessoa/pit/tempo';
 import { CANTOS, type RodaNoBox } from '../src/features/corrida/primeira-pessoa/pit/tipos';
 
@@ -84,11 +88,74 @@ describe('a câmera do box', () => {
     let antes = lente(-3, 1, 16 / 9, 2.6).position.clone();
     for (let u = -3; u <= 5; u += 1 / 60) {
       const agora = lente(u, 1, 16 / 9, 2.6).position.clone();
-      expect(agora.distanceTo(antes)).toBeLessThan(0.04);
+      // Sobe do chão até o alto em 1,5 s: rápido, mas sem nenhum pulo.
+      expect(agora.distanceTo(antes)).toBeLessThan(0.11);
       antes = agora;
     }
     const a = lente(-1, 1, 16 / 9, undefined, true).position;
     expect(lente(9, 1, 16 / 9, undefined, true).position.distanceTo(a)).toBe(0);
+  });
+});
+
+describe('a ginga do carro', () => {
+  const em = (u: number, garagem: 1 | -1 = 1, calmo = false) => {
+    const q = criarQuadro();
+    q.u = u;
+    q.desce = 2.4;
+    q.liberado = q.saiu = 2.7;
+    return gingar(q, garagem, criarGinga(), calmo);
+  };
+
+  it('some na troca e depois que o carro foi embora: ele volta a ser só o do motor', () => {
+    for (const u of [-4, -2, 0.7, 1.5, 2.3, 5.5, 9]) {
+      const { arfa, rola, sobe, guina, esterco } = em(u);
+      for (const v of [arfa, rola, sobe, guina, esterco])
+        expect(Math.abs(v), `u ${u}`).toBeLessThan(1e-9);
+    }
+  });
+
+  it('mergulha na freada, senta na arrancada e vira a roda para o lado certo', () => {
+    expect(em(-0.1).arfa).toBeLessThan(-0.01);
+    expect(em(3.2).arfa).toBeGreaterThan(0.01);
+    for (const garagem of [1, -1] as const) {
+      // Entra virando para a garagem (z do lado dela) e sai virando para o pit lane.
+      expect(em(-1.57, garagem).esterco * garagem).toBeLessThan(-0.1);
+      expect(em(3.7, garagem).esterco * garagem).toBeGreaterThan(0.05);
+    }
+    // Chega e fica com a roda reta enquanto a equipe trabalha nela.
+    expect(Math.abs(em(-0.1).esterco)).toBeLessThan(0.001);
+  });
+
+  it('não dá salto e, com movimento reduzido, não treme antes de sair', () => {
+    let antes = em(-3);
+    for (let u = -3; u <= 6; u += 1 / 60) {
+      const g = em(u);
+      for (const k of ['arfa', 'rola', 'sobe', 'guina', 'esterco'] as const)
+        expect(Math.abs(g[k] - antes[k]), `${k} em ${u.toFixed(2)}`).toBeLessThan(0.05);
+      antes = g;
+    }
+    expect(Math.abs(em(2.65).sobe)).toBeGreaterThan(0);
+    for (let u = 2.6; u < 2.7; u += 0.01) expect(em(u, 1, true).sobe).toBeCloseTo(0, 12);
+  });
+});
+
+describe('a comemoração', () => {
+  it('só com as quatro porcas perfeitas, e só depois de o carro sair', () => {
+    const posto = POSTOS.find((p) => p.funcao === 'poe');
+    if (!posto) throw new Error('sem posto');
+    const altura = (u: number, perfeita: boolean) => {
+      const q = criarQuadro();
+      Object.assign(q, { u, saiu: 3, perfeita });
+      const p = criarPose();
+      p.y = 0.9;
+      comemorar(p, posto, q, 0);
+      return p.maoD.y;
+    };
+    const parada = criarPose().maoD.y;
+    expect(altura(4, true)).toBeGreaterThan(1.65);
+    expect(altura(4, false)).toBe(parada);
+    expect(altura(2.9, true)).toBe(parada);
+    expect(altura(6, true)).toBe(parada);
   });
 });
 

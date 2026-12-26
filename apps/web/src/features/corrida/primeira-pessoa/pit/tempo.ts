@@ -66,6 +66,8 @@ export function lerParada(
     q.liberado === undefined || largou === Infinity
       ? undefined
       : Math.max(q.liberado, largou ?? q.liberado);
+  const notas = cena?.notas();
+  q.perfeita = notas?.every((nota) => nota === 'perfeito') ?? false;
   rodas.forEach((r, i) => {
     const t = q.rodas[i];
     if (!t) return;
@@ -86,6 +88,7 @@ export function lerParada(
     const daCena = cena?.roda(r.daCena);
     t.apertou = daCena?.encaixou;
     t.presa = daCena?.presoAte !== undefined;
+    t.nota = notas?.[ordem] ?? undefined;
     t.livre = t.apertou === undefined ? undefined : Math.max(t.apertou, daCena?.presoAte ?? 0);
   });
   const desceu = q.desce === undefined ? 0 : entre(u, q.desce, q.desce + DESCIDA);

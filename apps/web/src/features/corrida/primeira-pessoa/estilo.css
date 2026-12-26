@@ -388,6 +388,23 @@ body.na-tela #cams {
   outline: 3px solid #fff;
   outline-offset: 2px;
 }
+#cams #ocultar-cams {
+  order: 1;
+}
+/* Oculta: só o botão que traz a barra de volta, discreto. */
+#cams[data-oculta='sim'] > :not(#ocultar-cams) {
+  display: none;
+}
+#cams[data-oculta='sim'] #ocultar-cams:not(:hover, :focus-visible) {
+  opacity: 0.55;
+}
+#cams[data-oculta='sim'] ~ #dica-livre {
+  display: none;
+}
+/* Quem chega pelo teclado vê a barra mesmo com a tela parada. */
+body[data-ocioso='sim'] #cams:focus-within {
+  opacity: 1;
+}
 #cams #foco {
   align-self: center;
   background: #e10600;

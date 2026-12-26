@@ -5,7 +5,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { nomeDaPintura } from './pintura-do-carro';
 import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { CarroExposto } from './CarroExposto';
 import { montagemDoCarro, parametrosDoCarro, useMeusCarros } from './meus-carros';

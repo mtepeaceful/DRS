@@ -84,6 +84,17 @@ function nomeDoArquivo(texto: string) {
     .replace(/^-|-$/g, '');
 }
 
+const FONTE_DA_ASSINATURA = '"Archivo Variable", Archivo, system-ui, sans-serif';
+
+/** A assinatura usa a Archivo de largura normal, que só esta tela baixa. */
+async function carregarFonteDaAssinatura() {
+  try {
+    await document.fonts.load(`800 20px ${FONTE_DA_ASSINATURA}`);
+  } catch {
+    // Sem a fonte, a assinatura sai com a do aparelho.
+  }
+}
+
 /** Monta a foto final: fundo, carro e a assinatura no canto. */
 function montarFoto(carro: HTMLCanvasElement, fundo: Fundo, legenda: string) {
   const foto = document.createElement('canvas');
@@ -97,7 +108,7 @@ function montarFoto(carro: HTMLCanvasElement, fundo: Fundo, legenda: string) {
   contexto.drawImage(carro, 0, 0);
 
   const tamanho = Math.round(foto.height * 0.026);
-  contexto.font = `800 ${tamanho}px "Archivo Variable", Archivo, system-ui, sans-serif`;
+  contexto.font = `800 ${tamanho}px ${FONTE_DA_ASSINATURA}`;
   contexto.fillStyle = fundo === 'claro' ? 'rgb(10 10 11 / 0.7)' : 'rgb(242 242 238 / 0.75)';
   contexto.textBaseline = 'bottom';
   contexto.fillText(legenda, tamanho * 1.4, foto.height - tamanho * 1.2);
@@ -126,6 +137,7 @@ export function ModoFoto({ garagem, legenda, fundo, aoMudarFundo, aoSair }: Prop
   useEffect(() => {
     garagem?.vista('tres-quartos');
     primeiroBotao.current?.focus();
+    void carregarFonteDaAssinatura();
   }, [garagem]);
 
   useEffect(() => {
@@ -148,13 +160,14 @@ export function ModoFoto({ garagem, legenda, fundo, aoMudarFundo, aoSair }: Prop
     };
   }, [aoSair]);
 
-  function baixar() {
+  async function baixar() {
     const carro = garagem?.fotografar();
     if (!carro) {
       setSituacao('falhou');
       return;
     }
     setSituacao('baixando');
+    await carregarFonteDaAssinatura();
     montarFoto(carro, fundo, legenda).toBlob((arquivo) => {
       if (!arquivo) {
         setSituacao('falhou');
@@ -207,7 +220,7 @@ export function ModoFoto({ garagem, legenda, fundo, aoMudarFundo, aoSair }: Prop
           type="button"
           className={styles.baixarFoto}
           disabled={situacao === 'baixando'}
-          onClick={baixar}
+          onClick={() => void baixar()}
         >
           {situacao === 'baixando' ? t.baixando : t.baixar}
         </button>

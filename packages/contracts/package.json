@@ -2,6 +2,10 @@
   "name": "@drs/contracts",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/sem-eval.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

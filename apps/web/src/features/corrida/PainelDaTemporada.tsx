@@ -19,7 +19,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { equipePorId } from '../montagem/catalogo';
 import { formatarCreditos } from '../montagem/loja';
 import { nomeDaDivisao } from '../jornada/textos';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { objetivoNoTexto, TEXTOS_DA_CORRIDA } from './textos';
 import styles from './Corrida.module.css';
 

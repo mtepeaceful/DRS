@@ -11,7 +11,8 @@ import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
 import { BlocoDoRival } from './BlocoDoRival';
 import { CorridasDoPerfil } from './CorridasDoPerfil';
-import { apelidoDoEndereco, caminhoDoPerfil, perfilPublico } from './api';
+import { apelidoDoEndereco, perfilPublico } from './api';
+import { caminhoDoPerfil } from './caminho';
 import { Compartilhar } from './Compartilhar';
 
 const mesEAno = porIdioma(

@@ -24,7 +24,7 @@ import { equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro, useMeusCarros } from '../montagem/meus-carros';
 import { pinturaDe } from '../montagem/pintura-do-carro';
 import { Compartilhar } from '../perfil/Compartilhar';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import corrida from '../corrida/Corrida.module.css';
 import { type ErroDaSalaNaTela, useSala } from './conexao';
 import styles from './Sala.module.css';

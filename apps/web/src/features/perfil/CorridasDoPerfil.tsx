@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
 import corrida from '../corrida/Corrida.module.css';
-import { caminhoDoPerfil } from './api';
+import { caminhoDoPerfil } from './caminho';
 import styles from './Perfil.module.css';
 
 const TEXTOS = {

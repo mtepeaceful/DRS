@@ -34,7 +34,7 @@ import { PainelDaJornada } from '../jornada/PainelDaJornada';
 import { PainelDaCarreira, PainelDaSemana } from './PainelDaTemporada';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { useCarteira } from '../montagem/loja';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { TelaDaCorrida } from './ao-vivo/TelaDaCorrida';
 import { type FonteDaCorrida, largarNoNavegador, largarNoServidor } from './ao-vivo/fonte';
 import { useProtegerCorrida } from './ao-vivo/protegerCorrida';

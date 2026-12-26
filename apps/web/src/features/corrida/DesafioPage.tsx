@@ -10,7 +10,7 @@ import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { equipePorId } from '../montagem/catalogo';
 import { useMeusCarros } from '../montagem/meus-carros';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { desafio, useAtualizarCarteira } from './api';
 import { TelaDaCorrida } from './ao-vivo/TelaDaCorrida';
 import { useProtegerCorrida } from './ao-vivo/protegerCorrida';

@@ -12,8 +12,6 @@ import {
   montagemPadrao,
   PISTA_DE_EXEMPLO,
   type ResultadoDoTeste,
-  resultadoDoTeste,
-  rodadaDoTeste,
   SEMENTES_DO_TESTE,
   TIPOS_DE_PISTA,
 } from '@drs/contracts';
@@ -47,6 +45,7 @@ const TEXTOS = {
     igual: 'Mesmo ritmo',
     mesmoCarro: 'O carro montado é igual ao de comparação: troque uma peça e teste de novo.',
     resumo: (pista: string) => `Resultado em ${pista}`,
+    semMotor: 'Não deu para carregar o teste. Confira a internet e tente de novo.',
   },
   en: {
     provado: 'On track:',
@@ -70,6 +69,7 @@ const TEXTOS = {
     mesmoCarro:
       'The car you built is the same as the one it is compared with: swap a part and test again.',
     resumo: (pista: string) => `Result at ${pista}`,
+    semMotor: 'Could not load the test. Check your connection and try again.',
   },
 };
 
@@ -138,6 +138,7 @@ export function TestarNaPista({
   const [circuito, setCircuito] = useState('monza');
   const [feitas, setFeitas] = useState<number | null>(null);
   const [teste, setTeste] = useState<{ chave: string; resultado: ResultadoDoTeste } | null>(null);
+  const [semMotor, setSemMotor] = useState(false);
   const vez = useRef(0);
 
   // Mudou o carro ou a pista: o resultado antigo não vale mais.
@@ -169,16 +170,24 @@ export function TestarNaPista({
     const rodadas = [];
     const desta = chave;
     setTeste(null);
+    setSemMotor(false);
     setFeitas(0);
+    const motor = await import('./teste-na-pista').catch(() => null);
+    if (vez.current !== minha) return;
+    if (!motor) {
+      setFeitas(null);
+      setSemMotor(true);
+      return;
+    }
     for (const semente of SEMENTES_DO_TESTE) {
       // Uma corrida de cada vez: a página continua respondendo.
       await new Promise((pronto) => setTimeout(pronto, 0));
       if (vez.current !== minha) return;
-      rodadas.push(rodadaDoTeste(atual, novo, circuito, semente));
+      rodadas.push(motor.rodadaDoTeste(atual, novo, circuito, semente));
       setFeitas(rodadas.length);
     }
     setFeitas(null);
-    setTeste({ chave: desta, resultado: resultadoDoTeste(circuito, rodadas) });
+    setTeste({ chave: desta, resultado: motor.resultadoDoTeste(circuito, rodadas) });
   }
 
   const atualAgora = carroAtual();
@@ -218,6 +227,7 @@ export function TestarNaPista({
       </div>
       <div role="status" aria-live="polite">
         {mesmoCarro && <p className={styles.descricao}>{t.mesmoCarro}</p>}
+        {semMotor && <p className={styles.descricao}>{t.semMotor}</p>}
         {resultado && !mesmoCarro && (
           <div className={styles.resultadoDoTeste}>
             <p className={styles.resumoDoTeste}>

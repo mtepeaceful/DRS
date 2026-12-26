@@ -3,7 +3,7 @@ import { useTextos } from '../../shared/i18n/idioma';
 import { Icone } from '../../shared/ui/Icone';
 import { useGrupos } from '../../shared/ui/navegacao';
 import { useUsuario } from '../conta/api';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { CartaoDaCorridaPausada } from '../corrida/CorridaPausada';
 import { useCorridaPausada } from '../corrida/pausada';
 import styles from './JogarPage.module.css';

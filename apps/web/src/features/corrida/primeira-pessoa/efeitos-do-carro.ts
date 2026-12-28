@@ -9,6 +9,7 @@ import { cena } from './cena';
 import { QUALIDADE } from './qualidade';
 import type { Carro } from './carros';
 import { CLIMA } from './clima';
+import { PNEU } from './rodas';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
 type Composto = keyof typeof COR_DO_COMPOSTO;
@@ -96,7 +97,6 @@ function discoDeFreio(
   giro.add(d);
 }
 
-const PNEU = /sidewall|tire|tyre|tread/i;
 /**
  * Troca a cor da faixa pintada no pneu do modelo pela cor do composto: onde a textura do
  * pneu tem cor (a faixa e o nome), vira a cor da faixa; o preto e o código de barras
@@ -179,25 +179,8 @@ export function vestirCarro(c: Carro) {
     depthWrite: false,
   });
   for (const giro of c.rodas) {
-    // A largura do pneu: a malha da roda medida no eixo dela (z do giro).
-    giro.updateMatrixWorld(true);
-    const giroInv = new THREE.Matrix4().copy(giro.matrixWorld).invert();
-    let zMin = Infinity;
-    let zMax = -Infinity;
-    giro.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const b =
-        o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox!);
-      const m = new THREE.Matrix4().multiplyMatrices(giroInv, o.matrixWorld);
-      for (let i = 0; i < 8; i += 1) {
-        canto
-          .set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)
-          .applyMatrix4(m);
-        zMin = Math.min(zMin, canto.z);
-        zMax = Math.max(zMax, canto.z);
-      }
-    });
-    if (!Number.isFinite(zMin)) continue;
+    // As faces do pneu, medidas no eixo da roda (rodas.ts).
+    const [zMin, zMax] = giro.userData.faces as [number, number];
     const r = c.raioRoda;
     // A faixa do composto: o pneu do modelo já vem com a faixa e o nome pintados (vermelho
     // ou amarelo, fixos). Pinta essa mesma faixa com a cor do composto em uso, no próprio

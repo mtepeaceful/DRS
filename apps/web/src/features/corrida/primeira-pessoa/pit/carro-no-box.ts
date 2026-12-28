@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { COR_DO_COMPOSTO, type CenaDoPitPop } from '../../ao-vivo/pitPop';
 import type { Carro } from '../carros';
 import { faixaDoCarro, pintarFaixaDoModelo } from '../efeitos-do-carro';
+import { rolar } from '../rodas';
 import type { GingaDoCarro } from './ginga-do-carro';
 import { materialDasPecas, Pecas } from './pecas';
 import { ALTURA_NO_MACACO, rodaNoCarro } from './tempo';
@@ -292,9 +293,8 @@ export function gingarOCarro(
     if (r.x > 0) {
       a.eixo.rotation.y += g.esterco;
       // Travada: sempre no mesmo ângulo, enquanto o carro ainda anda.
-      if (g.travada && a.giro.userData.redonda)
-        a.giro.quaternion.copy(a.giro.userData.base as THREE.Quaternion);
-    } else if (g.patinou && a.giro.userData.redonda)
+      if (g.travada) rolar(a.giro, 0);
+    } else if (g.patinou)
       a.giro.quaternion.multiply(giroDaRoda.setFromAxisAngle(NO_EIXO, -g.patinou));
   }
   if (carro.volante) carro.volante.rotation.x -= g.esterco * 6;

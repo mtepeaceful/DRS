@@ -110,6 +110,7 @@ import {
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
+import { rolar } from './rodas';
 import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
 import {
@@ -250,8 +251,6 @@ function curvaturaEm(s: number, lado: number, meia = 3) {
 const MOLAS_DO_CHASSI = ['deriva', 'inclinaChassi', 'arfaChassi', 'rumoAnterior'] as const;
 const MOLAS_DO_CAMINHO = ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const;
 const EIXOS = 3.6; // entre-eixos de um F1 (m)
-const Z0 = new THREE.Vector3(0, 0, 1);
-const qGiro = new THREE.Quaternion();
 
 /**
  * Põe o carro no ponto do caminho: pneu no asfalto, subida e descida, rodas e volante.
@@ -323,8 +322,7 @@ function colocar(
   const suave = c.esterco + (alvo - c.esterco) * Math.min(1, dt * 4);
   const passo = 1.2 * dt; // velocidade máxima de giro da roda (rad/s), como uma caixa de direção
   c.esterco += Math.max(-passo, Math.min(passo, suave - c.esterco));
-  // Giro das rodas no eixo delas. Roda de malha torta demais (o meio anda > 4 cm) fica
-  // parada: girando ela "bambeia" como empenada.
+  // Rolamento: só um ângulo, guardado no carro; a pose de cada roda sai inteira dele (rodas.ts).
   const real = Math.abs(ds) / c.raioRoda;
   // O giro de verdade do pneu (distância ÷ raio) até ~0,9 rad por quadro (~70 km/h a 60
   // quadros). Acima disso a tela não consegue mostrar o giro real (a roda pareceria voltar,
@@ -333,11 +331,7 @@ function colocar(
   // roda passava a girar MAIS devagar e ficava em ~1 volta por segundo a 300 km/h.
   const giraRoda = real <= 0.9 ? real : 0.9 + 0.5 * (1 - Math.exp(-(real - 0.9) / 1.5));
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
-  for (const r of c.rodas) {
-    if (!r.userData.redonda) continue;
-    qGiro.setFromAxisAngle(Z0, c.angRoda);
-    r.quaternion.copy(r.userData.base as THREE.Quaternion).multiply(qGiro);
-  }
+  for (const r of c.rodas) rolar(r, c.angRoda);
   for (const r of c.dianteiras) r.rotation.y = c.esterco;
   if (c.volante) c.volante.rotation.x = -Math.max(-1.6, Math.min(1.6, c.esterco * 6));
   c.sombra.position.set(x, y + 0.035, z);

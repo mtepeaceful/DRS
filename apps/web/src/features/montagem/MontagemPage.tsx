@@ -16,6 +16,8 @@ import {
   PRECO_DE_OUTRA_BASE,
   BASES_GRATIS,
   type CarteiraDTO,
+  cosmeticosQueFaltam,
+  type DecalquesDTO,
   ESTILOS_DE_ACERTO,
   type EstiloDeAcerto,
   montagemDoEstilo,
@@ -53,10 +55,11 @@ import {
   volanteDaEquipe,
 } from './catalogo';
 import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
-import { EscolhaDaPintura } from './EscolhaDaPintura';
+import { CartaoDaPintura } from './CartaoDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
 import { MinhaGaragem } from './MinhaGaragem';
 import { AcertoParaCorrida } from './AcertoParaCorrida';
+import { cosmeticoNaTela } from '../oficina/cosmeticos';
 import { GuardarCarro } from './GuardarCarro';
 import { parametrosDoCarro, useMeusCarros } from './meus-carros';
 import { PainelDoGodMode } from './PainelDoGodMode';
@@ -378,7 +381,7 @@ export function MontagemPage() {
   }, [antes]);
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem, tinta, volante, ajustes, acerto } = useMemo(() => {
+  const { equipe, montagem, tinta, volante, ajustes, acerto, decalques } = useMemo(() => {
     const pedidos = new URLSearchParams(textoDosParametros);
     const base = deParametros(pedidos, livre) ??
       lerSalva(livre) ?? {
@@ -388,6 +391,7 @@ export function MontagemPage() {
         volante: null,
         ajustes: {},
         acerto: null,
+        decalques: null,
       };
     // Da página do volante vem só ?volante=: ele entra no carro salvo.
     const soVolante = !pedidos.has('equipe') && pedidos.get('volante');
@@ -422,8 +426,8 @@ export function MontagemPage() {
   }, [equipe.id, aba]);
 
   const pintura = useMemo(
-    () => pinturaDe(equipe, montagem, tinta, volante),
-    [equipe, montagem, tinta, volante],
+    () => pinturaDe(equipe, montagem, tinta, volante, decalques),
+    [equipe, montagem, tinta, volante, decalques],
   );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaDoCarro(tinta, pintura.modelo)?.acento;
@@ -440,6 +444,13 @@ export function MontagemPage() {
           : peca;
       })
     : [];
+  // Pintura, brilho ou adesivo que ainda não saiu num baú.
+  const faltaGanhar = livre
+    ? []
+    : cosmeticosQueFaltam(
+        { pintura: tinta, decalques: decalques ?? undefined },
+        carteira?.inventario.colecao,
+      ).map((id) => cosmeticoNaTela(id, idioma).nome);
   // A 3ª base em diante custa créditos: sem ela liberada, a conta recusa guardar.
   const baseTravada =
     inventario && !baseLiberada(inventario, equipe.id)
@@ -471,6 +482,7 @@ export function MontagemPage() {
     volante,
     livre ? ajustes : {},
     acerto,
+    decalques,
   );
   const chaveAtual = chaveDe(parametrosAtuais);
   const guardado = meus.vagas.findIndex(
@@ -481,6 +493,7 @@ export function MontagemPage() {
   const mudado =
     tinta !== null ||
     volante !== null ||
+    decalques !== null ||
     acerto !== null ||
     Object.keys(livre ? ajustes : {}).length > 0 ||
     chaveDe(paraParametros(equipe, montagem)) !== chaveDe(paraParametros(equipe, montagemPadrao()));
@@ -488,7 +501,11 @@ export function MontagemPage() {
   // Sair da garagem com um carro montado e não guardado pergunta antes.
   const bloqueio = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      guardadoNa === null && mudado && currentLocation.pathname !== nextLocation.pathname,
+      guardadoNa === null &&
+      mudado &&
+      currentLocation.pathname !== nextLocation.pathname &&
+      // A tela de pintura e adesivos recebe o carro como está.
+      nextLocation.pathname !== '/personalizar',
   );
   useEffect(() => {
     if (bloqueio.state !== 'blocked') return;
@@ -505,7 +522,7 @@ export function MontagemPage() {
 
   function trocasNoGrupo(grupo: IdDoGrupo) {
     if (grupo === 'pintura') {
-      return (tinta ? 1 : 0) + (volante ? 1 : 0);
+      return (tinta ? 1 : 0) + (volante ? 1 : 0) + (decalques?.camadas.length ?? 0);
     }
     return (GRUPOS.find((item) => item.id === grupo)?.categorias ?? []).filter(
       (id) => montagem[id] !== padrao[id],
@@ -519,6 +536,7 @@ export function MontagemPage() {
     novoVolante: string | null = volante,
     novosAjustes: Ajustes = ajustes,
     novoAcerto: AcertoDoCarro | null = acerto,
+    novosDecalques: DecalquesDTO | null = novaEquipe.id === equipe.id ? decalques : null,
   ) {
     const novos = paraParametros(
       novaEquipe,
@@ -527,6 +545,7 @@ export function MontagemPage() {
       novoVolante,
       livre ? novosAjustes : {},
       novoAcerto,
+      novosDecalques,
     );
     if (novaEquipe.id !== equipe.id) {
       setComparando(false);
@@ -546,6 +565,8 @@ export function MontagemPage() {
       limpar ? null : tinta,
       limpar ? null : volante,
       limpar ? {} : ajustes,
+      acerto,
+      limpar ? null : decalques,
     );
     setAvisoDoAcerto(aviso(novaMontagem));
   }
@@ -588,7 +609,15 @@ export function MontagemPage() {
 
   async function copiarLink() {
     const endereco = new URL(window.location.href);
-    endereco.search = paraParametros(equipe, montagem, tinta, volante, ajustes, acerto).toString();
+    endereco.search = paraParametros(
+      equipe,
+      montagem,
+      tinta,
+      volante,
+      ajustes,
+      acerto,
+      decalques,
+    ).toString();
 
     try {
       await navigator.clipboard.writeText(endereco.href);
@@ -671,6 +700,8 @@ export function MontagemPage() {
               volante={volante}
               ajustes={ajustes}
               acerto={acerto}
+              decalques={decalques}
+              faltaGanhar={faltaGanhar}
               godMode={livre}
               meus={meus}
               vagaAberta={vagaDoCarro}
@@ -1044,17 +1075,11 @@ export function MontagemPage() {
             )}
             {aba === 'pintura' && (
               <>
-                <EscolhaDaPintura
-                  equipe={equipe}
-                  tinta={tinta}
-                  equipes={EQUIPES}
-                  aoEscolher={(novaEquipe, novaTinta) =>
-                    aplicar(
-                      novaEquipe,
-                      novaEquipe.id === equipe.id ? montagem : montagemPadrao(),
-                      novaTinta,
-                    )
-                  }
+                <CartaoDaPintura
+                  nome={nomeDaPintura(tinta, idioma) ?? t.oficial}
+                  adesivos={decalques?.camadas.length ?? 0}
+                  para={`/personalizar?${parametrosAtuais.toString()}`}
+                  vaga={vagaDoCarro ?? guardadoNa}
                 />
                 <EscolhaDoVolante
                   equipe={equipe}

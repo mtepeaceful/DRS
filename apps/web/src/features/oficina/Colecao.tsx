@@ -13,6 +13,7 @@ import {
   REGRAS_DOS_BAUS,
 } from '@drs/contracts';
 import type { CSSProperties } from 'react';
+import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useOficina } from './api';
 import { Bau } from './Bau';
@@ -23,6 +24,7 @@ import {
   NOMES_DAS_RARIDADES,
   NOMES_DOS_BAUS,
 } from './cartas';
+import { ArteDoItem } from '../personalizar/ArteDoItem';
 import { cosmeticoNaTela } from './cosmeticos';
 import styles from './Oficina.module.css';
 
@@ -41,6 +43,7 @@ const TEXTOS = {
     de: (tem: number, total: number) => `${tem} de ${total}`,
     tem: 'você tem',
     falta: 'ainda não tem',
+    ver: (nome: string) => `Ver ${nome} no carro`,
     godMode: 'God mode: ganhar 10 baús de teste',
   },
   en: {
@@ -57,6 +60,7 @@ const TEXTOS = {
     de: (tem: number, total: number) => `${tem} of ${total}`,
     tem: 'you have it',
     falta: 'not yet',
+    ver: (nome: string) => `See ${nome} on the car`,
     godMode: 'God mode: get 10 test crates',
   },
 };
@@ -183,7 +187,10 @@ export function Colecao({ carteira }: { carteira: CarteiraDTO }) {
             const tem = Boolean(colecao[id]);
             return (
               <li key={id} style={corDa(raridade)} data-tem={tem || undefined}>
-                <strong>{nome}</strong>
+                <ArteDoItem id={id} />
+                <Link to="/personalizar" state={{ usar: id }} aria-label={t.ver(nome)}>
+                  {nome}
+                </Link>
                 <span>
                   {classe} · {nomes[raridade]}
                 </span>

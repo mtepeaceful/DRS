@@ -157,6 +157,12 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           icone: 'garagem',
         },
         {
+          para: '/personalizar',
+          nome: 'Pintura e adesivos',
+          descricao: 'Cores, brilhos e adesivos direto no carro, em 3D',
+          icone: 'pintura',
+        },
+        {
           para: '/oficina',
           nome: 'Peças e baús',
           descricao: 'Pegue os prêmios do dia, abra baús e melhore o carro',
@@ -323,6 +329,12 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Garage with parts',
           descricao: "Swap the car's parts and livery",
           icone: 'garagem',
+        },
+        {
+          para: '/personalizar',
+          nome: 'Paint and stickers',
+          descricao: 'Colours, finishes and stickers right on the car, in 3D',
+          icone: 'pintura',
         },
         {
           para: '/oficina',

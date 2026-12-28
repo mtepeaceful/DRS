@@ -227,12 +227,14 @@ function afastar(conjunto: Object3D, fator: number) {
   }
 }
 
-export type Angulo = 'tres-quartos' | 'lado' | 'frente' | 'traseira' | 'cima';
+export type Angulo = 'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima';
 export type Fundo = 'estudio' | 'claro' | 'transparente';
 
 /** De onde a câmera olha o carro em cada ângulo do modo foto (direção e distância). */
 const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
   'tres-quartos': { direcao: [1, 0.38, 1.05], distancia: 8.6 },
+  // Mais de lado: a lateral inteira à vista, onde vão os adesivos.
+  vitrine: { direcao: [0.55, 0.27, 1.1], distancia: 7 },
   lado: { direcao: [0, 0.1, 1], distancia: 7.4 },
   frente: { direcao: [1, 0.16, 0], distancia: 7.2 },
   traseira: { direcao: [-1, 0.34, -0.75], distancia: 8.2 },

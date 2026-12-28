@@ -57,7 +57,7 @@ const AO_COLAR = {
 } as const;
 
 /** Perto do meio do carro, os dois lados se sobrepõem: ali não se repete. */
-const MEIO = 0.12;
+export const MEIO_DO_CARRO = 0.12;
 
 export function comecarEdicao(
   visual: { pintura?: string | null; decalques?: DecalquesDTO | null | undefined } = {},
@@ -104,7 +104,7 @@ export function editarVisual(edicao: EdicaoDoVisual, acao: AcaoNoVisual): Edicao
         arte: acao.arte,
         ...AO_COLAR,
         ...acao.onde,
-        espelhado: Math.abs(acao.onde.ponto[2]) > MEIO,
+        espelhado: Math.abs(acao.onde.ponto[2]) > MEIO_DO_CARRO,
       };
       return guardar(colar([...camadas, nova]), camadas.length);
     }

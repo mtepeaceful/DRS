@@ -114,25 +114,18 @@
   pointer-events: none;
 }
 
-.carta img,
-.amostra {
+.carta img {
   width: calc(100% + 24px);
   height: 104px;
   margin: 0 -12px 8px;
   object-fit: cover;
 }
 
-.amostra {
-  display: grid;
-  place-items: center;
-  padding: 0 10px;
-  color: #101013;
-  font-family: var(--fonte-display);
-  font-size: 1.5rem;
-  font-style: italic;
-  font-weight: 900;
-  text-align: center;
-  background: linear-gradient(115deg, var(--r), #fff 50%, var(--r));
+/* O adesivo é um desenho solto: aparece inteiro, sem corte. */
+.carta .adesivo {
+  height: 92px;
+  padding: 20px 24px 8px;
+  object-fit: contain;
 }
 
 .raridade {
@@ -162,6 +155,22 @@
 
 .carta em[data-novo] {
   color: var(--cor-sucesso);
+}
+
+.usar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  margin-top: 8px;
+  border-radius: 9px;
+  background: linear-gradient(#ffd36b, #e09a16);
+  color: #1a1200;
+  font-family: var(--fonte-display);
+  font-size: 0.95rem;
+  font-weight: 900;
+  text-decoration: none;
 }
 
 .aviso {
@@ -208,6 +217,70 @@
   color: var(--cor-texto-suave);
   font-weight: 700;
   cursor: pointer;
+}
+
+/* O prêmio máximo toma a tela inteira. */
+.senna {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px 20px;
+  overflow: hidden auto;
+  background: radial-gradient(ellipse 70% 52% at 50% 52%, #6d1028, #0a0a0b 100%);
+  text-align: center;
+  animation: acender 700ms var(--curva-sai) both;
+}
+
+.senna b {
+  padding: 5px 18px;
+  border-radius: 7px;
+  background: #d4164a;
+  color: #fff;
+  font-family: var(--fonte-display);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.senna h2 {
+  font-size: clamp(2.5rem, 8.4vw, 6rem);
+  font-stretch: 110%;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 50px #ff2e63;
+  text-transform: uppercase;
+}
+
+.senna img {
+  width: min(1100px, 100%);
+  height: auto;
+  max-height: 54dvh;
+  object-fit: contain;
+  animation: entrar-na-pista 900ms 120ms var(--curva-sai) both;
+}
+
+.senna .continuar {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+@keyframes acender {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes entrar-na-pista {
+  from {
+    opacity: 0;
+    transform: translateX(-40vw) scale(0.86);
+  }
 }
 
 @keyframes tremer {
@@ -258,8 +331,7 @@
     padding: 0 8px 8px;
   }
 
-  .cartas[data-quantas='muitas'] .carta img,
-  .cartas[data-quantas='muitas'] .amostra {
+  .cartas[data-quantas='muitas'] .carta img {
     height: 60px;
   }
 
@@ -281,6 +353,8 @@
   .bauPequeno,
   .carta,
   .carta[data-especial]::after,
+  .senna,
+  .senna img,
   .raios[data-aceso] {
     animation: none;
   }

@@ -22,6 +22,7 @@ const TEXTOS = {
     irParaGaragem: 'Montar um carro',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     editar: 'Editar na garagem',
+    pintar: 'Pintura e adesivos',
     verPerfil: 'Ver meu perfil aberto',
     entrar: 'Entre para expor o carro para todo mundo',
     vitrine: 'Ver as garagens da galera',
@@ -39,6 +40,7 @@ const TEXTOS = {
     irParaGaragem: 'Build a car',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
     editar: 'Edit in the garage',
+    pintar: 'Paint and stickers',
     verPerfil: 'See my public profile',
     entrar: 'Sign in to show your car to everyone',
     vitrine: "See everyone's garages",
@@ -96,9 +98,17 @@ export function MeuCarroPage() {
         carro={carro}
         lido={lido}
         acoes={
-          <Link to={`/garagem?${parametrosDoCarro(carro).toString()}`} className={botao.primario}>
-            {t.editar}
-          </Link>
+          <>
+            <Link to="/personalizar" className={botao.primario}>
+              {t.pintar}
+            </Link>
+            <Link
+              to={`/garagem?${parametrosDoCarro(carro).toString()}`}
+              className={botao.secundario}
+            >
+              {t.editar}
+            </Link>
+          </>
         }
       >
         <p className={styles.descricao}>{t.resumo}</p>

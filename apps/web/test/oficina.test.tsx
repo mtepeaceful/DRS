@@ -2,6 +2,7 @@ import {
   type AberturaDTO,
   atualizarTimers,
   type CarteiraDTO,
+  COSMETICO_DO_SENNA,
   HORA,
   type InventarioDTO,
   oficinaVazia,
@@ -19,10 +20,11 @@ const AGORA = Date.UTC(2030, 5, 10, 18);
 const CHAVE = 'asa-dianteira:carga';
 
 let carteira: CarteiraDTO;
+let abertura: AberturaDTO;
 let vagas: unknown[];
 let pedidos: { caminho: string; corpo: unknown }[];
 
-const abertura: AberturaDTO = {
+const SO_UMA_PECA: AberturaDTO = {
   bau: 'diario',
   garantida: null,
   cartas: [
@@ -101,6 +103,7 @@ function entrar() {
 beforeEach(() => {
   localStorage.clear();
   pedidos = [];
+  abertura = SO_UMA_PECA;
   vagas = [null, null];
   carteira = {
     creditos: 800,
@@ -157,6 +160,52 @@ describe('peças e baús', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(cartao).getByText(/^(24:00:00|23:59:\d\d)$/)).toBeVisible();
     expect(pedidos).toEqual([{ caminho: 'bau', corpo: { tipo: 'diario' } }]);
+  });
+
+  it('o item do baú vem com "Usar agora", e o carro do Senna ganha a tela dele', async () => {
+    entrar();
+    abertura = {
+      bau: 'diario',
+      garantida: 'mitica',
+      cartas: [
+        {
+          tipo: 'cosmetico',
+          id: 'decalque:raio',
+          raridade: 'comum',
+          repetida: false,
+          fragmentos: 0,
+        },
+        {
+          tipo: 'cosmetico',
+          id: COSMETICO_DO_SENNA,
+          raridade: 'mitica',
+          repetida: false,
+          fragmentos: 0,
+        },
+      ],
+    };
+    const { usuario } = renderizar('/oficina');
+
+    const cartao = (await screen.findByRole('heading', { name: 'Baú grátis' })).closest(
+      'article',
+    ) as HTMLElement;
+    await usuario.click(within(cartao).getByRole('button', { name: 'Pegar' }));
+
+    const revelacao = await screen.findByRole(
+      'region',
+      { name: 'Carro do Senna' },
+      { timeout: 4000 },
+    );
+    expect(within(revelacao).getByRole('link', { name: 'Usar agora' })).toHaveAttribute(
+      'href',
+      '/personalizar',
+    );
+    await usuario.click(within(revelacao).getByRole('button', { name: 'Ver as outras cartas' }));
+
+    const janela = screen.getByRole('dialog', { name: 'Baú grátis' });
+    expect(within(janela).queryByRole('region', { name: 'Carro do Senna' })).toBeNull();
+    expect(within(janela).getByText('Raio')).toBeVisible();
+    expect(within(janela).getAllByRole('link', { name: /^Usar agora/ })).toHaveLength(2);
   });
 
   it('melhora a peça com as cartas cheias', async () => {

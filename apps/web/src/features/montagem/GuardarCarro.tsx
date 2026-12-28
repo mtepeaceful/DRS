@@ -1,4 +1,4 @@
-import { type AcertoDoCarro, fichaDoCarro } from '@drs/contracts';
+import { type AcertoDoCarro, type DecalquesDTO, fichaDoCarro } from '@drs/contracts';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -34,6 +34,8 @@ const TEXTOS = {
       `${nome} guardado na vaga ${numero}${exposto ? ' e mostrado no seu perfil' : ''}.`,
     faltam: (lista: string) =>
       `Para guardar este carro, compre antes: ${lista}. Elas estão na lista de peças de cada aba, ou troque por peças que você já tem.`,
+    faltaGanhar: (lista: string) =>
+      `Só em baú: ${lista}. Abra baús para ganhar, ou troque em "Pintura e adesivos".`,
     baseTravada: (equipe: string, preco: string) =>
       `Para guardar este carro, libere antes a base da ${equipe} (${preco}). Só as 2 primeiras bases são grátis.`,
     irParaBase: 'Ir para a aba Base',
@@ -64,6 +66,8 @@ const TEXTOS = {
       `${nome} kept in slot ${numero}${exposto ? ' and shown on your profile' : ''}.`,
     faltam: (lista: string) =>
       `To keep this car, first buy: ${lista}. They are in the parts list of each tab, or swap them for parts you already own.`,
+    faltaGanhar: (lista: string) =>
+      `Crates only: ${lista}. Open crates to win it, or change it in "Paint and stickers".`,
     baseTravada: (equipe: string, preco: string) =>
       `To keep this car, first unlock the ${equipe} base (${preco}). Only the first 2 bases are free.`,
     irParaBase: 'Go to the Base tab',
@@ -79,6 +83,9 @@ interface Props {
   ajustes: Ajustes;
   /** O acerto para a corrida (null: os engenheiros acertam em cada pista). */
   acerto?: AcertoDoCarro | null;
+  decalques?: DecalquesDTO | null;
+  /** Pintura, brilho e adesivos que a pessoa ainda não ganhou (o servidor recusa guardar). */
+  faltaGanhar?: readonly string[];
   godMode: boolean;
   /** As vagas da pessoa (de useMeusCarros, na página). */
   meus: ReturnType<typeof useMeusCarros>;
@@ -114,8 +121,9 @@ export function GuardarCarro(props: Props) {
   const [enviando, setEnviando] = useState(false);
   const mensagem = useMensagemDaConta();
   const faltam = props.faltam ?? [];
+  const faltaGanhar = props.faltaGanhar ?? [];
   const baseTravada = props.baseTravada ?? null;
-  const bloqueado = faltam.length > 0 || baseTravada !== null;
+  const bloqueado = faltam.length > 0 || faltaGanhar.length > 0 || baseTravada !== null;
   const { vagas, exposto } = meus;
 
   function abrir() {
@@ -173,6 +181,7 @@ export function GuardarCarro(props: Props) {
       props.godMode,
       props.ajustes,
       props.acerto ?? null,
+      props.decalques ?? null,
     );
     const vaiExpor = expor || exposto === null;
     setRecusa(null);
@@ -296,7 +305,9 @@ export function GuardarCarro(props: Props) {
                   ? t.baseTravada(equipe.nome, baseTravada)
                   : faltam.length > 0
                     ? t.faltam(faltam.join(', '))
-                    : recusa}
+                    : faltaGanhar.length > 0
+                      ? t.faltaGanhar(faltaGanhar.join(', '))
+                      : recusa}
               </p>
             )}
             {baseTravada !== null && props.aoIrParaBase && (

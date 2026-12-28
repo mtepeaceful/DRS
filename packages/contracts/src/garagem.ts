@@ -47,6 +47,7 @@ export const IDS_DAS_CATEGORIAS = [
   'altura',
   'balanco-de-freio',
   'diferencial',
+  'rodas',
 ] as const;
 
 export type IdDaCategoria = (typeof IDS_DAS_CATEGORIAS)[number];
@@ -246,6 +247,16 @@ export const REGRAS_DAS_CATEGORIAS: readonly RegraDaCategoria[] = [
       { id: 'medio', nivel: 1, custo: 0, efeito: {} },
       { id: 'aberto', nivel: 1, custo: 0, efeito: { curva: 5, tracao: -4 } },
       { id: 'travado', nivel: 1, custo: 0, efeito: { tracao: 6, reta: 3, curva: -5 } },
+    ],
+  },
+  {
+    // As rodas e o acerto dos pneus. O composto continua sendo escolhido na corrida.
+    id: 'rodas',
+    pecas: [
+      { id: 'padrao', nivel: 1, custo: 0, efeito: {} },
+      { id: 'leves', nivel: 1, custo: 2, efeito: { tracao: 5, confiabilidade: -3 } },
+      { id: 'aquecimento', nivel: 2, custo: 3, efeito: { frenagem: 5, tracao: 2, energia: -4 } },
+      { id: 'rigidas', nivel: 3, custo: 4, efeito: { curva: 5, frenagem: 2, confiabilidade: -4 } },
     ],
   },
 ];

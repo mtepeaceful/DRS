@@ -377,6 +377,24 @@ const TEXTOS_DAS_CATEGORIAS: Record<
       },
     },
   },
+  rodas: {
+    nome: 'Rodas',
+    pecas: {
+      padrao: { nome: 'Rodas de série', descricao: 'As rodas iguais para todo o grid.' },
+      leves: {
+        nome: 'Rodas leves',
+        descricao: 'Giram com menos esforço e o carro sai mais rápido das curvas.',
+      },
+      aquecimento: {
+        nome: 'Rodas de aquecimento rápido',
+        descricao: 'O pneu chega antes na temperatura certa e o carro freia melhor.',
+      },
+      rigidas: {
+        nome: 'Rodas rígidas',
+        descricao: 'O pneu fica mais apoiado no chão nas curvas rápidas.',
+      },
+    },
+  },
 };
 
 export type IdDoGrupo = 'base' | 'pintura' | 'aerodinamica' | 'mecanica' | 'potencia' | 'acerto';
@@ -388,7 +406,7 @@ export const GRUPOS: readonly { id: IdDoGrupo; categorias: readonly IdDaCategori
   { id: 'aerodinamica', categorias: ['asa-dianteira', 'asa-traseira', 'assoalho', 'laterais'] },
   {
     id: 'mecanica',
-    categorias: ['suspensao-dianteira', 'suspensao-traseira', 'freios', 'cambio', 'pneus'],
+    categorias: ['suspensao-dianteira', 'suspensao-traseira', 'freios', 'cambio', 'rodas', 'pneus'],
   },
   { id: 'potencia', categorias: ['motor', 'bateria', 'ecu'] },
   { id: 'acerto', categorias: ['altura', 'balanco-de-freio', 'diferencial'] },

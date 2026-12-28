@@ -23,21 +23,24 @@ export const NOMES_DAS_CONQUISTAS = {
 export const NOMES_DAS_MISSOES = {
   pt: {
     ultrapassagens: (meta: number) => `Faça ${meta} ultrapassagens`,
-    'drs-perfeito': (meta: number) =>
-      `Passe ${meta} vezes no Overtake (ou no DRS, nas corridas antigas)`,
+    'drs-perfeito': (meta: number) => `Passe ${meta} vezes usando o Overtake`,
     'box-rapido': () => 'Faça um box rápido',
     posicoes: (meta: number) => `Ganhe ${meta} posições`,
     'top-10': () => 'Termine no top 10',
     podio: () => 'Suba no pódio',
     corridas: (meta: number) => `Corra ${meta} corridas`,
+    'jogos-de-pneus': (meta: number) => `Use ${meta} jogos de pneus`,
+    'melhorar-peca': () => 'Melhore 1 peça ou compre 1 carta',
   },
   en: {
     ultrapassagens: (meta: number) => `Make ${meta} overtakes`,
-    'drs-perfeito': (meta: number) => `Pass ${meta} times with Overtake (or DRS, in older races)`,
+    'drs-perfeito': (meta: number) => `Pass ${meta} times with Overtake`,
     'box-rapido': () => 'Make a fast pit stop',
     posicoes: (meta: number) => `Gain ${meta} places`,
     'top-10': () => 'Finish in the top 10',
     podio: () => 'Finish on the podium',
     corridas: (meta: number) => `Run ${meta} races`,
+    'jogos-de-pneus': (meta: number) => `Use ${meta} sets of tyres`,
+    'melhorar-peca': () => 'Upgrade 1 part or buy 1 card',
   },
 } satisfies Record<'pt' | 'en', Record<IdDaMissao, (meta: number) => string>>;

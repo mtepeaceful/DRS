@@ -20,7 +20,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { useCallback } from 'react';
 import { buscar } from '../../shared/api/http';
 import { pedir } from '../conta/api';
-import { CHAVE_DA_CARTEIRA } from '../montagem/loja';
+import { CHAVE_DA_CARTEIRA, CHAVE_DO_DIARIO } from '../montagem/loja';
 
 /** Quando a corrida no servidor termina, o saldo que veio no resultado já vale para a carteira. */
 export function useAtualizarCarteira() {
@@ -34,6 +34,7 @@ export function useAtualizarCarteira() {
         (atual) => (atual ? { ...atual, creditos: fim.creditos } : atual),
       );
       void queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARTEIRA });
+      void queryClient.invalidateQueries({ queryKey: CHAVE_DO_DIARIO });
     },
     [queryClient],
   );

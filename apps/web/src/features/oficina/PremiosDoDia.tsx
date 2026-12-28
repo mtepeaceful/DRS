@@ -1,0 +1,244 @@
+import type { PremioDoCheckIn } from '@drs/contracts';
+import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
+import type { AcaoDiaria, DiarioNaTela } from './api';
+import { Bau } from './Bau';
+import { NOMES_DOS_BAUS } from './cartas';
+import styles from './Oficina.module.css';
+import { contagem, useAgora, useVirarODia } from './relogio';
+
+const TEXTOS = {
+  pt: {
+    titulo: 'Prêmios de hoje',
+    pegar: 'Pegar',
+    abrir: 'Abrir',
+    pronto: 'Pronto agora!',
+    volta: 'Volta em',
+    guardados: (n: number) => (n === 1 ? '1 baú guardado' : `${n} baús guardados`),
+    guardadosDica: 'Abrem na hora',
+    dia: (dia: number) => `Dia ${dia} de 7`,
+    hoje: (premio: string) => `Hoje: ${premio}`,
+    amanha: (premio: string) => `Amanhã: ${premio}`,
+    diaDoCalendario: (dia: number, premio: string, estado: string) =>
+      `Dia ${dia}: ${premio}${estado}`,
+    resgatado: ', já é seu',
+    deHoje: ', hoje',
+    contratos: 'Contratos',
+    de: (feitos: number) => `${feitos} de 3`,
+    faltam: (n: number) => (n === 1 ? 'Falta 1 para o baú' : `Faltam ${n} para o baú`),
+    patrocinador: 'Baú do Patrocinador',
+    feito: 'Baú aberto. Amanhã tem mais!',
+  },
+  en: {
+    titulo: 'Today’s prizes',
+    pegar: 'Claim',
+    abrir: 'Open',
+    pronto: 'Ready now!',
+    volta: 'Back in',
+    guardados: (n: number) => (n === 1 ? '1 stored crate' : `${n} stored crates`),
+    guardadosDica: 'They open right away',
+    dia: (dia: number) => `Day ${dia} of 7`,
+    hoje: (premio: string) => `Today: ${premio}`,
+    amanha: (premio: string) => `Tomorrow: ${premio}`,
+    diaDoCalendario: (dia: number, premio: string, estado: string) =>
+      `Day ${dia}: ${premio}${estado}`,
+    resgatado: ', already yours',
+    deHoje: ', today',
+    contratos: 'Contracts',
+    de: (feitos: number) => `${feitos} of 3`,
+    faltam: (n: number) => `${n} to go for the crate`,
+    patrocinador: 'Sponsor crate',
+    feito: 'Crate opened. More tomorrow!',
+  },
+};
+
+interface Props {
+  diario: DiarioNaTela;
+  /** Baús que abrem na hora (os de boas-vindas, por exemplo). */
+  guardados: number;
+  ocupado: boolean;
+  aoAgir: (acao: AcaoDiaria) => void;
+}
+
+/** O que a pessoa pega todo dia: o baú grátis, o prêmio do calendário e os contratos. */
+export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
+  const t = useTextos(TEXTOS);
+  const agora = useAgora(diario);
+  useVirarODia(diario, agora);
+  const { bauGratis } = diario;
+  const pronto = agora >= bauGratis.prontoEm;
+
+  return (
+    <section className={styles.premios} aria-label={t.titulo}>
+      {guardados > 0 && (
+        <article className={styles.premio} data-pronto="">
+          <Bau tipo="guardado" />
+          <div>
+            <h3>{t.guardados(guardados)}</h3>
+            <p>{t.guardadosDica}</p>
+          </div>
+          <button
+            type="button"
+            className={styles.dourado}
+            disabled={ocupado}
+            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'guardado' } })}
+          >
+            {t.abrir}
+          </button>
+        </article>
+      )}
+      <article className={styles.premio} data-pronto={pronto ? '' : undefined}>
+        <Bau tipo="diario" />
+        <div>
+          <h3>{useNomeDoBau('diario')}</h3>
+          <p>
+            {pronto ? (
+              t.pronto
+            ) : (
+              <>
+                {t.volta}{' '}
+                <time className={styles.tempo}>{contagem(bauGratis.prontoEm - agora)}</time>
+              </>
+            )}
+          </p>
+        </div>
+        {pronto && (
+          <button
+            type="button"
+            className={styles.vermelho}
+            disabled={ocupado}
+            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'diario' } })}
+          >
+            {t.pegar}
+          </button>
+        )}
+      </article>
+      <CheckIn checkIn={diario.checkIn} ocupado={ocupado} aoAgir={aoAgir} />
+      <Contratos contratos={diario.contratos} ocupado={ocupado} aoAgir={aoAgir} />
+    </section>
+  );
+}
+
+function useNomeDoBau(tipo: keyof (typeof NOMES_DOS_BAUS)['pt']) {
+  return NOMES_DOS_BAUS[useIdioma()][tipo];
+}
+
+/** O prêmio em poucas letras: 120 CR, 30 ◆ ou o nome do baú. */
+function useNomeDoPremio() {
+  const idioma = useIdioma();
+  const locale = useLocale();
+
+  return (premio: PremioDoCheckIn | undefined) => {
+    if (!premio) return '';
+    if (premio.tipo === 'bau') return NOMES_DOS_BAUS[idioma][premio.bau];
+    return `${premio.quantos.toLocaleString(locale)} ${premio.tipo === 'creditos' ? 'CR' : '◆'}`;
+  };
+}
+
+/** O calendário de 7 dias; o sétimo é o Baú Lendário. */
+function CheckIn({
+  checkIn,
+  ocupado,
+  aoAgir,
+}: Pick<Props, 'ocupado' | 'aoAgir'> & { checkIn: DiarioNaTela['checkIn'] }) {
+  const t = useTextos(TEXTOS);
+  const nome = useNomeDoPremio();
+  const { dia, resgatado, premios } = checkIn;
+
+  return (
+    <article className={styles.calendario} data-pronto={resgatado ? undefined : ''}>
+      <div>
+        <div>
+          <h3>{t.dia(dia)}</h3>
+          <p>
+            {resgatado
+              ? t.amanha(nome(premios[dia % premios.length]))
+              : t.hoje(nome(premios[dia - 1]))}
+          </p>
+        </div>
+        {!resgatado && (
+          <button
+            type="button"
+            className={styles.dourado}
+            disabled={ocupado}
+            onClick={() => aoAgir({ acao: 'check-in' })}
+          >
+            {t.pegar}
+          </button>
+        )}
+      </div>
+      <ol className={styles.dias}>
+        {premios.map((premio, indice) => {
+          const numero = indice + 1;
+          const pego = numero < dia || (numero === dia && resgatado);
+          const estado = pego ? 'pego' : numero === dia ? 'hoje' : undefined;
+          return (
+            <li
+              key={numero}
+              data-estado={estado}
+              data-final={numero === premios.length || undefined}
+              aria-label={t.diaDoCalendario(
+                numero,
+                nome(premio),
+                pego ? t.resgatado : estado ? t.deHoje : '',
+              )}
+              title={nome(premio)}
+            >
+              {pego ? (
+                '✓'
+              ) : premio.tipo === 'bau' ? (
+                <Bau tipo={premio.bau} />
+              ) : premio.tipo === 'creditos' ? (
+                <i className={styles.moeda} />
+              ) : (
+                <i className={styles.cristal} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </article>
+  );
+}
+
+/** Os 3 contratos dos patrocinadores e o baú de quem cumpre todos. */
+function Contratos({
+  contratos: { lista, pronto, resgatado },
+  ocupado,
+  aoAgir,
+}: Pick<Props, 'ocupado' | 'aoAgir'> & { contratos: DiarioNaTela['contratos'] }) {
+  const t = useTextos(TEXTOS);
+  const nomes = useTextos(NOMES_DAS_MISSOES);
+  const feitos = lista.filter((contrato) => contrato.cumprida).length;
+
+  return (
+    <article className={styles.contratos} data-pronto={pronto ? '' : undefined}>
+      <h3>
+        {t.contratos} <em>{t.de(feitos)}</em>
+      </h3>
+      <ul>
+        {lista.map(({ id, meta, feito, cumprida }) => (
+          <li key={id} data-feito={cumprida || undefined}>
+            <span>{nomes[id](meta)}</span>
+            <progress max={meta} value={feito} aria-label={nomes[id](meta)} />
+            <b>{cumprida ? '✓' : `${feito}/${meta}`}</b>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.patrocinador}>
+        <Bau tipo="patrocinador" aberto={resgatado} />
+        <p>{resgatado ? t.feito : pronto ? t.patrocinador : t.faltam(lista.length - feitos)}</p>
+        {pronto && (
+          <button
+            type="button"
+            className={styles.dourado}
+            disabled={ocupado}
+            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'patrocinador' } })}
+          >
+            {t.abrir}
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}

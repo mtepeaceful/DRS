@@ -1,4 +1,4 @@
-import { type CarroMontadoDTO, fichaDoCarro } from '@drs/contracts';
+import { type CarroMontadoDTO, fichaComInventario } from '@drs/contracts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -6,6 +6,7 @@ import { FotoDoCarro } from '../garagem/FotoDoCarro';
 import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
 import { equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
+import { useCarteira } from '../montagem/loja';
 import { Montagem3D } from '../montagem/Montagem3D';
 import { pinturaDe } from '../montagem/pintura-do-carro';
 import styles from './Corrida.module.css';
@@ -48,7 +49,7 @@ export function CarroDaLargada({
   const [com3d] = useState(temWebgl);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const lido = useMemo(() => montagemDoCarro(carro), [carro]);
-  const ficha = fichaDoCarro(carro);
+  const ficha = fichaComInventario(carro, useCarteira()?.inventario ?? null);
   const equipe = equipePorId(carro.base.equipe);
   const pintura = lido && pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
   const acerto = carro.acerto;

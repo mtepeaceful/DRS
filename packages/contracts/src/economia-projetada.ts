@@ -66,7 +66,7 @@ export function rendaDoDia(perfil: PerfilDeJogador, dia: number, progresso: numb
 }
 
 export interface ProjecaoDaEconomia {
-  /** Dia em que dá para comprar a peça mais cara (e mais forte) da melhor montagem. */
+  /** Dia em que dá para comprar a peça mais cara da melhor montagem, indo direto nela. */
   primeiraPeca: number;
   /** Dia em que a melhor montagem fica completa. */
   melhorMontagem: number;
@@ -108,6 +108,7 @@ export function projecaoDaEconomia(
   const maisCara = precos.at(-1) ?? 0;
 
   let saldo = CREDITOS_INICIAIS;
+  let guardado = CREDITOS_INICIAIS;
   let gasto = 0;
   let primeiraPeca = 0;
   let completa = 0;
@@ -117,7 +118,8 @@ export function projecaoDaEconomia(
   for (let dia = 1; dia <= 365 && evolucaoTotal === 0; dia += 1) {
     const progresso = Math.min(1, gasto / Math.max(1, custoDaMontagem));
     saldo += rendaDoDia(perfil, dia, progresso);
-    if (!primeiraPeca && saldo >= maisCara) primeiraPeca = dia;
+    guardado += rendaDoDia(perfil, dia, 0);
+    if (!primeiraPeca && guardado >= maisCara) primeiraPeca = dia;
     while (comprar.length && saldo >= (comprar[0] as number)) {
       const preco = comprar.shift() as number;
       saldo -= preco;

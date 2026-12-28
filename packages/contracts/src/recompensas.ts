@@ -126,7 +126,10 @@ export function nivelDoXp(xp: number) {
   return { nivel, noNivel: xp - base, paraOProximo: 100 * nivel };
 }
 
-/** As missões possíveis do dia: o que contar e quanto precisa. */
+/**
+ * Os contratos diários (missões): o que contar e quanto precisa. A
+ * 'melhorar-peca' é cumprida na garagem; as outras, na pista.
+ */
 export const MISSOES = {
   ultrapassagens: { meta: 5, conta: 'ultrapassagem' },
   'drs-perfeito': { meta: 2, conta: 'drs-perfeito' },
@@ -134,7 +137,9 @@ export const MISSOES = {
   posicoes: { meta: 5, conta: 'posicoes' },
   'top-10': { meta: 1, conta: 'top-10' },
   podio: { meta: 1, conta: 'podio' },
-  corridas: { meta: 2, conta: 'corrida' },
+  corridas: { meta: 3, conta: 'corrida' },
+  'jogos-de-pneus': { meta: 2, conta: 'jogo-de-pneus' },
+  'melhorar-peca': { meta: 1, conta: 'melhoria' },
 } as const;
 
 export type IdDaMissao = keyof typeof MISSOES;
@@ -146,21 +151,22 @@ export const PREMIO_DA_MISSAO = { xp: 100, creditos: 50 };
 /** Bônus da primeira corrida do dia, por dia da sequência (até 7). */
 export const BONUS_DA_SEQUENCIA = 10;
 
-/** As 3 missões do dia (as mesmas para todo mundo naquele dia). */
+/** As simples, que dependem só de jogar: duas delas entram todo dia. */
+const MISSOES_SIMPLES: readonly IdDaMissao[] = ['corridas', 'jogos-de-pneus', 'melhorar-peca'];
+
+/** Os 3 contratos do dia (os mesmos para todo mundo): dois simples e um de pista. */
 export function missoesDoDia(dia: string): IdDaMissao[] {
   const sorte = sorteador(numeroDoTexto(`missoes:${dia}`));
-  const restantes = [...IDS_DAS_MISSOES];
-  const escolhidas: IdDaMissao[] = [];
-  while (escolhidas.length < 3 && restantes.length > 0) {
-    const [id] = restantes.splice(Math.floor(sorte() * restantes.length), 1);
-    if (id) escolhidas.push(id);
-  }
-  return escolhidas;
+  const tirar = (lista: IdDaMissao[]) => lista.splice(Math.floor(sorte() * lista.length), 1);
+  const simples = [...MISSOES_SIMPLES];
+  const dePista = IDS_DAS_MISSOES.filter((id) => !MISSOES_SIMPLES.includes(id));
+
+  return [...tirar(simples), ...tirar(simples), ...tirar(dePista)];
 }
 
-/** O que uma corrida conta para as missões. */
-export function contagemDaCorrida(lista: readonly Conquista[], posicao: number) {
-  const contagem: Record<string, number> = { corrida: 1 };
+/** O que uma corrida conta para as missões (`paradas`: as trocas de pneus dela). */
+export function contagemDaCorrida(lista: readonly Conquista[], posicao: number, paradas = 0) {
+  const contagem: Record<string, number> = { corrida: 1, 'jogo-de-pneus': 1 + paradas };
   for (const { tipo } of lista) contagem[tipo] = (contagem[tipo] ?? 0) + 1;
   if (posicao <= 10) contagem['top-10'] = 1;
   if (posicao <= 3) contagem.podio = 1;

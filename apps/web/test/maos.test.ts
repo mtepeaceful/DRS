@@ -43,7 +43,7 @@ function triangulos(raiz: THREE.Object3D) {
 function maosEm(raiz: THREE.Object3D, modelo: string) {
   const [x, y] = cabecaDo(modelo);
   const volante = montarVolante(raiz, cabecaDo(modelo));
-  const material = new THREE.MeshBasicMaterial();
+  const material = new THREE.MeshStandardMaterial();
   const ombros = [
     new THREE.Vector3(x, y - 0.22, -0.17),
     new THREE.Vector3(x, y - 0.22, 0.17),

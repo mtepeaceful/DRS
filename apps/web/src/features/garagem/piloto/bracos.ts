@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import luvas from './luva-molde.json';
+import { COTOVELO, fazerManga, type Molde, PULSO } from './manga';
+import { vestirBracos } from './pano-dos-bracos';
 import type { Volante } from './volante';
 
 /**
@@ -12,8 +15,10 @@ export interface PedidoDosBracos {
   volante: Volante;
   /** As pontas dos ombros em metros do carro: esquerda (z negativo) e direita. */
   ombros: readonly [THREE.Vector3, THREE.Vector3];
-  macacao: THREE.Material;
-  luva: THREE.Material;
+  macacao: THREE.MeshStandardMaterial;
+  luva: THREE.MeshStandardMaterial;
+  /** A segunda cor da roupa: a faixa da manga e os vivos da luva. */
+  enfeite?: string;
   detalhe?: 'leve' | 'completo';
 }
 export interface Bracos {
@@ -26,163 +31,86 @@ export interface Bracos {
 export const GIRO_MAXIMO = 2.5;
 
 // O braço desenhado, esticado em +x a partir do ombro (m). O de cada piloto estica no osso.
-const BRACO = 0.28;
-const ANTEBRACO = 0.25;
-const PUNHO = BRACO + ANTEBRACO;
+const BRACO = COTOVELO;
+const ANTEBRACO = PULSO - COTOVELO;
 /** Do meio do que a mão segura até o pulso, na mão direita: para trás, para baixo e para fora. */
-const PULSO = new THREE.Vector3(-0.062, -0.034, 0.012);
+const PULSO_DA_PEGA = new THREE.Vector3(-0.07, -0.016, 0.027);
 /** Em volta de que grossura a mão foi desenhada. */
 const RAIO_DA_PEGA = 0.016;
-const OSSOS_POR_LADO = 4;
-const [OMBRO, COTOVELO, MAO, DEDOS] = [0, 1, 2, 3] as const;
+/** Braço, antebraço, antebraço torcido pela metade, punho, mão, os dois dedos de cima e os outros. */
+const OSSOS_POR_LADO = 7;
 
-/** Raio do braço ao longo dele: ombro, bíceps, cotovelo, antebraço e punho. */
-const GROSSURA = [
-  [-0.03, 0.03],
-  [0, 0.056],
-  [0.06, 0.057],
-  [0.16, 0.052],
-  [0.24, 0.047],
-  [BRACO, 0.047],
-  [0.32, 0.046],
-  [0.38, 0.043],
-  [0.46, 0.035],
-  [PUNHO - 0.045, 0.0325],
-] as const;
-const PUNHO_DA_LUVA = [
-  [PUNHO - 0.055, 0.0375],
-  [PUNHO - 0.05, 0.039],
-  [PUNHO - 0.012, 0.033],
-  [PUNHO + 0.012, 0.028],
-  [PUNHO + 0.036, 0.025],
-] as const;
-
-type Peso = readonly [osso: number, outro: number, quantoDoOutro: number];
-
-/** Junta as partes numa geometria com pesos de osso. */
-class Molde {
-  readonly posicao: number[] = [];
-  readonly normal: number[] = [];
-  readonly uv: number[] = [];
-  readonly osso: number[] = [];
-  readonly peso: number[] = [];
-  readonly indice: number[] = [];
-
-  por(
-    g: THREE.BufferGeometry,
-    lado: 1 | -1,
-    pesoEm: (p: THREE.Vector3) => Peso,
-    primeiroOsso: number,
-  ) {
-    const base = this.posicao.length / 3;
-    const p = new THREE.Vector3();
-    const [pos, nor, uv] = ['position', 'normal', 'uv'].map((nome) => g.getAttribute(nome));
-    if (!pos || !nor) return;
-    for (let i = 0; i < pos.count; i += 1) {
-      p.fromBufferAttribute(pos, i);
-      const [a, b, quanto] = pesoEm(p);
-      this.posicao.push(p.x, p.y, p.z * lado);
-      this.normal.push(nor.getX(i), nor.getY(i), nor.getZ(i) * lado);
-      this.uv.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0);
-      this.osso.push(primeiroOsso + a, primeiroOsso + b, 0, 0);
-      this.peso.push(1 - quanto, quanto, 0, 0);
-    }
-    const indice = g.index?.array ?? [];
-    for (let t = 0; t + 2 < indice.length; t += 3) {
-      const [a, b, c] = [indice[t] ?? 0, indice[t + 1] ?? 0, indice[t + 2] ?? 0];
-      // No lado esquerdo a peça é o espelho: a ordem dos cantos troca com ela.
-      this.indice.push(base + a, base + (lado > 0 ? b : c), base + (lado > 0 ? c : b));
-    }
-    g.dispose();
-  }
+/** A luva vem pronta de scripts/gerar-luva.mjs, em números curtos. */
+function abrirLuva(guardada: (typeof luvas)['leve']): Molde {
+  const bytes = (texto: string) => Uint8Array.from(atob(texto), (letra) => letra.charCodeAt(0));
+  const curtos = (texto: string, escala: number) =>
+    Float32Array.from(new Int16Array(bytes(texto).buffer), (v) => v / escala);
+  return {
+    posicao: curtos(guardada.posicao, 40000),
+    normal: Float32Array.from(new Int8Array(bytes(guardada.normal).buffer), (v) => v / 127),
+    uv: curtos(guardada.uv, 40000),
+    desenho: curtos(guardada.desenho, 20000),
+    sombra: Float32Array.from(bytes(guardada.sombra), (v) => v / 255),
+    osso: bytes(guardada.osso),
+    peso: Float32Array.from(bytes(guardada.peso), (v) => v / 255),
+    indice: new Uint16Array(bytes(guardada.indice).buffer),
+  };
 }
-
-/** Um tubo em +x com o raio de cada ponto. */
-function manga(perfil: readonly (readonly [number, number])[], gomos: number) {
-  return new THREE.LatheGeometry(
-    perfil.map(([x, r]) => new THREE.Vector2(r, x)),
-    gomos,
-  ).rotateZ(-Math.PI / 2);
-}
-
-/** O dedo em volta do punho do volante, de fora, pela frente, até o lado de dentro. */
-class Curva extends THREE.Curve<THREE.Vector3> {
-  constructor(
-    private readonly y: number,
-    private readonly ate: number,
-  ) {
-    super();
-  }
-  override getPoint(t: number, alvo = new THREE.Vector3()) {
-    const a = 2.35 + (this.ate - 2.35) * t;
-    const r = RAIO_DA_PEGA + 0.0105;
-    return alvo.set(Math.cos(a) * r * 1.08, this.y - 0.004 * t, Math.sin(a) * r);
-  }
-}
-const entre = (v: number, de: number, ate: number) => THREE.MathUtils.smoothstep(v, de, ate);
 
 function moldar(detalhe: 'leve' | 'completo') {
-  const fino = detalhe === 'completo';
-  const gomos = fino ? 16 : 8;
-  const molde = new Molde();
-  // O pulso do desenho fica em PUNHO: o meio da pega sai daí.
-  const naPega = new THREE.Vector3(PUNHO, 0, 0).sub(PULSO);
-  const lados = [-1, 1] as const;
-
-  lados.forEach((lado, i) =>
-    molde.por(
-      manga(GROSSURA, gomos),
-      lado,
-      ({ x }) => [OMBRO, COTOVELO, entre(x, BRACO - 0.05, BRACO + 0.05)],
-      i * OSSOS_POR_LADO,
-    ),
-  );
-  const doMacacao = molde.indice.length;
-  lados.forEach((lado, i) => {
-    const osso = i * OSSOS_POR_LADO;
-    const naMao = (g: THREE.BufferGeometry, peso: Peso = [MAO, MAO, 0]) =>
-      molde.por(g.translate(naPega.x, naPega.y, naPega.z), lado, () => peso, osso);
-    molde.por(
-      manga(PUNHO_DA_LUVA, gomos),
-      lado,
-      ({ x }) => [COTOVELO, MAO, entre(x, PUNHO - 0.035, PUNHO + 0.015)],
-      osso,
-    );
-    // A palma: do pulso até a parte de trás do punho do volante.
-    const palma = new THREE.SphereGeometry(1, fino ? 16 : 8, fino ? 12 : 6)
-      .scale(0.044, 0.03, 0.019)
-      .rotateZ(0.42);
-    naMao(palma.translate(-0.034, -0.01, 0.015));
-    [0.029, 0.0095, -0.01, -0.028].forEach((y, dedo) => {
-      const curva = new Curva(y, dedo === 3 ? -1.35 : -1.75);
-      const tubo = new THREE.TubeGeometry(
-        curva,
-        fino ? 12 : 6,
-        dedo === 3 ? 0.0088 : 0.01,
-        fino ? 8 : 5,
-      );
-      // Só o indicador e o médio puxam a borboleta.
-      naMao(tubo, dedo < 2 ? [DEDOS, DEDOS, 0] : [MAO, MAO, 0]);
-      const ponta = new THREE.SphereGeometry(dedo === 3 ? 0.0088 : 0.01, fino ? 8 : 5, 5);
-      const fim = curva.getPoint(1);
-      naMao(ponta.translate(fim.x, fim.y, fim.z), dedo < 2 ? [DEDOS, DEDOS, 0] : [MAO, MAO, 0]);
-    });
-    // O polegar deitado no volante, do lado do piloto.
-    const polegar = new THREE.CapsuleGeometry(0.0108, 0.036, 4, fino ? 10 : 6);
-    naMao(polegar.rotateX(-0.75).rotateZ(-0.12).translate(-0.027, 0.02, 0.002));
-  });
-
+  const pecas = [
+    detalhe === 'completo' ? fazerManga(110, 52) : fazerManga(24, 12),
+    abrirLuva(luvas[detalhe]),
+  ];
+  const [posicao, normal, uv, desenho, cor, osso, peso, indice]: number[][] = [
+    ...Array.from({ length: 8 }, () => []),
+  ];
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(molde.posicao, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(molde.normal, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(molde.uv, 2));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(molde.osso, 4));
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(molde.peso, 4));
-  g.setIndex(molde.indice);
-  g.addGroup(0, doMacacao, 0);
-  g.addGroup(doMacacao, molde.indice.length - doMacacao, 1);
+  let base = 0;
+  pecas.forEach((peca, material) => {
+    const comeco = indice?.length ?? 0;
+    for (const lado of [-1, 1]) {
+      const primeiro = lado < 0 ? 0 : OSSOS_POR_LADO;
+      const quantos = peca.sombra.length;
+      for (let i = 0; i < quantos; i += 1) {
+        const em = (lista: ArrayLike<number>, j: number) => lista[j] ?? 0;
+        posicao?.push(em(peca.posicao, i * 3), em(peca.posicao, i * 3 + 1));
+        posicao?.push(em(peca.posicao, i * 3 + 2) * lado);
+        normal?.push(em(peca.normal, i * 3), em(peca.normal, i * 3 + 1));
+        normal?.push(em(peca.normal, i * 3 + 2) * lado);
+        uv?.push(em(peca.uv, i * 2), em(peca.uv, i * 2 + 1));
+        desenho?.push(em(peca.desenho, i * 2), em(peca.desenho, i * 2 + 1));
+        const luz = em(peca.sombra, i);
+        cor?.push(luz, luz, luz);
+        for (let j = i * 4; j < i * 4 + 4; j += 1) {
+          osso?.push(primeiro + em(peca.osso, j));
+          peso?.push(em(peca.peso, j));
+        }
+      }
+      for (let t = 0; t + 2 < peca.indice.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((j) => base + (peca.indice[t + j] ?? 0)) as Triangulo;
+        // No lado esquerdo a peça é o espelho: a ordem dos cantos troca com ela.
+        indice?.push(a, ...(lado > 0 ? [b, c] : [c, b]));
+      }
+      base += quantos;
+    }
+    g.addGroup(comeco, (indice?.length ?? 0) - comeco, material);
+  });
+  const por = (nome: string, lista: number[] | undefined, n: number) =>
+    g.setAttribute(nome, new THREE.Float32BufferAttribute(lista ?? [], n));
+  por('position', posicao, 3);
+  por('normal', normal, 3);
+  por('uv', uv, 2);
+  por('uv1', desenho, 2);
+  por('color', cor, 3);
+  por('skinWeight', peso, 4);
+  g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(osso ?? [], 4));
+  g.setIndex(indice ?? []);
+  g.normalizeNormals();
   return g;
 }
+type Triangulo = [number, number, number];
+
 /** A mesma malha para todos os pilotos: o que muda de um para o outro são os ossos. */
 const moldes = new Map<string, THREE.BufferGeometry>();
 function moldeDos(detalhe: 'leve' | 'completo') {
@@ -193,13 +121,15 @@ function moldeDos(detalhe: 'leve' | 'completo') {
 
 /** Do desenho para o osso: cada osso nasce no seu ponto do braço esticado. */
 const PARADOS = [-1, 1].flatMap((lado) => {
-  const pega = new THREE.Vector3(PUNHO - PULSO.x, -PULSO.y, -PULSO.z * lado);
-  const naPega = new THREE.Matrix4().makeTranslation(pega).invert();
+  const noCotovelo = new THREE.Matrix4().makeTranslation(-BRACO, 0, 0);
+  const naPega = new THREE.Matrix4().makeTranslation(
+    PULSO_DA_PEGA.x - PULSO,
+    PULSO_DA_PEGA.y,
+    PULSO_DA_PEGA.z * lado,
+  );
   return [
     new THREE.Matrix4(),
-    new THREE.Matrix4().makeTranslation(-BRACO, 0, 0),
-    naPega,
-    naPega.clone(),
+    ...[noCotovelo, noCotovelo, noCotovelo, naPega, naPega, naPega].map((m) => m.clone()),
   ];
 });
 
@@ -218,7 +148,8 @@ function deitar(
   eixoX.subVectors(ate, de);
   const tamanho = Math.max(1e-6, eixoX.length());
   eixoX.divideScalar(tamanho);
-  eixoZ.crossVectors(eixoX, polo).normalize();
+  // O cotovelo cai para o lado do polo: o alto da manga é o contrário.
+  eixoZ.crossVectors(polo, eixoX).normalize();
   eixoY.crossVectors(eixoZ, eixoX);
   osso.makeBasis(eixoX, eixoY, eixoZ).setPosition(de);
   return osso.scale(eixoZ.set(tamanho / medida, 1, 1));
@@ -229,6 +160,7 @@ export function criarBracos({
   ombros,
   macacao,
   luva,
+  enfeite = '#d8dade',
   detalhe = 'leve',
 }: PedidoDosBracos): Bracos {
   const ossos = PARADOS.map(() => {
@@ -236,7 +168,7 @@ export function criarBracos({
     osso.matrixWorldAutoUpdate = false;
     return osso;
   });
-  const malha = new THREE.SkinnedMesh(moldeDos(detalhe), [macacao, luva]);
+  const malha = new THREE.SkinnedMesh(moldeDos(detalhe), [...vestirBracos(macacao, luva, enfeite)]);
   malha.name = 'bracos';
   malha.castShadow = true;
   malha.receiveShadow = true;
@@ -256,7 +188,7 @@ export function criarBracos({
     const pega = pegas[i];
     if (!pega) return alvo;
     return alvo
-      .set(PULSO.x, PULSO.y, PULSO.z * (i ? 1 : -1))
+      .set(PULSO_DA_PEGA.x, PULSO_DA_PEGA.y, PULSO_DA_PEGA.z * (i ? 1 : -1))
       .add(pega.centro)
       .applyMatrix4(doPivo);
   };
@@ -271,7 +203,7 @@ export function criarBracos({
     });
   }
   const total = THREE.MathUtils.clamp(longe * 1.015, 0.44, 0.9);
-  const acima = (total * BRACO) / PUNHO;
+  const acima = (total * BRACO) / PULSO;
   const abaixo = total - acima;
 
   malha.boundingSphere = new THREE.Sphere(
@@ -283,15 +215,17 @@ export function criarBracos({
     lerVolante(giro.rotation.x);
     ombros.forEach((ombro, i) => {
       const lado = i ? 1 : -1;
-      const [braco, antebraco, mao, dedos] = ossos.slice(i * OSSOS_POR_LADO);
+      const [braco, antebraco, meio, punho, mao, dedos, outros] = ossos.slice(i * OSSOS_POR_LADO);
       const pega = pegas[i];
-      if (!braco || !antebraco || !mao || !dedos || !pega) return;
+      if (!braco || !antebraco || !meio || !punho || !mao || !dedos || !outros || !pega) return;
       pulsoEm(i, pulso);
       const d = Math.min(direcao.subVectors(pulso, ombro).length(), total * 0.9999);
       direcao.normalize();
       const ate = (acima * acima - abaixo * abaixo + d * d) / (2 * d);
       // O cotovelo cai para baixo e um pouco para fora, como cabe no cockpit.
-      polo.set(0, -1, 0.38 * lado).addScaledVector(direcao, direcao.y - 0.38 * lado * direcao.z);
+      // e sobe um pouco com o giro, junto da mão.
+      polo.set(0, -1, 0.38 * lado).applyAxisAngle(FRENTE, giro.rotation.x * 0.22);
+      polo.addScaledVector(direcao, -polo.dot(direcao));
       polo.normalize();
       cotovelo
         .copy(ombro)
@@ -301,16 +235,31 @@ export function criarBracos({
       deitar(antebraco.matrixWorld, cotovelo, pulso, ANTEBRACO, polo);
       const grosso = pega.raio / RAIO_DA_PEGA;
       daMao.makeTranslation(pega.centro).premultiply(doPivo);
-      mao.matrixWorld.copy(daMao);
-      // Os dedos fecham no punho deste volante e puxam a borboleta para perto do piloto.
+      // A mão torce o antebraço: metade no meio dele, quase tudo no punho.
+      eixoX.setFromMatrixColumn(antebraco.matrixWorld, 0).normalize();
+      eixoY.setFromMatrixColumn(antebraco.matrixWorld, 1);
+      eixoZ.setFromMatrixColumn(antebraco.matrixWorld, 2);
+      altoDaMao.setFromMatrixColumn(daMao, 1);
+      const torcao = Math.atan2(altoDaMao.dot(eixoZ), altoDaMao.dot(eixoY));
+      meio.matrixWorld.copy(antebraco.matrixWorld).multiply(TORCIDO.makeRotationX(torcao * 0.5));
+      punho.matrixWorld.copy(antebraco.matrixWorld).multiply(TORCIDO.makeRotationX(torcao * 0.95));
+      // A palma encosta no punho deste volante, os dedos fecham nele e puxam a borboleta.
+      mao.matrixWorld
+        .copy(daMao)
+        .multiply(PUXADO.makeTranslation(0, 0, (pega.raio - RAIO_DA_PEGA) * lado));
+      GROSSO.set(grosso, 1, grosso);
       dedos.matrixWorld
         .copy(daMao)
-        .multiply(PUXADO.makeTranslation(-0.007 * (puxa[i] ?? 0), 0, 0))
-        .scale(GROSSO.set(grosso, 1, grosso));
+        .multiply(PUXADO.makeTranslation(-0.006 * (puxa[i] ?? 0), 0, 0))
+        .scale(GROSSO);
+      outros.matrixWorld.copy(daMao).scale(GROSSO);
     });
   };
   mover();
   return { malha, mover };
 }
+const FRENTE = new THREE.Vector3(1, 0, 0);
+const altoDaMao = new THREE.Vector3();
+const TORCIDO = new THREE.Matrix4();
 const PUXADO = new THREE.Matrix4();
 const GROSSO = new THREE.Vector3();

@@ -213,6 +213,10 @@ interface Carro3D extends Carro {
   /** Quanto a hitbox ainda pode empurrar neste quadro (m). */
   folga?: number;
   folgaDeLado?: number;
+  /** Em que ponto da onda da zebra o carro está (rad). */
+  ondaDaZebra?: number;
+  /** O quanto a zebra (ou a grama) sacode o carro, e de que lado: 0 = nada. */
+  zebra?: number;
 }
 let eu: Carro3D;
 const outros: Carro3D[] = [];
@@ -1020,20 +1024,25 @@ function moverCarro(
   // Compressão: o carro no fundo de uma descida/ondulação (a pista sobe dos dois lados).
   const compressao = pit ? 0 : alturaEm(sPista - 12) + alturaEm(sPista + 12) - 2 * alturaEm(sPista);
   animarCarro(c, c.gLong ?? 0, kmh, dt, compressao);
-  // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica rápido, uns
-  // 2 a 3 quadros por batida, como nos vídeos onboard).
-  if (!pit && kmh > 25 && !calmo) {
+  // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica,
+  // como nos vídeos onboard).
+  if (!calmo) {
     const naPista = c.naPista ?? 0;
     const l = (Math.sign(naPista) || 1) as 1 | -1;
     const borda = Math.abs(naPista) - meiaEm(sPista);
     // Fora da zebra (grama, brita) o carro pula mais e sem ritmo.
     const naZebra = ZEBRA[l][idx(sPista)] === 1 && borda > -1.35 && borda < 1.2;
-    if (naZebra || borda > 0.4) {
-      // Ondas de ~3 m: a 30 quadros/s não vira chiado (dente curto demais pisca).
-      const batida = Math.sin(sPista * 2.1) * (0.6 + 0.4 * Math.sin(sPista * 0.7));
-      const quanto = naZebra ? 1 : 1.7 * Math.min(1, kmh / 90);
-      c.raiz.rotation.x += l * 0.012 * batida * quanto;
-      c.raiz.position.y += 0.012 * Math.abs(batida) * quanto;
+    const pula = !pit && kmh > 25 && (naZebra || borda > 0.4);
+    const alvo = pula ? l * (naZebra ? 1 : 1.7 * Math.min(1, kmh / 90)) : 0;
+    // Entra e sai da zebra em ~0,1 s: de uma vez, o carro dava um tranco num quadro só.
+    c.zebra = (c.zebra ?? 0) + (alvo - (c.zebra ?? 0)) * Math.min(1, dt * 10);
+    if (Math.abs(c.zebra) > 0.01) {
+      // Ondas de ~3 m, no máximo 5 batidas por segundo: rápido, o carro cruzava uma onda em
+      // menos de 3 quadros e ele inteiro, com as rodas, tremia de um quadro para o outro.
+      c.ondaDaZebra = (c.ondaDaZebra ?? 0) + Math.min(ds * 2.1, dt * Math.PI * 10);
+      const batida = Math.sin(c.ondaDaZebra) * (0.6 + 0.4 * Math.sin(c.ondaDaZebra / 3));
+      c.raiz.rotation.x += 0.012 * batida * c.zebra;
+      c.raiz.position.y += 0.012 * Math.abs(batida * c.zebra);
     }
   }
   if (dt > 0) rastroDoErro(c, kmh, dt);

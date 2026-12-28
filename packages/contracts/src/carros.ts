@@ -393,10 +393,16 @@ export function quemCorre(
   if (!daLiga) return { carro: null, motivo: 'sem-carro' };
   if (garagem.vagas.includes(daLiga)) return { carro: daLiga };
 
-  // O carro da liga que ainda não está numa vaga leva a pintura e as peças do escolhido
+  // O carro da liga que ainda não está numa vaga leva a pintura, o capacete e as peças do escolhido
   // (as peças, se couberem), mas o nome é o dele: a tela diz qual carro corre.
-  const { pintura, decalques, volante, pecas, acerto } = carro;
-  const seu = { ...daLiga, pintura, volante, ...(decalques ? { decalques } : {}) };
+  const { pintura, decalques, capacete, volante, pecas, acerto } = carro;
+  const seu = {
+    ...daLiga,
+    pintura,
+    volante,
+    ...(decalques ? { decalques } : {}),
+    ...(capacete ? { capacete } : {}),
+  };
   const comPecas = { ...seu, pecas, ...(acerto ? { acerto } : {}) };
   const cabe = inventario
     ? !problemaNoInventario(comPecas, inventario)

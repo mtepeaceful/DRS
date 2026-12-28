@@ -379,8 +379,9 @@ describe('quemCorre', () => {
 
   it('o carro da liga que entra no lugar do seu mantém o nome dele', () => {
     const f1 = { ...montarDaColecao(carroPorId('carro:f1-2026-mclaren') as CarroDoJogo) };
-    const minha = { vagas: [{ ...f1, nome: 'Minha McLaren' }], exposto: 0 };
+    const minha = { vagas: [{ ...f1, nome: 'Minha McLaren', capacete: 'neon' }], exposto: 0 };
     const { carro } = quemCorre(minha, 0, 'KART', 'valendo');
+    expect(carro?.capacete).toBe('neon');
     expect(carro?.carro).toBe('carro:kart-padrao');
     expect(carro?.nome).not.toBe('Minha McLaren');
   });

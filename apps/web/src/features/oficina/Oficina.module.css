@@ -75,11 +75,16 @@
   margin: 0 auto;
 }
 
-.cena {
+/* Vale também no celular, onde o palco da garagem de peças gruda no alto e tem fundo próprio. */
+.palco > .cena {
+  position: relative;
+  top: auto;
+  z-index: 0;
   height: 100%;
   border: 0;
   border-radius: 0;
-  background-color: transparent;
+  background: none;
+  box-shadow: none;
 }
 
 /* A escolha da qualidade do 3D sobe: embaixo ficam as peças. */

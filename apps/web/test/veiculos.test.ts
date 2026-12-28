@@ -26,7 +26,6 @@ import {
 } from '../src/features/corrida/ao-vivo/veiculo2d';
 import { montarRoda, rolar } from '../src/features/corrida/primeira-pessoa/rodas';
 import { MODELOS_ESPECIAIS, modeloDoCarro, modeloDoVeiculo } from '../src/features/garagem/modelos';
-import { pilotoSentado } from '../src/features/corrida/primeira-pessoa/piloto-sentado';
 import type { Paleta } from '../src/features/garagem/paleta';
 import { paletaDaPintura, paletaDoCarro } from '../src/features/garagem/paleta';
 import { mapearMateriais, materiaisDe, padraoDo, papelDo } from '../src/features/garagem/papeis';
@@ -147,18 +146,6 @@ describe('os veículos especiais na corrida', () => {
   it('usam as cores de fábrica no 2D, ou as da pintura', () => {
     const fw16 = { equipe: 'ferrari', veiculo: 'senna-fw16' };
     expect(paletaDoCarro(fw16)).toMatchObject({ primaria: '#001992', secundaria: '#ffffff' });
-  });
-
-  it.each(Object.values(MODELOS_ESPECIAIS))('o piloto do %s senta dentro do carro', (id) => {
-    const spec = VEICULOS[id];
-    const piloto = pilotoSentado(spec, null);
-    const caixa = new THREE.Box3().setFromObject(piloto ?? new THREE.Group());
-    const { frente, comprimento, largura } = spec.dimensoes;
-    expect(caixa.max.x).toBeLessThan(frente);
-    expect(caixa.min.x).toBeGreaterThan(frente - comprimento);
-    expect(caixa.min.y).toBeGreaterThan(0);
-    expect(caixa.max.z).toBeLessThan(largura / 2);
-    expect(pilotoSentado(F1, null)).toBeNull();
   });
 });
 

@@ -5,11 +5,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { materialRealista } from '../../garagem/materiais';
 import { montarKit } from '../../garagem/kit';
+import { porPiloto } from '../../garagem/piloto/no-carro';
+import type { NoCarro } from '../../garagem/piloto/quem-pilota';
 import { padronizar } from '../../garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
 import { NOITE } from './ceu';
-import { pilotoSentado } from './piloto-sentado';
 import { montarRoda } from './rodas';
 import { tela } from './texturas';
 
@@ -22,6 +23,8 @@ export interface Carro {
   /** O pivô das rodas da frente: só esterça. */
   dianteiras: THREE.Object3D[];
   volante?: THREE.Object3D | undefined;
+  /** O capacete: some quando a câmera é a dos olhos dele. */
+  cabeca?: THREE.Object3D | undefined;
   tela?: { ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; ultimo: string } | undefined;
   sombra: THREE.Mesh;
   s: number;
@@ -90,20 +93,13 @@ export async function montarCarro(
   meu: boolean,
   detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
   kit?: string | null,
+  quem: Omit<NoCarro, 'modelo'> = {},
 ): Promise<Carro> {
   const spec = veiculoDoModelo(modelo);
   const { dimensoes, rodas: fichaDasRodas } = spec;
   const raiz = (await baixar(modelo, detalhe)).clone(true);
   montarKit(raiz, spec.id, kit);
-  raiz.updateMatrixWorld(true);
-  const noVolante = raiz.getObjectByName('volante');
-  const piloto = pilotoSentado(
-    spec,
-    noVolante
-      ? new THREE.Box3().setFromObject(noVolante).getCenter(new THREE.Vector3()).toArray()
-      : null,
-  );
-  if (piloto) raiz.add(piloto);
+  const piloto = porPiloto(raiz, { modelo, ...quem }, detalhe === 'leve');
   const rodas: THREE.Object3D[] = [];
   const dianteiras: THREE.Object3D[] = [];
   const comEixo: THREE.Object3D[] = [];
@@ -203,6 +199,7 @@ export async function montarCarro(
     rodas,
     dianteiras,
     volante,
+    cabeca: piloto.getObjectByName('cabeca'),
     tela: telaV,
     sombra,
     s,

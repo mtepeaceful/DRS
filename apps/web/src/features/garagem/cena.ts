@@ -55,6 +55,7 @@ import {
 } from './modelo';
 import { type Adesivos, criarAdesivos } from './decalques';
 import { paletaDaPintura } from './paleta';
+import { porPiloto } from './piloto/no-carro';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { liberarAdesivos, recebeAdesivo, revelado } from './tinta';
 import type { CompostoDoPneu } from './pneu';
@@ -87,6 +88,8 @@ export interface Pintura {
   kit?: string | null | undefined;
   /** O carro de onde vem o volante (montagem); sem ele, o do próprio carro. */
   volante?: ModeloDoSite | null | undefined;
+  /** O capacete do piloto (skin dos baús ou piloto); sem ele, o do piloto oficial do carro. */
+  capacete?: string | null | undefined;
 }
 
 /** O volante de outro carro pedido pela montagem, ou null. */
@@ -312,6 +315,7 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
     paleta: paletaDaPintura(pintura.tinta),
     adesivos,
   });
+  porPiloto(montado.conjunto, pintura, nivelDo3d() === 'leve');
   return montado;
 }
 
@@ -1097,7 +1101,15 @@ export function montarGaragem(
   let distanciaDesejada: number | null = null;
   let girandoAntes = false;
 
+  /** Perto do volante o piloto sai da frente: ali quem está sentado é quem olha. */
+  function esconderPiloto() {
+    const piloto = atual.conjunto.getObjectByName('piloto');
+    if (piloto) piloto.visible = !pertoDoVolante;
+    refazerSombra();
+  }
+
   function mirarNoVolante() {
+    esconderPiloto();
     const volante =
       atual.conjunto.getObjectByName('volante-trocado') ??
       atual.conjunto.getObjectByName('volante');
@@ -1128,6 +1140,7 @@ export function montarGaragem(
       controles.autoRotate = girandoAntes;
       alvoDesejado.set(...mostruario.alvo);
       distanciaDesejada = mostruario.distancia;
+      esconderPiloto();
     }
     pedido = true;
   }

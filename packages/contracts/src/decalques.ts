@@ -62,10 +62,11 @@ export function semDecalques(): DecalquesDTO {
   return { semOriginais: false, camadas: [] };
 }
 
-/** Os cosméticos que um carro usa, sem repetir: pintura, acabamentos e adesivos. */
+/** Os cosméticos que um carro usa, sem repetir: pintura, acabamentos, adesivos e capacete. */
 export function cosmeticosDoCarro(carro: {
   pintura: string | null;
   decalques?: DecalquesDTO | undefined;
+  capacete?: string | null | undefined;
 }) {
   const sua = suaPinturaDeTexto(carro.pintura);
   const usados = [
@@ -74,6 +75,7 @@ export function cosmeticosDoCarro(carro: {
       `decalque:${arte}`,
       acabamento && `acabamento:${acabamento}`,
     ]),
+    carro.capacete && `capacete:${carro.capacete}`,
   ];
 
   return [...new Set(usados.filter((id): id is string => Boolean(id)))];
@@ -90,10 +92,14 @@ export function cosmeticosQueFaltam(
 /**
  * O carro só com o que a pessoa tem: a pintura que falta volta para a oficial,
  * o acabamento que falta volta para o original (as cores ficam) e o adesivo que
- * falta sai. Devolve o mesmo carro quando não falta nada.
+ * falta sai, e o capacete que falta também. Devolve o mesmo carro quando não falta nada.
  */
 export function soComOQueTem<
-  T extends { pintura: string | null; decalques?: DecalquesDTO | undefined },
+  T extends {
+    pintura: string | null;
+    decalques?: DecalquesDTO | undefined;
+    capacete?: string | undefined;
+  },
 >(carro: T, colecao: Colecao | null | undefined): T {
   if (cosmeticosQueFaltam(carro, colecao).length === 0) return carro;
 
@@ -116,7 +122,13 @@ export function soComOQueTem<
       ),
   };
 
-  return { ...carro, pintura, ...(decalques ? { decalques } : {}) };
+  const { capacete, ...resto } = carro;
+  return {
+    ...(resto as T),
+    pintura,
+    ...(decalques ? { decalques } : {}),
+    ...(capacete && temCosmetico(colecao, `capacete:${capacete}`) ? { capacete } : {}),
+  };
 }
 
 /**

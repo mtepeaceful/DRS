@@ -629,7 +629,7 @@ export class Loja {
           throw new ErroDaGaragem(
             422,
             'VISUAL_NAO_GANHO',
-            `O carro "${carro.nome}" usa uma pintura ou um adesivo que você ainda não ganhou.`,
+            `O carro "${carro.nome}" usa uma pintura, um adesivo ou um capacete que você ainda não ganhou.`,
           );
         }
       }

@@ -28,6 +28,7 @@ beforeEach(() => {
         return HttpResponse.json({
           apelido: 'Mello',
           desde: '2026-12-08T12:00:00.000Z',
+          nivel: 7,
           carro: carro('ferrari', 'Rossa', { pneus: 'macio' }),
         });
       }
@@ -60,7 +61,8 @@ describe('perfil aberto', () => {
   it('mostra o apelido, o carro exposto, a nota e o link para montar um igual', async () => {
     renderizar('/perfil/@mello');
 
-    expect(await screen.findByRole('heading', { level: 1, name: '@Mello' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: '@Mello Nível 7' })).toBeVisible();
+    expect(screen.getByText('Nível 7')).toBeVisible();
     expect(screen.getByText('Na garagem desde dezembro de 2026')).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: /Rossa/ })).toHaveTextContent('Ferrari');
     expect(screen.getByText('Nota geral')).toBeVisible();

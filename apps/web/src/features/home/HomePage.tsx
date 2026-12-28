@@ -13,6 +13,7 @@ import { Podio } from '../calendario/Podio';
 import { type Campeoes, ehACampea, ehOCampeao, useCampeoes } from '../campeonato/campeoes';
 import { useLinksDaClassificacao } from '../campeonato/links';
 import { SeloDeCampeao } from '../../shared/ui/SeloDeCampeao';
+import { BlocoDoJogo } from './BlocoDoJogo';
 import { FaixaDosCampeoes } from './FaixaDosCampeoes';
 import { SimboloDaEquipe } from '../equipes/SimboloDaEquipe';
 import { painel } from './api';
@@ -115,8 +116,9 @@ const diaDaSessao = porIdioma(
 const horaDaSessao = porIdioma(
   (locale) => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }),
 );
+// A corrida chega só com o dia (meia-noite em UTC).
 const dataLonga = porIdioma(
-  (locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }),
+  (locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }),
 );
 const tempoRelativo = porIdioma(
   (locale) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }),
@@ -439,6 +441,15 @@ function Noticias({ noticias }: { noticias: PainelDTO['noticias'] }) {
 }
 
 export function HomePage() {
+  return (
+    <>
+      <BlocoDoJogo />
+      <Temporada />
+    </>
+  );
+}
+
+function Temporada() {
   const dados = useQuery(painel);
   const t = useTextos(TEXTOS);
   const campeoes = useCampeoes();

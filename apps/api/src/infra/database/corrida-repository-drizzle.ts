@@ -269,6 +269,15 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
     return (linha?.rival as RivalDTO | null | undefined) ?? null;
   }
 
+  async xpDoApelido(apelido: string) {
+    const [linha] = await this.db
+      .select({ xp: progressoDosJogadores.xp })
+      .from(progressoDosJogadores)
+      .innerJoin(usuarios, eq(progressoDosJogadores.usuarioId, usuarios.id))
+      .where(and(eq(usuarios.emailVerified, true), eq(usuarios.username, apelido.toLowerCase())));
+    return linha?.xp ?? 0;
+  }
+
   async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {
     const agora = new Date();
     await this.db

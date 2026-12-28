@@ -2,6 +2,21 @@
   position: relative;
 }
 
+.apelido {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nivel {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 211 107 / 0.16);
+  color: #ffd36b;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
 .seta {
   width: 12px;
   height: 12px;

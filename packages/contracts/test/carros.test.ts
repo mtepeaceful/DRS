@@ -30,6 +30,7 @@ import {
   problemaNoInventario,
   projetosDoEvento,
   quemCorre,
+  garagemVazia,
   rankDosPontos,
   situacaoDoCarro,
   sortearBonus,
@@ -363,5 +364,24 @@ describe('quemCorre', () => {
       carro: 'carro:f4-padrao',
     });
     expect(quemCorre(garagem, 1, 'F4', 'treino', { pronto }).carro).toBe(kart);
+  });
+
+  it('sem carro na vaga, corre o Kart da escola', () => {
+    const vazia = garagemVazia();
+    expect(quemCorre(vazia, 0, 'KART', 'treino').carro).toMatchObject({
+      carro: 'carro:kart-padrao',
+    });
+    // Liga sem carro próprio pronto: aí precisa montar um.
+    expect(quemCorre(vazia, 0, 'F1', 'treino', { pronto: () => false })).toMatchObject({
+      motivo: 'sem-carro',
+    });
+  });
+
+  it('o carro da liga que entra no lugar do seu mantém o nome dele', () => {
+    const f1 = { ...montarDaColecao(carroPorId('carro:f1-2026-mclaren') as CarroDoJogo) };
+    const minha = { vagas: [{ ...f1, nome: 'Minha McLaren' }], exposto: 0 };
+    const { carro } = quemCorre(minha, 0, 'KART', 'valendo');
+    expect(carro?.carro).toBe('carro:kart-padrao');
+    expect(carro?.nome).not.toBe('Minha McLaren');
   });
 });

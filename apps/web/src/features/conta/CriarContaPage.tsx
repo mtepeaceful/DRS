@@ -13,7 +13,7 @@ import { useMensagemDaConta } from './mensagens';
 const TEXTOS = {
   pt: {
     titulo: 'Criar conta',
-    texto: 'Com a conta, seus carros ficam guardados e o seu carro exposto aparece no seu perfil.',
+    texto: 'Ganhe 3 baús na hora, mais um grátis todo dia, e guarde os seus carros e créditos.',
     apelido: 'Apelido',
     dicaDoApelido: `De ${APELIDO.minimo} a ${APELIDO.maximo} letras, números ou _. Vira o endereço do seu perfil.`,
     email: 'Email',
@@ -35,7 +35,7 @@ const TEXTOS = {
   },
   en: {
     titulo: 'Create account',
-    texto: 'With an account, your cars are kept safe and the car you show appears on your profile.',
+    texto: 'Get 3 crates right away, a free one every day, and keep your cars and credits.',
     apelido: 'Username',
     dicaDoApelido: `${APELIDO.minimo} to ${APELIDO.maximo} letters, numbers or _. It becomes your profile address.`,
     email: 'Email',
@@ -69,7 +69,7 @@ interface Dados {
 export function CriarContaPage() {
   const t = useTextos(TEXTOS);
   const [parametros] = useSearchParams();
-  const destino = destinoSeguro(parametros.get('voltar'));
+  const destino = destinoSeguro(parametros.get('voltar'), '/boas-vindas');
   const navegar = useNavigate();
   const usuario = useUsuario();
   const criar = useCriarConta();

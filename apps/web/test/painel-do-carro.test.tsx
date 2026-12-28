@@ -49,12 +49,14 @@ describe('Painel do carro na corrida', () => {
     servidor.use(...corrida.rotas);
     const { usuario } = renderizar('/corrida');
 
+    await usuario.click(await screen.findByRole('button', { name: 'Personalizar' }));
     await usuario.selectOptions(await screen.findByLabelText('Pista'), 'monza');
-    await usuario.click(screen.getByRole('checkbox', { name: /Largar sem classificação/ }));
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
 
     const painel = await screen.findByRole('region', { name: /Painel do carro/ });
+    // Ele começa recolhido, para a pista aparecer inteira.
+    await usuario.click(within(painel).getByRole('button', { name: /Abrir o painel/ }));
     const nomeDoSeu = painel.getAttribute('aria-label') ?? '';
     expect(within(painel).getByText('Vermelhinho')).toBeVisible();
     expect(within(painel).getByText('Reta')).toBeVisible();

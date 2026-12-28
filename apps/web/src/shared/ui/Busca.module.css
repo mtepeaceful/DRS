@@ -20,7 +20,7 @@
 }
 
 /* Sem espaço no cabeçalho, o campo vira só a lupa. */
-@media (max-width: 1080px) {
+@media (max-width: 1440px) {
   .campo {
     justify-content: center;
     width: 44px;

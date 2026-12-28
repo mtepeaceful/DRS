@@ -92,9 +92,12 @@ export const REGRAS_DOS_BAUS: Record<Bau, RegraDoBau> = {
 /** O preço do baú diamante, em créditos (que só se ganham jogando). */
 export const PRECO_DO_DIAMANTE = 2500;
 
-/** Quantos baús este vale na conta das garantias (os outros valem 1). */
+/**
+ * Quantos baús este vale na conta das garantias (os outros valem 1). Com 5, o prêmio
+ * máximo (a segunda mítica) sai em até 60 baús diamante ou 300 dos outros.
+ */
 export function valeNaGarantia(bau: Bau) {
-  return bau === 'diamante' ? 25 : 1;
+  return bau === 'diamante' ? 5 : 1;
 }
 
 /** A cada tantos baús, uma carta pelo menos desta raridade sai garantida. */

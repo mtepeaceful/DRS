@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CARRO_DO_SENNA,
   abrirBau,
   aproveitaCartas,
   atributosComEvolucoes,
@@ -70,22 +71,28 @@ describe('bônus de equipe', () => {
 });
 
 describe('baú diamante', () => {
-  it('traz 15 cartas, a primeira lendária, e vale 25 na garantia', () => {
+  it('traz 15 cartas, a primeira lendária, e vale 5 na garantia', () => {
     const { inventario, abertura } = abrirBau(inventarioVazio(), 'diamante', () => 0.99);
     expect(abertura.cartas).toHaveLength(15);
     expect(abertura.cartas[0]?.raridade).toBe('lendaria');
-    expect(inventario.oficina?.garantia).toMatchObject({ epica: 0, lendaria: 0, mitica: 25 });
+    expect(inventario.oficina?.garantia).toMatchObject({ epica: 0, lendaria: 0, mitica: 5 });
   });
 
-  it('o sexto garante a mítica', () => {
+  it.each([
+    ['diamante', 30, 60],
+    ['comum', 150, 300],
+  ] as const)('baú %s: a mítica sai no %iº e o MP4/5 do Senna no %iº', (bau, mitica, premio) => {
     let inventario = inventarioVazio();
-    const saiu: boolean[] = [];
-    for (let vez = 0; vez < 6; vez += 1) {
-      const aberto = abrirBau(inventario, 'diamante', () => 0.99);
+    const miticas: number[] = [];
+    let ganhou = 0;
+    for (let vez = 1; vez <= premio; vez += 1) {
+      const aberto = abrirBau(inventario, bau, () => 0.99, CARRO_DO_SENNA);
       inventario = aberto.inventario;
-      saiu.push(aberto.abertura.cartas.some(({ raridade }) => raridade === 'mitica'));
+      if (aberto.abertura.cartas.some(({ raridade }) => raridade === 'mitica')) miticas.push(vez);
+      if (!ganhou && inventario.colecao?.[CARRO_DO_SENNA]) ganhou = vez;
     }
-    expect(saiu).toEqual([false, false, false, false, false, true]);
+    expect(miticas).toEqual([mitica, premio]);
+    expect(ganhou).toBe(premio);
   });
 });
 

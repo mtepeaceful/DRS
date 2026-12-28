@@ -384,9 +384,7 @@ describe('quemCorre', () => {
             nome: 'F1 da escola',
             base: { equipe: bases[0] ?? 'cadillac' },
           });
-          expect(
-            carro && problemaNoInventario({ ...carro, capacete: null }, inventario),
-          ).toBeNull();
+          expect(carro && problemaNoInventario(carro, inventario)).toBeNull();
         }
       }
     }

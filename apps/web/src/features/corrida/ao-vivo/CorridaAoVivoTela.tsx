@@ -24,7 +24,15 @@ import {
   type VoltaDaCorrida,
   tempoDoConserto,
 } from '@drs/contracts';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { IdDaBandeira } from '../../../shared/lib/bandeirasDaPista';
 import { BandeiraDaPista } from '../../../shared/ui/BandeiraDaPista';
@@ -2223,7 +2231,8 @@ export function CorridaAoVivoTela({
       : undefined;
 
   // Os atalhos do teclado: Espaço (ou ↑ → ← D) abre o DRS aceso, B boost nas antigas, P box, 1 2 3 motor, Z câmera, Espaço e Esc pausam.
-  useEffect(() => {
+  // Junto com o desenho: a tecla já vale quando o botão acende.
+  useLayoutEffect(() => {
     atalhos.current = (evento: KeyboardEvent) => {
       const alvo = evento.target as HTMLElement | null;
       if (

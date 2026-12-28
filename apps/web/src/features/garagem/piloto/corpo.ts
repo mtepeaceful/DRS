@@ -7,7 +7,6 @@ import {
   type Material,
   Mesh,
   MeshStandardMaterial,
-  Object3D,
   Quaternion,
   TorusGeometry,
   Vector3,
@@ -21,10 +20,8 @@ import type { Capacete } from './capacetes';
  * apoio do pescoço. O mesmo corpo vale para a garagem e a corrida. A ficha (ou
  * lugar.ts, nos carros de 2026) diz onde fica a cabeça; o resto sai dela.
  *
- * No grupo devolvido, em metros do carro (frente +x, alto +y, direita +z):
- * `cabeca` gira com o capacete; `ombroE` e `ombroD` são os pontos de onde saem
- * os braços; `bracos` são os braços parados; os materiais do macacão e da luva
- * ficam em `userData.macacao` e `userData.luva`.
+ * Tudo em metros do carro (frente +x, alto +y, direita +z). Os braços não são
+ * daqui: saem dos `ombros` e seguram o volante (bracos.ts).
  */
 export interface Roupa {
   macacao: string;
@@ -36,10 +33,20 @@ export interface QuemSenta {
   categoria: VehicleSpec['categoria'];
   capacete: { chave: string; desenho: Capacete };
   roupa: Roupa;
-  /** O centro do volante, para as mãos (e os joelhos, no kart). */
-  volante?: Ponto3 | null | undefined;
+  /** O centro do volante: no kart, os joelhos ficam dos dois lados dele. */
+  volante: Ponto3;
   /** De longe: menos divisões na malha e pintura menor. */
   simples?: boolean | undefined;
+}
+
+export interface Corpo {
+  grupo: Group;
+  /** Gira com o capacete, em volta do centro da cabeça. */
+  cabeca: Group;
+  /** De onde saem os braços: esquerdo (z negativo) e direito. */
+  ombros: readonly [Vector3, Vector3];
+  macacao: MeshStandardMaterial;
+  luva: MeshStandardMaterial;
 }
 
 const PARA_CIMA = new Vector3(0, 1, 0);
@@ -137,8 +144,6 @@ interface FormasDoCorpo {
   macacao: BufferGeometry;
   escuro: BufferGeometry;
   fitas: BufferGeometry | null;
-  mangas: BufferGeometry;
-  luvas: BufferGeometry;
   botas: BufferGeometry | null;
 }
 
@@ -202,8 +207,6 @@ function formasDoCorpo(altura: number, pega: Tres, kart: boolean, simples: boole
     ),
   ];
   const fitas: BufferGeometry[] = [];
-  const mangas: BufferGeometry[] = [];
-  const luvas: BufferGeometry[] = [];
   const botas: BufferGeometry[] = [];
 
   if (!kart) {
@@ -223,17 +226,9 @@ function formasDoCorpo(altura: number, pega: Tres, kart: boolean, simples: boole
     fitas.push(tira(0.7, 0.8, () => 0, 0.032, 0.018));
   }
 
-  for (const lado of [1, -1]) {
-    const ombro = new Vector3(OMBRO[0], OMBRO[1], OMBRO[2] * lado);
-    const mao = new Vector3(pega[0] - 0.02, pega[1] + 0.02, 0.125 * lado);
-    const cotovelo = ombro
-      .clone()
-      .lerp(mao, 0.5)
-      .add(new Vector3(0, -0.08, 0.05 * lado));
-    mangas.push(membro(ombro, cotovelo, 0.05, simples), membro(cotovelo, mao, 0.04, simples));
-    luvas.push(membro(mao, mao.clone().add(new Vector3(0.03, 0.02, 0)), 0.042, simples));
-    if (kart) {
-      // Sem carroceria em volta, as pernas aparecem.
+  if (kart) {
+    // Sem carroceria em volta, as pernas aparecem.
+    for (const lado of [1, -1]) {
       const joelho = new Vector3(pega[0] + 0.02, pega[1] - 0.2, 0.2 * lado);
       const pe = new Vector3(pega[0] + 0.4, 0.13 - altura, 0.17 * lado);
       macacao.push(
@@ -248,8 +243,6 @@ function formasDoCorpo(altura: number, pega: Tres, kart: boolean, simples: boole
     macacao: juntar(macacao),
     escuro: juntar(escuro),
     fitas: fitas.length ? juntar(fitas) : null,
-    mangas: juntar(mangas),
-    luvas: juntar(luvas),
     botas: botas.length ? juntar(botas) : null,
   };
 }
@@ -264,15 +257,16 @@ export function sentarPiloto({
   roupa,
   volante,
   simples = false,
-}: QuemSenta): Group {
+}: QuemSenta): Corpo {
   const grupo = new Group();
   grupo.name = 'piloto';
   const macacao = tecido(roupa.macacao);
-  Object.assign(grupo.userData, { macacao, luva: LUVA });
 
-  const pega: Tres = volante ? [volante[0] - x, volante[1] - y, volante[2] - z] : [0.47, -0.27, 0];
+  const pega: Tres = [volante[0] - x, volante[1] - y, volante[2] - z];
   const kart = categoria === 'KART';
-  const chave = [y, ...pega, kart, simples].map((n) => (typeof n === 'number' ? n.toFixed(3) : n));
+  const chave = [y, ...(kart ? pega : []), kart, simples].map((n) =>
+    typeof n === 'number' ? n.toFixed(3) : n,
+  );
   let formas = prontas.get(chave.join());
   if (!formas) {
     formas = formasDoCorpo(y, pega, kart, simples);
@@ -294,17 +288,6 @@ export function sentarPiloto({
     ...vestir('fitas', formas.fitas, tecido(roupa.detalhe)),
     ...vestir('botas', formas.botas, LUVA),
   );
-  for (const lado of [1, -1]) {
-    const ombro = new Object3D();
-    ombro.name = lado > 0 ? 'ombroD' : 'ombroE';
-    ombro.position.set(OMBRO[0], OMBRO[1], OMBRO[2] * lado);
-    corpo.add(ombro);
-  }
-  const bracos = new Group();
-  bracos.name = 'bracos';
-  bracos.add(...vestir('mangas', formas.mangas, macacao), ...vestir('luvas', formas.luvas, LUVA));
-  corpo.add(bracos);
-
   const cabeca = montarCapacete(capacete.chave, capacete.desenho, simples);
   cabeca.name = 'cabeca';
   cabeca.position.set(x, y, z);
@@ -313,5 +296,15 @@ export function sentarPiloto({
   grupo.traverse((objeto) => {
     objeto.userData.compartilhado = true;
   });
-  return grupo;
+  const [paraTras, abaixo, aoLado] = OMBRO;
+  return {
+    grupo,
+    cabeca,
+    ombros: [
+      new Vector3(x + paraTras, y + abaixo, z - aoLado),
+      new Vector3(x + paraTras, y + abaixo, z + aoLado),
+    ],
+    macacao,
+    luva: LUVA,
+  };
 }

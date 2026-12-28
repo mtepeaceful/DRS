@@ -38,6 +38,7 @@ Um material com `mapaDeMetal: true` nos `extras` mantém as texturas de metal e 
 
 - `padronizar` (`veiculo3d.ts`) gira, escala e põe os pneus no chão. A escala é a mesma nos três lados: nada estica.
 - `montarRoda` (`rodas.ts`) monta cada roda com um grupo de fora que esterça e um de dentro que rola no eixo do pneu.
+- `montarVolante` (`garagem/piloto/volante.ts`) acha o volante de qualquer modelo (solta o que veio colado no cockpit e desenha um simples para quem não tem), mede a inclinação da coluna e o lugar das mãos. `criarBracos` (`garagem/piloto/bracos.ts`) prende os braços nele; quem move na corrida é `primeira-pessoa/maos.ts`.
 - `pintarVeiculo` (`pintura-do-veiculo.ts`) põe cores e acabamentos em qualquer modelo. Quem tem as cores na textura (carros de 2026 e históricos) troca cor por cor; os outros, uma cor por peça.
 - `medidas2d` (`veiculo2d.ts`) tira da ficha o tamanho, as rodas e o espaço na pista. A foto de cima é tirada do próprio 3D pintado; sem ela, vale a silhueta com as mesmas cores.
 

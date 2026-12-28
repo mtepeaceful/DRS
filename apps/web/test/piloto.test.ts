@@ -18,7 +18,7 @@ describe('o piloto no carro', () => {
 
   it.each(TODOS)('o do %s senta dentro do carro, com um capacete dele', (modelo) => {
     const carro = new THREE.Group();
-    const piloto = porPiloto(carro, { modelo });
+    const { piloto, cabeca, bracos } = porPiloto(carro, { modelo });
     const caixa = new THREE.Box3().setFromObject(piloto);
     const { frente, comprimento, largura, altura } = veiculoDoModelo(modelo).dimensoes;
     expect(caixa.max.x).toBeLessThan(frente);
@@ -27,16 +27,17 @@ describe('o piloto no carro', () => {
     expect(caixa.max.z).toBeLessThan(largura / 2);
     // Num fórmula a cabeça fica abaixo da entrada de ar.
     if (modelo !== 'kart') expect(caixa.max.y).toBeLessThan(altura + 0.12);
-    expect(piloto.getObjectByName('cabeca')).toBeDefined();
-    expect(piloto.getObjectByName('ombroE')?.position.z).toBeLessThan(0);
-    expect(piloto.getObjectByName('ombroD')?.position.z).toBeGreaterThan(0);
+    expect(cabeca.parent).toBe(piloto);
+    expect(bracos.malha.parent).toBe(carro);
   });
 
   it('não é carroceria: não recebe pintura nem adesivo, e não é liberado com o carro', () => {
-    const piloto = porPiloto(new THREE.Group(), { modelo: 'mcl40' });
+    const { piloto, bracos } = porPiloto(new THREE.Group(), { modelo: 'mcl40' });
+    piloto.add(bracos.malha);
     piloto.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      expect(recebeAdesivo(o.material as THREE.Material), o.name).toBe(false);
+      for (const material of [o.material].flat() as THREE.Material[])
+        expect(recebeAdesivo(material), o.name).toBe(false);
       expect(o.userData.compartilhado).toBe(true);
     });
   });
@@ -44,7 +45,7 @@ describe('o piloto no carro', () => {
   it('usa a mesma forma nos dois carros da equipe', () => {
     const forma = (piloto: string) =>
       (
-        porPiloto(new THREE.Group(), { modelo: 'mcl40', piloto }).getObjectByName(
+        porPiloto(new THREE.Group(), { modelo: 'mcl40', piloto }).piloto.getObjectByName(
           'tronco',
         ) as THREE.Mesh
       ).geometry;

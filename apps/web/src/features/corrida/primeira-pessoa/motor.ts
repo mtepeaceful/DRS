@@ -115,6 +115,7 @@ import {
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
+import { contraEsterco, girarVolante, moverMaos } from './maos';
 import { rolar } from './rodas';
 import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { POSES, camera, focoDaCamera, orbita } from './cameras';
@@ -356,8 +357,10 @@ function colocar(
   const giraRoda = real <= 0.9 ? real : 0.9 + 0.5 * (1 - Math.exp(-(real - 0.9) / 1.5));
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
   for (const r of c.rodas) rolar(r, c.angRoda);
-  for (const r of c.dianteiras) r.rotation.y = c.esterco;
-  if (c.volante) c.volante.rotation.x = -Math.max(-1.6, Math.min(1.6, c.esterco * 6));
+  // Só quando a traseira escapa de verdade (erro na pista) o piloto vira para o outro lado.
+  c.contra = (c.contra ?? 0) + (contraEsterco(rodando) - (c.contra ?? 0)) * Math.min(1, dt * 9);
+  for (const r of c.dianteiras) r.rotation.y = c.esterco + c.contra;
+  girarVolante(c, { dt, kmh, gLat, gLong: c.gLong ?? 0, zebra: c.zebra ?? 0, calmo });
   c.sombra.position.set(x, y + 0.035, z);
   c.sombra.rotation.order = 'YZX';
   c.sombra.rotation.set(0, rumo + c.deriva + rodando, inclina);
@@ -1512,7 +1515,8 @@ async function completarPerto() {
       raiz: novo.raiz,
       rodas: novo.rodas,
       dianteiras: novo.dianteiras,
-      cabeca: novo.cabeca,
+      volante: novo.volante,
+      maos: novo.maos,
       raioRoda: novo.raioRoda,
       altura: novo.altura,
     });
@@ -1917,7 +1921,7 @@ function quadro(agora: number) {
   const lente = camerasDeTransmissao(cam, foco, dt);
   // Nos olhos do piloto, o capacete dele não pode aparecer por dentro.
   const nosOlhos = cam === 'cockpit' || cam === 'capacete';
-  for (const c of todos) if (c.cabeca) c.cabeca.visible = !(nosOlhos && c === foco);
+  for (const c of todos) if (c.maos) c.maos.cabeca.visible = !(nosOlhos && c === foco);
   if (lente !== null) {
     // Drone, capacete e beira da pista: já estão no lugar.
   } else if (cam === 'livre') {
@@ -2001,6 +2005,8 @@ function quadro(agora: number) {
     visual.arrasto.set(0, 0);
   else arrastoDoFundo(foco, visual.arrasto);
   VISUAL.seguirCamera();
+  // Por último: o volante já está onde a corrida (ou a parada no box) o deixou.
+  for (const c of todos) moverMaos(c, camera.position, dt, c === eu ? marcha : undefined);
 
   const rpm = rpmDe(kmh, marcha);
   escrever('kmh', String(Math.round(kmh)));

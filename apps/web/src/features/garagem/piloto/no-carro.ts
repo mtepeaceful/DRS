@@ -3,7 +3,8 @@ import { veiculoDoModelo } from '../veiculos-do-site';
 import { type Bracos, criarBracos } from './bracos';
 import { sentarPiloto } from './corpo';
 import { lugarDaCabeca } from './lugar';
-import { capaceteNoCarro, type NoCarro, roupaNoCarro } from './quem-pilota';
+import { capaceteNoCarro, type NoCarro } from './quem-pilota';
+import { roupaNoCarro } from './roupa';
 import { montarVolante, type Volante } from './volante';
 
 /** O piloto no lugar, com o que se mexe nele. */

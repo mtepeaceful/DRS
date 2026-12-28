@@ -1,4 +1,5 @@
 import {
+  capaceteDoCarro,
   COSMETICO_DO_SENNA,
   cosmeticoPorId,
   cosmeticosQueFaltam,
@@ -16,6 +17,7 @@ import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useGodMode, useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { modeloDoCarro } from '../garagem/modelos';
+import { capaceteNoCarro } from '../garagem/piloto/quem-pilota';
 import { suaPinturaInicial } from '../garagem/sua-pintura';
 import { veiculoDoModelo } from '../garagem/veiculos-do-site';
 import type { EquipeDaGaragem } from '../montagem/catalogo';
@@ -35,8 +37,9 @@ import {
   useCarroDaVez,
   veiculoDoCarro,
 } from './carro-da-vez';
+import { FotoDoCapacete } from './ArteDoItem';
 import { type AcaoNoVisual, comecarEdicao, editarVisual, type Visual } from './edicao';
-import { CartaDoItem, FilaDeItens } from './FilaDeItens';
+import { Carta, CartaDoItem, FilaDeItens } from './FilaDeItens';
 import { type ItemNaTela, itensDaTela, lugarLivre } from './itens';
 import { NoCarro } from './NoCarro';
 import { PainelDaPintura } from './PainelDaPintura';
@@ -46,13 +49,13 @@ import { PalcoDosAdesivos } from './PalcoDosAdesivos';
 import styles from './Personalizar.module.css';
 import { PremioMaximo } from './PremioMaximo';
 import { TEXTOS } from './textos';
-import { OLHAR_DA_PECA, TEXTOS_DO_KIT } from './textos-do-kit';
+import { OLHAR_DA_PECA, OLHAR_DO_CAPACETE, TEXTOS_DO_KIT } from './textos-do-kit';
 
-const ABAS = ['pintura', 'adesivos', 'colecao'] as const;
+const ABAS = ['pintura', 'adesivos', 'capacete', 'colecao'] as const;
 /** As peças só aparecem no carro que tem o que trocar. */
 type Aba = (typeof ABAS)[number] | 'pecas';
 
-/** O que muda no carro ao usar um item: a pintura, o brilho ou mais um adesivo. */
+/** O que muda no carro ao usar um item: a pintura, o brilho, o capacete ou mais um adesivo. */
 function acaoDoItem(
   id: string,
   { pintura, decalques }: Visual,
@@ -77,13 +80,16 @@ function acaoDoItem(
         arte: nome,
         onde: lugarLivre(decalques.camadas, spec),
       } satisfies AcaoNoVisual;
+    case 'capacete':
+      return { tipo: 'capacete', capacete: nome } satisfies AcaoNoVisual;
     default:
       return null;
   }
 }
 
 function abaDoItem(id: string | undefined): Aba {
-  return id?.startsWith('decalque:') ? 'adesivos' : 'pintura';
+  if (id?.startsWith('decalque:')) return 'adesivos';
+  return id?.startsWith('capacete:') ? 'capacete' : 'pintura';
 }
 
 /** Pintura e adesivos: o carro no meio, e cada toque muda ele na hora. */
@@ -137,6 +143,7 @@ function Editor({
         pintura: lido.tinta,
         decalques: lido.decalques,
         kit: kitConferido(veiculo, carro.kit),
+        capacete: lido.capacete,
       },
     );
     const acao = usar ? acaoDoItem(usar, comeco.agora, equipe, spec) : null;
@@ -153,10 +160,27 @@ function Editor({
   const { camadas } = agora.decalques;
   const colecao = carteira?.inventario.colecao ?? null;
   const itens = useMemo(() => itensDaTela(colecao, godMode, idioma), [colecao, godMode, idioma]);
+  const noPiloto = capaceteDoCarro(
+    { carro: carro.carro, capacete: agora.capacete ?? undefined },
+    carteira?.inventario,
+  );
+  const doPiloto = capaceteNoCarro({
+    modelo: modeloDoCarro({ equipe: equipe.id, veiculo }),
+    capacete: capaceteDoCarro({ carro: carro.carro }, carteira?.inventario),
+  });
   const pintura = useMemo(
     () =>
-      pinturaDe(equipe, montagem, agora.pintura, volante, agora.decalques, carro.carro, agora.kit),
-    [equipe, montagem, agora, volante, carro.carro],
+      pinturaDe(
+        equipe,
+        montagem,
+        agora.pintura,
+        volante,
+        agora.decalques,
+        carro.carro,
+        agora.kit,
+        noPiloto,
+      ),
+    [equipe, montagem, agora, volante, carro.carro, noPiloto],
   );
   const nomeDe = (arte: string) => cosmeticoNaTela(`decalque:${arte}`, idioma).nome;
 
@@ -215,6 +239,7 @@ function Editor({
       else despachar({ tipo: 'escolher', camada: jaEsta });
       return;
     }
+    if (id.startsWith('capacete:')) setAba('capacete');
     const acao = acaoDoItem(id, agora, equipe, spec);
     if (acao) despachar(acao);
   }
@@ -250,7 +275,13 @@ function Editor({
         camadas={camadas}
         escolhida={escolhida}
         editando={aba === 'adesivos'}
-        olhar={aba === 'pecas' ? OLHAR_DA_PECA[pecaDaVez] : undefined}
+        olhar={
+          aba === 'pecas'
+            ? OLHAR_DA_PECA[pecaDaVez]
+            : aba === 'capacete'
+              ? OLHAR_DO_CAPACETE
+              : undefined
+        }
         nomeDe={nomeDe}
         despachar={despachar}
       />
@@ -388,6 +419,26 @@ function Editor({
             despachar={despachar}
           />
         )}
+        {aba === 'capacete' && (
+          <FilaDeItens rotulo={t.capacete}>
+            <Carta
+              nome={t.capaceteDoPiloto}
+              detalhe={t.gratis}
+              ativa={agora.capacete === null}
+              aoTocar={() => despachar({ tipo: 'capacete', capacete: null })}
+            >
+              <FotoDoCapacete chave={doPiloto.chave} className={styles.desenho} />
+            </Carta>
+            {itens.capacetes.map((item) => (
+              <CartaDoItem
+                key={item.id}
+                item={item}
+                ativa={agora.capacete === item.chave}
+                aoTocar={() => usarItem(item)}
+              />
+            ))}
+          </FilaDeItens>
+        )}
         {aba === 'colecao' && (
           <FilaDeItens rotulo={t.colecao}>
             {itens.colecao.map((item) => (
@@ -395,7 +446,8 @@ function Editor({
                 key={item.id}
                 item={item}
                 ativa={
-                  agora.pintura === item.chave ||
+                  item.id === `pintura:${agora.pintura}` ||
+                  item.id === `capacete:${agora.capacete}` ||
                   camadas.some(({ arte }) => `decalque:${arte}` === item.id) ||
                   `acabamento:${suaPinturaDeTexto(agora.pintura)?.acabamento}` === item.id
                 }

@@ -42,7 +42,16 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const { equipe, montagem, tinta, volante, ajustes, decalques } = lido;
   const valores = atributos(equipe, montagem, carro.godMode === true, ajustes);
-  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques, carro.carro, carro.kit);
+  const pintura = pinturaDe(
+    equipe,
+    montagem,
+    tinta,
+    volante,
+    decalques,
+    carro.carro,
+    carro.kit,
+    carro.capacete,
+  );
 
   return (
     <div className={styles.perfil}>

@@ -1,4 +1,4 @@
-import { type CarroMontadoDTO, fichaComInventario } from '@drs/contracts';
+import { capaceteDoCarro, type CarroMontadoDTO, fichaComInventario } from '@drs/contracts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -49,7 +49,8 @@ export function CarroDaLargada({
   const [com3d] = useState(temWebgl);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const lido = useMemo(() => montagemDoCarro(carro), [carro]);
-  const ficha = fichaComInventario(carro, useCarteira()?.inventario ?? null);
+  const inventario = useCarteira()?.inventario ?? null;
+  const ficha = fichaComInventario(carro, inventario);
   const equipe = equipePorId(carro.base.equipe);
   // Um carro da coleção não é da equipe que empresta as regras a ele.
   const daColecao = carro.carro !== undefined;
@@ -63,6 +64,7 @@ export function CarroDaLargada({
       lido.decalques,
       carro.carro,
       carro.kit,
+      capaceteDoCarro(carro, inventario),
     );
   const acerto = carro.acerto;
 

@@ -13,12 +13,14 @@ import {
  * (`gesto`) contam como uma só, e o desfazer volta para antes dele.
  */
 
-/** A aparência do carro: a pintura (null é a oficial), os adesivos e as peças trocadas. */
+/** A aparência do carro: a pintura (null é a oficial), os adesivos, as peças e o capacete. */
 export interface Visual {
   pintura: string | null;
   decalques: DecalquesDTO;
   /** Texto de kitParaTexto (null: tudo de fábrica). */
   kit: string | null;
+  /** O capacete dos baús (null: o do piloto do carro). */
+  capacete: string | null;
 }
 
 export interface EdicaoDoVisual {
@@ -43,6 +45,7 @@ export type AcaoNoVisual =
   | { tipo: 'apagar' }
   | { tipo: 'carro-limpo'; ligado: boolean }
   | { tipo: 'montar'; kit: string | null }
+  | { tipo: 'capacete'; capacete: string | null }
   | { tipo: 'desfazer' }
   | { tipo: 'refazer' };
 
@@ -67,6 +70,7 @@ export function comecarEdicao(
     pintura?: string | null;
     decalques?: DecalquesDTO | null | undefined;
     kit?: string | null | undefined;
+    capacete?: string | null | undefined;
   } = {},
 ): EdicaoDoVisual {
   return {
@@ -74,6 +78,7 @@ export function comecarEdicao(
       pintura: visual.pintura ?? null,
       decalques: visual.decalques ?? semDecalques(),
       kit: visual.kit ?? null,
+      capacete: visual.capacete ?? null,
     },
     escolhida: null,
     passado: [],
@@ -149,6 +154,10 @@ export function editarVisual(edicao: EdicaoDoVisual, acao: AcaoNoVisual): Edicao
       return guardar({ decalques: { ...decalques, semOriginais: acao.ligado } }, escolhida);
     case 'montar':
       return acao.kit === agora.kit ? edicao : guardar({ kit: acao.kit }, escolhida);
+    case 'capacete':
+      return acao.capacete === agora.capacete
+        ? edicao
+        : guardar({ capacete: acao.capacete }, escolhida);
     case 'desfazer': {
       const antes = passado.at(-1);
       if (!antes) return edicao;

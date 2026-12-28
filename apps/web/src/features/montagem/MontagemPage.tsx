@@ -15,6 +15,7 @@ import {
   orcamentoComEvolucoes,
   PRECO_DE_OUTRA_BASE,
   BASES_GRATIS,
+  capaceteDoCarro,
   type CarteiraDTO,
   cosmeticosQueFaltam,
   type DecalquesDTO,
@@ -381,7 +382,7 @@ export function MontagemPage() {
   }, [antes]);
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem, tinta, volante, ajustes, acerto, decalques } = useMemo(() => {
+  const { equipe, montagem, tinta, volante, ajustes, acerto, decalques, capacete } = useMemo(() => {
     const pedidos = new URLSearchParams(textoDosParametros);
     const base = deParametros(pedidos, livre) ??
       lerSalva(livre) ?? {
@@ -392,6 +393,7 @@ export function MontagemPage() {
         ajustes: {},
         acerto: null,
         decalques: null,
+        capacete: null,
       };
     // Da página do volante vem só ?volante=: ele entra no carro salvo.
     const soVolante = !pedidos.has('equipe') && pedidos.get('volante');
@@ -425,13 +427,15 @@ export function MontagemPage() {
     }
   }, [equipe.id, aba]);
 
+  const carteira = useCarteira();
+  // Sem capacete escolhido, vale o do piloto da roleta que está em uso.
+  const noPiloto = capaceteDoCarro({ capacete: capacete ?? undefined }, carteira?.inventario);
   const pintura = useMemo(
-    () => pinturaDe(equipe, montagem, tinta, volante, decalques),
-    [equipe, montagem, tinta, volante, decalques],
+    () => pinturaDe(equipe, montagem, tinta, volante, decalques, null, null, noPiloto),
+    [equipe, montagem, tinta, volante, decalques, noPiloto],
   );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaDoCarro(tinta, pintura.modelo)?.acento;
-  const carteira = useCarteira();
   const inventario = carteira && !livre ? carteira.inventario : null;
   // Peças montadas que ainda não foram compradas: a conta recusa guardar o carro.
   const faltam = inventario
@@ -448,7 +452,7 @@ export function MontagemPage() {
   const faltaGanhar = livre
     ? []
     : cosmeticosQueFaltam(
-        { pintura: tinta, decalques: decalques ?? undefined },
+        { pintura: tinta, decalques: decalques ?? undefined, capacete },
         carteira?.inventario.colecao,
       ).map((id) => cosmeticoNaTela(id, idioma).nome);
   // A 3ª base em diante custa créditos: sem ela liberada, a conta recusa guardar.
@@ -483,6 +487,7 @@ export function MontagemPage() {
     livre ? ajustes : {},
     acerto,
     decalques,
+    capacete,
   );
   const chaveAtual = chaveDe(parametrosAtuais);
   const guardado = meus.vagas.findIndex(
@@ -494,6 +499,7 @@ export function MontagemPage() {
     tinta !== null ||
     volante !== null ||
     decalques !== null ||
+    capacete !== null ||
     acerto !== null ||
     Object.keys(livre ? ajustes : {}).length > 0 ||
     chaveDe(paraParametros(equipe, montagem)) !== chaveDe(paraParametros(equipe, montagemPadrao()));
@@ -522,7 +528,9 @@ export function MontagemPage() {
 
   function trocasNoGrupo(grupo: IdDoGrupo) {
     if (grupo === 'pintura') {
-      return (tinta ? 1 : 0) + (volante ? 1 : 0) + (decalques?.camadas.length ?? 0);
+      return (
+        (tinta ? 1 : 0) + (volante ? 1 : 0) + (decalques?.camadas.length ?? 0) + (capacete ? 1 : 0)
+      );
     }
     return (GRUPOS.find((item) => item.id === grupo)?.categorias ?? []).filter(
       (id) => montagem[id] !== padrao[id],
@@ -537,6 +545,7 @@ export function MontagemPage() {
     novosAjustes: Ajustes = ajustes,
     novoAcerto: AcertoDoCarro | null = acerto,
     novosDecalques: DecalquesDTO | null = novaEquipe.id === equipe.id ? decalques : null,
+    novoCapacete: string | null = capacete,
   ) {
     const novos = paraParametros(
       novaEquipe,
@@ -546,6 +555,7 @@ export function MontagemPage() {
       livre ? novosAjustes : {},
       novoAcerto,
       novosDecalques,
+      novoCapacete,
     );
     if (novaEquipe.id !== equipe.id) {
       setComparando(false);
@@ -567,6 +577,7 @@ export function MontagemPage() {
       limpar ? {} : ajustes,
       acerto,
       limpar ? null : decalques,
+      limpar ? null : capacete,
     );
     setAvisoDoAcerto(aviso(novaMontagem));
   }
@@ -617,6 +628,7 @@ export function MontagemPage() {
       ajustes,
       acerto,
       decalques,
+      capacete,
     ).toString();
 
     try {
@@ -701,6 +713,7 @@ export function MontagemPage() {
               ajustes={ajustes}
               acerto={acerto}
               decalques={decalques}
+              capacete={capacete}
               faltaGanhar={faltaGanhar}
               godMode={livre}
               meus={meus}

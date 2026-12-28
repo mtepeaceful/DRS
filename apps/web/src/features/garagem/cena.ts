@@ -56,6 +56,7 @@ import {
 } from './modelo';
 import { type Adesivos, criarAdesivos } from './decalques';
 import { paletaDaPintura } from './paleta';
+import { lugarDaCabeca } from './piloto/lugar';
 import { porPiloto } from './piloto/no-carro';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { liberarAdesivos, recebeAdesivo, revelado } from './tinta';
@@ -233,7 +234,8 @@ function afastar(conjunto: Object3D, fator: number) {
   }
 }
 
-export type Angulo = 'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima' | 'banco';
+export type Angulo =
+  'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima' | 'banco' | 'capacete';
 export type Fundo = 'estudio' | 'claro' | 'transparente';
 
 /** De onde a câmera olha o carro em cada ângulo do modo foto (direção e distância). */
@@ -247,6 +249,8 @@ const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
   cima: { direcao: [0.02, 1, 0.01], distancia: 9.4 },
   // Por cima do ombro de quem pilota: o volante de um carro aberto.
   banco: { direcao: [-0.75, 1, 0.42], distancia: 6 },
+  // De perto, com a câmera no piloto e não no meio do carro.
+  capacete: { direcao: [1, 0.42, 0.95], distancia: 2.6 },
 };
 
 /** A linha da comparação: uma lâmina de luz atravessando o carro. */
@@ -1488,11 +1492,14 @@ export function montarGaragem(
     }
     distanciaDesejada = null;
     controles.autoRotate = false;
-    alvoDesejado.set(...mostruario.alvo);
+    // O piloto tem o mesmo tamanho em todo carro; o resto acompanha o porte do veículo.
+    const noPiloto = angulo === 'capacete';
+    alvoDesejado.set(...(noPiloto ? lugarDaCabeca(pinturaAtual.modelo) : mostruario.alvo));
+    controles.minDistance = noPiloto ? 0.9 : mostruario.minima;
     controles.target.copy(alvoDesejado);
     posicaoDesejada = new Vector3(...direcao)
       .normalize()
-      .multiplyScalar(distancia * (mostruario.distancia / DISTANCIA_DO_F1))
+      .multiplyScalar(distancia * (noPiloto ? 1 : mostruario.distancia / DISTANCIA_DO_F1))
       .add(controles.target);
     pedido = true;
   }

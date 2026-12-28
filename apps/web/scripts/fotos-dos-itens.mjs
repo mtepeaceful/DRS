@@ -3,11 +3,11 @@
  * As fotos dos prêmios dos baús que são pintura ou acabamento: cada pintura no
  * carro dela, cada acabamento no mesmo carro vermelho, e o carro do Senna
  * grande para a hora em que ele sai; os desenhos da "sua pintura"; e as peças
- * trocáveis do kart, de perto. Usa o carregador e o shader do site.
+ * trocáveis do kart e os capacetes, de perto. Usa o carregador e o shader do site.
  * Grava public/itens/<nome>.webp.
  *
  * Rodar de apps/web: node scripts/fotos-dos-itens.mjs [começo do nome]
- * (sem nada, refaz todas; com `kart-`, só as do kart)
+ * (sem nada, refaz todas; com `kart-` ou `capacete-`, só essas)
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { mkdirSync } from 'node:fs';
@@ -29,6 +29,8 @@ import { tintaDoCarro } from '/src/features/garagem/sua-pintura.ts';
 import { paletaDaPintura } from '/src/features/garagem/paleta.ts';
 import { pintarVeiculo } from '/src/features/garagem/pintura-do-veiculo.ts';
 import { aplicarTinta } from '/src/features/garagem/tinta.ts';
+import { montarCapacete } from '/src/features/garagem/piloto/capacete.ts';
+import { DOS_PILOTOS, DOS_VEICULOS, SKINS } from '/src/features/garagem/piloto/capacetes.ts';
 import { TINTA_TRIBUTO, TINTAS } from '/src/features/garagem/tintas.ts';
 
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -56,6 +58,17 @@ window.tirar = async ({ modelo, tinta, kit, camera: { pos, alvo, fov }, w, h }) 
   const limpo = tinta.startsWith('sua.') ? criarAdesivos({ semOriginais: true, camadas: [] }) : null;
   if (kit) pintarVeiculo(conjunto, { tinta: tintaDoCarro(tinta, modelo), paleta: paletaDaPintura(tinta), adesivos: null });
   else aplicarTinta(conjunto, tintaDoCarro(tinta, modelo), limpo);
+  cena.add(conjunto);
+  const camera = new THREE.PerspectiveCamera(fov, w / h, 0.05, 100);
+  camera.position.set(...pos); camera.lookAt(...alvo);
+  r.setSize(w, h); r.render(cena, camera);
+  cena.remove(conjunto);
+  return r.domElement.toDataURL('image/png');
+};
+const CAPACETES = { ...DOS_VEICULOS, ...DOS_PILOTOS, ...SKINS };
+window.capacetes = Object.keys(CAPACETES);
+window.tirarCapacete = ({ capacete, camera: { pos, alvo, fov }, w, h }) => {
+  const conjunto = montarCapacete(capacete, CAPACETES[capacete]);
   cena.add(conjunto);
   const camera = new THREE.PerspectiveCamera(fov, w / h, 0.05, 100);
   camera.position.set(...pos); camera.lookAt(...alvo);
@@ -102,7 +115,10 @@ mkdirSync(pasta, { recursive: true });
 const comeco = process.argv[2] ?? '';
 async function fotografar(nome, pedido, largura) {
     if (!nome.startsWith(comeco)) return;
-    const png = await pagina.evaluate((p) => window.tirar(p), pedido);
+    const png = await pagina.evaluate(
+        (p) => (p.capacete ? window.tirarCapacete(p) : window.tirar(p)),
+        pedido,
+    );
     await sharp(Buffer.from(png.split(',')[1], 'base64'))
         .resize({ width: largura })
         .webp({ quality: 74, alphaQuality: 85 })
@@ -177,6 +193,19 @@ for (const { id, opcoes } of KITS['kart-padrao']) {
             440,
         );
     }
+}
+
+for (const capacete of await pagina.evaluate(() => window.capacetes)) {
+    await fotografar(
+        `capacete-${capacete}`,
+        {
+            capacete,
+            camera: { pos: [1.05, 0.32, 1.15], alvo: [0.01, 0, 0], fov: 12.5 },
+            w: 960,
+            h: 720,
+        },
+        320,
+    );
 }
 
 await navegador.close();

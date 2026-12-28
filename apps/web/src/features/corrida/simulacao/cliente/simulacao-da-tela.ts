@@ -198,12 +198,12 @@ export class SimulacaoDaTela {
     this.proximo -= corta;
   }
 
-  /** Onde o carro está em `t` (os últimos ~90 s também), ou null se ainda não se sabe. */
+  /** Onde o carro está em `t` (os últimos ~4 min também), ou null se ainda não se sabe. */
   carroEm(carro: number, t: number): CarroNaSimulacao | null {
     return this.interpolador.carroEm(carro, t);
   }
 
-  /** O que aconteceu entre dois instantes (dentro dos últimos ~90 s). */
+  /** O que aconteceu entre dois instantes (dentro dos últimos ~4 min). */
   eventosEntre(de: number, ate: number): EventoDaSimulacao[] {
     return this.eventos.filter((evento) => evento.t >= de && evento.t <= ate);
   }

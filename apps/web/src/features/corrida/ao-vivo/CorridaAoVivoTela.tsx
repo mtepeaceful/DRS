@@ -311,6 +311,7 @@ const TEXTOS = {
       'Mostra esta corrida em 3D, no mesmo tempo: câmera livre 360° em volta do carro ou de dentro dele (beta).',
     voltarAo2d: 'Visão 2D',
     carregando3d: 'Carregando 3D…',
+    voltarAoResultado: 'Voltar ao resultado',
     primeiraPessoaRotulo: 'A corrida em 3D',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
@@ -470,6 +471,7 @@ const TEXTOS = {
       'Shows this race in 3D, at the same time: free 360° camera around the car or from inside it (beta).',
     voltarAo2d: '2D view',
     carregando3d: 'Loading 3D…',
+    voltarAoResultado: 'Back to result',
     primeiraPessoaRotulo: 'The race in 3D',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
@@ -688,6 +690,10 @@ export function CorridaAoVivoTela({
     const tempo = window.setTimeout(() => setBandeirada(false), bandeiradaRapida ? 700 : 1300);
     return () => window.clearTimeout(tempo);
   }, [bandeirada, bandeiradaRapida]);
+  // O replay do 3D: no fim, os melhores momentos passam no lugar do resultado e ele volta depois.
+  const [replayNo3d, setReplayNo3d] = useState(false);
+  const [vendoMomentos, setVendoMomentos] = useState(false);
+  const pediuMomentos = useRef(false);
   const mostrandoResultado = terminou && !bandeirada && Boolean(resultado || !fonte);
   const [pulando, setPulando] = useState(false);
   const [explicando, setExplicando] = useState(false);
@@ -2050,8 +2056,28 @@ export function CorridaAoVivoTela({
       // O foco da câmera é um só para o 2D e o 3D.
       foco: () => focoAgora.current,
       focar: (indice) => focar(indice),
+      pedidoDeReplay: () => {
+        const pediu = pediuMomentos.current;
+        pediuMomentos.current = false;
+        return pediu;
+      },
+      aoMudarReplay: (ativo) => {
+        setReplayNo3d(ativo);
+        if (!ativo) setVendoMomentos(false);
+      },
     });
   }, [montar3d, corrida, voce, focar, apertarPorca]);
+  const verMomentosEm3d = () => {
+    pediuMomentos.current = true;
+    setVendoMomentos(true);
+    setMontar3d(true);
+    setPrimeiraPessoa(true);
+  };
+  const desistirDosMomentos = () => {
+    pediuMomentos.current = false;
+    setVendoMomentos(false);
+    setPrimeiraPessoa(false);
+  };
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
@@ -2513,7 +2539,7 @@ export function CorridaAoVivoTela({
         />
       )}
 
-      <div ref={caixa} className={st.mapa}>
+      <div ref={caixa} className={st.mapa} data-replay={replayNo3d ? 'sim' : 'nao'}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
         {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
@@ -2547,6 +2573,11 @@ export function CorridaAoVivoTela({
         {primeiraPessoa && !pronto3d && (
           <p className={st.carregando3d} role="status">
             {t.carregando3d}
+            {vendoMomentos && (
+              <button type="button" className={st.botaoDaBarra} onClick={desistirDosMomentos}>
+                {t.voltarAoResultado}
+              </button>
+            )}
           </p>
         )}
         {!leve && (
@@ -2781,7 +2812,7 @@ export function CorridaAoVivoTela({
           </button>
         )}
         {mostrandoResultado && (
-          <div className={st.resultadoNaTela}>
+          <div className={st.resultadoNaTela} data-vendo-momentos={vendoMomentos ? 'sim' : 'nao'}>
             <div className={st.fimDaCorrida}>
               <PodioEMomentos
                 voltas={conhecidas}
@@ -2789,6 +2820,7 @@ export function CorridaAoVivoTela({
                 cores={cores}
                 voce={fonte ? voce : null}
                 nome={nome}
+                aoVerReplay={voce !== null && pista ? verMomentosEm3d : undefined}
               />
               {resultado}
             </div>

@@ -8,7 +8,7 @@ import {
 } from '../contrato/snapshot';
 
 /** Quanto do passado fica guardado (s de corrida), para a repetição. */
-export const HISTORICO = 90;
+export const HISTORICO = 240;
 /** Mais velho que isto (s), só uma foto a cada `ESPACO` s fica. */
 const RECENTE = 2;
 const ESPACO = 0.1;

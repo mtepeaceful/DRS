@@ -133,6 +133,10 @@ export function virarMesDoRival(rival: RivalDTO | null, temporada: string, fecha
   const duelos = rival.vitorias + rival.derrotas;
   const premio =
     duelos >= MINIMO_DE_DUELOS && rival.vitorias > rival.derrotas ? PREMIO_DO_RIVAL : 0;
+  // Trocado antes da hora sem nenhum duelo: não há o que guardar.
+  if (duelos === 0 && rival.temporada === temporada) {
+    return { rival: null, premio, anteriores: rival.anteriores };
+  }
   const anteriores = [
     {
       temporada: rival.temporada,

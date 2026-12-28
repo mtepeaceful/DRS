@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   avisoDoCarro,
+  avisoSemCarro,
   carroEscalado,
   divisaoDosPontos,
   nomeDaCategoria,
@@ -287,8 +288,10 @@ export function CorridaPage() {
       ? quemCorre(garagem, vagaEscolhida, rank, modo, { inventario: carteira.inventario })
       : null;
   const bloqueio =
-    escolha && !escolha.carro && escolha.motivo === 'rank-baixo'
-      ? avisoDoCarro(escolha.situacao, idioma)
+    escolha && !escolha.carro
+      ? escolha.motivo === 'rank-baixo'
+        ? avisoDoCarro(escolha.situacao, idioma)
+        : avisoSemCarro(idioma)
       : null;
   const substituto = escolha?.carro && escolha.carro !== carro ? escolha.carro : null;
 

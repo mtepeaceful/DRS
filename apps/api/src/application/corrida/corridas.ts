@@ -44,6 +44,7 @@ import {
   pneuDoClima,
   pontosDepoisDaCorrida,
   avisoDoCarro,
+  avisoSemCarro,
   type Categoria,
   CARROS,
   categoriaDaDivisao,
@@ -397,11 +398,7 @@ export class Corridas {
     if (!escolha.carro) {
       throw escolha.motivo === 'rank-baixo'
         ? new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao))
-        : new ErroDaGaragem(
-            409,
-            'SEM_CARRO_DA_LIGA',
-            'Você ainda não tem um carro desta categoria.',
-          );
+        : new ErroDaGaragem(409, 'SEM_CARRO_DA_LIGA', avisoSemCarro());
     }
     const { carro } = escolha;
     conferirCarroParaCorrer(carro, inventario);

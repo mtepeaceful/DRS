@@ -15,7 +15,7 @@ import {
 } from './corrida-da-garagem.js';
 import { type Colecao, sortearCosmetico } from './cosmeticos.js';
 import type { DivisaoDaCarreira } from './divisoes.js';
-import { type InventarioDTO, problemaNoInventario } from './economia.js';
+import { BASES_GRATIS, type InventarioDTO, problemaNoInventario } from './economia.js';
 import {
   ANO_PADRAO,
   type CarroMontadoDTO,
@@ -283,6 +283,13 @@ export function avisoDoCarro(situacao: SituacaoDoCarro, idioma: Idioma = 'pt') {
         : `This is a ${liga} race. Use this car in practice or against a friend!`;
     }
   }
+}
+
+/** O que fazer quando nenhum carro da garagem serve para a corrida (só acontece com os de F1). */
+export function avisoSemCarro(idioma: Idioma = 'pt') {
+  return idioma === 'pt'
+    ? `Esta corrida é de F1. Monte o seu na Garagem: os ${BASES_GRATIS} primeiros são grátis!`
+    : `This is an F1 race. Build yours in the Garage: the first ${BASES_GRATIS} are free!`;
 }
 
 /** Dois carros podem dividir a pista: só da mesma categoria. */

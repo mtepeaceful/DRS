@@ -4168,14 +4168,18 @@ export interface LinhaDosConstrutores {
  * cada equipe somados. O carro de um usuário conta como equipe própria.
  */
 export function construtoresDaCorrida(
-  carros: readonly Pick<CarroNaTela, 'id' | 'equipe'>[],
+  carros: readonly Pick<CarroNaTela, 'id' | 'equipe' | 'nomeDaEquipe'>[],
   chegada: readonly number[],
   abandonos: ReadonlySet<number> = new Set(),
 ): LinhaDosConstrutores[] {
   const linhas = new Map<string, LinhaDosConstrutores>();
+  // Nas divisões de base vale o nome de verdade da equipe, não o da pintura.
+  const nomeDa = (carro: (typeof carros)[number]) => carro.nomeDaEquipe ?? carro.equipe;
+  const chaveDe = (carro: (typeof carros)[number]) =>
+    carro.id.startsWith('oficial:') ? `equipe:${nomeDa(carro)}` : `carro:${carro.id}`;
   for (const [indice, carro] of carros.entries()) {
-    const chave = carro.id.startsWith('oficial:') ? `equipe:${carro.equipe}` : `carro:${carro.id}`;
-    const linha = linhas.get(chave) ?? { chave, equipe: carro.equipe, carros: [], pontos: 0 };
+    const chave = chaveDe(carro);
+    const linha = linhas.get(chave) ?? { chave, equipe: nomeDa(carro), carros: [], pontos: 0 };
     linha.carros.push(indice);
     linhas.set(chave, linha);
   }
@@ -4183,7 +4187,7 @@ export function construtoresDaCorrida(
     if (abandonos.has(indice)) continue;
     const carro = carros[indice];
     if (!carro) continue;
-    const chave = carro.id.startsWith('oficial:') ? `equipe:${carro.equipe}` : `carro:${carro.id}`;
+    const chave = chaveDe(carro);
     const linha = linhas.get(chave);
     if (linha) linha.pontos += PONTOS_POR_POSICAO[posicao] ?? 0;
   }

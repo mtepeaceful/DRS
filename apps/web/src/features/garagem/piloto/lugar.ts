@@ -23,3 +23,9 @@ const CABECAS: Record<string, Ponto3> = {
 export function lugarDaCabeca(modelo: string): Ponto3 {
   return CABECAS[modelo] ?? veiculoDoModelo(modelo).piloto?.cabeca ?? [0.3, 0.87, 0];
 }
+
+/** Cockpits mais estreitos que os ombros: o piloto entra encolhido, como no carro de verdade. */
+const APERTADOS: Record<string, number> = { mp44: 0.92, mp45: 0.8 };
+
+/** A largura dos ombros neste carro (1 é a normal). */
+export const larguraDosOmbros = (modelo: string) => APERTADOS[modelo] ?? 1;

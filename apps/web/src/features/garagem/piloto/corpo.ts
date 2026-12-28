@@ -47,6 +47,8 @@ export interface QuemSenta {
   volante: Ponto3;
   /** Carro de antes do apoio do pescoço (HANS): só a gola e os cintos. */
   antigo?: boolean | undefined;
+  /** Num cockpit apertado, os ombros entram encolhidos (1 é a largura normal). */
+  largura?: number | undefined;
   /** De longe: menos divisões na malha e pintura menor. */
   simples?: boolean | undefined;
 }
@@ -453,6 +455,7 @@ export function sentarPiloto({
   roupa,
   volante,
   antigo = false,
+  largura = 1,
   simples = false,
 }: QuemSenta): Corpo {
   const grupo = new Group();
@@ -474,6 +477,7 @@ export function sentarPiloto({
   const corpo = new Group();
   corpo.name = 'corpo';
   corpo.position.set(x, y, z);
+  corpo.scale.z = largura;
   const vestir = (nome: string, forma: BufferGeometry | null, material: Material) => {
     if (!forma) return;
     const malha = new Mesh(forma, material);
@@ -502,8 +506,8 @@ export function sentarPiloto({
     grupo,
     cabeca,
     ombros: [
-      new Vector3(x + paraTras, y + abaixo, z - aoLado),
-      new Vector3(x + paraTras, y + abaixo, z + aoLado),
+      new Vector3(x + paraTras, y + abaixo, z - aoLado * largura),
+      new Vector3(x + paraTras, y + abaixo, z + aoLado * largura),
     ],
     macacao,
     luva: LUVA,

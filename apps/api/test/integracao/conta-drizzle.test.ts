@@ -7,6 +7,7 @@ import { conectar } from '../../src/infra/database/client.js';
 import { CarteiraRepositoryDrizzle } from '../../src/infra/database/carteira-repository-drizzle.js';
 import { CorridaRepositoryDrizzle } from '../../src/infra/database/corrida-repository-drizzle.js';
 import { GaragemRepositoryDrizzle } from '../../src/infra/database/garagem-repository-drizzle.js';
+import { TrocaRepositoryDrizzle } from '../../src/infra/database/troca-repository-drizzle.js';
 import * as schema from '../../src/infra/database/schema.js';
 
 const SITE = 'http://localhost:5173';
@@ -31,7 +32,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, inventarios_com_defeito, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, inventarios_com_defeito, trocas_de_cartas, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
   );
 });
 
@@ -568,5 +569,82 @@ describe('corridas no PostgreSQL', () => {
     await corridas.guardarProgresso(mello, progresso);
     await corridas.guardarProgresso(mello, { ...progresso, xp: 200 });
     expect(await corridas.progresso(mello)).toEqual({ ...progresso, xp: 200 });
+  });
+});
+
+describe('trocas no PostgreSQL', () => {
+  const carteiras = new CarteiraRepositoryDrizzle(db);
+  const trocas = new TrocaRepositoryDrizzle(db);
+  const DESDE = new Date(0);
+
+  async function pessoa(id: string) {
+    await db.insert(schema.usuarios).values({
+      id,
+      name: id,
+      email: `${id}@exemplo.com`,
+      emailVerified: true,
+      username: id,
+      displayUsername: id.toUpperCase(),
+    });
+    const carteira = {
+      creditos: 100,
+      inventario: { pecas: {}, bases: [] },
+      dia: null,
+      corridasHoje: 0,
+      pontos: 0,
+      vitorias: 0,
+      corridasValendo: 0,
+    };
+    await carteiras.alterar(
+      id,
+      async () => carteira,
+      (atual) => ({ carteira: atual, resultado: null }),
+    );
+  }
+
+  it('fecha trocas cruzadas ao mesmo tempo sem travar, cada uma uma vez', async () => {
+    await pessoa('ana');
+    await pessoa('beto');
+    await trocas.criar({ deId: 'ana', paraId: 'beto', da: 'a:1', quer: 'b:1' });
+    await trocas.criar({ deId: 'beto', paraId: 'ana', da: 'b:1', quer: 'a:1' });
+    const abertas = await trocas.abertas('ana');
+    expect(abertas).toHaveLength(2);
+    expect(abertas.find(({ deId }) => deId === 'ana')).toMatchObject({ de: 'ANA', para: 'BETO' });
+
+    const feitasNaHora: number[] = [];
+    const fechadas = await Promise.all(
+      [...abertas, ...abertas].map(({ id }) =>
+        trocas.fechar(id, DESDE, (_, { de, para, feitasDe }) => {
+          feitasNaHora.push(feitasDe);
+          return {
+            de: { ...de, creditos: de.creditos + 1 },
+            para: { ...para, creditos: para.creditos + 1 },
+          };
+        }),
+      ),
+    );
+
+    expect(fechadas.filter(Boolean)).toHaveLength(2);
+    expect(feitasNaHora).toEqual([0, 1]);
+    expect((await carteiras.buscar('ana'))?.creditos).toBe(102);
+    expect((await carteiras.buscar('beto'))?.creditos).toBe(102);
+    expect(await trocas.feitas('ana', DESDE)).toBe(2);
+    expect(await trocas.abertas('beto')).toEqual([]);
+  });
+
+  it('um erro no meio não grava nada e o convite continua aberto', async () => {
+    await pessoa('ana');
+    await pessoa('beto');
+    await trocas.criar({ deId: 'ana', paraId: 'beto', da: 'a:1', quer: 'b:1' });
+    const [aberta] = await trocas.abertas('beto');
+
+    await expect(
+      trocas.fechar(aberta?.id ?? '', DESDE, () => {
+        throw new Error('não serve');
+      }),
+    ).rejects.toThrow('não serve');
+    expect(await trocas.abertas('beto')).toHaveLength(1);
+    await trocas.apagar(aberta?.id ?? '');
+    expect(await trocas.abertas('ana')).toEqual([]);
   });
 });

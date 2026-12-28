@@ -4,6 +4,7 @@ import {
   inventarioSchema,
   inventarioVazio,
   oficinaVazia,
+  pilotoNovo,
 } from '@drs/contracts';
 
 type Problema = NonNullable<
@@ -27,6 +28,7 @@ const PADRAO = {
   bases: [],
   oficina: { ...oficinaVazia(), baus: [] },
   diario: diarioVazio(),
+  piloto: pilotoNovo(),
 };
 
 function ehNo(valor: unknown): valor is No {
@@ -52,7 +54,7 @@ function trocarOuTirar(raiz: No, caminho: Caminho) {
   if (chave === undefined || !ehNo(pai)) return;
 
   // A oficina e a progressão diária são opcionais: sem elas, a pessoa recomeça só essa parte.
-  const opcional = chave === 'oficina' || chave === 'diario';
+  const opcional = chave === 'oficina' || chave === 'diario' || chave === 'piloto';
   const padrao = opcional ? undefined : noCaminho(PADRAO, caminho);
 
   if (padrao !== undefined) {
@@ -65,6 +67,15 @@ function trocarOuTirar(raiz: No, caminho: Caminho) {
     // Faltava um campo sem o qual o item não existe: sai o item.
     trocarOuTirar(raiz, caminho.slice(0, -1));
   }
+}
+
+/** Uma peça, um item da coleção ou um token: a chave diz que é da pessoa. */
+function ehPosse(caminho: Caminho) {
+  const [primeira, segunda] = caminho;
+  return (
+    (caminho.length === 2 && (primeira === 'pecas' || primeira === 'colecao')) ||
+    (caminho.length === 3 && primeira === 'piloto' && segunda === 'tokens')
+  );
 }
 
 function consertar(raiz: No, problema: Problema) {
@@ -90,7 +101,7 @@ function consertar(raiz: No, problema: Problema) {
     pai[chave] = Math.floor(valor);
   } else if (Array.isArray(valor) && problema.code === 'too_big') {
     pai[chave] = valor.slice(0, Number(problema.maximum));
-  } else if (caminho.length === 2 && (caminho[0] === 'pecas' || caminho[0] === 'colecao')) {
+  } else if (ehPosse(caminho)) {
     // A chave diz que a pessoa tem o item: perde-se o nível ou a quantidade, não o item.
     pai[chave] = 1;
   } else {

@@ -47,7 +47,15 @@ export const TIPOS_DE_BAU = ['boas-vindas', 'dia', 'missao', 'gp', 'teste'] as c
 export type TipoDeBau = (typeof TIPOS_DE_BAU)[number];
 
 /** Os baús da progressão diária: cada um tem a sua tabela de chances. */
-export const BAUS = ['diario', 'comum', 'patrocinador', 'ouro', 'lendario', 'guardado'] as const;
+export const BAUS = [
+  'diario',
+  'comum',
+  'patrocinador',
+  'ouro',
+  'lendario',
+  'diamante',
+  'guardado',
+] as const;
 
 export type Bau = (typeof BAUS)[number];
 
@@ -73,8 +81,21 @@ export const REGRAS_DOS_BAUS: Record<Bau, RegraDoBau> = {
     chances: CHANCES_DE_OURO,
     primeira: { comum: 0, rara: 0, epica: 0.8, lendaria: 0.2, mitica: 0 },
   },
+  diamante: {
+    cartas: 15,
+    chances: CHANCES_DE_OURO,
+    primeira: { comum: 0, rara: 0, epica: 0, lendaria: 1, mitica: 0 },
+  },
   guardado: { cartas: 1, chances: CHANCES_DE_OURO },
 };
+
+/** O preço do baú diamante, em créditos (que só se ganham jogando). */
+export const PRECO_DO_DIAMANTE = 2500;
+
+/** Quantos baús este vale na conta das garantias (os outros valem 1). */
+export function valeNaGarantia(bau: Bau) {
+  return bau === 'diamante' ? 25 : 1;
+}
 
 /** A cada tantos baús, uma carta pelo menos desta raridade sai garantida. */
 export const GARANTIA_DOS_BAUS = { epica: 10, lendaria: 40, mitica: 150 } as const;

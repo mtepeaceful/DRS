@@ -4,8 +4,10 @@ import {
   type Bau as TipoDoBau,
   type CarteiraDTO,
   COMPONENTES,
+  type GiroDTO,
   type IdDoComponente,
   oficinaDe,
+  pilotoDe,
 } from '@drs/contracts';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -21,8 +23,9 @@ import { useMeusCarros } from '../montagem/meus-carros';
 import { Montagem3D } from '../montagem/Montagem3D';
 import { pinturaDe } from '../montagem/pintura-do-carro';
 import { AberturaDoBau } from './AberturaDoBau';
-import { type AcaoDiaria, useAcaoDiaria, useDiario, useOficina } from './api';
+import { type AcaoDiaria, useAcaoDiaria, useDiario, useOficina, useTrocas } from './api';
 import { Bau } from './Bau';
+import { BonusDeEquipe } from './BonusDeEquipe';
 import {
   carroDaGaragem,
   comAPeca,
@@ -37,7 +40,9 @@ import { Colecao } from './Colecao';
 import { LojaDoDia } from './LojaDoDia';
 import styles from './Oficina.module.css';
 import { AcaoDaPeca, FilaDePecas } from './PecasDoComponente';
+import { GiroDaRoleta, Pilotos } from './Pilotos';
 import { PremiosDoDia } from './PremiosDoDia';
+import { Trocas } from './Trocas';
 import { VagasDeBau } from './VagasDeBau';
 
 const TEXTOS = {
@@ -50,6 +55,10 @@ const TEXTOS = {
     fragmentos: 'Fragmentos: completam as cartas que faltam',
     descricao: (carro: string) => `${carro} em 3D na garagem.`,
     partes: 'Partes do carro',
+    pilotos: 'Pilotos',
+    trocas: 'Trocas',
+    pronto: 'tem algo para você',
+    trofeus: (n: number) => (n === 1 ? '+1 troféu!' : `+${n} troféus!`),
     loja: 'Loja do dia',
     dica: 'dá para melhorar',
     convite: 'Ganhe 3 baús agora',
@@ -69,6 +78,10 @@ const TEXTOS = {
     fragmentos: 'Shards: they fill in for missing cards',
     descricao: (carro: string) => `${carro} in 3D in the garage.`,
     partes: 'Car parts',
+    pilotos: 'Drivers',
+    trocas: 'Trades',
+    pronto: 'something for you',
+    trofeus: (n: number) => (n === 1 ? '+1 trophy!' : `+${n} trophies!`),
     loja: 'Daily shop',
     dica: 'ready to upgrade',
     convite: 'Get 3 crates now',
@@ -96,7 +109,15 @@ const TELA_LARGA = 1000;
 /** Os números à esquerda e os prêmios à direita cobrem esta parte do palco. */
 const LARGURA_DOS_PAINEIS = 560;
 
-type Aba = IdDoComponente | 'loja';
+/** As abas que não são de peças (só com conta). */
+const ABAS_DO_JOGO = ['pilotos', 'trocas', 'loja'] as const;
+
+type AbaDoJogo = (typeof ABAS_DO_JOGO)[number];
+type Aba = IdDoComponente | AbaDoJogo;
+
+function ehDoJogo(aba: Aba): aba is AbaDoJogo {
+  return (ABAS_DO_JOGO as readonly string[]).includes(aba);
+}
 
 /** Peças e baús: o carro no meio, os prêmios do dia, as peças e as vagas de baú. */
 export function OficinaPage() {
@@ -120,6 +141,9 @@ export function OficinaPage() {
     tipo: TipoDoBau;
     abertura: AberturaDTO | null;
   } | null>(null);
+  /** O giro da roleta na tela (null dentro dele: o servidor ainda sorteia). */
+  const [roleta, setRoleta] = useState<{ id: number; giro: GiroDTO | null } | null>(null);
+  const { trocas } = useTrocas();
   const contador = useRef(0);
 
   const garagem = carroDaGaragem(meus);
@@ -141,6 +165,13 @@ export function OficinaPage() {
   const ocupado =
     acaoDiaria.isPending || loja.isPending || usar.isPending || meus.carregando || baus !== null;
   const guardados = oficinaDe(carteira?.inventario).baus.length;
+  const trofeus = pilotoDe(carteira?.inventario).trofeus;
+  /** A bolinha verde de cada aba do jogo. */
+  const chamam: Record<AbaDoJogo, boolean> = {
+    pilotos: trofeus > 0,
+    trocas: trocas?.abertas.some(({ minha }) => !minha) === true,
+    loja: false,
+  };
 
   /** Um viva rápido em cima do carro ("+2 Velocidade"). */
   function comemorar(texto: string) {
@@ -154,10 +185,13 @@ export function OficinaPage() {
     const id = contador.current;
     setErro(null);
     if (tipo) setBaus({ id, tipo, abertura: null });
+    if (acao.acao === 'girar') setRoleta({ id, giro: null });
 
     try {
-      const { abertura, premio } = await acaoDiaria.mutateAsync(acao);
+      const { abertura, premio, giro } = await acaoDiaria.mutateAsync(acao);
       if (abertura) setBaus({ id, tipo: abertura.bau, abertura });
+      else if (giro) setRoleta({ id, giro });
+      else if (premio?.tipo === 'trofeus') comemorar(t.trofeus(premio.quantos));
       else if (premio && premio.tipo !== 'bau') {
         comemorar(`+${premio.quantos} ${premio.tipo === 'creditos' ? 'CR' : '◆'}`);
       } else if (acao.acao === 'oferta') {
@@ -166,6 +200,7 @@ export function OficinaPage() {
       }
     } catch (falha) {
       setBaus(null);
+      setRoleta(null);
       setErro(falha);
     }
   }
@@ -177,6 +212,10 @@ export function OficinaPage() {
       return tipo === 'vaga'
         ? (diario?.vagas.find((vaga) => vaga?.id === id)?.tipo ?? 'comum')
         : tipo;
+    }
+    if (acao.acao === 'evento') {
+      const premio = diario?.evento.premios[diario.evento.pegos];
+      return premio?.tipo === 'bau' ? premio.bau : null;
     }
     if (acao.acao !== 'check-in' || !diario) return null;
     const premio = diario.checkIn.premios[diario.checkIn.dia - 1];
@@ -232,7 +271,7 @@ export function OficinaPage() {
         <Palco
           pintura={pintura}
           descricao={t.descricao(garagem.carro.nome)}
-          vista={VISTAS[aba === 'loja' ? 'asa-dianteira' : aba]}
+          vista={VISTAS[ehDoJogo(aba) ? 'asa-dianteira' : aba]}
         />
         {festa && (
           <p key={festa.id} className={styles.festa} role="status">
@@ -246,7 +285,7 @@ export function OficinaPage() {
           <p>{garagem.guardado ? t.seuCarro : t.exemplo}</p>
           {carteira && <Saldo carteira={carteira} />}
         </div>
-        <Numeros atuais={atuais} depois={aba === 'loja' ? atuais : depois} />
+        <Numeros atuais={atuais} depois={ehDoJogo(aba) ? atuais : depois} />
 
         {diario ? (
           <PremiosDoDia
@@ -290,19 +329,22 @@ export function OficinaPage() {
               )}
             </button>
           ))}
-          {diario && (
-            <button
-              type="button"
-              role="tab"
-              id="aba-loja"
-              className={styles.abaDaLoja}
-              aria-selected={aba === 'loja'}
-              aria-controls="painel-das-pecas"
-              onClick={() => setAba('loja')}
-            >
-              {t.loja}
-            </button>
-          )}
+          {diario &&
+            ABAS_DO_JOGO.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`aba-${id}`}
+                className={styles.abaDoJogo}
+                aria-selected={aba === id}
+                aria-controls="painel-das-pecas"
+                onClick={() => setAba(id)}
+              >
+                {t[id]}
+                {chamam[id] && <i role="img" aria-label={t.pronto} />}
+              </button>
+            ))}
         </div>
 
         <div
@@ -325,6 +367,10 @@ export function OficinaPage() {
               ocupado={ocupado}
               aoAgir={(acao) => void agir(acao)}
             />
+          ) : aba === 'pilotos' && carteira ? (
+            <Pilotos carteira={carteira} ocupado={ocupado} aoAgir={(acao) => void agir(acao)} />
+          ) : aba === 'trocas' && carteira ? (
+            <Trocas carteira={carteira} modelo={modeloDasPecas} aoComemorar={comemorar} />
           ) : (
             <>
               <FilaDePecas
@@ -339,6 +385,7 @@ export function OficinaPage() {
                   ganhos={mudancas(atuais, depois)}
                   carteira={carteira}
                   ocupado={ocupado}
+                  equipe={<BonusDeEquipe escolhida={escolhida} garagem={garagem} />}
                   aoComprar={() => comprar(escolhida)}
                   aoMelhorar={(comFragmentos) => melhorar(escolhida, comFragmentos)}
                   aoUsar={(por) => porNoCarro(escolhida, por)}
@@ -361,6 +408,16 @@ export function OficinaPage() {
       </div>
 
       {carteira && <Colecao carteira={carteira} meus={meus} />}
+
+      {roleta && (
+        <GiroDaRoleta
+          key={roleta.id}
+          giro={roleta.giro}
+          trofeus={trofeus}
+          aoGirar={() => void agir({ acao: 'girar' })}
+          aoFechar={() => setRoleta(null)}
+        />
+      )}
 
       {baus && (
         <AberturaDoBau

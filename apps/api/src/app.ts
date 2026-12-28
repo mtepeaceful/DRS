@@ -36,6 +36,8 @@ import { Salas, type TemposDaSala } from './application/corrida/salas.js';
 import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
 import { somarXpDoContrato } from './application/corrida/corridas.js';
 import { Loja } from './application/garagem/loja.js';
+import { Trocas } from './application/garagem/trocas.js';
+import type { TrocaRepository } from './application/ports/troca-repository.js';
 import { ProgressaoDiaria } from './application/garagem/progressao-diaria.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
@@ -59,6 +61,7 @@ import { rotasCalendario } from './infra/http/rotas-calendario.js';
 import { rotasComoFoi } from './infra/http/rotas-como-foi.js';
 import { rotasConta } from './infra/http/rotas-conta.js';
 import { rotasGaragemDaConta } from './infra/http/rotas-garagem-da-conta.js';
+import { rotasTrocas } from './infra/http/rotas-trocas.js';
 import { rotasLoja } from './infra/http/rotas-loja.js';
 import { rotasCorridas } from './infra/http/rotas-corridas.js';
 import { rotasSalas } from './infra/http/rotas-salas.js';
@@ -89,6 +92,8 @@ export interface Repositorios {
   carteiras?: CarteiraRepository;
   /** Corridas entre usuários. Sem ele, só há treino. */
   corridas?: CorridaRepository;
+  /** Trocas de cartas entre amigos. Sem ele, não há trocas. */
+  trocas?: TrocaRepository;
 }
 
 export interface ConfiguracaoDoApp {
@@ -133,7 +138,17 @@ export interface ConfiguracaoDoApp {
 const TAMANHO_MAXIMO_DO_CORPO = 16 * 1024;
 
 export async function buildApp(
-  { pilotos, equipes, importacoes, campeoes, reserva, garagens, carteiras, corridas }: Repositorios,
+  {
+    pilotos,
+    equipes,
+    importacoes,
+    campeoes,
+    reserva,
+    garagens,
+    carteiras,
+    corridas,
+    trocas,
+  }: Repositorios,
   {
     fonteDeDados,
     historia,
@@ -216,6 +231,7 @@ export async function buildApp(
           loja,
           progressao: new ProgressaoDiaria(loja, corridas ?? null),
         });
+        if (trocas) await app.register(rotasTrocas, { ...conta, trocas: new Trocas(trocas, loja) });
         const corridasDaGaragem = new Corridas(
           garagens,
           loja,

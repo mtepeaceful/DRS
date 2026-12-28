@@ -104,4 +104,23 @@ describe('lerInventario', () => {
       });
     }
   });
+
+  it('um token estragado volta ao nível 1 e o resto do piloto fica', () => {
+    const { inventario, defeitos } = lerInventario({
+      pecas: {},
+      bases: [],
+      piloto: {
+        trofeus: 3,
+        tokens: { senna: 'x', norris: 2 },
+        garantia: { lendaria: 4, mitica: 9 },
+      },
+    });
+
+    expect(inventario.piloto).toEqual({
+      trofeus: 3,
+      tokens: { senna: 1, norris: 2 },
+      garantia: { lendaria: 4, mitica: 9 },
+    });
+    expect(defeitos).toEqual(['piloto.tokens.senna']);
+  });
 });

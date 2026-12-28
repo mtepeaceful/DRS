@@ -1,10 +1,14 @@
 import type {
+  CartasDoAmigoDTO,
   CarteiraDTO,
   PainelDiarioDTO,
   PedidoDaLojaDTO,
   PedidoDeBauDTO,
+  PedidoDeTrocaDTO,
   Raridade,
   RespostaDiariaDTO,
+  TrocasDTO,
+  VisualDoPerfilDTO,
 } from '@drs/contracts';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pedir, useUsuario } from '../conta/api';
@@ -39,7 +43,11 @@ export type AcaoDiaria =
   | { acao: 'check-in' }
   | { acao: 'bau'; pedido: PedidoDeBauDTO }
   | { acao: 'iniciar'; id: string }
-  | { acao: 'oferta'; id: string };
+  | { acao: 'oferta'; id: string }
+  | { acao: 'evento' }
+  | { acao: 'girar' }
+  | { acao: 'token'; token: string | null }
+  | { acao: 'visual'; visual: VisualDoPerfilDTO };
 
 function pedirAcao(acao: AcaoDiaria) {
   switch (acao.acao) {
@@ -51,6 +59,13 @@ function pedirAcao(acao: AcaoDiaria) {
       return pedir<RespostaDiariaDTO>('/diario/iniciar', { id: acao.id });
     case 'oferta':
       return pedir<RespostaDiariaDTO>('/diario/oferta', { id: acao.id });
+    case 'evento':
+    case 'girar':
+      return pedir<RespostaDiariaDTO>(`/diario/${acao.acao}`, {});
+    case 'token':
+      return pedir<RespostaDiariaDTO>('/diario/token', { token: acao.token });
+    case 'visual':
+      return pedir<RespostaDiariaDTO>('/diario/visual', acao.visual);
   }
 }
 
@@ -87,4 +102,42 @@ export function useOficina() {
   });
 
   return { usar, bausDeTeste };
+}
+
+const CHAVE_DAS_TROCAS = ['conta', 'trocas'] as const;
+
+/** Os convites de troca e o que dá para fazer com eles. */
+export function useTrocas() {
+  const queryClient = useQueryClient();
+  const conectado = Boolean(useUsuario().data);
+  const { data } = useQuery({
+    queryKey: CHAVE_DAS_TROCAS,
+    queryFn: () => pedir<TrocasDTO>('/trocas'),
+    enabled: conectado,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const guardar = (trocas: TrocasDTO) => queryClient.setQueryData(CHAVE_DAS_TROCAS, trocas);
+
+  const verAmigo = useMutation({
+    mutationFn: (apelido: string) =>
+      pedir<CartasDoAmigoDTO>(`/trocas/amigo/${encodeURIComponent(apelido)}`),
+  });
+  const convidar = useMutation({
+    mutationFn: (pedido: PedidoDeTrocaDTO) => pedir<TrocasDTO>('/trocas', pedido),
+    onSuccess: guardar,
+  });
+  const responder = useMutation({
+    mutationFn: async ({ id, aceitar }: { id: string; aceitar: boolean }) => {
+      if (!aceitar) return guardar(await pedir<TrocasDTO>(`/trocas/${id}/recusar`, {}));
+      queryClient.setQueryData(
+        CHAVE_DA_CARTEIRA,
+        await pedir<CarteiraDTO>(`/trocas/${id}/aceitar`, {}),
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: CHAVE_DAS_TROCAS }),
+  });
+
+  return { trocas: conectado ? (data ?? null) : null, verAmigo, convidar, responder };
 }

@@ -4,6 +4,7 @@ import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
 import type { AcaoDiaria, DiarioNaTela } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
+import { EventoDaSemana } from './EventoDaSemana';
 import styles from './Oficina.module.css';
 import { contagem, useAgora, useVirarODia } from './relogio';
 
@@ -115,6 +116,7 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
       </article>
       <CheckIn checkIn={diario.checkIn} ocupado={ocupado} aoAgir={aoAgir} />
       <Contratos contratos={diario.contratos} ocupado={ocupado} aoAgir={aoAgir} />
+      <EventoDaSemana diario={diario} ocupado={ocupado} aoAgir={aoAgir} />
     </section>
   );
 }

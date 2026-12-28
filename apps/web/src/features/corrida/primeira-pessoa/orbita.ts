@@ -8,9 +8,9 @@ import * as THREE from 'three';
  */
 
 /** Ângulos em radianos: azimute 0 = atrás do carro; elevação 0 = na altura do chão. */
-const PADRAO = { azimute: 0, elevacao: 0.2, distancia: 7.5 };
+const DE_TRAS = { azimute: 0, elevacao: 0.2 };
 const ELEVACAO = { min: 0.03, max: 1.45 };
-const DISTANCIA = { min: 3.2, max: 70 };
+const MAIS_LONGE = 70;
 /** Radianos por pixel arrastado. */
 const GIRO_POR_PIXEL = 0.0065;
 
@@ -22,7 +22,14 @@ export interface Orbita {
 
 const prender = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function criarOrbita(elemento: HTMLElement, aoMexer?: () => void) {
+export function criarOrbita(
+  elemento: HTMLElement,
+  aoMexer: () => void,
+  /** A distância e a altura certas para o tamanho do veículo (a ficha dele). */
+  veiculo: { distancia: number; minima: number; alturaDoAlvo: number },
+) {
+  const PADRAO = { ...DE_TRAS, distancia: veiculo.distancia };
+  const DISTANCIA = { min: veiculo.minima, max: MAIS_LONGE };
   const alvo: Orbita = { ...PADRAO };
   const atual: Orbita = { ...PADRAO };
   const ponteiros = new Map<number, { x: number; y: number }>();
@@ -77,7 +84,7 @@ export function criarOrbita(elemento: HTMLElement, aoMexer?: () => void) {
         ELEVACAO.max,
       );
     }
-    aoMexer?.();
+    aoMexer();
   });
   const soltar = (e: PointerEvent) => {
     ponteiros.delete(e.pointerId);
@@ -92,13 +99,13 @@ export function criarOrbita(elemento: HTMLElement, aoMexer?: () => void) {
       e.preventDefault();
       const linhas = e.deltaMode === 1 ? 33 : 1;
       aproximar(Math.exp(prender(e.deltaY * linhas * (e.ctrlKey ? 0.01 : 0.0015), -0.6, 0.6)));
-      aoMexer?.();
+      aoMexer();
     },
     { passive: false },
   );
   elemento.addEventListener('dblclick', () => {
     voltarParaTras();
-    aoMexer?.();
+    aoMexer();
   });
 
   const frente = new THREE.Vector3();
@@ -134,7 +141,7 @@ export function criarOrbita(elemento: HTMLElement, aoMexer?: () => void) {
       frente.normalize();
       lado.set(-frente.z, 0, frente.x);
       raiz.getWorldPosition(centro);
-      centro.y += 0.75;
+      centro.y += veiculo.alturaDoAlvo;
       centro.addScaledVector(frente, 0.4);
       const c = Math.cos(atual.elevacao) * atual.distancia;
       posicao

@@ -52,7 +52,8 @@ import type { ColegaNoBox } from './pit/tipos';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
-import { aplicarTinta } from '../../garagem/tinta';
+import { paletaDaPintura } from '../../garagem/paleta';
+import { pintarVeiculo } from '../../garagem/pintura-do-veiculo';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
 import {
   CHUVA,
@@ -1286,7 +1287,7 @@ async function completarPerto() {
     cena.remove(novo.sombra);
     const pintura = DTO.carros[alvo.k]?.pintura;
     const tinta = pintura ? tintaDoCarro(pintura, alvo.modelo as ModeloDoSite) : null;
-    if (tinta) aplicarTinta(novo.raiz, tinta);
+    if (pintura) pintarVeiculo(novo.raiz, { tinta, paleta: paletaDaPintura(pintura) });
     const velho = alvo.raiz;
     Object.assign(alvo, {
       raiz: novo.raiz,
@@ -1845,7 +1846,7 @@ function medir() {
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
     const pintura = DTO.carros[k]?.pintura ?? (k === VOCE ? q.get('pintura') : null);
     const tinta = pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null;
-    if (tinta) aplicarTinta(c.raiz, tinta);
+    if (pintura) pintarVeiculo(c.raiz, { tinta, paleta: paletaDaPintura(pintura) });
     vestirCarro(c);
     return c;
   };

@@ -1,0 +1,41 @@
+# Veículos: uma ficha para o 2D e o 3D
+
+Cada veículo é uma entrada em `packages/contracts/src/veiculos.ts` (`VehicleSpec`). A garagem, a corrida 3D, a corrida 2D, as câmeras e os adesivos leem a mesma ficha. Não há código por categoria, com uma exceção: a silhueta 2D do kart (`silhuetas.ts`).
+
+Medidas em metros, com a frente para `+x`, o alto para `+y`, o lado direito para `+z` e o chão em `y = 0`.
+
+| Campo               | Quem usa                                                     |
+| ------------------- | ------------------------------------------------------------ |
+| `categoria`         | Carreira e silhueta 2D                                       |
+| `pronto`            | `false` esconde o veículo do jogador (ainda sem modelo 3D)   |
+| `dimensoes`         | Escala do modelo, tamanho e espaço do carro no 2D, sombra    |
+| `rodas`             | Conferência do modelo, rodas do 2D                           |
+| `camera`            | Vitrine e as câmeras da corrida (sem `halo`, sem esse botão) |
+| `ancorasDeDecalque` | Pontos prontos para adesivos; o lugar que falta é ignorado   |
+
+## Colocar um modelo novo
+
+1. **Materiais.** Use `MAT_BODY_PRIMARY`, `MAT_BODY_SECONDARY`, `MAT_TRIM` e `MAT_TIRE`. Se o arquivo separa, também `MAT_DECALS`, `MAT_NUMBER` e `MAT_RIM`. Com outros nomes, liste-os em `materiais` na receita.
+2. **Rodas.** Quatro nós separados, um por roda, com o pneu e o aro dentro. O lugar do pivô não importa.
+3. **Ficha.** Crie o id em `VEICULOS_IDS` e a ficha em `VEICULOS`.
+4. **Arquivo e receita.** Ponha o modelo em `public/modelos`, registre em `garagem/modelos.ts` e crie a receita em `garagem/veiculos-do-site.ts`:
+
+    ```ts
+    'kart': {
+      veiculo: 'kart-padrao',
+      importado: {
+        frente: '+z',
+        rodas: ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'],
+        materiais: { Body_Paint: 'MAT_BODY_PRIMARY', Rubber: 'MAT_TIRE' },
+      },
+    },
+    ```
+
+5. **Conferir.** Mude `pronto` para `true` e rode `test/veiculos.test.ts`. Ele aponta em metros o que não bate entre o modelo e a ficha e diz qual adesivo cai fora da carroceria.
+
+## O que o site garante sozinho
+
+- `padronizar` (`veiculo3d.ts`) gira, escala e põe os pneus no chão. A escala é a mesma nos três lados: nada estica.
+- `montarRoda` (`rodas.ts`) monta cada roda com um grupo de fora que esterça e um de dentro que rola no eixo do pneu.
+- `pintarVeiculo` (`pintura-do-veiculo.ts`) põe cores e acabamentos em qualquer modelo. Os carros de 2026 têm as cores na textura; os `MAT_*`, uma cor por peça.
+- `medidas2d` (`veiculo2d.ts`) tira da ficha o tamanho, as rodas e o espaço na pista. A foto de cima é tirada do próprio 3D pintado; sem ela, vale a silhueta com as mesmas cores.

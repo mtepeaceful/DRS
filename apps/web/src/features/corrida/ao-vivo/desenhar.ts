@@ -1,4 +1,12 @@
-import type { BandeiraDaCorrida, VoltaDaCorrida } from '@drs/contracts';
+import {
+  ancoraDe,
+  type BandeiraDaCorrida,
+  type VehicleSpec,
+  VEICULO_PADRAO,
+  VEICULOS,
+  type VoltaDaCorrida,
+} from '@drs/contracts';
+import type { Paleta } from '../../garagem/paleta';
 import { mundoDa, type Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
 import { encenar, type Encenacao } from './deslize';
@@ -21,15 +29,20 @@ import {
   type EstadoDosLados,
   type ObstaculoNaPista,
   arrumarCarros,
-  LARGURA_DO_CARRO,
   novoEstadoDosLados,
 } from './semSobrepor';
 import { textura } from './texturas';
 import { ladoDoPitNo2D } from './pit-lane';
 import { gridDaPista, type PosicaoNaTela } from './relogio';
 import type { PecasVisiveis } from './pecasVisiveis';
+import { desenharSilhueta, VERDE_DA_ASA } from './silhuetas';
+import { ESCALA_DO_CARRO, medidas2d, type Porte, porteDaProva } from './veiculo2d';
 
 export interface CarroNoDesenho {
+  /** A ficha do veículo (tamanho, rodas, silhueta); sem ela, um F1. */
+  veiculo?: VehicleSpec;
+  /** As cores da garagem, para a silhueta de quando não há foto. */
+  paleta?: Paleta;
   cor: string;
   /** Texto ao lado do carro (você e o adversário); null nos outros. */
   rotulo: string | null;
@@ -58,20 +71,9 @@ export interface CarroNoDesenho {
   alfa?: number;
 }
 
-/**
- * O carro na mesma proporção do 3D (e da F1 real): lá o modelo tem 5,86 m numa
- * pista de 13 m (45% da largura). Aqui o carro (44 no desenho) fica com 18
- * unidades numa pista de 40. A câmera que segue chega mais perto
- * (cameraCalma.ts) para ele continuar do mesmo tamanho na tela.
- */
-export const ESCALA_DO_CARRO = 0.41;
-/** Comprimento do carro no desenho, antes da escala. */
-const COMPRIMENTO_DO_CARRO = 44;
-
 const MARGEM = 60;
 
-/** Metade do entre-eixos de um F1 (m). */
-const METADE_DO_ENTRE_EIXOS = 1.8;
+const F1 = VEICULOS[VEICULO_PADRAO];
 
 /** Abaixo deste tamanho na tela (px) o carro vira ficha de TV (bolinha com a cor da equipe). */
 const FICHA_ABAIXO_DE = 11;
@@ -496,11 +498,11 @@ const LADO_DA_VAGA = 8;
  * A linha ideal com o lado que o motor em tempo real mandou (−1 a 1): na
  * ultrapassagem o atacante sai para o lado e o defensor fecha a porta.
  */
-function ladoComOMotor(pista: Pista, posicao: PosicaoNaTela) {
+function ladoComOMotor(pista: Pista, posicao: PosicaoNaTela, porte: Porte) {
   const ideal = ladoNaLinhaIdeal(pista, posicao.progresso);
   if (!posicao.lado || !pista.tracado) return ideal;
   const [menor, maior] = limitesDoLado(pista, posicao.progresso);
-  const metade = Math.max(0, pista.largura / 2 - LARGURA_DO_CARRO / 2 - 0.8);
+  const metade = Math.max(0, pista.largura / 2 - porte.largura / 2 - 0.8);
   // Entra e sai da manobra a partir da linha ideal (sem passar pelo meio da pista).
   const peso = pesoDoLado(posicao.lado);
   const alvo = ideal * (1 - peso) - ladoDoMotor(pista.tracado, posicao) * metade * peso;
@@ -720,13 +722,14 @@ export function desenharCorrida(
     const sc = posicaoDoSafetyCar(prova.lider, prova.safetyCar ?? 'na-pista');
     if (sc.alfa > 0.5 && sc.box < 0.3) obstaculos.push({ progresso: sc.progresso, lado: 0 });
   }
+  const porte = porteDaProva(carros);
   const arrumados = arrumarCarros(
     naPista.map(({ indice, posicao }) => ({
       indice,
       // Em voltas medidas pela linha ideal: a fila e o espaço são os da tela.
       progresso: distanciaNaLinha(pista, posicao.progresso) / voltaNaLinha(pista),
       // Motor em tempo real: o lado do ataque e da defesa vem do motor, por cima da linha ideal.
-      ideal: ladoComOMotor(pista, posicao),
+      ideal: ladoComOMotor(pista, posicao, porte),
       limites: limitesDoLado(pista, posicao.progresso),
       encolhe: (lado: number) => encolheNoLado(pista, posicao.progresso, lado),
       atras: (recuo: number) => {
@@ -739,6 +742,7 @@ export function desenharCorrida(
     })),
     {
       volta: voltaNaLinha(pista),
+      porte,
       largura: pista.largura,
       estado: estadoDosLados,
       agora: relogioDasMolas,
@@ -818,7 +822,11 @@ export function desenharCorrida(
 
   // Mesmo lado do grid a duas vagas: o carro (o seu, o maior) cabe com 2 de folga.
   const doMesmoLado = 2 * gridDaPista(pista).vaga * comprimentoDaPista(pista);
-  const fatorDoGrid = Math.min(1, Math.max(0.5, (doMesmoLado - 2) / (44 * 1.1 * ESCALA_DO_CARRO)));
+  const maior = Math.max(...carros.map(({ veiculo }) => medidas2d(veiculo ?? F1).comprimento));
+  const fatorDoGrid = Math.min(
+    1,
+    Math.max(0.5, (doMesmoLado - 2) / (maior * 1.1 * ESCALA_DO_CARRO)),
+  );
 
   // Os de trás primeiro; você e o adversário por cima de todos.
   const ordem = posicoes
@@ -836,6 +844,8 @@ export function desenharCorrida(
   for (const { indice, posicao } of ordem) {
     const carro = carros[indice];
     if (!carro) continue;
+    const veiculo = carro.veiculo ?? F1;
+    const medidas = medidas2d(veiculo);
     // Bateu ou quebrou: fica à mostra um tempo e os fiscais tiram.
     const parado = Boolean(posicao.parado);
     if (!posicao.ativo && !parado && posicao.deslize) continue;
@@ -857,9 +867,9 @@ export function desenharCorrida(
     const lado = noGrid
       ? ideal + Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
       : (arrumado?.lado ?? ideal);
-    // Como um carro de verdade: as rodas de trás e as da frente (3,6 m de entre-eixos)
+    // Como um carro de verdade: as rodas de trás e as da frente (uma distância de entre-eixos)
     // andam no caminho e o chassi fica entre elas, apontando de uma para a outra.
-    const eixo = METADE_DO_ENTRE_EIXOS / metrosDaPista(pista);
+    const eixo = medidas.meioEntreEixos / metrosDaPista(pista);
     const [tx0, ty0] = pontoNoCaminho(pista, progresso - eixo, lado);
     const [fx0, fy0] = pontoNoCaminho(pista, progresso + eixo, lado);
     let x = (tx0 + fx0) / 2;
@@ -1002,8 +1012,9 @@ export function desenharCorrida(
     }
 
     const foto = naPistaOuParado ? carro.foto?.imagem : null;
+    const temAsa = ancoraDe(veiculo, 'rear_wing') !== null;
     // De longe (escala real: o carro com poucos pixels) vira uma ficha de TV, sempre legível.
-    const pixelsDoCarro = COMPRIMENTO_DO_CARRO * tamanho * escala;
+    const pixelsDoCarro = medidas.comprimento * tamanho * escala;
     if (pixelsDoCarro < FICHA_ABAIXO_DE) {
       const raio = ((carro.destaque === 'voce' ? 7 : 5) * densidadeDaTela(largura)) / escala;
       contexto.fillStyle = naPistaOuParado ? carro.cor : '#5a5a60';
@@ -1019,6 +1030,7 @@ export function desenharCorrida(
         y,
         direcao,
         tamanho,
+        comprimento: medidas.comprimento,
         foto: carro.foto,
         destaque: carro.destaque,
         esterco,
@@ -1042,22 +1054,25 @@ export function desenharCorrida(
               ),
         hora: cenario?.hora,
         sol: carro.sol ?? null,
-        pecas: carro.pecas ?? null,
-        asaAberta: Boolean(carro.asaAberta),
+        // Kart não tem asa nem sidepod de F1 para desenhar por cima.
+        pecas: temAsa ? (carro.pecas ?? null) : null,
+        asaAberta: temAsa && Boolean(carro.asaAberta),
         cor: carro.cor,
       });
     } else {
-      desenharCarro(
-        contexto,
+      desenharSilhueta(contexto, {
         x,
         y,
         direcao,
         tamanho,
-        naPistaOuParado ? carro.cor : '#5a5a60',
-        carro.destaque,
-        naPistaOuParado ? (carro.pecas ?? null) : null,
-        posicao.ativo && Boolean(carro.asaAberta),
-      );
+        esterco,
+        veiculo,
+        cor: naPistaOuParado ? carro.cor : '#5a5a60',
+        paleta: naPistaOuParado ? (carro.paleta ?? null) : null,
+        destaque: carro.destaque,
+        pecas: naPistaOuParado ? (carro.pecas ?? null) : null,
+        asaAberta: posicao.ativo && Boolean(carro.asaAberta),
+      });
     }
     if (noPit?.parado && posicao.ativo) {
       desenharEquipeDoBox(contexto, noPit, carro.cor, zoom, Boolean(cenario?.leve), agora, tamanho);
@@ -1409,6 +1424,8 @@ interface CarroComFoto {
   y: number;
   direcao: number;
   tamanho: number;
+  /** No desenho, antes da escala (veiculo2d.ts). */
+  comprimento: number;
   foto: FotoDoCarro;
   destaque: CarroNoDesenho['destaque'];
   esterco: number;
@@ -1426,9 +1443,6 @@ interface CarroComFoto {
   /** A cor da equipe (sidepod largo e borda das asas). */
   cor: string;
 }
-
-/** Verde da asa ativa aberta (o mesmo da zona do DRS antiga). */
-const VERDE_DA_ASA = '#00d278';
 
 /**
  * As asas por cima da foto (proposta 4): a asa de trás e a da frente ganham
@@ -1559,12 +1573,11 @@ const RISCOS_DO_PNEU = 4;
  * os riscos viram borrão, como numa foto de verdade.
  */
 function desenharCarroComFoto(contexto: CanvasRenderingContext2D, carro: CarroComFoto) {
-  const { foto, tamanho } = carro;
+  const { foto, tamanho, comprimento } = carro;
   if (!foto.imagem) return;
   // Com as fotos do sol, o brilho anda pela pintura quando o carro vira.
   const noSol = carro.sol ? fotosNoSol(carro.sol, carro.direcao) : null;
   const imagem = noSol ? noSol.a : fotoNaLuz(foto.imagem, carro.hora);
-  const comprimento = COMPRIMENTO_DO_CARRO;
   const altura = comprimento * foto.proporcao;
 
   // Sombra para o lado do sol (direção fixa do mundo) e a de contato embaixo.
@@ -1704,107 +1717,6 @@ function desenharCarroComFoto(contexto: CanvasRenderingContext2D, carro: CarroCo
       contexto.fillRect(rx - 3, dentro - 3, 6, 6);
     }
   }
-  contexto.restore();
-}
-
-/**
- * Um F1 visto de cima, apontando para a frente da pista: asas, rodas, corpo
- * na cor da equipe, cockpit e uma faixa de brilho.
- */
-function desenharCarro(
-  contexto: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  direcao: number,
-  tamanho: number,
-  cor: string,
-  destaque: CarroNoDesenho['destaque'],
-  pecas: PecasVisiveis | null = null,
-  asaAberta = false,
-) {
-  contexto.save();
-  contexto.translate(x, y);
-  contexto.rotate(direcao);
-  contexto.scale(tamanho, tamanho);
-  const tras = pecas?.asaTraseira ?? 0;
-  const frente = pecas?.asaDianteira ?? 0;
-
-  // Sombra.
-  contexto.fillStyle = 'rgba(0,0,0,0.45)';
-  contexto.beginPath();
-  contexto.ellipse(1, 3, 22, 11, 0, 0, Math.PI * 2);
-  contexto.fill();
-
-  // Rodas.
-  contexto.fillStyle = '#0d0d10';
-  for (const [rx, ry] of [
-    [-12, -10],
-    [-12, 10],
-    [10, -9],
-    [10, 9],
-  ] as const) {
-    contexto.beginPath();
-    contexto.roundRect(rx - 5, ry - 3.5, 10, 7, 2.5);
-    contexto.fill();
-  }
-
-  // Sidepod largo (refrigeração): sai para fora do corpo.
-  if (pecas?.sidepod === 1) {
-    contexto.fillStyle = cor;
-    contexto.beginPath();
-    contexto.ellipse(-3, -6.5, 8, 3.2, 0, 0, Math.PI * 2);
-    contexto.ellipse(-3, 6.5, 8, 3.2, 0, 0, Math.PI * 2);
-    contexto.fill();
-  }
-
-  // Asa traseira e dianteira: mais grossas com mais carga (proposta 4).
-  const cordaTras = 6 + 2 * tras;
-  const cordaFrente = 5 + 1.5 * frente;
-  contexto.fillStyle = '#1b1b20';
-  contexto.beginPath();
-  contexto.roundRect(-22, -10, cordaTras, 20, 2);
-  contexto.roundRect(22 - cordaFrente, -12, cordaFrente, 24, 2);
-  contexto.fill();
-  contexto.fillStyle = cor;
-  contexto.fillRect(-21, -10, 2 + Math.max(0, tras) * 2, 20);
-  contexto.fillRect(19 - Math.max(0, frente) * 1.5, -12, 2 + Math.max(0, frente) * 1.5, 24);
-  if (asaAberta) {
-    contexto.strokeStyle = VERDE_DA_ASA;
-    contexto.lineWidth = 1.4;
-    contexto.beginPath();
-    contexto.roundRect(-22.5, -10.5, cordaTras + 1, 21, 2);
-    contexto.stroke();
-  }
-
-  // Corpo: largo atrás, afinando até o bico.
-  contexto.beginPath();
-  contexto.moveTo(-18, -5);
-  contexto.quadraticCurveTo(-6, -9, 4, -6);
-  contexto.lineTo(19, -2);
-  contexto.quadraticCurveTo(22, 0, 19, 2);
-  contexto.lineTo(4, 6);
-  contexto.quadraticCurveTo(-6, 9, -18, 5);
-  contexto.closePath();
-  contexto.fillStyle = cor;
-  contexto.fill();
-  contexto.lineWidth = destaque === 'voce' ? 2.5 : 1.5;
-  contexto.strokeStyle =
-    destaque === 'voce' ? '#ffffff' : destaque === 'rival' ? '#00d2ff' : 'rgba(0,0,0,0.55)';
-  contexto.stroke();
-
-  // Faixa de brilho no meio e cockpit com o halo.
-  contexto.fillStyle = 'rgba(255,255,255,0.28)';
-  contexto.fillRect(-14, -1.2, 30, 2.4);
-  contexto.fillStyle = '#0a0a0b';
-  contexto.beginPath();
-  contexto.ellipse(-3, 0, 4.5, 3.2, 0, 0, Math.PI * 2);
-  contexto.fill();
-  contexto.strokeStyle = 'rgba(255,255,255,0.6)';
-  contexto.lineWidth = 1.2;
-  contexto.beginPath();
-  contexto.arc(-3, 0, 3.4, -Math.PI * 0.6, Math.PI * 0.6);
-  contexto.stroke();
-
   contexto.restore();
 }
 

@@ -6,6 +6,8 @@ import type { ModeloDoSite } from './modelos';
 import { materialRealista } from './materiais';
 import { desenhoPorSoftware } from './suporte';
 import { type CompostoDoPneu, materialDoPneu } from './pneu';
+import { padronizar } from './veiculo3d';
+import { receitaDo } from './veiculos-do-site';
 
 /**
  * Os carros 2026 baixados do Sketchfab (série de Dave Love, licença CC BY 4.0;
@@ -100,7 +102,7 @@ export function carregarModelo(modelo: ModeloDoSite, detalhe: Detalhe): Promise<
         : oCarregador().loadAsync(endereco);
 
     pedido = gltf.then(({ scene }) => {
-      const raiz = preparar(scene);
+      const raiz = preparar(padronizar(scene, receitaDo(modelo)));
       raiz.userData.detalhe = detalhe;
       prontos.set(chave, raiz);
       performance.mark(`drs:carro:${detalhe}:${modelo}`);

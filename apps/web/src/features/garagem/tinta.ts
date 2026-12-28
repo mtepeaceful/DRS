@@ -19,6 +19,7 @@ import { ANISOTROPIA } from './materiais';
 import { type Adesivos, CABECALHO_DOS_ADESIVOS } from './decalques';
 import { desenharCamadas, sementeDe } from './desenhos';
 import type { ModeloDoSite } from './modelos';
+import { type Papel, papelDo } from './papeis';
 import { ACABAMENTOS, type Tinta } from './tintas';
 
 /**
@@ -31,31 +32,6 @@ import { ACABAMENTOS, type Tinta } from './tintas';
  * A troca "escorre" do bico para a asa traseira: o shader mostra a pintura
  * nova só à frente de um ponto que anda com `revelar`.
  */
-
-type Papel = 'corpo' | 'logos' | 'numero' | 'rodas' | 'carbono';
-
-function papelDo(material: Material): Papel | null {
-  const nome = material.name;
-  // Carros do Sketchfab: <equipe>_paint. Carros feitos a partir do FW48
-  // (Williams, Alpine, Racing Bulls e Haas): chasis e chassis2.
-  if (/_paints?\b|_paints?\.|^chasis(\.|$)|^chassis2(\.|$)/.test(nome)) {
-    return 'corpo';
-  }
-  if (/_decals?\d*(\.|$)|^decal(\.|$)/.test(nome) && !/(^|_)sw_/.test(nome)) {
-    return 'logos';
-  }
-  if (/_number|^numbers/.test(nome)) {
-    return 'numero';
-  }
-  if (/_wheel_hub/.test(nome)) {
-    return 'rodas';
-  }
-  // Só recebe adesivos: a asa dianteira e o assoalho são quase todos carbono.
-  if (/carbon/.test(nome) && !/(^|_)sw_/.test(nome)) {
-    return 'carbono';
-  }
-  return null;
-}
 
 /** Dá para colar um adesivo nesta parte: carroceria, asas e assoalho. */
 export function recebeAdesivo(material: Material) {

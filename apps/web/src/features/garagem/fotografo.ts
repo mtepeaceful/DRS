@@ -14,7 +14,8 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { carregarModelo } from './modelo';
 import type { ModeloDoSite } from './modelos';
-import { aplicarTinta } from './tinta';
+import { paletaDaPintura } from './paleta';
+import { pintarVeiculo } from './pintura-do-veiculo';
 import { tintaDoCarro } from './sua-pintura';
 
 /** O tamanho da foto de lado (o mesmo das fotos em /modelos). */
@@ -76,7 +77,7 @@ async function fotografar(modelo: ModeloDoSite, idDaTinta: string): Promise<stri
   const baixado = await carregarModelo(modelo, 'leve');
   const { renderizador, cena, camera } = oEstudio();
   const carro = baixado.clone(true);
-  aplicarTinta(carro, tinta);
+  pintarVeiculo(carro, { tinta, paleta: paletaDaPintura(idDaTinta) });
   cena.add(carro);
 
   // De lado, com o bico para a direita: a câmera fica no +z olhando o carro,
@@ -134,7 +135,7 @@ async function fotografarDeCima(modelo: ModeloDoSite, idDaTinta: string): Promis
   const baixado = await carregarModelo(modelo, 'leve');
   const { renderizador, cena } = oEstudio();
   const carro = baixado.clone(true);
-  aplicarTinta(carro, tinta);
+  pintarVeiculo(carro, { tinta, paleta: paletaDaPintura(idDaTinta) });
   cena.add(carro);
   carro.updateMatrixWorld(true);
   // Igual a scripts/fotos-de-cima.mjs: sem as rodas (o Pit Pop desenha os pneus girando),

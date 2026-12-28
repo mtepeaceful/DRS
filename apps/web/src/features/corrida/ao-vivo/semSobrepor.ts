@@ -1,3 +1,6 @@
+import { VEICULO_PADRAO, VEICULOS } from '@drs/contracts';
+import { medidas2d, type Porte } from './veiculo2d';
+
 /**
  * Carros sem se sobrepor na tela da corrida.
  *
@@ -11,14 +14,18 @@
  * Tudo em unidades do mundo (a pista tem 40 ou mais de largura).
  */
 
+/** O porte de um F1, o de quem não diz qual é. */
+const PORTE_DO_F1 = medidas2d(VEICULOS[VEICULO_PADRAO]).porte;
 /** Centro a centro em fila: o carro maior (o seu) tem ~22,3 de comprimento. */
-export const COMPRIMENTO_NA_FILA = 23;
+export const COMPRIMENTO_NA_FILA = PORTE_DO_F1.comprimento;
 /** Largura do carro maior visto de cima (~22,3 × 0,374). */
-export const LARGURA_DO_CARRO = 8.4;
-/** Lado a lado: largura do carro + 2 de folga entre eles. */
-export const LADO_A_LADO = LARGURA_DO_CARRO + 2;
-/** Até onde (atrás de outro) o carro já procura uma faixa livre. */
-const OLHAR = 40;
+export const LARGURA_DO_CARRO = PORTE_DO_F1.largura;
+/** Folga entre dois carros lado a lado. */
+const FOLGA_DE_LADO = 2;
+/** Lado a lado: largura do carro + a folga entre eles. */
+export const LADO_A_LADO = LARGURA_DO_CARRO + FOLGA_DE_LADO;
+/** Até onde (atrás de outro) o carro já procura uma faixa livre, em comprimentos dele. */
+const OLHAR = 40 / 23;
 /** Peso de uma faixa ocupada (comparado com sair da linha ideal). */
 const OCUPADA = 60;
 /** Tempo da mola do lado (s): ~0,9 s para trocar de faixa, como no 3D (sem "arrastar" o carro). */
@@ -112,12 +119,6 @@ const naCurva = (item: { encolhe?: ((lado: number) => number) | undefined }, lad
 
 const voltaDe = (p: number) => ((p % 1) + 1) % 1;
 
-/** Quanto o de trás tem de ficar atrás, pela distância de lado entre os dois. */
-function filaPeloLado(distancia: number) {
-  const t = (LADO_A_LADO - distancia) / (LADO_A_LADO - LARGURA_DO_CARRO);
-  return COMPRIMENTO_NA_FILA * Math.max(0, Math.min(1, t));
-}
-
 /**
  * Arruma os carros na pista para o desenho deste quadro.
  * @param volta comprimento da volta no mundo
@@ -129,6 +130,8 @@ export function arrumarCarros(
   opcoes: {
     volta: number;
     largura: number;
+    /** O espaço de cada carro (veiculo2d.ts); sem ele, o de um F1. */
+    porte?: Porte;
     estado: EstadoDosLados;
     agora?: number | undefined;
     parado?: boolean | undefined;
@@ -136,7 +139,15 @@ export function arrumarCarros(
   },
 ): Map<number, CarroArrumado> {
   const { volta, estado } = opcoes;
-  const limite = Math.max(0, opcoes.largura / 2 - LARGURA_DO_CARRO / 2 - 0.8);
+  const { comprimento: naFila, largura: larguraDoCarro } = opcoes.porte ?? PORTE_DO_F1;
+  const ladoALado = larguraDoCarro + FOLGA_DE_LADO;
+  const olhar = OLHAR * naFila;
+  /** Quanto o de trás tem de ficar atrás, pela distância de lado entre os dois. */
+  const filaPeloLado = (distancia: number) => {
+    const t = (ladoALado - distancia) / (ladoALado - larguraDoCarro);
+    return naFila * Math.max(0, Math.min(1, t));
+  };
+  const limite = Math.max(0, opcoes.largura / 2 - larguraDoCarro / 2 - 0.8);
   const prender = (lado: number, item?: Item) => {
     const [menor, maior] = item?.limites ?? [-limite, limite];
     return Math.max(Math.max(-limite, menor), Math.min(Math.min(limite, maior), lado));
@@ -215,22 +226,22 @@ export function arrumarCarros(
     let menor = Infinity;
     const tentados: number[] = [];
     for (const k of [0, -1, 1, -2, 2]) {
-      const lado = prender(item.ideal + k * LADO_A_LADO, item);
+      const lado = prender(item.ideal + k * ladoALado, item);
       if (tentados.some((t) => Math.abs(t - lado) < 0.5)) continue;
       tentados.push(lado);
       const apego = antes && antes.desde < SEGURA_A_FAIXA ? 2.5 : 0.6;
       let custo = Math.abs(lado - item.ideal) + apego * Math.abs(lado - item.ideal - desvioAntes);
       for (const a of alvos) {
         const du = Math.max(0, ordem(item) - a.u);
-        if (du >= OLHAR || Math.abs(lado - a.lado) >= LADO_A_LADO) continue;
-        custo += OCUPADA * (1 - du / OLHAR) + (du < COMPRIMENTO_NA_FILA ? OCUPADA : 0);
+        if (du >= olhar || Math.abs(lado - a.lado) >= ladoALado) continue;
+        custo += OCUPADA * (1 - du / olhar) + (du < naFila ? OCUPADA : 0);
       }
       // Não fecha quem está do lado (ou logo atrás, colado): a faixa dele é dele.
       for (let k = posicao + 1; k < itens.length; k += 1) {
         const b = itens[k];
-        if (!b || ordem(b) - ordem(item) >= COMPRIMENTO_NA_FILA) break;
+        if (!b || ordem(b) - ordem(item) >= naFila) break;
         const outro = b.fixo === undefined ? estado.carros.get(b.indice) : undefined;
-        if (outro && Math.abs(lado - outro.atual) < LADO_A_LADO) custo += 2 * OCUPADA;
+        if (outro && Math.abs(lado - outro.atual) < ladoALado) custo += 2 * OCUPADA;
       }
       if (custo < menor) {
         menor = custo;
@@ -280,7 +291,7 @@ export function arrumarCarros(
         const outro = b && b.fixo === undefined ? estado.carros.get(b.indice) : undefined;
         if (!b || !outro) continue;
         const folga = ordem(b) - u;
-        if (folga > COMPRIMENTO_NA_FILA) break;
+        if (folga > naFila) break;
         pior = Math.max(
           pior,
           filaPeloLado(Math.abs(lado - outro.anterior)) / naCurva(b, outro.anterior) - folga,

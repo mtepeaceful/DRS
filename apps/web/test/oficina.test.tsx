@@ -216,7 +216,7 @@ describe('peças e baús', () => {
 
     const revelacao = await screen.findByRole(
       'region',
-      { name: 'Carro do Senna' },
+      { name: 'Pintura do Senna' },
       { timeout: 4000 },
     );
     expect(within(revelacao).getByRole('link', { name: 'Usar agora' })).toHaveAttribute(
@@ -226,7 +226,7 @@ describe('peças e baús', () => {
     await usuario.click(within(revelacao).getByRole('button', { name: 'Ver as outras cartas' }));
 
     const janela = screen.getByRole('dialog', { name: 'Baú grátis' });
-    expect(within(janela).queryByRole('region', { name: 'Carro do Senna' })).toBeNull();
+    expect(within(janela).queryByRole('region', { name: 'Pintura do Senna' })).toBeNull();
     expect(within(janela).getByText('Raio')).toBeVisible();
     expect(within(janela).getAllByRole('link', { name: /^Usar agora/ })).toHaveLength(2);
   });

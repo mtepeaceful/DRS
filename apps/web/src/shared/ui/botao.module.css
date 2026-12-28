@@ -48,6 +48,17 @@
   border-color: var(--cor-texto);
 }
 
+.dourado {
+  composes: base;
+  background: linear-gradient(180deg, #ffe08a, #f2b632);
+  color: #1c1503;
+  font-weight: 800;
+}
+
+.dourado:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe9a8, #ffc54a);
+}
+
 .perigo {
   composes: base;
   background: transparent;

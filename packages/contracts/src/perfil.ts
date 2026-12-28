@@ -10,6 +10,8 @@ export const perfilPublicoSchema = z.object({
   /** Quando a conta foi criada (ISO). */
   desde: z.string(),
   carro: carroMontadoSchema.nullable(),
+  /** O nível do jogador, pelo XP das corridas. */
+  nivel: z.number().int().min(1).optional(),
   /** Pontos, vitórias e as últimas corridas (quando há corridas no site). */
   corridas: z
     .object({

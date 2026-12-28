@@ -1523,14 +1523,19 @@ describe('corridas ao vivo', () => {
     expect([200, 404]).toContain(depois.statusCode);
   });
 
-  it('recusa vaga vazia, pista que não existe, corrida dos outros e quem não entrou', async () => {
+  it('sem carro na vaga, corre o Kart da escola', async () => {
+    await criarApp();
+    const mello = await piloto('Mello');
+    const resposta = await postar('/corridas', { ...largada, vaga: 1 }, mello);
+    expect(resposta.statusCode).toBeLessThan(300);
+    expect(resposta.body).toContain('kart-padrao');
+  });
+
+  it('recusa pista que não existe, corrida dos outros e quem não entrou', async () => {
     await criarApp();
     const mello = await piloto('Mello');
     const gabi = await piloto('Gabi');
 
-    expect((await postar('/corridas', { ...largada, vaga: 1 }, mello)).json()).toMatchObject({
-      codigo: 'VAGA_VAZIA',
-    });
     expect((await postar('/corridas', { ...largada, circuito: 'lua' }, mello)).statusCode).toBe(
       404,
     );
@@ -1677,7 +1682,7 @@ describe('corridas ao vivo', () => {
       // Quem perde não cai de liga.
       const outra = await correr(cookie, { ...largada, modo: 'valendo' });
       expect(outra.fim.subiuDeLiga).toBeUndefined();
-      expect([15, 0, -14, -20]).toContain(outra.fim.pontosGanhos);
+      expect([15, 0, -10, -14, -20]).toContain(outra.fim.pontosGanhos);
       return;
     }
     throw new Error('Nenhuma vitória em 12 corridas.');
@@ -2117,6 +2122,7 @@ describe('corridas ao vivo', () => {
     expect(depois.contratos.cumpridos).toBe(fim.jornada.contratos.length);
 
     const perfil = (await app.inject({ method: 'GET', url: '/perfis/mello' })).json();
+    expect(perfil.nivel).toBeGreaterThanOrEqual(1);
     expect(perfil.rival).toMatchObject({ nome: antes.rival.nome });
   });
 
@@ -2176,7 +2182,7 @@ describe('corridas ao vivo', () => {
       headers: { origin: SITE, cookie },
     });
     const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
-    expect(inicio.carros[0]).toMatchObject({ nome: 'Carro de Mello', veiculo: 'kart-padrao' });
+    expect(inicio.carros[0]).toMatchObject({ nome: 'Kart da escola', veiculo: 'kart-padrao' });
     await classificar(inicio.id, cookie);
     const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
     expect(fim.carreira.posicaoDaEquipe).toBeGreaterThan(0);
@@ -2185,7 +2191,7 @@ describe('corridas ao vivo', () => {
       await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })
     ).json();
     const sua = carreira.construtores.find((linha: { sua: boolean }) => linha.sua);
-    expect(sua.equipe).toBe('Carro de Mello');
+    expect(sua.equipe).toBe('Kart da escola');
     const total = carreira.construtores.reduce(
       (soma: number, linha: { pontos: number }) => soma + linha.pontos,
       0,
@@ -2319,7 +2325,7 @@ describe('corridas ao vivo', () => {
     expect(desafio).toMatchObject({
       criador: 'Mello',
       circuito: 'monza',
-      carro: { nome: 'Carro de Mello' },
+      carro: { nome: 'Kart da escola' },
     });
     expect(
       (await app.inject({ method: 'GET', url: `/desafios/${desafio.codigo}` })).json(),
@@ -2330,7 +2336,7 @@ describe('corridas ao vivo', () => {
 
     const { inicio, fim } = await correr(gabi, link);
     expect(inicio.circuito).toBe('monza');
-    expect(inicio.carros[1]).toMatchObject({ dono: 'Mello', nome: 'Carro de Mello' });
+    expect(inicio.carros[1]).toMatchObject({ dono: 'Mello', nome: 'Kart da escola' });
     expect(fim).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
     expect(fim.placar).toEqual(
       fim.venceu ? { voce: 1, adversario: 0 } : { voce: 0, adversario: 1 },

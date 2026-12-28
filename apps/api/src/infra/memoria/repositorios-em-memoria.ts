@@ -625,6 +625,13 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
     return (dono && structuredClone(this.jornadas.get(dono.id)?.rival)) ?? null;
   }
 
+  async xpDoApelido(apelido: string) {
+    const dono = this.usuarios().find(
+      (usuario) => usuario.emailVerified && usuario.username === apelido.toLowerCase(),
+    );
+    return (dono && (await this.progresso(dono.id))?.xp) ?? 0;
+  }
+
   async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {
     this.emAndamentoPorUsuario.set(usuarioId, { id, dados: structuredClone(dados) });
   }

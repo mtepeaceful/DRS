@@ -180,6 +180,13 @@ export const rotas: RouteObject[] = [
               import('../features/conta/EntrarPage').then((m) => ({ Component: m.EntrarPage })),
           },
           {
+            path: 'boas-vindas',
+            lazy: () =>
+              import('../features/boas-vindas/BoasVindasPage').then((m) => ({
+                Component: m.BoasVindasPage,
+              })),
+          },
+          {
             path: 'criar-conta',
             lazy: () =>
               import('../features/conta/CriarContaPage').then((m) => ({

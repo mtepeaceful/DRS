@@ -1,6 +1,7 @@
 import {
   APELIDO,
   erroSchema,
+  nivelDoXp,
   perfilPublicoSchema,
   TAMANHO_DA_VITRINE,
   type VisualDoPerfilDTO,
@@ -47,9 +48,10 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (
 
       reply.header('cache-control', 'public, max-age=30');
 
-      const [deCorrida, rival, doVisual] = await Promise.all([
+      const [deCorrida, rival, xp, doVisual] = await Promise.all([
         corridas?.perfil(request.params.apelido, CORRIDAS_NO_PERFIL),
         corridas?.rivalDoApelido(request.params.apelido).catch(() => null),
+        corridas?.xpDoApelido(request.params.apelido).catch(() => null),
         visual?.(request.params.apelido).catch(() => null),
       ]);
 
@@ -57,6 +59,7 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (
         ...perfil,
         ...(deCorrida ? { corridas: deCorrida } : {}),
         ...(rival ? { rival } : {}),
+        ...(typeof xp === 'number' ? { nivel: nivelDoXp(xp).nivel } : {}),
         ...(doVisual ? { visual: doVisual } : {}),
       };
     },

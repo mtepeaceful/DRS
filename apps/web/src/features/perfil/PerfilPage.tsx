@@ -9,6 +9,7 @@ import { useUsuario } from '../conta/api';
 import { CarroExposto } from '../montagem/CarroExposto';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
+import styles from './Perfil.module.css';
 import { BlocoDoRival } from './BlocoDoRival';
 import { CorridasDoPerfil } from './CorridasDoPerfil';
 import { apelidoDoEndereco, perfilPublico } from './api';
@@ -24,6 +25,7 @@ const mesEAno = porIdioma(
 const TEXTOS = {
   pt: {
     sobretitulo: 'Perfil',
+    nivel: (nivel: number) => `Nível ${nivel}`,
     carregando: 'Carregando o perfil…',
     desde: (data: string) => `Na garagem desde ${data}`,
     naoEncontrado: 'Ninguém usa esse apelido',
@@ -40,6 +42,7 @@ const TEXTOS = {
   },
   en: {
     sobretitulo: 'Profile',
+    nivel: (nivel: number) => `Level ${nivel}`,
     carregando: 'Loading the profile…',
     desde: (data: string) => `In the garage since ${data}`,
     naoEncontrado: 'Nobody uses this username',
@@ -123,7 +126,15 @@ function Perfil({ apelido }: { apelido: string }) {
       <title>{`${t.titulo(nome)} · DRS`}</title>
       <header className={montagem.topo}>
         <p className={montagem.sobretitulo}>{t.sobretitulo}</p>
-        <h1 className={montagem.titulo}>{t.titulo(nome)}</h1>
+        <h1 className={montagem.titulo}>
+          {t.titulo(nome)}
+          {perfil.data.nivel !== undefined && (
+            <>
+              {' '}
+              <span className={styles.nivel}>{t.nivel(perfil.data.nivel)}</span>
+            </>
+          )}
+        </h1>
         {visual && <TituloDoPerfil visual={visual} />}
         <p className={montagem.resumo}>{t.desde(mesEAno().format(new Date(desde)))}</p>
       </header>

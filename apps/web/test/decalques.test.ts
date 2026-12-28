@@ -2,6 +2,7 @@ import { COSMETICOS, type DecalqueDTO, decalquesSchema, MAXIMO_DE_DECALQUES } fr
 import { describe, expect, it } from 'vitest';
 import { temArte } from '../src/features/garagem/arte-dos-decalques';
 import { doOutroLado, naCaixa, projetar, type Vetor } from '../src/features/garagem/projecao';
+import { tintaDoCarro } from '../src/features/garagem/sua-pintura';
 import { TINTA_TRIBUTO, TINTAS } from '../src/features/garagem/tintas';
 import { comecarEdicao, editarAdesivos } from '../src/features/montagem/camadas';
 
@@ -57,6 +58,19 @@ describe('o catálogo e os desenhos', () => {
       id.replace('pintura:', ''),
     );
     expect(doCatalogo.sort()).toEqual([...TINTAS, TINTA_TRIBUTO].map(({ id }) => id).sort());
+  });
+});
+
+describe('a pintura ganha no baú serve em qualquer carro', () => {
+  it('no carro dela fica igual; nos outros, vira carro liso com o mesmo desenho', () => {
+    for (const tinta of [...TINTAS, TINTA_TRIBUTO]) {
+      expect(tintaDoCarro(tinta.id, tinta.modelo)).toBe(tinta);
+      const outra = tintaDoCarro(tinta.id, tinta.modelo === 'rb22' ? 'fw48' : 'rb22');
+      expect(outra?.lisa, tinta.id).toMatch(/^#[0-9a-f]{6}$/);
+      expect(outra?.id).not.toBe(tinta.id);
+      expect(outra?.desenho).toEqual(tinta.desenho);
+      expect(outra?.cores).toEqual([]);
+    }
   });
 });
 

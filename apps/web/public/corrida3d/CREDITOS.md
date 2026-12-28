@@ -16,4 +16,4 @@ Foram convertidos para o jogo (céu recortado e reduzido, texturas em KTX2, árv
 | texturas/coniferas | modelo "Fir Tree 01"                           |
 | texturas/folhosa   | modelo "Island Tree 02"                        |
 
-`basis/` é o decodificador Basis Universal que vem com o three.js (licença Apache 2.0).
+`basis/` é o decodificador Basis Universal que vem com o three.js (licença Apache 2.0), adaptado por `scripts/preparar-basis.mjs` para funcionar com a CSP do site.

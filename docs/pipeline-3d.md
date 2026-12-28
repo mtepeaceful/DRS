@@ -14,9 +14,7 @@ Entre os formatos do mesmo carro, prefira `.glb`, `.gltf` ou `.blend`: `.fbx` e 
 
 ## Abrir no site
 
-O site já abre os arquivos feitos com `--malha=meshopt`. Para os de Draco faltam duas mudanças.
-
-Em `apps/web/src/features/garagem/modelo.ts`:
+O site já abre os arquivos feitos com `--malha=meshopt`. Para os de Draco falta uma mudança, em `apps/web/src/features/garagem/modelo.ts`:
 
 ```ts
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -34,12 +32,7 @@ function oCarregador() {
 
 O `DRACO_GLTF_CONFIG` vem do próprio three: o Vite publica o decodificador da mesma versão, sem copiar nada para `public/`. Ele só é baixado quando aparece um `.glb` com Draco.
 
-Em `render.yaml`, na `Content-Security-Policy`, porque o decodificador roda num worker criado em `blob:`. Sem isso o carro nunca termina de carregar no site no ar, mesmo funcionando no computador:
-
-```yaml
-script-src 'self' 'wasm-unsafe-eval';
-worker-src 'self' blob:;
-```
+O decodificador roda num worker criado em `blob:`: a `Content-Security-Policy` do `render.yaml` já libera (`worker-src 'self' blob:`). Sem isso o carro nunca termina de carregar no site no ar, mesmo funcionando no computador.
 
 ## Draco ou meshopt
 

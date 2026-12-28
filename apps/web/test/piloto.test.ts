@@ -95,7 +95,7 @@ describe('o capacete', () => {
     expect(capaceteNoCarro(quem).chave).toBe('galaxia');
     expect(capaceteNoCarro({ ...quem, capacete: 'nao-existe' }).chave).toBe('albon');
     expect(capaceteNoCarro({ modelo: 'fw16' }).desenho).toBe(SKINS.senna);
-    expect(capaceteNoCarro({ modelo: 'sf26' }).chave).toBe('leclerc');
+    expect(capaceteNoCarro({ modelo: 'sf26' }).chave).toBe('hamilton');
     expect(capaceteNoCarro({ modelo: 'kart', capacete: 'constructor' }).chave).toBe('bandeirada');
   });
 

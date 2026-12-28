@@ -18,7 +18,8 @@ export interface NoCarro {
 /** A equipe de cada carro de 2026 e quem aparece nele quando ninguém foi escolhido. */
 const DE_2026: Record<ModeloDaEquipe, { equipe: string; piloto: string }> = {
   mcl40: { equipe: 'mclaren', piloto: 'norris' },
-  sf26: { equipe: 'ferrari', piloto: 'leclerc' },
+  // O nome no halo do modelo é o dele.
+  sf26: { equipe: 'ferrari', piloto: 'hamilton' },
   w17: { equipe: 'mercedes', piloto: 'russell' },
   rb22: { equipe: 'red-bull-racing', piloto: 'max_verstappen' },
   fw48: { equipe: 'williams', piloto: 'albon' },

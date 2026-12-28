@@ -706,6 +706,8 @@ describe('loja da garagem', () => {
       inventario: {
         pecas: {},
         bases: [],
+        // O carro da primeira liga já é seu.
+        colecao: { 'carro:kart-padrao': 1 },
         oficina: expect.objectContaining({ fragmentos: 0, baus: expect.any(Array) }),
       },
       godMode: false,
@@ -1208,9 +1210,9 @@ describe('corridas ao vivo', () => {
     expect(inicio.statusCode).toBe(200);
     const corrida = inicio.json();
     expect(corrida).toMatchObject({ voltas: VOLTAS, voce: 0, rival: null, circuito: 'interlagos' });
-    // Você + os 22 pilotos oficiais (2 por equipe), cada um com sigla e número.
-    expect(corrida.carros).toHaveLength(23);
-    expect(corrida.carros[0]).toMatchObject({ id: expect.any(String), equipe: 'ferrari' });
+    // Você + os 20 pilotos do kart (2 por equipe), cada um com sigla e número.
+    expect(corrida.carros).toHaveLength(21);
+    expect(corrida.carros[0]).toMatchObject({ id: expect.any(String), veiculo: 'kart-padrao' });
     expect(corrida.carros[1].piloto).toMatchObject({ sigla: expect.stringMatching(/^[A-Z]{3}$/) });
     expect(corrida.clima).toBe('pista');
     expect(corrida.carros.slice(1).every((c: { id: string }) => c.id.startsWith('oficial:'))).toBe(
@@ -1243,7 +1245,7 @@ describe('corridas ao vivo', () => {
     expect(ultima.fim).toBeNull();
     const fechada = (await postar(`/corridas/${corrida.id}/fim`, {}, cookie)).json();
     expect(fechada.voltas).toEqual([]);
-    expect(fechada.fim).toMatchObject({ tipo: 'treino', total: 23, id: null, pontosGanhos: null });
+    expect(fechada.fim).toMatchObject({ tipo: 'treino', total: 21, id: null, pontosGanhos: null });
     // Corrida curta: ~1/3 do prêmio da padrão.
     expect(fechada.fim.creditosGanhos).toBeGreaterThanOrEqual(3);
     expect(fechada.fim.creditosGanhos).toBeLessThanOrEqual(40);
@@ -1308,7 +1310,7 @@ describe('corridas ao vivo', () => {
 
     const { inicio, fim } = await correr(mello, { ...largada, modo: 'valendo' });
 
-    expect(inicio.carros).toHaveLength(23);
+    expect(inicio.carros).toHaveLength(21);
     expect(inicio.rival).toBeGreaterThan(0);
     expect(inicio.carros[inicio.rival].dono).toBeNull();
     expect(fim).toMatchObject({ tipo: 'ranking', adversario: null });
@@ -1420,13 +1422,13 @@ describe('corridas ao vivo', () => {
 
     const { inicio, voltas, fim } = await correr(mello, { ...largada, modo: 'valendo' });
 
-    expect(inicio.carros).toHaveLength(24);
+    expect(inicio.carros).toHaveLength(22);
     expect(inicio.rival).toBe(1);
-    expect(inicio.carros[1]).toMatchObject({ dono: 'Gabi', equipe: 'mercedes' });
+    expect(inicio.carros[1]).toMatchObject({ dono: 'Gabi', veiculo: 'kart-padrao' });
     expect(voltas).toHaveLength(VOLTAS);
     const chegada = voltas.at(-1).ordem;
     expect(fim.venceu).toBe(chegada.indexOf(0) < chegada.indexOf(1));
-    expect(fim).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', total: 24 });
+    expect(fim).toMatchObject({ tipo: 'ranking', adversario: 'Gabi', total: 22 });
     expect(fim.pontosGanhos).toBe(fim.venceu ? 30 : 0);
 
     const replay = (await app.inject({ method: 'GET', url: `/corridas/${fim.id}` })).json();
@@ -1491,8 +1493,8 @@ describe('corridas ao vivo', () => {
       await postar(`/corridas/${corrida.id}/classificacao`, { decisao: escolha }, mello)
     ).json();
     expect(q1.sessao.sessao).toBe('Q1');
-    expect(q1.sessao.tempos).toHaveLength(24);
-    expect(q1.sessao.eliminados).toHaveLength(7);
+    expect(q1.sessao.tempos).toHaveLength(22);
+    expect(q1.sessao.eliminados).toHaveLength(5);
     expect(q1.largada).toBeNull();
     const meu = q1.sessao.tempos.find((item: { carro: number }) => item.carro === 0);
     expect(meu).toMatchObject({ escolhida: true, decisao: escolha });
@@ -1905,7 +1907,7 @@ describe('corridas ao vivo', () => {
       headers: { origin: SITE, cookie },
     });
     const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
-    expect(inicio.carros[0]).toMatchObject({ nome: 'Carro de Mello', equipe: 'ferrari' });
+    expect(inicio.carros[0]).toMatchObject({ nome: 'Carro de Mello', veiculo: 'kart-padrao' });
     await classificar(inicio.id, cookie);
     const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
     expect(fim.carreira.posicaoDaEquipe).toBeGreaterThan(0);
@@ -1914,7 +1916,7 @@ describe('corridas ao vivo', () => {
       await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })
     ).json();
     const sua = carreira.construtores.find((linha: { sua: boolean }) => linha.sua);
-    expect(sua.equipe).toBe('ferrari');
+    expect(sua.equipe).toBe('Carro de Mello');
     const total = carreira.construtores.reduce(
       (soma: number, linha: { pontos: number }) => soma + linha.pontos,
       0,
@@ -2048,7 +2050,7 @@ describe('corridas ao vivo', () => {
     expect(desafio).toMatchObject({
       criador: 'Mello',
       circuito: 'monza',
-      carro: { nome: 'Carro de Mello', equipe: 'ferrari' },
+      carro: { nome: 'Carro de Mello' },
     });
     expect(
       (await app.inject({ method: 'GET', url: `/desafios/${desafio.codigo}` })).json(),

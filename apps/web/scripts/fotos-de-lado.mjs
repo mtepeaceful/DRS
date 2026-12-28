@@ -1,14 +1,16 @@
 /* global window */
 /**
- * A foto de lado (lado.webp) dos carros que não vieram com uma: aparece antes
- * de o 3D chegar e para quem não tem 3D. Tirada do modelo pronto, com o fundo
- * transparente, do tamanho das outras (1200 × 360).
+ * A foto de lado de cada carro (lado.webp), para quem não tem 3D e enquanto o
+ * 3D chega: 1200 × 360, fundo transparente, frente para a direita. Os logos
+ * são recortados como no 3D (alphaMode MASK).
  *
- * Uso, de apps/web, depois de preparar-modelos:
- *   node scripts/fotos-de-lado.mjs lotus98t fw16 mp45 kart
+ * Grava public/modelos/<carro>/lado.webp; depois rode preparar-modelos, que
+ * põe o hash no nome e atualiza a lista.
+ *
+ * Rodar de apps/web: node scripts/fotos-de-lado.mjs [carro...]
+ * (sem carro, todos; outro Chromium: CHROMIUM=/caminho/do/chrome).
  */
-import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,17 +18,15 @@ import { chromium } from '@playwright/test';
 import sharp from 'sharp';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const LISTA = join(raiz, 'src/features/garagem/arquivos-dos-modelos.json');
-const lista = JSON.parse(readFileSync(LISTA, 'utf8'));
+const MODELOS = join(raiz, 'public/modelos');
+const lista = JSON.parse(
+    readFileSync(join(raiz, 'src/features/garagem/arquivos-dos-modelos.json'), 'utf8'),
+);
 
 const TIPOS = {
-    '.html': 'text/html',
     '.js': 'text/javascript',
-    '.glb': 'model/gltf-binary',
     '.gltf': 'model/gltf+json',
-    '.bin': 'application/octet-stream',
     '.webp': 'image/webp',
-    '.png': 'image/png',
 };
 
 const PAGINA = `<!doctype html><html><body style="margin:0;background:transparent">
@@ -35,35 +35,28 @@ const PAGINA = `<!doctype html><html><body style="margin:0;background:transparen
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-const W = 2400, H = 720;
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// O dobro do tamanho final: a foto é reduzida depois, e as bordas saem lisas.
+const W = 2400, H = 720, MARGEM = 72, CHAO = 22;
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setSize(W, H); r.setClearColor(0x000000, 0);
-r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.9;
+// Neutral: o vermelho continua vermelho no brilho, sem virar salmão.
+r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.72;
 document.body.appendChild(r.domElement);
-// Dia: céu em gradiente + chão de asfalto (é o que a pintura reflete), sol alto.
-const amb = new THREE.Scene();
-const cv = document.createElement('canvas'); cv.width = 16; cv.height = 256;
-const x = cv.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256);
-g.addColorStop(0, '#4f86c6'); g.addColorStop(0.47, '#cfdbe6'); g.addColorStop(0.5, '#4a4b4e'); g.addColorStop(1, '#4a4b4e');
-x.fillStyle = g; x.fillRect(0, 0, 16, 256);
-const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-amb.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({ map: tx, side: THREE.BackSide })));
-const pm = new THREE.PMREMGenerator(r);
-const s = new THREE.Scene(); s.environment = pm.fromScene(amb, 0.02).texture;
-const sol = new THREE.DirectionalLight('#fff3df', 3.2); s.add(sol); s.add(sol.target);
-const hemi = new THREE.HemisphereLight('#cfdbe6', '#55604f', 0.55); s.add(hemi);
+const s = new THREE.Scene();
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.03).texture;
+const sol = new THREE.DirectionalLight('#ffffff', 1.3); sol.position.set(2, 6, 5); s.add(sol);
 window.foto = async (url) => {
-  const { scene: o } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-  s.add(o); o.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(o);
-  const sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-  // O carro ocupa a mesma parte da foto dos outros, com os pneus na mesma linha.
-  const m = Math.max(sz.x / 1134, sz.y / 330);
-  const cam = new THREE.OrthographicCamera(-600 * m, 600 * m, 352 * m, -8 * m, 0.01, 100);
-  cam.position.set(c.x, b.min.y, c.z + 20); cam.updateProjectionMatrix();
-  sol.position.set(c.x + 4, 9, c.z + 9); sol.target.position.copy(c); sol.target.updateMatrixWorld();
-  r.setSize(W, H); r.render(s, cam);
-  s.remove(o);
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  scene.traverse(({ material }) => { if (material?.map) material.map.anisotropy = 16; });
+  s.add(scene); scene.updateMatrixWorld(true);
+  const caixa = new THREE.Box3().setFromObject(scene, true);
+  const tamanho = caixa.getSize(new THREE.Vector3()), centro = caixa.getCenter(new THREE.Vector3());
+  const porMetro = Math.min((W - 2 * MARGEM) / tamanho.x, (H - 2 * CHAO) / tamanho.y);
+  const camera = new THREE.OrthographicCamera(-W / 2 / porMetro, W / 2 / porMetro, (H - CHAO) / porMetro, -CHAO / porMetro, 0.1, 100);
+  camera.position.set(centro.x, caixa.min.y, 20); camera.lookAt(centro.x, caixa.min.y, 0);
+  r.render(s, camera);
+  s.remove(scene);
   return r.domElement.toDataURL('image/png');
 };
 window.pronto = true;
@@ -72,51 +65,41 @@ window.pronto = true;
 const servidor = createServer((pedido, resposta) => {
     const caminho = decodeURIComponent(new URL(pedido.url, 'http://x').pathname);
     if (caminho === '/') {
-        resposta.writeHead(200, { 'content-type': 'text/html' });
+        resposta.setHeader('content-type', 'text/html');
         resposta.end(PAGINA);
         return;
     }
-    const arquivo = caminho.startsWith('/node_modules/')
-        ? join(raiz, caminho)
-        : join(raiz, 'public', caminho);
-    if (!existsSync(arquivo)) {
-        resposta.writeHead(404);
-        resposta.end();
+    const arquivo = join(raiz, caminho.startsWith('/modelos/') ? 'public' : '', caminho);
+    if (!arquivo.startsWith(raiz) || !existsSync(arquivo)) {
+        resposta.writeHead(404).end();
         return;
     }
-    resposta.writeHead(200, {
-        'content-type': TIPOS[extname(arquivo)] ?? 'application/octet-stream',
-    });
+    resposta.setHeader('content-type', TIPOS[extname(arquivo)] ?? 'application/octet-stream');
     createReadStream(arquivo).pipe(resposta);
 });
-await new Promise((ok) => servidor.listen(0, ok));
-const porta = servidor.address().port;
+await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
 
 const navegador = await chromium.launch({
-    ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}),
-    args: ['--use-gl=angle', '--use-angle=swiftshader'],
+    executablePath: process.env.CHROMIUM,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const pagina = await navegador.newPage();
-pagina.on('console', (m) => m.type() === 'error' && console.error(m.text()));
-await pagina.goto(`http://localhost:${porta}/`);
-await pagina.waitForFunction(() => window.pronto === true);
+await pagina.goto(`http://127.0.0.1:${servidor.address().port}/`);
+await pagina.waitForFunction('window.pronto');
 
-for (const carro of process.argv.slice(2)) {
-    const pasta = join(raiz, 'public/modelos', carro);
-    const png = await pagina.evaluate(
-        (url) => window.foto(url),
-        `/modelos/${carro}/${lista[carro].completo}`,
+const pedidos = process.argv.slice(2);
+for (const carro of pedidos.length ? pedidos : readdirSync(MODELOS)) {
+    const novo = `${carro}.gltf`;
+    const modelo = existsSync(join(MODELOS, carro, novo)) ? novo : lista[carro].completo;
+    const png = await pagina.evaluate((url) => window.foto(url), `/modelos/${carro}/${modelo}`);
+    writeFileSync(
+        join(MODELOS, carro, 'lado.webp'),
+        await sharp(Buffer.from(png.split(',')[1], 'base64'))
+            .resize(1200, 360)
+            .webp({ quality: 86, alphaQuality: 90, effort: 6 })
+            .toBuffer(),
     );
-    const bytes = await sharp(Buffer.from(png.split(',')[1], 'base64'))
-        .resize({ width: 1200 })
-        .webp({ quality: 84, alphaQuality: 90 })
-        .toBuffer();
-    const nome = `lado.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.webp`;
-    rmSync(join(pasta, lista[carro].lado), { force: true });
-    writeFileSync(join(pasta, nome), bytes);
-    lista[carro].lado = nome;
-    console.log(carro, nome, bytes.length);
+    console.log(`${carro}: lado.webp`);
 }
-writeFileSync(LISTA, `${JSON.stringify(lista, null, 2)}\n`);
 await navegador.close();
 servidor.close();

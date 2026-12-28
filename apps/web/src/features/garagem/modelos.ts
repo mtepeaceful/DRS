@@ -22,6 +22,7 @@ const CARROS = {
   rb: 'vcarb03',
 } as const;
 
+/** O carro de uma equipe de hoje: tem peças e volante próprios. */
 export type ModeloDaEquipe = (typeof CARROS)[keyof typeof CARROS];
 
 /** Os carros que não são de uma equipe de 2026: a pasta do modelo → a ficha do veículo. */
@@ -30,6 +31,24 @@ export const MODELOS_ESPECIAIS = {
   lotus98t: 'senna-lotus-98t',
   mp45: 'senna-mp4-5',
   fw16: 'senna-fw16',
+  mp44: 'senna-mp4-4',
+  a523: 'historico-a523',
+  amr23: 'historico-amr23',
+  rb19: 'historico-rb19',
+  mcl39: 'historico-mcl39',
+  mcl35m: 'historico-mcl35m',
+  sf90: 'historico-sf90',
+  rb9: 'historico-rb9',
+  f138: 'historico-f138',
+  w04: 'historico-w04',
+  'mp4-28': 'historico-mp4-28',
+  e21: 'historico-e21',
+  fw35: 'historico-fw35',
+  vjm06: 'historico-vjm06',
+  c32: 'historico-c32',
+  str8: 'historico-str8',
+  ct03: 'historico-ct03',
+  mr02: 'historico-mr02',
 } as const satisfies Record<string, VeiculoId>;
 
 export type ModeloEspecial = keyof typeof MODELOS_ESPECIAIS;

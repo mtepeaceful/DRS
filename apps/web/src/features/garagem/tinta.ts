@@ -148,7 +148,7 @@ const MOLDES: Partial<
     sobrenome: [40, 132, 472, 180],
     numero: [86, 214, 426, 445],
     corDoSobrenome: '#181818',
-    corDoNumero: '#e74501',
+    corDoNumero: '#ec1d1f',
   },
 };
 

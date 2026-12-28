@@ -450,7 +450,7 @@ export class Corridas {
     semente: number,
     clima: Parameters<typeof carrosOficiais>[3],
     jaNaPista: number,
-    sementeDoGrid = semente,
+    sementeDoGrid = this.gridDoMes(),
   ): { carro: CarroNaLargada; tela: CarroNaTela }[] {
     const daDivisao = divisao === 'f1' ? null : gridDaDivisao(divisao, sementeDoGrid);
     const categoria = categoriaNaPista(categoriaDaDivisao(divisao), this.loja.pronto);
@@ -1616,7 +1616,9 @@ export class Corridas {
             : (carreira.nomes[id]?.nome ?? (id === carreira.rival.id ? carreira.rival.nome : id)),
         equipe:
           id === 'voce'
-            ? (carreira.carroGuardado?.base.equipe ?? '')
+            ? ((carreira.carroGuardado?.carro
+                ? carreira.carroGuardado.nome
+                : carreira.carroGuardado?.base.equipe) ?? '')
             : (carreira.nomes[id]?.equipe ??
               (id === carreira.rival.id ? carreira.rival.equipe : '')),
         pontos: carreira.pontos[id] ?? 0,
@@ -1767,18 +1769,19 @@ export class Corridas {
   }
 
   /**
-   * O piloto da F1 com o ritmo mais parecido com o do carro (o rival do mês
+   * O piloto da sua liga com o ritmo mais parecido com o do carro (o rival do mês
    * quando você não escolheu um amigo). Null sem carro ou sem grid.
    */
   private rivalDoGrid(
     carro: CarroNaLargada,
+    divisao: DivisaoDaCarreira,
     temporada: string,
     anteriores: RivalDTO['anteriores'],
   ) {
     const circuito = this.circuito('interlagos');
     const semente = 1 + (Number(temporada.replace('-', '')) % 1000);
-    const oficiais = carrosOficiais(this.grid.atual(), circuito, semente, 'seco', 1);
-    const carros = [carro, ...oficiais];
+    const oficiais = this.oficiaisDaPista(divisao, circuito, semente, 'seco', 1);
+    const carros = [carro, ...oficiais.map((oficial) => oficial.carro)];
     const motor = new CorridaAoVivo({ semente, circuito, voltas: 12, carros });
     const minha = motor.ritmoNaLargada(0);
     const perto = oficiais
@@ -1787,12 +1790,36 @@ export class Corridas {
         distancia: Math.abs(motor.ritmoNaLargada(indice + 1) - minha),
       }))
       .sort((a, b) => a.distancia - b.distancia)[0]?.oficial;
-    if (!perto?.piloto) return null;
+    const piloto = perto?.carro.piloto;
+    if (!piloto) return null;
     return rivalNovo(
-      { id: perto.piloto.id, nome: perto.piloto.nome, equipe: perto.equipe, tipo: 'piloto' },
+      {
+        id: piloto.id,
+        nome: piloto.nome,
+        equipe: perto.tela.nomeDaEquipe ?? perto.carro.equipe,
+        tipo: 'piloto',
+      },
       temporada,
       anteriores,
     );
+  }
+
+  /** O grid em que a pessoa corre fora da carreira: o da liga dela ou o da F1. */
+  private async divisaoNaPista(usuarioId: string) {
+    const { pontos } = await this.loja.carteira(usuarioId);
+    return divisaoDaCategoria(categoriaNaPista(rankDosPontos(pontos), this.loja.pronto));
+  }
+
+  /** Se o piloto corre no grid dessa divisão neste mês. */
+  private estaNoGrid(piloto: string, divisao: DivisaoDaCarreira) {
+    const grid =
+      divisao === 'f1' ? this.grid.atual() : gridDaDivisao(divisao, this.gridDoMes()).grid;
+    return grid.pilotos.some(({ id }) => id === piloto);
+  }
+
+  /** Os pilotos das ligas de base mudam uma vez por mês, junto com o rival. */
+  private gridDoMes() {
+    return Number(temporadaDoRival(this.relogio.agora()).replace('-', ''));
   }
 
   /** O carro da primeira vaga, pronto para a pista (null sem carro). */
@@ -1816,12 +1843,15 @@ export class Corridas {
     const repositorio = this.repositorio();
     const temporada = temporadaDoRival(this.relogio.agora());
     const antes = await this.jornadaGuardada(usuarioId);
-    const virada = virarMesDoRival(antes.rival, temporada);
+    const divisao = await this.divisaoNaPista(usuarioId);
+    // Subiu de liga: o piloto antigo ficou para trás e o placar dele fecha agora.
+    const ficou = antes.rival?.tipo === 'piloto' && !this.estaNoGrid(antes.rival.id, divisao);
+    const virada = virarMesDoRival(antes.rival, temporada, ficou);
     let rival = virada.rival;
     if (!rival) {
       const primeiro = carro ? null : await this.carroDaPrimeiraVaga(usuarioId);
       const meu = carro ?? (primeiro ? paraLargada(primeiro.carro, 'medio', 'normal') : null);
-      rival = meu ? this.rivalDoGrid(meu, temporada, virada.anteriores) : null;
+      rival = meu ? this.rivalDoGrid(meu, divisao, temporada, virada.anteriores) : null;
     }
     const jornada = { ...antes, rival };
     if (virada.premio > 0) {
@@ -1995,7 +2025,12 @@ export class Corridas {
     } else {
       const primeiro = await this.carroDaPrimeiraVaga(usuarioId);
       rival = primeiro
-        ? this.rivalDoGrid(paraLargada(primeiro.carro, 'medio', 'normal'), temporada, anteriores)
+        ? this.rivalDoGrid(
+            paraLargada(primeiro.carro, 'medio', 'normal'),
+            await this.divisaoNaPista(usuarioId),
+            temporada,
+            anteriores,
+          )
         : null;
     }
     await this.repositorio().guardarJornada(usuarioId, { ...jornada, rival });

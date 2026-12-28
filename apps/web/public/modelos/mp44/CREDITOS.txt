@@ -1,0 +1,4 @@
+"McLaren MP4/4 1978" por Ricardo_PG (https://sketchfab.com/RickPG001)
+https://sketchfab.com/3d-models/mclaren-mp44-1978-bb4fe0e40ee740d38be4696c1a75a05d
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: rodas separadas, malha simplificada e texturas convertidas para WebP. Base giratória e marcas de cigarro retiradas.

@@ -5,7 +5,9 @@
  * Grava public/pecas/<carro>-<categoria>.<hash>.webp, public/pecas/fundo.<hash>.webp
  * e src/features/oficina/fotos-das-pecas.json.
  *
- * Rodar de apps/web: node scripts/fotos-das-pecas.mjs
+ * Rodar de apps/web: node scripts/fotos-das-pecas.mjs [carro ...]
+ * Sem nenhum carro, refaz todos os que já estão na lista (os das equipes; os de
+ * coleção não têm peças). Com carros, só eles.
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { createHash } from 'node:crypto';
@@ -13,6 +15,7 @@ import {
     createReadStream,
     existsSync,
     mkdirSync,
+    readdirSync,
     readFileSync,
     rmSync,
     writeFileSync,
@@ -154,8 +157,16 @@ await pagina.goto(`http://localhost:${servidor.address().port}/`);
 await pagina.waitForFunction(() => window.pronto === true);
 
 const pasta = join(raiz, 'public/pecas');
-rmSync(pasta, { recursive: true, force: true });
 mkdirSync(pasta, { recursive: true });
+const LISTA = join(raiz, 'src/features/oficina/fotos-das-pecas.json');
+const antes = JSON.parse(readFileSync(LISTA, 'utf8'));
+const pedidos = process.argv.slice(2);
+const refazer = pedidos.length > 0 ? pedidos : Object.keys(antes.carros);
+for (const f of readdirSync(pasta)) {
+    if (pedidos.length === 0 || pedidos.some((carro) => f.startsWith(`${carro}-`))) {
+        rmSync(join(pasta, f));
+    }
+}
 
 async function fotografar(nome, camera, tamanho, { vazia = false, largura, qualidade }) {
     const png = await pagina.evaluate(
@@ -171,13 +182,17 @@ async function fotografar(nome, camera, tamanho, { vazia = false, largura, quali
     return arquivo;
 }
 
-const fundo = await fotografar('fundo', FUNDO, [1920, 1200], {
-    vazia: true,
-    largura: 1600,
-    qualidade: 70,
-});
-const carros = {};
-for (const [carro, arquivos] of Object.entries(modelos)) {
+const fundo =
+    pedidos.length > 0
+        ? antes.fundo
+        : await fotografar('fundo', FUNDO, [1920, 1200], {
+              vazia: true,
+              largura: 1600,
+              qualidade: 70,
+          });
+const carros = { ...antes.carros };
+for (const carro of refazer) {
+    const arquivos = modelos[carro];
     await pagina.evaluate((url) => window.carregar(url), `/modelos/${carro}/${arquivos.completo}`);
     carros[carro] = {};
     for (const [categoria, camera] of Object.entries(CAMERAS)) {
@@ -188,9 +203,6 @@ for (const [carro, arquivos] of Object.entries(modelos)) {
     }
 }
 
-writeFileSync(
-    join(raiz, 'src/features/oficina/fotos-das-pecas.json'),
-    `${JSON.stringify({ fundo, carros }, null, 2)}\n`,
-);
+writeFileSync(LISTA, `${JSON.stringify({ fundo, carros }, null, 2)}\n`);
 await navegador.close();
 servidor.close();

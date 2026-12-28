@@ -124,10 +124,11 @@ export async function montarCarro(
   const altura = 0.02 - (Number.isFinite(baixo) ? baixo : 0) - 0.008; // 8 mm de pneu amassado
   let volante: THREE.Object3D | undefined;
   let telaV: Carro['tela'];
-  if (meu) {
+  // Um carro de coleção sem volante separado corre com o volante fixo no cockpit.
+  const arquivoDoVolante = ARQ2[modelo]?.volante;
+  if (meu && arquivoDoVolante) {
     const original = raiz.getObjectByName('volante');
-    const detalhado = (await carregador.loadAsync(`/modelos/${modelo}/${ARQ2[modelo]!.volante}`))
-      .scene;
+    const detalhado = (await carregador.loadAsync(`/modelos/${modelo}/${arquivoDoVolante}`)).scene;
     detalhado.traverse((o) => {
       if (o instanceof THREE.Mesh)
         o.material = Array.isArray(o.material)

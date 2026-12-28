@@ -14,6 +14,7 @@ import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import type { Angulo, Garagem } from '../garagem/cena';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
+import { carroDaEquipe } from '../garagem/modelos';
 import { temWebgl } from '../garagem/suporte';
 import { useCarteira, useLoja } from '../montagem/loja';
 import { useMeusCarros } from '../montagem/meus-carros';
@@ -124,6 +125,8 @@ export function OficinaPage() {
   const garagem = carroDaGaragem(meus);
   const { equipe, montagem, tinta, volante } = garagem.lido;
   const pintura = pinturaDe(equipe, montagem, tinta, volante, garagem.carro.carro);
+  // As peças são sempre do carro da equipe.
+  const modeloDasPecas = carroDaEquipe(equipe.id);
   const componentes = COMPONENTES.map(({ id }) => ({
     id,
     pecas: pecasDoComponente(id, garagem, carteira, idioma),
@@ -316,7 +319,7 @@ export function OficinaPage() {
           {aba === 'loja' && diario ? (
             <LojaDoDia
               diario={diario}
-              modelo={pintura.modelo}
+              modelo={modeloDasPecas}
               creditos={carteira?.creditos ?? 0}
               gratis={carteira?.godMode === true}
               ocupado={ocupado}
@@ -327,7 +330,7 @@ export function OficinaPage() {
               <FilaDePecas
                 pecas={pecas}
                 escolhida={escolhida}
-                modelo={pintura.modelo}
+                modelo={modeloDasPecas}
                 aoEscolher={setChave}
               />
               {escolhida && (
@@ -364,7 +367,7 @@ export function OficinaPage() {
           key={baus.id}
           bau={baus.tipo}
           abertura={baus.abertura}
-          modelo={pintura.modelo}
+          modelo={modeloDasPecas}
           restantes={baus.tipo === 'guardado' ? guardados : 0}
           aoAbrirOutro={() => void agir({ acao: 'bau', pedido: { tipo: 'guardado' } })}
           aoFechar={() => setBaus(null)}

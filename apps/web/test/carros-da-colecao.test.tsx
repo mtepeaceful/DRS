@@ -31,12 +31,16 @@ let desfazer: () => void;
 
 /** Finge que o modelo 3D destes veículos já existe. */
 function comModelo(...ids: string[]) {
+  return trocarModelos(ids, true);
+}
+
+function trocarModelos(ids: string[], pronto: boolean) {
   const fichas = VEICULOS as Record<string, (typeof VEICULOS)['f1-2026']>;
   const lista = VEICULOS_IDS as unknown as string[];
   const antes = { fichas: { ...fichas }, lista: [...lista] };
   for (const id of ids) {
     if (!lista.includes(id)) lista.push(id);
-    fichas[id] = { ...(fichas[id] ?? VEICULOS['f1-2026']), pronto: true };
+    fichas[id] = { ...(fichas[id] ?? VEICULOS['f1-2026']), pronto };
   }
   return () => {
     lista.splice(0, lista.length, ...antes.lista);
@@ -116,6 +120,7 @@ describe('carros da coleção', () => {
   });
 
   it('sem modelo pronto, o carro não aparece', async () => {
+    desfazer = trocarModelos(['senna-lotus-98t'], false);
     entrar();
     renderizar('/oficina');
 

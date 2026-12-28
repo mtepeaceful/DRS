@@ -12,7 +12,7 @@ import {
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { formatarCreditos } from '../montagem/loja';
 import type { PecaNaTela } from './carro-da-garagem';
 import {
@@ -88,7 +88,7 @@ function forcaDaPeca({ peca, raridade, nivel }: PecaNaTela) {
 interface PropsDaFila {
   pecas: readonly PecaNaTela[];
   escolhida: PecaNaTela | undefined;
-  modelo: ModeloDoSite;
+  modelo: ModeloDaEquipe;
   aoEscolher: (chave: string) => void;
 }
 

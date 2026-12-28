@@ -6,7 +6,7 @@ import { QUALIDADE, escalaInicial } from './qualidade';
 
 // ---------- v2: visual realista ----------
 
-export const ARQ2 = lista as Record<string, { leve: string; volante: string; completo: string }>;
+export const ARQ2 = lista as Record<string, { leve: string; volante?: string; completo: string }>;
 export const leve = NIVEL === 'leve';
 export const POS = q.get('pos') !== '0';
 

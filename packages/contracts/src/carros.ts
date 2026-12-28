@@ -381,12 +381,15 @@ export function quemCorre(
   if (!daLiga) return { carro: null, motivo: 'sem-carro' };
   if (garagem.vagas.includes(daLiga)) return { carro: daLiga };
 
-  // O carro da liga que ainda não está numa vaga corre com as peças do escolhido (se couberem).
-  const comPecas = { ...daLiga, pecas: carro.pecas, acerto: carro.acerto };
+  // O carro da liga que ainda não está numa vaga leva o nome, a pintura e as peças do
+  // escolhido (as peças, se couberem).
+  const { nome, pintura, volante, pecas, acerto } = carro;
+  const seu = { ...daLiga, nome, pintura, volante };
+  const comPecas = { ...seu, pecas, ...(acerto ? { acerto } : {}) };
   const cabe = inventario
     ? !problemaNoInventario(comPecas, inventario)
     : fichaDoCarro(comPecas) !== null;
-  return { carro: cabe ? comPecas : daLiga };
+  return { carro: cabe ? comPecas : seu };
 }
 
 /** Os carros da coleção que já têm modelo 3D: só eles aparecem para a pessoa. */

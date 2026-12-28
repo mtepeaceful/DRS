@@ -1,0 +1,4 @@
+"Ferrari F1 2019" por valvetin (https://sketchfab.com/valvetin)
+https://sketchfab.com/3d-models/ferrari-f1-2019-1b050bffe4e749b586b4782ee7ff4fd0
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: rodas separadas, malha simplificada e texturas convertidas para WebP. Letras dos pneus de um lado corrigidas.

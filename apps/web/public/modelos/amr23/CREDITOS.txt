@@ -1,0 +1,4 @@
+"Aston Martin F1 AMR23 2023" por Redgrund (https://sketchfab.com/redgrund)
+https://sketchfab.com/3d-models/aston-martin-f1-amr23-2023-f6ba825a43b146a9b669934a4e1fd529
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: rodas separadas, malha simplificada e texturas convertidas para WebP.

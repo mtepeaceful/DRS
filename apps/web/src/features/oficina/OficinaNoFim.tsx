@@ -1,52 +1,34 @@
-import {
-  barraDaMaestria,
-  type IdDaCategoria,
-  type OficinaDaCorridaDTO,
-  type TipoDeBau,
-} from '@drs/contracts';
+import { barraDaMaestria, type IdDaCategoria, type OficinaDaCorridaDTO } from '@drs/contracts';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import { nomeDaPeca } from './cartas';
+import { Bau } from './Bau';
+import { nomeDaPeca, NOMES_DOS_BAUS } from './cartas';
 import styles from './OficinaNoFim.module.css';
 
 const TEXTOS = {
   pt: {
-    titulo: 'Oficina Lendária',
-    baus: (n: number) => (n === 1 ? '+1 baú' : `+${n} baús`),
-    tipos: {
-      'boas-vindas': 'boas-vindas',
-      dia: '1ª corrida do dia',
-      missao: 'missão',
-      gp: 'objetivo do GP',
-      teste: 'teste',
-    } satisfies Record<TipoDeBau, string>,
-    abrir: (n: number) => `Abrir ${n} ${n === 1 ? 'baú' : 'baús'} na Oficina →`,
-    maestria: 'Maestria das peças',
+    ganhou: 'Você ganhou!',
+    semVaga: 'Suas 4 vagas estão cheias. Abra um baú para caber outro!',
+    abrir: 'Ver meus baús →',
+    rodagem: 'Rodagem das peças',
     combinou: '×2 pista certa',
-    subiu: (nivel: number) => `Maestria ${nivel}!`,
-    faltam: (n: number) => `faltam ${n}`,
-    mais: (n: number) => `+${n} ${n === 1 ? 'peça' : 'peças'} ganhando maestria`,
+    subiu: (nivel: number) => `Rodagem ${nivel}!`,
+    voltas: (n: number) => `+${n} ${n === 1 ? 'volta' : 'voltas'}`,
+    mais: (n: number) => `+${n} ${n === 1 ? 'peça' : 'peças'} ganhando rodagem`,
   },
   en: {
-    titulo: 'Legendary Workshop',
-    baus: (n: number) => (n === 1 ? '+1 crate' : `+${n} crates`),
-    tipos: {
-      'boas-vindas': 'welcome',
-      dia: 'first race of the day',
-      missao: 'mission',
-      gp: 'GP goal',
-      teste: 'test',
-    } satisfies Record<TipoDeBau, string>,
-    abrir: (n: number) => `Open ${n} ${n === 1 ? 'crate' : 'crates'} in the Workshop →`,
-    maestria: 'Part mastery',
+    ganhou: 'You won it!',
+    semVaga: 'Your 4 slots are full. Open a crate to fit another!',
+    abrir: 'See my crates →',
+    rodagem: 'Part mileage',
     combinou: '×2 right track',
-    subiu: (nivel: number) => `Mastery ${nivel}!`,
-    faltam: (n: number) => `${n} to go`,
-    mais: (n: number) => `+${n} more ${n === 1 ? 'part' : 'parts'} gaining mastery`,
+    subiu: (nivel: number) => `Mileage ${nivel}!`,
+    voltas: (n: number) => `+${n} ${n === 1 ? 'lap' : 'laps'}`,
+    mais: (n: number) => `+${n} more ${n === 1 ? 'part' : 'parts'} gaining mileage`,
   },
 };
 
-/** No fim da corrida: os baús ganhos e as barras de maestria das peças que correram. */
+/** No fim da corrida: o baú ganho e a rodagem das peças que correram. */
 export function OficinaNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
@@ -60,21 +42,32 @@ export function OficinaNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
   const linhas = ordenadas.slice(0, 3);
   const resto = ordenadas.length - linhas.length;
 
-  if (oficina.baus.length === 0 && oficina.maestria.length === 0 && oficina.fechados === 0) {
-    return null;
-  }
+  if (!oficina.bau && !oficina.semVaga && oficina.maestria.length === 0) return null;
 
   return (
     <div className={styles.bloco}>
-      <p className={styles.titulo}>
-        {t.titulo}
-        {oficina.baus.length > 0 && <strong>{t.baus(oficina.baus.length)}</strong>}
-      </p>
-      {oficina.baus.length > 0 && (
-        <p className={styles.fontes}>{oficina.baus.map((tipo) => t.tipos[tipo]).join(' · ')}</p>
+      {oficina.bau && (
+        <div className={styles.ganho}>
+          <Bau tipo={oficina.bau} />
+          <p>
+            <strong>{NOMES_DOS_BAUS[idioma][oficina.bau]}</strong>
+            {t.ganhou}
+          </p>
+          <Link to="/oficina" className={styles.abrir}>
+            {t.abrir}
+          </Link>
+        </div>
+      )}
+      {oficina.semVaga && (
+        <div className={styles.ganho}>
+          <p>{t.semVaga}</p>
+          <Link to="/oficina" className={styles.abrir}>
+            {t.abrir}
+          </Link>
+        </div>
       )}
       {oficina.maestria.length > 0 && (
-        <ul className={styles.maestria} aria-label={t.maestria}>
+        <ul className={styles.maestria} aria-label={t.rodagem}>
           {linhas.map((ganho) => {
             const antes = barraDaMaestria(ganho.antes);
             const depois = barraDaMaestria(ganho.depois);
@@ -93,9 +86,7 @@ export function OficinaNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
                   />
                 </span>
                 <span className={subiu ? styles.subiu : styles.valor}>
-                  {subiu
-                    ? t.subiu(depois.nivel)
-                    : `+${ganho.voltas}${depois.faltam !== null ? ` · ${t.faltam(depois.faltam)}` : ''}`}
+                  {subiu ? t.subiu(depois.nivel) : t.voltas(ganho.voltas)}
                 </span>
               </li>
             );
@@ -103,11 +94,6 @@ export function OficinaNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
         </ul>
       )}
       {resto > 0 && <p className={styles.fontes}>{t.mais(resto)}</p>}
-      {oficina.fechados > 0 && (
-        <Link to="/oficina" className={styles.abrir}>
-          {t.abrir(oficina.fechados)}
-        </Link>
-      )}
     </div>
   );
 }

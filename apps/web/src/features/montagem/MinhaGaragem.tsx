@@ -1,4 +1,4 @@
-import { fichaDoCarro, LIMITE_DE_CARROS } from '@drs/contracts';
+import { fichaComInventario, LIMITE_DE_CARROS } from '@drs/contracts';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -7,6 +7,7 @@ import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
 import { equipePorId } from './catalogo';
+import { useCarteira } from './loja';
 import { parametrosDoCarro, type useMeusCarros } from './meus-carros';
 import styles from './MontagemPage.module.css';
 
@@ -97,6 +98,7 @@ interface Desfazer {
  */
 export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) {
   const t = useTextos(TEXTOS);
+  const inventario = useCarteira()?.inventario ?? null;
   const id = useId();
   const [aviso, setAviso] = useState('');
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
@@ -178,7 +180,7 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
       )}
       <ul className={styles.vagas}>
         {vagas.map((carro, indice) => {
-          const ficha = carro ? fichaDoCarro(carro) : null;
+          const ficha = carro ? fichaComInventario(carro, inventario) : null;
           const dona = carro ? equipePorId(carro.base.equipe) : null;
           return (
             <li key={indice} className={styles.vaga}>

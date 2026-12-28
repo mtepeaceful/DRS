@@ -1,13 +1,9 @@
-import {
-  type Atributo,
-  bonusDaRaridade,
-  type IdDaCategoria,
-  type Raridade,
-  type RegraDaPeca,
-} from '@drs/contracts';
+import type { Atributo, Bau, IdDaCategoria, IdDoComponente, Raridade } from '@drs/contracts';
 import type { Idioma } from '../../shared/i18n/idioma';
-import { ATRIBUTOS, categoria } from '../montagem/catalogo';
-import { ATRIBUTOS_EN, CATEGORIAS_EN, PECAS_EN } from '../montagem/catalogo.en';
+import { categoria } from '../montagem/catalogo';
+import { CATEGORIAS_EN, PECAS_EN } from '../montagem/catalogo.en';
+import type { ModeloDoSite } from '../garagem/modelos';
+import FOTOS from './fotos-das-pecas.json';
 
 /** Nome e cor de cada raridade (a cor é a moldura da carta). */
 export const NOMES_DAS_RARIDADES: Record<Idioma, Record<Raridade, string>> = {
@@ -23,24 +19,77 @@ export const CORES_DAS_RARIDADES: Record<Raridade, string> = {
   mitica: '#ff2e63',
 };
 
-/** O grupo da peça, para o símbolo da carta. */
-const SIMBOLOS: Partial<Record<IdDaCategoria, string>> = {
-  'asa-dianteira': '◢',
-  'asa-traseira': '◣',
-  assoalho: '▭',
-  laterais: '◫',
-  'suspensao-dianteira': '⌇',
-  'suspensao-traseira': '⌇',
-  freios: '◎',
-  cambio: '⚙',
-  motor: '✦',
-  bateria: 'ϟ',
-  ecu: '⌬',
+/** O nome curto de cada atributo na tela do jogo. */
+const NOMES_DOS_ATRIBUTOS: Record<Idioma, Record<Atributo, string>> = {
+  pt: {
+    reta: 'Velocidade',
+    tracao: 'Aceleração',
+    curva: 'Curvas',
+    frenagem: 'Frenagem',
+    energia: 'Energia',
+    confiabilidade: 'Resistência',
+  },
+  en: {
+    reta: 'Speed',
+    tracao: 'Acceleration',
+    curva: 'Cornering',
+    frenagem: 'Braking',
+    energia: 'Energy',
+    confiabilidade: 'Durability',
+  },
 };
 
-export function simboloDaCategoria(id: IdDaCategoria) {
-  return SIMBOLOS[id] ?? '◆';
+export function nomeDoAtributo(atributo: Atributo, idioma: Idioma) {
+  return NOMES_DOS_ATRIBUTOS[idioma][atributo];
 }
+
+/** As 6 partes do carro (as abas da garagem de peças). */
+export const NOMES_DOS_COMPONENTES: Record<Idioma, Record<IdDoComponente, string>> = {
+  pt: {
+    'asa-dianteira': 'Asas',
+    motor: 'Motor',
+    cambio: 'Câmbio',
+    suspensao: 'Suspensão',
+    freios: 'Freios',
+    pneus: 'Pneus',
+  },
+  en: {
+    'asa-dianteira': 'Wings',
+    motor: 'Engine',
+    cambio: 'Gearbox',
+    suspensao: 'Suspension',
+    freios: 'Brakes',
+    pneus: 'Tyres',
+  },
+};
+
+export const NOMES_DOS_BAUS: Record<Idioma, Record<Bau, string>> = {
+  pt: {
+    diario: 'Baú grátis',
+    comum: 'Baú comum',
+    ouro: 'Baú de ouro',
+    lendario: 'Baú lendário',
+    patrocinador: 'Baú do Patrocinador',
+    guardado: 'Baú guardado',
+  },
+  en: {
+    diario: 'Free crate',
+    comum: 'Common crate',
+    ouro: 'Gold crate',
+    lendario: 'Legendary crate',
+    patrocinador: 'Sponsor crate',
+    guardado: 'Stored crate',
+  },
+};
+
+export const CORES_DOS_BAUS: Record<Bau, string> = {
+  diario: '#ff2a14',
+  comum: '#9aa5b1',
+  ouro: '#ffb01f',
+  lendario: '#ff8a1f',
+  patrocinador: '#c5a35a',
+  guardado: '#3d8bff',
+};
 
 export function nomeDaCategoria(id: IdDaCategoria, idioma: Idioma) {
   return idioma === 'en' ? CATEGORIAS_EN[id] : categoria(id).nome;
@@ -51,17 +100,10 @@ export function nomeDaPeca(id: IdDaCategoria, peca: string, idioma: Idioma) {
   return categoria(id).pecas.find((item) => item.id === peca)?.nome ?? peca;
 }
 
-export function nomeDoAtributo(atributo: Atributo, idioma: Idioma) {
-  return idioma === 'en'
-    ? ATRIBUTOS_EN[atributo]
-    : (ATRIBUTOS.find((item) => item.id === atributo)?.nome ?? atributo);
+/** A foto da peça no carro (scripts/fotos-das-pecas.mjs). */
+export function fotoDaPeca(modelo: ModeloDoSite, id: string) {
+  const doCarro: Record<string, string> = FOTOS.carros[modelo];
+  return `/pecas/${doCarro[id] ?? ''}`;
 }
 
-/** As linhas de efeito da carta: o valor da peça e o que a raridade soma. */
-export function linhasDoEfeito(peca: RegraDaPeca, raridade: Raridade) {
-  const bonus = bonusDaRaridade(peca.efeito, raridade);
-
-  return (Object.entries(peca.efeito) as [Atributo, number][])
-    .sort((a, b) => b[1] - a[1])
-    .map(([atributo, valor]) => ({ atributo, valor, bonus: bonus[atributo] ?? 0 }));
-}
+export const FUNDO_DA_GARAGEM = `/pecas/${FOTOS.fundo}`;

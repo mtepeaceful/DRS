@@ -6,7 +6,7 @@ import {
   type Composto,
   ESCOLHAS_DE_CLIMA,
   type EscolhaDeClima,
-  fichaDoCarro,
+  fichaComInventario,
   type ModoDoMotor,
   type Pesos,
   TAMANHOS_PARA_ESCOLHER,
@@ -18,6 +18,7 @@ import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { ATRIBUTOS_EN } from '../montagem/catalogo.en';
 import { ATRIBUTOS } from '../montagem/catalogo';
+import { useCarteira } from '../montagem/loja';
 import { CarroDaLargada } from './CarroDaLargada';
 import { pistaDoCircuito } from './pista';
 import { COR_DO_PNEU, TEXTOS_DA_CORRIDA } from './textos';
@@ -138,6 +139,7 @@ export function Preparacao({
   carregando = false,
 }: Props) {
   const t = useTextos(TEXTOS);
+  const inventario = useCarteira()?.inventario ?? null;
   const tc = useTextos(TEXTOS_DA_CORRIDA);
   const idioma = useIdioma();
   const id = useId();
@@ -174,7 +176,7 @@ export function Preparacao({
           >
             {vagas.map((item, indice) => {
               if (!item) return null;
-              const ficha = fichaDoCarro(item);
+              const ficha = fichaComInventario(item, inventario);
               return (
                 <label key={indice} className={indice === vaga ? styles.vagaAtiva : styles.vaga}>
                   <input

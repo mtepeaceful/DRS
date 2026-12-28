@@ -25,6 +25,7 @@ export const CATEGORIAS_EN: Record<IdDaCategoria, string> = {
   altura: 'Ride height',
   'balanco-de-freio': 'Brake bias',
   diferencial: 'Differential',
+  rodas: 'Wheels',
 };
 
 export const FABRICANTES_EN: Record<string, string> = {
@@ -233,5 +234,18 @@ export const PECAS_EN: Record<string, { nome: string; descricao: string }> = {
   'diferencial:travado': {
     nome: 'More locked',
     descricao: 'More traction on the exit, and the car gets lazy to turn.',
+  },
+  'rodas:padrao': { nome: 'Stock wheels', descricao: 'The same wheels for the whole grid.' },
+  'rodas:leves': {
+    nome: 'Light wheels',
+    descricao: 'They spin up with less effort, so the car leaves corners faster.',
+  },
+  'rodas:aquecimento': {
+    nome: 'Quick-heat wheels',
+    descricao: 'The tyre reaches its temperature sooner and the car brakes better.',
+  },
+  'rodas:rigidas': {
+    nome: 'Stiff wheels',
+    descricao: 'The tyre stays flatter on the ground in fast corners.',
   },
 };

@@ -2,23 +2,26 @@ import {
   carteiraSchema,
   diaDaCorrida,
   erroSchema,
-  type InventarioDTO,
-  oficinaDe,
-  pedidoDaLojaSchema,
+  pedidoDeBauSchema,
+  pedidoDeEvolucaoSchema,
+  painelDiarioSchema,
   pedidoDaRaridadeSchema,
-  respostaDaAberturaSchema,
+  respostaDiariaSchema,
 } from '@drs/contracts';
 import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ErroDaGaragem } from '../../application/garagem/erro-da-garagem.js';
-import type { Loja } from '../../application/garagem/loja.js';
+import { carteiraParaTela, type Loja } from '../../application/garagem/loja.js';
+import type { ProgressaoDiaria, Resultado } from '../../application/garagem/progressao-diaria.js';
+import type { Carteira } from '../../application/ports/carteira-repository.js';
 import type { Autenticacao } from '../conta/autenticacao.js';
 import { guardasDaConta } from '../conta/guardas.js';
 
 interface Opcoes {
   autenticacao: Autenticacao;
   loja: Loja;
+  progressao: ProgressaoDiaria;
   urlDoSite: string;
   emailsDoGodMode?: string[];
 }
@@ -31,17 +34,8 @@ const respostas = {
   409: erroSchema,
 };
 
-/** A carteira para a tela: a Oficina sempre aparece (com os baús de boas-vindas de quem chega). */
-function paraTela<T extends { creditos: number; pontos: number; inventario: InventarioDTO }>(
-  carteira: T,
-  godMode: boolean,
-) {
-  return {
-    creditos: carteira.creditos,
-    pontos: carteira.pontos,
-    inventario: { ...carteira.inventario, oficina: oficinaDe(carteira.inventario) },
-    godMode,
-  };
+function paraTela(carteira: Carteira, godMode: boolean) {
+  return { ...carteiraParaTela(carteira), godMode };
 }
 
 /** Responde o erro da loja com o status dele; outro erro segue para o tratamento geral. */
@@ -54,7 +48,10 @@ export async function responderErroDaGaragem(reply: FastifyReply, erro: unknown)
 }
 
 /** A carteira (/conta/carteira) e a loja de peças (/conta/loja/*). */
-export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...conta }) => {
+export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
+  app,
+  { loja, progressao, ...conta },
+) => {
   const { godModeDe, exigirOrigem, exigirUsuario } = guardasDaConta(conta);
 
   app.get(
@@ -73,8 +70,13 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
   const acoes = {
     comprar: (id: string, categoria: string, peca: string, godMode: boolean) =>
       loja.comprar(id, categoria, peca, { godMode }),
-    evoluir: (id: string, categoria: string, peca: string, godMode: boolean) =>
-      loja.evoluir(id, categoria, peca, { godMode }),
+    evoluir: (
+      id: string,
+      categoria: string,
+      peca: string,
+      godMode: boolean,
+      comFragmentos?: boolean,
+    ) => loja.evoluir(id, categoria, peca, { godMode, comFragmentos }),
     vender: (id: string, categoria: string, peca: string) => loja.vender(id, categoria, peca),
   };
 
@@ -83,7 +85,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
       `/conta/loja/${acao}`,
       {
         config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
-        schema: { body: pedidoDaLojaSchema, response: respostas },
+        schema: { body: pedidoDeEvolucaoSchema, response: respostas },
       },
       async (request, reply) => {
         if (!(await exigirOrigem(request, reply))) return reply;
@@ -99,6 +101,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
             request.body.categoria,
             request.body.peca,
             ligado,
+            request.body.comFragmentos,
           );
           return paraTela(carteira, ligado);
         } catch (erro) {
@@ -137,47 +140,68 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (app, { loja, ...c
     config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
   };
 
-  app.post(
-    '/conta/oficina/abrir',
-    {
-      ...pedidosDaOficina,
-      schema: { response: { ...respostas, 200: respostaDaAberturaSchema } },
-    },
+  app.get(
+    '/conta/diario',
+    { schema: { response: { 200: painelDiarioSchema, 401: erroSchema } } },
     async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
-
       const usuario = await exigirUsuario(request, reply);
       if (!usuario) return reply;
 
-      try {
-        const { carteira, abertura } = await loja.abrirBau(usuario.id);
-        return { carteira: paraTela(carteira, godModeDe(usuario).ligado), abertura };
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
+      reply.header('cache-control', 'no-store');
+
+      return progressao.painel(usuario.id);
     },
   );
 
-  app.post(
-    '/conta/oficina/forjar',
-    { ...pedidosDaOficina, schema: { body: pedidoDaLojaSchema, response: respostas } },
-    async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
+  /** Uma ação da progressão diária: responde a carteira e o painel novos. */
+  function acaoDiaria<Corpo extends z.ZodType>(
+    caminho: string,
+    corpo: Corpo,
+    executar: (id: string, corpo: z.output<Corpo>, godMode: boolean) => Promise<Resultado>,
+  ) {
+    app.post(
+      `/conta/diario/${caminho}`,
+      {
+        ...pedidosDaOficina,
+        schema: { body: corpo, response: { ...respostas, 200: respostaDiariaSchema } },
+      },
+      async (request, reply) => {
+        if (!(await exigirOrigem(request, reply))) return reply;
 
-      const usuario = await exigirUsuario(request, reply);
-      if (!usuario) return reply;
+        const usuario = await exigirUsuario(request, reply);
+        if (!usuario) return reply;
 
-      const { ligado } = godModeDe(usuario);
+        const { ligado } = godModeDe(usuario);
 
-      try {
-        const carteira = await loja.forjar(usuario.id, request.body.categoria, request.body.peca, {
-          godMode: ligado,
-        });
-        return paraTela(carteira, ligado);
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
-    },
+        try {
+          const { carteira, abertura, premio } = await executar(
+            usuario.id,
+            request.body as z.output<Corpo>,
+            ligado,
+          );
+          return {
+            carteira: paraTela(carteira, ligado),
+            diario: await progressao.painel(usuario.id),
+            abertura,
+            premio,
+          };
+        } catch (erro) {
+          return responderErroDaGaragem(reply, erro);
+        }
+      },
+    );
+  }
+
+  const semCorpo = z.unknown();
+  acaoDiaria('check-in', semCorpo, (id) => progressao.reivindicarRecompensaDiaria(id));
+  acaoDiaria('bau', pedidoDeBauSchema, (id, pedido, godMode) =>
+    progressao.abrirBau(id, pedido, { godMode }),
+  );
+  acaoDiaria('iniciar', z.object({ id: z.string().max(40) }), (id, pedido) =>
+    progressao.iniciarAbertura(id, pedido.id),
+  );
+  acaoDiaria('oferta', z.object({ id: z.string().max(100) }), (id, pedido, godMode) =>
+    progressao.comprarOfertaDiaria(id, pedido.id, { godMode }),
   );
 
   app.post(

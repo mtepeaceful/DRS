@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
-import { oficinaVazia, voltasDaCorrida } from '@drs/contracts';
+import { diarioVazio, HORA, oficinaVazia, voltasDaCorrida } from '@drs/contracts';
 import { buildApp } from '../../src/app.js';
 import type { EmailDaConta } from '../../src/application/ports/carteiro.js';
 import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
@@ -30,6 +30,7 @@ async function criarApp({
   carteiroQuebrado = false,
   emailsDoGodMode = [] as string[],
   sortear = undefined as (() => number) | undefined,
+  agora = undefined as (() => Date) | undefined,
 } = {}) {
   emails = [];
   lista = [];
@@ -50,7 +51,14 @@ async function criarApp({
     },
     {
       ...configuracaoDeTeste,
-      ...(sortear ? { relogioDasCorridas: { agora: () => new Date(), sortear } } : {}),
+      ...(sortear || agora
+        ? {
+            relogioDasCorridas: {
+              agora: agora ?? (() => new Date()),
+              sortear: sortear ?? Math.random,
+            },
+          }
+        : {}),
       conta: {
         urlDoSite: SITE,
         emailsDoGodMode,
@@ -86,6 +94,20 @@ function postar(url: string, payload: object, cookie?: string) {
     payload,
     headers: { origin: SITE, ...(cookie ? { cookie } : {}) },
   });
+}
+
+/** Põe cartas da asa dianteira na conta, como se tivessem saído nos baús. */
+function darCartas(cartas: Record<string, number>, fragmentos = 0) {
+  for (const guardada of carteiras.carteiras.values()) {
+    guardada.inventario = {
+      ...guardada.inventario,
+      oficina: {
+        ...(guardada.inventario.oficina ?? oficinaVazia()),
+        fragmentos,
+        cartas,
+      },
+    };
+  }
 }
 
 function cookieDe(resposta: { headers: Record<string, unknown> }) {
@@ -681,62 +703,53 @@ describe('loja da garagem', () => {
     expect((await carteira(cookie)).json().inventario.oficina.baus).toHaveLength(3);
   });
 
-  it('Oficina: abre os baús de boas-vindas, e sem baú recusa', async () => {
+  it('Oficina: abre os 3 baús de boas-vindas, e sem baú recusa', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
 
     for (let vez = 0; vez < 3; vez += 1) {
-      const aberto = await postar('/oficina/abrir', {}, cookie);
+      const aberto = await postar('/diario/bau', { tipo: 'guardado' }, cookie);
       expect(aberto.statusCode).toBe(200);
       expect(aberto.json()).toMatchObject({
-        abertura: { tipo: 'boas-vindas', resultado: expect.any(String) },
+        abertura: { bau: 'guardado' },
         carteira: { inventario: { oficina: { abertos: vez + 1 } } },
       });
+      expect(aberto.json().abertura.cartas.length).toBeGreaterThan(0);
     }
-    const oficina = (await carteira(cookie)).json().inventario.oficina;
-    expect(oficina.baus).toHaveLength(0);
-    expect(oficina.album.length).toBeGreaterThanOrEqual(1);
+    expect((await carteira(cookie)).json().inventario.oficina.baus).toHaveLength(0);
 
-    const semBau = await postar('/oficina/abrir', {}, cookie);
+    const semBau = await postar('/diario/bau', { tipo: 'guardado' }, cookie);
     expect(semBau.statusCode).toBe(409);
     expect(semBau.json()).toMatchObject({ codigo: 'SEM_BAU' });
     // Baús de teste só no god mode.
     expect((await postar('/oficina/baus-de-teste', {}, cookie)).statusCode).toBe(403);
   });
 
-  it('Oficina: evoluir além do nível 2 pede maestria, e a forja pede fragmentos', async () => {
+  it('Oficina: melhorar pede cartas, e os fragmentos completam as que faltam', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
     const pedido = { categoria: 'asa-dianteira', peca: 'carga' };
+    const chave = 'asa-dianteira:carga';
 
     await postar('/loja/comprar', pedido, cookie);
     for (const guardada of carteiras.carteiras.values()) guardada.creditos = 10_000;
-    expect((await postar('/loja/evoluir', pedido, cookie)).statusCode).toBe(200);
-    const semMaestria = await postar('/loja/evoluir', pedido, cookie);
-    expect(semMaestria.json()).toMatchObject({ codigo: 'FALTA_MAESTRIA' });
+    const semCartas = await postar('/loja/evoluir', pedido, cookie);
+    expect(semCartas.statusCode).toBe(409);
+    expect(semCartas.json()).toMatchObject({ codigo: 'FALTAM_CARTAS' });
 
-    const semFragmentos = await postar('/oficina/forjar', pedido, cookie);
-    expect(semFragmentos.json()).toMatchObject({ codigo: 'FALTAM_FRAGMENTOS' });
-
-    for (const guardada of carteiras.carteiras.values()) {
-      guardada.inventario = {
-        ...guardada.inventario,
-        oficina: {
-          ...(guardada.inventario.oficina ?? oficinaVazia()),
-          fragmentos: 70,
-          maestria: { 'asa-dianteira:carga': 200 },
-        },
-      };
-    }
+    darCartas({ [chave]: 7 });
     expect((await postar('/loja/evoluir', pedido, cookie)).json()).toMatchObject({
-      inventario: { pecas: { 'asa-dianteira:carga': 3 } },
+      inventario: { pecas: { [chave]: 2 }, oficina: { cartas: { [chave]: 2 } } },
     });
-    expect((await postar('/oficina/forjar', pedido, cookie)).json()).toMatchObject({
-      inventario: { oficina: { fragmentos: 10, raridades: { 'asa-dianteira:carga': 'rara' } } },
+
+    darCartas({ [chave]: 8 }, 100);
+    expect((await postar('/loja/evoluir', pedido, cookie)).json()).toMatchObject({
+      codigo: 'FALTAM_CARTAS',
     });
-    expect(
-      (await postar('/oficina/usar', { ...pedido, raridade: 'comum' }, cookie)).json(),
-    ).toMatchObject({ inventario: { oficina: { emUso: { 'asa-dianteira:carga': 'comum' } } } });
+    const completada = await postar('/loja/evoluir', { ...pedido, comFragmentos: true }, cookie);
+    expect(completada.json()).toMatchObject({ inventario: { pecas: { [chave]: 3 } } });
+    expect(completada.json().inventario.oficina.fragmentos).toBeLessThan(100);
+
     expect(
       (await postar('/oficina/usar', { ...pedido, raridade: 'epica' }, cookie)).json(),
     ).toMatchObject({ codigo: 'RARIDADE_QUE_NAO_TEM' });
@@ -763,6 +776,7 @@ describe('loja da garagem', () => {
     );
     expect(repetida.json()).toMatchObject({ codigo: 'JA_TEM_A_PECA' });
 
+    darCartas({ 'asa-dianteira:carga': 5 });
     const evoluida = await postar(
       '/loja/evoluir',
       { categoria: 'asa-dianteira', peca: 'carga' },
@@ -841,6 +855,7 @@ describe('loja da garagem', () => {
     }
     expect((await guardar(cookie, { vagas: [noTeto, null], exposto: 0 })).statusCode).toBe(200);
 
+    darCartas({ 'asa-dianteira:evolucao': 5 });
     const evoluida = await postar(
       '/loja/evoluir',
       { categoria: 'asa-dianteira', peca: 'evolucao' },
@@ -904,6 +919,163 @@ describe('loja da garagem', () => {
 
     const teste = await postar('/oficina/baus-de-teste', {}, cookie);
     expect(teste.json().inventario.oficina.baus).toHaveLength(13);
+  });
+});
+
+describe('progressão diária', () => {
+  // 15h em Brasília: o dia vira 9 horas depois.
+  const INICIO = Date.UTC(2026, 11, 10, 18);
+  let instante: number;
+
+  async function entrar() {
+    instante = INICIO;
+    await criarApp({ agora: () => new Date(instante) });
+    return cookieDe(await cadastrar());
+  }
+
+  async function painel(cookie: string) {
+    return (await app.inject({ method: 'GET', url: '/conta/diario', headers: { cookie } })).json();
+  }
+
+  function comVaga(tipo: 'comum' | 'ouro', id = 'v1') {
+    for (const guardada of carteiras.carteiras.values()) {
+      const diario = guardada.inventario.diario ?? diarioVazio();
+      const livre = diario.vagas.indexOf(null);
+      const vagas = diario.vagas.map((vaga, indice) =>
+        indice === livre ? { id, tipo, ganhoEm: instante, abreEm: null } : vaga,
+      );
+      guardada.inventario = { ...guardada.inventario, diario: { ...diario, vagas } };
+    }
+  }
+
+  it('pede conta e recusa outra origem', async () => {
+    const cookie = await entrar();
+
+    expect((await app.inject({ method: 'GET', url: '/conta/diario' })).statusCode).toBe(401);
+    expect((await postar('/diario/check-in', {})).statusCode).toBe(401);
+    const deFora = await app.inject({
+      method: 'POST',
+      url: '/conta/diario/check-in',
+      payload: {},
+      headers: { origin: 'https://outro.exemplo', cookie },
+    });
+    expect(deFora.statusCode).toBe(403);
+  });
+
+  it('o baú grátis abre uma vez a cada 24 horas do servidor', async () => {
+    const cookie = await entrar();
+    const abrir = () => postar('/diario/bau', { tipo: 'diario' }, cookie);
+
+    expect((await painel(cookie)).bauGratis.pronto).toBe(true);
+    const primeiro = (await abrir()).json();
+    expect(primeiro.abertura.bau).toBe('diario');
+    expect(primeiro.diario.bauGratis).toEqual({ pronto: false, prontoEm: INICIO + 24 * HORA });
+
+    instante += 24 * HORA - 1;
+    expect((await abrir()).json()).toMatchObject({ codigo: 'BAU_AINDA_NAO' });
+    instante += 1;
+    expect((await abrir()).statusCode).toBe(200);
+  });
+
+  it('dois pedidos juntos não abrem o baú grátis duas vezes', async () => {
+    const cookie = await entrar();
+    const respostas = await Promise.all(
+      [1, 2, 3].map(() => postar('/diario/bau', { tipo: 'diario' }, cookie)),
+    );
+
+    expect(respostas.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409, 409]);
+  });
+
+  it('o check-in anda um dia por vez, dá o lendário no 7º e recomeça para quem falta', async () => {
+    const cookie = await entrar();
+    const resgatar = () => postar('/diario/check-in', {}, cookie);
+
+    const primeiro = (await resgatar()).json();
+    expect(primeiro).toMatchObject({
+      premio: { tipo: 'creditos', quantos: 60 },
+      carteira: { creditos: 860 },
+      diario: { checkIn: { dia: 1, resgatado: true } },
+    });
+    expect((await resgatar()).json()).toMatchObject({ codigo: 'JA_RESGATOU_HOJE' });
+
+    let ultimo = primeiro;
+    for (let dia = 2; dia <= 7; dia += 1) {
+      instante += 24 * HORA;
+      ultimo = (await resgatar()).json();
+      expect(ultimo.diario.checkIn).toMatchObject({ dia, sequencia: dia });
+    }
+    expect(ultimo.abertura.bau).toBe('lendario');
+    expect(['epica', 'lendaria', 'mitica']).toContain(ultimo.abertura.cartas[0].raridade);
+
+    instante += 48 * HORA;
+    expect((await painel(cookie)).checkIn).toMatchObject({ dia: 1, resgatado: false });
+    expect((await resgatar()).json().diario.checkIn).toMatchObject({ dia: 1, sequencia: 1 });
+  });
+
+  it('o Baú do Patrocinador só abre com os 3 contratos cumpridos', async () => {
+    const cookie = await entrar();
+
+    expect((await painel(cookie)).contratos.lista).toHaveLength(3);
+    expect((await postar('/diario/bau', { tipo: 'patrocinador' }, cookie)).json()).toMatchObject({
+      codigo: 'FALTA_CONTRATO',
+    });
+  });
+
+  it('a vaga conta o tempo no servidor, um baú por vez, e dá para pagar para abrir já', async () => {
+    const cookie = await entrar();
+    await painel(cookie);
+    await postar('/diario/check-in', {}, cookie);
+    comVaga('comum', 'v1');
+    comVaga('ouro', 'v2');
+    const abrir = (id: string, pagar = false) =>
+      postar('/diario/bau', { tipo: 'vaga', id, pagar }, cookie);
+
+    expect((await abrir('v1')).json()).toMatchObject({ codigo: 'BAU_AINDA_NAO' });
+    const iniciado = (await postar('/diario/iniciar', { id: 'v1' }, cookie)).json();
+    expect(iniciado.diario.vagas[0]).toMatchObject({
+      estado: 'abrindo',
+      abreEm: INICIO + 3 * HORA,
+    });
+    expect((await postar('/diario/iniciar', { id: 'v2' }, cookie)).json()).toMatchObject({
+      codigo: 'JA_TEM_BAU_ABRINDO',
+    });
+
+    instante += 3 * HORA;
+    const pronto = (await abrir('v1')).json();
+    expect(pronto).toMatchObject({ abertura: { bau: 'comum' }, carteira: { creditos: 860 } });
+    expect(pronto.diario.vagas[0]).toBeNull();
+    expect((await abrir('v1')).json()).toMatchObject({ codigo: 'SEM_BAU' });
+
+    // 8 horas fechadas a 30 CR cada.
+    const pago = (await abrir('v2', true)).json();
+    expect(pago).toMatchObject({ abertura: { bau: 'ouro' }, carteira: { creditos: 620 } });
+  });
+
+  it('a loja do dia vende até acabar o estoque e troca na virada do dia', async () => {
+    const cookie = await entrar();
+    await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
+    for (const guardada of carteiras.carteiras.values()) guardada.creditos = 10_000;
+    instante += 24 * HORA;
+    const { ofertas } = await painel(cookie);
+    const cartas = ofertas.find((oferta: { tipo: string }) => oferta.tipo === 'cartas');
+    const nova = ofertas.find((oferta: { tipo: string }) => oferta.tipo === 'peca');
+    const comprar = (id: string) => postar('/diario/oferta', { id }, cookie);
+
+    expect(ofertas).toHaveLength(4);
+    // A 1ª compra cumpre o contrato da garagem, que hoje está na lista (+50 CR).
+    for (let vez = 1; vez <= cartas.estoque; vez += 1) {
+      expect((await comprar(cartas.id)).json().carteira).toMatchObject({
+        creditos: 10_050 - vez * cartas.preco,
+        inventario: { oficina: { cartas: { 'asa-dianteira:carga': vez } } },
+      });
+    }
+    expect((await comprar(cartas.id)).json()).toMatchObject({ codigo: 'OFERTA_ESGOTADA' });
+    expect((await comprar(nova.id)).json().carteira.inventario.pecas).toMatchObject({
+      [`${nova.categoria}:${nova.peca}`]: 1,
+    });
+
+    instante += 24 * HORA;
+    expect((await comprar(cartas.id)).json()).toMatchObject({ codigo: 'OFERTA_EXPIRADA' });
   });
 });
 
@@ -981,11 +1153,10 @@ describe('corridas ao vivo', () => {
     return { cookie, oficina: (await correr(cookie)).fim.oficina };
   }
 
-  it('Oficina: a corrida dá o baú do dia e maestria às peças do carro', async () => {
+  it('Oficina: a corrida põe um baú na vaga e dá rodagem às peças do carro', async () => {
     const { cookie, oficina } = await correrNaOficina(0.5);
 
-    expect(oficina.baus).toContain('dia');
-    expect(oficina.fechados).toBe(3 + oficina.baus.length);
+    expect(oficina).toMatchObject({ bau: expect.any(String), semVaga: false, vagas: 1 });
     expect(oficina.maestria).toEqual([
       expect.objectContaining({
         categoria: 'asa-traseira',
@@ -994,15 +1165,26 @@ describe('corridas ao vivo', () => {
         voltas: VOLTAS,
       }),
     ]);
+
+    for (const guardada of carteiras.carteiras.values()) {
+      const diario = guardada.inventario.diario ?? diarioVazio();
+      const cheia = diario.vagas.map((_vaga, indice) => ({
+        id: `cheia-${indice}`,
+        tipo: 'comum' as const,
+        ganhoEm: 0,
+        abreEm: null,
+      }));
+      guardada.inventario = { ...guardada.inventario, diario: { ...diario, vagas: cheia } };
+    }
     const segunda = await correr(cookie);
-    expect(segunda.fim.oficina.baus).not.toContain('dia');
+    expect(segunda.fim.oficina).toMatchObject({ bau: null, semVaga: true, vagas: 4 });
   });
 
-  it('Oficina: o carro que para cedo ganha o baú e só a maestria das voltas que andou', async () => {
+  it('Oficina: quem abandona não ganha baú, só a rodagem das voltas que andou', async () => {
     // Com este sorteio o carro abandona na volta 2.
     const { oficina } = await correrNaOficina(0.7);
 
-    expect(oficina.baus).toContain('dia');
+    expect(oficina).toMatchObject({ bau: null, semVaga: false, vagas: 0 });
     expect(oficina.maestria).toEqual([
       expect.objectContaining({ peca: 'arrasto', antes: 0, voltas: 2, depois: 2 }),
     ]);

@@ -234,4 +234,25 @@ export const EFEITOS_PROVADOS: Record<string, EfeitoProvado> = {
     posicoes: 0.2,
     quebra: 0,
   },
+  'rodas:leves': {
+    reta: -0.08,
+    mista: -0.09,
+    travada: -0.13,
+    posicoes: 1.2,
+    quebra: 0,
+  },
+  'rodas:aquecimento': {
+    reta: -0.03,
+    mista: -0.1,
+    travada: -0.1,
+    posicoes: 1.1,
+    quebra: 0,
+  },
+  'rodas:rigidas': {
+    reta: -0.11,
+    mista: -0.14,
+    travada: -0.22,
+    posicoes: 1.9,
+    quebra: 0,
+  },
 };

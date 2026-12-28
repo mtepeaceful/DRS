@@ -57,7 +57,8 @@ const TRIANGULOS_DA_LEVE = 8000;
 // Pelo mesmo motivo, a borda do pneu quase não pode sair do lugar.
 const MINIMO_NA_RODA = { MAT_TIRE: 600, MAT_RIM: 200 };
 // Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
-const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000 };
+// O kart traz as opções do kit no mesmo arquivo, e só uma de cada aparece.
+const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000, kart: 16000 };
 const TEXTURA_DA_LEVE = 256;
 
 const antes = existsSync(LISTA) ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};

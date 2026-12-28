@@ -14,6 +14,7 @@ import './tracado3d';
 import './chao';
 import './muros';
 import './arquibancadas';
+import './predio-dos-boxes';
 import './marcos';
 import './paisagem';
 import './sinalizacao';

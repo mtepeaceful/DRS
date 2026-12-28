@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CHAO, CHUVA, MEIA, hora } from './contexto';
+import { CHAO, CHUVA, MEIA, NOVO, hora } from './contexto';
 import { cena } from './cena';
 import { NOITE } from './ceu';
 import { QUALIDADE } from './qualidade';
@@ -101,16 +101,20 @@ if (QUALIDADE.publico3d && ARQUIBANCADAS.length) {
     m.decompose(pos, giro, escala);
     for (let fila = 0; fila < 10; fila += 1)
       for (let k = 0; k < 22; k += 1) {
-        if (acaso() < 0.22) continue; // lugares vagos
+        if (acaso() < (NOVO ? 0.74 : 0.22) || (NOVO && k < 2)) continue; // lugares vagos (e a escada)
         local.set((k + 0.5) / 22 - 0.5 + (acaso() - 0.5) * 0.012, 0.5 + fila * 0.5, -fila / 10);
         local.applyMatrix4(m);
         const corpo = new THREE.Matrix4().compose(local.clone(), giro, um);
         corpos.push(corpo);
         // Camisas: muitas das cores das equipes, o resto variado.
         camisas.push(
-          acaso() < 0.55
+          acaso() < (NOVO ? 0.15 : 0.55)
             ? new THREE.Color(CORES_DOS_BOXES[Math.floor(acaso() * CORES_DOS_BOXES.length)]!)
-            : new THREE.Color().setHSL(acaso(), 0.3 + acaso() * 0.5, 0.3 + acaso() * 0.45),
+            : new THREE.Color().setHSL(
+                acaso(),
+                NOVO ? 0.05 + acaso() * 0.3 : 0.3 + acaso() * 0.5,
+                NOVO ? 0.08 + acaso() * 0.4 : 0.3 + acaso() * 0.45,
+              ),
         );
         peles.push(new THREE.Color(PELES[Math.floor(acaso() * PELES.length)]!));
         if (acaso() < 0.06) {

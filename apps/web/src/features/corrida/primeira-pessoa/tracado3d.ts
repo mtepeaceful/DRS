@@ -5,6 +5,7 @@ import {
   ID,
   N,
   NX,
+  NOVO,
   NZ,
   PASSO,
   TX,
@@ -315,6 +316,9 @@ for (const l of [1, -1] as const) {
   for (let k = 0; k < N; k += 1) {
     if (RUA) desejo[k] = meia(k) + 2.2 + (ZEBRA[l][k] ? 1.2 : 0);
     // Muro perto da pista (o que dá a sensação de velocidade): 6 m nas retas, logo depois da brita nas curvas.
+    else if (NOVO)
+      // Grama de sobra na reta e, na curva, mais fundo depois da brita (cabem os pneus).
+      desejo[k] = Math.max(meia(k) + 7.5, meia(k) + 3 + em(BRITA[l], k) * 1.1 + 6);
     else desejo[k] = Math.max(meia(k) + 6, meia(k) + 3 + em(BRITA[l], k) + 4);
   }
   const liso = suavizar(desejo, 6, 2);

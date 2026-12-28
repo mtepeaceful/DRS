@@ -1,7 +1,7 @@
 // 1ª pessoa: Muros, propaganda, guard-rail, alambrado, postes e pneus.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
-import { ALTURA, N, NX, NZ, PASSO, X, Z, em } from './contexto';
+import { ALTURA, N, NOVO, NX, NZ, PASSO, X, Z, em } from './contexto';
 import { cena, leve } from './cena';
 import { QUALIDADE } from './qualidade';
 import { normalDe, paraTextura, tela } from './texturas';
@@ -106,6 +106,17 @@ export const placaPub = (() => {
     ['#111111', '#f5d000', 'PIRELLI'],
     ['#e10600', '#ffffff', 'PIT POP'],
   ];
+  if (NOVO) {
+    // Muro de uma cor só, com um nome aqui e outro ali.
+    cores.splice(
+      0,
+      4,
+      [NOVO.muro, '#f2f2ee', 'PIRELLI'],
+      [NOVO.muro, '#f2f2ee', ''],
+      [NOVO.muro, '#f2f2ee', 'DRS'],
+      [NOVO.muro, '#f2f2ee', ''],
+    );
+  }
   cores.forEach(([fundo, letra, texto], k) => {
     g.fillStyle = fundo!;
     g.fillRect(k * 128, 0, 128, 512);
@@ -129,6 +140,8 @@ export const lonaPub = (() => {
     ['#f5d000', '#111111', 'PIRELLI'],
     ['#111111', '#f5d000', 'P ZERO'],
   ];
+  if (NOVO)
+    blocos.splice(0, 2, [NOVO.muro, '#f2f2ee', 'PIRELLI'], [NOVO.muro, '#f2f2ee', 'P ZERO']);
   blocos.forEach(([fundo, letra, texto], k) => {
     g.fillStyle = fundo!;
     g.fillRect(k * 256, 0, 256, 512);
@@ -167,13 +180,39 @@ export const comMuro = (l: 1 | -1, i: number) => {
   // Em Zandvoort o trecho vizinho passa por cima do prédio, e precisa do muro dele.
   return !baia || Math.abs(em(ALTURA, i) - baia.y) > 3;
 };
+/** Onde o muro é de concreto com propaganda: na reta dos boxes e nas curvas. O resto é guard-rail. */
+const COM_PLACA = { 1: new Uint8Array(N).fill(1), [-1]: new Uint8Array(N).fill(1) } as Record<
+  1 | -1,
+  Uint8Array
+>;
+if (NOVO)
+  for (const l of [1, -1] as const)
+    for (let i = 0; i < N; i += 1) {
+      let sim = Math.min(i, N - i) * PASSO < 420 || (l === PIT_L && pitDist(i) !== null);
+      for (let d = -24; d <= 24 && !sim; d += 4) sim = em(BRITA[l], i + d) > 6;
+      COM_PLACA[l][i] = sim ? 1 : 0;
+    }
+const comPlaca = (l: 1 | -1, i: number) => em(COM_PLACA[l], i) === 1;
 export const MSAA = !leve;
 for (const l of [1, -1] as const) {
   // Concreto com placas de propaganda (a face para a pista).
   const onde = (i: number) => comMuro(l, i);
-  fita(l, 0, 1.0, std({ map: placaPub, roughness: 0.7 }), 0.25, 1 / 14, undefined, onde);
+  fita(
+    l,
+    0,
+    1.0,
+    std({ map: placaPub, roughness: 0.7 }),
+    0.25,
+    1 / 14,
+    undefined,
+    (i) => onde(i) && comPlaca(l, i),
+  );
+  if (NOVO)
+    // Três lâminas de aço, uma em cima da outra, no lugar do concreto.
+    for (const y of [0.28, 0.64, 1.0])
+      fita(l, y, y + 0.31, acoW, 0.05, 0.25, undefined, (i) => onde(i) && !comPlaca(l, i));
   // Guard-rail duplo por cima (na rua o muro é só concreto + alambrado).
-  if (!RUA) {
+  if (!RUA && !NOVO) {
     fita(l, 1.0, 1.25, acoW, 0.05, 0.25, undefined, onde);
     fita(l, 1.32, 1.55, acoW, 0.05, 0.25, undefined, onde);
   }
@@ -206,7 +245,9 @@ for (const l of [1, -1] as const) {
     GRADE - 0.03,
     1 / 8,
     undefined,
-    (i) => comMuro(l, i) && Math.floor(i / bloco) % 5 < 3,
+    (i) =>
+      comMuro(l, i) &&
+      (NOVO ? comPlaca(l, i) && Math.floor(i / bloco) % 6 === 0 : Math.floor(i / bloco) % 5 < 3),
   );
 }
 // O pit lane: a face de trás do muro dos boxes e o muro de fora, da ponta do muro dos boxes
@@ -241,7 +282,7 @@ for (const l of [1, -1] as const) {
         postes.push(
           new THREE.Matrix4().makeTranslation(em(X, i) + NX(i) * d, 2.2, em(Z, i) + NZ(i) * d),
         );
-      if (!RUA && em(BRITA[l], i) > 6 && !leve && livre) {
+      if (!NOVO && !RUA && em(BRITA[l], i) > 6 && !leve && livre) {
         for (let h = 0; h < 3; h += 1) {
           const dd = l * (muroEm(l, i) - 0.5);
           pneus.push(
@@ -271,5 +312,66 @@ for (const l of [1, -1] as const) {
     pneus.forEach((m, k) => pneu.setMatrixAt(k, m));
     pneu.castShadow = true;
     cena.add(pneu);
+  }
+}
+// Visual novo: a barreira de pneus de verdade, em duas fileiras de pilhas amarradas.
+if (NOVO && !leve) {
+  const pilhas: THREE.Matrix4[] = [];
+  const tons: THREE.Color[] = [];
+  const LADO = 0.62;
+  for (const l of [1, -1] as const)
+    for (let i = 0; i < N; i += 1) {
+      if (em(BRITA[l], i) <= 6 || !comMuro(l, i)) continue;
+      for (let fila = 0; fila < 2; fila += 1) {
+        const d = l * (muroEm(l, i) - 0.4 - fila * LADO);
+        const d2 = l * (muroEm(l, i + 1) - 0.4 - fila * LADO);
+        const a = new THREE.Vector3(em(X, i) + NX(i) * d, em(ALTURA, i), em(Z, i) + NZ(i) * d);
+        const b = new THREE.Vector3(
+          em(X, i + 1) + NX(i + 1) * d2,
+          em(ALTURA, i + 1),
+          em(Z, i + 1) + NZ(i + 1) * d2,
+        );
+        const n = Math.max(1, Math.round(a.distanceTo(b) / LADO));
+        for (let k = 0; k < n; k += 1) {
+          const p = a.clone().lerp(b, k / n);
+          pilhas.push(new THREE.Matrix4().makeTranslation(p.x, p.y, p.z));
+          // Blocos brancos e vermelhos na fila da frente, como nas curvas de verdade.
+          const bloco = Math.floor(i / 3) % 6;
+          tons.push(
+            new THREE.Color(
+              fila && bloco === 0 ? '#c9c8c3' : fila && bloco === 3 ? '#a02824' : '#26262a',
+            ),
+          );
+        }
+      }
+    }
+  if (pilhas.length) {
+    // Quatro pneus empilhados: um tubo leve, com o vão entre um pneu e outro na textura.
+    const [c, g] = tela(64);
+    for (let k = 0; k < 4; k += 1) {
+      const grad = g.createLinearGradient(0, k * 16, 0, k * 16 + 16);
+      for (const [onde, tom] of [
+        [0, '#2a2a2a'],
+        [0.25, '#e8e8e8'],
+        [0.6, '#ffffff'],
+        [1, '#2a2a2a'],
+      ] as const)
+        grad.addColorStop(onde, tom);
+      g.fillStyle = grad;
+      g.fillRect(0, k * 16, 64, 16);
+    }
+    const pilha = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.31, 0.31, 1.08, 8, 1).translate(0, 0.54, 0),
+      std({ map: paraTextura(c), roughness: 0.9 }),
+      pilhas.length,
+    );
+    pilhas.forEach((m, k) => {
+      pilha.setMatrixAt(k, m);
+      pilha.setColorAt(k, tons[k]!);
+    });
+    pilha.receiveShadow = true;
+    pilha.userData.porAmostra = true;
+    pilha.computeBoundingSphere();
+    cena.add(pilha);
   }
 }

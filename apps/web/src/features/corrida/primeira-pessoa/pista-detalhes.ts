@@ -14,6 +14,7 @@ import {
   LINHA_LISA,
   N,
   NX,
+  NOVO,
   NZ,
   PASSO,
   REAL,
@@ -222,6 +223,12 @@ asfaltoPista.needsUpdate = true;
     g.fillRect(acaso() ** 1.7 * L, acaso() * L, 1.5 + acaso() * 5, L * (0.1 + acaso() * 0.4));
   }
   // Tinta lascada nas quinas das lombadas.
+  if (NOVO)
+    // Anos de sol e borracha: a tinta desbota em manchas.
+    for (let k = 0; k < 260; k += 1) {
+      g.fillStyle = `rgba(${acaso() < 0.5 ? '60,58,56' : '150,146,138'},${0.05 + acaso() * 0.12})`;
+      g.fillRect(acaso() * L, acaso() * L, 6 + acaso() * 34, 3 + acaso() * 12);
+    }
   for (let k = 0; k < 160; k += 1) {
     g.fillStyle = `rgba(96,94,90,${0.2 + acaso() * 0.4})`;
     const lombada = Math.floor(acaso() * 8) * (L / 8);
@@ -329,7 +336,8 @@ CORES_DOS_SETORES.forEach((cor, setor) => {
 // ---------- números pintados no grid ----------
 {
   const vaga = gridDaPista(pista).metros;
-  const geo = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
+  const lado = NOVO ? 0.9 : 1.5;
+  const geo = new THREE.PlaneGeometry(lado, lado).rotateX(-Math.PI / 2);
   for (let k = 0; k < VAGAS_NO_GRID; k += 1) {
     const [c, g] = tela(128);
     g.clearRect(0, 0, 128, 128);
@@ -389,7 +397,8 @@ const chaoEm = (x: number, z: number, i: number) =>
 const temEscape = (l: 1 | -1, i: number) => em(BRITA[l], i) > 0.5 && britaFim(l, i) > meia(i) + 2.5;
 const temBrita = (l: 1 | -1, i: number) => temEscape(l, i) && !ESCAPE_ASFALTO[i];
 /** Onde acaba o que é pintado ao lado da pista (zebra e faixa verde), a partir do meio dela. */
-const depoisDaPintura = (l: 1 | -1, i: number) => meia(i) + (temFaixaVerde(l, i) ? 4.3 : 1.7);
+const depoisDaPintura = (l: 1 | -1, i: number) =>
+  meia(i) + (temFaixaVerde(l, i) ? (NOVO ? 2.4 : 4.3) : 1.7);
 const q = new THREE.Quaternion();
 const eixoY = new THREE.Vector3(0, 1, 0);
 const escala = new THREE.Vector3();
@@ -479,7 +488,11 @@ if (QUALIDADE.tufos > 0 && !RUA && !AREIA) {
     f.translate(Math.cos(k * 2.4) * 0.05, 0, Math.sin(k * 2.4) * 0.05);
     folhas.push(f);
   }
-  const material = std({ color: '#79a852', roughness: 0.9, vertexColors: true });
+  const material = std({
+    color: NOVO ? NOVO.grama[1] : '#79a852',
+    roughness: 0.9,
+    vertexColors: true,
+  });
   material.onBeforeCompile = (s) => {
     s.uniforms.tempo = tempo;
     s.vertexShader = s.vertexShader

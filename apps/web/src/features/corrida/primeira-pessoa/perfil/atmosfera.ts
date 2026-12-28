@@ -88,7 +88,7 @@ export const ATMOSFERA_POR_CIRCUITO: AjustesPorCircuito<PerfilDaAtmosfera> = {
   villeneuve: seco('sol', { giroDoCeu: -60 }),
   // Maresia: o ar claro por cima do porto.
   monaco: seco('sol', { giroDoCeu: 40, nevoa: { densidade: 0.0014, tom: '#f4f9ff' } }),
-  catalunya: seco('sol', { giroDoCeu: 150 }),
+  catalunya: seco('sol', { giroDoCeu: 150, nevoa: { densidade: 0.00045 } }),
   // Alpes: ar fino, a serra nítida e sem névoa baixa.
   red_bull_ring: seco('sol', { giroDoCeu: 90, nevoa: { densidade: 0.0007, baixa: 0.15 } }),
   // Verão inglês: céu fechado e luz macia.

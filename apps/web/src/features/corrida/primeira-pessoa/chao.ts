@@ -1,6 +1,7 @@
 // 1ª pessoa: Chão, água, brita, escape, asfalto, linhas, grid e zebras.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { gridDaPista } from '../ao-vivo/quadro';
 import { VAGAS_NO_GRID } from '../ao-vivo/relogio';
 import {
@@ -12,6 +13,7 @@ import {
   MEIA,
   N,
   NX,
+  NOVO,
   NZ,
   PASSO,
   REAL,
@@ -55,9 +57,11 @@ import {
   mx,
   mz,
   LANE,
+  LIVRE,
   FUNDO_DA_BAIA,
   MEIA_DO_PIT_LANE,
   amostraDoPit,
+  anguloDa,
   cabeGaragem,
   naFrenteDosBoxes,
   pitDist,
@@ -144,6 +148,72 @@ let relevo3d: {
   colunas: number;
 } | null = null;
 
+/**
+ * A grama do visual novo: a cor vem de três tons em manchas de vários tamanhos (a foto entra só
+ * como grão, em duas escalas, e o olho não acha o carimbo). Longe da pista viram campos: um
+ * retalho de plantações com estradinhas de terra, no lugar do verde liso.
+ */
+function campoVivo(m: THREE.MeshStandardMaterial) {
+  const cores = [...NOVO!.grama, ...NOVO!.campos].map((c) => new THREE.Color(c));
+  m.onBeforeCompile = (s) => {
+    s.uniforms.molhado = CHAO_VIVO.molhado;
+    s.uniforms.detalhe = CHAO_VIVO.detalhe;
+    s.uniforms.tons = { value: cores };
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vMundo;\nattribute float aPerto;\nvarying float vPerto;',
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed,1.0)).xyz;\nvPerto = aPerto;',
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vMundo; varying float vPerto;
+        uniform float molhado; uniform sampler2D detalhe; uniform vec3 tons[7];
+        float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec2 p = vMundo.xz;
+        // O grão: a foto em duas escalas (a segunda girada), pela claridade dela.
+        vec3 g1 = texture2D(map, vMapUv).rgb;
+        vec3 g2 = texture2D(map, vec2(vMapUv.y, -vMapUv.x) * 0.23 + 0.37).rgb;
+        vec3 media = textureLod(map, vMapUv, 12.0).rgb;
+        float grao = dot(mix(g1, g2, 0.45), vec3(0.33)) / max(0.001, dot(media, vec3(0.33)));
+        vec4 grande = texture2D(detalhe, p / 210.0);
+        vec4 medio = texture2D(detalhe, p.yx / 47.0 + 0.31);
+        vec4 fino = texture2D(detalhe, p / 9.0 + 0.7);
+        float seca = smoothstep(0.38, 0.68, grande.r * 0.45 + medio.r * 0.35 + fino.r * 0.2);
+        float mato = smoothstep(0.5, 0.74, medio.g * 0.5 + grande.b * 0.2 + fino.g * 0.3);
+        vec3 perto = mix(mix(tons[0], tons[1], seca * 0.75), tons[2], mato * 0.7);
+        // Campos: talhões tortos de tamanhos diferentes, cada um com a sua cor e os seus sulcos.
+        vec2 q = vec2(p.x * 0.86 + p.y * 0.5, p.y * 0.86 - p.x * 0.5) + (grande.rg - 0.5) * 12.0;
+        float linha = floor(q.y / 105.0);
+        vec2 c = vec2(q.x / (120.0 + 90.0 * h2(vec2(linha, 5.0))) + h2(vec2(linha, 1.0)), q.y / 105.0);
+        vec2 qual = floor(c); float sorte = h2(qual + 3.0);
+        vec3 campo = sorte < 0.3 ? tons[3] : sorte < 0.55 ? tons[4] : sorte < 0.85 ? tons[5] : tons[6];
+        float sulco = sin((h2(qual) > 0.5 ? q.x : q.y) * 1.6);
+        campo *= 1.0 + sulco * 0.07 * smoothstep(1.2, 0.3, fwidth(q.x) + fwidth(q.y));
+        campo *= 0.82 + 0.36 * (medio.r * 0.6 + fino.r * 0.4);
+        vec2 b = min(fract(c), 1.0 - fract(c)) * vec2(160.0, 105.0);
+        campo = mix(tons[2], campo, smoothstep(1.0, 5.0, min(b.x, b.y)));
+        vec3 cor = mix(campo, perto, vPerto) * mix(1.0, grao, 0.65);
+        diffuseColor.rgb = cor * (0.8 + 0.4 * grande.g) * diffuse;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        diffuseColor.rgb *= 1.0 - molhado * 0.28;
+        roughnessFactor = mix(roughnessFactor, 0.6, molhado);`,
+      );
+  };
+  m.customProgramCacheKey = () => 'campo-vivo';
+}
+
 // Chão de fora: grama (parque, campo, floresta), areia (deserto, dunas) ou calçada (rua).
 {
   const g = new THREE.PlaneGeometry(9000, 9000);
@@ -175,35 +245,39 @@ let relevo3d: {
   if (grama) m.normalScale.set(0.55, 0.55);
   if (grama && QUALIDADE.fotos) {
     // Foto de grama (detalhe em cinza): a cor vem do material, o tom muda pela mancha.
-    trocarQuandoChegar(m, 'map', 'grama_cor', () => m.color.setRGB(0.09, 0.26, 0.05));
+    trocarQuandoChegar(m, 'map', 'grama_cor', () => {
+      if (!NOVO) m.color.setRGB(0.09, 0.26, 0.05);
+    });
     trocarQuandoChegar(m, 'normalMap', 'grama_normal');
   } else if (QUALIDADE.fotos) {
     trocarQuandoChegar(m, 'normalMap', 'asfalto_normal');
   }
-  m.onBeforeCompile = (s) => {
-    s.uniforms.molhado = CHAO_VIVO.molhado;
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
-      .replace(
-        '#include <worldpos_vertex>',
-        '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed,1.0)).xyz;',
-      );
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>\nvarying vec3 vMundo;\nuniform float molhado;\nfloat h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`,
-      )
-      .replace(
-        '#include <map_fragment>',
-        grama
-          ? `#include <map_fragment>\nfloat faixaCorte = step(0.5, fract(vMundo.x/14.0));\nfloat mancha = vn(vMundo.xz/90.0)*0.6+vn(vMundo.xz/23.0)*0.4;\ndiffuseColor.rgb *= mix(0.86,1.08,faixaCorte*0.5+mancha*0.5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.15,1.05,0.7), smoothstep(0.55,0.85,mancha)*0.5);\n// Terceiro tom: verde-escuro (grama alta e úmida) em manchas grandes.\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.72,0.88,0.68), smoothstep(0.52,0.78,vn(vMundo.xz/38.0+17.0))*0.65);`
-          : `#include <map_fragment>\nfloat mancha = vn(vMundo.xz/60.0)*0.6+vn(vMundo.xz/17.0)*0.4;\ndiffuseColor.rgb *= mix(0.85,1.1,mancha);`,
-      )
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>\ndiffuseColor.rgb *= 1.0 - molhado * 0.28;\nroughnessFactor = mix(roughnessFactor, 0.6, molhado);`,
-      );
-  };
+  if (grama && NOVO) campoVivo(m);
+  else
+    m.onBeforeCompile = (s) => {
+      s.uniforms.molhado = CHAO_VIVO.molhado;
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+        .replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\nvMundo = (modelMatrix * vec4(transformed,1.0)).xyz;',
+        );
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec3 vMundo;\nuniform float molhado;\nfloat h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          grama
+            ? `#include <map_fragment>\nfloat faixaCorte = step(0.5, fract(vMundo.x/14.0));\nfloat mancha = vn(vMundo.xz/90.0)*0.6+vn(vMundo.xz/23.0)*0.4;\ndiffuseColor.rgb *= mix(0.86,1.08,faixaCorte*0.5+mancha*0.5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.15,1.05,0.7), smoothstep(0.55,0.85,mancha)*0.5);\n// Terceiro tom: verde-escuro (grama alta e úmida) em manchas grandes.\ndiffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.72,0.88,0.68), smoothstep(0.52,0.78,vn(vMundo.xz/38.0+17.0))*0.65);`
+            : `#include <map_fragment>\nfloat mancha = vn(vMundo.xz/60.0)*0.6+vn(vMundo.xz/17.0)*0.4;\ndiffuseColor.rgb *= mix(0.85,1.1,mancha);`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>\ndiffuseColor.rgb *= 1.0 - molhado * 0.28;\nroughnessFactor = mix(roughnessFactor, 0.6, molhado);`,
+        );
+    };
   const chao = new THREE.Mesh(g, m);
   chao.position.set(em(X, 0), CHAO.media - 0.02, em(Z, 0));
   chao.renderOrder = -20;
@@ -223,9 +297,17 @@ let relevo3d: {
       P.setXYZ(k, x, CHAO.H(x, z) - 0.04, z);
       geo.attributes.uv!.setXY(k, x / 9000, -z / 9000);
     }
+    if (NOVO) {
+      // Quanto cada ponto é do circuito (1) ou dos campos em volta (0).
+      const perto = new Float32Array(P.count);
+      for (let k = 0; k < P.count; k += 1)
+        perto[k] = 1 - THREE.MathUtils.smoothstep(LIVRE(P.getX(k), P.getZ(k)), 70, 118);
+      geo.setAttribute('aPerto', new THREE.BufferAttribute(perto, 1));
+    }
     relevo3d = { geo, x0: P.getX(0), z0: P.getZ(0), C, colunas: W + 1 };
     const mr = m.clone();
     mr.onBeforeCompile = m.onBeforeCompile;
+    mr.customProgramCacheKey = m.customProgramCacheKey;
     mr.depthWrite = true;
     const relevo = new THREE.Mesh(geo, mr);
     relevo.renderOrder = -19;
@@ -346,12 +428,21 @@ for (const l of [1, -1] as const)
     8,
     2,
   );
+/** O asfalto ao lado da linha branca: no visual novo, sem zebra nem brita a grama chega perto. */
+function larguraDaBeira(l: 1 | -1, i: number) {
+  if (!NOVO || em(BRITA[l], i) > 0.5) return 1.6;
+  for (let d = -2; d <= 2; d += 1) if (em(ZEBRA[l], i + d)) return 1.6;
+  return 0.55;
+}
 // Faixa de asfalto de escape colada na pista (na rua, o asfalto vai até o muro).
 for (const l of [1, -1] as const)
   faixa(
     (i) => l * meia(i),
     (i) =>
-      l * (RUA ? Math.max(meia(i) + 0.3, muroEm(l, i)) : Math.min(meia(i) + 1.6, ateLado(l, i))),
+      l *
+      (RUA
+        ? Math.max(meia(i) + 0.3, muroEm(l, i))
+        : Math.min(meia(i) + larguraDaBeira(l, i), ateLado(l, i))),
     sempre,
     acabamento(
       std({
@@ -498,7 +589,28 @@ faixa(
   // As vagas do grid: as mesmas do 2D e do relógio (gridDaPista), uma marca na frente de
   // cada carro, lado alternado (a pole do lado oposto ao do 2D: y da tela = z do mundo).
   const vaga = gridDaPista(pista).metros;
-  for (let k = 0; k < VAGAS_NO_GRID; k += 1) {
+  if (NOVO) {
+    // Só o contorno, como no grid de verdade: a linha da frente e as duas pontas dela.
+    const partes = [
+      new THREE.PlaneGeometry(0.16, 2.9),
+      new THREE.PlaneGeometry(1.3, 0.12).translate(-0.6, 1.39, 0),
+      new THREE.PlaneGeometry(1.3, 0.12).translate(-0.6, -1.39, 0),
+    ].map((g) => g.rotateX(-Math.PI / 2));
+    const marcas = new THREE.InstancedMesh(mergeGeometries(partes), tinta, VAGAS_NO_GRID);
+    const giro = new THREE.Matrix4();
+    for (let k = 0; k < VAGAS_NO_GRID; k += 1) {
+      const i = N - 1 - Math.round(((k + 0.5) * vaga - 2.9) / PASSO);
+      const p = ponto(i, (k % 2 ? 1 : -1) * 2.9);
+      giro.makeRotationY(anguloDa(i)).setPosition(p.x, em(ALTURA, i) + 0.033, p.z);
+      marcas.setMatrixAt(k, giro);
+    }
+    marcas.userData.porAmostra = true;
+    marcas.renderOrder = -8.5;
+    marcas.receiveShadow = true;
+    marcas.computeBoundingSphere();
+    cena.add(marcas);
+  }
+  for (let k = 0; k < (NOVO ? 0 : VAGAS_NO_GRID); k += 1) {
     const frente = (k + 0.5) * vaga - 2.9;
     const i = N - 1 - Math.round(frente / PASSO);
     const l = k % 2 ? 1 : -1;
@@ -512,6 +624,7 @@ faixa(
     );
   }
 }
+const LARGURA_DA_ZEBRA = NOVO ? 1.2 : 1.5;
 // Zebras: as mesmas do 2D (dentro no ápice, fora na saída).
 export const zebraMat = acabamento(std({ map: zebraCor, roughness: 0.55 }), {
   sujeira: 0.35,
@@ -536,8 +649,8 @@ export const temFaixaVerde = (l: 1 | -1, i: number) => {
   });
   for (const l of [1, -1] as const)
     faixa(
-      (i) => l * (meia(i) + 1.5),
-      (i) => l * Math.min(meia(i) + 4.2, ateLado(l, i) - 0.2),
+      (i) => l * (meia(i) + LARGURA_DA_ZEBRA),
+      (i) => l * Math.min(meia(i) + (NOVO ? 2.3 : 4.2), ateLado(l, i) - 0.2),
       (i) => temFaixaVerde(l, i),
       verde,
       0.045,
@@ -547,7 +660,7 @@ export const temFaixaVerde = (l: 1 | -1, i: number) => {
 for (const l of [1, -1] as const)
   faixa(
     (i) => l * (meia(i) - 0.05),
-    (i) => l * (meia(i) + 1.5),
+    (i) => l * (meia(i) + LARGURA_DA_ZEBRA),
     (i) => em(ZEBRA[l], i) === 1,
     zebraMat,
     0.05,

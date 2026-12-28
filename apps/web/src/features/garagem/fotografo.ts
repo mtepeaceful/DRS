@@ -18,6 +18,7 @@ import { carregarModelo } from './modelo';
 import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
 import { paletaDaPintura } from './paleta';
+import { porPiloto } from './piloto/no-carro';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { tintaDoCarro } from './sua-pintura';
 import { veiculoDoModelo } from './veiculos-do-site';
@@ -80,10 +81,11 @@ async function carroPintado(
   idDaTinta: string | null,
   texto: string | null,
   kit: string | null,
+  capacete: string | null = null,
 ) {
   const tinta = tintaDoCarro(idDaTinta, modelo);
   const decalques = decalquesDeTexto(texto);
-  if (!tinta && !decalques && !kit) return null;
+  if (!tinta && !decalques && !kit && !capacete) return null;
 
   const baixado = await carregarModelo(modelo, 'leve');
   const adesivos = decalques && criarAdesivos();
@@ -100,8 +102,9 @@ async function fotografar(
   idDaTinta: string | null,
   texto: string | null,
   kit: string | null,
+  capacete: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
+  const pintado = await carroPintado(modelo, idDaTinta, texto, kit, capacete);
   if (!pintado) return null;
 
   const { carro, liberar } = pintado;
@@ -110,7 +113,9 @@ async function fotografar(
 
   // De lado, com o bico para a direita: a câmera fica no +z olhando o carro,
   // e o quadro abraça o carro com uma folga pequena, como nas fotos prontas.
+  // O piloto entra depois da medida: o quadro é o mesmo com qualquer capacete.
   const caixa = new Box3().setFromObject(carro);
+  porPiloto(carro, { modelo, capacete, pintura: idDaTinta });
   const centro = caixa.getCenter(new Vector3());
   const tamanho = caixa.getSize(new Vector3());
   const meiaLargura = (tamanho.x / 2) * 1.02;
@@ -147,12 +152,13 @@ export function fotoComTinta(
   tinta: string | null,
   adesivos: string | null = null,
   kit: string | null = null,
+  capacete: string | null = null,
 ): Promise<string | null> {
-  const chave = `${modelo}:${tinta}:${adesivos}:${kit}`;
+  const chave = `${modelo}:${tinta}:${adesivos}:${kit}:${capacete}`;
   let foto = fotos.get(chave);
 
   if (!foto) {
-    foto = fila.then(() => fotografar(modelo, tinta, adesivos, kit)).catch(() => null);
+    foto = fila.then(() => fotografar(modelo, tinta, adesivos, kit, capacete)).catch(() => null);
     fila = foto;
     fotos.set(chave, foto);
   }

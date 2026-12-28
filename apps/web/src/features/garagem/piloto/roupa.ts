@@ -2,7 +2,7 @@ import type { VeiculoId } from '@drs/contracts';
 import { coresDoUniforme } from '../../corrida/primeira-pessoa/pit/uniforme';
 import { paletaDaPintura } from '../paleta';
 import { veiculoDoModelo } from '../veiculos-do-site';
-import type { Roupa } from './corpo';
+import type { Roupa } from './macacao';
 import { daEquipe, type NoCarro } from './quem-pilota';
 
 /** O macacão (e o detalhe dos cintos) de quem corria com cada carro de coleção. */

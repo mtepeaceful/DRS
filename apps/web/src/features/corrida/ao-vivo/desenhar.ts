@@ -11,6 +11,7 @@ import { mundoDa, type Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
 import { encenar, type Encenacao } from './deslize';
 import type { EfeitosDaCorrida } from './efeitos';
+import { desenharCapacete } from './capacete-de-cima';
 import { foraNoDeslize, ladoDoMotor, pesoDoLado } from './lado-da-curva';
 import type { FotoDoCarro } from './pitPop';
 import {
@@ -1624,6 +1625,7 @@ function desenharCarroComFoto(contexto: CanvasRenderingContext2D, carro: CarroCo
     contexto.drawImage(noSol.b, -comprimento / 2, -altura / 2, comprimento, altura);
     contexto.globalAlpha = 1;
   }
+  desenharCapacete(contexto, foto.capacete, comprimento);
   if (carro.pecas || carro.asaAberta) {
     if (carro.pecas) {
       desenharSidepod(contexto, comprimento, altura, carro.pecas.sidepod, carro.cor, false);

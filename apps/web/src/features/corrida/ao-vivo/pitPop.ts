@@ -1,3 +1,4 @@
+import { type CapaceteDeCima, desenharCapacete } from './capacete-de-cima';
 import {
   alvoDaPorca,
   CEDO_DEMAIS,
@@ -42,6 +43,8 @@ export interface FotoDoCarro {
   proporcao: number;
   /** Caixas das 4 rodas, de 0 a 1 na foto: [x0, x1, y0, y1] (x pela frente). */
   rodas: readonly (readonly [number, number, number, number])[];
+  /** O capacete do piloto, desenhado por cima da foto. */
+  capacete?: CapaceteDeCima | null;
 }
 
 export interface DadosDoPitPop {
@@ -1200,6 +1203,7 @@ export class CenaDoPitPop {
     const foto = this.dados.foto.imagem;
     if (foto?.complete && foto.naturalWidth > 0) {
       c.drawImage(foto, -COMP / 2, -alt / 2, COMP, alt);
+      desenharCapacete(c, this.dados.foto.capacete, COMP);
     } else {
       // A foto ainda não chegou: o desenho do carro na cor da equipe.
       c.fillStyle = this.dados.cor;

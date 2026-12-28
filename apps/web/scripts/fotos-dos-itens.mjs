@@ -4,13 +4,13 @@
  * carro dela, cada acabamento no mesmo carro vermelho, e o carro do Senna
  * grande para a hora em que ele sai; os desenhos da "sua pintura"; e as peças
  * trocáveis do kart e os capacetes, de perto. Usa o carregador e o shader do site.
- * Grava public/itens/<nome>.webp.
+ * Grava public/itens/<nome>.webp e a folha dos capacetes vistos de cima, para o 2D.
  *
  * Rodar de apps/web: node scripts/fotos-dos-itens.mjs [começo do nome]
  * (sem nada, refaz todas; com `kart-` ou `capacete-`, só essas)
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -74,6 +74,23 @@ window.tirarCapacete = ({ capacete, camera: { pos, alvo, fov }, w, h }) => {
   camera.position.set(...pos); camera.lookAt(...alvo);
   r.setSize(w, h); r.render(cena, camera);
   cena.remove(conjunto);
+  return r.domElement.toDataURL('image/png');
+};
+// Todos de cima, com a frente para a direita, cada um no seu quadrado da folha.
+window.tirarDeCima = ({ colunas, lado, metros }) => {
+  const linhas = Math.ceil(window.capacetes.length / colunas);
+  const camera = new THREE.OrthographicCamera(-metros / 2, metros / 2, metros / 2, -metros / 2, 0.01, 10);
+  camera.position.set(0, 5, 0); camera.up.set(0, 0, -1); camera.lookAt(0, 0, 0);
+  r.setSize(colunas * lado, linhas * lado); r.setScissorTest(true);
+  window.capacetes.forEach((capacete, k) => {
+    const conjunto = montarCapacete(capacete, CAPACETES[capacete]);
+    cena.add(conjunto);
+    const quadro = [(k % colunas) * lado, (linhas - 1 - Math.floor(k / colunas)) * lado, lado, lado];
+    r.setViewport(...quadro); r.setScissor(...quadro);
+    r.render(cena, camera);
+    cena.remove(conjunto);
+  });
+  r.setScissorTest(false);
   return r.domElement.toDataURL('image/png');
 };
 document.title = 'pronto';
@@ -205,6 +222,20 @@ for (const capacete of await pagina.evaluate(() => window.capacetes)) {
             h: 720,
         },
         320,
+    );
+}
+
+if ('capacetes-de-cima'.startsWith(comeco)) {
+    const folha = { colunas: 8, lado: 128, metros: 0.36 };
+    const png = await pagina.evaluate((p) => window.tirarDeCima(p), folha);
+    await sharp(Buffer.from(png.split(',')[1], 'base64'))
+        .resize({ width: folha.colunas * 64 })
+        .webp({ quality: 80, alphaQuality: 90 })
+        .toFile(join(pasta, 'capacetes-de-cima.webp'));
+    const nomes = await pagina.evaluate(() => window.capacetes);
+    writeFileSync(
+        join(raiz, 'src/features/garagem/piloto/capacetes-de-cima.json'),
+        `${JSON.stringify({ colunas: folha.colunas, lado: 64, metros: folha.metros, nomes }, null, 2)}\n`,
     );
 }
 

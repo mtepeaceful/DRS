@@ -1,33 +1,43 @@
 import type { Ponto3, VehicleSpec } from '@drs/contracts';
 import {
-  BufferGeometry,
-  CapsuleGeometry,
+  type BufferGeometry,
+  CatmullRomCurve3,
+  CylinderGeometry,
   Float32BufferAttribute,
   Group,
   type Material,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
-  Quaternion,
-  TorusGeometry,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { montarCapacete } from './capacete';
 import type { Capacete } from './capacetes';
+import {
+  bolha,
+  type Campo,
+  capsula,
+  encostar,
+  fecharVolta,
+  fita,
+  fundir,
+  grade,
+  prega,
+  suave,
+  tuboNaLinha,
+} from './escultura';
+import { type LugarNoCorpo, type Roupa, tecido, tecidoDoTronco } from './macacao';
 
 /**
- * O piloto sentado no carro: capacete, macacão na cor da equipe, cintos e o
- * apoio do pescoço. O mesmo corpo vale para a garagem e a corrida. A ficha (ou
- * lugar.ts, nos carros de 2026) diz onde fica a cabeça; o resto sai dela.
+ * O piloto sentado no carro: capacete, macacão com as dobras de quem está
+ * sentado, cintos e o apoio do pescoço. O mesmo corpo vale para a garagem e a
+ * corrida. A ficha (ou lugar.ts, nos carros de 2026) diz onde fica a cabeça; o
+ * resto sai dela.
  *
  * Tudo em metros do carro (frente +x, alto +y, direita +z). Os braços não são
- * daqui: saem dos `ombros` e seguram o volante (bracos.ts).
+ * daqui: saem de dentro dos `ombros` e seguram o volante (bracos.ts).
  */
-export interface Roupa {
-  macacao: string;
-  detalhe: string;
-}
-
 export interface QuemSenta {
   cabeca: Ponto3;
   categoria: VehicleSpec['categoria'];
@@ -35,6 +45,8 @@ export interface QuemSenta {
   roupa: Roupa;
   /** O centro do volante: no kart, os joelhos ficam dos dois lados dele. */
   volante: Ponto3;
+  /** Carro de antes do apoio do pescoço (HANS): só a gola e os cintos. */
+  antigo?: boolean | undefined;
   /** De longe: menos divisões na malha e pintura menor. */
   simples?: boolean | undefined;
 }
@@ -49,201 +61,379 @@ export interface Corpo {
   luva: MeshStandardMaterial;
 }
 
-const PARA_CIMA = new Vector3(0, 1, 0);
-const ESCURO = new MeshStandardMaterial({ name: 'piloto_cinto', color: '#101114', roughness: 0.8 });
-const LUVA = new MeshStandardMaterial({ name: 'piloto_luva', color: '#15161a', roughness: 0.8 });
-
-const tecidos = new Map<string, MeshStandardMaterial>();
-function tecido(cor: string) {
-  let material = tecidos.get(cor);
-  if (!material) {
-    material = new MeshStandardMaterial({ name: 'piloto_macacao', color: cor, roughness: 0.82 });
-    tecidos.set(cor, material);
-  }
-  return material;
-}
-
 type Tres = readonly [number, number, number];
 
-/** Um membro: de um ponto a outro, com as pontas redondas. */
-function membro(de: Tres | Vector3, ate: Tres | Vector3, raio: number, simples: boolean) {
-  const [a, b] = [de, ate].map((p) => (p instanceof Vector3 ? p.clone() : new Vector3(...p))) as [
-    Vector3,
-    Vector3,
-  ];
-  const eixo = b.clone().sub(a);
-  const g = new CapsuleGeometry(raio, eixo.length(), simples ? 2 : 5, simples ? 7 : 16);
-  g.applyQuaternion(new Quaternion().setFromUnitVectors(PARA_CIMA, eixo.normalize()));
-  return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-}
-
-/** Um tubo de cortes ovais, de baixo para cima: [x, y, meia frente, meio lado]. */
-function tubo(cortes: readonly (readonly [number, number, number, number])[], colunas: number) {
-  const posicoes: number[] = [];
-  const uvs: number[] = [];
-  const faces: number[] = [];
-  const fechados = [
-    [cortes[0]?.[0] ?? 0, cortes[0]?.[1] ?? 0, 0, 0] as const,
-    ...cortes,
-    [cortes.at(-1)?.[0] ?? 0, cortes.at(-1)?.[1] ?? 0, 0, 0] as const,
-  ];
-  fechados.forEach(([x, y, frente, lado], j) => {
-    for (let i = 0; i <= colunas; i += 1) {
-      const w = (i / colunas) * Math.PI * 2;
-      posicoes.push(x + Math.cos(w) * frente, y, -Math.sin(w) * lado);
-      uvs.push(i / colunas, j / (fechados.length - 1));
-      if (i < colunas && j < fechados.length - 1) {
-        const a = j * (colunas + 1) + i;
-        const b = a + colunas + 1;
-        faces.push(a, a + 1, b, b, a + 1, b + 1);
-      }
-    }
-  });
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(posicoes, 3));
-  g.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-  g.setIndex(faces);
-  g.computeVertexNormals();
-  return g;
-}
+const ESCURO = new MeshStandardMaterial({ name: 'piloto_gola', color: '#17181c', roughness: 0.9 });
+const LUVA = new MeshStandardMaterial({ name: 'piloto_luva', color: '#15161a', roughness: 0.8 });
+const CINTO = new MeshStandardMaterial({ name: 'piloto_cinto', color: '#1b1c21', roughness: 0.62 });
+const CARBONO = new MeshPhysicalMaterial({
+  name: 'piloto_carbono',
+  color: '#101115',
+  roughness: 0.42,
+  clearcoat: 0.8,
+  clearcoatRoughness: 0.15,
+});
+const METAL = new MeshStandardMaterial({
+  name: 'piloto_metal',
+  color: '#b9bdc4',
+  roughness: 0.3,
+  metalness: 0.9,
+});
 
 function juntar(partes: BufferGeometry[]) {
-  const inteira = mergeGeometries(partes);
+  const inteira = mergeGeometries(partes.map((g) => (g.index ? g.toNonIndexed() : g)));
   for (const parte of partes) parte.dispose();
   return inteira;
 }
 
-type Corte = readonly [k: number, frente: number, lado: number];
-
-/** O tronco do quadril (k = 1) ao pescoço (k = 0): meia espessura e meia largura. */
-const TRONCO: readonly Corte[] = [
-  [1, 0.11, 0.17],
-  [0.8, 0.12, 0.175],
-  [0.55, 0.125, 0.175],
-  [0.35, 0.125, 0.185],
-  [0.2, 0.115, 0.195],
-  [0.12, 0.095, 0.17],
-  [0.05, 0.075, 0.11],
-  [0, 0.066, 0.075],
-];
-
-function corteEm(k: number): readonly [number, number] {
-  const j = Math.max(
-    1,
-    TRONCO.findIndex(([limite]) => limite <= k),
-  );
-  const [a, b] = [TRONCO[j - 1] as Corte, TRONCO[j] as Corte];
-  const parte = (a[0] - k) / (a[0] - b[0]);
-  return [a[1] + (b[1] - a[1]) * parte, a[2] + (b[2] - a[2]) * parte];
-}
-
-/** O ombro, a partir do centro da cabeça. */
+/** O ombro, a partir do centro da cabeça. A manga entra por aqui (bracos.ts). */
 const OMBRO: Tres = [-0.05, -0.245, 0.165];
+const ALTO_DO_TRONCO = -0.158;
 
 interface FormasDoCorpo {
-  macacao: BufferGeometry;
-  escuro: BufferGeometry;
-  fitas: BufferGeometry | null;
+  tronco: BufferGeometry;
+  /** Onde cada ponto do desenho do macacão cai neste corpo. */
+  lugar: LugarNoCorpo;
+  gola: BufferGeometry;
+  pescoco: BufferGeometry;
+  cintos: BufferGeometry | null;
+  carbono: BufferGeometry | null;
+  metal: BufferGeometry | null;
+  pernas: BufferGeometry | null;
   botas: BufferGeometry | null;
 }
 
+/** O corpo sem as dobras: onde o cinto encosta. */
+function osso(quadril: Tres, noX: (k: number) => number, noY: (k: number) => number): Campo {
+  const em = (k: number, x = 0, y = 0, z = 0): Tres => [noX(k) + x, noY(k) + y, z];
+  const dosLados = (fazer: (lado: number) => Campo) => [fazer(1), fazer(-1)];
+  return fundir(
+    0.055,
+    bolha(em(0.32), [0.114, 0.17, 0.158]),
+    bolha(em(0.14, -0.005), [0.088, 0.1, 0.16]),
+    bolha(em(0.62), [0.116, 0.17, 0.15]),
+    bolha([quadril[0], quadril[1] + 0.03, 0], [0.13, 0.14, 0.172]),
+    ...dosLados((z) => bolha(em(0.27, 0.05, 0, 0.075 * z), [0.058, 0.075, 0.08])),
+    // A ombreira cobre a ponta da manga, e o começo do braço já aponta para o volante.
+    ...dosLados((z) => bolha([OMBRO[0], OMBRO[1] + 0.004, 0.158 * z], [0.076, 0.074, 0.08])),
+    ...dosLados((z) =>
+      capsula([-0.045, -0.255, 0.165 * z], [-0.012, -0.29, 0.176 * z], 0.068, 0.06),
+    ),
+    ...dosLados((z) => capsula([-0.055, -0.185, 0.03 * z], [-0.055, -0.222, 0.13 * z], 0.05)),
+  );
+}
+
+/** As dobras do pano, em metros para fora: quem senta amassa a barriga e a axila. */
+function dobras(x: number, y: number, z: number, k: number) {
+  const fora = Math.abs(z);
+  const semente = z > 0 ? 3.1 : 17.7;
+  const barriga = suave(0.38, 0.62, k) * prega(z * 5, (y + 0.5 * z * z) * 24 + x * 5, 4.2) * 0.0085;
+  const naAxila = Math.hypot(fora - 0.15, y + 0.33, (x - 0.03) * 0.7);
+  const giro = Math.atan2(y + 0.33, 0.17 - fora);
+  const axila = Math.exp(-((naAxila / 0.1) ** 2)) * prega(giro * 3.2, naAxila * 7, semente) * 0.009;
+  const peito =
+    suave(0.02, 0.2, k) *
+    (1 - suave(0.5, 0.7, k)) *
+    prega((fora * 0.9 + y * 0.55) * 17, (y - fora) * 5, semente + 5) *
+    0.004;
+  const ombro = suave(0.13, 0.2, fora) * prega((y * 0.8 + x * 0.6) * 22, z * 9, 8.8) * 0.004;
+  return barriga + axila + peito + ombro - 0.004;
+}
+
+function esculpirTronco(
+  campo: Campo,
+  noX: (k: number) => number,
+  fim: number,
+  simples: boolean,
+): Pick<FormasDoCorpo, 'tronco' | 'lugar'> {
+  const [colunas, linhas] = simples ? [20, 14] : [112, 88];
+  const alturaDe = (t: number) => ALTO_DO_TRONCO + (fim - ALTO_DO_TRONCO) * t ** 1.55;
+  const kEm = (y: number) => Math.min(1, Math.max(0, (y + 0.17) / (fim + 0.17)));
+  // O capacete também faz sombra no peito.
+  const comACabeca = fundir(0.01, campo, bolha([0, 0, 0], [0.14, 0.135, 0.125]));
+
+  const pontos: Tres[] = [];
+  const cores: number[] = [];
+  for (let j = 0; j <= linhas; j += 1)
+    for (let i = 0; i <= colunas; i += 1) {
+      const a = (i / colunas) * Math.PI * 2 - Math.PI;
+      const y = alturaDe(j / linhas);
+      const k = kEm(y);
+      const o: Tres = [noX(k), y, 0];
+      const d: Tres = [Math.cos(a), 0, Math.sin(a)];
+      const r = encostar(campo, o, d);
+      const relevo = dobras(o[0] + d[0] * r, y, d[2] * r, k) * (r > 0.04 ? 1 : 0);
+      const p: Tres = [o[0] + d[0] * (r + relevo), y, d[2] * (r + relevo)];
+      pontos.push(p);
+      // Quanto céu cada ponto vê: menos nos vales e debaixo do queixo.
+      let luz = 1 + Math.min(0, relevo) * 55;
+      for (const passo of [0.03, 0.07, 0.12])
+        luz -=
+          Math.max(
+            0,
+            passo - comACabeca(p[0] + d[0] * passo, y + 0.5 * passo, p[2] + d[2] * passo),
+          ) * 1.9;
+      cores.push(...new Array<number>(3).fill(Math.min(1, Math.max(0.28, luz))));
+    }
+  const em = (i: number, j: number) => pontos[j * (colunas + 1) + i] ?? ([0, 0, 0] as const);
+  const tronco = grade(colunas, linhas, em, (i, j) => [
+    i / colunas,
+    (alturaDe(j / linhas) - fim) * 1,
+  ]);
+  fecharVolta(tronco, colunas, linhas);
+  const doDesenho = Array.from({ length: pontos.length }, (_, n) => [
+    (n % (colunas + 1)) / colunas,
+    Math.floor(n / (colunas + 1)) / linhas,
+  ]);
+  tronco.setAttribute('uv1', new Float32BufferAttribute(doDesenho.flat(), 2));
+  tronco.setAttribute('color', new Float32BufferAttribute(cores, 3));
+
+  const lugar: LugarNoCorpo = (u, v) => {
+    const [i, j] = [Math.min(colunas - 1, Math.floor(u * colunas)), Math.floor(v * linhas)];
+    const [s, t] = [u * colunas - i, v * linhas - j];
+    const cantos = [em(i, j), em(i + 1, j), em(i, j + 1), em(i + 1, j + 1)] as const;
+    const misturar = (n: 0 | 1 | 2) =>
+      (cantos[0][n] * (1 - s) + cantos[1][n] * s) * (1 - t) +
+      (cantos[2][n] * (1 - s) + cantos[3][n] * s) * t;
+    return [misturar(0), misturar(1), misturar(2)];
+  };
+  return { tronco, lugar };
+}
+
+/** O anel da gola, dobrado para fora, um pouco aberto na frente. */
+function fazerGola(simples: boolean) {
+  const colunas = simples ? 14 : 48;
+  const perfil = [
+    [0.086, -0.196],
+    [0.08, -0.165],
+    [0.077, -0.138],
+    [0.0735, -0.133],
+    [0.07, -0.138],
+    [0.069, -0.165],
+  ] as const;
+  const linhas = perfil.length - 1;
+  return fecharVolta(
+    grade(
+      colunas,
+      linhas,
+      (i, j) => {
+        const a = (i / colunas) * Math.PI * 2 - Math.PI;
+        const [r, y] = perfil[j] ?? [0, 0];
+        const frente = Math.max(0, Math.cos(a)) ** 6;
+        const solto = 1 + 0.05 * (prega(a * 2.2, y * 20, 1.5) - 0.4);
+        return [
+          -0.03 + Math.cos(a) * r * solto * 1.04,
+          y - 0.014 * frente,
+          Math.sin(a) * r * solto,
+        ];
+      },
+      (i, j) => [(i / colunas) * 0.5, (j / linhas) * 0.08],
+    ),
+    colunas,
+    linhas,
+  );
+}
+
+const fazerPescoco = (simples: boolean) =>
+  tuboNaLinha(
+    [-0.21, -0.17, -0.13, -0.09, -0.06].map((y) => new Vector3(-0.045 - (y + 0.21) * -0.12, y, 0)),
+    simples ? 10 : 28,
+    (t, a) => 0.064 - 0.004 * t + (simples ? 0 : 0.003 * prega(a * 1.5, t * 7, 2)),
+  );
+
+/** Os cintos de seis pontas, o fecho e o apoio do pescoço, deitados no corpo. */
+function amarrar(campo: Campo, quadril: Tres, antigo: boolean, simples: boolean) {
+  const passos = simples ? 8 : 40;
+  const [px, py] = [-0.02, -0.33];
+  // Do fecho, na barriga, por cima do peito e do ombro até sumir nas costas.
+  const fecho = -1.02;
+  const noPeito =
+    (de: number, ate: number, meio: (t: number) => number, meia: number, lado: number) =>
+    (t: number, borda: number): readonly [Tres, Tres] => {
+      const a = de + (ate - de) * t;
+      const z = (meio(t) + borda * meia) * lado;
+      return [
+        [px, py, z],
+        [Math.cos(a), Math.sin(a), 0],
+      ];
+    };
+  const cintos: BufferGeometry[] = [];
+  const carbono: BufferGeometry[] = [];
+  const metal: BufferGeometry[] = [];
+  const apoio = antigo ? 0 : 0.012;
+  for (const lado of [1, -1]) {
+    cintos.push(
+      fita(
+        campo,
+        passos,
+        noPeito(fecho, 2.3, (t) => 0.022 + 0.066 * suave(0, 0.55, t), 0.0245, lado),
+        // Por cima do apoio do pescoço, onde ele existe.
+        (t) => 0.004 + apoio * suave(0.36, 0.46, t),
+        0.0032,
+      ),
+      // O da cintura: do fecho para o lado do quadril.
+      fita(
+        campo,
+        simples ? 5 : 22,
+        (t, borda) => {
+          const a = (0.1 + 1.75 * t) * lado;
+          const y = quadril[1] + 0.105 - 0.02 * t + borda * 0.0245 * lado;
+          return [
+            [quadril[0] - 0.03, y, 0],
+            [Math.cos(a), 0, Math.sin(a)],
+          ];
+        },
+        () => 0.005,
+        0.0032,
+      ),
+    );
+    // A fivela de regular, no meio do peito.
+    metal.push(
+      fita(
+        campo,
+        simples ? 1 : 4,
+        noPeito(-0.42, -0.3, () => 0.066, 0.029, lado),
+        () => 0.006,
+        0.006,
+      ),
+    );
+    if (antigo) continue;
+    // As pernas do apoio, debaixo do cinto.
+    carbono.push(
+      fita(
+        campo,
+        simples ? 5 : 24,
+        noPeito(0.12, 1.75, (t) => 0.078 + 0.012 * t, 0.031, lado),
+        (t) => 0.002 + 0.003 * suave(0.7, 1, t),
+        0.0105,
+      ),
+    );
+    // A tira que segura o capacete no apoio.
+    cintos.push(
+      tuboNaLinha(
+        new CatmullRomCurve3([
+          new Vector3(-0.012, -0.062, 0.128 * lado),
+          new Vector3(-0.075, -0.098, 0.118 * lado),
+          new Vector3(-0.128, -0.128, 0.07 * lado),
+        ]).getPoints(simples ? 2 : 8),
+        simples ? 4 : 8,
+        (_, a) => 0.0022 + 0.004 * Math.abs(Math.cos(a)),
+      ),
+    );
+  }
+  if (!antigo) {
+    // A gola do apoio, em pé atrás do capacete.
+    const colunas = simples ? 10 : 40;
+    const cortes = [
+      [0, 0],
+      [0, 1],
+      [0.5, 1.06],
+      [1, 1],
+      [1, 0],
+    ] as const;
+    carbono.push(
+      grade(colunas, cortes.length - 1, (i, j) => {
+        const u = (i / colunas) * 2 - 1;
+        const b = u * 1.72;
+        const [dentro, alto] = cortes[j] ?? [0, 0];
+        const pe = -0.206 + 0.02 * Math.cos(b);
+        const altura = 0.022 + 0.066 * (1 - Math.abs(u) ** 2.6);
+        const r = 0.125 - dentro * 0.011 - alto * 0.012;
+        return [-0.03 - Math.cos(b) * r, pe + altura * alto, -Math.sin(b) * r * 0.92];
+      }),
+    );
+  }
+  const direcao: Tres = [Math.cos(fecho), Math.sin(fecho), 0];
+  const r = encostar(campo, [px, py, 0], direcao) + 0.012;
+  const disco = (raio: number, alto: number, sobe: number) =>
+    new CylinderGeometry(raio * 0.9, raio, alto, simples ? 10 : 32)
+      .rotateZ(fecho - Math.PI / 2)
+      .translate(px + direcao[0] * (r + sobe), py + direcao[1] * (r + sobe), 0);
+  metal.push(disco(0.031, 0.016, 0), disco(0.021, 0.008, 0.011));
+  return {
+    cintos: juntar(cintos),
+    carbono: carbono.length ? juntar(carbono) : null,
+    metal: juntar(metal),
+  };
+}
+
+/** No kart, sem carroceria em volta, as pernas aparecem. */
+function fazerPernas(quadril: Tres, pega: Tres, chao: number, simples: boolean) {
+  const passos = simples ? 8 : 48;
+  const pernas: BufferGeometry[] = [];
+  const botas: BufferGeometry[] = [];
+  for (const lado of [1, -1]) {
+    const joelho = new Vector3(pega[0] + 0.03, pega[1] - 0.17, 0.215 * lado);
+    const tornozelo = new Vector3(pega[0] + 0.39, chao + 0.13, 0.17 * lado);
+    const linha = new CatmullRomCurve3(
+      [
+        new Vector3(quadril[0] - 0.02, quadril[1] + 0.01, 0.085 * lado),
+        new Vector3(quadril[0], quadril[1], 0.1 * lado).lerp(joelho, 0.5).setY(quadril[1] + 0.05),
+        joelho,
+        joelho
+          .clone()
+          .lerp(tornozelo, 0.5)
+          .add(new Vector3(0.01, 0.01, 0)),
+        tornozelo,
+      ],
+      false,
+      'centripetal',
+    ).getPoints(passos);
+    pernas.push(
+      tuboNaLinha(linha, simples ? 9 : 40, (t, a) => {
+        const coxa = 0.09 - 0.026 * suave(0, 0.46, t);
+        const canela = 0.012 * Math.exp(-(((t - 0.68) / 0.12) ** 2)) - 0.018 * suave(0.6, 1, t);
+        const noJoelho = Math.exp(-(((t - 0.47) / 0.1) ** 2));
+        const amassado = 0.35 + noJoelho + suave(0.82, 1, t);
+        const relevo = simples
+          ? 0
+          : (prega(t * 26 + Math.cos(a) * 1.2, a * 0.9 + lado, 6.1) - 0.35) * 0.0075 * amassado;
+        return coxa + canela + 0.005 * noJoelho * Math.cos(a) + relevo;
+      }),
+    );
+    const cano = tornozelo.clone().lerp(linha[passos - 4] as Vector3, 0.9);
+    botas.push(
+      tuboNaLinha(
+        [
+          cano,
+          tornozelo.clone().add(new Vector3(0.004, -0.02, 0)),
+          tornozelo.clone().add(new Vector3(0.022, -0.052, 0)),
+          tornozelo.clone().add(new Vector3(0.062, -0.042, 0)),
+          tornozelo.clone().add(new Vector3(0.105, -0.004, 0)),
+          tornozelo.clone().add(new Vector3(0.14, 0.034, 0)),
+          tornozelo.clone().add(new Vector3(0.152, 0.048, 0)),
+        ],
+        simples ? 8 : 24,
+        (t, a) =>
+          [0.05, 0.049, 0.047, 0.043, 0.041, 0.034, 0.006][Math.round(t * 6)]! *
+          (1 - 0.18 * Math.abs(Math.cos(a))),
+      ),
+    );
+  }
+  return { pernas: juntar(pernas), botas: juntar(botas) };
+}
+
 /** Do pescoço para baixo, tudo medido a partir do centro da cabeça. */
-function formasDoCorpo(altura: number, pega: Tres, kart: boolean, simples: boolean): FormasDoCorpo {
+function formasDoCorpo(
+  altura: number,
+  pega: Tres,
+  kart: boolean,
+  antigo: boolean,
+  simples: boolean,
+): FormasDoCorpo {
   // No monoposto ele vai deitado, com o quadril bem à frente; no kart, sentado.
   const quadril: Tres = kart ? [0.13, 0.2 - altura, 0] : [0.3, Math.max(0.2 - altura, -0.62), 0];
   const noX = (k: number) => quadril[0] * k ** 1.3 - 0.04 * (1 - k);
   const noY = (k: number) => -0.17 + (quadril[1] + 0.17) * k;
-  const volta = simples ? 12 : 28;
-
-  /** Uma tira chata deitada no peito, de `de` a `ate`, com `folga` de espessura. */
-  const tira = (
-    de: number,
-    ate: number,
-    meio: (k: number) => number,
-    meia: number,
-    folga: number,
-  ) => {
-    const passos = simples ? 4 : 12;
-    const posicoes: number[] = [];
-    const faces: number[] = [];
-    for (let j = 0; j <= passos; j += 1) {
-      const k = de + ((ate - de) * j) / passos;
-      const [frente, lado] = corteEm(k);
-      [-1, -1, 1, 1].forEach((borda, i) => {
-        const z = meio(k) + borda * meia;
-        const x = noX(k) + frente * Math.sqrt(Math.max(0, 1 - (z / lado) ** 2));
-        posicoes.push(x + (i === 1 || i === 2 ? folga : -0.004), noY(k) + 0.004, z);
-        if (i < 3 && j < passos) {
-          const a = j * 4 + i;
-          faces.push(a, a + 4, a + 1, a + 1, a + 4, a + 5);
-        }
-      });
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(posicoes, 3));
-    g.setAttribute(
-      'uv',
-      new Float32BufferAttribute(new Array((posicoes.length / 3) * 2).fill(0), 2),
-    );
-    g.setIndex(faces);
-    g.computeVertexNormals();
-    return g;
-  };
-
-  const macacao = [
-    tubo(
-      TRONCO.map(([k, frente, lado]) => [noX(k), noY(k), frente, lado] as const),
-      volta,
-    ),
-  ];
-  // O pescoço, que some dentro do capacete.
-  const escuro = [
-    tubo(
-      [
-        [-0.04, -0.19, 0.072, 0.078],
-        [-0.015, -0.1, 0.066, 0.068],
-      ],
-      volta,
-    ),
-  ];
-  const fitas: BufferGeometry[] = [];
-  const botas: BufferGeometry[] = [];
-
-  if (!kart) {
-    // O apoio do pescoço (HANS): a gola atrás da cabeça e as duas pontas no peito.
-    escuro.push(
-      new TorusGeometry(0.098, 0.02, simples ? 5 : 8, simples ? 10 : 24, Math.PI)
-        .rotateZ(Math.PI / 2)
-        .rotateX(Math.PI / 2)
-        .scale(1, 1.7, 1)
-        .translate(-0.035, -0.15, 0),
-    );
-    for (const lado of [1, -1]) {
-      escuro.push(tira(0.07, 0.34, (k) => (0.088 - 0.04 * k) * lado, 0.027, 0.018));
-      // Os cintos: dos ombros à fivela na barriga.
-      fitas.push(tira(0.1, 0.74, (k) => (0.092 - 0.085 * k) * lado, 0.019, 0.012));
-    }
-    fitas.push(tira(0.7, 0.8, () => 0, 0.032, 0.018));
-  }
-
-  if (kart) {
-    // Sem carroceria em volta, as pernas aparecem.
-    for (const lado of [1, -1]) {
-      const joelho = new Vector3(pega[0] + 0.02, pega[1] - 0.2, 0.2 * lado);
-      const pe = new Vector3(pega[0] + 0.4, 0.13 - altura, 0.17 * lado);
-      macacao.push(
-        membro([quadril[0], quadril[1], 0.1 * lado], joelho, 0.07, simples),
-        membro(joelho, pe, 0.05, simples),
-      );
-      botas.push(membro(pe, pe.clone().add(new Vector3(0.05, 0.08, 0)), 0.04, simples));
-    }
-  }
-
+  const campo = osso(quadril, noX, noY);
   return {
-    macacao: juntar(macacao),
-    escuro: juntar(escuro),
-    fitas: fitas.length ? juntar(fitas) : null,
-    botas: botas.length ? juntar(botas) : null,
+    ...esculpirTronco(campo, noX, quadril[1], simples),
+    gola: fazerGola(simples),
+    pescoco: fazerPescoco(simples),
+    ...(kart
+      ? { cintos: null, carbono: null, metal: null }
+      : amarrar(campo, quadril, antigo, simples)),
+    ...(kart ? fazerPernas(quadril, pega, -altura, simples) : { pernas: null, botas: null }),
   };
 }
 
@@ -256,6 +446,7 @@ export function sentarPiloto({
   capacete,
   roupa,
   volante,
+  antigo = false,
   simples = false,
 }: QuemSenta): Corpo {
   const grupo = new Group();
@@ -264,30 +455,32 @@ export function sentarPiloto({
 
   const pega: Tres = [volante[0] - x, volante[1] - y, volante[2] - z];
   const kart = categoria === 'KART';
-  const chave = [y, ...(kart ? pega : []), kart, simples].map((n) =>
-    typeof n === 'number' ? n.toFixed(3) : n,
-  );
-  let formas = prontas.get(chave.join());
+  const chave =
+    [y, ...(kart ? pega : [])].map((n) => n.toFixed(3)).join() + [kart, antigo, simples];
+  let formas = prontas.get(chave);
   if (!formas) {
-    formas = formasDoCorpo(y, pega, kart, simples);
-    prontas.set(chave.join(), formas);
+    formas = formasDoCorpo(y, pega, kart, antigo, simples);
+    prontas.set(chave, formas);
   }
 
   const corpo = new Group();
   corpo.name = 'corpo';
   corpo.position.set(x, y, z);
   const vestir = (nome: string, forma: BufferGeometry | null, material: Material) => {
-    if (!forma) return [];
+    if (!forma) return;
     const malha = new Mesh(forma, material);
     malha.name = nome;
-    return [malha];
+    corpo.add(malha);
   };
-  corpo.add(
-    ...vestir('tronco', formas.macacao, macacao),
-    ...vestir('cintos', formas.escuro, ESCURO),
-    ...vestir('fitas', formas.fitas, tecido(roupa.detalhe)),
-    ...vestir('botas', formas.botas, LUVA),
-  );
+  const postura = kart ? 'kart' : 'formula';
+  vestir('tronco', formas.tronco, tecidoDoTronco(roupa, postura, formas.lugar, simples));
+  vestir('gola', formas.gola, tecido(roupa.detalhe));
+  vestir('pescoco', formas.pescoco, ESCURO);
+  vestir('cintos', formas.cintos, CINTO);
+  vestir('apoio', formas.carbono, CARBONO);
+  vestir('fivelas', formas.metal, METAL);
+  vestir('pernas', formas.pernas, macacao);
+  vestir('botas', formas.botas, LUVA);
   const cabeca = montarCapacete(capacete.chave, capacete.desenho, simples);
   cabeca.name = 'cabeca';
   cabeca.position.set(x, y, z);

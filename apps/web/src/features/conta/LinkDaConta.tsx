@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { useSair, useUsuario } from './api';
 import styles from './LinkDaConta.module.css';
 

@@ -5,7 +5,7 @@
  *
  * Os números são aproximados, tirados de mapas e fotos dos circuitos (a pista
  * do site é desenhada a partir do traçado 2D). As frações são da volta, a
- * partir da linha de chegada. O resto das pistas segue as regras gerais.
+ * partir da linha de chegada.
  */
 
 /** Lado em relação ao sentido da volta. */
@@ -178,6 +178,466 @@ export const CIRCUITOS_3D: Record<string, Circuito3D> = {
       { tipo: 'placa', fracao: 0.69, lado: 'fora', texto: 'MERGULHO' },
       { tipo: 'placa', fracao: 0.75, lado: 'fora', texto: 'JUNÇÃO' },
       { tipo: 'passarela', fracao: 0.93, texto: 'INTERLAGOS', cor: '#1b8a3c' },
+    ],
+  },
+  // Albert Park: ruas em volta do lago, alargadas em 2022; rápida e com brita logo ali.
+  albert_park: {
+    largura: [
+      [0, 15],
+      [0.06, 14],
+      [0.2, 13],
+      [0.35, 14],
+      [0.5, 14],
+      [0.65, 13],
+      [0.9, 13],
+      [1, 15],
+    ],
+    pit: 'direita',
+    asfalto: [47, 48, 51],
+    zebra: ['#d21f26', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.06, lado: 'fora', texto: 'JONES' },
+      { tipo: 'placa', fracao: 0.35, lado: 'fora', texto: 'LAUDA' },
+      { tipo: 'passarela', fracao: 0.94, texto: 'MELBOURNE', cor: '#00843d' },
+    ],
+  },
+  // Xangai: larga e moderna, com o caracol da curva 1 e a reta de mais de 1 km.
+  shanghai: {
+    largura: [
+      [0, 15],
+      [0.05, 14],
+      [0.1, 13],
+      [0.3, 13],
+      [0.45, 13],
+      [0.62, 14],
+      [0.8, 16],
+      [0.9, 13],
+      [1, 15],
+    ],
+    pit: 'direita',
+    asfalto: [50, 50, 53],
+    zebra: ['#d21f26', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.02, 0.12],
+      [0.78, 0.84],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.81, lado: 'fora', texto: 'T14' },
+      { tipo: 'passarela', fracao: 0.7, texto: 'SHANGHAI', cor: '#c8102e' },
+    ],
+  },
+  // Suzuka: estreita e antiga (10 a 12 m), grama e brita coladas no asfalto.
+  suzuka: {
+    largura: [
+      [0, 14],
+      [0.07, 12],
+      [0.1, 11],
+      [0.25, 10.5],
+      [0.38, 11],
+      [0.5, 11],
+      [0.64, 11],
+      [0.86, 12],
+      [0.93, 11],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [51, 51, 54],
+    zebra: ['#d21f26', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.16, lado: 'fora', texto: 'S CURVES' },
+      { tipo: 'placa', fracao: 0.263, lado: 'fora', texto: 'DEGNER' },
+      { tipo: 'placa', fracao: 0.64, lado: 'fora', texto: 'SPOON' },
+      { tipo: 'placa', fracao: 0.881, lado: 'fora', texto: '130R' },
+      { tipo: 'passarela', fracao: 0.96, texto: 'SUZUKA', cor: '#1d4f91' },
+    ],
+  },
+  // Bahrein: larga, no meio do deserto, com escapes de asfalto quase na volta toda.
+  bahrain: {
+    largura: [
+      [0, 15],
+      [0.1, 16],
+      [0.16, 14],
+      [0.25, 15],
+      [0.4, 13],
+      [0.6, 13],
+      [0.75, 14],
+      [0.9, 14],
+      [1, 15],
+    ],
+    pit: 'direita',
+    asfalto: [54, 53, 53],
+    zebra: ['#d21f26', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.06, 0.3],
+      [0.55, 0.64],
+      [0.86, 0.95],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.1, lado: 'fora', texto: 'T1' },
+      { tipo: 'placa', fracao: 0.608, lado: 'fora', texto: 'T10' },
+      { tipo: 'passarela', fracao: 0.95, texto: 'BAHRAIN', cor: '#c8102e' },
+    ],
+  },
+  // Jidá: rua à beira-mar, muito rápida, com o muro a menos de 3 m.
+  jeddah: {
+    largura: [
+      [0, 14],
+      [0.06, 12],
+      [0.12, 11.5],
+      [0.4, 11],
+      [0.6, 14],
+      [0.66, 12],
+      [0.85, 11.5],
+      [0.92, 14],
+      [1, 14],
+    ],
+    pit: 'esquerda',
+    asfalto: [45, 46, 49],
+    zebra: ['#0b7a3b', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.083, lado: 'fora', texto: 'T1', distancia: 6 },
+      { tipo: 'placa', fracao: 0.6, lado: 'fora', texto: 'T13', distancia: 6 },
+      { tipo: 'passarela', fracao: 0.95, texto: 'JEDDAH', cor: '#0b7a3b' },
+    ],
+  },
+  // Miami: em volta do estádio, com escapes pintados de azul e o trecho apertado da 11 à 16.
+  miami: {
+    largura: [
+      [0, 14],
+      [0.05, 13],
+      [0.2, 13],
+      [0.45, 14],
+      [0.55, 12],
+      [0.62, 10.5],
+      [0.68, 12],
+      [0.85, 14],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [48, 48, 52],
+    zebra: ['#00a6a6', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.02, 0.3],
+      [0.5, 0.6],
+      [0.86, 0.92],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.043, lado: 'fora', texto: 'T1' },
+      { tipo: 'placa', fracao: 0.55, lado: 'fora', texto: 'T11' },
+      { tipo: 'passarela', fracao: 0.75, texto: 'MIAMI', cor: '#00a6a6' },
+    ],
+  },
+  // Montreal: pista de parque numa ilha, 10 a 12 m entre muros, com o muro dos campeões.
+  villeneuve: {
+    largura: [
+      [0, 14],
+      [0.1, 12],
+      [0.2, 11],
+      [0.4, 11],
+      [0.6, 11],
+      [0.66, 13],
+      [0.8, 12],
+      [0.95, 11],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [46, 47, 50],
+    zebra: ['#d21f26', '#f2f0ea'],
+    escapeDeAsfalto: [[0.92, 0.97]],
+    marcos: [
+      { tipo: 'placa', fracao: 0.1, lado: 'fora', texto: 'SENNA' },
+      { tipo: 'placa', fracao: 0.66, lado: 'fora', texto: 'HAIRPIN' },
+      { tipo: 'placa', fracao: 0.953, lado: 'fora', texto: 'BIENVENUE AU QUÉBEC' },
+      { tipo: 'passarela', fracao: 0.3, texto: 'MONTRÉAL', cor: '#1d4f91' },
+    ],
+  },
+  // Barcelona: reta longa e curvas de raio grande, brita por fora.
+  catalunya: {
+    largura: [
+      [0, 14],
+      [0.14, 13],
+      [0.2, 12],
+      [0.45, 12],
+      [0.7, 13],
+      [0.85, 12],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [53, 52, 54],
+    zebra: ['#d21f26', '#f5d20a'],
+    escapeDeAsfalto: [
+      [0.13, 0.18],
+      [0.69, 0.73],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.151, lado: 'fora', texto: 'ELF' },
+      { tipo: 'placa', fracao: 0.34, lado: 'fora', texto: 'REPSOL' },
+      { tipo: 'placa', fracao: 0.519, lado: 'fora', texto: 'CAMPSA' },
+      { tipo: 'passarela', fracao: 0.95, texto: 'BARCELONA', cor: '#c8102e' },
+    ],
+  },
+  // Red Bull Ring: 4,3 km nas montanhas, subida até a curva 3 e brita na saída das duas últimas.
+  red_bull_ring: {
+    largura: [
+      [0, 14],
+      [0.07, 13],
+      [0.2, 12],
+      [0.29, 14],
+      [0.36, 12],
+      [0.48, 12],
+      [0.7, 12],
+      [0.85, 12],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [49, 49, 52],
+    zebra: ['#d21f26', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.05, 0.1],
+      [0.26, 0.33],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.074, lado: 'fora', texto: 'NIKI LAUDA' },
+      { tipo: 'placa', fracao: 0.29, lado: 'fora', texto: 'REMUS' },
+      { tipo: 'placa', fracao: 0.481, lado: 'fora', texto: 'SCHLOSSGOLD' },
+      { tipo: 'placa', fracao: 0.846, lado: 'fora', texto: 'RINDT' },
+      { tipo: 'passarela', fracao: 0.6, texto: 'SPIELBERG', cor: '#1f3d7a' },
+    ],
+  },
+  // Hungaroring: apertada e travada, 11 a 12 m depois da reta.
+  hungaroring: {
+    largura: [
+      [0, 14],
+      [0.08, 13],
+      [0.2, 11.5],
+      [0.4, 11],
+      [0.6, 11],
+      [0.8, 11.5],
+      [0.92, 12],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [52, 52, 54],
+    zebra: ['#d21f26', '#f2f0ea'],
+    escapeDeAsfalto: [[0.06, 0.1]],
+    marcos: [
+      { tipo: 'placa', fracao: 0.35, lado: 'fora', texto: 'T4' },
+      { tipo: 'placa', fracao: 0.528, lado: 'fora', texto: 'CHICANE' },
+      { tipo: 'passarela', fracao: 0.94, texto: 'BUDAPEST', cor: '#0b7a3b' },
+    ],
+  },
+  // Zandvoort: dunas, 10 a 11 m e curvas inclinadas; a brita encosta no asfalto.
+  zandvoort: {
+    largura: [
+      [0, 13],
+      [0.1, 12],
+      [0.18, 10.5],
+      [0.22, 12],
+      [0.4, 10.5],
+      [0.6, 10.5],
+      [0.8, 11],
+      [0.9, 13],
+      [1, 13],
+    ],
+    pit: 'direita',
+    asfalto: [50, 50, 52],
+    zebra: ['#ee7203', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.096, lado: 'fora', texto: 'TARZAN' },
+      { tipo: 'placa', fracao: 0.219, lado: 'fora', texto: 'HUGENHOLTZ' },
+      { tipo: 'placa', fracao: 0.492, lado: 'fora', texto: 'SCHEIVLAK' },
+      { tipo: 'passarela', fracao: 0.95, texto: 'ZANDVOORT', cor: '#ee7203' },
+    ],
+  },
+  // Madring: a pista nova de Madri, meio rua, meio autódromo, com a curva inclinada La Monumental.
+  madring: {
+    largura: [
+      [0, 14],
+      [0.06, 13],
+      [0.25, 12],
+      [0.4, 13],
+      [0.45, 14],
+      [0.55, 12],
+      [0.8, 12],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [47, 47, 50],
+    zebra: ['#d21f26', '#f5d20a'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.45, lado: 'fora', texto: 'LA MONUMENTAL', distancia: 6 },
+      { tipo: 'passarela', fracao: 0.95, texto: 'MADRID', cor: '#c8102e' },
+    ],
+  },
+  // Baku: reta de 2 km larga e o castelo, onde só passa um carro (7,6 m).
+  baku: {
+    largura: [
+      [0, 14],
+      [0.03, 13],
+      [0.2, 13],
+      [0.36, 11],
+      [0.4, 8.5],
+      [0.42, 7.6],
+      [0.45, 10],
+      [0.6, 12],
+      [0.7, 14],
+      [1, 14],
+    ],
+    pit: 'esquerda',
+    asfalto: [48, 48, 50],
+    zebra: ['#d21f26', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.028, lado: 'fora', texto: 'T1', distancia: 6 },
+      { tipo: 'placa', fracao: 0.419, lado: 'fora', texto: 'CASTELO', distancia: 6 },
+      { tipo: 'passarela', fracao: 0.8, texto: 'BAKU', cor: '#0092bc' },
+    ],
+  },
+  // Singapura: ruas da baía à noite, 11 a 13 m e muro em volta.
+  marina_bay: {
+    largura: [
+      [0, 14],
+      [0.07, 13],
+      [0.3, 12],
+      [0.5, 12],
+      [0.572, 10.5],
+      [0.62, 12],
+      [0.8, 11.5],
+      [0.95, 13],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [45, 45, 49],
+    zebra: ['#d21f26', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.069, lado: 'fora', texto: 'SHEARES', distancia: 6 },
+      { tipo: 'placa', fracao: 0.572, lado: 'fora', texto: 'ANDERSON', distancia: 6 },
+      { tipo: 'passarela', fracao: 0.45, texto: 'SINGAPORE', cor: '#d21f26' },
+    ],
+  },
+  // Austin: a subida até a curva 1, larguíssima, e escapes de asfalto pintado.
+  americas: {
+    largura: [
+      [0, 15],
+      [0.05, 17],
+      [0.08, 15],
+      [0.2, 13],
+      [0.42, 15],
+      [0.6, 13],
+      [0.72, 14],
+      [0.9, 14],
+      [1, 15],
+    ],
+    pit: 'esquerda',
+    asfalto: [49, 49, 52],
+    zebra: ['#d21f26', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.04, 0.35],
+      [0.41, 0.45],
+      [0.6, 0.7],
+      [0.88, 0.97],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.06, lado: 'fora', texto: 'T1' },
+      { tipo: 'placa', fracao: 0.431, lado: 'fora', texto: 'T11' },
+      { tipo: 'passarela', fracao: 0.5, texto: 'AUSTIN', cor: '#1f3d7a' },
+    ],
+  },
+  // Cidade do México: a reta mais longa e o estádio do Foro Sol no meio da pista.
+  rodriguez: {
+    largura: [
+      [0, 15],
+      [0.2, 15],
+      [0.265, 13],
+      [0.4, 12],
+      [0.6, 12],
+      [0.8, 12],
+      [0.92, 13],
+      [1, 15],
+    ],
+    pit: 'direita',
+    asfalto: [52, 51, 53],
+    zebra: ['#0b7a3b', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.24, 0.32],
+      [0.45, 0.6],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.265, lado: 'fora', texto: 'T1' },
+      { tipo: 'placa', fracao: 0.835, lado: 'fora', texto: 'FORO SOL' },
+      { tipo: 'placa', fracao: 0.919, lado: 'fora', texto: 'PERALTADA' },
+      { tipo: 'passarela', fracao: 0.12, texto: 'MÉXICO', cor: '#0b7a3b' },
+    ],
+  },
+  // Las Vegas: avenidas largas à noite, a esfera e a Strip de quase 2 km.
+  vegas: {
+    largura: [
+      [0, 14],
+      [0.02, 15],
+      [0.1, 13],
+      [0.225, 12],
+      [0.35, 13],
+      [0.45, 14],
+      [0.65, 14],
+      [0.8, 13],
+      [1, 14],
+    ],
+    pit: 'esquerda',
+    asfalto: [43, 43, 47],
+    zebra: ['#d21f26', '#f2f0ea'],
+    marcos: [
+      { tipo: 'placa', fracao: 0.803, lado: 'fora', texto: 'T14', distancia: 6 },
+      { tipo: 'passarela', fracao: 0.6, texto: 'LAS VEGAS', cor: '#c8102e' },
+    ],
+  },
+  // Lusail: 12 m, rápida e de raio grande, com zebras altas e escape de asfalto e brita.
+  losail: {
+    largura: [
+      [0, 14],
+      [0.09, 13],
+      [0.2, 12],
+      [0.5, 12],
+      [0.8, 12],
+      [0.95, 13],
+      [1, 14],
+    ],
+    pit: 'direita',
+    asfalto: [48, 48, 51],
+    zebra: ['#7a1f3d', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.06, 0.12],
+      [0.86, 0.92],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.09, lado: 'fora', texto: 'T1' },
+      { tipo: 'placa', fracao: 0.881, lado: 'fora', texto: 'T16' },
+      { tipo: 'passarela', fracao: 0.96, texto: 'LUSAIL', cor: '#7a1f3d' },
+    ],
+  },
+  // Yas Marina: moderna, escapes de asfalto pintado de azul e o hotel por cima da pista.
+  yas_marina: {
+    largura: [
+      [0, 15],
+      [0.05, 14],
+      [0.2, 14],
+      [0.244, 16],
+      [0.4, 14],
+      [0.55, 13],
+      [0.7, 13],
+      [0.9, 13],
+      [1, 15],
+    ],
+    pit: 'direita',
+    asfalto: [49, 49, 52],
+    zebra: ['#1f5fa8', '#f2f0ea'],
+    escapeDeAsfalto: [
+      [0.03, 0.12],
+      [0.22, 0.28],
+      [0.42, 0.75],
+    ],
+    marcos: [
+      { tipo: 'placa', fracao: 0.244, lado: 'fora', texto: 'T5' },
+      { tipo: 'placa', fracao: 0.669, lado: 'fora', texto: 'MARINA' },
+      { tipo: 'passarela', fracao: 0.35, texto: 'ABU DHABI', cor: '#1f5fa8' },
     ],
   },
 };

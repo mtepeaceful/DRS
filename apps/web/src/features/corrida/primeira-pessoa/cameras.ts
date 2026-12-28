@@ -101,7 +101,49 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
     if (q.get('camera') === 'cima') CAMERA = 'cima';
   }
 }
+// Ocultar a barra: fica só um botão para trazer de volta. A escolha vale para as próximas corridas.
+const BARRA_OCULTA = 'drs:barra-do-3d-oculta';
+function lerBarraOculta() {
+  try {
+    return localStorage.getItem(BARRA_OCULTA) === '1';
+  } catch {
+    return false;
+  }
+}
+const botaoDaBarra = document.createElement('button');
+botaoDaBarra.type = 'button';
+botaoDaBarra.id = 'ocultar-cams';
+const barraDasCameras = document.getElementById('cams');
+function ocultarBarra(oculta: boolean) {
+  if (!barraDasCameras) return;
+  barraDasCameras.dataset.oculta = oculta ? 'sim' : 'nao';
+  botaoDaBarra.setAttribute('aria-expanded', String(!oculta));
+  botaoDaBarra.textContent = oculta
+    ? INGLES
+      ? 'Cameras'
+      : 'Câmeras'
+    : INGLES
+      ? 'Hide'
+      : 'Ocultar';
+  botaoDaBarra.title = INGLES
+    ? 'Show or hide the camera bar (H)'
+    : 'Mostrar ou ocultar a barra de câmeras (H)';
+}
+function alternarBarra() {
+  const oculta = barraDasCameras?.dataset.oculta !== 'sim';
+  ocultarBarra(oculta);
+  try {
+    localStorage.setItem(BARRA_OCULTA, oculta ? '1' : '0');
+  } catch {
+    // Sem armazenamento: vale só para esta corrida.
+  }
+}
+botaoDaBarra.addEventListener('click', alternarBarra);
+barraDasCameras?.append(botaoDaBarra);
+ocultarBarra(lerBarraOculta());
+
 addEventListener('keydown', (e) => {
+  if (e.key === 'h' || e.key === 'H') alternarBarra();
   if (e.key === 'c' || e.key === 'C') {
     const ordem = ORDEM_DAS_CAMERAS;
     trocarCamera(ordem[(ordem.indexOf(CAMERA as (typeof ordem)[number]) + 1) % ordem.length]!);

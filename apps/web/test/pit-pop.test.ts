@@ -5,7 +5,6 @@ import {
   equipesNaOrdem,
   MEIA_DO_PIT,
   naVoltaRapida,
-  ondeNoPit,
   paradaNoRelogio,
 } from '../src/features/corrida/ao-vivo/box';
 import { CenaDoPitPop, type DadosDoPitPop } from '../src/features/corrida/ao-vivo/pitPop';
@@ -36,39 +35,33 @@ function voltas(): VoltaDaCorrida[] {
 }
 
 describe('pit lane na tela', () => {
-  it('a parada cabe na janela do box, sem mudar o progresso de ninguém', () => {
+  it('acha a parada da volta, com o tempo parado que o motor mandou', () => {
     const lista = voltas();
     const parada = paradaNoRelogio(lista, 0, 70, 60, 0.5);
     expect(parada).not.toBeNull();
     if (!parada) return;
     expect(parada.volta).toBe(2);
     expect(parada.novo).toBe('duro');
-    // Entra ~3,5% antes da linha e volta ~3,5% depois do box.
     expect(posicaoNoRelogio(lista, 0, parada.entrada, 60).progresso).toBeCloseTo(
       1 - MEIA_DO_PIT,
       2,
     );
     expect(posicaoNoRelogio(lista, 0, parada.saida, 60).progresso).toBeCloseTo(1 + MEIA_DO_PIT, 2);
     expect(parada.saiu - parada.trabalho).toBeCloseTo(2.5);
-    // Freia até o box, fica parado e acelera até a saída, sem pulo.
-    expect(ondeNoPit(parada, parada.entrada).s).toBeCloseTo(0);
-    expect(ondeNoPit(parada, parada.chegou + 0.1).s).toBeCloseTo(0.5);
-    expect(ondeNoPit(parada, parada.chegou + 0.1).kmh).toBe(0);
-    expect(ondeNoPit(parada, parada.saida).s).toBeCloseTo(1);
-    expect(ondeNoPit(parada, parada.trabalho + 1.25).trabalho).toBeCloseTo(0.5);
     // Fora da janela e para quem não parou: nada.
     expect(paradaNoRelogio(lista, 0, 20, 60, 0.5)).toBeNull();
     expect(paradaNoRelogio(lista, 1, 70, 60, 0.5)).toBeNull();
   });
 
   it('na classificação, o carro sai do box pelo pit lane antes da volta rápida', () => {
-    const saindo = naVoltaRapida(-0.1, 0.3);
-    expect(saindo?.pit?.s).toBeGreaterThan(0.3);
-    expect(saindo?.pit?.s).toBeLessThan(1);
-    expect(naVoltaRapida(0, 0.3)?.progresso).toBeCloseTo(MEIA_DO_PIT);
-    expect(naVoltaRapida(1, 0.3)?.progresso).toBeCloseTo(1);
-    expect(naVoltaRapida(-1, 0.3)).toBeNull();
-    expect(naVoltaRapida(1.5, 0.3)).toBeNull();
+    const box = -0.01;
+    const saindo = naVoltaRapida(-0.1, box);
+    expect(saindo?.pit?.onde).toBeGreaterThan(box);
+    expect(saindo?.pit?.onde).toBeLessThan(MEIA_DO_PIT);
+    expect(naVoltaRapida(0, box)?.progresso).toBeCloseTo(MEIA_DO_PIT);
+    expect(naVoltaRapida(1, box)?.progresso).toBeCloseTo(1);
+    expect(naVoltaRapida(-1, box)).toBeNull();
+    expect(naVoltaRapida(1.5, box)).toBeNull();
   });
 
   it('cada equipe para no seu box', () => {

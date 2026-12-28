@@ -6,6 +6,7 @@ import { cena } from './cena';
 import { ceu } from './ceu';
 
 // ---------- tudo o que está em volta acompanha o relevo ----------
+// Quem já nasce na altura do terreno marca `userData.porAmostra` (senão sobe duas vezes e voa).
 if (!CHAO.plano) {
   const v = new THREE.Vector3();
   const mt = new THREE.Matrix4();

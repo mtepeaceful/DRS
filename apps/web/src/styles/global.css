@@ -131,6 +131,17 @@ select {
   white-space: nowrap;
 }
 
+/* A tela de carregamento do index.html, no mesmo lugar e tamanho da CarregandoPagina. */
+.abertura {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+.abertura > svg {
+  width: 96px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

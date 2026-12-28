@@ -1,7 +1,9 @@
 import type { BandeiraDaCorrida, VoltaDaCorrida } from '@drs/contracts';
 import { mundoDa, type Pista } from '../pista';
 import { type CenarioDesenhavel, pintarGrupos } from './cenario';
+import { encenar, type Encenacao } from './deslize';
 import type { EfeitosDaCorrida } from './efeitos';
+import { foraNoDeslize, ladoDoMotor, pesoDoLado } from './lado-da-curva';
 import type { FotoDoCarro } from './pitPop';
 import {
   caminhoDaLinhaIdeal,
@@ -23,6 +25,7 @@ import {
   novoEstadoDosLados,
 } from './semSobrepor';
 import { textura } from './texturas';
+import { ladoDoPitNo2D } from './pit-lane';
 import { gridDaPista, type PosicaoNaTela } from './relogio';
 import type { PecasVisiveis } from './pecasVisiveis';
 
@@ -397,6 +400,10 @@ export interface EstadoDaProva {
   safetyCar?: FaseDoSafetyCar | undefined;
   /** Agora (ms), para as animações. */
   agora?: number | undefined;
+  /** O relógio da corrida (s): os carros trocam de faixa nele, igual em 1× e em 8×. */
+  relogio?: number | undefined;
+  /** De quem é a memória do quadro anterior (o replay tem a dele; sem isto, a da pista). */
+  memoria?: object | undefined;
   /** Ultrapassagens, faíscas, fumaça e confete. */
   efeitos?: EfeitosDaCorrida | undefined;
   /** Sem animação (prefers-reduced-motion). */
@@ -423,6 +430,8 @@ export interface CarroNoPit {
   /** A equipe trabalhando: de 0 a 1 da parada (null fora dela). */
   trabalho: number | null;
   parado: boolean;
+  /** Entre as duas linhas do pit lane (a luz do limitador pisca). */
+  limitador?: boolean;
   /** A cor do pneu novo e se travou (pneu preso). */
   pneuNovo: string;
   lenta: boolean;
@@ -489,15 +498,17 @@ const LADO_DA_VAGA = 8;
  */
 function ladoComOMotor(pista: Pista, posicao: PosicaoNaTela) {
   const ideal = ladoNaLinhaIdeal(pista, posicao.progresso);
-  if (!posicao.lado) return ideal;
+  if (!posicao.lado || !pista.tracado) return ideal;
   const [menor, maior] = limitesDoLado(pista, posicao.progresso);
   const metade = Math.max(0, pista.largura / 2 - LARGURA_DO_CARRO / 2 - 0.8);
-  const alvo = posicao.lado * metade;
+  // Entra e sai da manobra a partir da linha ideal (sem passar pelo meio da pista).
+  const peso = pesoDoLado(posicao.lado);
+  const alvo = ideal * (1 - peso) - ladoDoMotor(pista.tracado, posicao) * metade * peso;
   return Math.max(Math.max(-metade, menor), Math.min(Math.min(metade, maior), alvo));
 }
 
 /** O lado e a fila de cada carro, de um quadro para o outro (mola sem teletransporte). */
-const LADOS = new WeakMap<Pista, EstadoDosLados>();
+const LADOS = new WeakMap<object, EstadoDosLados>();
 /** O que cada carro lembra do quadro anterior: lado (para a velocidade de lado) e rumo. */
 interface RumoGuardado {
   lado: number;
@@ -506,7 +517,7 @@ interface RumoGuardado {
   /** O "ficar atrás" da fila (fração da volta), para a câmera achar o carro onde ele está. */
   recuo: number;
 }
-const RUMOS = new WeakMap<Pista, Map<number, RumoGuardado>>();
+const RUMOS = new WeakMap<object, Map<number, RumoGuardado>>();
 
 /**
  * Onde este carro aparece na tela (a mesma conta do desenho): a câmera segue
@@ -696,10 +707,13 @@ export function desenharCorrida(
         // Os carros no grid ficam nas vagas deles (relogio.ts), fora da fila.
         posicao.ativo && !posicao.noBox && !prova.pit?.has(indice) && !posicao.noGrid,
     );
-  let estadoDosLados = LADOS.get(pista);
+  const memoria = prova.memoria ?? pista;
+  /** O relógio das molas (ms): o da corrida, para o 8× andar igual ao 1×. */
+  const relogioDasMolas = prova.relogio === undefined ? prova.agora : prova.relogio * 1000;
+  let estadoDosLados = LADOS.get(memoria);
   if (!estadoDosLados) {
     estadoDosLados = novoEstadoDosLados();
-    LADOS.set(pista, estadoDosLados);
+    LADOS.set(memoria, estadoDosLados);
   }
   const obstaculos: ObstaculoNaPista[] = [];
   if (prova.bandeira === 'sc' && prova.lider !== undefined) {
@@ -727,7 +741,7 @@ export function desenharCorrida(
       volta: voltaNaLinha(pista),
       largura: pista.largura,
       estado: estadoDosLados,
-      agora: prova.agora,
+      agora: relogioDasMolas,
       parado: prova.parado,
       obstaculos,
     },
@@ -822,6 +836,10 @@ export function desenharCorrida(
   for (const { indice, posicao } of ordem) {
     const carro = carros[indice];
     if (!carro) continue;
+    // Bateu ou quebrou: fica à mostra um tempo e os fiscais tiram.
+    const parado = Boolean(posicao.parado);
+    if (!posicao.ativo && !parado && posicao.deslize) continue;
+    const naPistaOuParado = posicao.ativo || parado;
 
     // Cada carro anda no caminho do 3D (linhaIdeal.ts): linha ideal, faixa livre do
     // semSobrepor e o lado de dentro limitado nas curvas fechadas (o caminho não dobra).
@@ -847,14 +865,15 @@ export function desenharCorrida(
     let x = (tx0 + fx0) / 2;
     let y = (ty0 + fy0) / 2;
     // Rumo como no 3D: a frente pelo caminho + o tanto que o carro anda de lado.
-    let rumos = RUMOS.get(pista);
+    let rumos = RUMOS.get(memoria);
     if (!rumos) {
       rumos = new Map();
-      RUMOS.set(pista, rumos);
+      RUMOS.set(memoria, rumos);
     }
     const guardado = rumos.get(indice);
-    const dt = guardado && prova.agora !== undefined ? (prova.agora - guardado.quando) / 1000 : 0;
-    const valeDt = dt > 0 && dt < 0.25 && !prova.parado;
+    const dt =
+      guardado && relogioDasMolas !== undefined ? (relogioDasMolas - guardado.quando) / 1000 : 0;
+    const valeDt = dt > 0 && dt < 0.6 && !prova.parado;
     const velocidade =
       ((carro.kmh ?? 0) / 3.6) * (comprimentoDaPista(pista) / metrosDaPista(pista));
     const deLado = valeDt && guardado ? (lado - guardado.lado) / dt : 0;
@@ -871,11 +890,11 @@ export function desenharCorrida(
     } else if (guardado && prova.parado) {
       direcao = guardado.rumo;
     }
-    if (prova.agora !== undefined) {
+    if (relogioDasMolas !== undefined) {
       rumos.set(indice, {
         lado,
         rumo: direcao,
-        quando: prova.agora,
+        quando: relogioDasMolas,
         recuo: posicao.progresso - progresso,
       });
     }
@@ -886,6 +905,21 @@ export function desenharCorrida(
     if (virada < -Math.PI) virada += Math.PI * 2;
     let esterco = Math.max(-0.35, Math.min(0.35, virada * 1.5));
     const noPit = prova.pit?.get(indice);
+    // Erro de pilotagem: zebra, travada, saída larga, rodada, muro (deslize.ts).
+    let cena: Encenacao | null = null;
+    if (posicao.deslize && pista.tracado && !noPit && !posicao.noBox) {
+      const fora = -foraNoDeslize(pista.tracado, posicao.deslize);
+      cena = encenar(posicao.deslize);
+      const { MEIA, N } = pista.tracado;
+      const amostra = Math.floor((((progresso % 1) + 1) % 1) * N) % N;
+      const metro = pista.largura / 2 / (MEIA[amostra] ?? 6.5);
+      const comprimento = Math.hypot(fx0 - tx0, fy0 - ty0) || 1;
+      const alvo = fora * (pista.largura / 2 + cena.borda * metro);
+      const anda = (alvo - lado) * cena.peso;
+      x += (-(fy0 - ty0) / comprimento) * anda;
+      y += ((fx0 - tx0) / comprimento) * anda;
+      direcao += fora * cena.giro;
+    }
     if (noPit) {
       // No pit lane: anda pela faixa, para no box da equipe e volta (box.ts).
       x = noPit.x;
@@ -894,12 +928,15 @@ export function desenharCorrida(
       esterco = 0;
     } else if (posicao.noBox) {
       // No box: um pouco para dentro da pista, perto da linha, de lado.
-      x += Math.cos(angulo) * (38 + (pista.largura - 40) / 2);
-      y += Math.sin(angulo) * (38 + (pista.largura - 40) / 2);
+      const doPit = ladoDoPitNo2D(pista) * (38 + (pista.largura - 40) / 2);
+      x += Math.cos(angulo) * doPit;
+      y += Math.sin(angulo) * doPit;
       direcao = angulo - Math.PI / 2;
     }
 
-    contexto.globalAlpha = posicao.ativo ? (carro.alfa ?? 1) : 0.45;
+    if (cena) desenharCena(contexto, cena, x, y, direcao, tamanho, agora, indice);
+
+    contexto.globalAlpha = naPistaOuParado ? (carro.alfa ?? 1) : 0.45;
 
     // Chuva: o reflexo do carro no asfalto molhado e o spray atrás de quem anda.
     if (chuva && posicao.ativo && !posicao.noBox && !cenario?.leve) {
@@ -964,12 +1001,12 @@ export function desenharCorrida(
       contexto.restore();
     }
 
-    const foto = posicao.ativo ? carro.foto?.imagem : null;
+    const foto = naPistaOuParado ? carro.foto?.imagem : null;
     // De longe (escala real: o carro com poucos pixels) vira uma ficha de TV, sempre legível.
     const pixelsDoCarro = COMPRIMENTO_DO_CARRO * tamanho * escala;
     if (pixelsDoCarro < FICHA_ABAIXO_DE) {
       const raio = ((carro.destaque === 'voce' ? 7 : 5) * densidadeDaTela(largura)) / escala;
-      contexto.fillStyle = posicao.ativo ? carro.cor : '#5a5a60';
+      contexto.fillStyle = naPistaOuParado ? carro.cor : '#5a5a60';
       contexto.strokeStyle = carro.destaque === 'voce' ? '#f5c400' : 'rgba(255,255,255,0.9)';
       contexto.lineWidth = (1.6 * densidadeDaTela(largura)) / escala;
       contexto.beginPath();
@@ -1016,9 +1053,9 @@ export function desenharCorrida(
         y,
         direcao,
         tamanho,
-        posicao.ativo ? carro.cor : '#5a5a60',
+        naPistaOuParado ? carro.cor : '#5a5a60',
         carro.destaque,
-        posicao.ativo ? (carro.pecas ?? null) : null,
+        naPistaOuParado ? (carro.pecas ?? null) : null,
         posicao.ativo && Boolean(carro.asaAberta),
       );
     }
@@ -1026,7 +1063,7 @@ export function desenharCorrida(
       desenharEquipeDoBox(contexto, noPit, carro.cor, zoom, Boolean(cenario?.leve), agora, tamanho);
     }
     // No pit lane, a luz de trás pisca (limitador de velocidade).
-    if (noPit && !noPit.parado && posicao.ativo && Math.floor(agora / 125) % 2 === 0) {
+    if (noPit?.limitador && posicao.ativo && Math.floor(agora / 125) % 2 === 0) {
       const atras = 20 * tamanho;
       contexto.fillStyle = 'rgba(255, 42, 42, 0.95)';
       contexto.beginPath();
@@ -1132,9 +1169,10 @@ export function desenharCorrida(
       let [x, y] = pista.pontoEm(sc.progresso);
       const [fx, fy] = pista.pontoEm(sc.progresso + 0.003);
       // No fim, ele sai da pista para o pit lane, do lado do box.
-      x += Math.cos(angulo) * (38 + (pista.largura - 40) / 2) * sc.box;
-      y += Math.sin(angulo) * (38 + (pista.largura - 40) / 2) * sc.box;
-      const direcao = Math.atan2(fy - y, fx - x) + sc.box * 0.25;
+      const doPit = ladoDoPitNo2D(pista) * (38 + (pista.largura - 40) / 2) * sc.box;
+      x += Math.cos(angulo) * doPit;
+      y += Math.sin(angulo) * doPit;
+      const direcao = Math.atan2(fy - y, fx - x) + sc.box * 0.25 * ladoDoPitNo2D(pista);
       const piscando = prova.parado ? true : Math.floor(agora / 260) % 2 === 0;
       contexto.globalAlpha = sc.alfa;
       if (sc.luzes) {
@@ -1175,6 +1213,58 @@ export function desenharCorrida(
     }
     contexto.stroke();
   }
+}
+
+/**
+ * A fumaça do pneu travado, a poeira de quem sai da pista e as faíscas do muro:
+ * nuvens que nascem atrás do carro e se abrem.
+ */
+function desenharCena(
+  contexto: CanvasRenderingContext2D,
+  cena: Encenacao,
+  x: number,
+  y: number,
+  direcao: number,
+  tamanho: number,
+  agora: number,
+  indice: number,
+) {
+  if (!cena.fumaca && !cena.poeira && !cena.faisca) return;
+  contexto.save();
+  contexto.translate(x, y);
+  contexto.rotate(direcao);
+  contexto.scale(tamanho, tamanho);
+  for (const [forca, cor] of [
+    [cena.poeira, '176, 150, 110'],
+    [cena.fumaca, '225, 225, 230'],
+  ] as const) {
+    if (forca < 0.05) continue;
+    for (let nuvem = 0; nuvem < 9; nuvem += 1) {
+      const fase = (agora / 900 + nuvem / 9 + indice * 0.17) % 1;
+      contexto.fillStyle = `rgba(${cor}, ${0.42 * forca * (1 - fase)})`;
+      contexto.beginPath();
+      contexto.arc(
+        -10 - fase * 46,
+        (nuvem % 2 ? 1 : -1) * (5 + fase * 9),
+        4 + fase * 13,
+        0,
+        Math.PI * 2,
+      );
+      contexto.fill();
+    }
+  }
+  if (cena.faisca) {
+    contexto.strokeStyle = 'rgba(255, 190, 70, 0.95)';
+    contexto.lineWidth = 1.2;
+    contexto.beginPath();
+    for (let k = 0; k < 10; k += 1) {
+      const angulo = ((k * 97 + Math.floor(agora / 40) * 31) % 360) * (Math.PI / 180);
+      contexto.moveTo(14 + Math.cos(angulo) * 4, Math.sin(angulo) * 4);
+      contexto.lineTo(14 + Math.cos(angulo) * 15, Math.sin(angulo) * 15);
+    }
+    contexto.stroke();
+  }
+  contexto.restore();
 }
 
 /** As placas de freada (3, 2, 1 = 300, 200, 100 m) e os nomes das curvas famosas. */

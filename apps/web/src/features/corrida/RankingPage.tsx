@@ -5,7 +5,7 @@ import { mensagemDoErro } from '../../shared/api/http';
 import { useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { ranking } from './api';
 import styles from './Corrida.module.css';
 

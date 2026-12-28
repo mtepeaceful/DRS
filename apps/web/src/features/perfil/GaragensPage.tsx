@@ -13,7 +13,8 @@ import { EQUIPES, equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro } from '../montagem/meus-carros';
 import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
 import montagem from '../montagem/MontagemPage.module.css';
-import { caminhoDoPerfil, vitrine } from './api';
+import { vitrine } from './api';
+import { caminhoDoPerfil } from './caminho';
 import styles from './Perfil.module.css';
 
 const NOTAS = [0, 60, 70, 80] as const;

@@ -24,6 +24,18 @@ import {
   ritmoNoMapa,
   type ZonaDeAtaque,
 } from './volta-real.js';
+import {
+  CHANCE_DE_DESLIZE,
+  type Deslize,
+  deslizeSchema,
+  DESLIZES_PEQUENOS,
+  type ErroMarcado,
+  ERROS_GRANDES,
+  ondeErra,
+  ousadiaDoPiloto,
+  RITMO_NO_ERRO,
+  type TipoDeDeslize,
+} from './erros-na-pista.js';
 import { paradaJogadaSchema, tempoDaParadaJogada } from './pit-pop.js';
 import {
   chanceDeQuebrarAPeca,
@@ -617,6 +629,30 @@ export const DIFICULDADE_DA_PISTA: Readonly<Record<string, number>> = {
   losail: 0.36,
   yas_marina: 0.39,
 };
+/**
+ * A disputa em etapas (versões 26 e 27): o piloto ousado freia mais tarde e às
+ * vezes abre demais (e leva o troco na saída); o cauteloso, depois de duas
+ * tentativas sem passar, desiste por um tempo e deixa o pneu esfriar.
+ */
+export const DISPUTA = {
+  /** Quanto falta (s) para a freada tardia ainda valer a pena, com ousadia máxima. */
+  freadaTardia: 0.045,
+  /** A chance de tentar (sem ousadia e com toda) e a de abrir demais depois. */
+  chanceDeTentar: [0.15, 0.65],
+  abreDemais: 0.45,
+  perdeAoAbrir: [0.4, 1.1],
+  /** O lado na chegada: põe o carro de lado antes de frear. */
+  mostraOCarro: 0.4,
+  ladoPorSegundo: 0.5,
+  /** Tentativas sem passar até desistir, por quanto tempo e a que distância (s). */
+  desisteDepoisDe: 2,
+  desistePor: 12,
+  distanciaDeQuemDesiste: 0.75,
+  /** Os erros já dão posições de graça: a disputa limpa pede um pouco mais (s). */
+  maisDificil: 0.14,
+} as const;
+/** Pontos do lado na pista em cada volta (versões 26 e 27): um a cada ~0,9 s. */
+export const LADOS_DA_VOLTA = 96;
 /** Marcos de cada volta no motor em tempo real (a tela liga os carros por eles). */
 export const MARCOS_DA_VOLTA = 24;
 /**
@@ -838,6 +874,8 @@ export const estadoDoCarroSchema = z.object({
    */
   marcos: z.array(z.number()).optional(),
   lados: z.array(z.number()).optional(),
+  /** Os erros de pilotagem da volta, com lugar e hora (versões 26 e 27). */
+  deslizes: z.array(deslizeSchema).optional(),
 });
 
 export type EstadoDoCarro = z.infer<typeof estadoDoCarroSchema>;
@@ -1216,6 +1254,12 @@ export interface PedidoDaCorridaAoVivo {
    * o da frente pode defender (padrão: sim; as versões até 23 decidem por setor).
    */
   tempoReal?: boolean | undefined;
+  /**
+   * Erros com lugar e disputa em etapas (com o motor em tempo real): zebra,
+   * travada, saída larga, rodada e muro acontecem num ponto da volta, e quem
+   * vem atrás aproveita (padrão: sim; as versões até 25 só somam o tempo).
+   */
+  errosNaPista?: boolean | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -1280,6 +1324,13 @@ export class CorridaAoVivo {
   readonly overtakeNaPista: boolean;
   /** Motor em tempo real: passos de 0,1 s, ultrapassagem na hora e defesa (versões 24 e 25). */
   readonly tempoReal: boolean;
+  /** Erros com lugar e duração e disputa em etapas (versões 26 e 27). */
+  readonly errosNaPista: boolean;
+  /** Os erros marcados para a volta e os que já aconteceram nela. */
+  private readonly marcados = new Map<number, ErroMarcado[]>();
+  private readonly deslizes = new Map<number, Deslize[]>();
+  /** Onde (fração da volta) e quando está o toque que se resolve agora. */
+  private noToque: { onde: number; em: number } | null = null;
   private readonly dificuldadeDaPista: number;
   /** A volta real da pista (retas, curvas e zonas de ataque), quando tem telemetria. */
   private readonly mapa: MapaDaVolta | null;
@@ -1312,8 +1363,10 @@ export class CorridaAoVivo {
     this.overtakeNaHora = this.desgasteDasPecas && (pedido.overtakeNaHora ?? true);
     this.overtakeNaPista = this.overtakeNaHora && (pedido.overtakeNaPista ?? true);
     this.tempoReal = this.overtakeNaPista && (pedido.tempoReal ?? true);
+    this.errosNaPista = this.tempoReal && (pedido.errosNaPista ?? true);
     this.dificuldadeDaPista = this.tempoReal
-      ? (DIFICULDADE_DA_PISTA[pedido.circuito.id] ?? 0.5)
+      ? (DIFICULDADE_DA_PISTA[pedido.circuito.id] ?? 0.5) +
+        (this.errosNaPista ? DISPUTA.maisDificil : 0)
       : 0;
     this.mapa = this.tempoReal ? mapaDaVolta(pedido.circuito.id) : null;
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
@@ -1642,6 +1695,25 @@ export class CorridaAoVivo {
     };
   }
 
+  /** Os erros da volta para a tela, no tempo já com o que mudou depois da simulação. */
+  private deslizesNaTela(indice: number, trajeto: { chegada: number } | null) {
+    const lista = this.deslizes.get(indice);
+    if (!lista?.length) return {};
+    const tempo = this.pilotos[indice]?.tempo ?? null;
+    const sobra = trajeto && tempo !== null ? tempo - trajeto.chegada : 0;
+    const mil = (x: number) => Math.round(x * 1000) / 1000;
+    const dezMil = (x: number) => Math.round(x * 10000) / 10000;
+    return {
+      deslizes: lista.map((item) => ({
+        tipo: item.tipo,
+        onde: dezMil(item.onde),
+        fim: dezMil(item.fim),
+        em: mil(item.em + sobra * item.onde),
+        ate: mil(item.ate + sobra * item.fim),
+      })),
+    };
+  }
+
   private estado(
     indice: number,
     box: number | null,
@@ -1693,6 +1765,7 @@ export class CorridaAoVivo {
             ...(temporada?.trajeto && piloto.tempo !== null
               ? this.trajetoNaTela(temporada.trajeto, piloto.tempo)
               : {}),
+            ...(this.errosNaPista ? this.deslizesNaTela(indice, temporada?.trajeto ?? null) : {}),
           }
         : {}),
     };
@@ -2086,6 +2159,8 @@ export class CorridaAoVivo {
     const antes = this.climaDaVolta(volta - 1);
     const fator = 12 / this.voltas;
     const eventos: EventoAoVivo[] = [];
+    this.marcados.clear();
+    this.deslizes.clear();
     if (clima !== 'seco' && clima !== antes) eventos.push({ volta, tipo: 'chuva', clima });
 
     const neutra = this.incidentes ? this.neutralizada(volta) : null;
@@ -2158,6 +2233,7 @@ export class CorridaAoVivo {
           : null;
       if (quebrou) {
         piloto.tempo = null;
+        this.abandonou(volta, indice, 'parou', anteriores[indice] ?? 0, neutra);
         eventos.push({
           volta,
           tipo: 'quebra',
@@ -2233,6 +2309,7 @@ export class CorridaAoVivo {
           if (sorteDoFuro() < 0.12) {
             // O pneu se desfez e o carro não volta.
             piloto.tempo = null;
+            this.abandonou(volta, indice, 'parou', anteriores[indice] ?? 0, neutra);
             this.pecasNoIncidente(volta, indice, 'batida', eventos);
             eventos.push({
               volta,
@@ -2407,28 +2484,27 @@ export class CorridaAoVivo {
       }
 
       if (this.incidentes) {
-        const risco =
-          CHANCE_DE_INCIDENTE *
-          fator *
-          multiplicadorDeRisco({
-            consistencia: piloto.notas.consistencia,
-            clima,
-            composto: piloto.composto,
-            desgaste: piloto.desgaste,
-            distancia: distancias[indice] ?? null,
-            perto: perto[indice] ?? 0,
-            motor: piloto.motor,
-            boost:
-              (boosts[indice] ?? false) || pedidos[indice] !== null || (restantes[indice] ?? false),
-            momento,
-            tracao: piloto.carro.atributos.tracao,
-            dano: piloto.dano,
-          });
+        const vezesORisco = multiplicadorDeRisco({
+          consistencia: piloto.notas.consistencia,
+          clima,
+          composto: piloto.composto,
+          desgaste: piloto.desgaste,
+          distancia: distancias[indice] ?? null,
+          perto: perto[indice] ?? 0,
+          motor: piloto.motor,
+          boost:
+            (boosts[indice] ?? false) || pedidos[indice] !== null || (restantes[indice] ?? false),
+          momento,
+          tracao: piloto.carro.atributos.tracao,
+          dano: piloto.dano,
+        });
+        const risco = CHANCE_DE_INCIDENTE * fator * vezesORisco;
         const sorteDoIncidente = this.sorte(volta, indice, 6);
-        if (sorteDoIncidente() < risco) {
+        const grandes = this.errosNaPista ? ERROS_GRANDES : null;
+        if (sorteDoIncidente() < risco * (grandes?.vezes ?? 1)) {
           const tipo = sorteDoIncidente();
-          if (tipo < 0.6) {
-            tempo += 3 + sorteDoIncidente() * 5;
+          if (tipo < (grandes?.rodada ?? 0.6)) {
+            tempo += this.errou(volta, indice, 'rodada', 3 + sorteDoIncidente() * 5, neutra);
             eventos.push({
               volta,
               tipo: 'erro',
@@ -2437,8 +2513,8 @@ export class CorridaAoVivo {
             });
             incidentes.push({ carro: indice, tipo: 'erro' });
             this.pecasNoIncidente(volta, indice, 'erro', eventos);
-          } else if (tipo < 0.82 && !piloto.dano) {
-            tempo += 1 + sorteDoIncidente() * 2;
+          } else if (tipo < (grandes ? grandes.rodada + grandes.muro : 0.82) && !piloto.dano) {
+            tempo += this.errou(volta, indice, 'muro', 1 + sorteDoIncidente() * 2, neutra);
             piloto.dano = true;
             eventos.push({
               volta,
@@ -2451,6 +2527,7 @@ export class CorridaAoVivo {
           } else {
             const forte = sorteDoIncidente() < 0.2;
             piloto.tempo = null;
+            this.abandonou(volta, indice, 'batida', anteriores[indice] ?? 0, neutra);
             this.pecasNoIncidente(volta, indice, 'batida', eventos);
             eventos.push({
               volta,
@@ -2461,6 +2538,22 @@ export class CorridaAoVivo {
             });
             incidentes.push({ carro: indice, tipo: 'batida', forte });
             continue;
+          }
+        } else if (this.errosNaPista && neutra === null) {
+          // Os erros pequenos: poucos décimos, sem bandeira nem rádio, mas dá para ver.
+          const sorteDoErro = this.sorte(volta, indice, 90);
+          if (sorteDoErro() < CHANCE_DE_DESLIZE * fator * Math.min(4, vezesORisco)) {
+            let qual = sorteDoErro();
+            const erro =
+              DESLIZES_PEQUENOS.find((item) => (qual -= item.peso) < 0) ?? DESLIZES_PEQUENOS[0];
+            const [menor, maior] = erro.perde;
+            tempo += this.errou(
+              volta,
+              indice,
+              erro.tipo,
+              menor + (maior - menor) * sorteDoErro(),
+              neutra,
+            );
           }
         }
       }
@@ -2767,7 +2860,8 @@ export class CorridaAoVivo {
     clima: Clima = 'seco',
   ): { situacao: SituacaoDoIncidente; onde: number; pede: 'nada' | 'vsc' | 'sc' | 'vermelha' } {
     const sorte = this.sorte(volta, incidente.carro, 8);
-    const onde = Math.round((0.1 + sorte() * 0.8) * 100) / 100;
+    const qualquer = Math.round((0.1 + sorte() * 0.8) * 100) / 100;
+    const onde = this.ondeFoi(incidente) ?? qualquer;
     const valor = sorte();
     const outro = sorte();
     switch (incidente.tipo) {
@@ -2792,6 +2886,46 @@ export class CorridaAoVivo {
           ? { situacao: 'escape', onde, pede: 'vsc' }
           : { situacao: 'destrocos', onde, pede: 'sc' };
     }
+  }
+
+  /** O ponto da volta em que o incidente aconteceu de verdade (null no motor antigo). */
+  private ondeFoi(incidente: Incidente) {
+    if (!this.errosNaPista) return null;
+    const ponto =
+      this.noToque?.onde ??
+      this.marcados.get(incidente.carro)?.at(-1)?.onde ??
+      this.deslizes.get(incidente.carro)?.at(-1)?.onde;
+    return ponto === undefined ? null : Math.round(ponto * 100) / 100;
+  }
+
+  /** Marca um erro desta volta num ponto da pista. Devolve o tempo a somar já (0: paga na pista). */
+  private errou(
+    volta: number,
+    indice: number,
+    tipo: TipoDeDeslize,
+    perde: number,
+    neutra: Neutralizacao | null,
+  ) {
+    if (!this.errosNaPista || neutra !== null) return perde;
+    const sorte = this.sorte(volta, indice, 91);
+    const onde = ondeErra(this.mapa, tipo, sorte(), sorte());
+    this.marcados.set(indice, [...(this.marcados.get(indice) ?? []), { tipo, onde, perde }]);
+    return 0;
+  }
+
+  /** Quem quebrou ou bateu nesta volta: o ponto em que o carro fica. */
+  private abandonou(
+    volta: number,
+    indice: number,
+    tipo: 'batida' | 'parou',
+    inicio: number,
+    neutra: Neutralizacao | null,
+  ) {
+    if (!this.errosNaPista) return;
+    const sorte = this.sorte(volta, indice, 91);
+    const onde = ondeErra(this.mapa, tipo, sorte(), sorte());
+    const em = inicio + onde * this.pedido.circuito.tempoDaVolta * (neutra ? LENTIDAO[neutra] : 1);
+    this.deslizes.set(indice, [{ tipo, onde, fim: onde, em, ate: em }]);
   }
 
   /** O que vai no evento do incidente: como ficou o carro e onde (só nas bandeiras novas). */
@@ -3214,8 +3348,16 @@ export class CorridaAoVivo {
       /** Ritmo da pista (fração da máxima) e se está freando, no começo do passo. */
       r: number;
       freando: boolean;
+      /** O erro que está pagando agora, os que ainda vêm na volta e os que já foram. */
+      erro: { tipo: TipoDeDeslize; onde: number; em: number } | null;
+      marcados: ErroMarcado[];
+      ousadia: number;
+      /** Tentativas sem passar contra este carro, e até quando desistiu. */
+      falhou: { alvo: number; vezes: number } | null;
+      desistiuAte: number;
     }
     const mapa = this.mapa;
+    const comErros = this.errosNaPista;
 
     const aguardando = naHora ? [...naHora.pedidos] : [];
     if (naHora) {
@@ -3257,6 +3399,11 @@ export class CorridaAoVivo {
         cruzar: null,
         r: 1,
         freando: false,
+        erro: null,
+        marcados: comErros ? [...(this.marcados.get(indice) ?? [])] : [],
+        ousadia: ousadiaDoPiloto(piloto.notas),
+        falhou: null,
+        desistiuAte: -Infinity,
       });
     }
     const porIndice = new Map(carros.map((carro) => [carro.indice, carro]));
@@ -3287,8 +3434,21 @@ export class CorridaAoVivo {
       if (r >= 0.45 && r <= 0.8) fator -= PILOTAGEM_REAL.arSujo;
       return fator;
     };
+    const ritmoNoErro = (carro: NaPista) =>
+      carro.atraso <= 0 ? 1 : carro.erro ? RITMO_NO_ERRO[carro.erro.tipo] : 0.4;
     const ritmo = (carro: NaPista, t: number) =>
-      carro.v * fatorDoOvertake(carro, t) * fatorDaPista(carro, t) * (carro.atraso > 0 ? 0.4 : 1);
+      carro.v * fatorDoOvertake(carro, t) * fatorDaPista(carro, t) * ritmoNoErro(carro);
+    /** Terminou de pagar o erro (ou a volta acabou): guarda onde e quando foi. */
+    const fecharErro = (carro: NaPista, x: number, quando: number) => {
+      if (!carro.erro) return;
+      const lista = this.deslizes.get(carro.indice) ?? [];
+      lista.push({ ...carro.erro, fim: Math.max(carro.erro.onde, Math.min(1, x)), ate: quando });
+      this.deslizes.set(carro.indice, lista);
+      carro.erro = null;
+    };
+    /** Quem errou abre a porta: dá para passar sem disputa. */
+    const abriuAPorta = (carro: NaPista) =>
+      carro.erro !== null && carro.erro.tipo !== 'zebra' && carro.atraso > 0;
     // As zonas de ataque: as freadas fortes da volta real, ou as 3 de sempre.
     const zonas: ZonaDeAtaque[] = mapa
       ? mapa.zonas
@@ -3338,11 +3498,14 @@ export class CorridaAoVivo {
         });
       }
       if (!this.incidentes || !alvo || tentativa.melhor <= -0.12) return;
+      if (comErros && (carro.chegada !== null || alvo.chegada !== null)) return;
       // Por pouco: às vezes vira toque. O tempo a perder vira atraso na pista.
       const projetar = (c: NaPista) => t + Math.max(0, 1 - c.x) / Math.max(1e-6, ritmo(c, t));
       carro.piloto.tempo = projetar(carro);
       alvo.piloto.tempo = projetar(alvo);
       const antesDoToque = [carro.piloto.tempo, alvo.piloto.tempo];
+      this.noToque = { onde: Math.min(1, Math.max(0, carro.x)), em: t };
+      const danoAntes = [carro.piloto.dano, alvo.piloto.dano];
       this.toque(
         volta,
         carro.indice,
@@ -3360,8 +3523,16 @@ export class CorridaAoVivo {
           c.fora = true;
           continue;
         }
-        c.atraso += Math.max(0, c.piloto.tempo - (antesDoToque[k] ?? c.piloto.tempo));
+        const custou = Math.max(0, c.piloto.tempo - (antesDoToque[k] ?? c.piloto.tempo));
+        c.atraso += custou;
+        if (comErros && custou > 0 && !c.erro)
+          c.erro = {
+            tipo: c.piloto.dano && !danoAntes[k] ? 'muro' : 'larga',
+            onde: Math.max(0, c.x),
+            em: t,
+          };
       }
+      this.noToque = null;
     };
 
     const naOrdem: NaPista[] = [];
@@ -3420,7 +3591,10 @@ export class CorridaAoVivo {
         }
         const desde = Math.max(t, carro.saida);
         let x = carro.x + ritmo(carro, t) * (agora - desde);
-        if (carro.atraso > 0) carro.atraso = Math.max(0, carro.atraso - passo * 0.6);
+        if (carro.atraso > 0) {
+          carro.atraso = Math.max(0, carro.atraso - passo * (1 - ritmoNoErro(carro)));
+          if (carro.atraso === 0) fecharErro(carro, x, agora);
+        }
         if (fatorDoOvertake(carro, t) > 1) carro.ligado += passo;
         // Ultrapassando: o vácuo e a abertura levam o carro um pouco mais rápido que o outro.
         const alvo = carro.passando === null ? undefined : porIndice.get(carro.passando);
@@ -3450,8 +3624,17 @@ export class CorridaAoVivo {
         let x = carro.q;
         for (let j = k - 1; j >= 0; j -= 1) {
           const frente = naOrdem[j] as NaPista;
-          if (frente.indice === carro.passando) continue;
+          if (frente.indice === carro.passando || abriuAPorta(frente)) continue;
           x = Math.min(x, frente.q - carro.folga * carro.v);
+          // Desistiu por agora: tira o pé aos poucos até abrir distância.
+          if (t < carro.desistiuAte)
+            x = Math.min(
+              x,
+              Math.max(
+                carro.x + ritmo(carro, t) * 0.93 * passo,
+                frente.q - DISPUTA.distanciaDeQuemDesiste * carro.v,
+              ),
+            );
           break;
         }
         carro.q = Math.max(carro.x, x);
@@ -3467,6 +3650,7 @@ export class CorridaAoVivo {
         if (zona < 0) continue;
         const aZona = zonas[zona] as ZonaDeAtaque;
         if (frente.passando === carro.indice) continue;
+        if (abriuAPorta(frente) || t < carro.desistiuAte) continue;
         // Quem acabou de ser passado não troca de novo na mesma curva.
         if (carro.revanche && carro.revanche.carro === frente.indice && t < carro.revanche.ate) {
           continue;
@@ -3505,7 +3689,15 @@ export class CorridaAoVivo {
           frente.ladoAte = agora + 2;
         }
         // Na volta real a passada se decide na freada (quem freia mais tarde), não na chegada.
-        if (mapa && antesDaFreada(aZona, carro.x)) continue;
+        if (mapa && antesDaFreada(aZona, carro.x)) {
+          // Na chegada já põe o carro de lado, no lado livre: mostra que vai.
+          if (comErros && distancia < 0.4) {
+            const livre = duelo.ataque[carro.indice] ?? (defesa === 'dentro' ? 'fora' : 'dentro');
+            carro.ladoAlvo = (livre === 'dentro' ? -1 : 1) * DISPUTA.mostraOCarro;
+            carro.ladoAte = agora + 0.8;
+          }
+          continue;
+        }
         if (mapa && tentativa.melhor > -9) continue;
 
         // As contas do motor por setores, com o ritmo de agora.
@@ -3566,7 +3758,27 @@ export class CorridaAoVivo {
           (mapa ? 0.35 : (PESO_DO_SETOR[zona] ?? 0.35));
         tentativa.melhor = Math.max(tentativa.melhor, ganho - precisa);
 
-        if (ganho > precisa) {
+        // Faltou pouco: o ousado freia mais tarde e se joga (e às vezes abre demais na saída).
+        let tarde = false;
+        if (
+          comErros &&
+          ganho <= precisa &&
+          ganho > precisa - DISPUTA.freadaTardia * carro.ousadia &&
+          defesa !== ladoDoAtaque
+        ) {
+          const aposta = this.sorte(volta, carro.indice, 94 + zona);
+          const [minima, maxima] = DISPUTA.chanceDeTentar;
+          tarde = aposta() < minima + (maxima - minima) * carro.ousadia;
+          if (tarde && aposta() < DISPUTA.abreDemais) {
+            const [menor, maior] = DISPUTA.perdeAoAbrir;
+            carro.marcados.push({
+              tipo: aposta() < 0.4 ? 'travada' : 'larga',
+              onde: Math.min(0.97, carro.x + voltaLocal(aZona.fim - carro.x) + 0.002),
+              perde: menor + (maior - menor) * aposta(),
+            });
+          }
+        }
+        if (ganho > precisa || tarde) {
           tentativa.passou = true;
           carro.passando = frente.indice;
           carro.cruzar = null;
@@ -3578,6 +3790,37 @@ export class CorridaAoVivo {
           carro.cruzar = { alvo: frente.indice, ate: agora + PILOTAGEM_REAL.ateCruzar };
           carro.ladoAlvo = (ladoDoAtaque === 'dentro' ? -1 : 1) * TEMPO_REAL.ladoDoAtaque * 0.7;
           carro.ladoAte = agora + 1.5;
+        }
+        if (comErros && !tentativa.passou) {
+          const vezes = carro.falhou?.alvo === frente.indice ? carro.falhou.vezes + 1 : 1;
+          carro.falhou = { alvo: frente.indice, vezes };
+          if (vezes >= DISPUTA.desisteDepoisDe && carro.ousadia < 0.5) {
+            carro.desistiuAte = agora + DISPUTA.desistePor;
+            carro.falhou = null;
+          }
+        }
+      }
+
+      // Quem errou é passado: quem vem atrás desvia para o lado de dentro e segue.
+      if (comErros) {
+        for (const errado of naOrdem) {
+          if (!abriuAPorta(errado)) continue;
+          for (const outro of naOrdem) {
+            if (outro === errado || outro.x > errado.x) continue;
+            if ((errado.x - outro.x) / outro.v < 0.6) {
+              outro.ladoAlvo = -0.5;
+              outro.ladoAte = agora + 0.8;
+            }
+            if (outro.q <= errado.q || outro.passando === errado.indice) continue;
+            errado.revanche = { carro: outro.indice, ate: agora + TEMPO_REAL.arSujo };
+            eventos.push({
+              volta,
+              tipo: 'ultrapassagem',
+              carro: outro.indice,
+              alvo: errado.indice,
+              setor: Math.min(3, Math.floor(voltaLocal(outro.q) * 3) + 1),
+            });
+          }
         }
       }
 
@@ -3595,7 +3838,21 @@ export class CorridaAoVivo {
             carro.chegada = quando;
             faltam -= 1;
           } else carro.marcos.push(quando);
-          carro.lados.push(Math.round(carro.lado * 100) / 100);
+          if (!comErros) carro.lados.push(Math.round(carro.lado * 100) / 100);
+        }
+        if (comErros) {
+          while (carro.lados.length <= LADOS_DA_VOLTA && ate >= carro.lados.length / LADOS_DA_VOLTA)
+            carro.lados.push(Math.round(carro.lado * 100) / 100);
+          if (carro.chegada !== null) fecharErro(carro, 1, carro.chegada);
+          else if (!carro.erro) {
+            const proximo = carro.marcados.findIndex((item) => ate >= item.onde);
+            const erro = proximo < 0 ? undefined : carro.marcados.splice(proximo, 1)[0];
+            if (erro) {
+              carro.atraso += erro.perde;
+              carro.erro = { tipo: erro.tipo, onde: Math.max(0, ate), em: agora };
+              if (erro.tipo === 'rodada') carro.passando = null;
+            }
+          }
         }
         for (let zona = 0; zona < zonas.length; zona += 1) {
           if (cruzou(de, ate, (zonas[zona] as ZonaDeAtaque).fim)) fecharZona(carro, zona, agora);
@@ -3627,7 +3884,7 @@ export class CorridaAoVivo {
           carro.ladoAte = agora + Math.max(1.2, (proximo - carro.x) / carro.v);
         }
         if (carro.ladoAte <= agora && carro.passando === null) carro.ladoAlvo = 0;
-        const andaDeLado = TEMPO_REAL.ladoPorSegundo * passo;
+        const andaDeLado = (comErros ? DISPUTA : TEMPO_REAL).ladoPorSegundo * passo;
         carro.lado += Math.max(-andaDeLado, Math.min(andaDeLado, carro.ladoAlvo - carro.lado));
       }
       // Quanto cada um está do carro da frente (vácuo e ar sujo no próximo passo).
@@ -3649,7 +3906,8 @@ export class CorridaAoVivo {
       // Sem chegar no limite (não deveria acontecer): termina no ritmo dele.
       const chegada = carro.chegada ?? t + Math.max(0, 1 - carro.x) / carro.v;
       while (carro.marcos.length < K - 1) carro.marcos.push(chegada);
-      while (carro.lados.length < K + 1) carro.lados.push(0);
+      while (carro.lados.length < (comErros ? LADOS_DA_VOLTA : K) + 1) carro.lados.push(0);
+      fecharErro(carro, 1, chegada);
       piloto.tempo = chegada;
       tempoDaVolta[indice] = chegada - (antes[indice] ?? 0);
       parciais[indice] = [
@@ -3682,7 +3940,11 @@ export class CorridaAoVivo {
     if (escolhida && t >= escolhida.desde) return escolhida.lado;
     const piloto = this.pilotos[frente] as Piloto;
     const sorte = this.sorte(volta, frente, 86 + zona);
-    if (sorte() > TEMPO_REAL.chanceDeDefender) return null;
+    // Com temperamento: o ousado defende quase sempre, o tranquilo deixa ir mais vezes.
+    const chance = this.errosNaPista
+      ? 0.55 + 0.4 * ousadiaDoPiloto(piloto.notas)
+      : TEMPO_REAL.chanceDeDefender;
+    if (sorte() > chance) return null;
     // Na volta real o bot escolhe primeiro e quase sempre fecha por dentro (o
     // normal na F1); os mais consistentes fecham por dentro mais vezes.
     const porDentro = real ? 0.7 + (piloto.notas.consistencia - 50) / 250 : 0.5;
@@ -3766,6 +4028,13 @@ export class CorridaAoVivo {
       this.pecasNoIncidente(volta, vitima, 'dano', eventos);
     } else {
       alvo.tempo = null;
+      if (this.errosNaPista && this.noToque) {
+        const { onde, em } = this.noToque;
+        this.deslizes.set(vitima, [
+          ...(this.deslizes.get(vitima) ?? []),
+          { tipo: 'batida', onde, fim: onde, em, ate: em },
+        ]);
+      }
       this.pecasNoIncidente(volta, vitima, 'batida', eventos);
       tempoDaVolta[vitima] = null;
       eventos.push({

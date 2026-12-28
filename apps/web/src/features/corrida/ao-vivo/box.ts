@@ -1,23 +1,14 @@
 import type { Composto, VoltaDaCorrida } from '@drs/contracts';
-import type { Pista } from '../pista';
 import { type MapaDaVolta, posicaoNoRelogio, tempoEm } from './relogio';
 
 /**
- * O caminho pelo pit lane. Só muda o desenho: o motor continua decidindo
- * quanto cada um perde no box (`box` da volta) e a ordem na tela segue o
- * `progresso` de sempre. Aqui sai onde desenhar o carro dentro dessa janela.
- *
- * Linha do tempo de uma parada (relógio da corrida):
- * - entrada: o carro sai da pista ~3,5% antes da linha e freia até o box;
- * - fila: espera o colega de equipe (se houver);
- * - parada: a equipe troca os pneus (`parado` segundos);
- * - saída: acelera até a faixa rápida e volta à pista ~3,5% depois da linha.
+ * A parada de cada carro: quando chega, quanto fica e de que equipe é o box.
+ * O motor decide quanto cada um perde (`box` da volta) e a ordem na tela segue
+ * o `progresso` de sempre. O caminho do carro no pit lane está em pit-lane.ts.
  */
 
-/** Metade do pit lane, em fração da volta (o mesmo do cenário: 25 de 720 amostras). */
+/** Metade do pit lane, em fração da volta, sem os dados da pista (pit-lane.ts tem o de cada uma). */
 export const MEIA_DO_PIT = Math.round(720 * 0.035) / 720;
-/** Distância do pit lane ao meio da pista (o mesmo do cenário). */
-export const LADO_DO_PIT = 44;
 /** O limitador do pit lane. */
 export const KMH_NO_PIT = 80;
 
@@ -37,16 +28,15 @@ export interface ParadaNaTela {
   /** O pneu velho e o novo. */
   antigo: Composto;
   novo: Composto;
-  /** Onde fica o box da equipe no pit lane (0 = entrada, 1 = saída). */
+  /** O box da equipe (0 = o primeiro do pit lane, 1 = o último). */
   noPit: number;
 }
 
-/** O box de cada equipe: as garagens coloridas do cenário, na ordem das equipes. */
+/** O box de cada equipe (0 = o primeiro, 1 = o último): as garagens coloridas do cenário, na ordem das equipes. */
 export function boxDaEquipe(equipes: readonly string[], equipe: string) {
+  // 22 garagens em fila, duas por equipe: o carro para no meio das duas.
   const vaga = Math.max(0, equipes.indexOf(equipe)) % 11;
-  const k = vaga * 2;
-  const i = -0.7 + (k / 21) * 1.4;
-  return (i + 1) / 2;
+  return (vaga * 2 + 0.5) / 21;
 }
 
 /** As equipes na ordem em que aparecem (a vaga de cada uma no pit lane). */
@@ -148,68 +138,18 @@ export function paradaNoRelogio(
       jogada: Boolean(evento?.jogada),
       antigo: antes?.composto ?? dados?.composto ?? 'medio',
       novo: (evento?.composto ?? dados?.composto ?? 'medio') as Composto,
-      noPit: dentroDoPit(noPit),
+      noPit,
     };
   }
   return null;
 }
 
-const dentroDoPit = (valor: number) => Math.min(0.9, Math.max(0.1, valor));
-
-export interface NoPitLane {
-  /** 0 a 1 ao longo do pit lane. */
-  s: number;
+/** Saindo do box na classificação. */
+export interface SaindoDoBox {
+  /** Onde está, em fração da volta. */
+  onde: number;
   /** km/h na tela (limitador). */
   kmh: number;
-  /** A equipe trabalhando: de 0 a 1 da parada (null fora dela). */
-  trabalho: number | null;
-  /** Parado no box (fila ou troca). */
-  parado: boolean;
-}
-
-/** Onde no pit lane o carro está em `t`: freada constante até o box e aceleração constante até a saída. */
-export function ondeNoPit(parada: ParadaNaTela, t: number): NoPitLane {
-  const { entrada, chegou, trabalho, saiu, saida, noPit } = parada;
-  if (t < chegou) {
-    const dur = Math.max(0.001, chegou - entrada);
-    const k = Math.min(1, Math.max(0, (t - entrada) / dur));
-    return {
-      s: noPit * (1 - (1 - k) ** 2),
-      kmh: KMH_NO_PIT * (1 - k),
-      trabalho: null,
-      parado: false,
-    };
-  }
-  if (t < saiu) {
-    return {
-      s: noPit,
-      kmh: 0,
-      trabalho: t >= trabalho && saiu > trabalho ? (t - trabalho) / (saiu - trabalho) : null,
-      parado: true,
-    };
-  }
-  const dur = Math.max(0.001, saida - saiu);
-  const k = Math.min(1, Math.max(0, (t - saiu) / dur));
-  return { s: noPit + (1 - noPit) * k * k, kmh: KMH_NO_PIT * k, trabalho: null, parado: false };
-}
-
-/** O ponto do mundo e a direção do carro no pit lane. */
-export function pontoNoPit(pista: Pista, volta: number, s: number) {
-  const ponto = (valor: number) => {
-    const progresso = volta - 1 + (valor * 2 - 1) * MEIA_DO_PIT;
-    const [x, y] = pista.pontoEm(progresso);
-    const [fx, fy] = pista.pontoEm(progresso + 0.002);
-    const angulo = Math.atan2(fy - y, fx - x);
-    const parte = Math.abs(valor * 2 - 1);
-    const k = Math.min(1, Math.max(0, (1 - parte) / 0.2));
-    const lado = (LADO_DO_PIT + (pista.largura - 40) / 2) * k * k * (3 - 2 * k);
-    return [x - Math.sin(angulo) * lado, y + Math.cos(angulo) * lado, angulo] as const;
-  };
-  const [x, y, angulo] = ponto(s);
-  const [ax, ay] = ponto(Math.max(0, s - 0.01));
-  const [bx, by] = ponto(Math.min(1, s + 0.01));
-  const direcao = Math.hypot(bx - ax, by - ay) > 0.01 ? Math.atan2(by - ay, bx - ax) : angulo;
-  return { x, y, direcao, lado: angulo + Math.PI / 2 };
 }
 
 /** Na classificação: quanto da volta (em fração do tempo dela) dura a saída do box e o fim da volta. */
@@ -225,25 +165,22 @@ export const DEPOIS_DA_VOLTA_RAPIDA = 0.03;
  */
 export function naVoltaRapida(
   fracao: number,
-  noPit: number,
-): { pit: NoPitLane | null; progresso: number; alfa?: number } | null {
+  /** Onde fica o box da equipe (fração da volta; antes da linha, negativo). */
+  box: number,
+  /** Onde o pit lane devolve o carro à pista (fração da volta). */
+  saida = MEIA_DO_PIT,
+): { pit: SaindoDoBox | null; progresso: number; alfa?: number } | null {
   if (fracao <= -SAIDA_NA_CLASSIFICACAO || fracao >= 1 + DEPOIS_DA_VOLTA_RAPIDA) return null;
   if (fracao < 0) {
     const k = 1 - -fracao / SAIDA_NA_CLASSIFICACAO;
-    const inicio = Math.min(0.9, Math.max(0.1, noPit));
     return {
-      pit: {
-        s: inicio + (1 - inicio) * k * k,
-        kmh: KMH_NO_PIT * k,
-        trabalho: null,
-        parado: false,
-      },
+      pit: { onde: box + (saida - box) * k * k, kmh: KMH_NO_PIT * Math.min(1, k * 2) },
       progresso: 0,
     };
   }
   // A volta começa na saída do pit lane e termina na linha.
-  const ritmo = 1 - MEIA_DO_PIT;
-  if (fracao <= 1) return { pit: null, progresso: MEIA_DO_PIT + fracao * ritmo };
+  const ritmo = 1 - saida;
+  if (fracao <= 1) return { pit: null, progresso: saida + fracao * ritmo };
   // Depois da linha: freia até parar logo depois da quadriculada e some ali,
   // em vez de seguir a toda velocidade e sumir no meio da pista.
   const x = (fracao - 1) / DEPOIS_DA_VOLTA_RAPIDA;

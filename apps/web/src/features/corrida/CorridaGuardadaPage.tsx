@@ -5,7 +5,7 @@ import { ErroDaApi, mensagemDoErro } from '../../shared/api/http';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
 import { Aviso } from '../../shared/ui/Aviso';
 import botao from '../../shared/ui/botao.module.css';
-import { caminhoDoPerfil } from '../perfil/api';
+import { caminhoDoPerfil } from '../perfil/caminho';
 import { Compartilhar } from '../perfil/Compartilhar';
 import { corridaGuardada } from './api';
 import { CorridaAoVivoTela } from './ao-vivo/CorridaAoVivoTela';

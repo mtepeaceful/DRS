@@ -23,8 +23,8 @@ const OLHAR = 40;
 const OCUPADA = 60;
 /** Tempo da mola do lado (s): ~0,9 s para trocar de faixa, como no 3D (sem "arrastar" o carro). */
 const MOLA_DO_LADO = 0.3;
-/** Velocidade máxima de lado (mundo/s): uma faixa (3,2 m) em ~1,2 s, como um piloto, nunca um pulo. */
-const LADO_POR_SEGUNDO = 9;
+/** Velocidade máxima de lado (mundo/s de corrida): uma faixa (3,2 m) em ~1,3 s, nunca um pulo. */
+const LADO_POR_SEGUNDO = 8;
 /** Depois de trocar de faixa, segura a escolha por este tempo (s): sem zigue-zague. */
 const SEGURA_A_FAIXA = 1;
 /** Tempo para desfazer o "ficar para trás" (s). */
@@ -35,7 +35,7 @@ const MOLA_DE_TRAS = 0.8;
  */
 const RECUO_POR_SEGUNDO = 90;
 /** Um engasgo da tela maior que isto (s) conta só até aqui nas molas (sem pulo). */
-const ENGASGO_MAXIMO = 0.25;
+const ENGASGO_MAXIMO = 0.5;
 /** O tanto (mundo) que o recuo pode crescer de uma vez, a cada quadro (1/23 do carro). */
 const RECUO_LIVRE = 1;
 
@@ -122,7 +122,7 @@ function filaPeloLado(distancia: number) {
  * Arruma os carros na pista para o desenho deste quadro.
  * @param volta comprimento da volta no mundo
  * @param largura largura do asfalto
- * @param agora relógio da tela (ms); `undefined` = sem mola (pula direto)
+ * @param agora relógio da corrida (ms: em 8× anda 8 vezes mais); `undefined` = sem mola (pula direto)
  */
 export function arrumarCarros(
   carros: readonly CarroParaArrumar[],

@@ -1,3 +1,4 @@
+import { TIPOS_DE_PISTA, type TipoDePista } from './ficha-da-peca.js';
 import {
   CorridaAoVivo,
   paraLargada,
@@ -25,9 +26,6 @@ import { gridDeReserva } from './grid-oficial.js';
  * corridas de cada peça usam as mesmas sementes do carro padrão, então a
  * diferença é da peça, não da sorte.
  */
-
-export const TIPOS_DE_PISTA = ['reta', 'mista', 'travada'] as const;
-export type TipoDePista = (typeof TIPOS_DE_PISTA)[number];
 
 /** Pista de reta (Monza, Spa, Baku...), travada (Mônaco, Singapura...) ou mista. */
 export function tipoDaPista(circuito: CircuitoDaCorrida): TipoDePista {

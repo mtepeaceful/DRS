@@ -1,4 +1,5 @@
 import { type CircuitoDaCorrida, circuitoDaCorrida, velocidadeMedia } from '@drs/contracts';
+import { CIRCUITOS_3D } from './primeira-pessoa/circuitos3d';
 import { perfilFisico, type Tracado, tracadoEmMetros } from './primeira-pessoa/fisica';
 import { alturaDaPista } from './primeira-pessoa/relevo';
 import { TRACADOS } from './tracados';
@@ -347,7 +348,7 @@ export function pistaDoCircuito(id: string): Pista | null {
   // quadro de 1000. Antes o 2D usava a curva crua e o 3D a lisa.
   const circuito = circuitoDaCorrida(id);
   const metros = (circuito?.comprimento ?? 5) * 1000;
-  const tracado = tracadoEmMetros(naCurva, metros);
+  const tracado = tracadoEmMetros(naCurva, metros, CIRCUITOS_3D[id] ?? null);
   const { N, X, Z, M } = tracado;
   const pontos: (readonly [number, number])[] = [];
   for (let i = 0; i < N; i += 1) {

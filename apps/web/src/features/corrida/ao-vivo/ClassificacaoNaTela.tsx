@@ -13,8 +13,9 @@ import {
 } from '@drs/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
-import { boxDaEquipe, equipesNaOrdem, naVoltaRapida, pontoNoPit } from './box';
+import { boxDaEquipe, equipesNaOrdem, naVoltaRapida } from './box';
 import { cenarioDaPista, horaDaPista } from './cenario';
+import { lugarDoBox, pitDaPista, pontoNoPit } from './pit-lane';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { mundoDa, pistaDoCircuito, pistaEmEscalaReal } from '../pista';
 import {
@@ -581,19 +582,24 @@ export function ClassificacaoNaTela({
       const progresso = new Map<number, number>();
       const alfas = new Map<number, number>();
       const noPit = new Map<number, CarroNoPit>();
+      const doCircuito = circuitoDaCorrida(corrida.circuito);
+      const lane = pista && doCircuito ? pitDaPista(pista, doCircuito) : null;
+      const metros = (doCircuito?.comprimento ?? 5) * 1000;
       anim?.ordem.forEach((carro, posicao) => {
         const fracao = (emAnimacao - anim.inicio - posicao * espaco) / VOLTA_NA_TELA;
+        const vaga = boxDaEquipe(equipes, corrida.carros[carro]?.equipe ?? '');
         const onde = naVoltaRapida(
           fracao,
-          boxDaEquipe(equipes, corrida.carros[carro]?.equipe ?? ''),
+          lane ? lugarDoBox(lane, vaga) / metros : 0,
+          lane ? Math.max(0, lane.desliga + lane.rampa) / metros : undefined,
         );
         if (!onde) return;
         naPista.push(carro);
         progresso.set(carro, onde.progresso);
         if (onde.alfa !== undefined) alfas.set(carro, onde.alfa);
-        if (onde.pit && pista) {
+        if (onde.pit && pista && lane) {
           noPit.set(naPista.length - 1, {
-            ...pontoNoPit(pista, 1, onde.pit.s),
+            ...pontoNoPit(pista, lane, metros, onde.pit.onde * metros, lugarDoBox(lane, vaga)),
             trabalho: null,
             parado: false,
             pneuNovo: '#fff',
@@ -691,7 +697,7 @@ export function ClassificacaoNaTela({
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [pista, cores, voce, corrida.carros, meuNome, cenario, equipes, fotos]);
+  }, [pista, cores, voce, corrida.carros, corrida.circuito, meuNome, cenario, equipes, fotos]);
 
   useEffect(() => {
     const elemento = canvas.current;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import lista from '../../garagem/arquivos-dos-modelos.json';
 import { NIVEL, q } from './contexto';
-import { escalaInicial } from './qualidade';
+import { QUALIDADE, escalaInicial } from './qualidade';
 
 // ---------- v2: visual realista ----------
 
@@ -18,10 +18,13 @@ export const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(q.has('escala') ? Number(q.get('escala')) : escalaInicial(innerHeight));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.AgXToneMapping;
+// Alto/Ultra: curva de cinema (ACES), com mais contraste e cor que a AgX dos níveis leves.
+renderer.toneMapping = QUALIDADE.fotos ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping;
 renderer.toneMappingExposure = Number(q.get('exp') ?? '1');
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// O three aposentou a PCFSoft: no primeiro quadro ele trocava para esta e compilava todos os
+// materiais de novo.
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
 export const cena = new THREE.Scene();

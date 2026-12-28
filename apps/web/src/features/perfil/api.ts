@@ -32,8 +32,3 @@ export function vitrine(equipe: string | null) {
     staleTime: 30_000,
   });
 }
-
-/** O caminho do perfil aberto de um apelido. */
-export function caminhoDoPerfil(apelido: string) {
-  return `/perfil/@${apelido}`;
-}

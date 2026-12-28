@@ -18,8 +18,6 @@ import { type Tracado, tracadoEmMetros } from '../primeira-pessoa/fisica';
  * antes: 0 é o meio, + é a normal à esquerda do 2D. Calculado uma vez por pista.
  */
 
-/** Meia largura do asfalto no 3D (m). */
-const MEIA_3D = 6.5;
 /** Metade do carro (8,4 de largura) e uma folga: o carro fica inteiro no asfalto. */
 const MARGEM_DO_CARRO = 4.2 + 0.8;
 /** Por dentro da curva da linha, no máximo esta fração do raio (1 = o caminho dobra). */
@@ -84,7 +82,7 @@ function normais(x: Float64Array, y: Float64Array) {
 
 function montar(pista: Pista): Caminho {
   const tracado: Tracado = pista.tracado ?? tracadoEmMetros(pista.pontoEm, 5000);
-  const { N, LINHA_LISA } = tracado;
+  const { N, LINHA_LISA, MEIA } = tracado;
   const anel = (i: number) => ((i % N) + N) % N;
   const cx = new Float64Array(N);
   const cy = new Float64Array(N);
@@ -97,10 +95,10 @@ function montar(pista: Pista): Caminho {
   const meia = Math.max(0, pista.largura / 2 - MARGEM_DO_CARRO);
 
   // 1) A linha do 3D (+ no 3D é a esquerda dele, a normal contrária à do 2D).
-  const escala = pista.largura / 2 / MEIA_3D;
   const x = new Float64Array(N);
   const y = new Float64Array(N);
   for (let i = 0; i < N; i += 1) {
+    const escala = pista.largura / 2 / (MEIA[i] ?? 6.5);
     const l = Math.max(-meia, Math.min(meia, -(LINHA_LISA[i] ?? 0) * escala));
     x[i] = (cx[i] ?? 0) + (centro.nx[i] ?? 0) * l;
     y[i] = (cy[i] ?? 0) + (centro.ny[i] ?? 0) * l;

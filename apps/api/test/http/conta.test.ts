@@ -1326,7 +1326,8 @@ describe('corridas ao vivo', () => {
   });
 
   it('Pit Pop: a parada jogada muda o tempo parado e o servidor confere a jogada', async () => {
-    await criarApp();
+    // Sorteio fixo: em algumas corridas o carro bate na volta 1 e não chega ao box.
+    await criarApp({ sortear: () => 0.5 });
     const cookie = await piloto('Mello');
     const { id } = (await postar('/corridas', largada, cookie)).json();
     await postar(`/corridas/${id}/volta`, { decisao }, cookie);

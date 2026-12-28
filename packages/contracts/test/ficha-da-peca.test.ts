@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { melhorMontagem } from '../src/economia-projetada.js';
-import { efeitoProvado, testarNaPista } from '../src/ficha-da-peca.js';
+import { efeitoProvado } from '../src/ficha-da-peca.js';
+import { testarNaPista } from '../src/teste-na-pista.js';
 import { montagemPadrao, REGRAS_DAS_CATEGORIAS } from '../src/garagem.js';
 
 describe('ficha da peça (T11)', () => {

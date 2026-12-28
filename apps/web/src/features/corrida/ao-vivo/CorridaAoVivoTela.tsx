@@ -35,8 +35,16 @@ import { KMH_DA_ASA_ABERTA, pecasVisiveis } from './pecasVisiveis';
 import { coresDosCarros } from '../cores';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { mundoDa, pistaDoCircuito, pistaEmEscalaReal, velocidadeDeVerdade } from '../pista';
-import { boxDaEquipe, equipesNaOrdem, ondeNoPit, paradaNoRelogio, pontoNoPit } from './box';
+import { boxDaEquipe, equipesNaOrdem } from './box';
 import { cenarioDaPista, horaDaPista } from './cenario';
+import {
+  corridaNoPit,
+  dentroDoPit,
+  noPlano,
+  paradasDaCorrida,
+  type ParadaNoPit,
+  pontoNoPit,
+} from './pit-lane';
 import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
 import botao from '../../../shared/ui/botao.module.css';
 import { ANTES_DO_PIT_POP, CenaDoPitPop, COR_DO_COMPOSTO, DEPOIS_DO_PIT_POP } from './pitPop';
@@ -813,10 +821,10 @@ export function CorridaAoVivoTela({
   // O mini-mapa e o replay da ultrapassagem: dois canvas pequenos em cima da pista.
   const miniMapa = useRef<HTMLCanvasElement | null>(null);
   const telaDoReplay = useRef<HTMLCanvasElement | null>(null);
-  const gravacao = useRef<{ agora: number; posicoes: PosicaoNaTela[] }[]>([]);
+  const gravacao = useRef<{ agora: number; relogio: number; posicoes: PosicaoNaTela[] }[]>([]);
   const replay = useRef<{
     inicio: number;
-    quadros: { agora: number; posicoes: PosicaoNaTela[] }[];
+    quadros: { agora: number; relogio: number; posicoes: PosicaoNaTela[] }[];
   } | null>(null);
   const minhaPosicaoAntes = useRef<number | null>(null);
   const [replayNaTela, setReplayNaTela] = useState(false);
@@ -828,7 +836,9 @@ export function CorridaAoVivoTela({
   const emPrimeiraPessoa = useRef(false);
   // O 3D fica montado (escondido) depois de carregar uma vez: a troca não recarrega tudo.
   const [montar3d, setMontar3d] = useState(false);
-  const [pronto3d, setPronto3d] = useState(false);
+  // O circuito que o 3D já mostra: trocou de pista, espera o novo ficar pronto.
+  const [pistaNo3d, setPistaNo3d] = useState<string | null>(null);
+  const pronto3d = pistaNo3d === corrida.circuito;
   const pitPopVisivel = useRef(false);
   const quadroDoPit = useRef<number | null>(null);
   const pitPop = useRef<{
@@ -1039,6 +1049,32 @@ export function CorridaAoVivoTela({
 
   // O laço da tela: anda o relógio, pede voltas, desenha e, de vez em quando, atualiza as listas.
   useEffect(() => {
+    // As paradas planejadas até aqui (refeitas só quando chega volta nova).
+    let noBox: {
+      de: readonly VoltaDaCorrida[];
+      voltas: number;
+      corrida: ReturnType<typeof corridaNoPit>;
+      paradas: ParadaNoPit[][];
+    } | null = null;
+    const paradasAgora = () => {
+      if (!pista || !circuitoReal) return null;
+      const lista = voltas.current;
+      if (noBox?.de !== lista || noBox.voltas !== lista.length) {
+        const doPit = corridaNoPit(pista, circuitoReal, lista);
+        const vagas = corrida.carros.map((carro) => boxDaEquipe(equipes, carro.equipe));
+        noBox = {
+          de: lista,
+          voltas: lista.length,
+          corrida: doPit,
+          paradas: paradasDaCorrida(doPit, vagas, noBox?.paradas),
+        };
+      }
+      return noBox;
+    };
+    const paradaDe = (indice: number) =>
+      paradasAgora()?.paradas[indice]?.find(
+        (parada) => relogio.current >= parada.entrada && relogio.current <= parada.saida,
+      ) ?? null;
     let quadroAnimado = 0;
     let anterior = performance.now();
     let ultimaLista = 0;
@@ -1054,17 +1090,7 @@ export function CorridaAoVivoTela({
       const reduzido =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const minhaParada =
-        voce !== null && pista && !reduzido
-          ? paradaNoRelogio(
-              voltas.current,
-              voce,
-              relogio.current,
-              corrida.tempoDaVolta,
-              boxDaEquipe(equipes, corrida.carros[voce]?.equipe ?? ''),
-              mapa,
-            )
-          : null;
+      const minhaParada = voce !== null && !reduzido ? paradaDe(voce) : null;
       const naCena = pitPop.current;
       const comecoDaCena = minhaParada ? minhaParada.trabalho - ANTES_DO_PIT_POP : null;
       const fimDaCena =
@@ -1169,46 +1195,44 @@ export function CorridaAoVivoTela({
         // Quem está no pit lane: entra, para no box da equipe e volta (só o desenho).
         const noPit = new Map<number, CarroNoPit>();
         let kmhNoPit: number | null = null;
-        corrida.carros.forEach((carro, indice) => {
-          if (!posicoes[indice]?.ativo) return;
-          const parada =
-            indice === voce && minhaParada
-              ? minhaParada
-              : paradaNoRelogio(
-                  voltas.current,
-                  indice,
-                  relogio.current,
-                  corrida.tempoDaVolta,
-                  boxDaEquipe(equipes, carro.equipe),
-                  mapa,
-                );
-          if (!parada) return;
-          const onde = ondeNoPit(parada, relogio.current);
-          const ponto = pontoNoPit(pista, parada.volta, onde.s);
-          noPit.set(indice, {
-            ...ponto,
-            trabalho: onde.trabalho,
-            parado: onde.parado,
-            pneuNovo: COR_DO_PNEU[parada.novo],
-            lenta: parada.lenta,
-          });
+        const doPit = paradasAgora()?.corrida;
+        const posicoesNaTela = posicoes.map((posicao, indice) => {
+          const parada = posicao.ativo && doPit ? paradaDe(indice) : null;
+          if (!parada || !doPit) return posicao;
+          const { lane, comprimento } = doPit;
+          const onde = noPlano(lane, parada.plano, relogio.current);
           const desenho = carrosNoDesenho[indice];
-          if (desenho) desenho.kmh = onde.kmh;
-          if (indice === voce) kmhNoPit = Math.round(onde.kmh);
+          if (desenho) desenho.kmh = onde.v * 3.6;
+          if (dentroDoPit(lane, onde.x) > 0) {
+            noPit.set(indice, {
+              ...pontoNoPit(pista, lane, comprimento, onde.x, parada.plano.box),
+              trabalho: onde.trabalho,
+              parado: onde.parado,
+              limitador: onde.limitador,
+              pneuNovo: COR_DO_PNEU[parada.novo],
+              lenta: parada.lenta,
+            });
+            if (indice === voce) kmhNoPit = Math.round(onde.v * 3.6);
+          }
+          return {
+            ...posicao,
+            noBox: false,
+            progresso: parada.plano.volta - 1 + onde.x / comprimento,
+          };
         });
         quadroDoPit.current = kmhNoPit;
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
-        ultimasPosicoes.current = posicoes;
+        ultimasPosicoes.current = posicoesNaTela;
         // O carro em foco: o seu, ou outro que você escolheu na torre ou tocando nele.
         const alvo = focoAgora.current ?? voce;
-        const meuNaPista = alvo !== null ? posicoes[alvo] : undefined;
+        const meuNaPista = alvo !== null ? posicoesNaTela[alvo] : undefined;
         const meuNoPit = alvo !== null ? noPit.get(alvo) : undefined;
-        const kmhAgora =
-          (meuNoPit ? carrosNoDesenho[alvo ?? -1]?.kmh : quadroAgora.carros[alvo ?? -1]?.kmh) ?? 0;
+        const kmhAgora = carrosNoDesenho[alvo ?? -1]?.kmh ?? 0;
         // Câmera calma: presa no SEU carro (onde ele aparece na tela), sem girar nem tremer,
         // olhando um pouco à frente (mais na reta) e com zoom em faixa estreita.
         const livre = cameraLivre.current.livre;
-        const seguir = !livre && seguindo && meuNaPista?.ativo && alvo !== null;
+        const naTela = meuNaPista?.ativo || meuNaPista?.parado;
+        const seguir = !livre && seguindo && naTela && alvo !== null && meuNaPista;
         const [centroX, centroY] = centroQueSegue(
           cameraQueSegue.current,
           seguir
@@ -1261,7 +1285,7 @@ export function CorridaAoVivoTela({
             elemento.height,
             pista,
             carrosNoDesenho,
-            posicoes,
+            posicoesNaTela,
             quadroAgora.chuva,
             {
               bandeira: quadroAgora.bandeira,
@@ -1269,6 +1293,7 @@ export function CorridaAoVivoTela({
               lider: quadroAgora.lider,
               safetyCar: quadroAgora.safetyCar?.fase,
               agora,
+              relogio: relogio.current,
               efeitos: efeitos.current,
               parado,
               camera: camera.current,
@@ -1389,7 +1414,11 @@ export function CorridaAoVivoTela({
         // Replay da sua ultrapassagem: guarda os últimos 3 s e, quando você ganha posição, repassa.
         if (!leve && !parado && voce !== null) {
           const lista = gravacao.current;
-          lista.push({ agora, posicoes: posicoes.map((posicao) => ({ ...posicao })) });
+          lista.push({
+            agora,
+            relogio: relogio.current,
+            posicoes: posicoes.map((posicao) => ({ ...posicao })),
+          });
           while (lista.length > 0 && agora - (lista[0]?.agora ?? agora) > 3000) lista.shift();
           const minha = ordemAgora.indexOf(voce);
           const antes = minhaPosicaoAntes.current;
@@ -1439,6 +1468,8 @@ export function CorridaAoVivoTela({
                 quadroAgora.chuva,
                 {
                   agora: momento,
+                  relogio: quadroDoReplay.relogio,
+                  memoria: emReplay,
                   parado,
                   cenario,
                   camera: { x: rx, y: ry, zoom: 5 * escalaDoZoom(mundo), mundo },
@@ -1946,7 +1977,7 @@ export function CorridaAoVivoTela({
         return atual ? { cena: atual.cena, trabalho: atual.trabalho, volta: atual.volta } : null;
       },
       apertarPorca: () => apertarPorca(),
-      aoFicarPronto: () => setPronto3d(true),
+      aoFicarPronto: () => setPistaNo3d(corrida.circuito),
       // O foco da câmera é um só para o 2D e o 3D.
       foco: () => focoAgora.current,
       focar: (indice) => focar(indice),
@@ -2432,6 +2463,8 @@ export function CorridaAoVivoTela({
         )}
         {montar3d && voce !== null && (
           <iframe
+            // Uma página = uma pista: outro circuito desmonta o 3D (e solta a placa de vídeo).
+            key={corrida.circuito}
             className={st.primeiraPessoa}
             data-visivel={primeiraPessoa ? 'sim' : 'nao'}
             // Até o 1º quadro do 3D, o 2D continua na tela (escurecido); aí entra em fade.

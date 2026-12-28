@@ -53,6 +53,8 @@
   position: absolute;
   z-index: 0;
   inset: 0 calc(50% - 50vw) 250px;
+  /* Um painel comprido (as trocas) não empurra o carro para cima das abas. */
+  max-height: max(620px, calc(100svh - var(--altura-do-cabecalho) - 160px));
   background:
     linear-gradient(transparent 62%, #0a0a0b 99%),
     linear-gradient(

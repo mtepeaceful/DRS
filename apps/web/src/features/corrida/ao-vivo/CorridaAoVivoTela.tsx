@@ -92,6 +92,7 @@ import {
   segundosNaVolta,
   temOvertakeNaHora,
   temTempoReal,
+  usouNaVolta,
 } from './overtake';
 import {
   ARRANQUE,
@@ -1786,7 +1787,9 @@ export function CorridaAoVivoTela({
       ? distanciaNaLinha(conhecidas, voce, voltaDoMeu, corrida.tempoDaVolta)
       : distanciaNaVolta;
   // Overtake de 11 s: um por volta (o motor só guarda uma hora de aperto por volta).
-  const usadoNaVoltaDoOvertake = overtake11 && boostNaVolta;
+  // O que sobrou do da volta passada não conta: quando ele acaba, dá para ligar outro.
+  const usadoNaVoltaDoOvertake =
+    overtake11 && voce !== null && usouNaVolta(conhecidas, voce, voltaDoMeu);
   // Na volta em que o carro entra no box, o Overtake não liga.
   const noBoxNaVolta = (conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.box ?? null) !== null;
   const bandeiraBloqueia = overtake11
@@ -1943,7 +1946,10 @@ export function CorridaAoVivoTela({
       ...(overtakeEm === undefined ? {} : { overtakeEm }),
     });
     setApertando(false);
-    if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) {
+    const pegou = overtake11
+      ? voce !== null && usouNaVolta(voltas.current, voce, volta)
+      : refeitas?.[0]?.carros[voce ?? -1]?.boost;
+    if (refeitas && voce !== null && !pegou) {
       setAviso(realista ? t.overtakeNaoPegou : t.boostNaoPegou);
     }
   }

@@ -80,6 +80,8 @@ interface Carro extends CarroNoEspaco {
   /** Metros que ainda faltam para o carro estar onde o plano da parada manda. */
   recuo: number;
   erroAvisado: number;
+  /** O erro que começou com o carro ainda no pit lane (onde): saindo do box, não entra nele no meio. */
+  erroNoPit: number | null;
   naZebra: boolean;
 }
 
@@ -227,6 +229,7 @@ export class SimulacaoDaCorrida {
       noBoxAntes: false,
       recuo: 0,
       erroAvisado: r.posicao.deslize ? t - r.posicao.deslize.desde : -Infinity,
+      erroNoPit: null,
       naZebra: false,
     };
   }
@@ -273,6 +276,7 @@ export class SimulacaoDaCorrida {
       c.ativo = r.posicao.ativo;
       this.lerEstado(c, r, t);
       const noPit = this.andarNoPit(c, t);
+      if (noPit) c.erroNoPit = r.posicao.deslize?.onde ?? null;
       if (!noPit && c.ativo) this.naPista.push(c);
       if (!noPit) c.ladoPedido = this.ladoPedido(c.carro, c.distancia, r.posicao, r.clima);
     }
@@ -342,8 +346,13 @@ export class SimulacaoDaCorrida {
     const antes = c.velocidade;
     const manda = (plano.volta - 1) * this.mapa.comprimento + onde.x;
     // Vinha um pouco à frente ou atrás do plano: acerta no caminho, sem pulo.
-    if (!c.noPit) c.recuo = Math.abs(manda - c.distancia) < PERDIDO ? c.distancia - manda : 0;
+    if (!c.noPit) {
+      c.recuo = Math.abs(manda - c.distancia) < PERDIDO ? c.distancia - manda : 0;
+      // Do lado em que estava, mesmo no meio de um erro.
+      c.volante.desvio = c.lado - valorEm(this.mapa, this.mapa.ideal, c.distancia);
+    }
     c.recuo *= Math.exp(-FIXED_DT / ACERTA_NO_PIT);
+    c.volante.desvio *= Math.exp(-FIXED_DT / ACERTA_NO_PIT);
     c.noPit = true;
     c.errando = false;
     c.ladoALado = false;
@@ -391,7 +400,8 @@ export class SimulacaoDaCorrida {
 
   private andar(c: Carro, r: Referencia, t: number) {
     const { mapa } = this;
-    const { deslize } = r.posicao;
+    const { deslize: erro } = r.posicao;
+    const deslize = erro?.onde === c.erroNoPit ? undefined : erro;
     const atraso = r.distancia - c.distancia;
     const parando = deslize?.tipo === 'batida' || deslize?.tipo === 'parou';
     const antes = c.velocidade;

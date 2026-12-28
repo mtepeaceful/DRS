@@ -9,7 +9,7 @@ import {
 import { pistaDoCircuito } from '../src/features/corrida/pista';
 import type { EventoDaSimulacao } from '../src/features/corrida/simulacao/contrato/eventos';
 import { CAMPO, lugarDoCarro, SINAL } from '../src/features/corrida/simulacao/contrato/snapshot';
-import { mapaDaPista } from '../src/features/corrida/simulacao/fisica/mapa-da-pista';
+import { mapaDaPista, valorEm } from '../src/features/corrida/simulacao/fisica/mapa-da-pista';
 import {
   acelerar,
   velocidadeComFreada,
@@ -239,5 +239,37 @@ describe('o laço da simulação', () => {
     const antes = fotos.length;
     for (let agora = 2016; agora < 3000; agora += 16) l.avancar(agora, () => 0);
     expect(fotos.length).toBe(antes);
+  });
+
+  it('no erro o carro sai e volta para a linha sem tranco', () => {
+    const { corrida, prova, mapa } = preparar('spa');
+    const voltas = corrida.voltasDaCorrida;
+    const simulacao = new SimulacaoDaCorrida(prova);
+    simulacao.receberVoltas(0, voltas, voltas.length);
+    simulacao.limitar(fimDoRelogio(voltas));
+    simulacao.pular(-1.2);
+    const dados = new Float32Array(simulacao.tamanho);
+    const antes: (number | undefined)[] = [];
+    let maior = 0;
+    let errando = 0;
+    for (let k = 0; k < 240 * 60; k += 1) {
+      simulacao.passo();
+      simulacao.fotografar(dados, 1);
+      for (let c = 0; c < corrida.carros.length; c += 1) {
+        if (tem(dados, c, SINAL.noPit) || !tem(dados, c, SINAL.errando)) {
+          antes[c] = undefined;
+          continue;
+        }
+        errando += 1;
+        const s = campo(dados, c, 's');
+        const desvio = campo(dados, c, 'lateralOffset') - valorEm(mapa, mapa.ideal, s);
+        const era = antes[c];
+        if (era !== undefined) maior = Math.max(maior, Math.abs(desvio - era));
+        antes[c] = desvio;
+      }
+    }
+    expect(errando).toBeGreaterThan(300);
+    // Eram trancos de mais de 1 m num quadro só, dez vezes por segundo.
+    expect(maior).toBeLessThan(0.45);
   });
 });

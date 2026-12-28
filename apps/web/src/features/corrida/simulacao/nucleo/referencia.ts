@@ -1,4 +1,5 @@
 import type { Clima, Composto, ModoDoMotor, VoltaDaCorrida } from '@drs/contracts';
+import { janelaDoOvertake } from '../../ao-vivo/overtake';
 import {
   type GridNaPista,
   type MapaDaVolta,
@@ -79,8 +80,14 @@ export class ReferenciaDaCorrida {
     }
     const [a, b] = par;
     const parte = Math.min(1, Math.max(0, (t - a.t) / NO));
+    const { posicao } = a.dados;
+    const { deslize } = posicao;
     return {
       ...a.dados,
+      // O erro anda com o relógio: lido só a cada 0,1 s, o carro sairia da linha aos trancos.
+      ...(deslize
+        ? { posicao: { ...posicao, deslize: { ...deslize, desde: deslize.desde + (t - a.t) } } }
+        : {}),
       distancia: a.distancia + (b.distancia - a.distancia) * parte,
       velocidade: a.velocidade + (b.velocidade - a.velocidade) * parte,
     };
@@ -116,7 +123,7 @@ export class ReferenciaDaCorrida {
         desgaste: (pneu?.desgaste ?? 0) / 100,
         bateria: ((anterior?.bateria ?? bateria) * (1 - parte) + bateria * parte) / 100,
         modo: agora?.motor ?? anterior?.motor ?? 'normal',
-        overtake: agora?.overtake,
+        overtake: janelaDoOvertake(voltas, carro, volta, t),
         clima: daVolta?.clima ?? (daVolta?.chuva ? 'leve' : 'seco'),
       },
     };

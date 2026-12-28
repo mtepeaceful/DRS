@@ -37,6 +37,7 @@ import {
   type Raridade,
   REGRAS_DOS_BAUS,
   type TipoDeBau,
+  valeNaGarantia,
   VOLTAS_DA_MAESTRIA,
 } from './raridade.js';
 
@@ -108,10 +109,11 @@ export function sortearCartas(
     raridadeDaTabela(indice === 0 ? (regra.primeira ?? regra.chances) : regra.chances, sortear()),
   );
   const maior = () => Math.max(...raridades.map(indiceDaRaridade));
+  const vale = valeNaGarantia(bau);
   const contar = {
-    epica: garantia.epica + 1,
-    lendaria: garantia.lendaria + 1,
-    mitica: garantia.mitica + 1,
+    epica: garantia.epica + vale,
+    lendaria: garantia.lendaria + vale,
+    mitica: garantia.mitica + vale,
   };
 
   let garantida: Raridade | null = null;

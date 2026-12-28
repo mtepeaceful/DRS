@@ -1,0 +1,109 @@
+[data-borda] {
+  --borda: var(--cor-linha-forte);
+}
+
+[data-borda='bronze'] {
+  --borda: #c98048;
+}
+
+[data-borda='prata'] {
+  --borda: #cfd6de;
+}
+
+[data-borda='ouro'] {
+  --borda: #ffc04d;
+}
+
+[data-borda='diamante'] {
+  --borda: #6fe3ff;
+}
+
+[data-borda='senna'] {
+  --borda: #ffe14d;
+}
+
+.titulo {
+  justify-self: start;
+  padding: 3px 14px;
+  border: 1.5px solid var(--borda);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--borda) 16%, transparent);
+  font-family: var(--fonte-display);
+  font-style: italic;
+  font-weight: 800;
+}
+
+.moldura {
+  --brilho: 0 0 0 3px var(--borda), 0 0 26px color-mix(in srgb, var(--borda) 45%, transparent);
+}
+
+.moldura[data-borda='simples'] {
+  --brilho: none;
+}
+
+/* A do Senna leva as três cores do capacete. */
+.moldura[data-borda='senna'] {
+  --brilho: 0 0 0 3px #ffe14d, 0 0 0 6px #1f8f4d, 0 0 0 9px #2456c7, 0 0 34px rgb(255 225 77 / 0.5);
+}
+
+.moldura > div > section:first-child {
+  box-shadow: var(--brilho);
+}
+
+/* No celular a caixa do carro some; quem ganha a borda é o palco. */
+@media (max-width: 860px) {
+  .moldura > div > section:first-child > :first-child {
+    box-shadow: var(--brilho);
+  }
+}
+
+.escolher {
+  margin-bottom: 20px;
+}
+
+.escolher summary {
+  width: fit-content;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.escolher > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.escolher b {
+  flex-basis: 100%;
+  color: var(--cor-texto-suave);
+  font-size: 0.88rem;
+}
+
+.escolher button {
+  display: grid;
+  place-content: center;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1.5px solid var(--borda, var(--cor-linha-forte));
+  border-radius: 10px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.escolher button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--borda, #fff) 26%, var(--cor-superficie));
+  box-shadow: inset 0 0 0 1px var(--borda, #fff);
+}
+
+.escolher button:disabled:not([aria-pressed='true']) {
+  color: var(--cor-texto-suave);
+  cursor: default;
+}
+
+.escolher small {
+  font-weight: 500;
+}

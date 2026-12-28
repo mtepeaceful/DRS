@@ -76,6 +76,16 @@ export const checkInDiarioSchema = z.object({
 
 export type CheckInDiarioDTO = z.infer<typeof checkInDiarioSchema>;
 
+export const eventoGuardadoSchema = z.object({
+  /** A segunda-feira (AAAA-MM-DD) da semana. */
+  semana: z.string().max(10),
+  feito: z.number().int().min(0),
+  /** Quantos dos 3 prêmios já foram pegos. */
+  pegos: z.number().int().min(0).max(3),
+});
+
+export type EventoGuardadoDTO = z.infer<typeof eventoGuardadoSchema>;
+
 export const diarioSchema = z.object({
   /** Quando o baú grátis foi resgatado pela última vez. */
   bauGratis: instante.nullable(),
@@ -91,6 +101,8 @@ export const diarioSchema = z.object({
   }),
   loja: lojaDiariaSchema.nullable(),
   vagas: z.array(bauNaVagaSchema.nullable()).length(VAGAS_DE_BAU),
+  /** O evento da semana (sem ele: nada feito ainda). */
+  evento: eventoGuardadoSchema.optional(),
 });
 
 export type DiarioDTO = z.infer<typeof diarioSchema>;

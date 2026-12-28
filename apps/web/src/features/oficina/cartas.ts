@@ -70,6 +70,7 @@ export const NOMES_DOS_BAUS: Record<Idioma, Record<Bau, string>> = {
     comum: 'Baú comum',
     ouro: 'Baú de ouro',
     lendario: 'Baú lendário',
+    diamante: 'Baú diamante',
     patrocinador: 'Baú do Patrocinador',
     guardado: 'Baú guardado',
   },
@@ -78,6 +79,7 @@ export const NOMES_DOS_BAUS: Record<Idioma, Record<Bau, string>> = {
     comum: 'Common crate',
     ouro: 'Gold crate',
     lendario: 'Legendary crate',
+    diamante: 'Diamond crate',
     patrocinador: 'Sponsor crate',
     guardado: 'Stored crate',
   },
@@ -88,6 +90,7 @@ export const CORES_DOS_BAUS: Record<Bau, string> = {
   comum: '#9aa5b1',
   ouro: '#ffb01f',
   lendario: '#ff8a1f',
+  diamante: '#6fe3ff',
   patrocinador: '#c5a35a',
   guardado: '#3d8bff',
 };

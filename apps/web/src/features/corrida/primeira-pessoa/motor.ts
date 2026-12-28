@@ -115,6 +115,7 @@ import {
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
+import { contraEsterco, girarVolante, moverMaos } from './maos';
 import { rolar } from './rodas';
 import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
@@ -329,7 +330,9 @@ function colocar(
   // Roda da frente: só a geometria da curva (a curvatura já vem média de um trecho). Sem o
   // contra-esterço da deriva, que fazia a roda ir e voltar; reta = roda reta.
   const geometria = Math.atan(EIXOS * emCurva);
-  const alvo = Math.abs(geometria) < 0.006 ? 0 : Math.max(-0.38, Math.min(0.38, geometria));
+  // Só quando a traseira escapa de verdade (erro na pista) o piloto vira para o outro lado.
+  const curva = Math.abs(geometria) < 0.006 ? 0 : geometria;
+  const alvo = Math.max(-0.38, Math.min(0.38, curva + contraEsterco(rodando)));
   const suave = c.esterco + (alvo - c.esterco) * Math.min(1, dt * 4);
   const passo = 1.2 * dt; // velocidade máxima de giro da roda (rad/s), como uma caixa de direção
   c.esterco += Math.max(-passo, Math.min(passo, suave - c.esterco));
@@ -344,7 +347,7 @@ function colocar(
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
   for (const r of c.rodas) rolar(r, c.angRoda);
   for (const r of c.dianteiras) r.rotation.y = c.esterco;
-  if (c.volante) c.volante.rotation.x = -Math.max(-1.6, Math.min(1.6, c.esterco * 6));
+  girarVolante(c, { dt, kmh, gLat, gLong: c.gLong ?? 0, zebra: c.zebra ?? 0, calmo });
   c.sombra.position.set(x, y + 0.035, z);
   c.sombra.rotation.order = 'YZX';
   c.sombra.rotation.set(0, rumo + c.deriva + rodando, inclina);
@@ -1326,6 +1329,8 @@ async function completarPerto() {
       raiz: novo.raiz,
       rodas: novo.rodas,
       dianteiras: novo.dianteiras,
+      volante: novo.volante,
+      maos: novo.maos,
       raioRoda: novo.raioRoda,
       altura: novo.altura,
     });
@@ -1783,6 +1788,8 @@ function quadro(agora: number) {
       ? 0
       : Math.max(0, (kmh - 120) / 220) + Math.max(0, gLong) * 0.08;
   VISUAL.seguirCamera();
+  // Por último: o volante já está onde a corrida (ou a parada no box) o deixou.
+  for (const c of todos) moverMaos(c, camera.position, dt, c === eu ? marcha : undefined);
 
   const rpm = rpmDe(kmh, marcha);
   escrever('kmh', String(Math.round(kmh)));

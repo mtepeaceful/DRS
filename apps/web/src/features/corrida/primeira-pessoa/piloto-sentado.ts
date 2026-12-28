@@ -60,23 +60,33 @@ export function pilotoSentado(
   const [x, y] = piloto.cabeca;
   const [vx, vy] = volante ?? [x + 0.45, y - 0.28];
 
+  grupo.userData = { macacao: MACACAO, luva: LUVA };
+
   const cabeca = capacete();
+  cabeca.name = 'cabeca';
   cabeca.position.set(x, y, 0);
   const peito = new THREE.Vector3(x - 0.03, y - 0.3, 0);
   const quadril = new THREE.Vector3(x + 0.16, Math.max(0.22, y - 0.62), 0);
   const tronco = membro(quadril, peito, 0.15, MACACAO);
   // Largo de ombros e fino de lado.
   tronco.scale.z = 1.3;
-  grupo.add(cabeca, tronco);
+  // Parados, para onde ninguém move o volante; na corrida saem e entram os de maos.ts.
+  const bracos = new THREE.Group();
+  bracos.name = 'bracos';
+  grupo.add(cabeca, tronco, bracos);
 
   for (const lado of [1, -1]) {
     const ombro = new THREE.Vector3(x, y - 0.22, 0.17 * lado);
+    const ponta = new THREE.Object3D();
+    ponta.name = lado > 0 ? 'ombroD' : 'ombroE';
+    ponta.position.copy(ombro);
+    grupo.add(ponta);
     const mao = new THREE.Vector3(vx - 0.02, vy + 0.02, 0.13 * lado);
     const cotovelo = ombro
       .clone()
       .lerp(mao, 0.5)
       .add(new THREE.Vector3(0, -0.09, 0.05 * lado));
-    grupo.add(
+    bracos.add(
       membro(ombro, cotovelo, 0.05, MACACAO),
       membro(cotovelo, mao, 0.04, MACACAO),
       membro(mao, mao.clone().add(new THREE.Vector3(0.03, 0.02, 0)), 0.042, LUVA),

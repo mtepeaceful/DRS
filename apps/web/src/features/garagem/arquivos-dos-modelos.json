@@ -31,7 +31,7 @@
     "lado": "lado.8391d82a.webp"
   },
   "ct03": {
-    "completo": "ct03.44982013.gltf",
+    "completo": "ct03.a6562c20.gltf",
     "leve": "ct03-leve.8087a572.glb",
     "lado": "lado.27a192bf.webp"
   },
@@ -45,6 +45,12 @@
     "leve": "f138-leve.e2e69518.glb",
     "lado": "lado.f77ea596.webp"
   },
+  "fw16": {
+    "completo": "fw16.aeaa2208.gltf",
+    "leve": "fw16-leve.c1428d29.glb",
+    "lado": "lado.a0a7101e.webp",
+    "volante": "volante.118e1ec4.glb"
+  },
   "fw35": {
     "completo": "fw35.b69ca338.gltf",
     "leve": "fw35-leve.593c2bf8.glb",
@@ -55,6 +61,18 @@
     "leve": "fw48-leve.05d1582f.glb",
     "lado": "lado.4d05fe72.webp",
     "volante": "../a526/volante.d86c6e2e.glb"
+  },
+  "kart": {
+    "completo": "kart.cfd6ed79.gltf",
+    "leve": "kart-leve.07524f3f.glb",
+    "lado": "lado.7b931487.webp",
+    "volante": "volante.682dab4a.glb"
+  },
+  "lotus98t": {
+    "completo": "lotus98t.1a7883a2.gltf",
+    "leve": "lotus98t-leve.d2ef9120.glb",
+    "lado": "lado.98d435db.webp",
+    "volante": "volante.baedd839.glb"
   },
   "mac26": {
     "completo": "mac26.917eaa6a.gltf",
@@ -97,6 +115,12 @@
     "completo": "mp44.eddf47b3.gltf",
     "leve": "mp44-leve.f7c08deb.glb",
     "lado": "lado.65045cad.webp"
+  },
+  "mp45": {
+    "completo": "mp45.8267b28e.gltf",
+    "leve": "mp45-leve.7e621492.glb",
+    "lado": "lado.320ec019.webp",
+    "volante": "volante.5d6a8507.glb"
   },
   "mr02": {
     "completo": "mr02.f837f286.gltf",

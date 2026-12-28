@@ -2,7 +2,8 @@ import type { Atributo, Bau, IdDaCategoria, IdDoComponente, Raridade } from '@dr
 import type { Idioma } from '../../shared/i18n/idioma';
 import { categoria } from '../montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../montagem/catalogo.en';
-import type { ModeloDaEquipe } from '../garagem/modelos';
+import { enderecoDoLado } from '../garagem/arquivos';
+import type { ModeloDoSite } from '../garagem/modelos';
 import FOTOS from './fotos-das-pecas.json';
 
 /** Nome e cor de cada raridade (a cor é a moldura da carta). */
@@ -100,10 +101,11 @@ export function nomeDaPeca(id: IdDaCategoria, peca: string, idioma: Idioma) {
   return categoria(id).pecas.find((item) => item.id === peca)?.nome ?? peca;
 }
 
-/** A foto da peça no carro (scripts/fotos-das-pecas.mjs). */
-export function fotoDaPeca(modelo: ModeloDaEquipe, id: string) {
-  const doCarro: Record<string, string> = FOTOS.carros[modelo];
-  return `/pecas/${doCarro[id] ?? ''}`;
+/** A foto da peça no carro (scripts/fotos-das-pecas.mjs); sem uma, o carro de lado. */
+export function fotoDaPeca(modelo: ModeloDoSite, id: string) {
+  const fotos: Partial<Record<string, Record<string, string>>> = FOTOS.carros;
+  const foto = fotos[modelo]?.[id];
+  return foto ? `/pecas/${foto}` : enderecoDoLado(modelo);
 }
 
 export const FUNDO_DA_GARAGEM = `/pecas/${FOTOS.fundo}`;

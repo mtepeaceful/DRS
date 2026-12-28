@@ -26,9 +26,9 @@ describe('arquivos dos carros 3D', () => {
 
     const gltf = JSON.parse(readFileSync(join(PASTA, carro, arquivos.completo), 'utf8')) as {
       buffers: { uri?: string }[];
-      images: { uri?: string }[];
+      images?: { uri?: string }[];
     };
-    for (const { uri } of [...gltf.buffers, ...gltf.images]) {
+    for (const { uri } of [...gltf.buffers, ...(gltf.images ?? [])]) {
       if (uri) {
         expect(existsSync(resolve(dirname(join(PASTA, carro, arquivos.completo)), uri)), uri).toBe(
           true,

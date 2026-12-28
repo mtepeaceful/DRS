@@ -22,36 +22,44 @@ const CARROS = {
   rb: 'vcarb03',
 } as const;
 
-/**
- * Os carros que só saem em baú, pelo id do veículo (packages/contracts). Ficam
- * fora de CARROS: nenhuma equipe de hoje corre com eles.
- */
-export const MODELOS_DA_COLECAO = {
-  'senna-mp4-4': 'mp44',
-  'historico-a523': 'a523',
-  'historico-amr23': 'amr23',
-  'historico-rb19': 'rb19',
-  'historico-mcl39': 'mcl39',
-  'historico-mcl35m': 'mcl35m',
-  'historico-sf90': 'sf90',
-  'historico-rb9': 'rb9',
-  'historico-f138': 'f138',
-  'historico-w04': 'w04',
-  'historico-mp4-28': 'mp4-28',
-  'historico-e21': 'e21',
-  'historico-fw35': 'fw35',
-  'historico-vjm06': 'vjm06',
-  'historico-c32': 'c32',
-  'historico-str8': 'str8',
-  'historico-ct03': 'ct03',
-  'historico-mr02': 'mr02',
-} as const satisfies Partial<Record<VeiculoId, string>>;
-
-/** O carro de uma equipe de hoje: tem peças, volante e editor de cores próprios. */
+/** O carro de uma equipe de hoje: tem peças e volante próprios. */
 export type ModeloDaEquipe = (typeof CARROS)[keyof typeof CARROS];
 
-export type ModeloDoSite =
-  ModeloDaEquipe | (typeof MODELOS_DA_COLECAO)[keyof typeof MODELOS_DA_COLECAO];
+/** Os carros que não são de uma equipe de 2026: a pasta do modelo → a ficha do veículo. */
+export const MODELOS_ESPECIAIS = {
+  kart: 'kart-padrao',
+  lotus98t: 'senna-lotus-98t',
+  mp45: 'senna-mp4-5',
+  fw16: 'senna-fw16',
+  mp44: 'senna-mp4-4',
+  a523: 'historico-a523',
+  amr23: 'historico-amr23',
+  rb19: 'historico-rb19',
+  mcl39: 'historico-mcl39',
+  mcl35m: 'historico-mcl35m',
+  sf90: 'historico-sf90',
+  rb9: 'historico-rb9',
+  f138: 'historico-f138',
+  w04: 'historico-w04',
+  'mp4-28': 'historico-mp4-28',
+  e21: 'historico-e21',
+  fw35: 'historico-fw35',
+  vjm06: 'historico-vjm06',
+  c32: 'historico-c32',
+  str8: 'historico-str8',
+  ct03: 'historico-ct03',
+  mr02: 'historico-mr02',
+} as const satisfies Record<string, VeiculoId>;
+
+export type ModeloEspecial = keyof typeof MODELOS_ESPECIAIS;
+export type ModeloDoSite = ModeloDaEquipe | ModeloEspecial;
+
+/** O modelo 3D de um veículo especial. Na F1 de 2026 ele depende da equipe: undefined. */
+export function modeloDoVeiculo(veiculo: string): ModeloEspecial | undefined {
+  return (Object.keys(MODELOS_ESPECIAIS) as ModeloEspecial[]).find(
+    (modelo) => MODELOS_ESPECIAIS[modelo] === veiculo,
+  );
+}
 
 /**
  * Uma equipe que ainda não tem carro (um nome novo vindo da API) usa o FW48,
@@ -63,6 +71,14 @@ const MODELO_DE_RESERVA: ModeloDaEquipe = 'fw48';
 /** O carro que aparece para a equipe: o dela ou, sem um, o de reserva. */
 export function carroDaEquipe(equipe: string): ModeloDaEquipe {
   return modeloDaEquipe(equipe) ?? MODELO_DE_RESERVA;
+}
+
+/** O modelo de um carro da corrida: o do veículo especial ou o da equipe. */
+export function modeloDoCarro(carro: {
+  equipe: string;
+  veiculo?: string | null | undefined;
+}): ModeloDoSite {
+  return (carro.veiculo && modeloDoVeiculo(carro.veiculo)) || carroDaEquipe(carro.equipe);
 }
 
 /** O modelo de uma equipe, pelo id da montagem ou pelo nome vindo da API. */

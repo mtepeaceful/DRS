@@ -1,5 +1,5 @@
 import { type VehicleSpec, type VeiculoId, VEICULO_PADRAO, VEICULOS } from '@drs/contracts';
-import { type ModeloDoSite, MODELOS_DA_COLECAO } from './modelos';
+import { MODELOS_ESPECIAIS } from './modelos';
 import type { MapaDeMateriais } from './papeis';
 
 /**
@@ -22,16 +22,13 @@ export interface Importacao {
   materiais?: MapaDeMateriais;
 }
 
-/** Os carros de 2026 e os da coleção já vêm prontos: só dizem de que veículo são. */
-const RECEITAS: Partial<Record<ModeloDoSite, Receita>> = Object.fromEntries(
-  Object.entries(MODELOS_DA_COLECAO).map(([veiculo, modelo]) => [
-    modelo,
-    { veiculo: veiculo as keyof typeof MODELOS_DA_COLECAO },
-  ]),
+/** Os 11 carros de 2026 têm a mesma ficha; os outros dizem a sua em modelos.ts. */
+const RECEITAS: Record<string, Receita> = Object.fromEntries(
+  Object.entries(MODELOS_ESPECIAIS).map(([modelo, veiculo]) => [modelo, { veiculo }]),
 );
 
 export function receitaDo(modelo: string): Receita {
-  return RECEITAS[modelo as ModeloDoSite] ?? { veiculo: VEICULO_PADRAO };
+  return RECEITAS[modelo] ?? { veiculo: VEICULO_PADRAO };
 }
 
 export function veiculoDoModelo(modelo: string): VehicleSpec {

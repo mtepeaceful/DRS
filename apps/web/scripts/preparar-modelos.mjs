@@ -56,6 +56,8 @@ const TRIANGULOS_DA_LEVE = 8000;
 // com poucos lados, a roda bamboleia ao rolar (rodas-da-corrida.test.ts).
 // Pelo mesmo motivo, a borda do pneu quase não pode sair do lugar.
 const MINIMO_NA_RODA = { MAT_TIRE: 600, MAT_RIM: 200 };
+// Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
+const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000 };
 const TEXTURA_DA_LEVE = 256;
 
 const antes = existsSync(LISTA) ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};
@@ -470,7 +472,7 @@ async function leve(carro, fonte, arquivos) {
     const total = triangulos(documento);
     await documento.transform(
         weld(),
-        simplificar(Math.min(1, TRIANGULOS_DA_LEVE / total)),
+        simplificar(Math.min(1, (TRIANGULOS_POR_CARRO[carro] ?? TRIANGULOS_DA_LEVE) / total)),
         textureCompress({
             encoder: sharp,
             targetFormat: 'webp',

@@ -6,7 +6,8 @@
  * fica cada roda. Grava public/pit-pop/cima-<carro>.<hash>.webp e
  * src/features/corrida/ao-vivo/pit-pop-fotos.json.
  *
- * Rodar de apps/web: node scripts/fotos-de-cima.mjs
+ * Rodar de apps/web: node scripts/fotos-de-cima.mjs [carro ...]
+ * Sem nenhum carro, refaz todos; com carros, só eles.
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { createHash } from 'node:crypto';
@@ -15,6 +16,7 @@ import {
     existsSync,
     mkdirSync,
     readdirSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -129,11 +131,18 @@ await pagina.goto(`http://localhost:${porta}/`);
 await pagina.waitForFunction(() => window.pronto === true);
 
 const pasta = join(raiz, 'public/pit-pop');
-if (existsSync(pasta)) for (const f of readdirSync(pasta)) rmSync(join(pasta, f));
 mkdirSync(pasta, { recursive: true });
+const LISTA = join(raiz, 'src/features/corrida/ao-vivo/pit-pop-fotos.json');
+const pedidos = process.argv.slice(2);
+const carros = pedidos.length > 0 ? pedidos : Object.keys(lista);
+for (const f of readdirSync(pasta)) {
+    if (pedidos.length === 0 || pedidos.some((carro) => f.startsWith(`cima-${carro}.`)))
+        rmSync(join(pasta, f));
+}
 const saida = {};
 const sharp = (await import('sharp').catch(() => null))?.default;
-for (const [carro, arquivos] of Object.entries(lista)) {
+for (const carro of carros) {
+    const arquivos = lista[carro];
     const foto = await pagina.evaluate(
         (url) => window.foto(url),
         `/modelos/${carro}/${arquivos.completo}`,
@@ -157,9 +166,7 @@ for (const [carro, arquivos] of Object.entries(lista)) {
     };
     console.log(carro, nome, largura, bytes.length);
 }
-writeFileSync(
-    join(raiz, 'src/features/corrida/ao-vivo/pit-pop-fotos.json'),
-    `${JSON.stringify(saida, null, 2)}\n`,
-);
+const antes = pedidos.length > 0 ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};
+writeFileSync(LISTA, `${JSON.stringify({ ...antes, ...saida }, null, 2)}\n`);
 await navegador.close();
 servidor.close();

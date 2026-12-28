@@ -8,7 +8,8 @@
  * Grava public/corrida-sol/<carro>-<hora>-<k>.<hash>.webp e
  * src/features/corrida/ao-vivo/fotos-do-sol.json.
  *
- * Rodar de apps/web: node scripts/fotos-do-sol.mjs
+ * Rodar de apps/web: node scripts/fotos-do-sol.mjs [carro ...]
+ * Sem nenhum carro, refaz todos; com carros, só eles.
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { createHash } from 'node:crypto';
@@ -17,6 +18,7 @@ import {
     existsSync,
     mkdirSync,
     readdirSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -150,14 +152,21 @@ await pagina.goto(`http://localhost:${porta}/`);
 await pagina.waitForFunction(() => window.pronto === true);
 
 const pasta = join(raiz, 'public/corrida-sol');
-if (existsSync(pasta)) for (const f of readdirSync(pasta)) rmSync(join(pasta, f));
 mkdirSync(pasta, { recursive: true });
+const LISTA = join(raiz, 'src/features/corrida/ao-vivo/fotos-do-sol.json');
+const pedidos = process.argv.slice(2);
+const carros = pedidos.length > 0 ? pedidos : Object.keys(lista);
+for (const f of readdirSync(pasta)) {
+    if (pedidos.length === 0 || pedidos.some((carro) => f.startsWith(`${carro}-`)))
+        rmSync(join(pasta, f));
+}
 const sharp = (await import('sharp')).default;
 const HORAS = ['dia', 'tarde', 'noite'];
 const LADOS = 8;
 const LARGURA = 400;
 const saida = {};
-for (const [carro, arquivos] of Object.entries(lista)) {
+for (const carro of carros) {
+    const arquivos = lista[carro];
     await pagina.evaluate((url) => window.carregar(url), `/modelos/${carro}/${arquivos.completo}`);
     saida[carro] = {};
     for (const hora of HORAS) {
@@ -178,9 +187,7 @@ for (const [carro, arquivos] of Object.entries(lista)) {
         console.log(carro, hora);
     }
 }
-writeFileSync(
-    join(raiz, 'src/features/corrida/ao-vivo/fotos-do-sol.json'),
-    `${JSON.stringify(saida, null, 2)}\n`,
-);
+const antes = pedidos.length > 0 ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};
+writeFileSync(LISTA, `${JSON.stringify({ ...antes, ...saida }, null, 2)}\n`);
 await navegador.close();
 servidor.close();

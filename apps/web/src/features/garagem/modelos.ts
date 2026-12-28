@@ -51,8 +51,7 @@ export const MODELOS_DA_COLECAO = {
 export type ModeloDaEquipe = (typeof CARROS)[keyof typeof CARROS];
 
 export type ModeloDoSite =
-  | ModeloDaEquipe
-  | (typeof MODELOS_DA_COLECAO)[keyof typeof MODELOS_DA_COLECAO];
+  ModeloDaEquipe | (typeof MODELOS_DA_COLECAO)[keyof typeof MODELOS_DA_COLECAO];
 
 /**
  * Uma equipe que ainda não tem carro (um nome novo vindo da API) usa o FW48,

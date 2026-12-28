@@ -439,11 +439,14 @@ function simplificar(fracao) {
                     pontos.set(ponto, i * 3);
                 }
 
-                const material = parte.getMaterial()?.getName().replace(/\.\d+$/, '');
+                const material = parte
+                    .getMaterial()
+                    ?.getName()
+                    .replace(/\.\d+$/, '');
                 const minimo = (MINIMO_NA_RODA[material] ?? 1) * 3;
                 const alvo = Math.min(
                     indices.getCount(),
-                    Math.max(minimo, Math.floor((indices.getCount() * fracao) / 3) * 3)
+                    Math.max(minimo, Math.floor((indices.getCount() * fracao) / 3) * 3),
                 );
                 const [novos] = MeshoptSimplifier.simplify(
                     new Uint32Array(indices.getArray()),

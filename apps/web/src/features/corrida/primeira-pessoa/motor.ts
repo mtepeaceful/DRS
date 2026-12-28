@@ -116,6 +116,11 @@ import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
 import { rolar } from './rodas';
+import { inclinar, inclinarCarroceria } from './carroceria';
+import { type Sensacao, sentir, tremida } from './sensacao';
+import { abrirSimulacao } from '../simulacao/cliente/na-tela';
+import type { CarroNaSimulacao } from '../simulacao/contrato/snapshot';
+import { veiculoDaCorrida } from '../ao-vivo/veiculo2d';
 import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
 import {
@@ -259,7 +264,7 @@ function curvaturaEm(s: number, lado: number, meia = 3) {
   while (d < -Math.PI) d += Math.PI * 2;
   return d / (meia * 2);
 }
-const MOLAS_DO_CHASSI = ['deriva', 'inclinaChassi', 'arfaChassi', 'rumoAnterior'] as const;
+const MOLAS_DO_CHASSI = ['deriva', 'rumoAnterior'] as const;
 const MOLAS_DO_CAMINHO = ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const;
 const EIXOS = 3.6; // entre-eixos de um F1 (m)
 
@@ -279,6 +284,7 @@ function colocar(
   dt: number,
   kmh = 0,
   emCurva = 0,
+  sim: CarroNaSimulacao | null = null,
 ) {
   const y = alturaEm(sPista);
   const inclina = Math.atan2(alturaEm(sPista + 2) - alturaEm(sPista - 2), 4);
@@ -304,28 +310,32 @@ function colocar(
   else delete c.rumoF;
   const v = kmh / 3.6;
   // Força lateral (g) e longitudinal (g) do que o carro está fazendo agora.
-  const gLat = (v * v * emCurva) / 9.81;
-  const gLong = c.kmhAntes === undefined || dt <= 0 ? 0 : (kmh - c.kmhAntes) / 3.6 / dt / 9.81;
+  const gLat = (sim ? sim.aceleracaoLateral : v * v * emCurva) / 9.81;
+  const gLong = sim
+    ? sim.aceleracao / 9.81
+    : c.kmhAntes === undefined || dt <= 0
+      ? 0
+      : (kmh - c.kmhAntes) / 3.6 / dt / 9.81;
   c.kmhAntes = kmh;
   if (dt > 0) c.gLong = (c.gLong ?? 0) + (gLong - (c.gLong ?? 0)) * Math.min(1, dt * 8);
   const k = Math.min(1, dt * 6);
   // Deriva: o bico aponta um pouco para dentro da curva (mais na chuva).
   const derivaAlvo = Math.max(-0.07, Math.min(0.07, gLat * (CHUVA ? 0.014 : 0.0065)));
   c.deriva = (c.deriva ?? 0) + (derivaAlvo - (c.deriva ?? 0)) * k;
-  c.inclinaChassi =
-    (c.inclinaChassi ?? 0) +
-    (Math.max(-0.045, Math.min(0.045, gLat * 0.0065)) - (c.inclinaChassi ?? 0)) * k;
-  c.arfaChassi =
-    (c.arfaChassi ?? 0) +
-    (Math.max(-0.025, Math.min(0.015, Math.max(-6, Math.min(3, gLong)) * 0.0035)) -
-      (c.arfaChassi ?? 0)) *
-      Math.min(1, dt * 4);
+  c.inclinacao = inclinar(
+    c.inclinacao ?? { arfa: 0, rola: 0 },
+    c.noPit ? 0 : (c.gLong ?? 0),
+    c.noPit ? 0 : gLat,
+    dt,
+    dt > 0 ? dtCorrida / dt : 1,
+  );
   for (const chave of MOLAS_DO_CHASSI) if (!Number.isFinite(c[chave] ?? 0)) c[chave] = 0;
   if (!Number.isFinite(rumo)) rumo = c.rumoAnterior ?? 0;
   c.raiz.rotation.order = 'YZX';
   // Na rodada o carro gira em volta de si, sem mudar para onde anda.
-  const rodando = c.erro ? c.erro.cena.giro * c.erro.fora : 0;
-  c.raiz.rotation.set(c.inclinaChassi, rumo + c.deriva + rodando, inclina + c.arfaChassi);
+  const rodando = sim ? sim.giro : c.erro ? c.erro.cena.giro * c.erro.fora : 0;
+  c.raiz.rotation.set(0, rumo + c.deriva + rodando, inclina);
+  inclinarCarroceria(c, c.inclinacao);
   // Roda da frente: só a geometria da curva (a curvatura já vem média de um trecho). Sem o
   // contra-esterço da deriva, que fazia a roda ir e voltar; reta = roda reta.
   const geometria = Math.atan(EIXOS * emCurva);
@@ -373,6 +383,35 @@ function relogioInicial() {
     return a;
   }
   return inicio + Number(q.get('t') ?? '0') * circuito.tempoDaVolta;
+}
+
+// ---------- a simulação ----------
+// Na tela da corrida é a mesma do 2D; na página própria, uma daqui. Gravando quadro a quadro o
+// relógio não é o de verdade: aí vale o caminho sem ela.
+const propria =
+  DA_TELA || GRAVAR || MODO !== 'corrida'
+    ? null
+    : abrirSimulacao({
+        circuito: DTO.circuito,
+        tempoDaVolta: DTO.tempoDaVolta,
+        equipes: EQUIPES,
+        carros: DTO.carros.map((carro) => ({
+          equipe: carro.equipe,
+          veiculo: veiculoDaCorrida(carro).veiculo,
+        })),
+      });
+const simulacaoAgora = () => (DA_TELA ? (DA_TELA.simulacao?.() ?? null) : propria);
+let sensacao: Sensacao = { fov: 0, freada: 0 };
+let overtakeNoFoco = false;
+/** Os planos de parada que o minigame mudou, já contados à simulação. */
+const planosAvisados = new Map<string, string>();
+function avisarPlano(k: number, parada: ParadaNoPit, plano: ReturnType<typeof planoDe>) {
+  const qual = `${k}/${parada.volta}`;
+  const antes = planosAvisados.get(qual);
+  const agora = `${plano.largou}/${plano.saida}`;
+  if (antes === agora || (antes === undefined && plano === parada.plano)) return;
+  planosAvisados.set(qual, agora);
+  simulacaoAgora()?.mudarParada(k, parada.volta, plano);
 }
 
 // ---------- painel ----------
@@ -446,6 +485,14 @@ function cambio(kmh: number, dt: number) {
     marcha -= 1;
     trocando = 0.08;
   }
+}
+/** A marcha é a da simulação; daqui sai só o tranco da troca. */
+function acompanharCambio(nova: number, dt: number) {
+  trocando = Math.max(0, trocando - dt);
+  if (nova === marcha) return;
+  if (nova > marcha) tranco = 1;
+  trocando = nova > marcha ? 0.05 : 0.08;
+  marcha = nova;
 }
 function pintarTela(c: Carro, kmh: number, limitador: boolean) {
   if (!c.tela) return;
@@ -958,6 +1005,16 @@ function rastroDoErro(c: Carro3D, kmh: number, dt: number) {
   }
 }
 
+/** Onde o carro da simulação fica na cena: os muros são só daqui, e ele não entra neles. */
+function ladoNaCena(c: Carro3D, s: number, lateralOffset: number) {
+  if (c.erro?.cena.noMuro) return ladoNoErro(c, s, lateralOffset);
+  const l = (Math.sign(lateralOffset) || 1) as 1 | -1;
+  const i = idx(s);
+  const corpo = 1 + 1.8 * Math.abs(Math.sin(c.erro?.cena.giro ?? 0));
+  const livre = Math.max(0, (TEM_MURO[l][i] ? muroEm(l, i) : ATE[l][i]!) - corpo);
+  return l * Math.min(Math.abs(lateralOffset), livre);
+}
+
 function moverCarro(
   c: Carro3D,
   sAlvo: number,
@@ -966,6 +1023,8 @@ function moverCarro(
   dt: number,
   /** No pit lane: metros a partir da linha, o box, quanto entra na garagem e onde espera a vaga. */
   pit: { x: number; box: number; fundo?: number; fila?: number } | null,
+  /** O carro na simulação: velocidade, lado e forças já vêm prontos. */
+  sim: CarroNaSimulacao | null = null,
 ) {
   let x: number, z: number, sPista: number, rumo: number | null;
   // Rede de segurança: número inválido nunca entra na cena (um NaN fica grudado nas molas e
@@ -979,7 +1038,11 @@ function moverCarro(
   // O tempo que passou na corrida (a 8× o carro anda 8 vezes mais por quadro, também de lado).
   const tempo = dt > 0 ? dtCorrida : 0;
   // Lado: mola amortecida, sem tranco e sem pulo.
-  if (c.sAnterior === undefined) {
+  if (sim) {
+    c.lado = lado;
+    c.vl = sim.velocidadeLateral;
+    c.atraso = c.atrasoAlvo = c.va = 0;
+  } else if (c.sAnterior === undefined) {
     c.lado = lado;
     c.vl = 0;
   } else if (tempo > 0) {
@@ -998,6 +1061,25 @@ function moverCarro(
     z = a.z;
     sPista = a.s;
     rumo = Math.hypot(b.x - a.x, b.z - a.z) > 1e-4 ? -Math.atan2(b.z - a.z, b.x - a.x) : null;
+  } else if (sim) {
+    c.naPista = linhaEm(sAlvo) + lado;
+    // O lado já vem dentro da pista (ou do erro): o caminho não corta de novo.
+    const p = noCaminho(sAlvo, lado, true);
+    x = p.x;
+    z = p.z;
+    sPista = sAlvo;
+    c.desvio = lado;
+    delete c.sAlvoAntes;
+    // Aponta para onde anda: a frente pelo caminho e o que ele se afasta da linha ideal.
+    const frente = Math.max(1, sim.velocidade);
+    const linhaAbre = ((linhaEm(sAlvo + 2) - linhaEm(sAlvo - 2)) / 4) * sim.velocidade;
+    const deLado = Math.max(-14, Math.min(14, sim.velocidadeLateral - linhaAbre));
+    c.vlRumo = deLado;
+    const i = idx(sAlvo);
+    rumo = -Math.atan2(
+      -frente * Math.sin(p.rumo) + deLado * NZ(i),
+      frente * Math.cos(p.rumo) + deLado * NX(i),
+    );
   } else {
     const linha = linhaEm(sAlvo);
     const limite = limiteDoLado(idx(sAlvo));
@@ -1042,10 +1124,11 @@ function moverCarro(
   // de pista: um ponto só tinha ruído e a roda tremia.
   const olhar = Math.max(4, Math.min(20, v * 0.15));
   const emCurva = pit ? 0 : curvaturaEm(sAlvo + olhar, c.lado, 8);
-  colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva);
+  c.noPit = Boolean(pit);
+  colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva, sim);
   // Compressão: o carro no fundo de uma descida/ondulação (a pista sobe dos dois lados).
   const compressao = pit ? 0 : alturaEm(sPista - 12) + alturaEm(sPista + 12) - 2 * alturaEm(sPista);
-  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao);
+  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao, sim?.bateria);
   // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica,
   // como nos vídeos onboard).
   if (!calmo) {
@@ -1069,7 +1152,6 @@ function moverCarro(
   }
   if (dt > 0) rastroDoErro(c, kmh, dt);
   c.kmh = kmh;
-  c.noPit = Boolean(pit);
   soltarSpray(c.raiz, kmh);
 }
 
@@ -1349,6 +1431,7 @@ function quadro(agora: number) {
   // Escondido na tela da corrida (vista de cima): fica vivo, sem desenhar.
   if (!GRAVAR && DA_TELA?.visivel && !DA_TELA.visivel()) {
     ultimo = agora;
+    simulacaoAgora()?.barramento.porCamera(null);
     requestAnimationFrame(quadro);
     return;
   }
@@ -1371,7 +1454,15 @@ function quadro(agora: number) {
     const antes = relogio;
     relogio = Math.min(relogio + dt, FIM_DAS_VOLTAS);
     dtCorrida = relogio - antes;
+    propria?.receberVoltas(VOLTAS);
+    propria?.sincronizar(
+      { t: relogio, limite: FIM_DAS_VOLTAS, velocidade: 1, pausado: dtCorrida === 0 },
+      carroEmFoco().k,
+      agora,
+    );
   }
+  const fisica = MODO === 'corrida' ? simulacaoAgora() : null;
+  let meuNaFisica: CarroNaSimulacao | null = null;
   pontosDoMini.length = 0;
 
   let kmh = 0;
@@ -1400,6 +1491,7 @@ function quadro(agora: number) {
         if (relogio > parada.saida + 40) continue;
         // A sua saída do box é a da equipe (o minigame): o carro fica até ela liberar.
         const plano = planoAgora(k, parada, minhaParada);
+        avisarPlano(k, parada, plano);
         if (relogio > plano.saida && plano.largou !== Infinity) {
           naRampaDoPit(k, parada.volta, plano, planos, noPit);
           continue;
@@ -1417,6 +1509,7 @@ function quadro(agora: number) {
       const qc = Q.carros[c.k]!;
       pneusDoCarro(c, qc.composto, qc.desgaste);
       const parada = planos.get(c.k);
+      const naFisica = fisica?.carroEm(c.k, relogio) ?? null;
       const limite = parada?.onde.limitador ? LANE.limite * 3.6 : 0;
       if (parada && noPit.has(c.k)) {
         const { onde, plano } = parada;
@@ -1430,6 +1523,21 @@ function quadro(agora: number) {
           kmh = onde.v * 3.6;
           limitador = limite;
           parado = onde.parado;
+        }
+      } else if (naFisica) {
+        // A física manda: o mesmo lugar, lado e velocidade do 2D.
+        c.p3 = naFisica.distancia;
+        c.v3 = naFisica.velocidade;
+        const erro = Q.posicoes[c.k]?.deslize;
+        c.erro = erro
+          ? { cena: encenar(erro), fora: foraNoDeslize({ N, curvaLisa }, erro) }
+          : undefined;
+        const lado = ladoNaCena(c, c.p3, naFisica.lateralOffset) - linhaEm(c.p3);
+        moverCarro(c, c.p3, lado, naFisica.speed, dt, null, naFisica);
+        if (c === eu) {
+          kmh = naFisica.speed;
+          asaAberta = qc.drs === 'aberto';
+          meuNaFisica = naFisica;
         }
       } else if (parada) {
         // A caminho do pit lane, ou já fora dele alcançando a corrida: na pista, como os outros.
@@ -1541,7 +1649,9 @@ function quadro(agora: number) {
     textoPos = `P${Q.carros[VOCE]!.posicao}`;
     textoVolta = `VOLTA ${Math.min(TOTAL, Q.volta)}/${TOTAL}`;
     atualizarTorre(Q, focado.k, TOTAL, circuito.tempoDaVolta, INFO_DO_CARRO, decorrido);
-    bateria = Q.carros[focado.k]!.bateria;
+    const focoNaFisica = fisica?.carroEm(focado.k, relogio);
+    bateria = focoNaFisica ? focoNaFisica.bateria * 100 : Q.carros[focado.k]!.bateria;
+    overtakeNoFoco = focoNaFisica?.ersAtivo ?? false;
     // Telões (a cada segundo) e o público: pula na largada e quando o carro em foco ganha posição.
     if (decorrido - ultimoTelao > 1) {
       ultimoTelao = decorrido;
@@ -1668,7 +1778,8 @@ function quadro(agora: number) {
     }
   }
   VISUAL.particulas(dt);
-  if (!parado) cambio(kmh, dt);
+  if (meuNaFisica) acompanharCambio(meuNaFisica.gear, dt);
+  else if (!parado) cambio(kmh, dt);
   else marcha = 1;
 
   // A câmera (e a luz e a sombra) vão no carro em foco.
@@ -1768,8 +1879,23 @@ function quadro(agora: number) {
   const noBox = MODO === 'corrida' && foco === eu ? camerasNoBox(dt) : 0;
   if (!noBox) LUZ_DO_BOX.acesa = 0;
   // Campo de visão abre com a velocidade e mais um pouco enquanto acelera forte.
+  if (MODO === 'corrida' && !calmo) {
+    const { kmh: kmhDoFoco = kmh, gLong: gDoFoco = 0 } = foco;
+    const carro = { kmh: kmhDoFoco, gLong: gDoFoco, overtake: overtakeNoFoco };
+    sensacao = sentir(sensacao, carro, dt, dt > 0 ? dtCorrida / dt : 1);
+    // Quase não se vê: milímetros e centésimos de grau, só enquanto freia forte.
+    const treme = noBox || CAMERA === 'livre' || dtCorrida <= 0 ? 0 : sensacao.freada;
+    if (treme > 0.01) {
+      const [tx, ty] = tremida(decorrido);
+      camera.position.y += 0.004 * treme * ty;
+      camera.rotateX(0.0011 * treme * ty);
+      camera.rotateZ(0.0009 * treme * tx);
+    }
+  }
   const fovDoCarro =
-    pose.fov + (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);
+    pose.fov +
+    (CAMERA === 'livre' ? 0 : sensacao.fov) +
+    (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);
   const fov = fovDoCarro + (cameraDoBox.fov - fovDoCarro) * noBox;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
@@ -1812,6 +1938,11 @@ function quadro(agora: number) {
   desenharPitPop(noBox);
   if (!GRAVAR) ajustarQualidade(agora);
   camaraValida();
+  if (fisica) {
+    const { x, y, z } = camera.position;
+    // O barramento mede no chão da pista: a altura é a partir de onde o carro está.
+    fisica.barramento.porCamera({ x, y: y - alturaEm(foco.sAnterior ?? 0), z });
+  }
   VISUAL.preparar();
   if (MODO === 'corrida') atualizarEtiquetas(camera, outros, foco.k, INFO_DO_CARRO);
   VISUAL.desenhar(dt);

@@ -1,0 +1,44 @@
+/** O que acontece num instante (e não a cada passo): vai do worker para a tela em mensagem própria. */
+export const TIPOS_DE_EVENTO = [
+  'OVERTAKE',
+  'LOCKUP',
+  'SLIDE',
+  'PIT_IN',
+  'PIT_OUT',
+  'ERS_TOGGLE',
+  'KERB_HIT',
+  'GEAR_SHIFT',
+] as const;
+
+export type TipoDeEvento = (typeof TIPOS_DE_EVENTO)[number];
+
+interface Base {
+  /** O relógio da corrida (s) em que aconteceu. */
+  t: number;
+  carro: number;
+  /** Onde: metros na volta e metros do meio da pista (+ = esquerda de quem dirige). */
+  s: number;
+  lateralOffset: number;
+  /** De 0 a 1: o quanto foi forte. */
+  intensidade: number;
+}
+
+/** O que cada tipo leva a mais. */
+interface Extras {
+  /** Quem foi ultrapassado. */
+  OVERTAKE: { alvo: number };
+  /** Quanto tempo a travada dura (s de corrida). */
+  LOCKUP: { dura: number };
+  /** `rodada`: girou de vez; senão, só saiu largo. */
+  SLIDE: { dura: number; rodada: boolean };
+  PIT_IN: object;
+  PIT_OUT: object;
+  ERS_TOGGLE: { ligado: boolean };
+  /** `erro`: passou por cima da zebra errando (e não na linha normal). */
+  KERB_HIT: { erro: boolean };
+  GEAR_SHIFT: { de: number; para: number };
+}
+
+export type EventoDaSimulacao<T extends TipoDeEvento = TipoDeEvento> = {
+  [K in T]: Base & { tipo: K } & Extras[K];
+}[T];

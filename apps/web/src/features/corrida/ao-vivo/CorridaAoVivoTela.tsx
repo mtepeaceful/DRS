@@ -107,6 +107,8 @@ import {
 } from './relogio';
 import { useApelido } from '../../conta/api';
 import { abrirPonte } from '../primeira-pessoa/ponte';
+import { abrirSimulacao, posicaoSimulada } from '../simulacao/cliente/na-tela';
+import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
 import { nivelDaCorrida } from '../primeira-pessoa/nivel-da-corrida';
 import {
@@ -847,6 +849,7 @@ export function CorridaAoVivoTela({
   const pronto3d = pistaNo3d === corrida.circuito;
   const pitPopVisivel = useRef(false);
   const quadroDoPit = useRef<number | null>(null);
+  const kmhNaTela = useRef<number | null>(null);
   const pitPop = useRef<{
     volta: number;
     trabalho: number;
@@ -865,6 +868,15 @@ export function CorridaAoVivoTela({
   // O relógio e o ritmo do último quadro: o aperto mede o tempo entre um quadro e outro.
   const ultimoQuadro = useRef({ agora: 0, ritmo: 0 });
   const equipes = useMemo(() => equipesNaOrdem(corrida.carros), [corrida]);
+  // A física de todos os carros, fora desta thread (simulacao/): abre no primeiro quadro desenhado.
+  const simulacao = useRef<SimulacaoDaTela | null>(null);
+  useEffect(
+    () => () => {
+      simulacao.current?.fechar();
+      simulacao.current = null;
+    },
+    [corrida],
+  );
   const fotoDoMeu = useMemo(
     () => (voce !== null && corrida.carros[voce] ? fotoDoCarro(corrida.carros[voce]) : null),
     [corrida, voce],
@@ -1165,6 +1177,34 @@ export function CorridaAoVivoTela({
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d', { alpha: false }) ?? null;
       if (elemento && contexto && pista && quadroAgora) {
+        // O lugar, a velocidade e o lado de cada carro vêm da física; o 3D lê a mesma.
+        const fisica = (simulacao.current ??= abrirSimulacao({
+          circuito: corrida.circuito,
+          tempoDaVolta: corrida.tempoDaVolta,
+          equipes,
+          carros: corrida.carros.map(({ equipe }, indice) => ({
+            equipe,
+            veiculo: fotosDosCarros[indice]?.veiculo,
+          })),
+        }));
+        const { ritmo: andando } = ultimoQuadro.current;
+        fisica?.receberVoltas(voltas.current);
+        fisica?.sincronizar(
+          {
+            t: relogio.current,
+            limite,
+            velocidade: ritmoAgora,
+            pausado: andando === 0,
+          },
+          focoAgora.current ?? voce ?? ordemAgora[0] ?? 0,
+          agora,
+        );
+        const volta3d = pista.tracado ? pista.tracado.N * pista.tracado.PASSO : 0;
+        const simulados = corrida.carros.map((_, indice) =>
+          volta3d ? (fisica?.carroEm(indice, relogio.current) ?? null) : null,
+        );
+        const kmhDe = (indice: number) =>
+          simulados[indice]?.speed ?? quadroAgora.carros[indice]?.kmh ?? 0;
         const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
           ...fotosDosCarros[indice],
           cor: cores[indice] ?? '#fff',
@@ -1180,13 +1220,13 @@ export function CorridaAoVivoTela({
           boost: Boolean(quadroAgora.carros[indice]?.boost),
           // A asa aberta aparece só na reta do DRS, não na volta inteira.
           drs: quadroAgora.carros[indice]?.drs === 'aberto',
-          kmh: quadroAgora.carros[indice]?.kmh ?? 0,
+          kmh: kmhDe(indice),
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
           // Asa ativa (2026): abre sozinha na reta, rápido e sem frear.
           asaAberta:
             voltas.current[0]?.asaAtiva === true &&
-            (quadroAgora.carros[indice]?.kmh ?? 0) >= KMH_DA_ASA_ABERTA &&
+            kmhDe(indice) >= KMH_DA_ASA_ABERTA &&
             !posicoes[indice]?.noBox,
           corDoPneu: (() => {
             const composto = quadroAgora.carros[indice]?.composto;
@@ -1199,12 +1239,18 @@ export function CorridaAoVivoTela({
         const doPit = paradasAgora()?.corrida;
         const posicoesNaTela = posicoes.map((posicao, indice) => {
           const parada = posicao.ativo && doPit ? paradaDe(indice) : null;
-          if (!parada || !doPit) return posicao;
+          const simulado = simulados[indice];
+          const naPista =
+            simulado && (parada || !posicao.noBox)
+              ? posicaoSimulada(posicao, simulado, volta3d)
+              : posicao;
+          if (!parada || !doPit) return naPista;
           const { lane, comprimento } = doPit;
           const onde = noPlano(lane, parada.plano, relogio.current);
           const desenho = carrosNoDesenho[indice];
-          if (desenho) desenho.kmh = onde.v * 3.6;
-          if (dentroDoPit(lane, onde.x) > 0) {
+          const naFaixa = dentroDoPit(lane, onde.x) > 0;
+          if (desenho && (naFaixa || !simulado)) desenho.kmh = onde.v * 3.6;
+          if (naFaixa) {
             noPit.set(indice, {
               ...pontoNoPit(pista, lane, comprimento, onde.x, parada.plano.box, parada.plano.fila),
               trabalho: onde.trabalho,
@@ -1214,6 +1260,8 @@ export function CorridaAoVivoTela({
               lenta: parada.lenta,
             });
             if (indice === voce) kmhNoPit = Math.round(onde.v * 3.6);
+          } else if (simulado) {
+            return naPista;
           }
           return {
             ...posicao,
@@ -1222,6 +1270,7 @@ export function CorridaAoVivoTela({
           };
         });
         quadroDoPit.current = kmhNoPit;
+        kmhNaTela.current = voce !== null && simulados[voce] ? Math.round(kmhDe(voce)) : null;
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
         ultimasPosicoes.current = posicoesNaTela;
         // O carro em foco: o seu, ou outro que você escolheu na torre ou tocando nele.
@@ -1420,7 +1469,10 @@ export function CorridaAoVivoTela({
           lista.push({
             agora,
             relogio: relogio.current,
-            posicoes: posicoes.map((posicao) => ({ ...posicao })),
+            posicoes: posicoes.map((posicao, indice) => {
+              const naTela = posicoesNaTela[indice];
+              return { ...(naTela?.naSimulacao ? naTela : posicao) };
+            }),
           });
           while (lista.length > 0 && agora - (lista[0]?.agora ?? agora) > 3000) lista.shift();
           const minha = ordemAgora.indexOf(voce);
@@ -1497,7 +1549,8 @@ export function CorridaAoVivoTela({
           esperando: !todas && limite - relogio.current < 0.01 && !pausado,
           relogio: relogio.current,
           kmhNoPit: quadroDoPit.current,
-          kmh: voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null,
+          kmh:
+            kmhNaTela.current ?? (voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null),
           ameaca:
             voce !== null && quadroAgora && temTempoReal(voltas.current)
               ? ameacaAtras(quadroAgora.carros, voce)
@@ -1873,6 +1926,8 @@ export function CorridaAoVivoTela({
   async function usarBoost() {
     setAviso(null);
     const volta = voltaDoMeu;
+    if (voce !== null && volta <= voltas.current.length - 1)
+      simulacao.current?.comandar({ tipo: 'TOGGLE_OVERTAKE', carro: voce, ligado: true });
     if (volta > voltas.current.length - 1) {
       setDecisao((atual) => ({ ...atual, boost: true, ...(overtake11 ? { overtakeEm: 0 } : {}) }));
       return;
@@ -1915,6 +1970,8 @@ export function CorridaAoVivoTela({
     const alvo = volta + 1;
     setBoxAgendado({ volta, composto });
     ultimaParada.current = volta;
+    if (voce !== null)
+      simulacao.current?.comandar({ tipo: 'REQUEST_PIT', carro: voce, volta: alvo });
     const conserto = meu?.pecas ? { conserto: consertar } : {};
     if (alvo <= voltas.current.length - 1) await mudarVolta(alvo, { box: composto, ...conserto });
     else setDecisao((atual) => ({ ...atual, box: composto, ...conserto }));
@@ -1931,6 +1988,7 @@ export function CorridaAoVivoTela({
 
   async function mudarMotor(modo: DecisaoDaVolta['motor']) {
     setDecisao((atual) => ({ ...atual, motor: modo }));
+    if (voce !== null) simulacao.current?.comandar({ tipo: 'SET_ENGINE_MODE', carro: voce, modo });
     const entregues = voltas.current.length - 1;
     for (let volta = Math.max(voltaDoMeu + 1, entregues - 1); volta <= entregues; volta += 1) {
       await mudarVolta(volta, { motor: modo });
@@ -1975,6 +2033,7 @@ export function CorridaAoVivoTela({
       voltas: () => voltas.current,
       relogio: () => relogio.current,
       chuva: () => chuvaAgora.current,
+      simulacao: () => simulacao.current,
       visivel: () => emPrimeiraPessoa.current,
       pitPop: () => {
         const atual = pitPop.current;

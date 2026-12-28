@@ -38,7 +38,7 @@ const PULSO_DA_PEGA = new THREE.Vector3(-0.07, -0.016, 0.027);
 /** Em volta de que grossura a mão foi desenhada. */
 const RAIO_DA_PEGA = 0.016;
 /** Braço, antebraço, antebraço torcido pela metade, punho, mão, os dois dedos de cima e os outros. */
-const OSSOS_POR_LADO = 7;
+export const OSSOS_POR_LADO = 7;
 
 /** A luva vem pronta de scripts/gerar-luva.mjs, em números curtos. */
 function abrirLuva(guardada: (typeof luvas)['leve']): Molde {
@@ -82,9 +82,11 @@ function moldar(detalhe: 'leve' | 'completo') {
         desenho?.push(em(peca.desenho, i * 2), em(peca.desenho, i * 2 + 1));
         const luz = em(peca.sombra, i);
         cor?.push(luz, luz, luz);
+        // Arredondado, o peso não soma 1 exato, e o vértice sairia do lugar.
+        const total = [0, 1, 2, 3].reduce((soma, j) => soma + em(peca.peso, i * 4 + j), 0);
         for (let j = i * 4; j < i * 4 + 4; j += 1) {
           osso?.push(primeiro + em(peca.osso, j));
-          peso?.push(em(peca.peso, j));
+          peso?.push(em(peca.peso, j) / total);
         }
       }
       for (let t = 0; t + 2 < peca.indice.length; t += 3) {

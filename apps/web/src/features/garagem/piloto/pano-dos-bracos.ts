@@ -1,11 +1,5 @@
-import {
-  CanvasTexture,
-  Color,
-  type Material,
-  MeshStandardMaterial,
-  RepeatWrapping,
-  SRGBColorSpace,
-} from 'three';
+import type { MeshStandardMaterial } from 'three';
+import { CanvasTexture, Color, type Material, RepeatWrapping, SRGBColorSpace } from 'three';
 import { tecidoDoMacacao } from './tecido';
 
 /**

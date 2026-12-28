@@ -21,7 +21,7 @@ const PULSO = 0.53;
 const DA_PEGA = [-0.07, -0.016, 0.027];
 const OSSO = { OMBRO: 0, COTOVELO: 1, MEIO: 2, PULSO: 3, MAO: 4, DEDOS: 5, ANELAR: 6 };
 
-const { hypot, abs, min, max, sin, cos, sqrt, atan2, exp, PI, floor } = Math;
+const { hypot, abs, min, max, sin, cos, atan2, exp, PI, floor } = Math;
 const preso = (v, a = 0, b = 1) => min(b, max(a, v));
 const suave = (v, de, ate) => {
     const t = preso((v - de) / (ate - de));
@@ -496,6 +496,8 @@ await MeshoptSimplifier.ready;
 const moldes = { completo: fazerLuva(5200), leve: fazerLuva(800) };
 const texto = JSON.stringify(
     Object.fromEntries(Object.entries(moldes).map(([nome, m]) => [nome, guardar(m)])),
+    null,
+    2,
 );
 writeFileSync(SAIDA, `${texto}\n`);
 for (const [nome, m] of Object.entries(moldes))

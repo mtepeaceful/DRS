@@ -13,7 +13,7 @@ import {
   porAsMaos,
 } from '../src/features/corrida/primeira-pessoa/maos';
 import { montarKit } from '../src/features/garagem/kit';
-import { criarBracos, GIRO_MAXIMO } from '../src/features/garagem/piloto/bracos';
+import { criarBracos, GIRO_MAXIMO, OSSOS_POR_LADO } from '../src/features/garagem/piloto/bracos';
 import { lugarDaCabeca } from '../src/features/garagem/piloto/lugar';
 import { porPiloto } from '../src/features/garagem/piloto/no-carro';
 import { limparATela, montarVolante } from '../src/features/garagem/piloto/volante';
@@ -82,10 +82,10 @@ describe.each(MODELOS)('o volante do %s', (modelo) => {
       volante.pivo.updateMatrixWorld(true);
       bracos.mover();
       volante.pegas.forEach((pega, i) => {
-        const [braco, antebraco, mao] = bones.slice(i * 4);
-        if (!braco || !antebraco || !mao) throw new Error('faltou osso');
+        const [braco, antebraco, , , , , dedos] = bones.slice(i * OSSOS_POR_LADO);
+        if (!braco || !antebraco || !dedos) throw new Error('faltou osso');
         const noAro = volante.giro.localToWorld(pega.centro.clone());
-        const daMao = new THREE.Vector3().setFromMatrixPosition(mao.matrixWorld);
+        const daMao = new THREE.Vector3().setFromMatrixPosition(dedos.matrixWorld);
         expect(daMao.distanceTo(noAro)).toBeLessThan(0.001);
         const comprimento = (osso: THREE.Object3D) =>
           new THREE.Vector3().setFromMatrixColumn(osso.matrixWorld, 0).length().toFixed(3);
@@ -96,6 +96,53 @@ describe.each(MODELOS)('o volante do %s', (modelo) => {
     }
     expect(medidas.size).toBeLessThanOrEqual(2);
   });
+});
+
+describe('a malha dos braços', () => {
+  it.each(['leve', 'completo'] as const)(
+    'fica inteira com o volante todo virado (%s)',
+    (detalhe) => {
+      const giro = new THREE.Group();
+      const pivo = new THREE.Group().add(giro);
+      pivo.position.set(0.6, 0.6, 0);
+      const pega = (lado: number) => ({
+        centro: new THREE.Vector3(0, 0, 0.12 * lado),
+        raio: 0.018,
+      });
+      const material = new THREE.MeshStandardMaterial();
+      const { malha, mover } = criarBracos({
+        volante: { pivo, giro, pegas: [pega(-1), pega(1)] },
+        ombros: [new THREE.Vector3(0.1, 0.62, -0.165), new THREE.Vector3(0.1, 0.62, 0.165)],
+        macacao: material,
+        luva: material,
+        detalhe,
+      });
+      const { index, groups } = malha.geometry;
+      const peso = malha.geometry.getAttribute('skinWeight');
+      for (let i = 0; i < peso.count; i += 7) {
+        expect(peso.getX(i) + peso.getY(i) + peso.getZ(i) + peso.getW(i)).toBeCloseTo(1, 5);
+      }
+      // Manga e luva, cada uma com o seu material, e leves o bastante de longe.
+      expect(groups.map(({ materialIndex }) => materialIndex)).toEqual([0, 1]);
+      if (detalhe === 'leve') expect((index?.count ?? 0) / 3).toBeLessThan(3000);
+      const p = new THREE.Vector3();
+      for (const a of [-GIRO_MAXIMO, 0, GIRO_MAXIMO]) {
+        giro.rotation.x = a;
+        mover();
+        const mudou = { esticada: 0 };
+        for (let t = 0; t < (index?.count ?? 0); t += 3) {
+          const cantos = [0, 1, 2].map((k) => {
+            const i = index?.getX(t + k) ?? 0;
+            p.fromBufferAttribute(malha.geometry.getAttribute('position'), i);
+            return malha.applyBoneTransform(i, p).clone();
+          });
+          const lado = cantos[0]?.distanceTo(cantos[1] ?? p) ?? 0;
+          mudou.esticada = Math.max(mudou.esticada, lado);
+        }
+        expect(mudou.esticada).toBeLessThan(0.09);
+      }
+    },
+  );
 });
 
 describe('os volantes do kart', () => {

@@ -11,6 +11,7 @@ const TEXTOS = {
     voce: 'você',
     volta: (volta: number) => `V${volta}`,
     final: 'Fim',
+    verReplay: 'Ver em 3D',
     saldo: (largada: number, chegada: number, saldo: number) =>
       saldo > 0
         ? `Você largou em ${largada}º e chegou em ${chegada}º: ganhou ${saldo} ${saldo === 1 ? 'posição' : 'posições'}.`
@@ -25,6 +26,7 @@ const TEXTOS = {
     voce: 'you',
     volta: (volta: number) => `L${volta}`,
     final: 'End',
+    verReplay: 'Watch in 3D',
     saldo: (largada: number, chegada: number, saldo: number) =>
       saldo > 0
         ? `You started P${largada} and finished P${chegada}: ${saldo} ${saldo === 1 ? 'place' : 'places'} gained.`
@@ -41,13 +43,15 @@ interface Props {
   cores: readonly string[];
   voce: number | null;
   nome: (indice?: number) => string;
+  /** Passa os melhores momentos em 3D (sem: não há 3D nesta corrida). */
+  aoVerReplay?: (() => void) | undefined;
 }
 
 /** Ordem visual do pódio: 2º, 1º, 3º. */
 const ORDEM_DO_PODIO = [1, 0, 2] as const;
 
 /** O fim da corrida: o pódio e os melhores momentos (ultrapassagens, acidentes, safety car). */
-export function PodioEMomentos({ voltas, carros, cores, voce, nome }: Props) {
+export function PodioEMomentos({ voltas, carros, cores, voce, nome, aoVerReplay }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
   const locale = useLocale();
@@ -97,7 +101,14 @@ export function PodioEMomentos({ voltas, carros, cores, voce, nome }: Props) {
       )}
       {momentos.length > 0 && (
         <>
-          <h2 className={styles.titulo}>{t.momentos}</h2>
+          <div className={styles.cabecalho}>
+            <h2 className={styles.titulo}>{t.momentos}</h2>
+            {aoVerReplay && (
+              <button type="button" className={styles.verReplay} onClick={aoVerReplay}>
+                ▶ {t.verReplay}
+              </button>
+            )}
+          </div>
           <ol className={styles.momentos}>
             {momentos.map((momento, indice) => (
               <li

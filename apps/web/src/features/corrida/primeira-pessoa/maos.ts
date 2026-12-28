@@ -28,6 +28,7 @@ interface CarroComVolante {
   volante?: THREE.Object3D | undefined;
   maos?: MaosDoPiloto | undefined;
   esterco: number;
+  contra?: number;
 }
 export interface Embalo {
   dt: number;
@@ -105,7 +106,10 @@ export function correcao(relogio: number, { kmh, gLat, zebra }: Embalo) {
 export function girarVolante(c: CarroComVolante, embalo: Embalo) {
   const { maos, volante } = c;
   if (!volante) return;
-  let angulo = anguloDoVolante(c.esterco, volante.userData.categoria as Categoria | undefined);
+  let angulo = anguloDoVolante(
+    c.esterco + (c.contra ?? 0),
+    volante.userData.categoria as Categoria | undefined,
+  );
   if (maos) {
     maos.relogio += Math.min(embalo.dt, 0.05);
     if (!embalo.calmo) angulo += correcao(maos.relogio + maos.fase, embalo);
@@ -114,14 +118,14 @@ export function girarVolante(c: CarroComVolante, embalo: Embalo) {
   volante.rotation.x = -clamp(angulo, -GIRO_MAXIMO, GIRO_MAXIMO);
 }
 
-/** O capacete procura a curva, cede para fora com a força de lado e para a frente na freada. */
+/** O capacete deita e olha para dentro da curva e cai para a frente na freada, como a câmera dele. */
 function olhar(cabeca: THREE.Object3D, esterco: number, { dt, gLat, gLong, calmo }: Embalo) {
   const k = Math.min(1, dt * 5);
   const ir = (agora: number, alvo: number) => agora + ((calmo ? 0 : alvo) - agora) * k;
   const { rotation } = cabeca;
   rotation.order = 'YZX';
-  rotation.y = ir(rotation.y, clamp(esterco * 1.7, -0.32, 0.32));
-  rotation.x = ir(rotation.x, clamp(gLat * 0.02, -0.09, 0.09));
+  rotation.y = ir(rotation.y, clamp(esterco * 1.1, -0.3, 0.3));
+  rotation.x = ir(rotation.x, clamp(gLat * -0.035, -0.14, 0.14));
   rotation.z = ir(rotation.z, clamp(gLong * 0.02, -0.09, 0.05));
 }
 

@@ -35,6 +35,8 @@ export interface Carro {
   raioRoda: number;
   altura: number;
   esterco: number;
+  /** O contra-esterço da traseira que escapou, por cima do esterço da curva (rad). */
+  contra?: number;
   rumoAnterior?: number;
   /** Piloto: velocidade de lado (m/s), deriva (rad), rolagem e arfagem do chassi, ângulo da roda. */
   vl?: number;
@@ -129,6 +131,12 @@ export async function montarCarro(
     if (/^rodaF/.test(peca.name)) dianteiras.push(pivo);
   }
   const altura = 0.02 - (Number.isFinite(baixo) ? baixo : 0) - 0.008; // 8 mm de pneu amassado
+  // O que a lente deixa nítido no borrão de velocidade (efeitos.ts): só o carro, sem as luzes e
+  // os brilhos pendurados nele, que faziam a caixa ter o dobro da largura.
+  raiz.userData.caixaLocal = new THREE.Box3(
+    new THREE.Vector3(dimensoes.frente - dimensoes.comprimento, -altura, -dimensoes.largura / 2),
+    new THREE.Vector3(dimensoes.frente, dimensoes.altura - altura, dimensoes.largura / 2),
+  );
   let telaV: Carro['tela'];
   // Quem não tem o arquivo do volante detalhado corre com o do próprio modelo.
   const arquivoDoVolante = ARQ2[modelo]?.volante;

@@ -18,6 +18,8 @@ export interface QuadroVisual {
   exposicao: number;
   /** Borrão de velocidade da lente (0 = sem). */
   borrao: number;
+  /** Quanto o fundo anda na tela enquanto a lente está aberta (0..1): o panning do drone e da beira. */
+  arrasto: THREE.Vector2;
 }
 
 export type FaseDoQuadro =

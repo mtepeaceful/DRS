@@ -265,7 +265,7 @@ const TEXTOS = {
       'O motor elétrico anda a 50%. O Overtake sobe para 100% na hora, por 11 s: acelera e ajuda a passar, mas gasta bateria.',
     overtakeLigado: 'Overtake ligado ·',
     overtakeUsado: 'Um Overtake por volta: ele volta na próxima.',
-    overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale a passagem pela linha, retardatário também), com bateria: aí liga em qualquer ponto da volta.`,
+    overtakeLonge11: 'Cole no carro da frente para ligar.',
     recarregando: (voltas: number) =>
       `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
@@ -419,7 +419,7 @@ const TEXTOS = {
       'The electric motor runs at 50%. Overtake takes it to 100% right away, for 11 s: faster and easier to pass, but it drains the battery.',
     overtakeLigado: 'Overtake on ·',
     overtakeUsado: 'One Overtake per lap: it is back next lap.',
-    overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (as you cross the line, lapped cars count too), with battery: then it works anywhere on that lap.`,
+    overtakeLonge11: 'Get right behind the car ahead to use it.',
     recarregando: (voltas: number) =>
       `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
@@ -1075,6 +1075,7 @@ export function CorridaAoVivoTela({
     let quadroAnimado = 0;
     let anterior = performance.now();
     let ultimaLista = 0;
+    let mostrouOFim = false;
     const ritmo = ritmoDaTela();
 
     const passo = (agora: number) => {
@@ -1478,8 +1479,10 @@ export function CorridaAoVivoTela({
       }
 
       const acabou = todas && relogio.current >= limite;
-      if (agora - ultimaLista > 300 || acabou) {
+      // Depois da bandeirada, uma vez só: redesenhar a cada quadro seguraria a troca de página.
+      if (acabou ? !mostrouOFim : agora - ultimaLista > 300) {
         ultimaLista = agora;
+        mostrouOFim = acabou;
         const ordem = acabou ? (voltas.current.at(-1)?.ordem ?? []) : ordemNaTela(posicoes);
         setQuadro({
           posicoes,
@@ -2713,6 +2716,7 @@ export function CorridaAoVivoTela({
         {mostrandoResultado && (
           <div className={st.resultadoNaTela}>
             <div className={st.fimDaCorrida}>
+              <ChegadaNaPista value={minhaChegada}>{resultado}</ChegadaNaPista>
               <PodioEMomentos
                 voltas={conhecidas}
                 carros={corrida.carros}
@@ -2720,7 +2724,6 @@ export function CorridaAoVivoTela({
                 voce={fonte ? voce : null}
                 nome={nome}
               />
-              <ChegadaNaPista value={minhaChegada}>{resultado}</ChegadaNaPista>
             </div>
           </div>
         )}

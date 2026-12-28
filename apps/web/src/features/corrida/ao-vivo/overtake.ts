@@ -124,8 +124,3 @@ export function bandeiraSemOvertake(voltas: readonly VoltaDaCorrida[], volta: nu
   const valendo = atual ?? anterior;
   return valendo === 'vsc' || valendo === 'sc' || valendo === 'vermelha';
 }
-
-/** A corrida é do motor em tempo real (versões 24 e 25): as voltas trazem os marcos. */
-export function temTempoReal(voltas: readonly VoltaDaCorrida[]) {
-  return voltas.some((volta) => volta.carros.some((carro) => (carro.marcos?.length ?? 0) > 0));
-}

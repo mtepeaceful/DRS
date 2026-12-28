@@ -2,17 +2,22 @@ import {
   COSMETICO_DO_SENNA,
   cosmeticoPorId,
   cosmeticosQueFaltam,
+  kitConferido,
+  kitDoVeiculo,
   MAXIMO_DE_DECALQUES,
   type SuaPintura,
   suaPinturaDeTexto,
   suaPinturaParaTexto,
+  type VehicleSpec,
 } from '@drs/contracts';
 import { type CSSProperties, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useGodMode, useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
+import { modeloDoCarro } from '../garagem/modelos';
 import { suaPinturaInicial } from '../garagem/sua-pintura';
+import { veiculoDoModelo } from '../garagem/veiculos-do-site';
 import type { EquipeDaGaragem } from '../montagem/catalogo';
 import { useCarteira } from '../montagem/loja';
 import { parametrosDoCarro, useMeusCarros } from '../montagem/meus-carros';
@@ -28,23 +33,32 @@ import {
   igualAoGuardado,
   lerRascunho,
   useCarroDaVez,
+  veiculoDoCarro,
 } from './carro-da-vez';
 import { type AcaoNoVisual, comecarEdicao, editarVisual, type Visual } from './edicao';
 import { CartaDoItem, FilaDeItens } from './FilaDeItens';
 import { type ItemNaTela, itensDaTela, lugarLivre } from './itens';
 import { NoCarro } from './NoCarro';
 import { PainelDaPintura } from './PainelDaPintura';
+import { PainelDasPecas } from './PainelDasPecas';
 import { PainelDosAdesivos } from './PainelDosAdesivos';
 import { PalcoDosAdesivos } from './PalcoDosAdesivos';
 import styles from './Personalizar.module.css';
 import { PremioMaximo } from './PremioMaximo';
 import { TEXTOS } from './textos';
+import { OLHAR_DA_PECA, TEXTOS_DO_KIT } from './textos-do-kit';
 
 const ABAS = ['pintura', 'adesivos', 'colecao'] as const;
-type Aba = (typeof ABAS)[number];
+/** As peças só aparecem no carro que tem o que trocar. */
+type Aba = (typeof ABAS)[number] | 'pecas';
 
 /** O que muda no carro ao usar um item: a pintura, o brilho ou mais um adesivo. */
-function acaoDoItem(id: string, { pintura, decalques }: Visual, equipe: EquipeDaGaragem) {
+function acaoDoItem(
+  id: string,
+  { pintura, decalques }: Visual,
+  equipe: EquipeDaGaragem,
+  spec: VehicleSpec,
+) {
   const nome = id.slice(id.indexOf(':') + 1);
   switch (cosmeticoPorId(id)?.classe) {
     case 'pintura':
@@ -61,7 +75,7 @@ function acaoDoItem(id: string, { pintura, decalques }: Visual, equipe: EquipeDa
       return {
         tipo: 'colar',
         arte: nome,
-        onde: lugarLivre(decalques.camadas),
+        onde: lugarLivre(decalques.camadas, spec),
       } satisfies AcaoNoVisual;
     default:
       return null;
@@ -104,6 +118,7 @@ function Editor({
   godMode: boolean;
 }) {
   const t = useTextos(TEXTOS);
+  const nomesDoKit = useTextos(TEXTOS_DO_KIT);
   const idioma = useIdioma();
   const navegar = useNavigate();
   const local = useLocation();
@@ -112,15 +127,23 @@ function Editor({
   const carteira = useCarteira();
   const { equipe, montagem, volante } = lido;
   const usar = (local.state as EstadoDaTela | null)?.usar;
+  const veiculo = veiculoDoCarro(carro);
+  const pecas = kitDoVeiculo(veiculo);
+  const spec = veiculoDoModelo(modeloDoCarro({ equipe: equipe.id, veiculo }));
 
   const [edicao, despachar] = useReducer(editarVisual, null, () => {
     const comeco = comecarEdicao(
-      lerRascunho(carro) ?? { pintura: lido.tinta, decalques: lido.decalques },
+      lerRascunho(carro) ?? {
+        pintura: lido.tinta,
+        decalques: lido.decalques,
+        kit: kitConferido(veiculo, carro.kit),
+      },
     );
-    const acao = usar ? acaoDoItem(usar, comeco.agora, equipe) : null;
+    const acao = usar ? acaoDoItem(usar, comeco.agora, equipe, spec) : null;
     return acao ? editarVisual(comeco, acao) : comeco;
   });
-  const [aba, setAba] = useState<Aba>(() => abaDoItem(usar));
+  const [aba, setAba] = useState<Aba>(() => (!usar && pecas.length ? 'pecas' : abaDoItem(usar)));
+  const [pecaDaVez, setPecaDaVez] = useState(pecas[0]?.id ?? '');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [festa, setFesta] = useState<{ id: number; texto: string } | null>(null);
@@ -131,7 +154,8 @@ function Editor({
   const colecao = carteira?.inventario.colecao ?? null;
   const itens = useMemo(() => itensDaTela(colecao, godMode, idioma), [colecao, godMode, idioma]);
   const pintura = useMemo(
-    () => pinturaDe(equipe, montagem, agora.pintura, volante, agora.decalques, carro.carro),
+    () =>
+      pinturaDe(equipe, montagem, agora.pintura, volante, agora.decalques, carro.carro, agora.kit),
     [equipe, montagem, agora, volante, carro.carro],
   );
   const nomeDe = (arte: string) => cosmeticoNaTela(`decalque:${arte}`, idioma).nome;
@@ -179,7 +203,7 @@ function Editor({
       return;
     }
     setErro(null);
-    despachar({ tipo: 'colar', arte, onde: lugarLivre(camadas) });
+    despachar({ tipo: 'colar', arte, onde: lugarLivre(camadas, spec) });
   }
 
   function usarItem({ id, chave }: Pick<ItemNaTela, 'id' | 'chave'>) {
@@ -191,7 +215,7 @@ function Editor({
       else despachar({ tipo: 'escolher', camada: jaEsta });
       return;
     }
-    const acao = acaoDoItem(id, agora, equipe);
+    const acao = acaoDoItem(id, agora, equipe, spec);
     if (acao) despachar(acao);
   }
 
@@ -226,6 +250,7 @@ function Editor({
         camadas={camadas}
         escolhida={escolhida}
         editando={aba === 'adesivos'}
+        olhar={aba === 'pecas' ? OLHAR_DA_PECA[pecaDaVez] : undefined}
         nomeDe={nomeDe}
         despachar={despachar}
       />
@@ -292,7 +317,7 @@ function Editor({
 
       <div className={styles.barra}>
         <div className={oficina.abas} role="tablist" aria-label={t.partes}>
-          {ABAS.map((id) => (
+          {(pecas.length ? (['pecas', ...ABAS] as const) : ABAS).map((id) => (
             <button
               key={id}
               type="button"
@@ -302,7 +327,7 @@ function Editor({
               aria-controls="painel-do-visual"
               onClick={() => setAba(id)}
             >
-              {t[id]}
+              {id === 'pecas' ? nomesDoKit.pecas : t[id]}
               {id === 'colecao' && <small>{t.contagem(itens.ganhos, itens.colecao.length)}</small>}
             </button>
           ))}
@@ -335,6 +360,15 @@ function Editor({
         role="tabpanel"
         aria-labelledby={`aba-${aba}`}
       >
+        {aba === 'pecas' && (
+          <PainelDasPecas
+            veiculo={veiculo}
+            kit={agora.kit}
+            daVez={pecaDaVez}
+            aoEscolher={setPecaDaVez}
+            despachar={despachar}
+          />
+        )}
         {aba === 'pintura' && (
           <PainelDaPintura
             equipe={equipe}

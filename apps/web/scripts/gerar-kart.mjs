@@ -4,6 +4,12 @@
  * (packages/contracts/src/veiculos.ts), os nós que o site espera (rodaFE,
  * rodaFD, rodaTE, rodaTD, carroceria e volante) e os materiais MAT_*.
  *
+ * As peças que a pessoa troca (o kit, em packages/contracts/src/kit.ts) saem
+ * cada uma num nó próprio, com `peca` e `opcao` nos extras; a de fábrica também
+ * leva `fabrica`. Todas vêm no mesmo arquivo e o site deixa só a escolhida. Nenhuma
+ * pode passar do comprimento e da largura da de fábrica: a foto de cima e a
+ * colisão usam uma caixa só.
+ *
  * Uso, de apps/web:
  *   node scripts/gerar-kart.mjs && pnpm preparar-modelos
  */
@@ -28,7 +34,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { VEICULOS } from '@drs/contracts';
+import { KITS, VEICULOS } from '@drs/contracts';
 
 const { rodas: RODAS } = VEICULOS['kart-padrao'];
 const PASTA = resolve(import.meta.dirname, '../public/modelos/kart');
@@ -52,8 +58,8 @@ const MATERIAIS = {
 // ---------- formas ----------
 
 const mover = (g, x, y, z) => g.translate(x, y, z);
-const caixa = (x, y, z, l, a, p, raio = 0.008) =>
-    mover(new RoundedBoxGeometry(l, a, p, 3, raio), x, y, z);
+const caixa = (x, y, z, l, a, p, raio = 0.008, cantos = 3) =>
+    mover(new RoundedBoxGeometry(l, a, p, cantos, raio), x, y, z);
 
 /** Um tubo que passa pelos pontos. */
 const tubo = (pontos, raio, fechado = false) =>
@@ -117,9 +123,15 @@ const ponta = (t, dureza) => Math.sqrt(Math.max(0, 1 - Math.abs(t) ** dureza));
 
 // ---------- peças ----------
 
-const partes = { carroceria: {}, volante: {}, roda: {} };
+const partes = { carroceria: {} };
 const por = (parte, material, ...formas) => {
     (partes[parte][material] ??= []).push(...formas);
+};
+/** Uma peça do kit: igual a `por`, num nó só dela. */
+const porNoKit = (peca, opcao, material, ...formas) => {
+    const chave = `${peca}_${opcao}`;
+    partes[chave] ??= {};
+    por(chave, material, ...formas);
 };
 
 // Bico: uma peça larga e baixa, curvada para trás nas pontas.
@@ -142,9 +154,10 @@ const bico = (altura, folga) =>
         40,
         true,
     );
-por('carroceria', 'MAT_BODY_PRIMARY', bico(0.082, 0));
-por(
-    'carroceria',
+porNoKit('bico', 'largo', 'MAT_BODY_PRIMARY', bico(0.082, 0));
+porNoKit(
+    'bico',
+    'largo',
     'MAT_BODY_SECONDARY',
     superficie(
         (u, v) => {
@@ -157,6 +170,66 @@ por(
         20,
         true,
     ),
+);
+
+// Bico em flecha: estreito, termina em ponta e deixa as rodas da frente à mostra.
+const flecha = (altura, centro, folga) =>
+    superficie(
+        (u, v) => {
+            const t = aoLongo(u);
+            const fim = ponta(t, 6);
+            const [a, b] = contorno(v, (0.15 - 0.05 * t * t) * fim + folga, altura * fim, 0.8);
+            const x = 0.88 - 0.24 * Math.abs(t) ** 1.15;
+            return [x + a, centro + b * (1 - 0.35 * Math.abs(t)) - a * 0.42, (0.43 + folga) * t];
+        },
+        64,
+        40,
+        true,
+    );
+porNoKit('bico', 'flecha', 'MAT_BODY_PRIMARY', flecha(0.088, 0.165, 0));
+porNoKit('bico', 'flecha', 'MAT_BODY_SECONDARY', flecha(0.016, 0.08, 0));
+
+/** Uma lâmina de asa: o perfil (frente em +x) puxado de lado a lado. */
+function lamina(corda, espessura, largura, angulo) {
+    const g = superficie(
+        (u, v) => {
+            const t = v * Math.PI * 2;
+            const x = Math.cos(t);
+            // Mais grossa na frente, fina atrás.
+            const y = Math.sin(t) * (0.55 + 0.45 * x) - 0.35 * (1 - x * x);
+            return [(x * corda) / 2, y * espessura, largura * (u - 0.5)];
+        },
+        2,
+        40,
+        true,
+    );
+    return g.rotateZ(angulo);
+}
+
+// Bico com asa: a cápsula no meio e duas lâminas de lado a lado, com as placas.
+porNoKit(
+    'bico',
+    'asa',
+    'MAT_BODY_PRIMARY',
+    superficie(
+        (u, v) => {
+            const s = (1 + aoLongo(u)) / 2;
+            const fim = ponta(aoLongo(u), 5);
+            const [z, y] = contorno(1 - v, (0.17 - 0.085 * s) * fim, (0.1 - 0.055 * s) * fim, 0.8);
+            return [0.62 + 0.4 * s, 0.185 - 0.06 * s + y, z];
+        },
+        48,
+        36,
+        true,
+    ),
+    ...[-1, 1].map((lado) => caixa(0.9, 0.12, lado * 0.58, 0.23, 0.13, 0.012, 0.005)),
+);
+porNoKit(
+    'bico',
+    'asa',
+    'MAT_BODY_SECONDARY',
+    mover(lamina(0.14, 0.012, 1.15, -0.1), 0.94, 0.085, 0),
+    mover(lamina(0.1, 0.01, 1.15, -0.45), 0.845, 0.125, 0),
 );
 
 // Laterais, entre as rodas: mais altas atrás.
@@ -209,8 +282,9 @@ por(
 );
 
 // Para-choque de trás: cobre a largura das rodas.
-por(
-    'carroceria',
+porNoKit(
+    'traseira',
+    'cheia',
     'MAT_BODY_SECONDARY',
     superficie(
         (u, v) => {
@@ -223,6 +297,59 @@ por(
         28,
         true,
     ),
+);
+
+/** A barra de trás: um tubo que fecha a volta nas pontas. */
+const barraDeTras = (altura, largura, raio) =>
+    tubo(
+        [
+            [-0.82, altura, -largura + 0.02],
+            [-0.88, altura, -largura + 0.05],
+            [-0.905, altura, -largura + 0.14],
+            [-0.905, altura, 0],
+            [-0.905, altura, largura - 0.14],
+            [-0.88, altura, largura - 0.05],
+            [-0.82, altura, largura - 0.02],
+        ],
+        raio,
+    );
+porNoKit(
+    'traseira',
+    'barra',
+    'MAT_BODY_SECONDARY',
+    barraDeTras(0.225, 0.62, 0.018),
+    barraDeTras(0.115, 0.62, 0.018),
+);
+porNoKit(
+    'traseira',
+    'barra',
+    'quadro',
+    ...[-0.42, -0.14, 0.14, 0.42].map((z) => barra([-0.905, 0.115, z], [-0.905, 0.225, z], 0.011)),
+);
+
+// Asa de trás: atrás do banco, presa na barra por duas hastes.
+porNoKit(
+    'traseira',
+    'asa',
+    'MAT_BODY_PRIMARY',
+    mover(lamina(0.2, 0.017, 0.98, -0.2), -0.79, 0.64, 0),
+    mover(lamina(0.09, 0.011, 0.98, -0.6), -0.875, 0.7, 0),
+);
+porNoKit(
+    'traseira',
+    'asa',
+    'MAT_BODY_SECONDARY',
+    ...[-1, 1].map((lado) => caixa(-0.8, 0.645, lado * 0.495, 0.25, 0.19, 0.012, 0.005)),
+    barraDeTras(0.16, 0.62, 0.022),
+);
+porNoKit(
+    'traseira',
+    'asa',
+    'quadro',
+    ...[-1, 1].flatMap((lado) => [
+        barra([-0.9, 0.16, lado * 0.27], [-0.8, 0.63, lado * 0.27], 0.012),
+        barra([-0.72, 0.1, lado * 0.31], [-0.8, 0.62, lado * 0.27], 0.009),
+    ]),
 );
 
 // Quadro de tubos.
@@ -254,8 +381,8 @@ por(
     barra([-0.36, 0.062, -0.31], [-0.36, 0.062, 0.31], 0.016),
     barra([-0.78, 0.09, -0.32], [-0.78, 0.09, 0.32], 0.014),
     // Suportes dos para-choques.
-    barra([0.76, 0.08, 0.1], [0.86, 0.13, 0.1], 0.01),
-    barra([0.76, 0.08, -0.1], [0.86, 0.13, -0.1], 0.01),
+    barra([0.76, 0.08, 0.06], [0.84, 0.115, 0.06], 0.01),
+    barra([0.76, 0.08, -0.06], [0.84, 0.115, -0.06], 0.01),
     barra([-0.76, 0.09, 0.3], [-0.87, 0.16, 0.3], 0.012),
     barra([-0.76, 0.09, -0.3], [-0.87, 0.16, -0.3], 0.012),
     // Coluna de direção e os apoios dela.
@@ -453,14 +580,16 @@ for (let i = 0; i < pontos.count; i++) {
 }
 aro.computeVertexNormals();
 const noVolante = (g) => mover(g.rotateY(Math.PI / 2).rotateZ(-0.68), 0.22, 0.495, 0);
-por(
+porNoKit(
     'volante',
+    'redondo',
     'steer_aro',
     noVolante(aro),
     noVolante(caixa(0, 0, 0.012, 0.075, 0.05, 0.02, 0.008)),
 );
-por(
+porNoKit(
     'volante',
+    'redondo',
     'steer_centro',
     ...[0, Math.PI, -Math.PI / 2].map((angulo) =>
         noVolante(
@@ -470,6 +599,80 @@ por(
         ),
     ),
     noVolante(new CylinderGeometry(0.03, 0.03, 0.012, 24).rotateX(Math.PI / 2)),
+);
+
+// Borboleta: aberto em cima e embaixo, uma pegada de cada lado.
+const asaDaBorboleta = (lado) =>
+    tubo(
+        [
+            [0.035, 0.03, 0],
+            [0.095, 0.085, 0],
+            [0.135, 0.075, 0],
+            [0.142, 0, 0],
+            [0.13, -0.07, 0],
+            [0.09, -0.08, 0],
+            [0.035, -0.03, 0],
+        ].map(([x, y, z]) => [x * lado, y, z]),
+        0.0125,
+    );
+porNoKit(
+    'volante',
+    'borboleta',
+    'steer_aro',
+    noVolante(asaDaBorboleta(1)),
+    noVolante(asaDaBorboleta(-1)),
+);
+porNoKit(
+    'volante',
+    'borboleta',
+    'steer_centro',
+    noVolante(caixa(0, 0, 0, 0.1, 0.075, 0.01, 0.004)),
+    noVolante(new CylinderGeometry(0.026, 0.026, 0.02, 24).rotateX(Math.PI / 2)),
+);
+
+// Fórmula: uma placa com tela e botões, e as duas pegadas.
+porNoKit(
+    'volante',
+    'formula',
+    'steer_aro',
+    ...[-1, 1].map((lado) =>
+        noVolante(
+            tubo(
+                [
+                    [0.11, 0.06, 0.002],
+                    [0.132, 0.035, 0],
+                    [0.134, -0.03, 0],
+                    [0.112, -0.075, 0.002],
+                ].map(([x, y, z]) => [x * lado, y, z]),
+                0.016,
+            ),
+        ),
+    ),
+    noVolante(caixa(0, 0.022, -0.012, 0.1, 0.048, 0.006, 0.003)),
+);
+porNoKit(
+    'volante',
+    'formula',
+    'steer_centro',
+    noVolante(caixa(0, -0.005, 0, 0.225, 0.125, 0.016, 0.007)),
+);
+// A cor dos botões é a do carro.
+porNoKit(
+    'volante',
+    'formula',
+    'MAT_BODY_PRIMARY',
+    ...[-0.075, 0.075].flatMap((x) =>
+        [0.03, -0.005, -0.04].map((y) =>
+            noVolante(
+                mover(
+                    new CylinderGeometry(0.009, 0.009, 0.01, 16).rotateX(Math.PI / 2),
+                    x,
+                    y,
+                    -0.012,
+                ),
+            ),
+        ),
+    ),
 );
 
 /** Uma roda com o eixo em z, centrada na origem e com a face de fora em +z. */
@@ -494,26 +697,58 @@ function roda({ raio, largura }) {
         ].map(([x, y]) => new Vector2(x, y)),
         72,
     ).rotateX(Math.PI / 2);
-    const disco = new LatheGeometry(
-        [
-            [0, l * 0.3],
-            [0.03, l * 0.3],
-            [0.05, l * 0.2],
-            [0.056, l * 0.3],
-            [0.062, l * 0.8],
-            [0.071, l * 0.86],
-            [0.074, l * 0.8],
-            [0.068, l * 0.7],
-            [0.068, -l * 0.7],
-            [0.074, -l * 0.8],
-            [0.071, -l * 0.86],
-            [0.062, -l * 0.8],
-            [0.056, 0],
-            [0.03, 0],
-            [0, 0],
-        ].map(([x, y]) => new Vector2(x, y)),
-        48,
-    ).rotateX(Math.PI / 2);
+    const torno = (pontos) =>
+        new LatheGeometry(
+            pontos.map(([x, y]) => new Vector2(x, y)),
+            48,
+        ).rotateX(Math.PI / 2);
+    // O aro, igual em todas; o miolo é o que muda.
+    const ARO = [
+        [0.062, l * 0.8],
+        [0.071, l * 0.86],
+        [0.074, l * 0.8],
+        [0.068, l * 0.7],
+        [0.068, -l * 0.7],
+        [0.074, -l * 0.8],
+        [0.071, -l * 0.86],
+        [0.062, -l * 0.8],
+    ];
+    const disco = torno([
+        [0, l * 0.3],
+        [0.03, l * 0.3],
+        [0.05, l * 0.2],
+        [0.056, l * 0.3],
+        ...ARO,
+        [0.056, 0],
+        [0.03, 0],
+        [0, 0],
+    ]);
+    // Com raios, o fundo escuro aparece entre eles.
+    const comRaios = (quantos, grossura) => ({
+        MAT_RIM: [
+            torno([[0.06, l * 0.3], ...ARO, [0.06, 0], [0.06, l * 0.3]]),
+            torno([
+                [0, l * 0.42],
+                [0.024, l * 0.42],
+                [0.028, l * 0.3],
+                [0.028, l * 0.1],
+                [0, l * 0.1],
+            ]),
+            ...Array.from({ length: quantos }, (_, i) =>
+                caixa(0.044, 0, l * 0.36, 0.046, grossura, 0.014, 0.003, 1).rotateZ(
+                    (i / quantos) * Math.PI * 2,
+                ),
+            ),
+        ],
+        motor_escuro: [
+            torno([
+                [0, l * 0.02],
+                [0.061, l * 0.02],
+                [0.061, -l * 0.02],
+                [0, -l * 0.02],
+            ]),
+        ],
+    });
     const cubo = [new CylinderGeometry(0.02, 0.024, 0.03, 24).rotateX(Math.PI / 2)];
     for (let i = 0; i < 3; i++) {
         const t = (i / 3) * Math.PI * 2;
@@ -521,7 +756,12 @@ function roda({ raio, largura }) {
         cubo.push(mover(porca, Math.cos(t) * 0.036, Math.sin(t) * 0.036, 0));
     }
     for (const g of cubo) mover(g, 0, 0, l * 0.3 + 0.008);
-    return { MAT_TIRE: [pneu], MAT_RIM: [disco], motor_escuro: cubo };
+    return {
+        pneu: { MAT_TIRE: [pneu] },
+        lisas: { MAT_RIM: [disco], motor_escuro: cubo },
+        raios: comRaios(5, 0.021),
+        palitos: comRaios(12, 0.0075),
+    };
 }
 
 // ---------- arquivo ----------
@@ -578,9 +818,29 @@ function no(nome, formas, lugar = [0, 0, 0]) {
     return documento.createNode(nome).setMesh(malha).setTranslation(lugar);
 }
 
+/** Pendura num nó as opções de uma peça do kit. */
+function comOpcoes(pai, peca, formasDa) {
+    const { opcoes } = KITS['kart-padrao'].find(({ id }) => id === peca);
+    opcoes.forEach((opcao, i) => {
+        pai.addChild(
+            no(`${peca}_${opcao}`, formasDa(opcao)).setExtras({
+                peca,
+                opcao,
+                ...(i === 0 ? { fabrica: true } : {}),
+            }),
+        );
+    });
+    return pai;
+}
+
+const doKit = (peca) => (opcao) => partes[`${peca}_${opcao}`];
 const carro = documento.createNode('carro');
 documento.createScene('kart').addChild(carro);
-carro.addChild(no('carroceria', partes.carroceria).addChild(no('volante', partes.volante)));
+const carroceria = no('carroceria', partes.carroceria);
+comOpcoes(carroceria, 'bico', doKit('bico'));
+comOpcoes(carroceria, 'traseira', doKit('traseira'));
+const volante = documento.createNode('volante');
+carro.addChild(carroceria.addChild(comOpcoes(volante, 'volante', doKit('volante'))));
 for (const [nome, ficha, lado] of [
     ['rodaFE', RODAS.dianteira, 1],
     ['rodaFD', RODAS.dianteira, -1],
@@ -588,9 +848,12 @@ for (const [nome, ficha, lado] of [
     ['rodaTD', RODAS.traseira, -1],
 ]) {
     const formas = roda(ficha);
-    if (lado < 0) for (const g of Object.values(formas).flat()) g.rotateY(Math.PI);
+    if (lado < 0)
+        for (const g of Object.values(formas).flatMap((lista) => Object.values(lista).flat()))
+            g.rotateY(Math.PI);
     const centro = [ficha.x, ficha.raio, ficha.z * lado];
-    carro.addChild(no(nome, formas, centro).setExtras({ eixo: centro }));
+    const pneu = no(nome, formas.pneu, centro).setExtras({ eixo: centro });
+    carro.addChild(comOpcoes(pneu, 'rodas', (opcao) => formas[opcao]));
 }
 
 if (existsSync(PASTA)) for (const nome of readdirSync(PASTA)) rmSync(join(PASTA, nome));

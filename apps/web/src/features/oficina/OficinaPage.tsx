@@ -124,7 +124,15 @@ export function OficinaPage() {
 
   const garagem = carroDaGaragem(meus);
   const { equipe, montagem, tinta, volante, decalques } = garagem.lido;
-  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques, garagem.carro.carro);
+  const pintura = pinturaDe(
+    equipe,
+    montagem,
+    tinta,
+    volante,
+    decalques,
+    garagem.carro.carro,
+    garagem.carro.kit,
+  );
   // As peças são sempre do carro da equipe.
   const modeloDasPecas = carroDaEquipe(equipe.id);
   const componentes = COMPONENTES.map(({ id }) => ({

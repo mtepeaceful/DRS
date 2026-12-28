@@ -13,9 +13,12 @@ export function pinturaDe(
   decalques: DecalquesDTO | null = null,
   /** O carro da coleção (`carro:…`), quando não é o F1 de 2026 da equipe. */
   carro?: string | null,
+  /** As peças trocadas desse carro (texto de kitParaTexto). */
+  kit?: string | null,
 ): Pintura {
   return {
     modelo: modeloDoCarro({ equipe: equipe.id, veiculo: carro?.replace(/^carro:/, '') }),
+    kit: kit ?? null,
     tinta,
     volante: volante ? carroDaEquipe(volante) : null,
     ...(decalques ? { decalques } : {}),

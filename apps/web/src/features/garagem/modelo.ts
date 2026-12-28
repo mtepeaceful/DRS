@@ -2,6 +2,7 @@ import { Box3, Group, Mesh, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
+import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
 import { materialRealista } from './materiais';
 import { desenhoPorSoftware } from './suporte';
@@ -192,6 +193,8 @@ export interface PecasDoModelo {
   composto: CompostoDoPneu | null;
   /** O volante de outro carro, já baixado, no lugar do original. */
   volante?: Group | null;
+  /** As peças trocadas do veículo: a ficha dele e o texto do kit. */
+  kit?: { veiculo: string; texto: string | null | undefined };
 }
 
 /**
@@ -206,6 +209,7 @@ export function carroDoModelo(
   const conjunto = new Group();
   const copia = modelo.clone(true);
   conjunto.add(copia);
+  if (pecas.kit) montarKit(copia, pecas.kit.veiculo, pecas.kit.texto);
 
   // Asas: mais carga deixa a asa dianteira mais alta e o flap traseiro mais
   // inclinado; menos arrasto, o contrário. A peça do modelo é a mesma.

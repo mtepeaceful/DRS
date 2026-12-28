@@ -615,7 +615,8 @@ kbd {
   }
 }
 
-.fimDaCorrida > section:last-child {
+.fimDaCorrida > section:first-child {
+  margin-bottom: 1.25rem;
   border-color: var(--cor-linha);
 }
 

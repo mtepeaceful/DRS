@@ -55,7 +55,15 @@ export function CarroDaLargada({
   const daColecao = carro.carro !== undefined;
   const pintura =
     lido &&
-    pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante, lido.decalques, carro.carro);
+    pinturaDe(
+      lido.equipe,
+      lido.montagem,
+      lido.tinta,
+      lido.volante,
+      lido.decalques,
+      carro.carro,
+      carro.kit,
+    );
   const acerto = carro.acerto;
 
   return (

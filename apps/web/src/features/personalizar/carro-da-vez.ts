@@ -3,6 +3,7 @@ import {
   decalquesDeTexto,
   type DecalquesDTO,
   decalquesParaTexto,
+  kitConferido,
 } from '@drs/contracts';
 import { useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
@@ -35,8 +36,14 @@ export interface EstadoDaTela {
   usar?: string;
 }
 
+/** O veículo da coleção (`kart-padrao`), ou null no F1 de 2026 da equipe. */
+export const veiculoDoCarro = ({ carro }: CarroMontadoDTO) => carro?.replace(/^carro:/, '') ?? null;
+
 function textoDo(carro: CarroMontadoDTO) {
   const parametros = parametrosDoCarro(carro);
+  // O endereço da garagem não leva estes dois, mas eles também são o carro.
+  if (carro.carro) parametros.set('carro', carro.carro);
+  if (carro.kit) parametros.set('kit', carro.kit);
   parametros.sort();
   return parametros.toString();
 }
@@ -94,7 +101,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
 /** O carro com a aparência que está na tela, pronto para guardar. */
 export function comOVisual(
   carro: CarroMontadoDTO,
-  { pintura, decalques }: Visual,
+  { pintura, decalques, kit }: Visual,
   godMode: boolean,
 ): CarroMontadoDTO {
   // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
@@ -106,6 +113,8 @@ export function comOVisual(
   };
   if (adesivos) novo.decalques = adesivos;
   else delete novo.decalques;
+  if (kit) novo.kit = kit;
+  else delete novo.kit;
   return novo;
 }
 
@@ -124,6 +133,7 @@ interface Rascunho {
   de: string;
   pintura: string | null;
   adesivos: string | null;
+  kit?: string | null;
 }
 
 /** As mudanças não salvas deste carro nesta aba (ir abrir um baú não as perde). */
@@ -138,7 +148,7 @@ export function lerRascunho(carro: CarroMontadoDTO): Visual | null {
       semOriginais: false,
       camadas: [],
     };
-    return { pintura, decalques };
+    return { pintura, decalques, kit: kitConferido(veiculoDoCarro(carro), lido.kit) };
   } catch {
     return null;
   }
@@ -154,6 +164,7 @@ export function guardarRascunho(carro: CarroMontadoDTO, visual: Visual | null) {
       de: textoDo(carro),
       pintura: visual.pintura,
       adesivos: decalquesParaTexto(visual.decalques),
+      kit: visual.kit,
     };
     sessionStorage.setItem(CHAVE_DO_RASCUNHO, JSON.stringify(rascunho));
   } catch {

@@ -9,6 +9,7 @@ import {
   RARIDADES,
   type SlotDeDecalque,
   temCosmetico,
+  type VehicleSpec,
   VEICULOS,
 } from '@drs/contracts';
 import type { Idioma } from '../../shared/i18n/idioma';
@@ -72,6 +73,8 @@ const LUGARES: readonly SlotDeDecalque[] = [
   'sidepod',
   'engine_cover',
   'nose',
+  'front_panel',
+  'rear_bumper',
   'rear_wing',
   'front_wing',
 ];
@@ -83,8 +86,9 @@ const TAMANHO_AO_CHEGAR = 0.6;
 /** Onde o próximo adesivo chega: o primeiro lugar pronto ainda livre. */
 export function lugarLivre(
   camadas: readonly DecalqueDTO[],
+  spec: VehicleSpec = VEICULOS['f1-2026'],
 ): Pick<DecalqueDTO, 'ponto' | 'normal' | 'tamanho'> {
-  const lugares = LUGARES.flatMap((slot) => ancoraDe(VEICULOS['f1-2026'], slot) ?? []);
+  const lugares = LUGARES.flatMap((slot) => ancoraDe(spec, slot) ?? []);
   const livre =
     lugares.find(({ ponto: [x, y, z] }) =>
       camadas.every(

@@ -201,8 +201,11 @@ function recorte(g: THREE.BufferGeometry, faces: ArrayLike<number>, triangulos: 
   return nova;
 }
 
-/** Uma medida por roda de cada modelo: os carros do mesmo modelo dividem as malhas. */
-const medidas = new WeakMap<THREE.BufferGeometry, Medida>();
+/**
+ * Uma medida por roda de cada modelo: os carros do mesmo modelo dividem as malhas. No kart o
+ * pneu é o mesmo e o miolo muda com o kit, então quem decide são todas as malhas da roda.
+ */
+const medidas = new WeakMap<THREE.BufferGeometry, Map<string, Medida>>();
 
 function medir(pivo: THREE.Object3D, malhas: readonly THREE.Mesh[], lado: number): Medida {
   const inversa = pivo.matrixWorld.clone().invert();
@@ -263,10 +266,12 @@ export function montarRoda(raiz: THREE.Object3D, peca: THREE.Object3D): RodaMont
   peca.traverse((o) => {
     if (o instanceof THREE.Mesh) malhas.push(o);
   });
-  const chave = malhas[0]?.geometry as THREE.BufferGeometry | undefined;
-  const medida =
-    (chave && medidas.get(chave)) ?? medir(pivo, malhas, Math.sign(pivo.position.z) || 1);
-  if (chave) medidas.set(chave, medida);
+  const primeira = malhas[0]?.geometry as THREE.BufferGeometry | undefined;
+  const daRoda = (primeira && medidas.get(primeira)) ?? new Map<string, Medida>();
+  const chave = malhas.map(({ geometry }) => geometry.uuid).join();
+  const medida = daRoda.get(chave) ?? medir(pivo, malhas, Math.sign(pivo.position.z) || 1);
+  daRoda.set(chave, medida);
+  if (primeira) medidas.set(primeira, daRoda);
 
   pivo.position.add(medida.centro);
   const giro = new THREE.Group();

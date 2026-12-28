@@ -57,6 +57,8 @@ function preparar(raiz: Group) {
       objeto.castShadow = true;
       objeto.receiveShadow = true;
       objeto.userData.compartilhado = true;
+      // Onde a peça está no carro montado: a pintura e os adesivos usam (tinta.ts).
+      objeto.userData.noCarro = objeto.matrixWorld.toArray();
       // Verniz, carbono, borracha e metal (materiais.ts). Sem placa de vídeo
       // o carro fica com os materiais simples, que pesam menos.
       if (!desenhoPorSoftware()) {

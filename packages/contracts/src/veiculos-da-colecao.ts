@@ -84,6 +84,8 @@ interface Medidas {
   dimensoes: DimensoesDoVeiculo;
   dianteira: RodaDoVeiculo;
   traseira: RodaDoVeiculo;
+  /** O centro do capacete: todos vêm com o banco vazio. */
+  cabeca: Ponto3;
   camera: CameraDoVeiculo;
   /** O ponto e a direção da carroceria em cada lugar de adesivo. */
   ancoras: Record<LugarDeDecalque, readonly [ponto: Ponto3, normal: Ponto3]>;
@@ -92,7 +94,7 @@ interface Medidas {
 function colecao(
   id: VeiculoDaColecao,
   nome: VehicleSpec['nome'],
-  { dimensoes, dianteira, traseira, camera, ancoras }: Medidas,
+  { dimensoes, dianteira, traseira, cabeca, camera, ancoras }: Medidas,
 ): VehicleSpec {
   return {
     id,
@@ -101,6 +103,7 @@ function colecao(
     pronto: true,
     dimensoes,
     rodas: { dianteira, traseira },
+    piloto: { cabeca },
     camera,
     ancorasDeDecalque: (Object.keys(LUGARES) as LugarDeDecalque[]).map((slot) => {
       const [ponto, normal] = ancoras[slot];
@@ -117,6 +120,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 4.4, largura: 2.17, altura: 0.99, entreEixos: 2.875, frente: 2.47 },
       dianteira: { x: 1.5375, z: 0.91, raio: 0.315, largura: 0.35 },
       traseira: { x: -1.3375, z: 0.82, raio: 0.316, largura: 0.46 },
+      cabeca: [0.36, 0.79, 0],
       camera: CAMERA_ANOS_80,
       ancoras: {
         nose: [
@@ -149,6 +153,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.56, largura: 2.08, altura: 1.23, entreEixos: 3.5, frente: 3.2 },
       dianteira: { x: 1.85, z: 0.83, raio: 0.368, largura: 0.41 },
       traseira: { x: -1.65, z: 0.79, raio: 0.37, largura: 0.45 },
+      cabeca: [0.34, 0.89, 0],
       camera: CAMERA_COM_HALO,
       ancoras: {
         nose: [
@@ -181,6 +186,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.48, largura: 2.07, altura: 1.23, entreEixos: 3.5, frente: 3.12 },
       dianteira: { x: 1.85, z: 0.82, raio: 0.371, largura: 0.4 },
       traseira: { x: -1.65, z: 0.79, raio: 0.378, largura: 0.45 },
+      cabeca: [0.34, 0.89, 0],
       camera: CAMERA_COM_HALO,
       ancoras: {
         nose: [
@@ -213,6 +219,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.47, largura: 2.03, altura: 1.18, entreEixos: 3.5, frente: 3.12 },
       dianteira: { x: 1.85, z: 0.8, raio: 0.364, largura: 0.38 },
       traseira: { x: -1.65, z: 0.78, raio: 0.372, largura: 0.44 },
+      cabeca: [0.34, 0.84, 0],
       camera: CAMERA_COM_HALO,
       ancoras: {
         nose: [
@@ -245,6 +252,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.43, largura: 2.09, altura: 1.12, entreEixos: 3.57, frente: 3.04 },
       dianteira: { x: 1.885, z: 0.79, raio: 0.358, largura: 0.33 },
       traseira: { x: -1.685, z: 0.8, raio: 0.353, largura: 0.4 },
+      cabeca: [0.34, 0.84, 0],
       camera: CAMERA_COM_HALO,
       ancoras: {
         nose: [
@@ -277,6 +285,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.53, largura: 1.99, altura: 1.16, entreEixos: 3.6, frente: 3.09 },
       dianteira: { x: 1.9, z: 0.8, raio: 0.318, largura: 0.37 },
       traseira: { x: -1.7, z: 0.77, raio: 0.325, largura: 0.45 },
+      cabeca: [0.36, 0.86, 0],
       camera: CAMERA_COM_HALO,
       ancoras: {
         nose: [
@@ -309,6 +318,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.6, largura: 2.01, altura: 1.12, entreEixos: 3.65, frente: 3.13 },
       dianteira: { x: 1.925, z: 0.81, raio: 0.304, largura: 0.38 },
       traseira: { x: -1.725, z: 0.79, raio: 0.302, largura: 0.39 },
+      cabeca: [0.42, 0.87, 0],
       camera: CAMERA_COM_HALO,
       ancoras: {
         nose: [
@@ -341,6 +351,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.11, largura: 1.81, altura: 1.09, entreEixos: 3.3, frente: 2.84 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.348, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.367, largura: 0.34 },
+      cabeca: [0.33, 0.8, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -373,6 +384,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.11, largura: 1.84, altura: 1.12, entreEixos: 3.3, frente: 2.7 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.364, largura: 0.34 },
+      cabeca: [0.16, 0.82, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -405,6 +417,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 4.94, largura: 1.8, altura: 1.04, entreEixos: 3.3, frente: 2.77 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.367, largura: 0.34 },
+      cabeca: [0.3, 0.77, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -437,6 +450,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.17, largura: 1.83, altura: 1.09, entreEixos: 3.3, frente: 2.76 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.365, largura: 0.34 },
+      cabeca: [0.25, 0.81, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -469,6 +483,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.2, largura: 1.81, altura: 1.07, entreEixos: 3.3, frente: 2.9 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.346, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.367, largura: 0.34 },
+      cabeca: [0.34, 0.79, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -501,6 +516,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 4.91, largura: 1.8, altura: 1.04, entreEixos: 3.3, frente: 2.77 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.365, largura: 0.34 },
+      cabeca: [0.34, 0.79, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -533,6 +549,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 4.97, largura: 1.81, altura: 1.05, entreEixos: 3.3, frente: 2.81 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.364, largura: 0.34 },
+      cabeca: [0.36, 0.79, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -565,6 +582,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.01, largura: 1.8, altura: 1, entreEixos: 3.3, frente: 2.94 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.367, largura: 0.34 },
+      cabeca: [0.44, 0.76, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -597,6 +615,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.04, largura: 1.8, altura: 1.03, entreEixos: 3.3, frente: 2.88 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.346, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.365, largura: 0.34 },
+      cabeca: [0.33, 0.78, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -629,6 +648,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.06, largura: 1.8, altura: 1.04, entreEixos: 3.3, frente: 2.88 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.346, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.365, largura: 0.34 },
+      cabeca: [0.38, 0.8, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [
@@ -661,6 +681,7 @@ export const VEICULOS_DA_COLECAO: Record<VeiculoDaColecao, VehicleSpec> = {
       dimensoes: { comprimento: 5.16, largura: 1.8, altura: 1.04, entreEixos: 3.3, frente: 2.95 },
       dianteira: { x: 1.75, z: 0.69, raio: 0.347, largura: 0.26 },
       traseira: { x: -1.55, z: 0.69, raio: 0.367, largura: 0.34 },
+      cabeca: [0.42, 0.79, 0],
       camera: CAMERA_2013,
       ancoras: {
         nose: [

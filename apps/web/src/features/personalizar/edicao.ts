@@ -13,10 +13,12 @@ import {
  * (`gesto`) contam como uma só, e o desfazer volta para antes dele.
  */
 
-/** A aparência do carro: a pintura (null é a oficial) e os adesivos. */
+/** A aparência do carro: a pintura (null é a oficial), os adesivos e as peças trocadas. */
 export interface Visual {
   pintura: string | null;
   decalques: DecalquesDTO;
+  /** Texto de kitParaTexto (null: tudo de fábrica). */
+  kit: string | null;
 }
 
 export interface EdicaoDoVisual {
@@ -40,6 +42,7 @@ export type AcaoNoVisual =
   | { tipo: 'mover'; de: number; para: number }
   | { tipo: 'apagar' }
   | { tipo: 'carro-limpo'; ligado: boolean }
+  | { tipo: 'montar'; kit: string | null }
   | { tipo: 'desfazer' }
   | { tipo: 'refazer' };
 
@@ -60,10 +63,18 @@ const AO_COLAR = {
 export const MEIO_DO_CARRO = 0.12;
 
 export function comecarEdicao(
-  visual: { pintura?: string | null; decalques?: DecalquesDTO | null | undefined } = {},
+  visual: {
+    pintura?: string | null;
+    decalques?: DecalquesDTO | null | undefined;
+    kit?: string | null | undefined;
+  } = {},
 ): EdicaoDoVisual {
   return {
-    agora: { pintura: visual.pintura ?? null, decalques: visual.decalques ?? semDecalques() },
+    agora: {
+      pintura: visual.pintura ?? null,
+      decalques: visual.decalques ?? semDecalques(),
+      kit: visual.kit ?? null,
+    },
     escolhida: null,
     passado: [],
     futuro: [],
@@ -136,6 +147,8 @@ export function editarVisual(edicao: EdicaoDoVisual, acao: AcaoNoVisual): Edicao
       return guardar(colar(camadas.filter((_, i) => i !== escolhida)), null);
     case 'carro-limpo':
       return guardar({ decalques: { ...decalques, semOriginais: acao.ligado } }, escolhida);
+    case 'montar':
+      return acao.kit === agora.kit ? edicao : guardar({ kit: acao.kit }, escolhida);
     case 'desfazer': {
       const antes = passado.at(-1);
       if (!antes) return edicao;

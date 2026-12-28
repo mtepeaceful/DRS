@@ -12,6 +12,7 @@ import {
   situacaoDoCarro,
 } from '@drs/contracts';
 import { type CSSProperties, useState } from 'react';
+import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { enderecoDoLado } from '../garagem/arquivos';
@@ -27,6 +28,7 @@ const TEXTOS = {
     projeto: 'Os projetos saem nos baús',
     expor: 'Expor no perfil',
     exposto: '✓ No seu perfil',
+    personalizar: 'Personalizar',
     daLiga: (liga: string) => `Alcance o Rank ${liga} e ele é seu!`,
     cheia: 'Sua garagem está cheia. Libere uma vaga para expor este carro.',
   },
@@ -36,6 +38,7 @@ const TEXTOS = {
     projeto: 'Blueprints come from crates',
     expor: 'Show on profile',
     exposto: '✓ On your profile',
+    personalizar: 'Customize',
     daLiga: (liga: string) => `Reach ${liga} Rank and it is yours!`,
     cheia: 'Your garage is full. Free a slot to show this car.',
   },
@@ -114,7 +117,12 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
                 <>
                   <p>{avisoDoCarro(situacao, idioma)}</p>
                   {exposto ? (
-                    <em>{t.exposto}</em>
+                    <>
+                      <em>{t.exposto}</em>
+                      <Link to="/personalizar" className={styles.vermelho}>
+                        {t.personalizar}
+                      </Link>
+                    </>
                   ) : (
                     <button
                       type="button"

@@ -36,6 +36,7 @@ import {
   regraDaEquipe,
 } from './garagem.js';
 import type { GridOficialDTO } from './grid-oficial.js';
+import { kitConferido } from './kit.js';
 import { ehVeiculo } from './veiculos.js';
 import { fimDaSemanaSchema, fimDoGpSchema, gpNaTelaSchema } from './temporada.js';
 
@@ -109,6 +110,7 @@ export function carroParaCorrida(
   const ficha = fichaComInventario(carro, inventario);
   const veiculo = carro.carro?.replace(/^carro:/, '');
   const adesivos = decalquesParaTexto(carro.decalques);
+  const kit = kitConferido(veiculo, carro.kit);
 
   return (
     ficha && {
@@ -122,6 +124,7 @@ export function carroParaCorrida(
       ...(carro.pintura ? { pintura: carro.pintura } : {}),
       ...(veiculo && ehVeiculo(veiculo) ? { veiculo } : {}),
       ...(adesivos ? { adesivos } : {}),
+      ...(kit ? { kit } : {}),
     }
   );
 }

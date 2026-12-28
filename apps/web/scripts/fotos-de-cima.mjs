@@ -67,7 +67,11 @@ const sol = new THREE.DirectionalLight('#fff3df', 3.2); s.add(sol); s.add(sol.ta
 const hemi = new THREE.HemisphereLight('#cfdbe6', '#55604f', 0.55); s.add(hemi);
 window.foto = async (url) => {
   const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-  const o = gl.scene; s.add(o); o.updateMatrixWorld(true);
+  const o = gl.scene; s.add(o);
+  // Das peças do kit (kart), só as de fábrica.
+  const trocas = []; o.traverse((n) => { if (n.userData.opcao && !n.userData.fabrica) trocas.push(n); });
+  trocas.forEach((n) => n.removeFromParent());
+  o.updateMatrixWorld(true);
   const rodas = ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD'].map((n) => o.getObjectByName(n));
   const caixas = rodas.map((n) => n ? new THREE.Box3().setFromObject(n) : null);
   rodas.forEach((n) => { if (n) n.visible = false; });

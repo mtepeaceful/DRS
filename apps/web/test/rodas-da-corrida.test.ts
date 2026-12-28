@@ -115,8 +115,8 @@ describe.each(arquivos)('as rodas do $nome na corrida', ({ nome, caminho }) => {
   const leve = nome.includes('leve');
   it('rolam no próprio eixo, sem bambear', async () => {
     for (const roda of await rodasDe(caminho))
-      // A malha leve tem poucos lados: a borda dela sozinha já anda alguns milímetros.
-      expect(balanco(roda), roda.nome).toBeLessThan(leve ? 0.016 : 0.0025);
+      // A malha leve tem menos lados: a borda dela sozinha já anda uns milímetros.
+      expect(balanco(roda), roda.nome).toBeLessThan(leve ? 0.005 : 0.0025);
   });
 
   it('só o que é redondo rola: os dutos do freio ficam no pivô', async () => {

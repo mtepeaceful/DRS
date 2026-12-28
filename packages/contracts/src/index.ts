@@ -41,6 +41,7 @@ export * from './sala.js';
 export * from './temporada.js';
 export * from './divisoes.js';
 export * from './categorias.js';
+export * from './veiculos.js';
 export * from './recompensas.js';
 export * from './piloto.js';
 export * from './pit-pop.js';

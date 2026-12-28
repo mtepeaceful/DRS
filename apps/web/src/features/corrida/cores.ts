@@ -1,6 +1,4 @@
-import { ehSuaPintura, suaPinturaDeTexto } from '@drs/contracts';
-import { tintaPorId } from '../garagem/tintas';
-import { equipePorId } from '../montagem/catalogo';
+import { paletaDaPintura, paletaDoCarro } from '../garagem/paleta';
 
 /** O que a tela sabe de um carro para dar a cor dele. */
 interface CarroColorido {
@@ -10,14 +8,11 @@ interface CarroColorido {
 }
 
 /**
- * A cor principal de uma pintura da garagem: a 1ª cor da amostra da pintura
- * especial (só se for da mesma equipe) ou a principal da "sua pintura".
+ * A cor principal de uma pintura da garagem (id especial ou "sua pintura"), ou
+ * null se ela não existe ou não é daquela equipe.
  */
-export function corDaPintura(pintura: string | undefined, equipe: string) {
-  if (!pintura) return null;
-  if (ehSuaPintura(pintura)) return suaPinturaDeTexto(pintura)?.principal ?? null;
-  const tinta = tintaPorId(pintura);
-  return tinta?.equipe === equipe ? (tinta.amostra[0] ?? null) : null;
+export function corDaPintura(pintura: string, equipe: string): string | null {
+  return paletaDaPintura(pintura, equipe)?.primaria ?? null;
 }
 
 /**
@@ -26,9 +21,7 @@ export function corDaPintura(pintura: string | undefined, equipe: string) {
  * Ferrari vermelhos). A sigla e o número separam os companheiros de equipe.
  */
 export function coresDosCarros(carros: readonly CarroColorido[]) {
-  return carros.map(({ equipe, pintura }) =>
-    legivel(corDaPintura(pintura, equipe) ?? equipePorId(equipe)?.cor ?? '#e10600'),
-  );
+  return carros.map((carro) => legivel(paletaDoCarro(carro).primaria));
 }
 
 function canais(cor: string) {

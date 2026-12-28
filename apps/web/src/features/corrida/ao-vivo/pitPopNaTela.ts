@@ -1,23 +1,16 @@
 import { carroDaEquipe } from '../../garagem/modelos';
+import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import type { FotoDoCarro, TextosDoPitPop } from './pitPop';
 import fotos from './pit-pop-fotos.json';
 import fotosDoSol from './fotos-do-sol.json';
 import type { HoraDaCorrida } from './cenario';
+import { type CaixaDaRoda, medidas2d } from './veiculo2d';
 
 /**
  * O que o Pit Pop precisa da tela: as fotos de cima dos carros (feitas do 3D
  * por scripts/fotos-de-cima.mjs), os textos e a opção "Parada: eu aperto /
  * automática".
  */
-
-type Caixa = readonly [number, number, number, number];
-
-const RODAS_DE_RESERVA: readonly Caixa[] = [
-  [0.7, 0.83, 0.8, 1],
-  [0.7, 0.83, 0, 0.2],
-  [0.07, 0.2, 0.79, 0.99],
-  [0.07, 0.2, 0.01, 0.21],
-];
 
 const carregadas = new Map<string, HTMLImageElement>();
 
@@ -31,7 +24,12 @@ export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarr
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
   )[modelo];
-  if (!dados) return { imagem: null, proporcao: 0.36, rodas: RODAS_DE_RESERVA };
+  // Sem a foto (ou sem a caixa de uma roda), valem as medidas da ficha.
+  const medidas = medidas2d(veiculoDoModelo(modelo));
+  if (!dados) {
+    const { comprimento, largura, rodas } = medidas;
+    return { imagem: null, proporcao: largura / comprimento, rodas };
+  }
   let imagem = carregadas.get(dados.foto) ?? null;
   if (!imagem && typeof Image !== 'undefined') {
     imagem = new Image();
@@ -39,8 +37,8 @@ export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarr
     imagem.src = `/pit-pop/${dados.foto}`;
     carregadas.set(dados.foto, imagem);
   }
-  const rodas = dados.rodas.map((caixa, i): Caixa => {
-    const reserva = RODAS_DE_RESERVA[i] ?? [0, 0, 0, 0];
+  const rodas = dados.rodas.map((caixa, i): CaixaDaRoda => {
+    const reserva = medidas.rodas[i] ?? [0, 0, 0, 0];
     return caixa && caixa.length === 4
       ? [caixa[0] ?? 0, caixa[1] ?? 0, caixa[2] ?? 0, caixa[3] ?? 0]
       : reserva;

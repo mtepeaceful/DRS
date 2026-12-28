@@ -1,4 +1,5 @@
 import { type Material, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
+import { type MaterialPadrao, padraoDeclarado } from './papeis';
 
 /**
  * Os modelos do Sketchfab chegam com quase todos os materiais iguais: sem
@@ -20,6 +21,25 @@ type Acerto =
   | { tipo: 'verniz'; aspereza: number; metal: number; verniz: number; asperezaDoVerniz: number }
   | { tipo: 'padrao'; aspereza: number; metal: number };
 
+const PINTADO: Acerto = {
+  tipo: 'verniz',
+  aspereza: 0.42,
+  metal: 0.08,
+  verniz: 0.75,
+  asperezaDoVerniz: 0.12,
+};
+
+/** Os modelos com os nomes MAT_* (papeis.ts) dizem direto o que cada peça é. */
+const ACERTO_DO_PADRAO: Record<MaterialPadrao, Acerto> = {
+  MAT_BODY_PRIMARY: PINTADO,
+  MAT_BODY_SECONDARY: PINTADO,
+  MAT_DECALS: PINTADO,
+  MAT_NUMBER: PINTADO,
+  MAT_TRIM: { tipo: 'verniz', aspereza: 0.5, metal: 0.1, verniz: 0.5, asperezaDoVerniz: 0.22 },
+  MAT_TIRE: { tipo: 'padrao', aspereza: 0.9, metal: 0 },
+  MAT_RIM: { tipo: 'padrao', aspereza: 0.32, metal: 0.75 },
+};
+
 function acertoDo(nome: string): Acerto | null {
   // Sem o sufixo do Blender: redbull_paint.007 → redbull_paint.
   const base = nome.toLowerCase().replace(/\.\d+$/, '');
@@ -29,7 +49,7 @@ function acertoDo(nome: string): Acerto | null {
     return null;
   }
   if (/_paints?$|^chasis$|^chassis2$|_color$|_colordriver$/.test(base)) {
-    return { tipo: 'verniz', aspereza: 0.42, metal: 0.08, verniz: 0.75, asperezaDoVerniz: 0.12 };
+    return PINTADO;
   }
   if (/_decals?\d*$|^decal$|_number_\d+$|^numbers$/.test(base)) {
     return { tipo: 'verniz', aspereza: 0.45, metal: 0.05, verniz: 0.75, asperezaDoVerniz: 0.12 };
@@ -61,7 +81,8 @@ export function materialRealista(material: Material): Material {
     return material;
   }
 
-  const acerto = acertoDo(material.name);
+  const padrao = padraoDeclarado(material);
+  const acerto = padrao ? ACERTO_DO_PADRAO[padrao] : acertoDo(material.name);
   let novo: MeshStandardMaterial = material;
 
   if (acerto?.tipo === 'verniz') {

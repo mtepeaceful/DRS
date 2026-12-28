@@ -56,6 +56,7 @@ import {
   fotosDoSolDoCarro,
   TEXTOS_DO_PIT_POP,
 } from './pitPopNaTela';
+import { aproximacaoDaProva, veiculoDaCorrida } from './veiculo2d';
 import { desenharMiniMapa } from './miniMapa';
 import { COR_DO_PNEU, objetivoNoTexto, TEXTOS_DA_CORRIDA, tempoDaVolta } from '../textos';
 import styles from '../Corrida.module.css';
@@ -599,10 +600,11 @@ export function CorridaAoVivoTela({
     1.15,
     Math.max(0.88, Math.sqrt((circuitoReal?.comprimento ?? COMPRIMENTO_MEDIO) / COMPRIMENTO_MEDIO)),
   );
-  // As fotos de cima dos carros (uma por modelo; começam a baixar agora).
+  // O que cada carro mostra: a ficha, as cores e a foto de cima (começa a baixar agora).
   const fotosDosCarros = useMemo(
     () =>
       corrida.carros.map((carro) => ({
+        ...veiculoDaCorrida(carro),
         // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
         foto: fotoDoCarro(carro.equipe, carro.pintura),
         sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
@@ -617,6 +619,7 @@ export function CorridaAoVivoTela({
       })),
     [corrida],
   );
+  const aproximacao = aproximacaoDaProva(fotosDosCarros);
   const { voce } = corrida;
   const carreira = fonte?.carreira;
   // O destaque de adversário: o rival (o da carreira também), ou todos os outros jogadores da sala.
@@ -1163,6 +1166,7 @@ export function CorridaAoVivoTela({
       const contexto = elemento?.getContext?.('2d', { alpha: false }) ?? null;
       if (elemento && contexto && pista && quadroAgora) {
         const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
+          ...fotosDosCarros[indice],
           cor: cores[indice] ?? '#fff',
           rotulo:
             indice === voce
@@ -1179,9 +1183,6 @@ export function CorridaAoVivoTela({
           kmh: quadroAgora.carros[indice]?.kmh ?? 0,
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
-          foto: fotosDosCarros[indice]?.foto ?? null,
-          sol: fotosDosCarros[indice]?.sol ?? null,
-          pecas: fotosDosCarros[indice]?.pecas ?? null,
           // Asa ativa (2026): abre sozinha na reta, rápido e sem frear.
           asaAberta:
             voltas.current[0]?.asaAtiva === true &&
@@ -1254,7 +1255,9 @@ export function CorridaAoVivoTela({
           zoomQueSegue.current ?? undefined,
         );
         const fatorDoZoom = escalaDoZoom(mundo);
-        const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) * fatorDoZoom : 1;
+        const zoomAlvo = seguir
+          ? zoomPelaVelocidade(kmhAgora, zoomDaPista * aproximacao) * fatorDoZoom
+          : 1;
         // O zoom da câmera calma anda sozinho; o seu (roda, pinça, botões) multiplica por cima.
         const zoomAntes = zoomQueSegue.current ?? camera.current?.zoom ?? zoomAlvo;
         zoomQueSegue.current = passoDoZoom(zoomAntes, zoomAlvo, segundos, fatorDoZoom);
@@ -1529,6 +1532,7 @@ export function CorridaAoVivoTela({
     linhaIdeal,
     mapa,
     zoomDaPista,
+    aproximacao,
     fotosDosCarros,
     circuitoReal,
     leve,

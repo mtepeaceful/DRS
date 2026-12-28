@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { materialRealista } from '../../garagem/materiais';
+import { padronizar } from '../../garagem/veiculo3d';
+import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
 import { NOITE } from './ceu';
 import { montarRoda } from './rodas';
@@ -41,7 +43,8 @@ export function baixar(modelo: string, detalhe: 'leve' | 'completo') {
   let p = cache.get(chave);
   if (!p) {
     p = carregador.loadAsync(`/modelos/${modelo}/${ARQ2[modelo]![detalhe]}`).then(({ scene }) => {
-      scene.traverse((o) => {
+      const pronto = padronizar(scene, receitaDo(modelo));
+      pronto.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.material = Array.isArray(o.material)
             ? o.material.map(materialRealista)
@@ -50,7 +53,7 @@ export function baixar(modelo: string, detalhe: 'leve' | 'completo') {
             if (/_number|^numbers/.test(m.name) && m.alphaTest === 0) m.alphaTest = 0.35;
         }
       });
-      return scene;
+      return pronto;
     });
     cache.set(chave, p);
   }
@@ -85,6 +88,7 @@ export async function montarCarro(
   meu: boolean,
   detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
 ): Promise<Carro> {
+  const { dimensoes, rodas: fichaDasRodas } = veiculoDoModelo(modelo);
   const raiz = (await baixar(modelo, detalhe)).clone(true);
   raiz.updateMatrixWorld(true);
   const rodas: THREE.Object3D[] = [];
@@ -98,7 +102,7 @@ export async function montarCarro(
     }
   });
   // Raio de verdade do pneu e a altura para ele tocar o asfalto.
-  let raioRoda = 0.36;
+  let raioRoda = fichaDasRodas.dianteira.raio;
   let baixo = Infinity;
   for (const peca of comEixo) {
     const { pivo, giro, ...pneu } = montarRoda(raiz, peca);
@@ -163,7 +167,13 @@ export async function montarCarro(
       }
     }
   }
-  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.6).rotateX(-Math.PI / 2), sombraMat);
+  // Um pouco maior que o carro: a borda da sombra some em degradê.
+  const sombra = new THREE.Mesh(
+    new THREE.PlaneGeometry(dimensoes.comprimento + 0.6, dimensoes.largura * 1.3).rotateX(
+      -Math.PI / 2,
+    ),
+    sombraMat,
+  );
   sombra.renderOrder = -2;
   cena.add(sombra);
   cena.add(raiz);

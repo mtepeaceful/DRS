@@ -1,4 +1,4 @@
-import type { DecalqueDTO, DecalquesDTO } from '@drs/contracts';
+import { type DecalqueDTO, type DecalquesDTO, VEICULO_PADRAO, VEICULOS } from '@drs/contracts';
 import {
   Box3,
   Raycaster,
@@ -54,10 +54,13 @@ import {
   volantePronto,
 } from './modelo';
 import { type Adesivos, criarAdesivos } from './decalques';
-import { aplicarTinta, liberarAdesivos, recebeAdesivo, revelado } from './tinta';
+import { paletaDaPintura } from './paleta';
+import { pintarVeiculo } from './pintura-do-veiculo';
+import { liberarAdesivos, recebeAdesivo, revelado } from './tinta';
 import type { CompostoDoPneu } from './pneu';
 import type { Tinta } from './tintas';
 import { tintaDoCarro } from './sua-pintura';
+import { veiculoDoModelo } from './veiculos-do-site';
 import type { ModeloDoSite } from './modelos';
 import { idiomaAtual } from '../../shared/i18n/idioma';
 
@@ -169,9 +172,6 @@ export interface OpcoesDaGaragem {
   aoPerderAPlaca?: () => void;
 }
 
-const CENTRO_DO_CARRO: Ponto = [0, 0.45, 0];
-/** Até onde a roda do mouse (ou a pinça) chega: perto o bastante para ler os logos. */
-const DISTANCIA_MINIMA = 2.2;
 /** Mais perto que isso, a pintura e os logos passam para 4K (texturas-4k.ts). */
 const DISTANCIA_DO_4K = 5.5;
 /** A distância do duplo clique numa peça. */
@@ -239,10 +239,6 @@ const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
   cima: { direcao: [0.02, 1, 0.01], distancia: 9.4 },
 };
 
-/** Da asa traseira ao bico, em metros: o trecho por onde corre a linha da comparação. */
-const TRASEIRA_DO_CARRO = -2.8;
-const BICO_DO_CARRO = 2.8;
-
 /** A linha da comparação: uma lâmina de luz atravessando o carro. */
 function laminaDaComparacao() {
   const lamina = new Mesh(
@@ -304,9 +300,11 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
   );
   montado.dobradica.name = 'dobradica';
   const tinta = tintaDa(pintura);
-  if (tinta || adesivos) {
-    aplicarTinta(montado.conjunto, tinta, adesivos);
-  }
+  pintarVeiculo(montado.conjunto, {
+    tinta,
+    paleta: paletaDaPintura(pintura.tinta),
+    adesivos,
+  });
   return montado;
 }
 
@@ -435,7 +433,8 @@ const REFINO_LENTO_MS = 120;
 const TEMPO_ESTAVEL_MS = 6000;
 
 /** Campo de visão vertical do palco largo do computador. */
-const CAMPO_DE_VISAO = 35;
+const { fov: CAMPO_DE_VISAO, distancia: DISTANCIA_DO_F1 } =
+  VEICULOS[VEICULO_PADRAO].camera.showroom;
 /** Proporção a partir da qual o carro inteiro cabe na largura com esse campo. */
 const PROPORCAO_DE_REFERENCIA = 1.6;
 
@@ -443,12 +442,12 @@ const PROPORCAO_DE_REFERENCIA = 1.6;
  * Num palco estreito (celular), abre o campo de visão para que a largura
  * mostrada continue a mesma do computador: o carro não sai pelas laterais.
  */
-export function campoDeVisao(proporcao: number) {
+export function campoDeVisao(proporcao: number, base = CAMPO_DE_VISAO) {
   if (proporcao >= PROPORCAO_DE_REFERENCIA) {
-    return CAMPO_DE_VISAO;
+    return base;
   }
 
-  const meio = (CAMPO_DE_VISAO * Math.PI) / 360;
+  const meio = (base * Math.PI) / 360;
   const aberto = Math.atan((Math.tan(meio) * PROPORCAO_DE_REFERENCIA) / proporcao);
 
   return (aberto * 360) / Math.PI;
@@ -484,8 +483,11 @@ export function montarGaragem(
   renderizador.shadowMap.needsUpdate = true;
   recipiente.append(renderizador.domElement);
 
+  // Enquadramento do veículo no palco (muda por categoria: o kart fica mais perto).
+  let mostruario = veiculoDoModelo(pintura.modelo).camera.showroom;
+
   const cena = new Scene();
-  const camera = new PerspectiveCamera(CAMPO_DE_VISAO, 1, 0.05, 100);
+  const camera = new PerspectiveCamera(mostruario.fov, 1, 0.05, 100);
   camera.position.set(6.4, 3.2, 6.4);
 
   // Reflexos de um estúdio de foto com softboxes (estudio.ts), gerado no
@@ -558,11 +560,11 @@ export function montarGaragem(
   cena.add(piso, atual.conjunto);
 
   const controles = new OrbitControls(camera, renderizador.domElement);
-  controles.target.set(...CENTRO_DO_CARRO);
+  controles.target.set(...mostruario.alvo);
   controles.enableDamping = true;
   controles.enablePan = false;
-  controles.minDistance = DISTANCIA_MINIMA;
-  controles.maxDistance = 13;
+  controles.minDistance = mostruario.minima;
+  controles.maxDistance = mostruario.maxima;
   controles.maxPolarAngle = Math.PI / 2.15;
   controles.autoRotate = girando && !leve;
   controles.autoRotateSpeed = 1.1;
@@ -570,7 +572,7 @@ export function montarGaragem(
 
   let anguloDesejado = FLAP_FECHADO;
   let posicaoDesejada: Vector3 | null = null;
-  const alvoDesejado = new Vector3(...CENTRO_DO_CARRO);
+  const alvoDesejado = new Vector3(...mostruario.alvo);
   const projetado = new Vector3();
 
   // Resolução (qualidade.ts): a cheia com o carro parado; em movimento, a do
@@ -604,7 +606,7 @@ export function montarGaragem(
     renderizador.setSize(largura, altura);
     efeitos?.ajustar(largura, altura);
     camera.aspect = largura / altura;
-    camera.fov = campoDeVisao(camera.aspect);
+    camera.fov = campoDeVisao(camera.aspect, mostruario.fov);
     camera.updateProjectionMatrix();
     if (redesenhar) {
       pedido = true;
@@ -771,7 +773,7 @@ export function montarGaragem(
       camera.position.sub(controles.target).setLength(nova).add(controles.target);
       if (Math.abs(distanciaDesejada - nova) < 0.01) {
         if (!pertoDoVolante) {
-          controles.minDistance = DISTANCIA_MINIMA;
+          controles.minDistance = mostruario.minima;
         }
         distanciaDesejada = null;
       }
@@ -1026,13 +1028,30 @@ export function montarGaragem(
       return;
     }
     const limitada = Math.min(1, Math.max(0, posicao));
-    comparacao.corte = TRASEIRA_DO_CARRO + limitada * (BICO_DO_CARRO - TRASEIRA_DO_CARRO);
+    // Da traseira ao bico: o trecho por onde corre a linha da comparação.
+    const { comprimento } = veiculoDoModelo(pinturaAtual.modelo).dimensoes;
+    comparacao.corte = (limitada - 0.5) * comprimento;
     pedido = true;
+  }
+
+  /** Troca o enquadramento quando o carro que entra é de outro porte. */
+  function enquadrar(modelo: string) {
+    const novo = veiculoDoModelo(modelo).camera.showroom;
+    if (novo === mostruario) {
+      return;
+    }
+    mostruario = novo;
+    controles.minDistance = novo.minima;
+    controles.maxDistance = novo.maxima;
+    alvoDesejado.set(...novo.alvo);
+    distanciaDesejada = novo.distancia;
+    ajustar();
   }
 
   /** Monta de novo o carro no palco com a melhor versão do modelo que já chegou. */
   function trocar(nova: Pintura) {
     pinturaAtual = nova;
+    enquadrar(nova.modelo);
     const angulo = atual.dobradica.rotation.z;
     cena.remove(atual.conjunto);
     paraLiberar.push(atual.conjunto);
@@ -1100,8 +1119,8 @@ export function montarGaragem(
       mirarNoVolante();
     } else {
       controles.autoRotate = girandoAntes;
-      alvoDesejado.set(...CENTRO_DO_CARRO);
-      distanciaDesejada = 9;
+      alvoDesejado.set(...mostruario.alvo);
+      distanciaDesejada = mostruario.distancia;
     }
     pedido = true;
   }
@@ -1193,7 +1212,7 @@ export function montarGaragem(
       distanciaDesejada = DISTANCIA_DE_PERTO;
     } else if (dePerto) {
       controles.autoRotate = dePerto.girando;
-      alvoDesejado.set(...CENTRO_DO_CARRO);
+      alvoDesejado.set(...mostruario.alvo);
       distanciaDesejada = dePerto.distancia;
       dePerto = null;
     }
@@ -1440,11 +1459,11 @@ export function montarGaragem(
     }
     distanciaDesejada = null;
     controles.autoRotate = false;
-    alvoDesejado.set(...CENTRO_DO_CARRO);
+    alvoDesejado.set(...mostruario.alvo);
     controles.target.copy(alvoDesejado);
     posicaoDesejada = new Vector3(...direcao)
       .normalize()
-      .multiplyScalar(distancia)
+      .multiplyScalar(distancia * (mostruario.distancia / DISTANCIA_DO_F1))
       .add(controles.target);
     pedido = true;
   }
@@ -1518,7 +1537,7 @@ export function montarGaragem(
       pedido = true;
     },
     focar: (ponto) => {
-      alvoDesejado.set(...(ponto ?? CENTRO_DO_CARRO));
+      alvoDesejado.set(...(ponto ?? mostruario.alvo));
     },
     aproximarDoVolante,
     projetar: (ponto) => {

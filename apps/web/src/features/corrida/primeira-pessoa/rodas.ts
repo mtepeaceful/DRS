@@ -5,6 +5,7 @@
 // Os dutos de freio, que nos modelos vêm no mesmo nó da roda, ficam presos no pivô:
 // esterçam com ela, mas não rolam.
 import * as THREE from 'three';
+import { padraoDo } from '../../garagem/papeis';
 
 /** O material do pneu nos modelos. */
 export const PNEU = /sidewall|tire|tyre|tread/i;
@@ -188,7 +189,8 @@ function ficaParado(
   }
   const maior = Math.max(...borda);
   if (Math.min(...borda) > maior * 0.6) return false;
-  return z * lado < -0.1 || maior > raio * 1.03;
+  // A folga acompanha o tamanho da roda: 10 cm num F1, menos num kart.
+  return z * lado < -0.1 * Math.min(1, raio / 0.33) || maior > raio * 1.03;
 }
 
 /** A mesma malha só com alguns triângulos (os vértices são os mesmos, sem cópia). */
@@ -208,7 +210,9 @@ function medir(pivo: THREE.Object3D, malhas: readonly THREE.Mesh[], lado: number
     lerMalha(o, new THREE.Matrix4().multiplyMatrices(inversa, o.matrixWorld)),
   );
   const ehPneu = malhas.map((o) =>
-    (Array.isArray(o.material) ? o.material : [o.material]).some((m) => PNEU.test(m.name)),
+    (Array.isArray(o.material) ? o.material : [o.material]).some(
+      (m) => PNEU.test(m.name) || padraoDo(m) === 'MAT_TIRE',
+    ),
   );
   const achou = ehPneu.includes(true);
   const pneu = lidas.flatMap((m, i) => (ehPneu[i] || !achou ? amostrar(m) : []));

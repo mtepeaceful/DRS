@@ -226,7 +226,7 @@ describe('corrida de treino', () => {
 
     // O progresso do dia na página: nível, sequência e as missões.
     expect(await screen.findByText('🔥 3 dias')).toBeVisible();
-    await usuario.click(screen.getByText('Missões de hoje 1/3'));
+    await usuario.click(screen.getByText('Contratos de hoje 1/3'));
     expect(screen.getByText('✓ Termine no top 10')).toBeVisible();
 
     // A corrida que ficou no meio não abre sozinha: o cartão pergunta antes.
@@ -247,7 +247,7 @@ describe('corrida de treino', () => {
     });
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText('Subiu para o nível 3!')).toBeVisible();
-    expect(within(resultado).getByText(/Missão cumprida: Faça 5 ultrapassagens/)).toBeVisible();
+    expect(within(resultado).getByText(/Contrato do dia: Faça 5 ultrapassagens/)).toBeVisible();
     expect(within(resultado).getByText(/4 dias seguidos: \+40 CR/)).toBeVisible();
     expect(within(resultado).getByText('Combo máximo ×3')).toBeVisible();
   }, 20_000);

@@ -280,7 +280,7 @@ export const fimDaCorridaSchema = z.object({
   carreira: fimDoGpSchema.optional(),
   /** Os acertos da corrida, o nível, as missões e a sequência (com conta). */
   recompensas: recompensasDaCorridaSchema.optional(),
-  /** Oficina Lendária: baús ganhos e a maestria das peças. */
+  /** Oficina: baús ganhos e a maestria das peças. */
   oficina: oficinaDaCorridaSchema.optional(),
   /** Contratos cumpridos e o duelo com o rival do mês. */
   jornada: jornadaNaCorridaSchema.optional(),

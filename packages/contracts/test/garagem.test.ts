@@ -248,6 +248,24 @@ describe('acerto pronto', () => {
   });
 });
 
+describe('carros guardados antes das rodas', () => {
+  it('sem a categoria nova, o carro vale com as rodas padrão', () => {
+    const { rodas, ...pecas } = montagemPadrao();
+    const carro = {
+      versao: 1 as const,
+      nome: 'Antigo',
+      base: { ano: 2026 as const, equipe: 'mercedes' },
+      pecas,
+      pintura: null,
+      volante: null,
+    };
+
+    expect(rodas).toBe('padrao');
+    expect(carroDentroDaRegra(carro)).toBe(true);
+    expect(fichaDoCarro(carro)?.montagem.rodas).toBe('padrao');
+  });
+});
+
 describe('god mode', () => {
   const haas = equipe('haas');
 
@@ -277,7 +295,7 @@ describe('god mode', () => {
     const melhorMercedes = carro(
       'mercedes',
       pecas(
-        'padrao,padrao,canais,padrao,anti-mergulho,pull-rod,ventilados,longas,medio,durabilidade,padrao,economico,baixa,equilibrado,travado',
+        'padrao,padrao,canais,padrao,anti-mergulho,pull-rod,ventilados,longas,medio,durabilidade,padrao,economico,baixa,equilibrado,travado,padrao',
       ),
     );
 
@@ -285,8 +303,8 @@ describe('god mode', () => {
     expect(fichaDoCarro(melhorMercedes)?.nota).toBe(80);
 
     for (const equipe of ['audi', 'cadillac', 'mercedes']) {
-      // Sem o pneu valendo atributo, o máximo das peças no god mode fica em 84.
-      expect(fichaDoCarro(carro(equipe, { ...montagemMaxima() }, true))?.nota).toBe(84);
+      // Sem o pneu valendo atributo, o máximo das peças no god mode fica em 85.
+      expect(fichaDoCarro(carro(equipe, { ...montagemMaxima() }, true))?.nota).toBe(85);
     }
   });
 

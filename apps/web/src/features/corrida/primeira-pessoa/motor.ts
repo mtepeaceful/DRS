@@ -96,6 +96,7 @@ import {
 import { cena, leve, renderer } from './cena';
 import { FPS_ALVO, QUALIDADE } from './qualidade';
 import { MODO_FOTO, salvarSePedido } from './modo-foto';
+import { ehTeclaDo3D } from './ponte';
 import { atualizarTeloes, empolgar } from './ambientacao';
 import {
   LANE,
@@ -640,6 +641,17 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   apertarPorca();
 });
+// Com o foco dentro do 3D (depois de tocar numa câmera), as teclas da corrida continuam valendo.
+// Na captura: o Esc que fecha o replay não pausa a corrida junto.
+addEventListener(
+  'keydown',
+  (e) => {
+    if (e.repeat || ehTeclaDo3D(e) || MODO_FOTO.ativo) return;
+    if ((e.key === ' ' && popNaTela()) || (e.key === 'Escape' && REPLAY.ativo)) return;
+    DA_TELA?.tecla?.(e);
+  },
+  { capture: true },
+);
 telaPop.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   apertarPorca();
@@ -2159,7 +2171,7 @@ function quadro(agora: number) {
   escrever('marcha', limitador ? 'L' : kmh < 1 ? 'N' : String(marcha));
   medida('leds', '--rpm', Math.max(0, Math.min(1, (rpm - 9000) / (RPM_MAX - 9000))));
   el('asa').classList.toggle('aberta', asaAberta);
-  esconder('asa', MODO !== 'corrida');
+  esconder('asa', MODO !== 'corrida' || veiculoDoModelo(MEU_MODELO).categoria === 'KART');
   esconder('lim', !limitador);
   escrever('lim', `LIMITADOR ${Math.round(limitador)}`);
   escrever('volta', textoVolta);

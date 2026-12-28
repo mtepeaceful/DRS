@@ -15,7 +15,7 @@ import {
 } from './corrida-da-garagem.js';
 import { type Colecao, sortearCosmetico } from './cosmeticos.js';
 import type { DivisaoDaCarreira } from './divisoes.js';
-import { BASES_GRATIS, type InventarioDTO, problemaNoInventario } from './economia.js';
+import { type InventarioDTO, problemaNoInventario } from './economia.js';
 import {
   ANO_PADRAO,
   type CarroMontadoDTO,
@@ -285,13 +285,6 @@ export function avisoDoCarro(situacao: SituacaoDoCarro, idioma: Idioma = 'pt') {
   }
 }
 
-/** O que fazer quando nenhum carro da garagem serve para a corrida (só acontece com os de F1). */
-export function avisoSemCarro(idioma: Idioma = 'pt') {
-  return idioma === 'pt'
-    ? `Esta corrida é de F1. Monte o seu na Garagem: os ${BASES_GRATIS} primeiros são grátis!`
-    : `This is an F1 race. Build yours in the Garage: the first ${BASES_GRATIS} are free!`;
-}
-
 /** Dois carros podem dividir a pista: só da mesma categoria. */
 export function mesmaLiga(a: CarroDoJogo, b: CarroDoJogo) {
   return a.categoria === b.categoria;
@@ -346,9 +339,23 @@ export function carroEscalado(
 }
 
 export type QuemCorre =
-  | { carro: CarroMontadoDTO }
-  | { carro: null; motivo: 'rank-baixo'; situacao: SituacaoDoCarro }
-  | { carro: null; motivo: 'sem-carro' };
+  { carro: CarroMontadoDTO } | { carro: null; motivo: 'rank-baixo'; situacao: SituacaoDoCarro };
+
+/**
+ * O F1 de quem chegou a uma liga de F1 sem ter um: sai grátis e sem peças, como o
+ * Kart da escola, para ninguém ficar sem correr. É de uma equipe que a pessoa já tem
+ * liberada ou, sem nenhuma, da mais simples.
+ */
+function f1DaEscola(inventario?: InventarioDTO): CarroMontadoDTO {
+  return {
+    versao: 1,
+    nome: 'F1 da escola',
+    base: { ano: ANO_PADRAO, equipe: inventario?.bases[0] ?? 'cadillac' },
+    pecas: {},
+    pintura: null,
+    volante: null,
+  };
+}
 
 /**
  * O carro que vai para a pista quando a pessoa escolhe o da vaga. O servidor e
@@ -376,10 +383,8 @@ export function quemCorre(
   const doJogo = carro && carroDoMontado(carro);
   const liga = categoria ?? (modo === 'carreira' && divisao ? categoriaDaDivisao(divisao) : rank);
   // Vaga vazia não impede de correr: vai o carro da liga (o Kart da escola, no começo).
-  if (!carro) {
-    const daLiga = carroEscalado(garagem, rank, { liga, pronto });
-    return daLiga ? { carro: daLiga } : { carro: null, motivo: 'sem-carro' };
-  }
+  const daLiga = carroEscalado(garagem, rank, { liga, pronto }) ?? f1DaEscola(inventario);
+  if (!carro) return { carro: daLiga };
   // O god mode corre com o que quiser, onde quiser.
   if (!doJogo || carro.godMode) return { carro };
 
@@ -389,8 +394,6 @@ export function quemCorre(
   }
   if (situacao.podeCorrer && (!categoria || doJogo.categoria === categoria)) return { carro };
 
-  const daLiga = carroEscalado(garagem, rank, { liga, pronto });
-  if (!daLiga) return { carro: null, motivo: 'sem-carro' };
   if (garagem.vagas.includes(daLiga)) return { carro: daLiga };
 
   // O carro da liga que ainda não está numa vaga leva a pintura, o capacete e as peças do escolhido

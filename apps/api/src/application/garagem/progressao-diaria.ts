@@ -287,7 +287,7 @@ export class ProgressaoDiaria {
   usarToken(usuarioId: string, token: string | null) {
     return this.agir(usuarioId, (atual) => {
       const piloto: EstadoDoPilotoDTO = { ...pilotoDe(atual.inventario) };
-      if (token !== null && !(token in piloto.tokens)) {
+      if (token !== null && !Object.hasOwn(piloto.tokens, token)) {
         throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
       }
 

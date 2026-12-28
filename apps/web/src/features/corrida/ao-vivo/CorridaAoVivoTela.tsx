@@ -115,7 +115,7 @@ import {
   ritmoDaTela,
 } from './relogio';
 import { useApelido } from '../../conta/api';
-import { abrirPonte } from '../primeira-pessoa/ponte';
+import { abrirPonte, ehTeclaDo3D } from '../primeira-pessoa/ponte';
 import { abrirSimulacao, posicaoSimulada } from '../simulacao/cliente/na-tela';
 import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
@@ -138,6 +138,8 @@ import { pontoNaLinhaIdeal } from './linhaIdeal';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
+/** Quanto a dica da primeira corrida fica na tela (ms). */
+const TEMPO_DA_DICA = 10_000;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
 const COMPRIMENTO_MEDIO = 5.3;
@@ -262,8 +264,8 @@ const TEXTOS = {
     primeiraCorrida: 'Você manda no carro',
     primeiraDica: [
       'Mude o motor',
-      'ligue o Overtake para ultrapassar',
-      'pare no box para trocar o pneu',
+      'Ligue o Overtake para ultrapassar',
+      'Pare no box para trocar o pneu',
     ],
     semOrdens: 'Seu piloto espera ordens e perde ritmo. Mude o motor ou ultrapasse!',
     overtakeAgora: 'Overtake ligado nesta volta',
@@ -419,7 +421,7 @@ const TEXTOS = {
     ultrapassarPronto: 'Ready!',
     ultrapassarLigado: 'On!',
     primeiraCorrida: 'You run the car',
-    primeiraDica: ['Change the engine', 'turn on Overtake to pass', 'pit for new tyres'],
+    primeiraDica: ['Change the engine', 'Turn on Overtake to pass', 'Pit for new tyres'],
     semOrdens: 'Your driver is waiting for orders and losing pace. Change the engine or overtake!',
     overtakeAgora: 'Overtake on for this lap',
     overtakeLonge: `Get within ${OVERTAKE_MODE.janela} s of the car ahead, with battery, to use it.`,
@@ -924,6 +926,7 @@ export function CorridaAoVivoTela({
   const efeitos = useRef(new EfeitosDaCorrida());
   const comemorou = useRef(false);
   const textosDoRadio = useTextosDoRadio();
+  const quadro3d = useRef<HTMLIFrameElement | null>(null);
   const atalhos = useRef<(evento: KeyboardEvent) => void>(() => undefined);
   const primeiroPneu = useRef<HTMLButtonElement | null>(null);
   const pararNoBox = useRef<HTMLButtonElement | null>(null);
@@ -945,7 +948,17 @@ export function CorridaAoVivoTela({
   }, []);
 
   useEffect(() => {
-    const ouvir = (evento: KeyboardEvent) => atalhos.current(evento);
+    const ouvir = (evento: KeyboardEvent) => {
+      atalhos.current(evento);
+      // No 3D, as teclas de câmera valem mesmo com o foco fora dele.
+      const alvo = evento.target as HTMLElement | null;
+      if (!emPrimeiraPessoa.current || !ehTeclaDo3D(evento) || evento.ctrlKey || evento.metaKey)
+        return;
+      if (alvo?.closest?.('dialog, input, textarea, select')) return;
+      quadro3d.current?.contentWindow?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: evento.key }),
+      );
+    };
     window.addEventListener('keydown', ouvir);
     return () => window.removeEventListener('keydown', ouvir);
   }, []);
@@ -2043,6 +2056,7 @@ export function CorridaAoVivoTela({
         return atual ? { cena: atual.cena, trabalho: atual.trabalho, volta: atual.volta } : null;
       },
       apertarPorca: () => apertarPorca(),
+      tecla: (evento) => atalhos.current(evento),
       aoFicarPronto: () => setPistaNo3d(corrida.circuito),
       // O foco da câmera é um só para o 2D e o 3D.
       foco: () => focoAgora.current,
@@ -2296,6 +2310,14 @@ export function CorridaAoVivoTela({
     };
   });
 
+  // A dica da primeira corrida sai sozinha: quem não toca em "Entendi" não fica com ela na tela.
+  const dicaNaTela = dica && !faixa && Boolean(fonte) && !terminou && !largada;
+  useEffect(() => {
+    if (!dicaNaTela) return;
+    const espera = window.setTimeout(fecharDica, TEMPO_DA_DICA);
+    return () => window.clearTimeout(espera);
+  }, [dicaNaTela, fecharDica]);
+
   const posicoes = (
     <ol ref={listaDaTorre} className={st.linhasDaTorre} aria-label={t.posicoes}>
       {quadro.ordem.map((indice, posicao) => {
@@ -2547,6 +2569,7 @@ export function CorridaAoVivoTela({
         )}
         {montar3d && voce !== null && (
           <iframe
+            ref={quadro3d}
             // Uma página = uma pista: outro circuito desmonta o 3D (e solta a placa de vídeo).
             key={corrida.circuito}
             className={st.primeiraPessoa}
@@ -2771,8 +2794,12 @@ export function CorridaAoVivoTela({
           </p>
         )}
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
-        {dica && !faixa && fonte && !terminou && !largada && (
-          <div className={st.dicaDosAtalhos} role="note">
+        {dicaNaTela && (
+          <div
+            className={st.dicaDosAtalhos}
+            data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
+            role="note"
+          >
             {asaAtiva ? (
               <>
                 <strong>{t.primeiraCorrida}</strong>
@@ -2792,7 +2819,7 @@ export function CorridaAoVivoTela({
             </button>
           </div>
         )}
-        {jogando && semOrdens && !pausado && (
+        {jogando && semOrdens && !pausado && !dicaNaTela && (
           <p
             className={st.semOrdens}
             data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}

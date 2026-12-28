@@ -62,7 +62,6 @@ const TEXTOS = {
     SO_NO_GOD_MODE: 'Baús de teste só com o god mode ligado.',
     RANK_BAIXO:
       'Esse carro ainda não corre no seu rank. Exponha no perfil e suba de liga para pilotar!',
-    SEM_CARRO_DA_LIGA: 'Você ainda não tem um carro desta categoria.',
     OUTRA_CATEGORIA: 'Todos na sala precisam de carros da mesma categoria.',
     VAGA_VAZIA: 'Guarde um carro nessa vaga antes de correr.',
     LIMITE_DO_DIA: 'Você já correu bastante hoje. Volte amanhã.',
@@ -138,7 +137,6 @@ const TEXTOS = {
     CARREIRA_EM_ANDAMENTO: 'You already have a career going. Finish it or start over.',
     SEM_GOD_MODE: 'This account has no god mode.',
     RANK_BAIXO: 'This car is above your rank. Show it on your profile and move up to drive it!',
-    SEM_CARRO_DA_LIGA: 'You do not have a car of this category yet.',
     OUTRA_CATEGORIA: 'Everyone in the room needs a car of the same category.',
     VAGA_VAZIA: 'Keep a car in this slot before racing.',
     LIMITE_DO_DIA: 'You have raced a lot today. Come back tomorrow.',

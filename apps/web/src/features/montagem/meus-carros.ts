@@ -310,6 +310,24 @@ export function useMeusCarros() {
       (carro: CarroMontadoDTO) => mudar((atual) => comNovoExposto(atual, carro)),
       [mudar],
     ),
+    /**
+     * Um carro da coleção passa a correr pela pessoa na liga dele, sem sair do perfil quem
+     * está lá. Devolve a vaga do carro (-1: a garagem está cheia).
+     */
+    correrCom: useCallback(
+      async (carro: CarroMontadoDTO, liga: Categoria) => {
+        let vaga = -1;
+        await mudar((atual) => {
+          const ja = atual.vagas.findIndex((item) => item?.carro === carro.carro);
+          vaga = ja === -1 ? atual.vagas.indexOf(null) : ja;
+          if (vaga === -1) return atual;
+          const nova = ja === -1 ? comCarro(atual, vaga, carro) : atual;
+          return { ...nova, escalados: { ...nova.escalados, [liga]: vaga } };
+        });
+        return vaga;
+      },
+      [mudar],
+    ),
     /** Desfaz uma exclusão: o carro volta para a vaga, e para o perfil se estava exposto. */
     restaurar: useCallback(
       (vaga: number, carro: CarroMontadoDTO, estavaExposto: boolean) =>

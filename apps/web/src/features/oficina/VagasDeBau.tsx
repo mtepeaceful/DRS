@@ -1,5 +1,6 @@
 import { HORA, PRECO_DA_HORA } from '@drs/contracts';
-import { Link } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { formatarCreditos } from '../montagem/loja';
 import type { AcaoDiaria, DiarioNaTela } from './api';
@@ -45,6 +46,12 @@ export function VagasDeBau({ diario, creditos, gratis, ocupado, aoAgir }: Props)
   const nomes = NOMES_DOS_BAUS[useIdioma()];
   const locale = useLocale();
   const agora = useAgora(diario);
+  // Quem vem do resultado da corrida ("Abrir baú") já para no baú que ganhou.
+  const lista = useRef<HTMLUListElement>(null);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#baus') lista.current?.scrollIntoView({ block: 'center' });
+  }, [hash]);
   const vagas = diario.vagas.map((vaga) => {
     if (!vaga) return null;
     const falta = vaga.abreEm === null ? vaga.demora : Math.max(0, vaga.abreEm - agora);
@@ -54,7 +61,7 @@ export function VagasDeBau({ diario, creditos, gratis, ocupado, aoAgir }: Props)
   const temUmAbrindo = vagas.some((vaga) => vaga?.estado === 'abrindo');
 
   return (
-    <ul className={styles.vagas} aria-label={t.titulo}>
+    <ul ref={lista} className={styles.vagas} aria-label={t.titulo}>
       {vagas.map((vaga, indice) => {
         if (!vaga) {
           return (

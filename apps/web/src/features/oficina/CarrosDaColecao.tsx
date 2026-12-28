@@ -12,7 +12,7 @@ import {
   situacaoDoCarro,
 } from '@drs/contracts';
 import { type CSSProperties, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { enderecoDoLado } from '../garagem/arquivos';
@@ -26,21 +26,23 @@ const TEXTOS = {
     titulo: 'Carros',
     projetos: (tem: number, de: number) => `${tem} de ${de} projetos`,
     projeto: 'Os projetos saem nos baús',
+    correr: 'Correr com ele',
     expor: 'Expor no perfil',
     exposto: '✓ No seu perfil',
     personalizar: 'Personalizar',
     daLiga: (liga: string) => `Alcance o Rank ${liga} e ele é seu!`,
-    cheia: 'Sua garagem está cheia. Libere uma vaga para expor este carro.',
+    cheia: 'Sua garagem está cheia. Libere uma vaga para usar este carro.',
   },
   en: {
     titulo: 'Cars',
     projetos: (tem: number, de: number) => `${tem} of ${de} blueprints`,
     projeto: 'Blueprints come from crates',
+    correr: 'Race it',
     expor: 'Show on profile',
     exposto: '✓ On your profile',
     personalizar: 'Customize',
     daLiga: (liga: string) => `Reach ${liga} Rank and it is yours!`,
-    cheia: 'Your garage is full. Free a slot to show this car.',
+    cheia: 'Your garage is full. Free a slot to use this car.',
   },
 };
 
@@ -54,6 +56,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const mensagem = useMensagemDaConta();
+  const navegar = useNavigate();
   const [erro, setErro] = useState<string | null>(null);
   const [indo, setIndo] = useState<string | null>(null);
   const { inventario, pontos } = carteira;
@@ -62,7 +65,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   const carros = carrosDaColecao();
   if (carros.length === 0) return null;
 
-  async function expor(carro: CarroDoJogo) {
+  async function usar(carro: CarroDoJogo, fazer: () => Promise<unknown>) {
     setErro(null);
     const guardado = meus.vagas.some((item) => item?.carro === carro.id);
     if (!guardado && !meus.vagas.includes(null)) {
@@ -71,13 +74,22 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
     }
     setIndo(carro.id);
     try {
-      await meus.exporDaColecao(montarDaColecao(carro));
+      await fazer();
     } catch (falha) {
       setErro(mensagem(falha));
     } finally {
       setIndo(null);
     }
   }
+
+  const expor = (carro: CarroDoJogo) =>
+    usar(carro, () => meus.exporDaColecao(montarDaColecao(carro)));
+
+  const correr = (carro: CarroDoJogo) =>
+    usar(carro, async () => {
+      const vaga = await meus.correrCom(montarDaColecao(carro), carro.categoria);
+      if (vaga !== -1) await navegar(`/corrida?vaga=${vaga}`);
+    });
 
   return (
     <section aria-labelledby="carros-da-colecao">
@@ -116,17 +128,28 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
               {tem ? (
                 <>
                   <p>{avisoDoCarro(situacao, idioma)}</p>
+                  {situacao.podeCorrer && (
+                    <button
+                      type="button"
+                      className={styles.vermelho}
+                      disabled={indo !== null || meus.carregando}
+                      aria-label={`${t.correr}: ${nome}`}
+                      onClick={() => void correr(carro)}
+                    >
+                      {t.correr}
+                    </button>
+                  )}
                   {exposto ? (
                     <>
                       <em>{t.exposto}</em>
-                      <Link to="/personalizar" className={styles.vermelho}>
+                      <Link to="/personalizar" className={styles.discreto}>
                         {t.personalizar}
                       </Link>
                     </>
                   ) : (
                     <button
                       type="button"
-                      className={styles.vermelho}
+                      className={situacao.podeCorrer ? styles.discreto : styles.vermelho}
                       disabled={indo !== null || meus.carregando}
                       aria-label={`${t.expor}: ${nome}`}
                       onClick={() => void expor(carro)}

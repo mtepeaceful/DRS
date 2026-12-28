@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   avisoDoCarro,
-  avisoSemCarro,
   carroEscalado,
   divisaoDosPontos,
   nomeDaCategoria,
@@ -236,7 +235,12 @@ export function CorridaPage() {
   const id = useId();
   const conectado = Boolean(useUsuario().data);
   const { vagas, exposto, escalados, carregando: carregandoCarros } = useMeusCarros();
-  const [vaga, setVaga] = useState<number | null>(null);
+  const [parametros, setParametros] = useSearchParams();
+  // ?vaga= vem do "Correr com ele", na lista de carros.
+  const [vaga, setVaga] = useState<number | null>(() => {
+    const pedida = parametros.get('vaga');
+    return pedida !== null && /^\d{1,2}$/.test(pedida) ? Number(pedida) : null;
+  });
   // A corrida rápida já vem pronta: a pista do dia e a duração curta.
   const [circuito, setCircuito] = useState(() => pistaDoDia(diaDaCorrida(new Date())));
   const [tamanhoEscolhido, setTamanho] = useState<TamanhoDaCorrida | null>(null);
@@ -254,7 +258,6 @@ export function CorridaPage() {
   const carteira = useCarteira();
   const queryClient = useQueryClient();
   const atualizarCarteira = useAtualizarCarteira();
-  const [parametros, setParametros] = useSearchParams();
   const criarDesafio = useCriarDesafio();
   const criarSala = useCriarSala();
   const navigate = useNavigate();
@@ -290,9 +293,16 @@ export function CorridaPage() {
   const garagem = { vagas, exposto, escalados };
   const rank = rankDosPontos(carteira?.pontos ?? 0);
   const escalado = carroEscalado(garagem, rank);
+  // Quem só tem um carro que ainda não pode pilotar começa numa vaga vazia: vai o carro da liga.
+  const corre = (indice: number) => quemCorre(garagem, indice, rank, 'treino').carro !== null;
+  const guardada = vagas.findIndex((item, indice) => item && corre(indice));
   const primeira = Math.max(
     0,
-    escalado && vagas.includes(escalado) ? vagas.indexOf(escalado) : vagas.findIndex(Boolean),
+    escalado && vagas.includes(escalado)
+      ? vagas.indexOf(escalado)
+      : guardada === -1
+        ? vagas.indexOf(null)
+        : guardada,
   );
   const vagaEscolhida =
     modo === 'carreira' && carreiraAtiva ? carreiraAtiva.vaga : (vaga ?? primeira);
@@ -308,12 +318,7 @@ export function CorridaPage() {
           ...(carteira ? { inventario: carteira.inventario } : {}),
         })
       : null;
-  const bloqueio =
-    escolha && !escolha.carro
-      ? escolha.motivo === 'rank-baixo'
-        ? avisoDoCarro(escolha.situacao, idioma)
-        : avisoSemCarro(idioma)
-      : null;
+  const bloqueio = escolha && !escolha.carro ? avisoDoCarro(escolha.situacao, idioma) : null;
   const substituto = escolha?.carro && escolha.carro !== carro ? escolha.carro : null;
   const naLargada = carroDaCarreira ?? (escolha ? escolha.carro : carro);
 

@@ -371,10 +371,25 @@ describe('quemCorre', () => {
     expect(quemCorre(vazia, 0, 'KART', 'treino').carro).toMatchObject({
       carro: 'carro:kart-padrao',
     });
-    // Liga sem carro próprio pronto: aí precisa montar um.
-    expect(quemCorre(vazia, 0, 'F1', 'treino', { pronto: () => false })).toMatchObject({
-      motivo: 'sem-carro',
-    });
+  });
+
+  it('subir de liga só com o kart não tranca: corre um F1 grátis, que o inventário aceita', () => {
+    const soKart = { vagas: [{ ...kart, pintura: 'cor-azul', capacete: 'neon' }], exposto: 0 };
+    for (const rank of ['F4', 'F3', 'F2', 'F1'] as const) {
+      for (const garagem of [garagemVazia(), soKart]) {
+        for (const bases of [[], ['ferrari'], ['ferrari', 'williams']]) {
+          const inventario = { ...inventarioVazio(), bases };
+          const { carro } = quemCorre(garagem, 0, rank, 'valendo', { inventario });
+          expect(carro).toMatchObject({
+            nome: 'F1 da escola',
+            base: { equipe: bases[0] ?? 'cadillac' },
+          });
+          expect(
+            carro && problemaNoInventario({ ...carro, capacete: null }, inventario),
+          ).toBeNull();
+        }
+      }
+    }
   });
 
   it('o carro da liga que entra no lugar do seu mantém o nome dele', () => {

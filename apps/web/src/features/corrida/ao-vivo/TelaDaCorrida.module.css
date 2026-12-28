@@ -448,6 +448,12 @@ kbd {
   font-size: 0.85rem;
 }
 
+/* No 3D o alto é das câmeras: a dica vai para cima do velocímetro. */
+.dicaDosAtalhos[data-visao='3d'] {
+  top: auto;
+  bottom: 7.25rem;
+}
+
 .dicaDosAtalhos p {
   margin: 0 0 0.4rem;
 }

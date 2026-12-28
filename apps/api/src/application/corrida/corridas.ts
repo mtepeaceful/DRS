@@ -45,7 +45,6 @@ import {
   pneuDoClima,
   pontosDepoisDaCorrida,
   avisoDoCarro,
-  avisoSemCarro,
   type Categoria,
   garagemVazia,
   pilotosDaLiga,
@@ -404,9 +403,7 @@ export class Corridas {
       pronto,
     });
     if (!escolha.carro) {
-      throw escolha.motivo === 'rank-baixo'
-        ? new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao))
-        : new ErroDaGaragem(409, 'SEM_CARRO_DA_LIGA', avisoSemCarro());
+      throw new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao));
     }
     const { carro } = escolha;
     conferirCarroParaCorrer(carro, inventario);
@@ -2235,9 +2232,7 @@ export class Corridas {
     if (!carro) return { carro: null, nota: null, problema: 'VAGA_VAZIA', largada: null };
     const problema = escolha.carro
       ? (problemaNoInventario(carro, inventario)?.tipo ?? null)
-      : escolha.motivo === 'rank-baixo'
-        ? 'RANK_BAIXO'
-        : 'SEM_CARRO_DA_LIGA';
+      : 'RANK_BAIXO';
     const largada = problema
       ? null
       : carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
@@ -2258,8 +2253,8 @@ export class Corridas {
     const vaga = garagem.vagas.findIndex((carro) => carro !== null && carro === escalado);
     const primeira = garagem.vagas.findIndex(Boolean);
     if (vaga >= 0) return vaga;
-    // Garagem vazia: a primeira vaga já corre com o carro da liga, se ela tiver um.
-    return primeira >= 0 ? primeira : escalado ? 0 : null;
+    // Garagem vazia: a primeira vaga já corre com o carro da liga.
+    return Math.max(0, primeira);
   }
 
   /** Os números do perfil para o cartão do lobby (null sem corridas guardadas). */

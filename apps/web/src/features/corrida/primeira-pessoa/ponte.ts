@@ -24,6 +24,8 @@ export interface PonteDaPrimeiraPessoa {
   pitPop?: () => { cena: CenaDoPitPop; trabalho: number; volta: number } | null;
   /** O aperto da porca (Espaço, clique ou toque dentro do 3D). */
   apertarPorca?: () => boolean;
+  /** Uma tecla da corrida (motor, box, pausa...) apertada com o foco dentro do 3D. */
+  tecla?: (evento: KeyboardEvent) => void;
   /** O 3D avisa quando os carros carregaram. */
   aoFicarPronto?: () => void;
   /** O carro em que a câmera está (null = o seu); o mesmo do 2D. */
@@ -35,6 +37,12 @@ export interface PonteDaPrimeiraPessoa {
   /** O replay do 3D começou ou acabou: a tela tira da frente o que é da corrida ao vivo. */
   aoMudarReplay?: (ativo: boolean) => void;
 }
+
+/** As teclas das câmeras: as outras são da corrida. Cada lado repassa as que são do outro. */
+const TECLAS_DO_3D = new Set(['c', 'h', 'v', 'r', 'f', '+', '=', '-', '_', '[', ']']);
+
+export const ehTeclaDo3D = ({ key }: Pick<KeyboardEvent, 'key'>) =>
+  TECLAS_DO_3D.has(key.toLowerCase());
 
 export const PONTE_DA_PRIMEIRA_PESSOA = 'drsPrimeiraPessoa';
 

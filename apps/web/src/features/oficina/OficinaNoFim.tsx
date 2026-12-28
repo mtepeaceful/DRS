@@ -48,7 +48,7 @@ export function BauDaCorrida({ oficina }: { oficina: OficinaDaCorridaDTO }) {
           t.semVaga
         )}
       </p>
-      <Link to="/oficina" className={botao.dourado}>
+      <Link to="/oficina#baus" className={botao.dourado}>
         {t.abrir}
       </Link>
     </div>

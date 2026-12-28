@@ -149,11 +149,47 @@ describe('carros da coleção', () => {
     expect(garagem).toMatchObject({ exposto: 0, escalados: { KART: 2 } });
   });
 
-  it('na corrida, o carro bloqueado avisa e não larga', async () => {
+  it('o carro ganho que já pode correr vai para a pista num toque, sem sair do perfil quem está', async () => {
+    desfazer = comModelo('senna-lotus-98t');
+    carteira = { ...carteira, pontos: 1500 };
+    garagem = { vagas: [montado(KART), null], exposto: 0 };
+    entrar();
+    const { usuario } = renderizar('/oficina');
+
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Correr com ele: Lotus 98T do Senna' }),
+    );
+    expect(await screen.findByRole('button', { name: /Largar/ })).toBeEnabled();
+    expect(garagem).toMatchObject({ exposto: 0, escalados: { F1: 1 } });
+    expect(garagem.vagas[1]).toMatchObject({ carro: LOTUS });
+    expect(screen.queryByText(/Você corre com/)).toBeNull();
+  });
+
+  it('subiu de liga só com o kart: corre com o F1 da escola', async () => {
+    carteira = { ...carteira, pontos: 300 };
+    garagem = { vagas: [null, null], exposto: null };
+    entrar();
+    renderizar('/corrida');
+
+    expect(await screen.findByText(/Você corre com o F1 da escola, é grátis/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Largar/ })).toBeEnabled();
+  });
+
+  it('só com um carro que ainda não pode pilotar, corre com o Kart da escola', async () => {
     desfazer = comModelo('senna-lotus-98t');
     garagem = { vagas: [montado(LOTUS), null], exposto: 0 };
     entrar();
     renderizar('/corrida');
+
+    expect(await screen.findByText(/Você corre com o Kart da escola, é grátis/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Largar/ })).toBeEnabled();
+  });
+
+  it('na corrida, o carro bloqueado escolhido avisa e não larga', async () => {
+    desfazer = comModelo('senna-lotus-98t');
+    garagem = { vagas: [montado(LOTUS), null], exposto: 0 };
+    entrar();
+    renderizar('/corrida?vaga=0');
 
     expect(
       await screen.findByText('Exponha no perfil agora — alcance o Rank F1 para pilotar!'),

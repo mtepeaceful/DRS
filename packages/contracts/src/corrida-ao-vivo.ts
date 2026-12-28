@@ -307,6 +307,8 @@ export const OVERTAKE_MODE = { janela: 1, gasto: 8, ganho: 0.35, ajuda: 0.3 } as
  * O que sobra no fim da volta continua na seguinte.
  */
 export const OVERTAKE_NA_HORA = { duracao: 11, ganhoPorSegundo: 0.07, ajudaCheia: 4 } as const;
+/** O erro que o Overtake provoca aparece no mínimo tanto tempo (s) depois do aperto. */
+const AVISO_DO_ERRO = 2.5;
 
 /**
  * Com o motor elétrico em 100%, a tração conta: o Overtake ganha de 0,7 a 1,3
@@ -1317,6 +1319,12 @@ export interface PedidoDaCorridaAoVivo {
    */
   errosNaPista?: boolean | undefined;
   /**
+   * Overtake sem mexer no que já passou (com os erros na pista): o erro que ele
+   * provoca só acontece depois do aperto, e quem ainda gastava o da volta passada
+   * pode ligar outro quando ele acaba (padrão: sim; as versões até 27, não).
+   */
+  overtakeDaquiParaFrente?: boolean | undefined;
+  /**
    * Defesa automática (com os erros na pista): sai o botão Defender, e a
    * ultrapassagem depende só da diferença de velocidade (padrão: sim; as
    * versões até 27 têm a defesa manual).
@@ -1393,10 +1401,13 @@ export class CorridaAoVivo {
   readonly tempoReal: boolean;
   /** Erros com lugar e duração e disputa em etapas (versões 26 e 27). */
   readonly errosNaPista: boolean;
+  readonly overtakeDaquiParaFrente: boolean;
   /** Defesa automática, sem botão (versões 28 e 29). */
   readonly defesaAutomatica: boolean;
   /** Há quantas voltas cada carro de jogador está sem ordens (versões 28 e 29). */
   private readonly semOrdens = new Map<number, number>();
+  /** A mesma conta no começo da volta: a ordem dada no meio dela vale a partir da próxima. */
+  private readonly semOrdensAntes = new Map<number, number>();
   /** Os erros marcados para a volta e os que já aconteceram nela. */
   private readonly marcados = new Map<number, ErroMarcado[]>();
   private readonly deslizes = new Map<number, Deslize[]>();
@@ -1435,6 +1446,7 @@ export class CorridaAoVivo {
     this.overtakeNaPista = this.overtakeNaHora && (pedido.overtakeNaPista ?? true);
     this.tempoReal = this.overtakeNaPista && (pedido.tempoReal ?? true);
     this.errosNaPista = this.tempoReal && (pedido.errosNaPista ?? true);
+    this.overtakeDaquiParaFrente = this.errosNaPista && (pedido.overtakeDaquiParaFrente ?? true);
     this.defesaAutomatica = this.errosNaPista && (pedido.defesaAutomatica ?? true);
     for (const indice of pedido.jogadores ?? []) this.semOrdens.set(indice, 0);
     this.dificuldadeDaPista = this.tempoReal
@@ -1893,12 +1905,15 @@ export class CorridaAoVivo {
         decisao.boost ||
         decisao.motor !== this.pilotos[indice]?.motor);
     this.semOrdens.set(indice, mandou ? 0 : paradas + 1);
+    // Senão a volta inteira ficaria mais rápida, e o carro pularia para a frente ao apertar.
+    if (this.overtakeDaquiParaFrente) this.semOrdensAntes.set(indice, paradas + 1);
   }
 
   /** O ritmo na volta: o do carro ou, sem ordens, o que cai até o do fundo do grid. */
   private ritmoComOrdens(indice: number, clima: Clima) {
     const ritmo = this.ritmo(this.pilotos[indice] as Piloto, clima);
-    const demais = (this.semOrdens.get(indice) ?? 0) - SEM_ORDENS.folga;
+    const voltas = this.semOrdensAntes.get(indice) ?? this.semOrdens.get(indice) ?? 0;
+    const demais = voltas - SEM_ORDENS.folga;
     if (demais <= 0) return ritmo;
     const outros = this.pilotos
       .filter((_, outro) => !this.semOrdens.has(outro))
@@ -2018,7 +2033,8 @@ export class CorridaAoVivo {
       volta >= 2 &&
       !(this.incidentes && (this.neutralizada(volta) || this.trocaLivre(volta))) &&
       piloto.bateria >= OVERTAKE_MODE.gasto &&
-      !(this.overtakeNaHora && piloto.overtake && piloto.overtake[1] > piloto.tempo) &&
+      (this.overtakeDaquiParaFrente ||
+        !(this.overtakeNaHora && piloto.overtake && piloto.overtake[1] > piloto.tempo)) &&
       (!comDistancia || (distancia !== null && distancia <= OVERTAKE_MODE.janela)),
     );
   }
@@ -2599,7 +2615,8 @@ export class CorridaAoVivo {
       }
 
       if (this.incidentes) {
-        const vezesORisco = multiplicadorDeRisco({
+        const pedido = pedidos[indice] ?? null;
+        const fatores = {
           consistencia: piloto.notas.consistencia,
           clima,
           composto: piloto.composto,
@@ -2608,11 +2625,14 @@ export class CorridaAoVivo {
           perto: perto[indice] ?? 0,
           motor: piloto.motor,
           boost:
-            (boosts[indice] ?? false) || pedidos[indice] !== null || (restantes[indice] ?? false),
+            (boosts[indice] ?? false) ||
+            (pedido !== null && !this.overtakeDaquiParaFrente) ||
+            (restantes[indice] ?? false),
           momento,
           tracao: piloto.carro.atributos.tracao,
           dano: piloto.dano,
-        });
+        };
+        const vezesORisco = multiplicadorDeRisco(fatores);
         const risco = CHANCE_DE_INCIDENTE * fator * vezesORisco;
         const sorteDoIncidente = this.sorte(volta, indice, 6);
         const grandes = this.errosNaPista ? ERROS_GRANDES : null;
@@ -2657,7 +2677,16 @@ export class CorridaAoVivo {
         } else if (this.errosNaPista && neutra === null) {
           // Os erros pequenos: poucos décimos, sem bandeira nem rádio, mas dá para ver.
           const sorteDoErro = this.sorte(volta, indice, 90);
-          if (sorteDoErro() < CHANCE_DE_DESLIZE * fator * Math.min(4, vezesORisco)) {
+          const chance = (risco: number) => CHANCE_DE_DESLIZE * fator * Math.min(4, risco);
+          const saiu = sorteDoErro();
+          const erraria = saiu < chance(vezesORisco);
+          // O erro que só o Overtake provoca vem depois do aperto: o que já passou não muda.
+          const peloOvertake =
+            !erraria &&
+            this.overtakeDaquiParaFrente &&
+            pedido !== null &&
+            saiu < chance(multiplicadorDeRisco({ ...fatores, boost: true }));
+          if (erraria || peloOvertake) {
             let qual = sorteDoErro();
             const erro =
               DESLIZES_PEQUENOS.find((item) => (qual -= item.peso) < 0) ?? DESLIZES_PEQUENOS[0];
@@ -2668,6 +2697,7 @@ export class CorridaAoVivo {
               erro.tipo,
               menor + (maior - menor) * sorteDoErro(),
               neutra,
+              peloOvertake ? (pedido + AVISO_DO_ERRO) / circuito.tempoDaVolta : 0,
             );
           }
         }
@@ -3020,10 +3050,15 @@ export class CorridaAoVivo {
     tipo: TipoDeDeslize,
     perde: number,
     neutra: Neutralizacao | null,
+    /** Só depois deste ponto (fração da volta); sem curva dali até a linha, não erra. */
+    depoisDe = 0,
   ) {
     if (!this.errosNaPista || neutra !== null) return perde;
     const sorte = this.sorte(volta, indice, 91);
-    const onde = ondeErra(this.mapa, tipo, sorte(), sorte());
+    let onde = ondeErra(this.mapa, tipo, sorte(), sorte());
+    for (let vez = 0; onde < depoisDe && vez < 12; vez += 1)
+      onde = ondeErra(this.mapa, tipo, sorte(), sorte());
+    if (onde < depoisDe) return 0;
     this.marcados.set(indice, [...(this.marcados.get(indice) ?? []), { tipo, onde, perde }]);
     return 0;
   }
@@ -3665,9 +3700,14 @@ export class CorridaAoVivo {
       if (naHora) {
         for (const carro of carros) {
           const pedido = aguardando[carro.indice] ?? null;
-          if (pedido === null || boosts[carro.indice] || carro.fora) continue;
+          if (pedido === null || carro.fora) continue;
           const hora = carro.saida + pedido;
           if (hora >= agora) continue;
+          if (boosts[carro.indice]) {
+            // Ainda gasta o da volta passada: só liga outro depois que ele acabar.
+            const acaba = carro.piloto.overtake?.[1] ?? 0;
+            if (!this.overtakeDaquiParaFrente || hora < acaba) continue;
+          }
           aguardando[carro.indice] = null;
           let liberado: boolean;
           if (this.overtakeNaPista) {

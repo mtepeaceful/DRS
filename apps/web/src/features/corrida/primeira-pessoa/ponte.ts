@@ -1,5 +1,6 @@
 import type { CorridaAoVivoDTO, VoltaDaCorrida } from '@drs/contracts';
 import type { CenaDoPitPop } from '../ao-vivo/pitPop';
+import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 
 /**
  * A ponte entre a tela da corrida (2D) e a 1ª pessoa (3D, num iframe da mesma
@@ -12,6 +13,8 @@ export interface PonteDaPrimeiraPessoa {
   voltas: () => readonly VoltaDaCorrida[];
   relogio: () => number;
   chuva: () => boolean;
+  /** Os carros, a telemetria e os eventos: os mesmos do 2D (null enquanto não abriu). */
+  simulacao?: () => SimulacaoDaTela | null;
   /** O 3D está na tela? Escondido, ele fica carregado e não desenha. */
   visivel?: () => boolean;
   /**

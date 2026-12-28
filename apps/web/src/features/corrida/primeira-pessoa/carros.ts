@@ -14,6 +14,7 @@ import { NOITE } from './ceu';
 import { type MaosDoPiloto, porAsMaos } from './maos';
 import { pilotoSentado } from './piloto-sentado';
 import { montarRoda } from './rodas';
+import type { Inclinacao } from './carroceria';
 import { tela } from './texturas';
 
 // ---------- carros ----------
@@ -38,11 +39,11 @@ export interface Carro {
   /** O contra-esterço da traseira que escapou, por cima do esterço da curva (rad). */
   contra?: number;
   rumoAnterior?: number;
-  /** Piloto: velocidade de lado (m/s), deriva (rad), rolagem e arfagem do chassi, ângulo da roda. */
+  /** Piloto: velocidade de lado (m/s), deriva (rad) e ângulo da roda. */
   vl?: number;
   deriva?: number;
-  inclinaChassi?: number;
-  arfaChassi?: number;
+  /** O quanto a carroceria mergulha e rola por cima das rodas (carroceria.ts). */
+  inclinacao?: Inclinacao;
   kmhAntes?: number;
   angRoda?: number;
 }

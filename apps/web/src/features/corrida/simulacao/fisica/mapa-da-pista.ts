@@ -1,0 +1,128 @@
+import type { Pista } from '../../pista';
+import { MEIO_CARRO } from '../../primeira-pessoa/tracado-ideal';
+
+/**
+ * A pista em trechos de ~2,5 m, com tudo o que a física consulta a cada passo já
+ * calculado: a curva, a velocidade que ela aguenta e por onde o traçado ideal passa.
+ */
+export interface MapaDaPista {
+  N: number;
+  /** Tamanho de um trecho e da volta (m). */
+  passo: number;
+  comprimento: number;
+  /** Curva do meio da pista e da linha ideal (1/m, + = para a esquerda). */
+  curvatura: Float64Array;
+  curvaturaDaLinha: Float64Array;
+  /** Meia largura do asfalto (m). */
+  meia: Float64Array;
+  /** Até onde o carro vai de lado sem sair da pista (m do meio). */
+  limite: Float64Array;
+  /** O traçado ideal, de −1 (borda direita) a +1 (borda esquerda): por fora, no ápice, por fora. */
+  idealOffset: Float64Array;
+  /** O mesmo em metros do meio da pista. */
+  ideal: Float64Array;
+  /** A velocidade da volta de referência (m/s). */
+  velocidade: Float64Array;
+  /** A velocidade que a curva aguenta com o pneu novo (m/s). Na reta, infinita. */
+  cornerTargetSpeed: Float64Array;
+  /** O quanto o trecho é curva (0 a 1): onde o pneu manda, e não o motor. */
+  emCurva: Float64Array;
+  /** Quanto o carro avança na volta a cada metro andado na linha ideal. */
+  avanco: Float64Array;
+  topo: number;
+}
+
+/** A partir desta força de lado (g) quem segura o carro é o pneu. */
+const G_DE_CURVA = 1.4;
+const G_DE_RETA = 0.6;
+
+const MAPAS = new WeakMap<Pista, MapaDaPista>();
+
+export function mapaDaPista(pista: Pista): MapaDaPista | null {
+  const pronto = MAPAS.get(pista);
+  if (pronto) return pronto;
+  const { tracado } = pista;
+  const perfil = pista.perfilDaVolta?.();
+  if (!tracado || !perfil) return null;
+  const { N, PASSO, LX, LZ } = tracado;
+  const novo = () => new Float64Array(N);
+  const anel = (i: number) => ((i % N) + N) % N;
+
+  const curvaturaDaLinha = novo();
+  const avanco = novo();
+  for (let i = 0; i < N; i += 1) {
+    const rumo = (a: number, b: number) =>
+      Math.atan2((LZ[anel(b)] ?? 0) - (LZ[anel(a)] ?? 0), (LX[anel(b)] ?? 0) - (LX[anel(a)] ?? 0));
+    let giro = rumo(i, i + 3) - rumo(i - 3, i);
+    if (giro > Math.PI) giro -= Math.PI * 2;
+    if (giro < -Math.PI) giro += Math.PI * 2;
+    // Entre os meios dos dois trechos há 3 passos. No plano do 3D, virar à esquerda diminui o ângulo.
+    curvaturaDaLinha[i] = -giro / (3 * PASSO);
+    avanco[i] = PASSO / (perfil.dl[i] || PASSO);
+  }
+
+  const meia = Float64Array.from(tracado.MEIA);
+  const ideal = Float64Array.from(tracado.LINHA_LISA);
+  const limite = novo();
+  const idealOffset = novo();
+  const velocidade = novo();
+  const cornerTargetSpeed = novo();
+  const emCurva = novo();
+  let topo = 0;
+  for (let i = 0; i < N; i += 1) {
+    const linha = ideal[i] ?? 0;
+    // Na curva a linha ideal pisa na zebra; fora dela, o carro inteiro fica no asfalto.
+    const livre = Math.max((meia[i] ?? 0) - MEIO_CARRO - 0.3, Math.abs(linha));
+    limite[i] = livre;
+    idealOffset[i] = livre > 0 ? linha / livre : 0;
+    const v = (perfil.kmh[i] ?? 0) / 3.6;
+    velocidade[i] = v;
+    topo = Math.max(topo, v);
+    const g = perfil.gLat[i] ?? 0;
+    const quanto = Math.min(1, Math.max(0, (g - G_DE_RETA) / (G_DE_CURVA - G_DE_RETA)));
+    emCurva[i] = quanto;
+    cornerTargetSpeed[i] = quanto >= 1 ? v : Infinity;
+  }
+
+  const mapa: MapaDaPista = {
+    N,
+    passo: PASSO,
+    comprimento: N * PASSO,
+    curvatura: tracado.curvaLisa,
+    curvaturaDaLinha,
+    meia,
+    limite,
+    idealOffset,
+    ideal,
+    velocidade,
+    cornerTargetSpeed,
+    emCurva,
+    avanco,
+    topo,
+  };
+  MAPAS.set(pista, mapa);
+  return mapa;
+}
+
+/** O trecho em que está a distância `s` (qualquer volta). */
+export function trechoDe(mapa: MapaDaPista, s: number) {
+  const i = Math.floor(s / mapa.passo) % mapa.N;
+  return i < 0 ? i + mapa.N : i;
+}
+
+/** O valor de uma tabela em `s`, sem degrau entre os trechos. */
+export function valorEm(mapa: MapaDaPista, tabela: Float64Array, s: number) {
+  const f = s / mapa.passo;
+  const base = Math.floor(f);
+  const i = ((base % mapa.N) + mapa.N) % mapa.N;
+  const a = tabela[i] ?? 0;
+  const b = tabela[i + 1 === mapa.N ? 0 : i + 1] ?? 0;
+  return a + (b - a) * (f - base);
+}
+
+/** Quantos metros `b` está à frente de `a` na pista, sem contar voltas (negativo: atrás). */
+export function aFrente(comprimento: number, a: number, b: number) {
+  const d = (b - a) % comprimento;
+  if (d > comprimento / 2) return d - comprimento;
+  return d < -comprimento / 2 ? d + comprimento : d;
+}

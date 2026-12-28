@@ -5,6 +5,7 @@ import {
   distanciaNaLinha,
   distanciaNoSetor,
   overtakeNoRelogio,
+  usouNaVolta,
   segundosNaVolta,
 } from '../src/features/corrida/ao-vivo/overtake';
 import { parteNosSetores } from '../src/features/corrida/ao-vivo/relogio';
@@ -97,5 +98,30 @@ describe('Overtake na linha (motor 22 e 23)', () => {
     expect(bandeiraSemOvertake(comBandeira('verde', 'vsc'), 1)).toBe(true);
     expect(bandeiraSemOvertake(comBandeira('sc'), 1)).toBe(true);
     expect(bandeiraSemOvertake(comBandeira('vermelha', 'verde'), 1)).toBe(true);
+  });
+});
+
+describe('o Overtake que passa da linha', () => {
+  const carro = (tempo: number, overtake?: [number, number], boost = Boolean(overtake)) =>
+    ({ carros: [{ tempo, boost, box: null, ...(overtake ? { overtake } : {}) }] }) as never;
+
+  it('continua ligado na volta seguinte, e não conta como o desta volta', () => {
+    const voltas = [carro(0), carro(90, [84, 95]), carro(180, [84, 95])];
+    expect(overtakeNoRelogio(voltas, 0, 2, 92)?.falta).toBeCloseTo(3);
+    expect(usouNaVolta(voltas, 0, 1)).toBe(true);
+    expect(usouNaVolta(voltas, 0, 2)).toBe(false);
+  });
+
+  it('ligando outro depois, o começo da volta ainda mostra o que sobrou', () => {
+    const voltas = [carro(0), carro(90, [84, 95]), carro(180, [120, 131])];
+    expect(overtakeNoRelogio(voltas, 0, 2, 92)?.falta).toBeCloseTo(3);
+    expect(overtakeNoRelogio(voltas, 0, 2, 100)).toBeNull();
+    expect(usouNaVolta(voltas, 0, 2)).toBe(true);
+  });
+
+  it('box ou bandeira desligam na linha', () => {
+    const voltas = [carro(0), carro(90, [84, 95]), carro(200)];
+    expect(overtakeNoRelogio(voltas, 0, 1, 88)).not.toBeNull();
+    expect(overtakeNoRelogio(voltas, 0, 2, 92)).toBeNull();
   });
 });

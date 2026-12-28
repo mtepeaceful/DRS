@@ -151,7 +151,15 @@ describe('replays antigos', () => {
           ['jogando', jogando],
         ] as const) {
           const corrida = refazerCorridaAoVivo(
-            { semente, circuito, voltas: 15, carros, clima: 'pista', defesaAutomatica: false },
+            {
+              semente,
+              circuito,
+              voltas: 15,
+              carros,
+              clima: 'pista',
+              defesaAutomatica: false,
+              overtakeDaquiParaFrente: false,
+            },
             0,
             lista,
           );

@@ -47,6 +47,8 @@ export interface Pista {
    * ideal e a curva. O 2D desenha a pista e anda os carros por ele.
    */
   tracado?: Tracado & { M: number };
+  /** O perfil de velocidade da volta, por amostra do traçado (null: circuito sem dados). */
+  perfilDaVolta?: () => ReturnType<typeof perfilFisico> | null;
   /**
    * O tamanho do mundo do desenho (o quadro vai de 0 a `mundo`). 1000 no
    * traçado cru; maior na escala real (pistaEmEscalaReal), em que o carro e a
@@ -404,6 +406,7 @@ export function pistaDoCircuito(id: string): Pista | null {
       return Math.round(Math.max(KMH_MINIMO, maxima ? Math.min(maxima, kmh) : kmh));
     },
     tracado,
+    perfilDaVolta: fisicaDaVolta,
   };
   PISTAS.set(id, pista);
 

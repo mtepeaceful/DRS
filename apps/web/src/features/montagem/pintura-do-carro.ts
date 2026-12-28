@@ -15,10 +15,13 @@ export function pinturaDe(
   carro?: string | null,
   /** As peças trocadas desse carro (texto de kitParaTexto). */
   kit?: string | null,
+  /** O capacete do piloto (sem ele: o do piloto oficial do carro). */
+  capacete?: string | null,
 ): Pintura {
   return {
     modelo: modeloDoCarro({ equipe: equipe.id, veiculo: carro?.replace(/^carro:/, '') }),
     kit: kit ?? null,
+    capacete: capacete ?? null,
     tinta,
     volante: volante ? carroDaEquipe(volante) : null,
     ...(decalques ? { decalques } : {}),

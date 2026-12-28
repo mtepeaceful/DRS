@@ -13,12 +13,34 @@ export function ArteDoItem({
   classeDoAdesivo?: string | undefined;
 }) {
   const [classe, nome = ''] = id.split(':');
+  if (classe === 'capacete') {
+    return <FotoDoCapacete chave={nome} className={classeDoAdesivo} />;
+  }
 
   return classe === 'decalque' ? (
     <DesenhoDoAdesivo arte={nome} className={classeDoAdesivo} />
   ) : (
     <img
       src={classe === 'acabamento' ? `/itens/acabamento-${nome}.webp` : `/itens/${nome}.webp`}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className={className}
+    />
+  );
+}
+
+/** O capacete de um piloto, de um carro de coleção ou dos baús (quem-pilota.ts dá a chave). */
+export function FotoDoCapacete({
+  chave,
+  className,
+}: {
+  chave: string;
+  className?: string | undefined;
+}) {
+  return (
+    <img
+      src={`/itens/capacete-${chave}.webp`}
       alt=""
       loading="lazy"
       decoding="async"

@@ -63,7 +63,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
     const doEndereco = deParametros(pedidos, godMode);
 
     if (doEndereco) {
-      const { equipe, montagem, tinta, volante, ajustes, acerto, decalques } = doEndereco;
+      const { equipe, montagem, tinta, volante, ajustes, acerto, decalques, capacete } = doEndereco;
       const montar = (nome: string) =>
         carroDaMontagem(
           nome,
@@ -75,6 +75,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
           ajustes,
           acerto,
           decalques,
+          capacete,
         );
       const pedida = estado?.vaga ?? null;
       const igual = vagas.findIndex((carro) => carro && textoDo(carro) === textoDo(montar('')));
@@ -101,7 +102,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
 /** O carro com a aparência que está na tela, pronto para guardar. */
 export function comOVisual(
   carro: CarroMontadoDTO,
-  { pintura, decalques, kit }: Visual,
+  { pintura, decalques, kit, capacete }: Visual,
   godMode: boolean,
 ): CarroMontadoDTO {
   // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
@@ -115,6 +116,8 @@ export function comOVisual(
   else delete novo.decalques;
   if (kit) novo.kit = kit;
   else delete novo.kit;
+  if (capacete) novo.capacete = capacete;
+  else delete novo.capacete;
   return novo;
 }
 
@@ -134,6 +137,7 @@ interface Rascunho {
   pintura: string | null;
   adesivos: string | null;
   kit?: string | null;
+  capacete?: string | null;
 }
 
 /** As mudanças não salvas deste carro nesta aba (ir abrir um baú não as perde). */
@@ -148,7 +152,12 @@ export function lerRascunho(carro: CarroMontadoDTO): Visual | null {
       semOriginais: false,
       camadas: [],
     };
-    return { pintura, decalques, kit: kitConferido(veiculoDoCarro(carro), lido.kit) };
+    return {
+      pintura,
+      decalques,
+      kit: kitConferido(veiculoDoCarro(carro), lido.kit),
+      capacete: lido.capacete ?? null,
+    };
   } catch {
     return null;
   }
@@ -165,6 +174,7 @@ export function guardarRascunho(carro: CarroMontadoDTO, visual: Visual | null) {
       pintura: visual.pintura,
       adesivos: decalquesParaTexto(visual.decalques),
       kit: visual.kit,
+      capacete: visual.capacete,
     };
     sessionStorage.setItem(CHAVE_DO_RASCUNHO, JSON.stringify(rascunho));
   } catch {

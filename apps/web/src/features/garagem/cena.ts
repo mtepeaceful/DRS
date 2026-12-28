@@ -25,6 +25,7 @@ import {
   PMREMGenerator,
   RingGeometry,
   Scene,
+  SkinnedMesh,
   SRGBColorSpace,
   Texture,
   Vector3,
@@ -55,6 +56,8 @@ import {
 } from './modelo';
 import { type Adesivos, criarAdesivos } from './decalques';
 import { paletaDaPintura } from './paleta';
+import { lugarDaCabeca } from './piloto/lugar';
+import { porPiloto } from './piloto/no-carro';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { liberarAdesivos, recebeAdesivo, revelado } from './tinta';
 import type { CompostoDoPneu } from './pneu';
@@ -87,6 +90,8 @@ export interface Pintura {
   kit?: string | null | undefined;
   /** O carro de onde vem o volante (montagem); sem ele, o do próprio carro. */
   volante?: ModeloDoSite | null | undefined;
+  /** O capacete do piloto (skin dos baús ou piloto); sem ele, o do piloto oficial do carro. */
+  capacete?: string | null | undefined;
 }
 
 /** O volante de outro carro pedido pela montagem, ou null. */
@@ -229,7 +234,8 @@ function afastar(conjunto: Object3D, fator: number) {
   }
 }
 
-export type Angulo = 'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima' | 'banco';
+export type Angulo =
+  'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima' | 'banco' | 'capacete';
 export type Fundo = 'estudio' | 'claro' | 'transparente';
 
 /** De onde a câmera olha o carro em cada ângulo do modo foto (direção e distância). */
@@ -243,6 +249,8 @@ const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
   cima: { direcao: [0.02, 1, 0.01], distancia: 9.4 },
   // Por cima do ombro de quem pilota: o volante de um carro aberto.
   banco: { direcao: [-0.75, 1, 0.42], distancia: 6 },
+  // De perto, com a câmera no piloto e não no meio do carro.
+  capacete: { direcao: [1, 0.42, 0.95], distancia: 2.6 },
 };
 
 /** A linha da comparação: uma lâmina de luz atravessando o carro. */
@@ -291,7 +299,7 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
   const visual = { ...VISUAL_PADRAO, ...pintura.visual };
 
   if (!baixado) {
-    return { conjunto: new Group(), dobradica: new Group() };
+    return { conjunto: new Group(), dobradica: new Group(), sentado: null };
   }
 
   const montado = carroDoModelo(
@@ -312,7 +320,12 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
     paleta: paletaDaPintura(pintura.tinta),
     adesivos,
   });
-  return montado;
+  const sentado = porPiloto(
+    montado.conjunto,
+    pintura,
+    nivelDo3d() === 'leve' ? 'leve' : 'completo',
+  );
+  return { ...montado, sentado };
 }
 
 /** Lado da textura do reflexo do carro no piso (só em aparelho forte). */
@@ -412,6 +425,9 @@ function texturaDaSombraDeContato() {
 
 function liberar(raiz: Object3D) {
   raiz.traverse((objeto) => {
+    if (objeto instanceof SkinnedMesh) {
+      objeto.skeleton.dispose();
+    }
     // As peças do modelo baixado são da cópia carregada uma vez só.
     if (objeto instanceof Mesh && !objeto.userData.compartilhado) {
       objeto.geometry.dispose();
@@ -923,7 +939,7 @@ export function montarGaragem(
       return;
     }
     Object.assign(explosao, { de: explosao.fator, para, inicio: 0 });
-    pedido = true;
+    arrumarPiloto();
   }
 
   const centro = new Box3();
@@ -964,11 +980,13 @@ export function montarGaragem(
     if (outra) {
       revelado(outra).value = 1;
     }
-    comparacao.conjunto = carro(
+    const outroCarro = carro(
       { ...pinturaAtual, tinta: comparacao.tinta },
       melhorNaPlaca(pinturaAtual.modelo),
       adesivos,
-    ).conjunto;
+    );
+    outroCarro.sentado?.mostrar(!pertoDoVolante && explosao.para === 0);
+    comparacao.conjunto = outroCarro.conjunto;
     comparacao.conjunto.visible = false;
     afastar(comparacao.conjunto, explosao.fator);
     cena.add(comparacao.conjunto);
@@ -1071,7 +1089,7 @@ export function montarGaragem(
     afastar(atual.conjunto, explosao.fator);
     cena.add(atual.conjunto);
     montarOutro();
-    refazerSombra();
+    arrumarPiloto();
     // O carro que acabou de chegar (ou mudou) pode ter o volante em outro lugar.
     if (pertoDoVolante) {
       mirarNoVolante();
@@ -1097,7 +1115,14 @@ export function montarGaragem(
   let distanciaDesejada: number | null = null;
   let girandoAntes = false;
 
+  /** Perto do volante e com as peças afastadas, o piloto sai da frente. */
+  function arrumarPiloto() {
+    atual.sentado?.mostrar(!pertoDoVolante && explosao.para === 0);
+    refazerSombra();
+  }
+
   function mirarNoVolante() {
+    arrumarPiloto();
     const volante =
       atual.conjunto.getObjectByName('volante-trocado') ??
       atual.conjunto.getObjectByName('volante');
@@ -1128,6 +1153,7 @@ export function montarGaragem(
       controles.autoRotate = girandoAntes;
       alvoDesejado.set(...mostruario.alvo);
       distanciaDesejada = mostruario.distancia;
+      arrumarPiloto();
     }
     pedido = true;
   }
@@ -1466,11 +1492,14 @@ export function montarGaragem(
     }
     distanciaDesejada = null;
     controles.autoRotate = false;
-    alvoDesejado.set(...mostruario.alvo);
+    // O piloto tem o mesmo tamanho em todo carro; o resto acompanha o porte do veículo.
+    const noPiloto = angulo === 'capacete';
+    alvoDesejado.set(...(noPiloto ? lugarDaCabeca(pinturaAtual.modelo) : mostruario.alvo));
+    controles.minDistance = noPiloto ? 0.9 : mostruario.minima;
     controles.target.copy(alvoDesejado);
     posicaoDesejada = new Vector3(...direcao)
       .normalize()
-      .multiplyScalar(distancia * (mostruario.distancia / DISTANCIA_DO_F1))
+      .multiplyScalar(distancia * (noPiloto ? 1 : mostruario.distancia / DISTANCIA_DO_F1))
       .add(controles.target);
     pedido = true;
   }

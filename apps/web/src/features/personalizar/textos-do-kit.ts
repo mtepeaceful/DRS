@@ -8,6 +8,9 @@ export const OLHAR_DA_PECA: Record<string, Olhar> = {
   rodas: { angulo: 'lado', distancia: 5.4 },
 };
 
+/** De perto, no piloto (a distância é em metros: ele não muda de tamanho com o carro). */
+export const OLHAR_DO_CAPACETE: Olhar = { angulo: 'capacete', distancia: 1.7 };
+
 /** Os nomes das peças do kit (contracts/kit.ts) para quem joga. */
 export const TEXTOS_DO_KIT = {
   pt: {

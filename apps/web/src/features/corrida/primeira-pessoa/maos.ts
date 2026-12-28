@@ -2,8 +2,8 @@
 // só o que se vê: quanto o volante gira, as mãos com ele, a borboleta e a cabeça.
 import type { Categoria } from '@drs/contracts';
 import * as THREE from 'three';
-import { type Bracos, criarBracos, GIRO_MAXIMO } from '../../garagem/piloto/bracos';
-import type { Volante } from '../../garagem/piloto/volante';
+import { type Bracos, GIRO_MAXIMO } from '../../garagem/piloto/bracos';
+import type { Sentado } from '../../garagem/piloto/no-carro';
 
 /** Quantas vezes o volante gira mais que a roda da frente. */
 const RELACAO: Partial<Record<Categoria, number>> = { KART: 3.2 };
@@ -15,7 +15,7 @@ const PUXAO = 0.16;
 
 export interface MaosDoPiloto {
   bracos: Bracos;
-  cabeca: THREE.Object3D | undefined;
+  cabeca: THREE.Object3D;
   /** Cada piloto corrige no seu tempo (rad). */
   fase: number;
   relogio: number;
@@ -46,34 +46,12 @@ export interface Embalo {
 const { clamp } = THREE.MathUtils;
 let pilotos = 0;
 
-/** Troca os braços parados do piloto pelos que seguram o volante. */
-export function porAsMaos(
-  raiz: THREE.Object3D,
-  piloto: THREE.Object3D,
-  volante: Volante,
-  detalhe: 'leve' | 'completo',
-): MaosDoPiloto | null {
-  const { macacao, luva } = piloto.userData as {
-    macacao?: THREE.Material;
-    luva?: THREE.Material;
-  };
-  const [esquerdo, direito] = ['ombroE', 'ombroD'].map((nome) => piloto.getObjectByName(nome));
-  if (!macacao || !luva || !esquerdo || !direito) return null;
-  piloto.getObjectByName('bracos')?.removeFromParent();
-  raiz.updateMatrixWorld(true);
-  const ombro = (no: THREE.Object3D) => raiz.worldToLocal(no.getWorldPosition(new THREE.Vector3()));
-  const bracos = criarBracos({
-    volante,
-    ombros: [ombro(esquerdo), ombro(direito)],
-    macacao,
-    luva,
-    detalhe,
-  });
-  raiz.add(bracos.malha);
+/** O piloto que já está no carro (no-carro.ts), pronto para se mexer. */
+export function porAsMaos({ cabeca, bracos }: Sentado): MaosDoPiloto {
   pilotos += 1;
   return {
     bracos,
-    cabeca: piloto.getObjectByName('cabeca'),
+    cabeca,
     fase: pilotos * 2.4,
     relogio: 0,
     marcha: undefined,
@@ -113,7 +91,7 @@ export function girarVolante(c: CarroComVolante, embalo: Embalo) {
   if (maos) {
     maos.relogio += Math.min(embalo.dt, 0.05);
     if (!embalo.calmo) angulo += correcao(maos.relogio + maos.fase, embalo);
-    if (maos.cabeca) olhar(maos.cabeca, c.esterco, embalo);
+    olhar(maos.cabeca, c.esterco, embalo);
   }
   volante.rotation.x = -clamp(angulo, -GIRO_MAXIMO, GIRO_MAXIMO);
 }

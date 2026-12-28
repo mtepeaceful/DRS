@@ -705,6 +705,8 @@ function acharPitPop(p: ParadaNoPit | undefined) {
           pintura: DTO.carros[VOCE]?.pintura ?? q.get('pintura'),
           adesivos: DTO.carros[VOCE]?.adesivos ?? q.get('adesivos'),
           kit: DTO.carros[VOCE]?.kit ?? q.get('kit'),
+          capacete: DTO.carros[VOCE]?.capacete ?? q.get('capacete'),
+          piloto: DTO.carros[VOCE]?.piloto,
         }),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',
@@ -1574,6 +1576,16 @@ function arrastoDoFundo(foco: Carro3D, arrasto: THREE.Vector2) {
   if (daqui.z > 1 || dali.z > 1) arrasto.set(0, 0);
   else arrasto.set((dali.x - daqui.x) / 2, (dali.y - daqui.y) / 2).clampLength(0, 0.07);
 }
+/** Quem está no carro k: o capacete e o macacão saem daqui. */
+function quemPilota(k: number) {
+  const carro = DTO.carros[k];
+  const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
+  return {
+    capacete: carro?.capacete ?? noLink('capacete'),
+    piloto: carro?.piloto?.id,
+    pintura: carro?.pintura ?? noLink('pintura'),
+  };
+}
 let trocandoModelo = false;
 async function completarPerto() {
   if (trocandoModelo) return;
@@ -1585,7 +1597,15 @@ async function completarPerto() {
   trocandoModelo = true;
   alvo.completo = true;
   try {
-    const novo = await montarCarro(alvo.modelo, 0, 1, false, 'completo', DTO.carros[alvo.k]?.kit);
+    const novo = await montarCarro(
+      alvo.modelo,
+      0,
+      1,
+      false,
+      'completo',
+      DTO.carros[alvo.k]?.kit,
+      quemPilota(alvo.k),
+    );
     cena.remove(novo.sombra);
     pintarComoNaGaragem(novo.raiz, alvo.modelo, DTO.carros[alvo.k] ?? {});
     const velho = alvo.raiz;
@@ -2026,6 +2046,9 @@ function quadro(agora: number) {
   // O balanço da cabeça é do seu carro (a física dele); nos outros, a câmera vai firme.
   const doOutro = foco !== eu;
   const lente = camerasDeTransmissao(cam, foco, dt);
+  // Nos olhos do piloto, o capacete dele não pode aparecer por dentro.
+  const nosOlhos = cam === 'cockpit' || cam === 'capacete';
+  for (const c of todos) if (c.maos) c.maos.cabeca.visible = !(nosOlhos && c === foco);
   if (lente !== null) {
     // Drone, capacete e beira da pista: já estão no lugar.
   } else if (cam === 'livre') {
@@ -2223,7 +2246,15 @@ function medir() {
     const modelo = k === VOCE ? MEU_MODELO : modeloDoCarro(DTO.carros[k]!);
     const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
     const kit = DTO.carros[k]?.kit ?? noLink('kit');
-    const c = (await montarCarro(modelo, 0, 1, k === VOCE, undefined, kit)) as Carro3D;
+    const c = (await montarCarro(
+      modelo,
+      0,
+      1,
+      k === VOCE,
+      undefined,
+      kit,
+      quemPilota(k),
+    )) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
     pintarComoNaGaragem(c.raiz, modelo, {

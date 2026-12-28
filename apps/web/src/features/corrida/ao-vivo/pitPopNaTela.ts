@@ -1,5 +1,6 @@
 import { modeloDoCarro } from '../../garagem/modelos';
 import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
+import { capaceteDeCima } from './capacete-de-cima';
 import type { FotoDoCarro, TextosDoPitPop } from './pitPop';
 import fotos from './pit-pop-fotos.json';
 import fotosDoSol from './fotos-do-sol.json';
@@ -19,6 +20,9 @@ type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & {
   pintura?: string | null | undefined;
   adesivos?: string | null | undefined;
   kit?: string | null | undefined;
+  /** O capacete escolhido e, sem ele, o piloto do carro. */
+  capacete?: string | null | undefined;
+  piloto?: { id: string } | null | undefined;
 };
 
 /**
@@ -27,7 +31,7 @@ type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & {
  * assim que fica pronta.
  */
 export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
-  const { pintura, adesivos, kit } = carro;
+  const { pintura, adesivos, kit, piloto } = carro;
   const modelo = modeloDoCarro(carro);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
@@ -51,7 +55,8 @@ export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
       ? [caixa[0] ?? 0, caixa[1] ?? 0, caixa[2] ?? 0, caixa[3] ?? 0]
       : reserva;
   });
-  const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas };
+  const capacete = capaceteDeCima({ modelo, capacete: carro.capacete, piloto: piloto?.id }, rodas);
+  const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas, capacete };
   if ((pintura || adesivos || kit) && typeof Image !== 'undefined') {
     void import('../../garagem/fotografo')
       .then(({ fotoDeCimaComTinta }) =>

@@ -5,6 +5,7 @@ import {
   atributosDoCarro,
   bloqueioDaPeca,
   type DecalquesDTO,
+  cosmeticoPorId,
   decalquesDeTexto,
   decalquesParaTexto,
   ehSuaPintura,
@@ -522,6 +523,7 @@ export function paraParametros(
   ajustes: Ajustes = {},
   acerto: AcertoDoCarro | null = null,
   decalques: DecalquesDTO | null = null,
+  capacete: string | null = null,
 ) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
@@ -541,6 +543,10 @@ export function paraParametros(
   const adesivos = decalquesParaTexto(decalques);
   if (adesivos) {
     parametros.set('adesivos', adesivos);
+  }
+
+  if (capacete) {
+    parametros.set('capacete', capacete);
   }
 
   for (const { id } of CATEGORIAS) {
@@ -580,6 +586,7 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
     }
   }
 
+  const capacete = parametros.get('capacete');
   const tinta = pedidaDoTributo ? TINTA_TRIBUTO.id : parametros.get('pintura');
 
   return {
@@ -590,6 +597,8 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
     ajustes: livre ? ajustesDe(Object.fromEntries(parametros)) : {},
     acerto: acertoDeTexto(parametros.get('acerto')),
     decalques: decalquesDeTexto(parametros.get('adesivos')),
+    /** O capacete dos baús (null: o do piloto do carro). */
+    capacete: cosmeticoPorId(`capacete:${capacete}`) ? capacete : null,
   };
 }
 

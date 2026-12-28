@@ -791,3 +791,24 @@
     padding: 14px 14px 14px 0;
   }
 }
+
+/* No celular, as quatro abas cabem numa linha só. */
+@media (max-width: 480px) {
+  .barra {
+    gap: 6px;
+  }
+
+  .barra > [role='tablist'] {
+    display: flex;
+    gap: 0;
+  }
+
+  .barra > [role='tablist'] > [role='tab'] {
+    padding: 0 3px;
+    font-size: 0.78rem;
+  }
+
+  .barra > .voltar {
+    width: 36px;
+  }
+}

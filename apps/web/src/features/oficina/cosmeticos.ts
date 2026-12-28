@@ -4,8 +4,20 @@ import { tintaPorId } from '../garagem/tintas';
 import { NOMES_DOS_BRILHOS } from '../personalizar/textos';
 
 const CLASSES: Record<Idioma, Record<ClasseDeCosmetico, string>> = {
-  pt: { pintura: 'Pintura', acabamento: 'Brilho', decalque: 'Adesivo', skin: 'Visual' },
-  en: { pintura: 'Livery', acabamento: 'Finish', decalque: 'Sticker', skin: 'Look' },
+  pt: {
+    pintura: 'Pintura',
+    acabamento: 'Brilho',
+    decalque: 'Adesivo',
+    skin: 'Visual',
+    capacete: 'Capacete',
+  },
+  en: {
+    pintura: 'Livery',
+    acabamento: 'Finish',
+    decalque: 'Sticker',
+    skin: 'Look',
+    capacete: 'Helmet',
+  },
 };
 
 /** Os nomes que não são marcas: nas marcas, o id já é o nome. */
@@ -18,6 +30,19 @@ const NOMES: Record<string, { pt: string; en: string }> = {
   chamas: { pt: 'Chamas', en: 'Flames' },
   coroa: { pt: 'Coroa', en: 'Crown' },
   'faixas-do-capacete': { pt: 'Faixas do Senna', en: 'Senna stripes' },
+  bandeirada: { pt: 'Bandeirada', en: 'Checkered flag' },
+  neon: { pt: 'Neon', en: 'Neon' },
+  camuflado: { pt: 'Camuflado', en: 'Camo' },
+  retro: { pt: 'Retrô', en: 'Retro' },
+  brasil: { pt: 'Brasil', en: 'Brazil' },
+  tubarao: { pt: 'Tubarão', en: 'Shark' },
+  circuito: { pt: 'Circuito', en: 'Circuit' },
+  caveira: { pt: 'Caveira', en: 'Skull' },
+  dragao: { pt: 'Dragão', en: 'Dragon' },
+  galaxia: { pt: 'Galáxia', en: 'Galaxy' },
+  cromado: { pt: 'Cromado', en: 'Chrome' },
+  ouro: { pt: 'Ouro', en: 'Gold' },
+  senna: { pt: 'Ayrton Senna', en: 'Ayrton Senna' },
   att: { pt: 'AT&T', en: 'AT&T' },
   okx: { pt: 'OKX', en: 'OKX' },
 };

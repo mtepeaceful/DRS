@@ -1,18 +1,18 @@
 // 1ª pessoa: Carregar e montar os carros (rodas, volante, sombra).
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
-import type { Ponto3 } from '@drs/contracts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { materialRealista } from '../../garagem/materiais';
 import { montarKit } from '../../garagem/kit';
-import { montarVolante } from '../../garagem/piloto/volante';
+import { porPiloto } from '../../garagem/piloto/no-carro';
+import type { NoCarro } from '../../garagem/piloto/quem-pilota';
+import { limparATela } from '../../garagem/piloto/volante';
 import { padronizar } from '../../garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
 import { NOITE } from './ceu';
 import { type MaosDoPiloto, porAsMaos } from './maos';
-import { pilotoSentado } from './piloto-sentado';
 import { montarRoda } from './rodas';
 import type { Inclinacao } from './carroceria';
 import { tela } from './texturas';
@@ -47,8 +47,6 @@ export interface Carro {
   kmhAntes?: number;
   angRoda?: number;
 }
-/** Onde fica a cabeça do piloto de um F1 atual, para a ficha que ainda não diz. */
-const CABECA_PADRAO: Ponto3 = [0.36, 0.84, 0];
 export const cache = new Map<string, Promise<THREE.Group>>();
 export function baixar(modelo: string, detalhe: 'leve' | 'completo') {
   const chave = modelo + detalhe;
@@ -100,17 +98,14 @@ export async function montarCarro(
   meu: boolean,
   detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
   kit?: string | null,
+  quem: Omit<NoCarro, 'modelo'> = {},
 ): Promise<Carro> {
   const spec = veiculoDoModelo(modelo);
   const { dimensoes, rodas: fichaDasRodas } = spec;
   const raiz = (await baixar(modelo, detalhe)).clone(true);
   montarKit(raiz, spec.id, kit);
-  raiz.updateMatrixWorld(true);
-  const direcao = montarVolante(raiz, spec.piloto?.cabeca ?? CABECA_PADRAO, /^mp4/.test(modelo));
-  direcao.giro.userData.categoria = spec.categoria;
-  const piloto = pilotoSentado(spec, direcao.pivo.position.toArray());
-  if (piloto) raiz.add(piloto);
-  const maos = piloto && porAsMaos(raiz, piloto, direcao, detalhe);
+  const sentado = porPiloto(raiz, { modelo, ...quem }, detalhe);
+  sentado.volante.giro.userData.categoria = spec.categoria;
   const rodas: THREE.Object3D[] = [];
   const dianteiras: THREE.Object3D[] = [];
   const comEixo: THREE.Object3D[] = [];
@@ -154,8 +149,8 @@ export async function montarCarro(
     if (original) {
       original.visible = false;
       // O arquivo vem em pé, centrado no cubo: desfaz a inclinação da coluna, que o giro já tem.
-      const pivo = direcao.giro;
-      detalhado.rotation.z = -direcao.pivo.rotation.z;
+      const pivo = sentado.volante.giro;
+      detalhado.rotation.z = -sentado.volante.pivo.rotation.z;
       pivo.add(detalhado);
       // A tela do volante (LCD) mostra a marcha e o km/h, como no carro de verdade.
       pivo.updateMatrixWorld(true);
@@ -172,6 +167,7 @@ export async function montarCarro(
           .applyMatrix4(
             new THREE.Matrix4().copy(pivo.matrixWorld).invert().multiply(lcd.matrixWorld),
           );
+        limparATela(detalhado, caixa, pivo.matrixWorld.clone().invert());
         const tam = caixa.getSize(new THREE.Vector3());
         const c = document.createElement('canvas');
         c.width = 256;
@@ -205,8 +201,8 @@ export async function montarCarro(
     raiz,
     rodas,
     dianteiras,
-    volante: direcao.giro,
-    ...(maos ? { maos } : {}),
+    volante: sentado.volante.giro,
+    maos: porAsMaos(sentado),
     tela: telaV,
     sombra,
     s,

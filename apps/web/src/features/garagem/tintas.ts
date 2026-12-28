@@ -786,7 +786,7 @@ export const TINTA_TRIBUTO: Tinta = {
   id: 'tributo-senna',
   equipe: 'mclaren',
   modelo: 'mcl40',
-  nome: { pt: 'Tributo', en: 'Tribute' },
+  nome: { pt: 'Carro do Senna', en: 'Senna car' },
   corrida: { pt: 'Pintura secreta', en: 'Secret livery' },
   data: '1988-10-30',
   historia: {
@@ -830,13 +830,9 @@ export function tintaPorId(id: string | null | undefined) {
   return TINTAS.find((tinta) => tinta.id === id);
 }
 
-/**
- * As pinturas especiais de uma equipe da montagem, da mais nova para a mais
- * antiga (com a secreta no fim, se já foi achada).
- */
-export function tintasDaEquipe(equipe: string, comSecreta = false) {
-  const lista = TINTAS.filter((tinta) => tinta.equipe === equipe).sort((a, b) =>
+/** As pinturas especiais de uma equipe da montagem, da mais nova para a mais antiga. */
+export function tintasDaEquipe(equipe: string) {
+  return TINTAS.filter((tinta) => tinta.equipe === equipe).sort((a, b) =>
     b.data.localeCompare(a.data),
   );
-  return comSecreta && equipe === TINTA_TRIBUTO.equipe ? [...lista, TINTA_TRIBUTO] : lista;
 }

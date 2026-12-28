@@ -851,6 +851,42 @@ describe('loja da garagem', () => {
     expect(emUso.json()).toMatchObject({ codigo: 'PECA_EM_USO' });
   });
 
+  it('só guarda no carro a pintura e o adesivo que saíram de um baú', async () => {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    const adesivo = {
+      arte: 'raio',
+      ponto: [0, 0.45, 0.68],
+      normal: [0, 0, 1],
+      tamanho: 0.6,
+      giro: 0,
+      opacidade: 1,
+      cor: null,
+      acabamento: null,
+      espelhado: true,
+    };
+    const comAdesivo = {
+      ...carro,
+      pecas: {},
+      decalques: { semOriginais: false, camadas: [adesivo] },
+    };
+
+    // O carro sem nada de baú entra (e cria a carteira).
+    const semAdesivo = { ...carro, pecas: {} };
+    expect((await guardar(cookie, { vagas: [semAdesivo, null], exposto: 0 })).statusCode).toBe(200);
+
+    const semGanhar = await guardar(cookie, { vagas: [comAdesivo, null], exposto: 0 });
+    expect(semGanhar.statusCode).toBe(422);
+    expect(semGanhar.json()).toMatchObject({ codigo: 'VISUAL_NAO_GANHO' });
+
+    for (const guardada of carteiras.carteiras.values()) {
+      guardada.inventario = { ...guardada.inventario, colecao: { 'decalque:raio': 1 } };
+    }
+    const ganho = await guardar(cookie, { vagas: [comAdesivo, null], exposto: 0 });
+    expect(ganho.statusCode).toBe(200);
+    expect(ganho.json().vagas[0].decalques.camadas).toEqual([adesivo]);
+  });
+
   it('não evolui peça de carro guardado que passaria do teto (o carro pararia de correr)', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
@@ -1581,7 +1617,8 @@ describe('corridas ao vivo', () => {
   });
 
   it('o box vale na hora: refaz a volta em que o carro está e a corrida segue dali', async () => {
-    await criarApp();
+    // Sorteio fixo: em algumas corridas o carro bate antes de chegar ao box.
+    await criarApp({ sortear: () => 0.5 });
     const cookie = await piloto('Mello');
     const { id } = (await postar('/corridas', largada, cookie)).json();
     const voltas = [];

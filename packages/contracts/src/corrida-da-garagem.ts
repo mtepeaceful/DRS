@@ -24,6 +24,7 @@ import {
   type EstrategiaDTO,
   MODOS_DO_MOTOR,
 } from './corrida.js';
+import { decalquesParaTexto } from './decalques.js';
 import { fichaComInventario, type InventarioDTO } from './economia.js';
 import {
   acertoDoCarroSchema,
@@ -107,6 +108,7 @@ export function carroParaCorrida(
 ): CarroNaCorrida | null {
   const ficha = fichaComInventario(carro, inventario);
   const veiculo = carro.carro?.replace(/^carro:/, '');
+  const adesivos = decalquesParaTexto(carro.decalques);
 
   return (
     ficha && {
@@ -119,6 +121,7 @@ export function carroParaCorrida(
       ...(carro.acerto ? { acerto: carro.acerto } : {}),
       ...(carro.pintura ? { pintura: carro.pintura } : {}),
       ...(veiculo && ehVeiculo(veiculo) ? { veiculo } : {}),
+      ...(adesivos ? { adesivos } : {}),
     }
   );
 }

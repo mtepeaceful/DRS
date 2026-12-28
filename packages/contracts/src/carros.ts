@@ -390,8 +390,8 @@ export function quemCorre(
 
   // O carro da liga que ainda não está numa vaga leva o nome, a pintura e as peças do
   // escolhido (as peças, se couberem).
-  const { nome, pintura, volante, pecas, acerto } = carro;
-  const seu = { ...daLiga, nome, pintura, volante };
+  const { nome, pintura, decalques, volante, pecas, acerto } = carro;
+  const seu = { ...daLiga, nome, pintura, volante, ...(decalques ? { decalques } : {}) };
   const comPecas = { ...seu, pecas, ...(acerto ? { acerto } : {}) };
   const cabe = inventario
     ? !problemaNoInventario(comPecas, inventario)

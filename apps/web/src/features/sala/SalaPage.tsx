@@ -570,7 +570,14 @@ function CartaoDoJogador({
   const t = useTextos(TEXTOS);
   const lido = jogador.carro ? montagemDoCarro(jogador.carro) : null;
   const pintura = lido
-    ? pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante, jogador.carro?.carro)
+    ? pinturaDe(
+        lido.equipe,
+        lido.montagem,
+        lido.tinta,
+        lido.volante,
+        lido.decalques,
+        jogador.carro?.carro,
+      )
     : null;
   const equipe = jogador.carro ? equipePorId(jogador.carro.base.equipe) : null;
   const divisao = jogador.perfil ? divisaoDosPontos(jogador.perfil.pontos) : null;

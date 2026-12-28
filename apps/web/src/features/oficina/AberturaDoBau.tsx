@@ -3,12 +3,14 @@ import {
   type Bau as TipoDoBau,
   carroPorId,
   type CartaAbertaDTO,
+  COSMETICO_DO_SENNA,
   type IdDaCategoria,
   indiceDaRaridade,
   nomeDoCarro,
 } from '@drs/contracts';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { modeloDoCarro, type ModeloDaEquipe } from '../garagem/modelos';
@@ -24,7 +26,9 @@ import {
   NOMES_DAS_RARIDADES,
   NOMES_DOS_BAUS,
 } from './cartas';
+import { ArteDoItem } from '../personalizar/ArteDoItem';
 import { cosmeticoNaTela } from './cosmeticos';
+import { RevelacaoDoSenna } from './RevelacaoDoSenna';
 
 const TEXTOS = {
   pt: {
@@ -38,6 +42,7 @@ const TEXTOS = {
     montou: 'CARRO MONTADO!',
     carro: 'CARRO NOVO!',
     naGaragem: 'Já está na sua coleção',
+    usar: 'Usar agora',
     garantida: 'Garantida',
     guardada: (carro: string) =>
       `Não coube no teto do carro "${carro}". Ela está guardada: troque quando quiser.`,
@@ -56,6 +61,7 @@ const TEXTOS = {
     montou: 'CAR COMPLETE!',
     carro: 'NEW CAR!',
     naGaragem: 'Already in your collection',
+    usar: 'Use it now',
     garantida: 'Guaranteed',
     guardada: (carro: string) =>
       `It did not fit the cost cap of "${carro}". It is stored: swap it whenever you like.`,
@@ -88,6 +94,7 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
   const [calmo] = useState(preferePoucoMovimento);
   const [tremeu, setTremeu] = useState(calmo);
   const [viradas, setViradas] = useState(0);
+  const [sennaVisto, setSennaVisto] = useState(false);
   const cartas = useMemo(
     () =>
       [...(abertura?.cartas ?? [])].sort(
@@ -98,6 +105,9 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
   const aberto = tremeu && abertura !== null;
   const visiveis = !aberto ? 0 : calmo ? cartas.length : viradas;
   const acabou = aberto && visiveis >= cartas.length;
+  const saiuOSenna = cartas.some(
+    (carta) => carta.tipo === 'cosmetico' && carta.id === COSMETICO_DO_SENNA && !carta.repetida,
+  );
   const melhor = cartas.at(-1)?.raridade ?? 'comum';
 
   useEffect(() => {
@@ -121,8 +131,8 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
   }, [aberto, visiveis, cartas.length]);
 
   useEffect(() => {
-    if (acabou) janela.current?.querySelector<HTMLButtonElement>('[data-seguir]')?.focus();
-  }, [acabou]);
+    if (acabou) janela.current?.querySelector<HTMLElement>('[data-seguir]')?.focus();
+  }, [acabou, sennaVisto]);
 
   return createPortal(
     <dialog
@@ -142,6 +152,9 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
       }}
     >
       <div className={styles.raios} data-aceso={aberto || undefined} aria-hidden="true" />
+      {acabou && saiuOSenna && !sennaVisto && (
+        <RevelacaoDoSenna aoFechar={() => setSennaVisto(true)} />
+      )}
       <div className={styles.conteudo}>
         <div className={aberto ? styles.bauPequeno : styles.bauTremendo}>
           <Bau tipo={bau} aberto={aberto} />
@@ -186,22 +199,21 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
   const raridade = NOMES_DAS_RARIDADES[idioma][carta.raridade];
 
   if (carta.tipo === 'cosmetico') {
-    const { nome, classe, cores } = cosmeticoNaTela(carta.id, idioma);
+    const { nome, classe } = cosmeticoNaTela(carta.id, idioma);
     return (
       <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
-        <span
-          className={styles.amostra}
-          aria-hidden="true"
-          style={cores ? { background: `linear-gradient(115deg, ${cores.join(', ')})` } : undefined}
-        >
-          {!cores && nome}
-        </span>
+        <ArteDoItem id={carta.id} classeDoAdesivo={styles.adesivo} />
         <small className={styles.raridade}>{raridade}</small>
         <strong>{nome}</strong>
         <span className={styles.onde}>{classe}</span>
         <em data-novo={!carta.repetida || undefined}>
           {carta.repetida ? t.fragmentos(carta.fragmentos) : t.naColecao}
         </em>
+        {!carta.repetida && (
+          <Link to="/personalizar" state={{ usar: carta.id }} className={styles.usar}>
+            {t.usar}
+          </Link>
+        )}
       </li>
     );
   }

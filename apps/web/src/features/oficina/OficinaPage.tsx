@@ -123,8 +123,8 @@ export function OficinaPage() {
   const contador = useRef(0);
 
   const garagem = carroDaGaragem(meus);
-  const { equipe, montagem, tinta, volante } = garagem.lido;
-  const pintura = pinturaDe(equipe, montagem, tinta, volante, garagem.carro.carro);
+  const { equipe, montagem, tinta, volante, decalques } = garagem.lido;
+  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques, garagem.carro.carro);
   // As peças são sempre do carro da equipe.
   const modeloDasPecas = carroDaEquipe(equipe.id);
   const componentes = COMPONENTES.map(({ id }) => ({

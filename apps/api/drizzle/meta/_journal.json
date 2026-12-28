@@ -152,8 +152,15 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1798446542290,
-      "tag": "0021_guarda_os_escalados",
+      "when": 1798430400000,
+      "tag": "0021_pinturas_viram_premio",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798449524577,
+      "tag": "0022_guarda_os_escalados",
       "breakpoints": true
     }
   ]

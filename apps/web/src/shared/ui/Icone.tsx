@@ -86,6 +86,13 @@ const DESENHOS = {
       <path d="M3 14h7M14 14h7" />
     </>
   ),
+  pintura: (
+    <>
+      <path d="M4 4.5h13v5H4z" />
+      <path d="M17 7h3.5v5.5H11V15" />
+      <path d="M9.5 15h3v6h-3z" />
+    </>
+  ),
   garagem: (
     <>
       <circle cx="8" cy="16" r="5.5" />

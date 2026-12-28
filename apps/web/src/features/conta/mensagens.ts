@@ -32,6 +32,8 @@ const TEXTOS = {
     PECA_EM_USO: 'Um carro guardado usa essa peça. Troque a peça no carro antes de vender.',
     PECA_NAO_COMPRADA:
       'Esse carro usa uma peça que você ainda não comprou. Compre na lista de peças.',
+    VISUAL_NAO_GANHO:
+      'Esse carro usa uma pintura ou um adesivo que você ainda não ganhou. Eles saem nos baús.',
     BASE_NAO_LIBERADA: 'Esse carro usa uma equipe de base que você ainda não liberou (aba Base).',
     PASSA_DO_TETO: 'Com as evoluções das peças, esse carro passa do teto de gastos.',
     EVOLUCAO_PASSA_DO_TETO:
@@ -95,6 +97,8 @@ const TEXTOS = {
     NIVEL_MAXIMO: 'This part is already at the top level.',
     PECA_EM_USO: 'A kept car uses this part. Swap it on the car before selling.',
     PECA_NAO_COMPRADA: 'This car uses a part you have not bought yet. Buy it in the parts list.',
+    VISUAL_NAO_GANHO:
+      'This car uses a livery or a sticker you have not won yet. They come out of crates.',
     BASE_NAO_LIBERADA: 'This car uses a base team you have not unlocked yet (Base tab).',
     PASSA_DO_TETO: 'With the part upgrades, this car goes over the cost cap.',
     EVOLUCAO_PASSA_DO_TETO:

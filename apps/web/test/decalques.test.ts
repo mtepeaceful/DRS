@@ -4,7 +4,7 @@ import { temArte } from '../src/features/garagem/arte-dos-decalques';
 import { doOutroLado, naCaixa, projetar, type Vetor } from '../src/features/garagem/projecao';
 import { tintaDoCarro } from '../src/features/garagem/sua-pintura';
 import { TINTA_TRIBUTO, TINTAS } from '../src/features/garagem/tintas';
-import { comecarEdicao, editarAdesivos } from '../src/features/montagem/camadas';
+import { comecarEdicao, editarVisual } from '../src/features/personalizar/edicao';
 
 const LADO: Pick<DecalqueDTO, 'ponto' | 'normal' | 'tamanho' | 'giro'> = {
   ponto: [-0.5, 0.45, 0.7],
@@ -79,41 +79,54 @@ describe('a edição dos adesivos', () => {
   const colar = (arte: string) => ({ tipo: 'colar', arte, onde }) as const;
 
   it('cola pronto para guardar e escolhe o que colou', () => {
-    const edicao = editarAdesivos(comecarEdicao(undefined), colar('oracle'));
+    const edicao = editarVisual(comecarEdicao(), colar('oracle'));
     expect(edicao.escolhida).toBe(0);
-    expect(decalquesSchema.safeParse(edicao.agora).success).toBe(true);
-    expect(edicao.agora.camadas[0]?.espelhado).toBe(true);
+    expect(decalquesSchema.safeParse(edicao.agora.decalques).success).toBe(true);
+    expect(edicao.agora.decalques.camadas[0]?.espelhado).toBe(true);
   });
 
   it('no meio do carro o adesivo não se repete', () => {
-    const edicao = editarAdesivos(comecarEdicao(undefined), {
+    const edicao = editarVisual(comecarEdicao(), {
       tipo: 'colar',
       arte: 'drs',
       onde: { ponto: [1.5, 0.5, 0.02], normal: [0, 1, 0] },
     });
-    expect(edicao.agora.camadas[0]?.espelhado).toBe(false);
+    expect(edicao.agora.decalques.camadas[0]?.espelhado).toBe(false);
   });
 
   it('um arrasto inteiro se desfaz de uma vez', () => {
-    let edicao = editarAdesivos(comecarEdicao(undefined), colar('oracle'));
+    let edicao = editarVisual(comecarEdicao(), colar('oracle'));
     for (const tamanho of [0.7, 0.8, 0.9]) {
-      edicao = editarAdesivos(edicao, { tipo: 'mexer', mudanca: { tamanho }, gesto: 'a' });
+      edicao = editarVisual(edicao, { tipo: 'mexer', mudanca: { tamanho }, gesto: 'a' });
     }
-    expect(edicao.agora.camadas[0]?.tamanho).toBe(0.9);
-    edicao = editarAdesivos(edicao, { tipo: 'desfazer' });
-    expect(edicao.agora.camadas[0]?.tamanho).toBe(0.6);
-    edicao = editarAdesivos(edicao, { tipo: 'refazer' });
-    expect(edicao.agora.camadas[0]?.tamanho).toBe(0.9);
+    expect(edicao.agora.decalques.camadas[0]?.tamanho).toBe(0.9);
+    edicao = editarVisual(edicao, { tipo: 'desfazer' });
+    expect(edicao.agora.decalques.camadas[0]?.tamanho).toBe(0.6);
+    edicao = editarVisual(edicao, { tipo: 'refazer' });
+    expect(edicao.agora.decalques.camadas[0]?.tamanho).toBe(0.9);
   });
 
   it('muda a ordem, apaga e respeita o limite', () => {
-    let edicao = comecarEdicao(undefined);
-    for (const arte of ['drs', 'oracle', 'visa']) edicao = editarAdesivos(edicao, colar(arte));
-    edicao = editarAdesivos(edicao, { tipo: 'mover', de: 2, para: 0 });
-    expect(edicao.agora.camadas.map(({ arte }) => arte)).toEqual(['visa', 'drs', 'oracle']);
-    edicao = editarAdesivos(edicao, { tipo: 'apagar' });
-    expect(edicao.agora.camadas.map(({ arte }) => arte)).toEqual(['drs', 'oracle']);
-    for (let i = 0; i < 20; i += 1) edicao = editarAdesivos(edicao, colar('raio'));
-    expect(edicao.agora.camadas).toHaveLength(MAXIMO_DE_DECALQUES);
+    let edicao = comecarEdicao();
+    for (const arte of ['drs', 'oracle', 'visa']) edicao = editarVisual(edicao, colar(arte));
+    edicao = editarVisual(edicao, { tipo: 'mover', de: 2, para: 0 });
+    expect(edicao.agora.decalques.camadas.map(({ arte }) => arte)).toEqual([
+      'visa',
+      'drs',
+      'oracle',
+    ]);
+    edicao = editarVisual(edicao, { tipo: 'apagar' });
+    expect(edicao.agora.decalques.camadas.map(({ arte }) => arte)).toEqual(['drs', 'oracle']);
+    for (let i = 0; i < 20; i += 1) edicao = editarVisual(edicao, colar('raio'));
+    expect(edicao.agora.decalques.camadas).toHaveLength(MAXIMO_DE_DECALQUES);
+  });
+
+  it('desfaz a pintura e os adesivos na mesma fila', () => {
+    let edicao = editarVisual(comecarEdicao(), { tipo: 'pintar', pintura: 'ferrari-monza-2026' });
+    edicao = editarVisual(edicao, colar('oracle'));
+    edicao = editarVisual(edicao, { tipo: 'desfazer' });
+    expect(edicao.agora.decalques.camadas).toHaveLength(0);
+    expect(edicao.agora.pintura).toBe('ferrari-monza-2026');
+    expect(editarVisual(edicao, { tipo: 'desfazer' }).agora.pintura).toBeNull();
   });
 });

@@ -4,6 +4,9 @@ import {
   type Atributo,
   atributosDoCarro,
   bloqueioDaPeca,
+  type DecalquesDTO,
+  decalquesDeTexto,
+  decalquesParaTexto,
   ehSuaPintura,
   type IdDaCategoria,
   type Montagem,
@@ -27,7 +30,6 @@ import type { Idioma } from '../../shared/i18n/idioma';
 import { PINTURAS } from '../garagem/pinturas';
 import { FABRICANTES_EN } from './catalogo.en';
 import { APELIDOS_DO_TRIBUTO, TINTA_TRIBUTO, tintaPorId } from '../garagem/tintas';
-import { liberarTributo } from '../../shared/lib/senna';
 
 export {
   type Ajustes,
@@ -519,6 +521,7 @@ export function paraParametros(
   volante: string | null = null,
   ajustes: Ajustes = {},
   acerto: AcertoDoCarro | null = null,
+  decalques: DecalquesDTO | null = null,
 ) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
@@ -531,8 +534,13 @@ export function paraParametros(
     parametros.set('volante', volante);
   }
 
-  if (tintaDaEquipe(equipe, tinta)) {
+  if (tintaQueExiste(tinta)) {
     parametros.set('pintura', tinta ?? '');
+  }
+
+  const adesivos = decalquesParaTexto(decalques);
+  if (adesivos) {
+    parametros.set('adesivos', adesivos);
   }
 
   for (const { id } of CATEGORIAS) {
@@ -554,9 +562,8 @@ export function paraParametros(
 
 /** @param livre god mode: qualquer peça entra, sem teto nem nível. */
 export function deParametros(parametros: URLSearchParams, livre = false) {
-  // A pintura secreta (?pintura=senna) vem com o carro dela, a McLaren.
+  // O carro do Senna (?pintura=senna) vem com o carro dela, a McLaren.
   const pedidaDoTributo = APELIDOS_DO_TRIBUTO.has(parametros.get('pintura') ?? '');
-  if (pedidaDoTributo) liberarTributo();
   const equipe = equipePorId(pedidaDoTributo ? TINTA_TRIBUTO.equipe : parametros.get('equipe'));
 
   if (!equipe) {
@@ -578,10 +585,11 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
   return {
     equipe,
     montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida), livre),
-    tinta: tintaDaEquipe(equipe, tinta) ? tinta : null,
+    tinta: tintaQueExiste(tinta) ? tinta : null,
     volante: volanteDaEquipe(equipe, parametros.get('volante')),
     ajustes: livre ? ajustesDe(Object.fromEntries(parametros)) : {},
     acerto: acertoDeTexto(parametros.get('acerto')),
+    decalques: decalquesDeTexto(parametros.get('adesivos')),
   };
 }
 
@@ -605,11 +613,7 @@ export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null)
   return volante && volante !== equipe.id && equipePorId(volante) ? volante : null;
 }
 
-/** Verdadeiro quando a pintura especial existe e é desta equipe. */
-function tintaDaEquipe(equipe: EquipeDaGaragem, tinta: string | null) {
-  // A "sua pintura" serve em qualquer equipe.
-  if (ehSuaPintura(tinta)) {
-    return suaPinturaDeTexto(tinta) !== null;
-  }
-  return tintaPorId(tinta)?.equipe === equipe.id;
+/** A pintura existe: especial ou "sua pintura". As duas servem em qualquer carro. */
+function tintaQueExiste(tinta: string | null) {
+  return ehSuaPintura(tinta) ? suaPinturaDeTexto(tinta) !== null : Boolean(tintaPorId(tinta));
 }

@@ -54,7 +54,8 @@ export function CarroDaLargada({
   // Um carro da coleção não é da equipe que empresta as regras a ele.
   const daColecao = carro.carro !== undefined;
   const pintura =
-    lido && pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante, carro.carro);
+    lido &&
+    pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante, lido.decalques, carro.carro);
   const acerto = carro.acerto;
 
   return (

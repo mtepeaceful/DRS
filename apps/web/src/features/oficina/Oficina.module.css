@@ -1173,6 +1173,38 @@
   font-size: 0.84rem;
 }
 
+.itens li {
+  position: relative;
+}
+
+.itens li:hover {
+  border-color: var(--r);
+}
+
+.itens img {
+  width: 100%;
+  height: 78px;
+  margin-bottom: 6px;
+  object-fit: contain;
+}
+
+.itens li:not([data-tem]) img {
+  filter: grayscale(0.5) brightness(0.6);
+}
+
+.itens a {
+  color: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* O cartão inteiro abre o item no carro. */
+.itens a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
 .itens li[data-tem] {
   background: color-mix(in srgb, var(--r) 20%, transparent);
   color: var(--cor-texto);

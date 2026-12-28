@@ -1,5 +1,5 @@
 {
-  "id": "01d2b4f1-0d9c-46c5-a207-c07eba795a32",
+  "id": "293ca1ae-487b-4272-a294-2b05af42cb43",
   "prevId": "9c846e39-4966-4ef9-a581-24865ae35ba3",
   "version": "7",
   "dialect": "postgresql",
@@ -905,12 +905,6 @@
         "exposto": {
           "name": "exposto",
           "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "escalados": {
-          "name": "escalados",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

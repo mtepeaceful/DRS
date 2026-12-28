@@ -1,3 +1,4 @@
+import { decalquesSchema } from './decalques.js';
 import { pinturaGuardavel } from './sua-pintura.js';
 import { z } from 'zod';
 
@@ -672,6 +673,8 @@ export const carroMontadoSchema = z.object({
   /** Uma pintura especial (id) ou "sua pintura" (código; veja sua-pintura.ts). */
   pintura: z.string().max(60).nullable().refine(pinturaGuardavel, { error: 'Pintura inválida.' }),
   volante: z.string().max(40).nullable(),
+  /** Os adesivos colados no carro (sem: só as marcas de fábrica). */
+  decalques: decalquesSchema.optional(),
   /** Montado no god mode: qualquer peça, sem teto nem nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),
   /** O acerto para a corrida (asa, altura e suspensão), feito na aba Acerto da garagem. */

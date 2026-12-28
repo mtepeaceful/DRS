@@ -44,7 +44,10 @@ const TEXTOS = {
   },
 };
 
-const ANGULOS: Angulo[] = ['tres-quartos', 'lado', 'frente', 'traseira', 'cima'];
+/** Os ângulos da foto (o da vitrine é só da tela de pintura e adesivos). */
+type AnguloDaFoto = Exclude<Angulo, 'vitrine'>;
+
+const ANGULOS: AnguloDaFoto[] = ['tres-quartos', 'lado', 'frente', 'traseira', 'cima'];
 const FUNDOS: Fundo[] = ['estudio', 'claro', 'transparente'];
 
 /** O que vai atrás do carro na foto baixada (o palco 3D é transparente). */
@@ -130,7 +133,7 @@ interface Props {
  */
 export function ModoFoto({ garagem, legenda, fundo, aoMudarFundo, aoSair }: Props) {
   const t = useTextos(TEXTOS);
-  const [angulo, setAngulo] = useState<Angulo>('tres-quartos');
+  const [angulo, setAngulo] = useState<AnguloDaFoto>('tres-quartos');
   const [situacao, setSituacao] = useState<'parada' | 'baixando' | 'pronta' | 'falhou'>('parada');
   const primeiroBotao = useRef<HTMLButtonElement>(null);
 

@@ -14,16 +14,19 @@ import { type CaixaDaRoda, medidas2d } from './veiculo2d';
 
 const carregadas = new Map<string, HTMLImageElement>();
 
-/** O que decide a foto: a equipe, a pintura da garagem e o veículo especial. */
-type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & { pintura?: string | null | undefined };
+/** O que decide a foto: a equipe, a pintura e os adesivos da garagem e o veículo especial. */
+type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & {
+  pintura?: string | null | undefined;
+  adesivos?: string | null | undefined;
+};
 
 /**
  * A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB).
- * Com a pintura da garagem, a foto é tirada no navegador e troca a da equipe
+ * Com a pintura ou os adesivos da garagem, a foto é tirada no navegador e troca a da equipe
  * assim que fica pronta.
  */
 export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
-  const { pintura } = carro;
+  const { pintura, adesivos } = carro;
   const modelo = modeloDoCarro(carro);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
@@ -48,9 +51,11 @@ export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
       : reserva;
   });
   const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas };
-  if (pintura && typeof Image !== 'undefined') {
+  if ((pintura || adesivos) && typeof Image !== 'undefined') {
     void import('../../garagem/fotografo')
-      .then(({ fotoDeCimaComTinta }) => fotoDeCimaComTinta(modelo, pintura))
+      .then(({ fotoDeCimaComTinta }) =>
+        fotoDeCimaComTinta(modelo, pintura ?? null, adesivos ?? null),
+      )
       .then((url) => {
         if (!url) return;
         const pintada = new Image();

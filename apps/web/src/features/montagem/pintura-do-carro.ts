@@ -1,6 +1,6 @@
 import type { Composto, Pintura, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import { carroDaEquipe, modeloDoCarro } from '../garagem/modelos';
-import { ehSuaPintura } from '@drs/contracts';
+import { type DecalquesDTO, ehSuaPintura } from '@drs/contracts';
 import { tintaPorId, tintasDaEquipe } from '../garagem/tintas';
 import { type EquipeDaGaragem, type Montagem, pecaDaMontagem } from './catalogo';
 
@@ -10,6 +10,7 @@ export function pinturaDe(
   montagem: Montagem,
   tinta: string | null,
   volante: string | null,
+  decalques: DecalquesDTO | null = null,
   /** O carro da coleção (`carro:…`), quando não é o F1 de 2026 da equipe. */
   carro?: string | null,
 ): Pintura {
@@ -17,6 +18,7 @@ export function pinturaDe(
     modelo: modeloDoCarro({ equipe: equipe.id, veiculo: carro?.replace(/^carro:/, '') }),
     tinta,
     volante: volante ? carroDaEquipe(volante) : null,
+    ...(decalques ? { decalques } : {}),
     visual: {
       asaDianteira: pecaDaMontagem(montagem, 'asa-dianteira').visual as VariacaoDeAsa,
       asaTraseira: pecaDaMontagem(montagem, 'asa-traseira').visual as VariacaoDeAsa,

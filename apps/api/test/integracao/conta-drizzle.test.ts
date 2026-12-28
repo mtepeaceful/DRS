@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -132,6 +133,58 @@ describe('GaragemRepositoryDrizzle', () => {
 
     await garagens.guardar(user.id, { vagas, exposto: 1, escalados: { KART: 0 } });
     expect(await garagens.buscar(user.id)).toEqual({ vagas, exposto: 1, escalados: { KART: 0 } });
+  });
+
+  it('devolve à pintura oficial os carros guardados com o que virou prêmio', async () => {
+    const cadastro = await pedir('/sign-up/email', {
+      name: 'Mello',
+      username: 'mello',
+      email: 'mello@exemplo.com',
+      password: 'uma-senha-bem-comprida',
+    });
+    const { user } = (await cadastro.json()) as { user: { id: string } };
+    const garagens = new GaragemRepositoryDrizzle(db);
+    const carro = (pintura: string | null, godMode = false) => ({
+      versao: 1 as const,
+      nome: 'Carro',
+      base: { ano: 2026 as const, equipe: 'audi' },
+      pecas: {},
+      pintura,
+      volante: null,
+      ...(godMode ? { godMode: true as const } : {}),
+    });
+    await db.insert(schema.carteiras).values({
+      usuarioId: user.id,
+      creditos: 0,
+      inventario: { pecas: {}, bases: [], colecao: { 'pintura:audi-monaco-2026': 1 } },
+    });
+    await garagens.guardar(user.id, {
+      vagas: [
+        carro('audi-sao-paulo-2026'),
+        carro('audi-monaco-2026'),
+        carro('sua.ff8000.111114.f2f2f2.x.c.li.ffffff'),
+        carro('sua.ff8000.111114.f2f2f2.x.f.x.ffffff'),
+        carro('tributo-senna', true),
+      ],
+      exposto: 0,
+    });
+
+    const migracao = new URL('../../drizzle/0021_pinturas_viram_premio.sql', import.meta.url);
+    await db.transaction(async (tx) => {
+      for (const passo of readFileSync(migracao, 'utf8').split('--> statement-breakpoint')) {
+        await tx.execute(sql.raw(passo));
+      }
+    });
+
+    expect(
+      (await garagens.buscar(user.id))?.vagas.slice(0, 5).map((vaga) => vaga?.pintura),
+    ).toEqual([
+      null,
+      'audi-monaco-2026',
+      'sua.ff8000.111114.f2f2f2.x.p.li.ffffff',
+      'sua.ff8000.111114.f2f2f2.x.f.x.ffffff',
+      'tributo-senna',
+    ]);
   });
 
   it('mostra perfil e vitrine só de quem confirmou o email, filtrando pela equipe exposta', async () => {

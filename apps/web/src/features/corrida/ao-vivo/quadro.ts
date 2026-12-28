@@ -62,6 +62,8 @@ export interface CarroNoQuadro {
   diferenca: number | null;
   destaque: 'voce' | 'rival' | null;
   pintura?: string | undefined;
+  /** Os adesivos da garagem (texto de decalquesParaTexto). */
+  adesivos?: string | undefined;
 }
 
 export interface QuadroDaCorrida {
@@ -181,6 +183,7 @@ export function quadroDaCorrida(
       ),
       destaque: indice === voce ? 'voce' : rivais.has(indice) ? 'rival' : null,
       ...(carro.pintura ? { pintura: carro.pintura } : {}),
+      ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
     };
   });
 

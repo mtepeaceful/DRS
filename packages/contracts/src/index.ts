@@ -22,6 +22,8 @@ export * from './dicionario.js';
 export * from './economia.js';
 export * from './raridade.js';
 export * from './oficina.js';
+export * from './diario.js';
+export * from './progressao-diaria.js';
 export * from './economia-projetada.js';
 export * from './ficha-da-peca.js';
 export * from './teste-na-pista.js';

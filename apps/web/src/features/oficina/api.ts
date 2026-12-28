@@ -1,21 +1,81 @@
-import type { CarteiraDTO, PedidoDaLojaDTO, Raridade, RespostaDaAberturaDTO } from '@drs/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { pedir } from '../conta/api';
-import { CHAVE_DA_CARTEIRA } from '../montagem/loja';
+import type {
+  CarteiraDTO,
+  PainelDiarioDTO,
+  PedidoDaLojaDTO,
+  PedidoDeBauDTO,
+  Raridade,
+  RespostaDiariaDTO,
+} from '@drs/contracts';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { pedir, useUsuario } from '../conta/api';
+import { CHAVE_DA_CARTEIRA, CHAVE_DO_DIARIO } from '../montagem/loja';
 
-/** Abrir baús, forjar, escolher a raridade que corre e (god mode) ganhar baús de teste. */
+/** O painel do dia e o instante em que chegou, no relógio que ninguém muda (performance.now). */
+export interface DiarioNaTela extends PainelDiarioDTO {
+  chegouEm: number;
+}
+
+function naTela(diario: PainelDiarioDTO): DiarioNaTela {
+  return { ...diario, chegouEm: performance.now() };
+}
+
+/** Baú grátis, check-in, contratos, vagas e loja do dia de quem entrou. Sem conta, `null`. */
+export function useDiario() {
+  const conectado = Boolean(useUsuario().data);
+  const diario = useQuery({
+    queryKey: CHAVE_DO_DIARIO,
+    queryFn: async () => naTela(await pedir<PainelDiarioDTO>('/diario')),
+    enabled: conectado,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+
+  return conectado ? (diario.data ?? null) : null;
+}
+
+/** Os pedidos da progressão diária, um nome para cada ação da tela. */
+export type AcaoDiaria =
+  | { acao: 'check-in' }
+  | { acao: 'bau'; pedido: PedidoDeBauDTO }
+  | { acao: 'iniciar'; id: string }
+  | { acao: 'oferta'; id: string };
+
+function pedirAcao(acao: AcaoDiaria) {
+  switch (acao.acao) {
+    case 'check-in':
+      return pedir<RespostaDiariaDTO>('/diario/check-in', {});
+    case 'bau':
+      return pedir<RespostaDiariaDTO>('/diario/bau', acao.pedido);
+    case 'iniciar':
+      return pedir<RespostaDiariaDTO>('/diario/iniciar', { id: acao.id });
+    case 'oferta':
+      return pedir<RespostaDiariaDTO>('/diario/oferta', { id: acao.id });
+  }
+}
+
+function guardarResposta(queryClient: QueryClient, { carteira, diario }: RespostaDiariaDTO) {
+  queryClient.setQueryData(CHAVE_DA_CARTEIRA, carteira);
+  queryClient.setQueryData(CHAVE_DO_DIARIO, naTela(diario));
+}
+
+/** Resgatar, abrir, começar a abrir e comprar: a resposta já traz a carteira e o painel novos. */
+export function useAcaoDiaria() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: pedirAcao,
+    onSuccess: (resposta) => guardarResposta(queryClient, resposta),
+    // O painel pode ter ficado velho (outra aba, a virada do dia): busca de novo.
+    onError: () => void queryClient.invalidateQueries({ queryKey: CHAVE_DO_DIARIO }),
+  });
+}
+
+/** Escolher a raridade que corre e (god mode) ganhar baús de teste. */
 export function useOficina() {
   const queryClient = useQueryClient();
   const aoMudar = (carteira: CarteiraDTO) => queryClient.setQueryData(CHAVE_DA_CARTEIRA, carteira);
 
-  const abrir = useMutation({
-    mutationFn: () => pedir<RespostaDaAberturaDTO>('/oficina/abrir', {}),
-    onSuccess: ({ carteira }) => aoMudar(carteira),
-  });
-  const forjar = useMutation({
-    mutationFn: (pedido: PedidoDaLojaDTO) => pedir<CarteiraDTO>('/oficina/forjar', pedido),
-    onSuccess: aoMudar,
-  });
   const usar = useMutation({
     mutationFn: (pedido: PedidoDaLojaDTO & { raridade: Raridade }) =>
       pedir<CarteiraDTO>('/oficina/usar', pedido),
@@ -26,5 +86,5 @@ export function useOficina() {
     onSuccess: aoMudar,
   });
 
-  return { abrir, forjar, usar, bausDeTeste };
+  return { usar, bausDeTeste };
 }

@@ -34,7 +34,9 @@ import websocket from '@fastify/websocket';
 import { Corridas, type Relogio } from './application/corrida/corridas.js';
 import { Salas, type TemposDaSala } from './application/corrida/salas.js';
 import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
+import { somarXpDoContrato } from './application/corrida/corridas.js';
 import { Loja } from './application/garagem/loja.js';
+import { ProgressaoDiaria } from './application/garagem/progressao-diaria.js';
 import type { ReservaRepository } from './application/ports/reserva-repository.js';
 import type { EquipeRepository } from './application/ports/equipe-repository.js';
 import type { FonteDaHistoria } from './application/ports/fonte-da-historia.js';
@@ -195,11 +197,21 @@ export async function buildApp(
     await app.register(rotasConta, conta);
 
     if (garagens) {
-      const loja = carteiras ? new Loja(carteiras, garagens) : undefined;
+      const agora = relogioDasCorridas?.agora;
+      const loja = carteiras
+        ? new Loja(carteiras, garagens, {
+            ...(agora ? { agora } : {}),
+            aoCumprirContrato: (usuarioId) => somarXpDoContrato(corridas ?? null, usuarioId),
+          })
+        : undefined;
 
       await app.register(rotasGaragemDaConta, { ...conta, garagens, ...(loja ? { loja } : {}) });
       if (loja) {
-        await app.register(rotasLoja, { ...conta, loja });
+        await app.register(rotasLoja, {
+          ...conta,
+          loja,
+          progressao: new ProgressaoDiaria(loja, corridas ?? null),
+        });
         const corridasDaGaragem = new Corridas(
           garagens,
           loja,

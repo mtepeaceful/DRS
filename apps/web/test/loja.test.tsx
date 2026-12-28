@@ -34,6 +34,7 @@ function entrar() {
     http.get('*/api/conta/garagem', () =>
       HttpResponse.json({ vagas: [null, null], exposto: null }),
     ),
+    http.get('*/api/conta/diario', () => new HttpResponse(null, { status: 503 })),
     http.get('*/api/conta/carteira', () => HttpResponse.json(carteira)),
     http.post('*/api/conta/loja/:acao', async ({ params, request }) => {
       const corpo = (await request.json()) as { categoria: string; peca: string };
@@ -70,7 +71,7 @@ describe('loja da garagem', () => {
     expect(within(asa).getAllByRole('link', { name: 'Entre para comprar' })[0]).toBeVisible();
   });
 
-  it('mostra o saldo, compra a peça e passa a mostrar a evolução', async () => {
+  it('mostra o saldo, compra a peça e passa a pedir cartas para melhorar', async () => {
     entrar();
     const { usuario } = renderizar('/garagem?equipe=ferrari');
 
@@ -89,6 +90,6 @@ describe('loja da garagem', () => {
       .toEqual([{ acao: 'comprar', corpo: { categoria: 'asa-dianteira', peca: 'carga' } }]);
     expect(await screen.findByText('1.000 CR')).toBeVisible();
     expect(within(asa()).getByText('Sua · nível 1 de 5')).toBeVisible();
-    expect(within(asa()).getByRole('button', { name: /Evoluir · 250 CR/ })).toBeEnabled();
+    expect(within(asa()).getByText('Faltam 5 cartas para melhorar')).toBeVisible();
   });
 });

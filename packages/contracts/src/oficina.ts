@@ -1,5 +1,20 @@
 import { z } from 'zod';
-import { carteiraSchema, chaveDaPeca, type InventarioDTO, pecaGratis } from './economia.js';
+import {
+  COSMETICO_DO_SENNA,
+  ganharCosmetico,
+  sortearCosmetico,
+  temCosmetico,
+} from './cosmeticos.js';
+import { BAUS_DE_CORRIDA } from './diario.js';
+import {
+  CARTAS_DA_MAESTRIA,
+  chaveDaPeca,
+  CUSTO_DA_EVOLUCAO,
+  FRAGMENTOS_POR_CARTA,
+  type InventarioDTO,
+  NIVEL_MAXIMO_DA_PECA,
+  pecaGratis,
+} from './economia.js';
 import {
   type Atributo,
   type IdDaCategoria,
@@ -9,26 +24,26 @@ import {
   regraDaPeca,
 } from './garagem.js';
 import {
+  type Bau,
+  BAUS,
   type BauDTO,
   DADOS_DA_RARIDADE,
   GARANTIA_DOS_BAUS,
   indiceDaRaridade,
   MAXIMO_DE_BAUS,
-  nivelDaMaestria,
   type OficinaDTO,
   oficinaVazia,
-  proximaRaridade,
   RARIDADES,
   type Raridade,
-  TIPOS_DE_BAU,
+  REGRAS_DOS_BAUS,
   type TipoDeBau,
   VOLTAS_DA_MAESTRIA,
 } from './raridade.js';
 
 /**
- * Oficina Lendária: abrir baús (com garantia visível, sem compra com
- * dinheiro), forjar peças com fragmentos, escolher a raridade que corre e
- * ganhar maestria correndo. Tudo aqui é conta pura; a sorte vem de fora.
+ * A oficina: abrir baús (com garantia visível, sem compra com dinheiro), subir
+ * a maestria das peças com cartas e créditos, escolher a raridade que corre e
+ * somar rodagem correndo. Tudo aqui é conta pura; a sorte vem de fora.
  */
 
 /** O objeto sem uma chave (sem apagar a chave do original). */
@@ -42,10 +57,14 @@ export function oficinaDe(inventario: InventarioDTO | null | undefined): Oficina
 }
 
 /** As cartas que podem sair do baú: todas as peças pagas. */
-export const CARTAS_DO_BAU: readonly { categoria: IdDaCategoria; peca: RegraDaPeca }[] =
-  REGRAS_DAS_CATEGORIAS.flatMap(({ id, pecas }) =>
-    pecas.filter((peca) => !pecaGratis(peca)).map((peca) => ({ categoria: id, peca })),
-  );
+interface CartaDoBau {
+  categoria: IdDaCategoria;
+  peca: RegraDaPeca;
+}
+
+export const CARTAS_DO_BAU: readonly CartaDoBau[] = REGRAS_DAS_CATEGORIAS.flatMap(({ id, pecas }) =>
+  pecas.filter((peca) => !pecaGratis(peca)).map((peca) => ({ categoria: id, peca })),
+);
 
 /** Quantas cartas o álbum tem (peças pagas × raridades). */
 export const CARTAS_DO_ALBUM = CARTAS_DO_BAU.length * RARIDADES.length;
@@ -63,136 +82,264 @@ export function faltaParaAGarantia(oficina: OficinaDTO) {
   };
 }
 
-/** Sorteia a raridade de um baú (`valor` de 0 a 1), com as garantias. */
-export function sortearRaridade(garantia: OficinaDTO['garantia'], valor: number) {
+/** Uma raridade pela tabela (`valor` de 0 a 1; valor baixo = carta rara). */
+export function raridadeDaTabela(chances: Record<Raridade, number>, valor: number): Raridade {
   let acumulado = 0;
-  let sorteada: Raridade = 'comum';
 
-  // Da mais rara para a mais comum: valor baixo = carta rara.
   for (const raridade of [...RARIDADES].reverse()) {
-    acumulado += DADOS_DA_RARIDADE[raridade].chance;
-    if (valor < acumulado) {
-      sorteada = raridade;
-      break;
-    }
+    acumulado += chances[raridade];
+    if (valor < acumulado) return raridade;
   }
 
-  let garantida: Raridade | null = null;
+  return 'comum';
+}
+
+/**
+ * As raridades de um baú inteiro. A garantia conta por baú: se chegou a vez
+ * dela e nada tão raro saiu, a última carta sobe até a raridade garantida.
+ */
+export function sortearCartas(
+  garantia: OficinaDTO['garantia'],
+  bau: Bau,
+  sortear: () => number,
+): { raridades: Raridade[]; garantida: Raridade | null; garantia: OficinaDTO['garantia'] } {
+  const regra = REGRAS_DOS_BAUS[bau];
+  const raridades = Array.from({ length: regra.cartas }, (_, indice) =>
+    raridadeDaTabela(indice === 0 ? (regra.primeira ?? regra.chances) : regra.chances, sortear()),
+  );
+  const maior = () => Math.max(...raridades.map(indiceDaRaridade));
   const contar = {
     epica: garantia.epica + 1,
     lendaria: garantia.lendaria + 1,
     mitica: garantia.mitica + 1,
   };
 
+  let garantida: Raridade | null = null;
   for (const raridade of ['mitica', 'lendaria', 'epica'] as const) {
-    if (
-      contar[raridade] >= GARANTIA_DOS_BAUS[raridade] &&
-      indiceDaRaridade(sorteada) < indiceDaRaridade(raridade)
-    ) {
-      sorteada = raridade;
+    if (contar[raridade] >= GARANTIA_DOS_BAUS[raridade] && maior() < indiceDaRaridade(raridade)) {
+      raridades[raridades.length - 1] = raridade;
       garantida = raridade;
       break;
     }
   }
 
-  // Épica e lendária zeram ao sair (por sorte ou garantia). A mítica só zera
-  // quando a garantia dispara: a sorte nunca atrasa a garantida.
-  const nova = {
-    epica: indiceDaRaridade(sorteada) >= indiceDaRaridade('epica') ? 0 : contar.epica,
-    lendaria: indiceDaRaridade(sorteada) >= indiceDaRaridade('lendaria') ? 0 : contar.lendaria,
-    mitica: garantida === 'mitica' ? 0 : contar.mitica,
+  return {
+    raridades,
+    garantida,
+    garantia: {
+      epica: maior() >= indiceDaRaridade('epica') ? 0 : contar.epica,
+      lendaria: maior() >= indiceDaRaridade('lendaria') ? 0 : contar.lendaria,
+      mitica: maior() >= indiceDaRaridade('mitica') ? 0 : contar.mitica,
+    },
   };
-
-  return { raridade: sorteada, garantida, garantia: nova };
 }
 
-export const RESULTADOS_DA_ABERTURA = ['nova', 'subiu', 'repetida'] as const;
+export const RESULTADOS_DA_CARTA = ['nova', 'subiu', 'repetida'] as const;
 
-export const aberturaSchema = z.object({
-  tipo: z.enum(TIPOS_DE_BAU),
+const cartaDePecaSchema = z.object({
+  tipo: z.literal('peca'),
   categoria: z.string(),
   peca: z.string(),
   raridade: z.enum(RARIDADES),
-  /** nova: a peça entrou no inventário; subiu: a raridade subiu; repetida: virou fragmentos. */
-  resultado: z.enum(RESULTADOS_DA_ABERTURA),
+  /** nova: a peça entrou no inventário; subiu: a raridade subiu; repetida: virou cartas. */
+  resultado: z.enum(RESULTADOS_DA_CARTA),
   /** A raridade que a pessoa tinha antes (null se não tinha a peça). */
   antes: z.enum(RARIDADES).nullable(),
+  /** Cartas que a repetida somou na peça. */
+  cartas: z.number().int(),
+  /** Fragmentos (a repetida de uma peça que já está no nível máximo). */
   fragmentos: z.number().int(),
-  /** A raridade que saiu pela garantia (null se saiu por sorte). */
-  garantida: z.enum(RARIDADES).nullable(),
   /** A carta é nova no álbum. */
   albumNovo: z.boolean(),
-  /** A carta subiu, mas não cabe no teto de um carro guardado: fica a anterior correndo. */
+  /** A raridade subiu, mas não cabe no teto deste carro guardado: fica a anterior correndo. */
   guardada: z.string().nullable(),
+});
+
+export type CartaDePecaDTO = z.infer<typeof cartaDePecaSchema>;
+
+/** Pintura, acabamento ou decalque que saiu do baú (vai para `inventario.colecao`). */
+const cartaDeCosmeticoSchema = z.object({
+  tipo: z.literal('cosmetico'),
+  id: z.string(),
+  raridade: z.enum(RARIDADES),
+  repetida: z.boolean(),
+  fragmentos: z.number().int(),
+});
+
+export const cartaAbertaSchema = z.discriminatedUnion('tipo', [
+  cartaDePecaSchema,
+  cartaDeCosmeticoSchema,
+]);
+
+export type CartaAbertaDTO = z.infer<typeof cartaAbertaSchema>;
+
+export const aberturaSchema = z.object({
+  bau: z.enum(BAUS),
+  cartas: z.array(cartaAbertaSchema),
+  /** A raridade que saiu pela garantia (null se saiu tudo por sorte). */
+  garantida: z.enum(RARIDADES).nullable(),
 });
 
 export type AberturaDTO = z.infer<typeof aberturaSchema>;
 
-/**
- * Abre o baú mais antigo. `sortear` devolve números de 0 a 1 (o primeiro
- * escolhe a raridade, o segundo a peça). Devolve null sem baú.
- */
-export function abrirBau(inventario: InventarioDTO, sortear: () => number) {
+/** Põe uma carta sorteada no inventário e diz o que ela virou. */
+function receberCarta(
+  inventario: InventarioDTO,
+  { categoria, peca }: { categoria: IdDaCategoria; peca: RegraDaPeca },
+  raridade: Raridade,
+): { inventario: InventarioDTO; carta: CartaDePecaDTO } {
   const oficina = oficinaDe(inventario);
-  const [bau, ...resto] = oficina.baus;
-
-  if (!bau) return null;
-
-  const { raridade, garantida, garantia } = sortearRaridade(oficina.garantia, sortear());
-  const carta =
-    CARTAS_DO_BAU[Math.min(CARTAS_DO_BAU.length - 1, Math.floor(sortear() * CARTAS_DO_BAU.length))];
-  if (!carta) return null;
-
-  const chave = chaveDaPeca(carta.categoria, carta.peca.id);
-  const tem = chave in inventario.pecas;
-  const antes: Raridade | null = tem ? (oficina.raridades[chave] ?? 'comum') : null;
+  const chave = chaveDaPeca(categoria, peca.id);
+  const nivel = inventario.pecas[chave];
+  const antes: Raridade | null = nivel === undefined ? null : (oficina.raridades[chave] ?? 'comum');
   const resultado =
     antes === null
       ? 'nova'
       : indiceDaRaridade(raridade) > indiceDaRaridade(antes)
         ? 'subiu'
         : 'repetida';
-  const fragmentos = resultado === 'repetida' ? DADOS_DA_RARIDADE[raridade].repetida : 0;
-  const doAlbum = chaveDoAlbum(carta.categoria, carta.peca.id, raridade);
+  const noMaximo = nivel === NIVEL_MAXIMO_DA_PECA;
+  const dados = DADOS_DA_RARIDADE[raridade];
+  const cartas = resultado === 'repetida' && !noMaximo ? dados.copias : 0;
+  const fragmentos = resultado === 'repetida' && noMaximo ? dados.repetida : 0;
+  const doAlbum = chaveDoAlbum(categoria, peca.id, raridade);
   const albumNovo = !oficina.album.includes(doAlbum);
+  const mudaRaridade = resultado !== 'repetida';
 
-  let raridades = oficina.raridades;
-  let emUso = oficina.emUso;
-  if (resultado !== 'repetida') {
-    raridades =
-      raridade === 'comum' ? semAChave(raridades, chave) : { ...raridades, [chave]: raridade };
-    emUso = semAChave(emUso, chave);
-  }
-
-  const novo: InventarioDTO = {
-    ...inventario,
-    pecas: resultado === 'nova' ? { ...inventario.pecas, [chave]: 1 } : inventario.pecas,
-    oficina: {
-      ...oficina,
-      raridades,
-      emUso,
-      fragmentos: oficina.fragmentos + fragmentos,
-      baus: resto,
-      garantia,
-      abertos: oficina.abertos + 1,
-      album: albumNovo ? [...oficina.album, doAlbum] : oficina.album,
+  return {
+    inventario: {
+      ...inventario,
+      pecas: resultado === 'nova' ? { ...inventario.pecas, [chave]: 1 } : inventario.pecas,
+      oficina: {
+        ...oficina,
+        raridades: !mudaRaridade
+          ? oficina.raridades
+          : raridade === 'comum'
+            ? semAChave(oficina.raridades, chave)
+            : { ...oficina.raridades, [chave]: raridade },
+        emUso: mudaRaridade ? semAChave(oficina.emUso, chave) : oficina.emUso,
+        cartas: cartas
+          ? { ...oficina.cartas, [chave]: cartasDaPeca(oficina, chave) + cartas }
+          : (oficina.cartas ?? {}),
+        ganhas: resultado === 'nova' ? [...(oficina.ganhas ?? []), chave] : (oficina.ganhas ?? []),
+        fragmentos: oficina.fragmentos + fragmentos,
+        album: albumNovo ? [...oficina.album, doAlbum] : oficina.album,
+      },
+    },
+    carta: {
+      tipo: 'peca',
+      categoria,
+      peca: peca.id,
+      raridade,
+      resultado,
+      antes,
+      cartas,
+      fragmentos,
+      albumNovo,
+      guardada: null,
     },
   };
+}
 
-  const abertura: AberturaDTO = {
-    tipo: bau.tipo,
-    categoria: carta.categoria,
-    peca: carta.peca.id,
-    raridade,
-    resultado,
-    antes,
-    fragmentos,
-    garantida,
-    albumNovo,
-    guardada: null,
+/** Quantas cartas da peça a pessoa já juntou para o próximo nível. */
+export function cartasDaPeca(oficina: OficinaDTO | undefined | null, chave: string) {
+  return oficina?.cartas?.[chave] ?? 0;
+}
+
+/** A parte das cartas que vem como pintura, acabamento ou adesivo (o resto é peça). */
+export const CHANCE_DE_COSMETICO = 0.2;
+
+/**
+ * Põe na coleção o cosmético da raridade sorteada (null se não há nenhum dela).
+ * O repetido vira fragmentos.
+ */
+function receberCosmetico(
+  inventario: InventarioDTO,
+  raridade: Raridade,
+  valor: number,
+): { inventario: InventarioDTO; carta: CartaAbertaDTO } | null {
+  const sorteado = sortearCosmetico(inventario.colecao, raridade, valor);
+  if (!sorteado) return null;
+
+  const { cosmetico, repetida } = sorteado;
+  const fragmentos = repetida ? DADOS_DA_RARIDADE[raridade].repetida : 0;
+  const oficina = oficinaDe(inventario);
+
+  return {
+    inventario: {
+      ...inventario,
+      colecao: { ...ganharCosmetico(inventario.colecao, cosmetico.id) },
+      oficina: { ...oficina, fragmentos: oficina.fragmentos + fragmentos },
+    },
+    carta: { tipo: 'cosmetico', id: cosmetico.id, raridade, repetida, fragmentos },
   };
+}
 
-  return { inventario: novo, abertura };
+/**
+ * Uma carta do baú. A primeira mítica é sempre o tributo ao Senna; as outras
+ * são peças, com uma parte de cosméticos. `soPeca`: a carta que o baú promete
+ * como peça.
+ */
+function receberSorteada(
+  inventario: InventarioDTO,
+  raridade: Raridade,
+  valor: number,
+  soPeca: boolean,
+) {
+  if (raridade === 'mitica' && !temCosmetico(inventario.colecao, COSMETICO_DO_SENNA)) {
+    const senna = receberCosmetico(inventario, raridade, valor);
+    if (senna) return senna;
+  }
+  if (!soPeca && raridade !== 'mitica' && valor < CHANCE_DE_COSMETICO) {
+    const cosmetico = receberCosmetico(inventario, raridade, valor / CHANCE_DE_COSMETICO);
+    if (cosmetico) return cosmetico;
+  }
+
+  // O resto da sorte escolhe a peça.
+  const daPeca =
+    soPeca || raridade === 'mitica'
+      ? valor
+      : Math.max(0, (valor - CHANCE_DE_COSMETICO) / (1 - CHANCE_DE_COSMETICO));
+  const indice = Math.min(CARTAS_DO_BAU.length - 1, Math.floor(daPeca * CARTAS_DO_BAU.length));
+  return receberCarta(inventario, CARTAS_DO_BAU[indice] as CartaDoBau, raridade);
+}
+
+/**
+ * Abre um baú: sorteia as raridades pela tabela dele (com as garantias) e uma
+ * peça ou um cosmético para cada carta. `sortear` devolve números de 0 a 1; na conta, eles
+ * saem do servidor.
+ */
+export function abrirBau(
+  inventario: InventarioDTO,
+  bau: Bau,
+  sortear: () => number,
+): { inventario: InventarioDTO; abertura: AberturaDTO } {
+  const oficina = oficinaDe(inventario);
+  const { raridades, garantida, garantia } = sortearCartas(oficina.garantia, bau, sortear);
+  let novo: InventarioDTO = {
+    ...inventario,
+    oficina: { ...oficina, garantia, abertos: oficina.abertos + 1 },
+  };
+  const cartas: CartaAbertaDTO[] = [];
+
+  for (const [indice, raridade] of raridades.entries()) {
+    const soPeca = indice === 0 && REGRAS_DOS_BAUS[bau].primeira !== undefined;
+    const recebida = receberSorteada(novo, raridade, sortear(), soPeca);
+    novo = recebida.inventario;
+    cartas.push(recebida.carta);
+  }
+
+  return { inventario: novo, abertura: { bau, cartas, garantida } };
+}
+
+/** Abre o baú guardado mais antigo (os que abrem na hora). Null sem baú. */
+export function abrirBauGuardado(inventario: InventarioDTO, sortear: () => number) {
+  const oficina = oficinaDe(inventario);
+  const [primeiro, ...baus] = oficina.baus;
+
+  return primeiro
+    ? abrirBau({ ...inventario, oficina: { ...oficina, baus } }, 'guardado', sortear)
+    : null;
 }
 
 /** Guarda baús novos (os que passam do máximo se perdem). */
@@ -208,60 +355,71 @@ export function ganharBaus(inventario: InventarioDTO, tipos: readonly TipoDeBau[
 
 export type ErroDaOficina =
   | 'NAO_TEM_A_PECA'
-  | 'RARIDADE_MAXIMA'
-  | 'FALTA_MAESTRIA'
-  | 'FALTAM_FRAGMENTOS'
+  | 'NIVEL_MAXIMO'
+  | 'FALTAM_CARTAS'
+  | 'CREDITOS_INSUFICIENTES'
   | 'RARIDADE_QUE_NAO_TEM';
 
-/** O que a forja da peça até a próxima raridade pede (null na mítica). */
-export function pedidoDaForja(inventario: InventarioDTO, categoria: IdDaCategoria, peca: string) {
-  const oficina = oficinaDe(inventario);
-  const chave = chaveDaPeca(categoria, peca);
-  const atual = oficina.raridades[chave] ?? 'comum';
-  const proxima = proximaRaridade(atual);
+/** O que o próximo nível de maestria da peça pede (null sem a peça ou no nível máximo). */
+export function pedidoDaMaestria(inventario: InventarioDTO, chave: string) {
+  const nivel = inventario.pecas[chave];
+  if (nivel === undefined || nivel >= NIVEL_MAXIMO_DA_PECA) return null;
 
-  if (!proxima) return null;
+  const oficina = oficinaDe(inventario);
+  const cartas = cartasDaPeca(oficina, chave);
+  const precisa = CARTAS_DA_MAESTRIA[nivel + 1] ?? 0;
+  const faltam = Math.max(0, precisa - cartas);
 
   return {
-    de: atual,
-    para: proxima,
-    fragmentos: DADOS_DA_RARIDADE[proxima].forja,
-    maestria: DADOS_DA_RARIDADE[proxima].maestria,
-    temMaestria:
-      nivelDaMaestria(oficina.maestria[chave] ?? 0) >= DADOS_DA_RARIDADE[proxima].maestria,
-    temFragmentos: oficina.fragmentos >= DADOS_DA_RARIDADE[proxima].forja,
+    para: nivel + 1,
+    cartas,
+    precisa,
+    faltam,
+    creditos: CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0,
+    /** Fragmentos que completam as cartas que faltam. */
+    fragmentos: faltam * FRAGMENTOS_POR_CARTA,
+    completaComFragmentos: faltam > 0 && oficina.fragmentos >= faltam * FRAGMENTOS_POR_CARTA,
   };
 }
 
-/** Forja a peça até a próxima raridade: gasta fragmentos e pede maestria. */
-export function forjar(
+/**
+ * Sobe a maestria da peça: gasta as cartas repetidas e os créditos do nível.
+ * Com `comFragmentos`, os fragmentos completam as cartas que faltam. No nível
+ * máximo, as cartas que sobraram viram fragmentos.
+ */
+export function tentarSubirMaestria(
   inventario: InventarioDTO,
-  categoria: IdDaCategoria,
-  peca: string,
-  gratis = false,
-): { inventario: InventarioDTO; raridade: Raridade } | { erro: ErroDaOficina } {
-  const chave = chaveDaPeca(categoria, peca);
+  creditos: number,
+  chave: string,
+  { comFragmentos = false, gratis = false } = {},
+): { inventario: InventarioDTO; creditos: number; nivel: number } | { erro: ErroDaOficina } {
   if (!(chave in inventario.pecas)) return { erro: 'NAO_TEM_A_PECA' };
 
-  const pedido = pedidoDaForja(inventario, categoria, peca);
-  if (!pedido) return { erro: 'RARIDADE_MAXIMA' };
-  if (!gratis && !pedido.temMaestria) return { erro: 'FALTA_MAESTRIA' };
-  if (!gratis && !pedido.temFragmentos) return { erro: 'FALTAM_FRAGMENTOS' };
+  const pedido = pedidoDaMaestria(inventario, chave);
+  if (!pedido) return { erro: 'NIVEL_MAXIMO' };
+  if (!gratis && pedido.faltam > 0 && !(comFragmentos && pedido.completaComFragmentos)) {
+    return { erro: 'FALTAM_CARTAS' };
+  }
+  if (!gratis && creditos < pedido.creditos) return { erro: 'CREDITOS_INSUFICIENTES' };
 
   const oficina = oficinaDe(inventario);
-  const emUso = semAChave(oficina.emUso, chave);
-  const doAlbum = chaveDoAlbum(categoria, peca, pedido.para);
+  const sobra = gratis ? pedido.cartas : Math.max(0, pedido.cartas - pedido.precisa);
+  const noMaximo = pedido.para >= NIVEL_MAXIMO_DA_PECA;
+  const cartas = semAChave(oficina.cartas ?? {}, chave);
 
   return {
-    raridade: pedido.para,
+    nivel: pedido.para,
+    creditos: creditos - (gratis ? 0 : pedido.creditos),
     inventario: {
       ...inventario,
+      pecas: { ...inventario.pecas, [chave]: pedido.para },
       oficina: {
         ...oficina,
-        raridades: { ...oficina.raridades, [chave]: pedido.para },
-        emUso,
-        fragmentos: oficina.fragmentos - (gratis ? 0 : pedido.fragmentos),
-        album: oficina.album.includes(doAlbum) ? oficina.album : [...oficina.album, doAlbum],
+        cartas: sobra > 0 && !noMaximo ? { ...cartas, [chave]: sobra } : cartas,
+        fragmentos:
+          oficina.fragmentos -
+          (gratis ? 0 : pedido.fragmentos) +
+          (noMaximo ? sobra * FRAGMENTOS_POR_CARTA : 0),
       },
     },
   };
@@ -287,17 +445,29 @@ export function usarRaridade(
   return { inventario: { ...inventario, oficina: { ...oficina, emUso } } };
 }
 
-/** Na venda, a carta rara volta como fragmentos (a maestria fica: é o que a pessoa aprendeu). */
+/** A peça saiu de um baú (a venda dela não devolve o preço de compra). */
+export function saiuDeBau(inventario: InventarioDTO, chave: string) {
+  return oficinaDe(inventario).ganhas?.includes(chave) ?? false;
+}
+
+/** Na venda, a raridade e as cartas voltam como fragmentos (a rodagem fica). */
 export function venderNaOficina(inventario: InventarioDTO, chave: string) {
   const oficina = oficinaDe(inventario);
   const raridade = oficina.raridades[chave];
-  const raridades = semAChave(oficina.raridades, chave);
-  const emUso = semAChave(oficina.emUso, chave);
-  const fragmentos = raridade ? DADOS_DA_RARIDADE[raridade].repetida : 0;
+  const fragmentos =
+    (raridade ? DADOS_DA_RARIDADE[raridade].repetida : 0) +
+    cartasDaPeca(oficina, chave) * FRAGMENTOS_POR_CARTA;
 
   return {
     fragmentos,
-    oficina: { ...oficina, raridades, emUso, fragmentos: oficina.fragmentos + fragmentos },
+    oficina: {
+      ...oficina,
+      raridades: semAChave(oficina.raridades, chave),
+      emUso: semAChave(oficina.emUso, chave),
+      cartas: semAChave(oficina.cartas ?? {}, chave),
+      ganhas: (oficina.ganhas ?? []).filter((item) => item !== chave),
+      fragmentos: oficina.fragmentos + fragmentos,
+    },
   };
 }
 
@@ -338,7 +508,7 @@ export const ganhoDeMaestriaSchema = z.object({
 
 export type GanhoDeMaestriaDTO = z.infer<typeof ganhoDeMaestriaSchema>;
 
-/** Soma as voltas da corrida na maestria das peças pagas do carro que a pessoa tem. */
+/** Soma as voltas da corrida na rodagem das peças pagas do carro que a pessoa tem. */
 export function ganharMaestria(
   inventario: InventarioDTO,
   montagem: Partial<Montagem>,
@@ -368,12 +538,15 @@ export function ganharMaestria(
   return { inventario: { ...inventario, oficina: { ...oficina, maestria } }, ganhos };
 }
 
-/** O que a corrida rendeu na Oficina, para a tela do fim. */
+/** O que a corrida rendeu na oficina, para a tela do fim. */
 export const oficinaDaCorridaSchema = z.object({
-  baus: z.array(z.enum(TIPOS_DE_BAU)),
+  /** O baú que foi para uma vaga (null: abandonou ou não havia vaga livre). */
+  bau: z.enum(BAUS_DE_CORRIDA).nullable(),
+  /** Ganhou um baú, mas as 4 vagas estavam cheias. */
+  semVaga: z.boolean(),
   maestria: z.array(ganhoDeMaestriaSchema),
-  /** Baús fechados esperando depois desta corrida. */
-  fechados: z.number().int(),
+  /** Vagas de baú ocupadas depois desta corrida. */
+  vagas: z.number().int(),
 });
 
 export type OficinaDaCorridaDTO = z.infer<typeof oficinaDaCorridaSchema>;
@@ -383,11 +556,3 @@ export const pedidoDaRaridadeSchema = z.object({
   peca: z.string().max(40),
   raridade: z.enum(RARIDADES),
 });
-
-/** A resposta de abrir um baú: a carteira nova e a carta que saiu. */
-export const respostaDaAberturaSchema = z.object({
-  carteira: carteiraSchema,
-  abertura: aberturaSchema,
-});
-
-export type RespostaDaAberturaDTO = z.infer<typeof respostaDaAberturaSchema>;

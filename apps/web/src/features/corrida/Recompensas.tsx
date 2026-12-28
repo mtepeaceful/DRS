@@ -14,7 +14,7 @@ const TEXTOS = {
     combo: (combo: number) => `Combo máximo ×${combo}`,
     xp: (xp: number) => `+${xp} XP`,
     creditos: (creditos: number) => `+${creditos} CR`,
-    missaoFeita: 'Missão cumprida',
+    missaoFeita: 'Contrato do dia',
     sequencia: (dias: number, creditos: number) =>
       `${dias} ${dias === 1 ? 'dia' : 'dias'} seguidos: +${creditos} CR`,
     nivel: (nivel: number) => `Nível ${nivel}`,
@@ -26,7 +26,7 @@ const TEXTOS = {
     combo: (combo: number) => `Best combo ×${combo}`,
     xp: (xp: number) => `+${xp} XP`,
     creditos: (creditos: number) => `+${creditos} CR`,
-    missaoFeita: 'Mission complete',
+    missaoFeita: 'Daily contract',
     sequencia: (dias: number, creditos: number) => `${dias}-day streak: +${creditos} CR`,
     nivel: (nivel: number) => `Level ${nivel}`,
     subiu: (nivel: number) => `Level up: ${nivel}!`,
@@ -114,13 +114,13 @@ const TEXTOS_DO_CHIP = {
     rotulo: 'Seu progresso',
     nivel: (nivel: number) => `Nível ${nivel}`,
     sequencia: (dias: number) => `🔥 ${dias} ${dias === 1 ? 'dia' : 'dias'}`,
-    missoes: (feitas: number, total: number) => `Missões de hoje ${feitas}/${total}`,
+    missoes: (feitas: number, total: number) => `Contratos de hoje ${feitas}/${total}`,
   },
   en: {
     rotulo: 'Your progress',
     nivel: (nivel: number) => `Level ${nivel}`,
     sequencia: (dias: number) => `🔥 ${dias}-day streak`,
-    missoes: (feitas: number, total: number) => `Today’s missions ${feitas}/${total}`,
+    missoes: (feitas: number, total: number) => `Today’s contracts ${feitas}/${total}`,
   },
 };
 

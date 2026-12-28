@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Oficina Lendária: a raridade das peças. Cada peça paga da garagem é uma
+ * A raridade das peças e as tabelas dos baús. Cada peça paga da garagem é uma
  * carta, e a carta tem raridade. Raridade maior aumenta o lado bom da peça
  * (o lado ruim fica igual) e custa mais no teto de gastos: um carro todo
  * mítico não cabe, então escolher onde pôr a mítica é o jogo.
@@ -16,22 +16,18 @@ export interface DadosDaRaridade {
   efeito: number;
   /** Quanto a carta soma no teto de gastos (US$ mi). */
   teto: number;
-  /** Chance de sair num baú (somam 1). */
-  chance: number;
-  /** Fragmentos que uma carta repetida desta raridade vira. */
+  /** Cartas que a repetida desta raridade soma na peça (a maestria pede cartas). */
+  copias: number;
+  /** Fragmentos que a repetida vira quando a peça já está no nível máximo (e na venda). */
   repetida: number;
-  /** Fragmentos para forjar a peça até esta raridade (a partir da anterior). */
-  forja: number;
-  /** Nível de maestria que a forja até esta raridade pede. */
-  maestria: number;
 }
 
 export const DADOS_DA_RARIDADE: Record<Raridade, DadosDaRaridade> = {
-  comum: { efeito: 1, teto: 0, chance: 0.684, repetida: 10, forja: 0, maestria: 1 },
-  rara: { efeito: 1.15, teto: 0.5, chance: 0.25, repetida: 25, forja: 60, maestria: 1 },
-  epica: { efeito: 1.3, teto: 1, chance: 0.05, repetida: 60, forja: 150, maestria: 2 },
-  lendaria: { efeito: 1.45, teto: 1.5, chance: 0.012, repetida: 150, forja: 400, maestria: 3 },
-  mitica: { efeito: 1.6, teto: 2, chance: 0.004, repetida: 400, forja: 1000, maestria: 5 },
+  comum: { efeito: 1, teto: 0, copias: 1, repetida: 10 },
+  rara: { efeito: 1.15, teto: 0.5, copias: 2, repetida: 25 },
+  epica: { efeito: 1.3, teto: 1, copias: 5, repetida: 60 },
+  lendaria: { efeito: 1.45, teto: 1.5, copias: 12, repetida: 150 },
+  mitica: { efeito: 1.6, teto: 2, copias: 30, repetida: 400 },
 };
 
 export function indiceDaRaridade(raridade: Raridade) {
@@ -42,13 +38,43 @@ export function maiorRaridade(a: Raridade, b: Raridade): Raridade {
   return indiceDaRaridade(a) >= indiceDaRaridade(b) ? a : b;
 }
 
-export function proximaRaridade(raridade: Raridade): Raridade | null {
-  return RARIDADES[indiceDaRaridade(raridade) + 1] ?? null;
-}
-
+/**
+ * Os baús que ficam guardados e abrem na hora: os de boas-vindas, os de teste
+ * (god mode) e os que a pessoa já tinha antes das vagas com tempo.
+ */
 export const TIPOS_DE_BAU = ['boas-vindas', 'dia', 'missao', 'gp', 'teste'] as const;
 
 export type TipoDeBau = (typeof TIPOS_DE_BAU)[number];
+
+/** Os baús da progressão diária: cada um tem a sua tabela de chances. */
+export const BAUS = ['diario', 'comum', 'patrocinador', 'ouro', 'lendario', 'guardado'] as const;
+
+export type Bau = (typeof BAUS)[number];
+
+export interface RegraDoBau {
+  /** Quantas cartas saem. */
+  cartas: number;
+  /** A chance de cada raridade, por carta (somam 1). A mítica só sai pela garantia. */
+  chances: Record<Raridade, number>;
+  /** A primeira carta tem uma tabela só dela (o Lendário garante épica ou lendária). */
+  primeira?: Record<Raridade, number>;
+}
+
+const CHANCES_COMUNS = { comum: 0.8, rara: 0.18, epica: 0.02, lendaria: 0, mitica: 0 };
+const CHANCES_DE_OURO = { comum: 0.5, rara: 0.4, epica: 0.09, lendaria: 0.01, mitica: 0 };
+
+export const REGRAS_DOS_BAUS: Record<Bau, RegraDoBau> = {
+  diario: { cartas: 3, chances: CHANCES_COMUNS },
+  comum: { cartas: 3, chances: CHANCES_COMUNS },
+  patrocinador: { cartas: 5, chances: CHANCES_DE_OURO },
+  ouro: { cartas: 6, chances: CHANCES_DE_OURO },
+  lendario: {
+    cartas: 12,
+    chances: CHANCES_DE_OURO,
+    primeira: { comum: 0, rara: 0, epica: 0.8, lendaria: 0.2, mitica: 0 },
+  },
+  guardado: { cartas: 1, chances: CHANCES_DE_OURO },
+};
 
 /** A cada tantos baús, uma carta pelo menos desta raridade sai garantida. */
 export const GARANTIA_DOS_BAUS = { epica: 10, lendaria: 40, mitica: 150 } as const;
@@ -74,7 +100,11 @@ export const oficinaSchema = z.object({
   raridades: z.record(chave, z.enum(RARIDADES)),
   /** A raridade escolhida para correr, quando é menor que a maior (para caber no teto). */
   emUso: z.record(chave, z.enum(RARIDADES)),
-  /** Voltas corridas com cada peça (a maestria). */
+  /** Cartas juntas de cada peça para o próximo nível de maestria (sem a chave: nenhuma). */
+  cartas: z.record(chave, z.number().int().min(0)).optional(),
+  /** Peças que saíram de baú: a venda delas não devolve o preço de compra. */
+  ganhas: z.array(chave).max(200).optional(),
+  /** Voltas corridas com cada peça (a rodagem). */
   maestria: z.record(chave, z.number().int().min(0)),
   fragmentos: z.number().int().min(0),
   baus: z.array(bauSchema).max(MAXIMO_DE_BAUS),
@@ -129,9 +159,15 @@ export function bonusDaRaridade<A extends string>(
   return bonus;
 }
 
-/* --------------------------------- Maestria --------------------------------- */
+/* --------------------------------- Rodagem ---------------------------------- */
 
-/** Voltas com a peça para chegar a cada nível de maestria (1 a 5). */
+/**
+ * As voltas corridas com a peça (na tela, "rodagem"; no código, a maestria de
+ * pista): somam no atributo forte dela durante a corrida. O nível da peça é
+ * outra conta: sobe com cartas e créditos.
+ */
+
+/** Voltas com a peça para chegar a cada nível (1 a 5). */
 export const VOLTAS_DA_MAESTRIA = [0, 0, 150, 450, 1000, 2000] as const;
 
 export const MAESTRIA_MAXIMA = 5;
@@ -156,9 +192,4 @@ export function barraDaMaestria(voltas: number) {
     doNivel: fim === undefined ? null : fim - inicio,
     faltam: fim === undefined ? null : fim - voltas,
   };
-}
-
-/** Evoluir a peça até o nível N pede maestria N − 1. */
-export function maestriaParaEvoluir(nivelDaPeca: number) {
-  return Math.max(1, nivelDaPeca - 1);
 }

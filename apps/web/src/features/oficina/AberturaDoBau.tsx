@@ -1,0 +1,215 @@
+import {
+  type AberturaDTO,
+  type Bau as TipoDoBau,
+  type CartaAbertaDTO,
+  type IdDaCategoria,
+  indiceDaRaridade,
+} from '@drs/contracts';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import type { ModeloDoSite } from '../garagem/modelos';
+import { preferePoucoMovimento } from '../garagem/suporte';
+import styles from './AberturaDoBau.module.css';
+import { Bau } from './Bau';
+import {
+  CORES_DAS_RARIDADES,
+  CORES_DOS_BAUS,
+  fotoDaPeca,
+  nomeDaCategoria,
+  nomeDaPeca,
+  NOMES_DAS_RARIDADES,
+  NOMES_DOS_BAUS,
+} from './cartas';
+import { cosmeticoNaTela } from './cosmeticos';
+
+const TEXTOS = {
+  pt: {
+    nova: 'PEÇA NOVA!',
+    subiu: 'FICOU MAIS FORTE!',
+    cartas: (n: number) => (n === 1 ? '+1 carta' : `+${n} cartas`),
+    fragmentos: (n: number) => `+${n} ◆`,
+    naColecao: 'NOVO ITEM!',
+    garantida: 'Garantida',
+    guardada: (carro: string) =>
+      `Não coube no teto do carro "${carro}". Ela está guardada: troque quando quiser.`,
+    continuar: 'Continuar',
+    outro: (n: number) => `Abrir outro (${n})`,
+    mostrar: 'Mostrar tudo',
+  },
+  en: {
+    nova: 'NEW PART!',
+    subiu: 'IT GOT STRONGER!',
+    cartas: (n: number) => (n === 1 ? '+1 card' : `+${n} cards`),
+    fragmentos: (n: number) => `+${n} ◆`,
+    naColecao: 'NEW ITEM!',
+    garantida: 'Guaranteed',
+    guardada: (carro: string) =>
+      `It did not fit the cost cap of "${carro}". It is stored: swap it whenever you like.`,
+    continuar: 'Continue',
+    outro: (n: number) => `Open another (${n})`,
+    mostrar: 'Show all',
+  },
+};
+
+/** O baú treme por este tempo e as cartas saem com este intervalo (ms). */
+const TEMPO_DO_TREMOR = 900;
+const ENTRE_AS_CARTAS = 380;
+
+interface Props {
+  bau: TipoDoBau;
+  /** null enquanto o servidor sorteia. */
+  abertura: AberturaDTO | null;
+  modelo: ModeloDoSite;
+  /** Quantos baús iguais ainda dá para abrir. */
+  restantes: number;
+  aoAbrirOutro: () => void;
+  aoFechar: () => void;
+}
+
+/** O momento do baú: ele treme, abre e solta as cartas uma a uma, a melhor por último. */
+export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, aoFechar }: Props) {
+  const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  const janela = useRef<HTMLDialogElement>(null);
+  const [calmo] = useState(preferePoucoMovimento);
+  const [tremeu, setTremeu] = useState(calmo);
+  const [viradas, setViradas] = useState(0);
+  const cartas = useMemo(
+    () =>
+      [...(abertura?.cartas ?? [])].sort(
+        (a, b) => indiceDaRaridade(a.raridade) - indiceDaRaridade(b.raridade),
+      ),
+    [abertura],
+  );
+  const aberto = tremeu && abertura !== null;
+  const visiveis = !aberto ? 0 : calmo ? cartas.length : viradas;
+  const acabou = aberto && visiveis >= cartas.length;
+  const melhor = cartas.at(-1)?.raridade ?? 'comum';
+
+  useEffect(() => {
+    const elemento = janela.current;
+    if (!elemento || elemento.open) return;
+    // showModal deixa o resto da página fora do teclado e do leitor de tela.
+    if (typeof elemento.showModal === 'function') elemento.showModal();
+    else elemento.setAttribute('open', '');
+  }, []);
+
+  useEffect(() => {
+    if (tremeu) return;
+    const relogio = window.setTimeout(() => setTremeu(true), TEMPO_DO_TREMOR);
+    return () => window.clearTimeout(relogio);
+  }, [tremeu]);
+
+  useEffect(() => {
+    if (!aberto || visiveis >= cartas.length) return;
+    const relogio = window.setTimeout(() => setViradas((quantas) => quantas + 1), ENTRE_AS_CARTAS);
+    return () => window.clearTimeout(relogio);
+  }, [aberto, visiveis, cartas.length]);
+
+  useEffect(() => {
+    if (acabou) janela.current?.querySelector<HTMLButtonElement>('[data-seguir]')?.focus();
+  }, [acabou]);
+
+  return createPortal(
+    <dialog
+      ref={janela}
+      className={styles.janela}
+      aria-label={NOMES_DOS_BAUS[idioma][bau]}
+      style={
+        { '--cor': acabou ? CORES_DAS_RARIDADES[melhor] : CORES_DOS_BAUS[bau] } as CSSProperties
+      }
+      onCancel={(evento) => {
+        evento.preventDefault();
+        if (acabou) aoFechar();
+      }}
+      onClick={() => {
+        // Tocar em qualquer lugar mostra o resto das cartas na hora.
+        if (aberto && !acabou) setViradas(cartas.length);
+      }}
+    >
+      <div className={styles.raios} data-aceso={aberto || undefined} aria-hidden="true" />
+      <div className={styles.conteudo}>
+        <div className={aberto ? styles.bauPequeno : styles.bauTremendo}>
+          <Bau tipo={bau} aberto={aberto} />
+        </div>
+        <h2 className={styles.titulo}>{NOMES_DOS_BAUS[idioma][bau]}</h2>
+        {aberto && (
+          <ul className={styles.cartas} data-quantas={cartas.length > 6 ? 'muitas' : undefined}>
+            {cartas.slice(0, visiveis).map((carta, indice) => (
+              <CartaQueSaiu key={indice} carta={carta} modelo={modelo} />
+            ))}
+          </ul>
+        )}
+        {aberto && !acabou && (
+          <button type="button" className={styles.pular} onClick={() => setViradas(cartas.length)}>
+            {t.mostrar}
+          </button>
+        )}
+        {acabou && (
+          <div className={styles.botoes}>
+            {restantes > 0 && (
+              <button type="button" data-seguir className={styles.outro} onClick={aoAbrirOutro}>
+                {t.outro(restantes)}
+              </button>
+            )}
+            <button type="button" data-seguir className={styles.continuar} onClick={aoFechar}>
+              {t.continuar}
+            </button>
+          </div>
+        )}
+      </div>
+    </dialog>,
+    document.body,
+  );
+}
+
+/** Uma carta virada: a peça no carro da pessoa (ou o cosmético) e o que ela rendeu. */
+function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: ModeloDoSite }) {
+  const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  const estilo = { '--r': CORES_DAS_RARIDADES[carta.raridade] } as CSSProperties;
+  const especial = indiceDaRaridade(carta.raridade) >= indiceDaRaridade('epica');
+  const raridade = NOMES_DAS_RARIDADES[idioma][carta.raridade];
+
+  if (carta.tipo === 'cosmetico') {
+    const { nome, classe, cores } = cosmeticoNaTela(carta.id, idioma);
+    return (
+      <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
+        <span
+          className={styles.amostra}
+          aria-hidden="true"
+          style={cores ? { background: `linear-gradient(115deg, ${cores.join(', ')})` } : undefined}
+        >
+          {!cores && nome}
+        </span>
+        <small className={styles.raridade}>{raridade}</small>
+        <strong>{nome}</strong>
+        <span className={styles.onde}>{classe}</span>
+        <em data-novo={!carta.repetida || undefined}>
+          {carta.repetida ? t.fragmentos(carta.fragmentos) : t.naColecao}
+        </em>
+      </li>
+    );
+  }
+
+  const categoria = carta.categoria as IdDaCategoria;
+  return (
+    <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
+      <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
+      <small className={styles.raridade}>{raridade}</small>
+      <strong>{nomeDaPeca(categoria, carta.peca, idioma)}</strong>
+      <span className={styles.onde}>{nomeDaCategoria(categoria, idioma)}</span>
+      <em data-novo={carta.resultado !== 'repetida' || undefined}>
+        {carta.resultado === 'nova'
+          ? t.nova
+          : carta.resultado === 'subiu'
+            ? t.subiu
+            : carta.cartas > 0
+              ? t.cartas(carta.cartas)
+              : t.fragmentos(carta.fragmentos)}
+      </em>
+      {carta.guardada && <span className={styles.aviso}>{t.guardada(carta.guardada)}</span>}
+    </li>
+  );
+}

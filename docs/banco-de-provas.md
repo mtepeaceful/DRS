@@ -39,6 +39,9 @@ s/v = segundos por volta no ritmo de voltas limpas (negativo = mais rápido). pp
 | balanco-de-freio/tras             | −0.00    | −0.01     | +0.06       | −0.2     | 0.0       | +0.00     | −0.2       | −0.4        | ok        |
 | diferencial/aberto                | +0.00    | −0.05     | −0.10       | +0.8     | 0.0       | +0.01     | −0.1       | −0.1        | ok        |
 | diferencial/travado               | −0.07    | −0.01     | +0.04       | +0.2     | 0.0       | +0.00     | −0.6       | +0.4        | ok        |
+| rodas/leves                       | −0.08    | −0.09     | −0.13       | +1.2     | 0.0       | +0.00     | −0.0       | −0.2        | ok        |
+| rodas/aquecimento                 | −0.03    | −0.10     | −0.10       | +1.1     | 0.0       | +0.00     | −1.7       | −0.2        | ok        |
+| rodas/rigidas                     | −0.11    | −0.14     | −0.22       | +1.9     | 0.0       | +0.00     | −3.1       | +0.1        | ok        |
 
 ## Carro do usuário sem peças (no automático, piloto neutro)
 
@@ -50,4 +53,4 @@ Meta: McLaren ~8º–12º, Cadillac ~18º–20º, Williams entre os dois (24 car
 | williams     | 15.7          | 0         | 12       | 0          |
 | cadillac     | 18.4          | 0         | 0        | 0          |
 
-Dominantes: 0 · Inúteis: 0 · 86.3 s
+Dominantes: 0 · Inúteis: 0 · 83.4 s

@@ -1,8 +1,10 @@
-import type { CarteiraDTO, PedidoDaLojaDTO } from '@drs/contracts';
+import type { CarteiraDTO, PedidoDaLojaDTO, PedidoDeEvolucaoDTO } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pedir, useUsuario } from '../conta/api';
 
 export const CHAVE_DA_CARTEIRA = ['conta', 'carteira'] as const;
+/** O painel da progressão diária (features/oficina). */
+export const CHAVE_DO_DIARIO = ['conta', 'diario'] as const;
 
 /** Os créditos e as peças de quem entrou. Sem conta, `null`. */
 export function useCarteira() {
@@ -25,9 +27,13 @@ export function useLoja() {
   const queryClient = useQueryClient();
   const aoMudar = (carteira: CarteiraDTO) => queryClient.setQueryData(CHAVE_DA_CARTEIRA, carteira);
   const peca = useMutation({
-    mutationFn: ({ acao, ...pedido }: PedidoDaLojaDTO & { acao: Acao }) =>
+    mutationFn: ({ acao, ...pedido }: (PedidoDaLojaDTO | PedidoDeEvolucaoDTO) & { acao: Acao }) =>
       pedir<CarteiraDTO>(`/loja/${acao}`, pedido),
-    onSuccess: aoMudar,
+    onSuccess: (carteira) => {
+      aoMudar(carteira);
+      // Melhorar uma peça conta num contrato do dia.
+      void queryClient.invalidateQueries({ queryKey: CHAVE_DO_DIARIO });
+    },
   });
   const base = useMutation({
     mutationFn: (equipe: string) => pedir<CarteiraDTO>('/loja/base', { equipe }),

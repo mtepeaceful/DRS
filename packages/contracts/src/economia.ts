@@ -15,6 +15,7 @@ import {
   regraDaPeca,
   semRetornoDecrescente,
 } from './garagem.js';
+import { diarioSchema } from './diario.js';
 import { bonusDaRaridade, DADOS_DA_RARIDADE, oficinaSchema, raridadeEmUso } from './raridade.js';
 
 /**
@@ -37,6 +38,12 @@ export const PRECO_DE_OUTRA_BASE = 1000;
 export const BASES_GRATIS = 2;
 
 export const NIVEL_MAXIMO_DA_PECA = 5;
+
+/** Cartas da peça que cada nível de maestria pede (além dos créditos). */
+export const CARTAS_DA_MAESTRIA: Record<number, number> = { 2: 5, 3: 10, 4: 20, 5: 40 };
+
+/** Um fragmento não é carta, mas tantos deles valem uma carta de qualquer peça. */
+export const FRAGMENTOS_POR_CARTA = 10;
 
 /** Quanto custa levar a peça a cada nível (o 1 vem com a compra). */
 export const CUSTO_DA_EVOLUCAO: Record<number, number> = { 2: 250, 3: 500, 4: 850, 5: 1400 };
@@ -89,8 +96,12 @@ export const inventarioSchema = z.object({
   pecas: z.record(z.string().max(60), z.number().int().min(1).max(NIVEL_MAXIMO_DA_PECA)),
   /** Equipes liberadas como base. As primeiras (BASES_GRATIS) saem de graça. */
   bases: z.array(z.string().max(40)).max(20),
-  /** A Oficina Lendária: raridades, maestria, fragmentos e baús (sem ela: nada ainda). */
+  /** A oficina: raridades, cartas, rodagem, fragmentos e baús (sem ela: nada ainda). */
   oficina: oficinaSchema.optional(),
+  /** A progressão diária: baú grátis, check-in, contratos, loja do dia e vagas de baú. */
+  diario: diarioSchema.optional(),
+  /** Pinturas, acabamentos e decalques que saíram dos baús: o id e quantos. */
+  colecao: z.record(z.string().max(60), z.number().int().min(1)).optional(),
 });
 
 export type InventarioDTO = z.infer<typeof inventarioSchema>;
@@ -126,9 +137,12 @@ export function baseLiberada(inventario: InventarioDTO, equipe: string) {
   return inventario.bases.includes(equipe) || inventario.bases.length < BASES_GRATIS;
 }
 
-/** O que a venda devolve: metade da compra e das evoluções pagas. */
-export function valorDeVenda(peca: RegraDaPeca, nivel: number) {
-  let pago = precoDaPeca(peca);
+/**
+ * O que a venda devolve: metade da compra e das evoluções pagas. A peça que
+ * saiu de um baú não foi comprada: só as evoluções voltam.
+ */
+export function valorDeVenda(peca: RegraDaPeca, nivel: number, saiuDeBau = false) {
+  let pago = saiuDeBau ? 0 : precoDaPeca(peca);
 
   for (let atual = 2; atual <= nivel; atual += 1) {
     pago += CUSTO_DA_EVOLUCAO[atual] ?? 0;
@@ -199,7 +213,7 @@ export function atributosComEvolucoes(
     }
 
     if (!pecaGratis(peca)) {
-      // A raridade aumenta o lado bom da peça (Oficina Lendária).
+      // A raridade aumenta o lado bom da peça (Oficina).
       const raridade = raridadeEmUso(inventario.oficina, chaveDaPeca(id, peca.id));
       for (const [atributo, extra] of Object.entries(bonusDaRaridade(peca.efeito, raridade)) as [
         Atributo,
@@ -308,5 +322,12 @@ export const pedidoDaLojaSchema = z.object({
   categoria: z.string().max(40),
   peca: z.string().max(40),
 });
+
+/** Subir a maestria: `comFragmentos` completa as cartas que faltam. */
+export const pedidoDeEvolucaoSchema = pedidoDaLojaSchema.extend({
+  comFragmentos: z.boolean().optional(),
+});
+
+export type PedidoDeEvolucaoDTO = z.infer<typeof pedidoDeEvolucaoSchema>;
 
 export type PedidoDaLojaDTO = z.infer<typeof pedidoDaLojaSchema>;

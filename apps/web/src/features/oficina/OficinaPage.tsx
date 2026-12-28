@@ -1,669 +1,484 @@
 import {
   type AberturaDTO,
-  barraDaMaestria,
-  CARTAS_DO_ALBUM,
-  CARTAS_DO_BAU,
-  chaveDaPeca,
-  chaveDoAlbum,
+  ATRIBUTOS_DA_PROGRESSAO,
+  type Bau as TipoDoBau,
   type CarteiraDTO,
-  faltaParaAGarantia,
-  GARANTIA_DOS_BAUS,
-  type IdDaCategoria,
-  indiceDaRaridade,
+  COMPONENTES,
+  type IdDoComponente,
   oficinaDe,
-  pedidoDaForja,
-  RARIDADES,
-  type Raridade,
-  raridadeEmUso,
-  type TipoDeBau,
 } from '@drs/contracts';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import botao from '../../shared/ui/botao.module.css';
+import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
-import { useCarteira } from '../montagem/loja';
-import { useOficina } from './api';
-import { Carta } from './Carta';
-import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES, nomeDaCategoria, nomeDaPeca } from './cartas';
+import type { Angulo, Garagem } from '../garagem/cena';
+import { FotoDoCarro } from '../garagem/FotoDoCarro';
+import { temWebgl } from '../garagem/suporte';
+import { useCarteira, useLoja } from '../montagem/loja';
+import { useMeusCarros } from '../montagem/meus-carros';
+import { Montagem3D } from '../montagem/Montagem3D';
+import { pinturaDe } from '../montagem/pintura-do-carro';
+import { AberturaDoBau } from './AberturaDoBau';
+import { type AcaoDiaria, useAcaoDiaria, useDiario, useOficina } from './api';
+import { Bau } from './Bau';
+import {
+  carroDaGaragem,
+  comAPeca,
+  comparar,
+  mudancas,
+  type NumerosDoCarro,
+  type PecaNaTela,
+  pecasDoComponente,
+} from './carro-da-garagem';
+import { FUNDO_DA_GARAGEM, nomeDoAtributo, NOMES_DOS_COMPONENTES } from './cartas';
+import { Colecao } from './Colecao';
+import { LojaDoDia } from './LojaDoDia';
 import styles from './Oficina.module.css';
+import { AcaoDaPeca, FilaDePecas } from './PecasDoComponente';
+import { PremiosDoDia } from './PremiosDoDia';
+import { VagasDeBau } from './VagasDeBau';
 
 const TEXTOS = {
   pt: {
-    titulo: 'Oficina Lendária',
-    resumo:
-      'Cada peça é uma carta. Corra para ganhar baús, abra, junte raridades, forje as suas peças favoritas e complete o álbum. Peça rara é mais forte, mas pesa mais no teto de gastos.',
-    entrar: 'Entre para ganhar baús e montar a sua coleção.',
-    entrarBotao: 'Entrar',
-    baus: 'Baús fechados',
-    fragmentos: 'Fragmentos',
-    album: 'Álbum',
-    abertos: 'Baús abertos',
-    abrir: 'Abrir baú',
-    semBau: 'Sem baú agora. Corra: a 1ª corrida do dia, cada missão e cada objetivo de GP dão um.',
-    garantia: 'Garantia',
-    faltam: (n: number, raridade: string) =>
-      n <= 1 ? `${raridade} garantida no próximo baú!` : `${raridade} garantida em ${n} baús`,
-    tipos: {
-      'boas-vindas': 'Baú de boas-vindas',
-      dia: 'Baú do dia',
-      missao: 'Baú de missão',
-      gp: 'Baú do GP',
-      teste: 'Baú de teste',
-    } satisfies Record<TipoDeBau, string>,
-    nova: 'NOVA PEÇA!',
-    subiu: (de: string, para: string) => `SUBIU! ${de} → ${para}`,
-    repetida: (n: number) => `Repetida: +${n} fragmentos`,
-    garantida: 'Garantida',
-    albumNovo: 'Nova no álbum',
-    guardada: (carro: string) =>
-      `Não cabe no teto do carro "${carro}": a anterior continua correndo. Troque quando quiser.`,
-    abrirOutro: (n: number) => `Abrir outro (${n})`,
-    fechar: 'Fechar',
-    tocar: 'Toque para abrir',
-    suasCartas: 'Suas cartas',
-    semCartas: 'Você ainda não tem peças. Abra um baú ou compre na garagem.',
-    maestria: (nivel: number) => `Maestria ${nivel}`,
-    maestriaFaltam: (voltas: number) => `faltam ${voltas.toLocaleString('pt-BR')} voltas`,
-    maestriaMaxima: 'Maestria máxima',
-    forjar: (raridade: string, n: number) => `Forjar ${raridade} · ${n} fragmentos`,
-    pedeMaestria: (nivel: number) => `pede maestria ${nivel}`,
-    mitica: 'Mítica: o topo',
-    correndoCom: 'Correndo com',
-    nivel: (n: number) => `Nível ${n}/5`,
-    evoluir: 'Evoluir na garagem',
-    albumTitulo: 'Álbum',
-    albumResumo: (n: number, total: number) => `${n} de ${total} cartas`,
-    godMode: 'God mode: ganhar 10 baús de teste',
-    comoGanhar: 'Como ganhar baús',
-    fontes: [
-      '1ª corrida do dia: 1 baú',
-      'Cada missão do dia cumprida: 1 baú',
-      'Objetivo do chefe cumprido no GP da carreira: 1 baú',
-    ],
-    regras: [
-      'Peça nova vai direto para o inventário.',
-      'Raridade maior que a sua: a peça sobe e mantém o nível.',
-      'Repetida vira fragmentos para a forja.',
-      'Maestria sobe correndo com a peça (em dobro na pista que combina).',
-    ],
+    titulo: 'Peças e baús',
+    seuCarro: 'Seu carro',
+    exemplo: 'Carro de teste',
+    nota: 'Nota do carro',
+    creditos: 'Créditos',
+    fragmentos: 'Fragmentos: completam as cartas que faltam',
+    descricao: (carro: string) => `${carro} em 3D na garagem.`,
+    partes: 'Partes do carro',
+    loja: 'Loja do dia',
+    dica: 'dá para melhorar',
+    convite: 'Ganhe 3 baús agora',
+    conviteTexto: 'E mais um baú grátis todo dia.',
+    entrar: 'Entrar',
+    carta: '+1 carta!',
+    peca: 'Peça nova!',
+    melhorou: 'Melhorou!',
+    noCarro: 'No carro!',
   },
   en: {
-    titulo: 'Legendary Workshop',
-    resumo:
-      'Every part is a card. Race to earn crates, open them, collect rarities, forge your favourite parts and fill the album. Rare parts are stronger but weigh more on the cost cap.',
-    entrar: 'Sign in to earn crates and build your collection.',
-    entrarBotao: 'Sign in',
-    baus: 'Closed crates',
-    fragmentos: 'Shards',
-    album: 'Album',
-    abertos: 'Crates opened',
-    abrir: 'Open crate',
-    semBau:
-      'No crate right now. Race: your first race of the day, each mission and each GP goal give one.',
-    garantia: 'Guarantee',
-    faltam: (n: number, raridade: string) =>
-      n <= 1 ? `${raridade} guaranteed next crate!` : `${raridade} guaranteed in ${n} crates`,
-    tipos: {
-      'boas-vindas': 'Welcome crate',
-      dia: 'Daily crate',
-      missao: 'Mission crate',
-      gp: 'GP crate',
-      teste: 'Test crate',
-    } satisfies Record<TipoDeBau, string>,
-    nova: 'NEW PART!',
-    subiu: (de: string, para: string) => `UPGRADED! ${de} → ${para}`,
-    repetida: (n: number) => `Duplicate: +${n} shards`,
-    garantida: 'Guaranteed',
-    albumNovo: 'New in album',
-    guardada: (carro: string) =>
-      `It does not fit the cost cap of "${carro}": the previous one keeps racing. Swap when you like.`,
-    abrirOutro: (n: number) => `Open another (${n})`,
-    fechar: 'Close',
-    tocar: 'Tap to open',
-    suasCartas: 'Your cards',
-    semCartas: 'You have no parts yet. Open a crate or buy in the garage.',
-    maestria: (nivel: number) => `Mastery ${nivel}`,
-    maestriaFaltam: (voltas: number) => `${voltas.toLocaleString('en')} laps to go`,
-    maestriaMaxima: 'Max mastery',
-    forjar: (raridade: string, n: number) => `Forge ${raridade} · ${n} shards`,
-    pedeMaestria: (nivel: number) => `needs mastery ${nivel}`,
-    mitica: 'Mythic: the top',
-    correndoCom: 'Racing with',
-    nivel: (n: number) => `Level ${n}/5`,
-    evoluir: 'Upgrade in the garage',
-    albumTitulo: 'Album',
-    albumResumo: (n: number, total: number) => `${n} of ${total} cards`,
-    godMode: 'God mode: get 10 test crates',
-    comoGanhar: 'How to earn crates',
-    fontes: [
-      'First race of the day: 1 crate',
-      'Each daily mission done: 1 crate',
-      'Team boss goal met in a career GP: 1 crate',
-    ],
-    regras: [
-      'A new part goes straight to your inventory.',
-      'Higher rarity than yours: the part goes up and keeps its level.',
-      'Duplicates turn into shards for the forge.',
-      'Mastery grows as you race with the part (double on a track that suits it).',
-    ],
+    titulo: 'Parts and crates',
+    seuCarro: 'Your car',
+    exemplo: 'Test car',
+    nota: 'Car rating',
+    creditos: 'Credits',
+    fragmentos: 'Shards: they fill in for missing cards',
+    descricao: (carro: string) => `${carro} in 3D in the garage.`,
+    partes: 'Car parts',
+    loja: 'Daily shop',
+    dica: 'ready to upgrade',
+    convite: 'Get 3 crates now',
+    conviteTexto: 'Plus a free crate every day.',
+    entrar: 'Sign in',
+    carta: '+1 card!',
+    peca: 'New part!',
+    melhorou: 'Upgraded!',
+    noCarro: 'On the car!',
   },
 };
 
-/** Quanto tempo o baú treme antes de abrir (ms). */
-const TEMPO_DO_BAU = 1400;
+/** De onde a câmera olha para mostrar cada parte. */
+const VISTAS: Record<IdDoComponente, { angulo: Angulo; distancia: number }> = {
+  'asa-dianteira': { angulo: 'tres-quartos', distancia: 6.9 },
+  motor: { angulo: 'lado', distancia: 6.8 },
+  cambio: { angulo: 'traseira', distancia: 6.6 },
+  suspensao: { angulo: 'frente', distancia: 5.8 },
+  freios: { angulo: 'tres-quartos', distancia: 6.4 },
+  pneus: { angulo: 'lado', distancia: 6.4 },
+};
+/** Onde sobra pouco espaço livre (celular, tela média) a câmera se afasta para o carro caber. */
+const PROPORCAO_LARGA = 1.45;
+const TELA_LARGA = 1000;
+/** Os números à esquerda e os prêmios à direita cobrem esta parte do palco. */
+const LARGURA_DOS_PAINEIS = 560;
 
-function corDa(raridade: Raridade) {
-  return { '--cor-da-raridade': CORES_DAS_RARIDADES[raridade] } as CSSProperties;
-}
+type Aba = IdDoComponente | 'loja';
 
-/** A página da Oficina Lendária. */
+/** Peças e baús: o carro no meio, os prêmios do dia, as peças e as vagas de baú. */
 export function OficinaPage() {
-  const t = useTextos(TEXTOS);
-  const carteira = useCarteira();
-
-  return (
-    <>
-      <title>{`${t.titulo} · DRS`}</title>
-      <header className={styles.topo}>
-        <p className={styles.sobretitulo}>DRS · {t.album}</p>
-        <h1 className={styles.titulo}>{t.titulo}</h1>
-        <p className={styles.resumo}>{t.resumo}</p>
-      </header>
-      {carteira ? (
-        <Oficina carteira={carteira} />
-      ) : (
-        <p className={styles.entrar}>
-          {t.entrar}{' '}
-          <Link to="/entrar?voltar=/oficina" className={botao.primario}>
-            {t.entrarBotao}
-          </Link>
-        </p>
-      )}
-    </>
-  );
-}
-
-function Oficina({ carteira }: { carteira: CarteiraDTO }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const mensagem = useMensagemDaConta();
-  const { abrir, bausDeTeste } = useOficina();
-  const oficina = oficinaDe(carteira.inventario);
-  const falta = faltaParaAGarantia(oficina);
-  const [palco, setPalco] = useState<{
-    fase: 'bau' | 'carta';
+  const usuario = useUsuario();
+  const carteira = useCarteira();
+  const diario = useDiario();
+  const meus = useMeusCarros();
+  const { peca: loja } = useLoja();
+  const { usar } = useOficina();
+  const acaoDiaria = useAcaoDiaria();
+
+  const [aba, setAba] = useState<Aba>('asa-dianteira');
+  const [chave, setChave] = useState<string | null>(null);
+  const [erro, setErro] = useState<unknown>(null);
+  const [festa, setFesta] = useState<{ id: number; texto: string } | null>(null);
+  const [baus, setBaus] = useState<{
+    id: number;
+    tipo: TipoDoBau;
     abertura: AberturaDTO | null;
-    tipo: TipoDeBau;
   } | null>(null);
-  const relogio = useRef<number | null>(null);
+  const contador = useRef(0);
 
-  useEffect(() => () => void (relogio.current && clearTimeout(relogio.current)), []);
+  const garagem = carroDaGaragem(meus);
+  const { equipe, montagem, tinta, volante } = garagem.lido;
+  const pintura = pinturaDe(equipe, montagem, tinta, volante);
+  const componentes = COMPONENTES.map(({ id }) => ({
+    id,
+    pecas: pecasDoComponente(id, garagem, carteira, idioma),
+  }));
+  const pecas = componentes.find(({ id }) => id === aba)?.pecas ?? [];
+  const escolhida =
+    pecas.find((item) => item.chave === chave) ??
+    pecas.find((item) => item.podeMelhorar) ??
+    pecas.find((item) => item.noCarro) ??
+    pecas[0];
+  const { atuais, depois } = comparar(garagem, escolhida, carteira?.inventario ?? null);
+  const ocupado =
+    acaoDiaria.isPending || loja.isPending || usar.isPending || meus.carregando || baus !== null;
+  const guardados = oficinaDe(carteira?.inventario).baus.length;
 
-  function abrirUm() {
-    const proximo = oficina.baus[0];
-    if (!proximo || abrir.isPending) return;
-    setPalco({ fase: 'bau', abertura: null, tipo: proximo.tipo });
-    const comeco = performance.now();
-    abrir.mutate(undefined, {
-      onSuccess: ({ abertura }) => {
-        setPalco({ fase: 'bau', abertura, tipo: abertura.tipo });
-        const resto = Math.max(0, TEMPO_DO_BAU - (performance.now() - comeco));
-        relogio.current = window.setTimeout(
-          () => setPalco({ fase: 'carta', abertura, tipo: abertura.tipo }),
-          resto,
-        );
-      },
-      onError: () => setPalco(null),
-    });
+  /** Um viva rápido em cima do carro ("+2 Velocidade"). */
+  function comemorar(texto: string) {
+    contador.current += 1;
+    setFesta({ id: contador.current, texto });
   }
 
-  const totalNoAlbum = oficina.album.length;
+  async function agir(acao: AcaoDiaria) {
+    const tipo = bauDaAcao(acao);
+    contador.current += 1;
+    const id = contador.current;
+    setErro(null);
+    if (tipo) setBaus({ id, tipo, abertura: null });
+
+    try {
+      const { abertura, premio } = await acaoDiaria.mutateAsync(acao);
+      if (abertura) setBaus({ id, tipo: abertura.bau, abertura });
+      else if (premio && premio.tipo !== 'bau') {
+        comemorar(`+${premio.quantos} ${premio.tipo === 'creditos' ? 'CR' : '◆'}`);
+      } else if (acao.acao === 'oferta') {
+        const oferta = diario?.ofertas.find((item) => item.id === acao.id);
+        comemorar(oferta?.tipo === 'peca' ? t.peca : t.carta);
+      }
+    } catch (falha) {
+      setBaus(null);
+      setErro(falha);
+    }
+  }
+
+  /** O baú que esta ação abre (o check-in também abre um, nos dias 3, 6 e 7). */
+  function bauDaAcao(acao: AcaoDiaria): TipoDoBau | null {
+    if (acao.acao === 'bau') {
+      const { tipo, id } = acao.pedido;
+      return tipo === 'vaga'
+        ? (diario?.vagas.find((vaga) => vaga?.id === id)?.tipo ?? 'comum')
+        : tipo;
+    }
+    if (acao.acao !== 'check-in' || !diario) return null;
+    const premio = diario.checkIn.premios[diario.checkIn.dia - 1];
+    return premio?.tipo === 'bau' ? premio.bau : null;
+  }
+
+  async function tentar(fazer: () => Promise<unknown>, viva: string) {
+    setErro(null);
+    try {
+      await fazer();
+      comemorar(viva);
+    } catch (falha) {
+      setErro(falha);
+    }
+  }
+
+  function pedidoDe({ categoria, peca }: PecaNaTela) {
+    return { categoria, peca: peca.id };
+  }
+
+  function melhorar(item: PecaNaTela, comFragmentos: boolean) {
+    const [ganho] = mudancas(atuais, depois);
+    setChave(item.chave);
+    void tentar(
+      () => loja.mutateAsync({ acao: 'evoluir', ...pedidoDe(item), comFragmentos }),
+      ganho && ganho.valor > 0 ? `+${ganho.valor} ${nomeDoAtributo(ganho.id, idioma)}` : t.melhorou,
+    );
+  }
+
+  function comprar(item: PecaNaTela) {
+    setChave(item.chave);
+    void tentar(() => loja.mutateAsync({ acao: 'comprar', ...pedidoDe(item) }), t.peca);
+  }
+
+  function porNoCarro(item: PecaNaTela, por: boolean) {
+    setChave(item.chave);
+    const novo = comAPeca(garagem.carro, item.categoria, por ? item.peca.id : null);
+    void tentar(() => meus.guardar(garagem.vaga, novo), por ? t.noCarro : 'OK');
+  }
+
+  function trocarRaridade(item: PecaNaTela, raridade: PecaNaTela['raridade']) {
+    setErro(null);
+    usar.mutate({ ...pedidoDe(item), raridade }, { onError: setErro });
+  }
 
   return (
-    <div className={styles.oficina}>
-      <section className={styles.placar} aria-label={t.titulo}>
-        <p>
-          <span>{t.baus}</span>
-          <strong>{oficina.baus.length}</strong>
-        </p>
-        <p>
-          <span>{t.fragmentos}</span>
-          <strong>{oficina.fragmentos.toLocaleString(idioma)}</strong>
-        </p>
-        <p>
-          <span>{t.album}</span>
-          <strong>
-            {totalNoAlbum}/{CARTAS_DO_ALBUM}
-          </strong>
-        </p>
-        <p>
-          <span>{t.abertos}</span>
-          <strong>{oficina.abertos}</strong>
-        </p>
-      </section>
+    <div
+      className={styles.pagina}
+      style={{ '--fundo-da-garagem': `url(${FUNDO_DA_GARAGEM})` } as CSSProperties}
+    >
+      <title>{`${t.titulo} · DRS`}</title>
+      <div className={styles.tela}>
+        <Palco
+          pintura={pintura}
+          descricao={t.descricao(garagem.carro.nome)}
+          vista={VISTAS[aba === 'loja' ? 'asa-dianteira' : aba]}
+        />
+        {festa && (
+          <p key={festa.id} className={styles.festa} role="status">
+            {festa.texto}
+          </p>
+        )}
 
-      <section className={styles.bancada}>
-        <div className={styles.pilha}>
-          <button
-            type="button"
-            className={styles.bauGrande}
-            onClick={abrirUm}
-            disabled={oficina.baus.length === 0 || abrir.isPending}
-            aria-label={t.abrir}
-          >
-            <Bau />
-            {oficina.baus.length > 0 && (
-              <span className={styles.contador}>{oficina.baus.length}</span>
-            )}
-          </button>
-          <button
-            type="button"
-            className={botao.primario}
-            onClick={abrirUm}
-            disabled={oficina.baus.length === 0 || abrir.isPending}
-          >
-            {t.abrir}
-          </button>
-          {oficina.baus.length === 0 && <p className={styles.dica}>{t.semBau}</p>}
-          {oficina.baus[0] && <p className={styles.dica}>{t.tipos[oficina.baus[0].tipo]}</p>}
-          {abrir.isError && (
-            <p className={styles.erro} role="alert">
-              {mensagem(abrir.error)}
-            </p>
-          )}
+        <div className={styles.carro}>
+          <h1 className={styles.escondido}>{t.titulo}</h1>
+          <h2>{garagem.carro.nome}</h2>
+          <p>{garagem.guardado ? t.seuCarro : t.exemplo}</p>
+          {carteira && <Saldo carteira={carteira} />}
         </div>
+        <Numeros atuais={atuais} depois={aba === 'loja' ? atuais : depois} />
 
-        <div className={styles.garantias}>
-          <h2 className={styles.subtitulo}>{t.garantia}</h2>
-          {(['epica', 'lendaria', 'mitica'] as const).map((raridade) => {
-            const total = GARANTIA_DOS_BAUS[raridade];
-            const feito = total - falta[raridade];
-            return (
-              <div key={raridade} className={styles.garantia} style={corDa(raridade)}>
-                <p>{t.faltam(falta[raridade], NOMES_DAS_RARIDADES[idioma][raridade])}</p>
-                <div
-                  className={styles.barra}
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={total}
-                  aria-valuenow={feito}
-                >
-                  <span style={{ width: `${(feito / total) * 100}%` }} />
+        {diario ? (
+          <PremiosDoDia
+            diario={diario}
+            guardados={guardados}
+            ocupado={ocupado}
+            aoAgir={(acao) => void agir(acao)}
+          />
+        ) : (
+          !usuario.data &&
+          !usuario.isPending && (
+            <section className={styles.premios}>
+              <article className={styles.premio} data-pronto="">
+                <Bau tipo="diario" />
+                <div>
+                  <h3>{t.convite}</h3>
+                  <p>{t.conviteTexto}</p>
                 </div>
-              </div>
-            );
-          })}
-          <details className={styles.comoGanhar}>
-            <summary>{t.comoGanhar}</summary>
-            <ul>
-              {[...t.fontes, ...t.regras].map((linha) => (
-                <li key={linha}>{linha}</li>
-              ))}
-            </ul>
-          </details>
-          {carteira.godMode && (
+                <Link to="/entrar?voltar=/oficina" className={styles.vermelho}>
+                  {t.entrar}
+                </Link>
+              </article>
+            </section>
+          )
+        )}
+
+        <div className={styles.abas} role="tablist" aria-label={t.partes}>
+          {componentes.map(({ id, pecas: doComponente }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`aba-${id}`}
+              aria-selected={aba === id}
+              aria-controls="painel-das-pecas"
+              onClick={() => setAba(id)}
+            >
+              {NOMES_DOS_COMPONENTES[idioma][id]}
+              {doComponente.some((item) => item.podeMelhorar) && (
+                <i role="img" aria-label={t.dica} />
+              )}
+            </button>
+          ))}
+          {diario && (
             <button
               type="button"
-              className={botao.secundario}
-              onClick={() => bausDeTeste.mutate()}
-              disabled={bausDeTeste.isPending}
+              role="tab"
+              id="aba-loja"
+              className={styles.abaDaLoja}
+              aria-selected={aba === 'loja'}
+              aria-controls="painel-das-pecas"
+              onClick={() => setAba('loja')}
             >
-              {t.godMode}
+              {t.loja}
             </button>
           )}
         </div>
-      </section>
 
-      <SuasCartas carteira={carteira} />
-      <Album album={oficina.album} />
+        <div
+          className={styles.painel}
+          id="painel-das-pecas"
+          role="tabpanel"
+          aria-labelledby={`aba-${aba}`}
+        >
+          {erro !== null && (
+            <p className={styles.erro} role="alert">
+              {mensagem(erro)}
+            </p>
+          )}
+          {aba === 'loja' && diario ? (
+            <LojaDoDia
+              diario={diario}
+              modelo={pintura.modelo}
+              creditos={carteira?.creditos ?? 0}
+              gratis={carteira?.godMode === true}
+              ocupado={ocupado}
+              aoAgir={(acao) => void agir(acao)}
+            />
+          ) : (
+            <>
+              <FilaDePecas
+                pecas={pecas}
+                escolhida={escolhida}
+                modelo={pintura.modelo}
+                aoEscolher={setChave}
+              />
+              {escolhida && (
+                <AcaoDaPeca
+                  escolhida={escolhida}
+                  ganhos={mudancas(atuais, depois)}
+                  carteira={carteira}
+                  ocupado={ocupado}
+                  aoComprar={() => comprar(escolhida)}
+                  aoMelhorar={(comFragmentos) => melhorar(escolhida, comFragmentos)}
+                  aoUsar={(por) => porNoCarro(escolhida, por)}
+                  aoTrocarRaridade={(raridade) => trocarRaridade(escolhida, raridade)}
+                />
+              )}
+            </>
+          )}
+        </div>
 
-      {palco && (
-        <Palco
-          fase={palco.fase}
-          abertura={palco.abertura}
-          tipo={palco.tipo}
-          restantes={oficina.baus.length}
-          aoAbrirOutro={abrirUm}
-          aoFechar={() => setPalco(null)}
-          nivel={
-            palco.abertura
-              ? carteira.inventario.pecas[
-                  chaveDaPeca(palco.abertura.categoria as IdDaCategoria, palco.abertura.peca)
-                ]
-              : undefined
-          }
+        {diario && (
+          <VagasDeBau
+            diario={diario}
+            creditos={carteira?.creditos ?? 0}
+            gratis={carteira?.godMode === true}
+            ocupado={ocupado}
+            aoAgir={(acao) => void agir(acao)}
+          />
+        )}
+      </div>
+
+      {carteira && <Colecao carteira={carteira} />}
+
+      {baus && (
+        <AberturaDoBau
+          key={baus.id}
+          bau={baus.tipo}
+          abertura={baus.abertura}
+          modelo={pintura.modelo}
+          restantes={baus.tipo === 'guardado' ? guardados : 0}
+          aoAbrirOutro={() => void agir({ acao: 'bau', pedido: { tipo: 'guardado' } })}
+          aoFechar={() => setBaus(null)}
         />
       )}
     </div>
   );
 }
 
-/** O baú desenhado (SVG), com a tampa que abre. */
-function Bau({ aberto = false }: { aberto?: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 120 100"
-      className={`${styles.bau} ${aberto ? styles.bauAberto : ''}`}
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="corpoDoBau" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#2b3442" />
-          <stop offset="1" stopColor="#141a22" />
-        </linearGradient>
-        <linearGradient id="fitaDoBau" x1="0" x2="1">
-          <stop offset="0" stopColor="#ffd36b" />
-          <stop offset="0.5" stopColor="#fff2c4" />
-          <stop offset="1" stopColor="#d99a1e" />
-        </linearGradient>
-      </defs>
-      <rect
-        x="12"
-        y="44"
-        width="96"
-        height="48"
-        rx="6"
-        fill="url(#corpoDoBau)"
-        stroke="#4a5668"
-        strokeWidth="2"
-      />
-      <rect x="12" y="62" width="96" height="6" fill="url(#fitaDoBau)" />
-      <rect x="52" y="44" width="16" height="48" fill="url(#fitaDoBau)" />
-      <g className={styles.tampa}>
-        <path
-          d="M12 46 V30 a14 14 0 0 1 14 -14 H94 a14 14 0 0 1 14 14 V46 Z"
-          fill="url(#corpoDoBau)"
-          stroke="#4a5668"
-          strokeWidth="2"
-        />
-        <rect x="52" y="16" width="16" height="30" fill="url(#fitaDoBau)" />
-        <path d="M30 26 h16 M74 26 h16" stroke="#e10600" strokeWidth="3" strokeLinecap="round" />
-      </g>
-      <rect
-        x="54"
-        y="52"
-        width="12"
-        height="12"
-        rx="2"
-        fill="#141a22"
-        stroke="#ffd36b"
-        strokeWidth="2"
-      />
-    </svg>
-  );
-}
-
-interface PropsDoPalco {
-  fase: 'bau' | 'carta';
-  abertura: AberturaDTO | null;
-  tipo: TipoDeBau;
-  restantes: number;
-  nivel: number | undefined;
-  aoAbrirOutro: () => void;
-  aoFechar: () => void;
-}
-
-/** A tela cheia da abertura: o baú treme, a luz da raridade escapa e a carta vira. */
-function Palco({ fase, abertura, tipo, restantes, nivel, aoAbrirOutro, aoFechar }: PropsDoPalco) {
-  const t = useTextos(TEXTOS);
-  const idioma = useIdioma();
-  const raridade = abertura?.raridade ?? 'comum';
-  const nomes = NOMES_DAS_RARIDADES[idioma];
-  const rara = indiceDaRaridade(raridade) >= indiceDaRaridade('epica');
+/** O carro da pessoa em 3D, ocupando a tela, com a câmera na parte escolhida. */
+function Palco({
+  pintura,
+  descricao,
+  vista,
+}: {
+  pintura: ReturnType<typeof pinturaDe>;
+  descricao: string;
+  vista: (typeof VISTAS)[IdDoComponente];
+}) {
+  const [em3d] = useState(temWebgl);
+  const palco = useRef<HTMLDivElement>(null);
+  const [garagem, setGaragem] = useState<Garagem | null>(null);
+  const montar = useCallback((pronta: Garagem | null) => {
+    pronta?.fundo('transparente');
+    setGaragem(pronta);
+  }, []);
 
   useEffect(() => {
-    function tecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape') aoFechar();
-      if ((evento.key === ' ' || evento.key === 'Enter') && fase === 'carta') {
-        evento.preventDefault();
-        if (restantes > 0) aoAbrirOutro();
-        else aoFechar();
-      }
-    }
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [fase, restantes, aoAbrirOutro, aoFechar]);
+    const { clientWidth = 1, clientHeight = 1 } = palco.current ?? {};
+    const livre = clientWidth < TELA_LARGA ? clientWidth : clientWidth - LARGURA_DOS_PAINEIS;
+    const afastar = Math.max(1, PROPORCAO_LARGA / (livre / Math.max(1, clientHeight)));
+    garagem?.vista(vista.angulo, vista.distancia * afastar);
+  }, [garagem, vista]);
 
-  return createPortal(
+  return (
     <div
-      className={`${styles.palco} ${abertura ? styles[`palco-${raridade}`] : ''}`}
-      style={abertura ? corDa(raridade) : undefined}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.tipos[tipo]}
+      ref={palco}
+      className={styles.palco}
+      // A roda do mouse rola a página, em vez de aproximar o carro.
+      onWheelCapture={(evento) => evento.stopPropagation()}
     >
-      <div className={styles.raios} aria-hidden="true" />
-      {fase === 'bau' ? (
-        <div className={`${styles.bauNoPalco} ${abertura ? styles.bauVaiAbrir : ''}`}>
-          <Bau />
-          <p className={styles.tipoDoBau}>{t.tipos[tipo]}</p>
-        </div>
+      {em3d ? (
+        <Montagem3D
+          pintura={pintura}
+          girando={false}
+          descricao={descricao}
+          className={styles.cena}
+          aoMontar={montar}
+        />
       ) : (
-        abertura && (
-          <div className={styles.revelacao}>
-            {rara && (
-              <div className={styles.faiscas} aria-hidden="true">
-                {Array.from({ length: 18 }, (_, indice) => (
-                  <span key={indice} style={{ '--i': indice } as CSSProperties} />
-                ))}
-              </div>
-            )}
-            <p className={styles.nomeDaRaridade}>{nomes[raridade]}</p>
-            <div className={styles.cartaVirando}>
-              <Carta
-                categoria={abertura.categoria as IdDaCategoria}
-                peca={abertura.peca}
-                raridade={raridade}
-                nivel={nivel}
-                tamanho="grande"
-              />
-            </div>
-            <p className={`${styles.resultado} ${styles[`resultado-${abertura.resultado}`] ?? ''}`}>
-              {abertura.resultado === 'nova'
-                ? t.nova
-                : abertura.resultado === 'subiu'
-                  ? t.subiu(nomes[abertura.antes ?? 'comum'], nomes[raridade])
-                  : t.repetida(abertura.fragmentos)}
-            </p>
-            <p className={styles.selos}>
-              {abertura.garantida && <span>{t.garantida}</span>}
-              {abertura.albumNovo && <span>{t.albumNovo}</span>}
-            </p>
-            {abertura.guardada && <p className={styles.dica}>{t.guardada(abertura.guardada)}</p>}
-            <div className={styles.acoesDoPalco}>
-              {restantes > 0 && (
-                <button type="button" className={botao.primario} onClick={aoAbrirOutro} autoFocus>
-                  {t.abrirOutro(restantes)}
-                </button>
-              )}
-              <button
-                type="button"
-                className={botao.secundario}
-                onClick={aoFechar}
-                autoFocus={restantes === 0}
-              >
-                {t.fechar}
-              </button>
-            </div>
-          </div>
-        )
+        <FotoDoCarro modelo={pintura.modelo} />
       )}
-    </div>,
-    document.body,
+    </div>
   );
 }
 
-/** As peças da pessoa como cartas: raridade, nível, maestria, forja e a raridade que corre. */
-function SuasCartas({ carteira }: { carteira: CarteiraDTO }) {
+function Saldo({ carteira }: { carteira: CarteiraDTO }) {
   const t = useTextos(TEXTOS);
-  const idioma = useIdioma();
-  const mensagem = useMensagemDaConta();
-  const { forjar, usar } = useOficina();
-  const oficina = oficinaDe(carteira.inventario);
-  const nomes = NOMES_DAS_RARIDADES[idioma];
-
-  const cartas = CARTAS_DO_BAU.map(({ categoria, peca }) => {
-    const chave = chaveDaPeca(categoria, peca.id);
-    const nivel = carteira.inventario.pecas[chave];
-    return nivel === undefined
-      ? null
-      : {
-          categoria,
-          peca: peca.id,
-          chave,
-          nivel,
-          maior: oficina.raridades[chave] ?? ('comum' as Raridade),
-          emUso: raridadeEmUso(oficina, chave),
-          voltas: oficina.maestria[chave] ?? 0,
-        };
-  })
-    .filter((carta) => carta !== null)
-    .sort(
-      (a, b) =>
-        indiceDaRaridade(b.maior) - indiceDaRaridade(a.maior) ||
-        b.voltas - a.voltas ||
-        b.nivel - a.nivel,
-    );
+  const locale = useLocale();
 
   return (
-    <section className={styles.secao}>
-      <h2 className={styles.subtitulo}>{t.suasCartas}</h2>
-      {cartas.length === 0 && <p className={styles.dica}>{t.semCartas}</p>}
-      {(forjar.isError || usar.isError) && (
-        <p className={styles.erro} role="alert">
-          {mensagem(forjar.error ?? usar.error)}
-        </p>
-      )}
-      <ul className={styles.colecao}>
-        {cartas.map((carta) => {
-          const barra = barraDaMaestria(carta.voltas);
-          const forja = pedidoDaForja(carteira.inventario, carta.categoria, carta.peca);
-          const gratis = carteira.godMode;
-          const pedido = { categoria: carta.categoria, peca: carta.peca };
-          return (
-            <li key={carta.chave} className={styles.itemDaColecao}>
-              <Carta
-                categoria={carta.categoria}
-                peca={carta.peca}
-                raridade={carta.emUso}
-                nivel={carta.nivel}
-              />
-              <div className={styles.detalhes}>
-                <p className={styles.linhaDoNivel}>
-                  <strong>{t.nivel(carta.nivel)}</strong>
-                  <span>{t.maestria(barra.nivel)}</span>
-                </p>
-                <div
-                  className={`${styles.barra} ${styles.barraDaMaestria}`}
-                  role="progressbar"
-                  aria-label={t.maestria(barra.nivel)}
-                  aria-valuemin={0}
-                  aria-valuemax={barra.doNivel ?? 1}
-                  aria-valuenow={barra.doNivel ? barra.noNivel : 1}
-                >
-                  <span
-                    style={{
-                      width: `${barra.doNivel ? (barra.noNivel / barra.doNivel) * 100 : 100}%`,
-                    }}
-                  />
-                </div>
-                <p className={styles.pequeno}>
-                  {barra.faltam === null ? t.maestriaMaxima : t.maestriaFaltam(barra.faltam)}
-                </p>
-                {forja ? (
-                  <button
-                    type="button"
-                    className={styles.botaoDaForja}
-                    style={corDa(forja.para)}
-                    disabled={
-                      forjar.isPending || (!gratis && (!forja.temMaestria || !forja.temFragmentos))
-                    }
-                    onClick={() => forjar.mutate(pedido)}
-                  >
-                    {t.forjar(nomes[forja.para], gratis ? 0 : forja.fragmentos)}
-                    {!forja.temMaestria && !gratis && (
-                      <small> · {t.pedeMaestria(forja.maestria)}</small>
-                    )}
-                  </button>
-                ) : (
-                  <p className={styles.pequeno}>{t.mitica}</p>
-                )}
-                {carta.maior !== 'comum' && (
-                  <div className={styles.emUso} role="group" aria-label={t.correndoCom}>
-                    <span>{t.correndoCom}</span>
-                    {RARIDADES.slice(0, indiceDaRaridade(carta.maior) + 1).map((raridade) => (
-                      <button
-                        key={raridade}
-                        type="button"
-                        className={styles.chipDaRaridade}
-                        style={corDa(raridade)}
-                        aria-pressed={carta.emUso === raridade}
-                        disabled={usar.isPending}
-                        onClick={() => usar.mutate({ ...pedido, raridade })}
-                      >
-                        {nomes[raridade]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {carta.nivel < 5 && (
-                  <Link to="/garagem" className={styles.pequeno}>
-                    {t.evoluir}
-                  </Link>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <ul className={styles.saldo}>
+      <li title={t.creditos}>
+        <i className={styles.moeda} />
+        {carteira.creditos.toLocaleString(locale)} CR
+      </li>
+      <li title={t.fragmentos}>
+        <i className={styles.cristal} />
+        {oficinaDe(carteira.inventario).fragmentos.toLocaleString(locale)}
+        <span className={styles.escondido}>{t.fragmentos}</span>
+      </li>
+    </ul>
   );
 }
 
-/** O álbum: cada peça paga com as 5 raridades; as que já passaram pela mão acendem. */
-function Album({ album }: { album: readonly string[] }) {
+/** A nota e os 4 números do carro, com o que a peça escolhida muda. */
+function Numeros({ atuais, depois }: { atuais: NumerosDoCarro; depois: NumerosDoCarro }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const tem = new Set(album);
-  const porCategoria = new Map<IdDaCategoria, string[]>();
-  for (const { categoria, peca } of CARTAS_DO_BAU) {
-    porCategoria.set(categoria, [...(porCategoria.get(categoria) ?? []), peca.id]);
-  }
+  const mudou = depois.nota - atuais.nota;
 
   return (
-    <section className={styles.secao}>
-      <h2 className={styles.subtitulo}>
-        {t.albumTitulo} <small>{t.albumResumo(album.length, CARTAS_DO_ALBUM)}</small>
-      </h2>
-      <div className={styles.album}>
-        {[...porCategoria.entries()].map(([categoria, pecas]) => (
-          <div key={categoria} className={styles.paginaDoAlbum}>
-            <h3>{nomeDaCategoria(categoria, idioma)}</h3>
-            <ul>
-              {pecas.map((peca) => (
-                <li key={peca}>
-                  <span>{nomeDaPeca(categoria, peca, idioma)}</span>
-                  <span className={styles.gemas}>
-                    {RARIDADES.map((raridade) => {
-                      const acesa = tem.has(chaveDoAlbum(categoria, peca, raridade));
-                      return (
-                        <i
-                          key={raridade}
-                          className={acesa ? styles.gemaAcesa : styles.gema}
-                          style={corDa(raridade)}
-                          title={NOMES_DAS_RARIDADES[idioma][raridade]}
-                        />
-                      );
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+    <dl className={styles.numeros}>
+      <div className={styles.nota}>
+        <dt>{t.nota}</dt>
+        <dd>
+          {atuais.nota}
+          <Mudanca valor={mudou} />
+        </dd>
       </div>
-    </section>
+      {ATRIBUTOS_DA_PROGRESSAO.map((id) => {
+        const valor = depois[id] - atuais[id];
+        return (
+          <div key={id} className={styles.numero}>
+            <dt>{nomeDoAtributo(id, idioma)}</dt>
+            <dd>
+              {atuais[id]}
+              <Mudanca valor={valor} />
+            </dd>
+            <span className={styles.barra} aria-hidden="true">
+              <i style={{ width: `${Math.min(atuais[id], depois[id])}%` }} />
+              <i
+                data-muda={valor > 0 ? 'mais' : 'menos'}
+                style={{ width: `${Math.abs(valor)}%` }}
+              />
+            </span>
+          </div>
+        );
+      })}
+    </dl>
   );
+}
+
+function Mudanca({ valor }: { valor: number }) {
+  if (valor === 0) return null;
+  return <em data-perda={valor < 0 || undefined}>{valor > 0 ? `+${valor}` : valor}</em>;
 }

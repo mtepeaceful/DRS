@@ -67,6 +67,8 @@ export const lente = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
     velocidade: { value: 0 },
+    // Panning: quanto o fundo anda na tela com a lente aberta (o carro em foco fica nítido).
+    arrasto: { value: new THREE.Vector2() },
     amostras: { value: leve ? 4 : 10 },
     // Água na lente (0 a 1), o relógio das gotas e a proporção da tela.
     agua: { value: 0 },
@@ -83,7 +85,7 @@ export const lente = new ShaderPass({
   },
   vertexShader:
     'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform int amostras; uniform float agua; uniform vec2 gotas; uniform float proporcao; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; uniform vec4 nitido; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float velocidade; uniform vec2 arrasto; uniform int amostras; uniform float agua; uniform vec2 gotas; uniform float proporcao; uniform float tempo; uniform vec2 solTela; uniform float raios; uniform vec2 miragem; uniform vec4 nitido; varying vec2 vUv;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   // Gotas pousadas na lente: nascem cheias, encolhem e voltam em outro lugar. Devolve onde o
   // ponto está dentro da gota (-1 a 1) e quanto dela existe ali.
@@ -151,8 +153,10 @@ export const lente = new ShaderPass({
     float forca = velocidade*(smoothstep(0.18,0.75,r)*0.045 + smoothstep(0.32,0.0,uv.y)*0.035);
     forca *= 1.0 - carro;
     float separar = 0.0025 * (1.0 - carro);
+    // O chão corre mais que o horizonte.
+    vec2 corre = arrasto*(1.0 - carro)*mix(0.35, 1.0, smoothstep(0.75, 0.35, uv.y));
     vec3 cor = vec3(0.0); float soma = 0.0;
-    for (int k=0;k<12;k++){ if(k>=amostras) break; float t=float(k)/float(amostras); cor += texture2D(tDiffuse, uv - d*forca*t).rgb; soma+=1.0; }
+    for (int k=0;k<12;k++){ if(k>=amostras) break; float t=float(k)/float(amostras); cor += texture2D(tDiffuse, uv - d*forca*t + corre*(t - 0.5)).rgb; soma+=1.0; }
     cor/=soma;
     cor.r = mix(cor.r, texture2D(tDiffuse, uv + d*separar*r).r, 0.5);
     cor.b = mix(cor.b, texture2D(tDiffuse, uv - d*separar*r).b, 0.5);

@@ -507,6 +507,16 @@ kbd {
   animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
 }
 
+/* Os melhores momentos passam em 3D: o resultado espera por trás e volta igual. */
+.resultadoNaTela[data-vendo-momentos='sim'] {
+  visibility: hidden;
+}
+
+/* Replay do 3D: velocidade, faixas e painel são da corrida ao vivo, então saem da frente. */
+.mapa[data-replay='sim'] > :not(canvas, .primeiraPessoa, .resultadoNaTela, .pitPop) {
+  visibility: hidden;
+}
+
 .resultadoNaTela > * {
   width: min(520px, 100%);
   padding: 1.25rem;

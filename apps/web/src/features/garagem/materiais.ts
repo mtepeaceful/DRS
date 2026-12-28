@@ -15,6 +15,10 @@ import { type MaterialPadrao, padraoDeclarado } from './papeis';
  * - pneus: borracha fosca, sem reflexo;
  * - cromados e rodas: metal.
  *
+ * Um material com `mapaDeMetal` nos extras do arquivo já diz, na textura, onde é
+ * metal e onde é tinta (a prata da Audi, os carros de coleção): fica com os
+ * valores do autor e só ganha o verniz.
+ *
  * O resto (cockpit, vidro, luzes, telas) fica como veio.
  */
 type Acerto =
@@ -84,6 +88,7 @@ export function materialRealista(material: Material): Material {
   const padrao = padraoDeclarado(material);
   const acerto = padrao ? ACERTO_DO_PADRAO[padrao] : acertoDo(material.name);
   let novo: MeshStandardMaterial = material;
+  const doAutor = material.userData.mapaDeMetal === true;
 
   if (acerto?.tipo === 'verniz') {
     const fisico = new MeshPhysicalMaterial();
@@ -91,10 +96,12 @@ export function materialRealista(material: Material): Material {
     fisico.defines = { STANDARD: '', PHYSICAL: '' };
     fisico.clearcoat = acerto.verniz;
     fisico.clearcoatRoughness = acerto.asperezaDoVerniz;
-    fisico.roughness = acerto.aspereza;
-    fisico.metalness = acerto.metal;
+    if (!doAutor) {
+      fisico.roughness = acerto.aspereza;
+      fisico.metalness = acerto.metal;
+    }
     novo = fisico;
-  } else if (acerto) {
+  } else if (acerto && !doAutor) {
     novo.roughness = acerto.aspereza;
     novo.metalness = acerto.metal;
   }

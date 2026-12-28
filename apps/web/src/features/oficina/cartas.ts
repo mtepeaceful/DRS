@@ -2,7 +2,7 @@ import type { Atributo, Bau, IdDaCategoria, IdDoComponente, Raridade } from '@dr
 import type { Idioma } from '../../shared/i18n/idioma';
 import { categoria } from '../montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../montagem/catalogo.en';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import FOTOS from './fotos-das-pecas.json';
 
 /** Nome e cor de cada raridade (a cor é a moldura da carta). */
@@ -101,7 +101,7 @@ export function nomeDaPeca(id: IdDaCategoria, peca: string, idioma: Idioma) {
 }
 
 /** A foto da peça no carro (scripts/fotos-das-pecas.mjs). */
-export function fotoDaPeca(modelo: ModeloDoSite, id: string) {
+export function fotoDaPeca(modelo: ModeloDaEquipe, id: string) {
   const doCarro: Record<string, string> = FOTOS.carros[modelo];
   return `/pecas/${doCarro[id] ?? ''}`;
 }

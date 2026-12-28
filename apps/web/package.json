@@ -12,6 +12,7 @@
     "preparar-modelos": "node scripts/preparar-modelos.mjs",
     "juntar-repetidos": "node scripts/juntar-repetidos.mjs",
     "gerar:texturas-4k": "node scripts/preparar-texturas-4k.mjs",
+    "gerar:fotos-de-lado": "node scripts/fotos-de-lado.mjs",
     "gerar:fotos-de-cima": "node scripts/fotos-de-cima.mjs",
     "gerar:fotos-do-sol": "node scripts/fotos-do-sol.mjs",
     "conferir:fotos": "node scripts/comparar-com-fotos.mjs",

@@ -4,7 +4,7 @@ import {
   type SuaPintura,
   suaPinturaDeTexto,
 } from '@drs/contracts';
-import type { ModeloDoSite } from './modelos';
+import type { ModeloDaEquipe, ModeloDoSite } from './modelos';
 import { type Camada, type Tinta, tintaPorId } from './tintas';
 
 /**
@@ -27,10 +27,10 @@ interface PartesDoModelo {
 // Cores medidas nas texturas de pintura de cada carro (as mesmas usadas nas
 // pinturas especiais). Haas e Cadillac têm a pintura desenhada em preto e
 // branco fino: lá a troca é pelos cinzas, como nas especiais delas.
-const PARTES: Record<ModeloDoSite, PartesDoModelo> = {
+const PARTES: Record<ModeloDaEquipe, PartesDoModelo> = {
   r26: {
-    principal: { cores: ['#95969c'] },
-    secundaria: { cores: ['#e74501'] },
+    principal: { cores: ['#c4c6ca'] },
+    secundaria: { cores: ['#ec1d1f'] },
     detalhes: { cores: ['#181818'] },
   },
   w17: {
@@ -85,7 +85,7 @@ const PARTES: Record<ModeloDoSite, PartesDoModelo> = {
 };
 
 /** Quais partes cada carro deixa trocar (Cadillac não tem a dos detalhes). */
-export function partesDoModelo(modelo: ModeloDoSite) {
+export function partesDoModelo(modelo: ModeloDaEquipe) {
   return { detalhes: Boolean(PARTES[modelo].detalhes) };
 }
 
@@ -161,11 +161,13 @@ export function tintaDaSuaPintura(
     return undefined;
   }
 
-  const partes = PARTES[modelo];
+  // Os carros de coleção não têm as cores separadas na textura: a principal vai
+  // no carro todo, como numa pintura especial fora do carro dela.
+  const partes = modelo in PARTES ? PARTES[modelo as ModeloDaEquipe] : null;
   const escolhidas: [Fonte | undefined, string][] = [
-    [partes.principal, pintura.principal],
-    [partes.secundaria, pintura.secundaria],
-    [partes.detalhes, pintura.detalhes],
+    [partes?.principal, pintura.principal],
+    [partes?.secundaria, pintura.secundaria],
+    [partes?.detalhes, pintura.detalhes],
   ];
   const cores: [string, string][] = [];
   let claro: string | undefined;
@@ -196,6 +198,7 @@ export function tintaDaSuaPintura(
       en: 'Livery built in the garage editor.',
     },
     cores,
+    ...(partes ? {} : { lisa: pintura.principal }),
     ...(claro || escuro ? { cinzas: [escuro ?? '#050505', claro ?? '#f6f6f6'] as const } : {}),
     ...(pintura.logos ? { logos: pintura.logos } : {}),
     ...(pintura.acabamento === 'padrao' ? {} : { acabamento: pintura.acabamento }),

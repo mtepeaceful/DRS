@@ -1,6 +1,6 @@
 import type { IdDaCategoria } from '@drs/contracts';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { formatarCreditos } from '../montagem/loja';
 import type { AcaoDiaria, DiarioNaTela } from './api';
 import { fotoDaPeca, nomeDaCategoria, nomeDaPeca } from './cartas';
@@ -34,7 +34,7 @@ const TEXTOS = {
 
 interface Props {
   diario: DiarioNaTela;
-  modelo: ModeloDoSite;
+  modelo: ModeloDaEquipe;
   creditos: number;
   gratis: boolean;
   ocupado: boolean;

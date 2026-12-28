@@ -1,0 +1,4 @@
+"Oracle Red Bull F1 Car RB19 2023" por Redgrund (https://sketchfab.com/redgrund)
+https://sketchfab.com/3d-models/oracle-red-bull-f1-car-rb19-2023-e4afe46f3aab4b23a418da06fc163821
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: rodas separadas, malha simplificada e texturas convertidas para WebP.

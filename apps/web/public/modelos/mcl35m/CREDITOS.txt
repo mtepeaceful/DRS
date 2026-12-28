@@ -1,0 +1,4 @@
+"F1 2021 McLaren MCL35M" por Excalibur (https://sketchfab.com/excalibur)
+https://sketchfab.com/3d-models/f1-2021-mclaren-mcl35m-967ecec37468412083c40c62b3d7234d
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: rodas separadas, malha simplificada e texturas convertidas para WebP.

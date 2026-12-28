@@ -1,4 +1,5 @@
 import type { Categoria } from './categorias.js';
+import { VEICULOS_DA_COLECAO, VEICULOS_DA_COLECAO_IDS } from './veiculos-da-colecao.js';
 
 /**
  * A ficha do corpo de cada veículo: medidas, rodas, câmera e lugares de adesivo.
@@ -12,7 +13,7 @@ import type { Categoria } from './categorias.js';
 
 export type Ponto3 = readonly [x: number, y: number, z: number];
 
-export const VEICULOS_IDS = ['kart-padrao', 'f1-2026'] as const;
+export const VEICULOS_IDS = ['kart-padrao', 'f1-2026', ...VEICULOS_DA_COLECAO_IDS] as const;
 export type VeiculoId = (typeof VEICULOS_IDS)[number];
 
 export interface DimensoesDoVeiculo {
@@ -206,6 +207,8 @@ export const VEICULOS: Record<VeiculoId, VehicleSpec> = {
       },
     ],
   },
+
+  ...VEICULOS_DA_COLECAO,
 };
 
 /** O veículo de quem não diz qual é: tudo o que existia antes das categorias. */

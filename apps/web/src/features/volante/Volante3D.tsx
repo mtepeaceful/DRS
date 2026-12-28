@@ -3,7 +3,7 @@ import type { CenaDoVolante } from './cena';
 import styles from './VolantePage.module.css';
 import { useTextos } from '../../shared/i18n/idioma';
 import { quandoO3dPuderComecar } from '../garagem/suporte';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { ancorasDe, chaveDoPino } from './ancoras';
 import { PONTOS, pontosNoIdioma } from './pontos';
 
@@ -113,7 +113,7 @@ function espalharEtiquetas(pinos: Pino[], largura: number, altura: number) {
 }
 
 interface Props {
-  modelo: ModeloDoSite;
+  modelo: ModeloDaEquipe;
   selecionado: string | null;
   aoSelecionar: (id: string) => void;
 }

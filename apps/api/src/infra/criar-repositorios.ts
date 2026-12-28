@@ -7,7 +7,10 @@ import { conectar } from './database/client.js';
 import * as schema from './database/schema.js';
 import { CampeoesRepositoryDrizzle } from './database/campeoes-repository-drizzle.js';
 import { EquipeRepositoryDrizzle } from './database/equipe-repository-drizzle.js';
-import { CarteiraRepositoryDrizzle } from './database/carteira-repository-drizzle.js';
+import {
+  type AvisoDeReparo,
+  CarteiraRepositoryDrizzle,
+} from './database/carteira-repository-drizzle.js';
 import { CorridaRepositoryDrizzle } from './database/corrida-repository-drizzle.js';
 import { GaragemRepositoryDrizzle } from './database/garagem-repository-drizzle.js';
 import { ImportacaoRepositoryDrizzle } from './database/importacao-repository-drizzle.js';
@@ -32,7 +35,10 @@ export interface Armazenamento {
   fechar: () => Promise<void>;
 }
 
-export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Armazenamento {
+export function criarRepositorios(
+  configuracao: ConfiguracaoDeArmazenamento,
+  avisarReparo?: AvisoDeReparo,
+): Armazenamento {
   switch (configuracao.ARMAZENAMENTO) {
     case 'postgres': {
       const { db, fechar } = conectar(configuracao.DATABASE_URL);
@@ -45,7 +51,7 @@ export function criarRepositorios(configuracao: ConfiguracaoDeArmazenamento): Ar
           campeoes: new CampeoesRepositoryDrizzle(db),
           reserva: new ReservaRepositoryDrizzle(db),
           garagens: new GaragemRepositoryDrizzle(db),
-          carteiras: new CarteiraRepositoryDrizzle(db),
+          carteiras: new CarteiraRepositoryDrizzle(db, avisarReparo),
           corridas: new CorridaRepositoryDrizzle(db),
         },
         bancoDaConta: drizzleAdapter(db, { provider: 'pg', schema }),

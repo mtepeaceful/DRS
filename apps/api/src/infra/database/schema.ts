@@ -205,6 +205,21 @@ export const carteiras = pgTable(
 );
 
 /**
+ * A cópia do inventário que veio com defeito, como estava antes do conserto,
+ * para dar para devolver o que se perdeu.
+ */
+export const inventariosComDefeito = pgTable('inventarios_com_defeito', {
+  id: uuid().primaryKey().defaultRandom(),
+  usuarioId: text('usuario_id')
+    .notNull()
+    .references(() => usuarios.id, { onDelete: 'cascade' }),
+  inventario: jsonb().notNull(),
+  /** O caminho de cada pedaço estragado. */
+  defeitos: jsonb().notNull(),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * As corridas entre usuários (valendo pontos e desafios). Guarda só o que
  * refaz a simulação: pista, semente e os carros como estavam na largada.
  */

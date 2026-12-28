@@ -35,6 +35,7 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 - **Bases:** as duas primeiras equipes são grátis (uma por vaga); as outras custam 1.000 CR.
 - **God mode:** não paga nada e não passa pela conferência.
 - Na API: `GET /conta/carteira`, `POST /conta/loja/{comprar,evoluir,vender}` e `POST /conta/loja/base`. Guardar um carro (`PUT /conta/garagem`) confere peças, base e teto.
+- Inventário com defeito não zera a garagem: `reparar-inventario.ts` conserta só o pedaço estragado e, antes de gravar por cima, o original vai para a tabela `inventarios_com_defeito`.
 
 ## Corridas
 

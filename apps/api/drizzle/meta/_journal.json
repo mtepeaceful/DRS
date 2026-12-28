@@ -162,6 +162,13 @@
       "when": 1798449524577,
       "tag": "0022_guarda_os_escalados",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798464502575,
+      "tag": "0023_guarda_a_copia_do_inventario",
+      "breakpoints": true
     }
   ]
 }

@@ -31,7 +31,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, inventarios_com_defeito, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
   );
 });
 
@@ -265,6 +265,42 @@ describe('corridas no PostgreSQL', () => {
       .where(sql`${schema.usuarios.id} = ${id}`);
     return id;
   }
+
+  it('conserta o inventário com defeito e guarda a cópia do original uma vez só', async () => {
+    const avisos: unknown[] = [];
+    const carteiras = new CarteiraRepositoryDrizzle(db, (reparo) => avisos.push(reparo));
+    const usuarioId = await cadastrarConfirmado('Mello');
+    const original = { pecas: { 'motor:a': 3, 'freios:b': 'x' }, bases: ['audi'], oficina: 7 };
+    const mexer = (erro?: Error) =>
+      carteiras.alterar(
+        usuarioId,
+        async () => {
+          throw new Error('A carteira já existe');
+        },
+        (atual) => {
+          if (erro) throw erro;
+          return { carteira: { ...atual, creditos: atual.creditos + 10 }, resultado: null };
+        },
+      );
+
+    await db.insert(schema.carteiras).values({ usuarioId, creditos: 0, inventario: original });
+
+    const inteiro = { pecas: { 'motor:a': 3, 'freios:b': 1 }, bases: ['audi'] };
+    expect((await carteiras.buscar(usuarioId))?.inventario).toEqual(inteiro);
+
+    // Compra recusada: nada muda, nem a cópia.
+    await expect(mexer(new Error('sem saldo'))).rejects.toThrow('sem saldo');
+    expect(await db.select().from(schema.inventariosComDefeito)).toEqual([]);
+
+    await mexer();
+    await mexer();
+
+    expect(await carteiras.buscar(usuarioId)).toMatchObject({ creditos: 20, inventario: inteiro });
+    expect(await db.select().from(schema.inventariosComDefeito)).toMatchObject([
+      { usuarioId, inventario: original },
+    ]);
+    expect(avisos).toHaveLength(1);
+  });
 
   it('guarda carteira, corridas, ranking, placar da dupla e link de desafio', async () => {
     const garagens = new GaragemRepositoryDrizzle(db);

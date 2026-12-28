@@ -51,7 +51,7 @@ export function fundir(k: number, ...campos: Campo[]): Campo {
 /** De onde o raio que chega de fora encosta no campo: a distância até a origem. */
 export function encostar(campo: Campo, o: Tres, d: Tres, folga = 0, longe = 0.5) {
   let r = longe;
-  for (let i = 0; i < 40 && r > 0; i += 1) {
+  for (let i = 0; i < 160 && r > 0; i += 1) {
     const falta = campo(o[0] + d[0] * r, o[1] + d[1] * r, o[2] + d[2] * r) - folga;
     if (falta < 0.0004) break;
     r -= falta * 0.85;

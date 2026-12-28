@@ -113,9 +113,8 @@ async function fotografar(
 
   // De lado, com o bico para a direita: a câmera fica no +z olhando o carro,
   // e o quadro abraça o carro com uma folga pequena, como nas fotos prontas.
-  // O piloto entra depois da medida: o quadro é o mesmo com qualquer capacete.
-  const caixa = new Box3().setFromObject(carro);
   porPiloto(carro, { modelo, capacete, pintura: idDaTinta });
+  const caixa = new Box3().setFromObject(carro);
   const centro = caixa.getCenter(new Vector3());
   const tamanho = caixa.getSize(new Vector3());
   const meiaLargura = (tamanho.x / 2) * 1.02;

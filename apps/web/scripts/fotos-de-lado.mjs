@@ -48,13 +48,13 @@ window.foto = async (url, modelo) => {
   const trocas = []; scene.traverse((n) => { if (n.userData.opcao && !n.userData.fabrica) trocas.push(n); });
   trocas.forEach((n) => n.removeFromParent());
   scene.traverse(({ material }) => { if (material?.map) material.map.anisotropy = 16; });
+  porPiloto(scene, { modelo });
   s.add(scene); scene.updateMatrixWorld(true);
   const caixa = new THREE.Box3().setFromObject(scene, true);
   const tamanho = caixa.getSize(new THREE.Vector3()), centro = caixa.getCenter(new THREE.Vector3());
   const porMetro = Math.min((W - 2 * MARGEM) / tamanho.x, (H - 2 * CHAO) / tamanho.y);
   const camera = new THREE.OrthographicCamera(-W / 2 / porMetro, W / 2 / porMetro, (H - CHAO) / porMetro, -CHAO / porMetro, 0.1, 100);
   camera.position.set(centro.x, caixa.min.y, 20); camera.lookAt(centro.x, caixa.min.y, 0);
-  porPiloto(scene, { modelo });
   r.render(s, camera);
   s.remove(scene);
   return r.domElement.toDataURL('image/png');

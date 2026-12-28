@@ -8,6 +8,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { ruido, suave } from './escultura';
+import { tecidoDoMacacao } from './tecido';
 
 /**
  * O desenho do macacão, pintado ponto a ponto no lugar do corpo em que ele cai:
@@ -27,7 +28,11 @@ const liso = new Map<string, MeshStandardMaterial>();
 export function tecido(cor: string) {
   let material = liso.get(cor);
   if (!material) {
-    material = new MeshStandardMaterial({ name: 'piloto_macacao', color: cor, roughness: 0.86 });
+    material = new MeshStandardMaterial({
+      name: 'piloto_macacao',
+      color: cor,
+      ...tecidoDoMacacao(),
+    });
     liso.set(cor, material);
   }
   return material;
@@ -94,7 +99,7 @@ export function tecidoDoTronco(roupa: Roupa, forma: string, lugar: LugarNoCorpo,
     material = tecido(roupa.macacao).clone();
     material.color.set('#ffffff');
     material.vertexColors = true;
-    material.map = pintar(roupa, lugar, simples ? 96 : 768);
+    material.map = pintar(roupa, lugar, simples ? 192 : 768);
     doTronco.set(chave, material);
   }
   return material;

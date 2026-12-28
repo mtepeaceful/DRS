@@ -30,6 +30,8 @@ import { paletaDaPintura } from '/src/features/garagem/paleta.ts';
 import { pintarVeiculo } from '/src/features/garagem/pintura-do-veiculo.ts';
 import { aplicarTinta } from '/src/features/garagem/tinta.ts';
 import { montarCapacete } from '/src/features/garagem/piloto/capacete.ts';
+import { lugarDaCabeca } from '/src/features/garagem/piloto/lugar.ts';
+import { porPiloto } from '/src/features/garagem/piloto/no-carro.ts';
 import { DOS_PILOTOS, DOS_VEICULOS, SKINS } from '/src/features/garagem/piloto/capacetes.ts';
 import { TINTA_TRIBUTO, TINTAS } from '/src/features/garagem/tintas.ts';
 
@@ -91,6 +93,22 @@ window.tirarDeCima = ({ colunas, lado, metros }) => {
     cena.remove(conjunto);
   });
   r.setScissorTest(false);
+  return r.domElement.toDataURL('image/png');
+};
+// O piloto do kart de cima, sem o kart e sem a cabeça, com o volante na mão.
+window.tirarPilotoDeKart = async (metros) => {
+  const { conjunto } = carroDoModelo(await carregarModelo('kart', 'completo'), { asaDianteira: 'padrao', asaTraseira: 'padrao', composto: null, kit: null }, 0);
+  const { piloto, cabeca, bracos, volante } = porPiloto(conjunto, { modelo: 'kart' });
+  cena.add(conjunto); conjunto.updateMatrixWorld(true);
+  const fica = new Set();
+  for (const o of [piloto, bracos.malha, volante.pivo]) o.traverse((n) => fica.add(n));
+  cabeca.traverse((n) => fica.delete(n));
+  conjunto.traverse((n) => { if (n.isMesh && !fica.has(n)) n.visible = false; });
+  const [x] = lugarDaCabeca('kart');
+  const camera = new THREE.OrthographicCamera(-metros / 2, metros / 2, metros / 2, -metros / 2, 0.01, 10);
+  camera.position.set(x + metros * 0.3, 5, 0); camera.up.set(0, 0, -1); camera.lookAt(x + metros * 0.3, 0, 0);
+  r.setViewport(0, 0, 640, 640); r.setSize(640, 640); r.render(cena, camera);
+  cena.remove(conjunto);
   return r.domElement.toDataURL('image/png');
 };
 document.title = 'pronto';
@@ -237,6 +255,14 @@ if ('capacetes-de-cima'.startsWith(comeco)) {
         join(raiz, 'src/features/garagem/piloto/capacetes-de-cima.json'),
         `${JSON.stringify({ colunas: folha.colunas, lado: 64, metros: folha.metros, nomes }, null, 2)}\n`,
     );
+}
+
+if ('piloto-de-kart-de-cima'.startsWith(comeco)) {
+    const png = await pagina.evaluate(() => window.tirarPilotoDeKart(1.2));
+    await sharp(Buffer.from(png.split(',')[1], 'base64'))
+        .resize({ width: 256 })
+        .webp({ quality: 80, alphaQuality: 90 })
+        .toFile(join(pasta, 'piloto-de-kart-de-cima.webp'));
 }
 
 await navegador.close();

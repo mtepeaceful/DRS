@@ -8,8 +8,10 @@ import {
   MeshStandardMaterial,
   SRGBColorSpace,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Capacete } from './capacetes';
 import { FIM_DO_CASCO } from './desenho-do-capacete';
+import { suave } from './escultura';
 
 /**
  * O capacete em 3D, em metros, com o centro da cabeça na origem e a frente para
@@ -33,10 +35,22 @@ function noCasco(teta: number, fi: number, folga = 0): [number, number, number] 
     (-1 / n);
   const queixo = 0.034 * sino(fi, 0.75) * sino(teta - 2.02, 0.42);
   const nuca = 0.012 * sino(Math.abs(fi) - Math.PI, 0.9) * sino(teta - 1.5, 0.5);
-  const total = r + queixo + nuca + folga;
+  // O aerofólio de trás: sobe devagar pelo casco e termina seco.
+  const atras = Math.abs(fi) - Math.PI;
+  const aerofolio =
+    0.013 * sino(atras, 0.62) * suave(0.55, 1.12, teta) * (1 - suave(1.12, 1.24, teta));
+  // O lábio do queixo, que assenta o ar no carro.
+  const labio = 0.006 * sino(fi, 0.9) * suave(2.1, 2.24, teta);
+  const total = r + queixo + nuca + aerofolio + labio + folga;
   const altura = y * total;
   // A base é reta: o que passaria dela encosta nela.
   return [x * total, Math.max(BASE - folga, altura), z * total];
+}
+
+function juntar(partes: BufferGeometry[]) {
+  const inteira = mergeGeometries(partes);
+  for (const parte of partes) parte.dispose();
+  return inteira;
 }
 
 function malha(
@@ -89,7 +103,33 @@ function formas(simples: boolean) {
     n.setXYZ(a, x / t, y / t, 0);
     n.setXYZ(b, x / t, y / t, 0);
   }
+  // No alto todos os cantos se encontram: a luz é a de um ponto só.
+  for (let i = 0; i <= colunas; i += 1) n.setXYZ(i, 0, 1, 0);
+  const [voltas, passos] = simples ? [6, 3] : [20, 10];
+  /** Uma peça arredondada em cima do casco: some na borda e tem `alto` no meio. */
+  const calombo = (teta: number, fi: number, meiaTeta: number, meiaFi: number, alto: number) =>
+    malha(voltas, passos, (u, v) => {
+      const [s, t] = [u * 2 - 1, v * 2 - 1];
+      const cheio = Math.sqrt(Math.max(0, 1 - Math.abs(s) ** 3)) * Math.sqrt(1 - Math.abs(t) ** 3);
+      return noCasco(teta + t * meiaTeta, fi - s * meiaFi, -0.002 + (alto + 0.002) * cheio);
+    });
+  const lados = [1, -1];
   return {
+    detalhes: juntar([
+      // A borracha da borda de baixo.
+      malha(simples ? 20 : 64, simples ? 2 : 6, (u, v) => {
+        const a = v * Math.PI;
+        const [x, y, z] = noCasco(FIM_DO_CASCO, (0.5 - u) * Math.PI * 2, 0);
+        const fora = 1 + 0.035 * Math.sin(a);
+        return [x * fora, y + 0.006 * Math.cos(a), z * fora];
+      }),
+      // As tomadas de ar do alto e do queixo.
+      ...lados.map((lado) => calombo(0.62, 0.42 * lado, 0.13, 0.13, 0.005)),
+      ...lados.map((lado) => calombo(2.02, 0.2 * lado, 0.055, 0.13, 0.0022)),
+    ]),
+    // Os parafusos da viseira.
+    parafusos: juntar(lados.map((lado) => calombo(1.5, 1.36 * lado, 0.085, 0.085, 0.0075))),
+    tarja: malha(simples ? 16 : 40, 2, (u, v) => naViseira(u, v * 0.27, 0.0048)),
     casco,
     viseira: malha(simples ? 16 : 40, simples ? 4 : 8, (u, v) => naViseira(u, v, 0.004)),
     // A moldura preta de borracha: a mesma forma, maior e por baixo.
@@ -107,6 +147,14 @@ const BORRACHA = new MeshStandardMaterial({
   color: '#0c0d0f',
   roughness: 0.7,
 });
+
+const PARAFUSO = new MeshStandardMaterial({
+  name: 'piloto_parafuso',
+  color: '#8d9097',
+  roughness: 0.35,
+  metalness: 0.85,
+});
+const TARJA = new MeshStandardMaterial({ name: 'piloto_tarja', color: '#08090b', roughness: 0.4 });
 
 const cascos = new Map<string, MeshStandardMaterial>();
 const viseiras = new Map<string, MeshPhysicalMaterial>();
@@ -162,8 +210,12 @@ function materialDaViseira(cor: string) {
     material = new MeshPhysicalMaterial({
       name: 'piloto_viseira',
       color: cor,
-      roughness: 0.06,
-      metalness: 0.55,
+      roughness: 0.05,
+      metalness: 0.7,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      iridescence: 0.55,
+      iridescenceIOR: 1.6,
     });
     viseiras.set(cor, material);
   }
@@ -171,7 +223,7 @@ function materialDaViseira(cor: string) {
 }
 
 export function montarCapacete(chave: string, capacete: Capacete, simples = false) {
-  const { casco, viseira, moldura } = simples
+  const { casco, viseira, moldura, detalhes, parafusos, tarja } = simples
     ? (deLonge ??= formas(true))
     : (dePerto ??= formas(false));
   const grupo = new Group();
@@ -179,6 +231,9 @@ export function montarCapacete(chave: string, capacete: Capacete, simples = fals
   grupo.add(
     new Mesh(casco, materialDoCasco(chave, capacete, simples ? 256 : 1024)),
     new Mesh(moldura, BORRACHA),
+    new Mesh(detalhes, BORRACHA),
+    new Mesh(parafusos, PARAFUSO),
+    new Mesh(tarja, TARJA),
     new Mesh(viseira, materialDaViseira(capacete.viseira ?? '#0b0d12')),
   );
   return grupo;

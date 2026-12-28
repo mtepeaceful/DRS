@@ -67,7 +67,7 @@ const ESCURO = new MeshStandardMaterial({ name: 'piloto_gola', color: '#17181c',
 const LUVA = new MeshStandardMaterial({ name: 'piloto_luva', color: '#15161a', roughness: 0.8 });
 const CINTO = new MeshStandardMaterial({ name: 'piloto_cinto', color: '#1b1c21', roughness: 0.62 });
 const CARBONO = new MeshPhysicalMaterial({
-  name: 'piloto_carbono',
+  name: 'piloto_apoio',
   color: '#101115',
   roughness: 0.42,
   clearcoat: 0.8,
@@ -88,7 +88,9 @@ function juntar(partes: BufferGeometry[]) {
 
 /** O ombro, a partir do centro da cabeça. A manga entra por aqui (bracos.ts). */
 const OMBRO: Tres = [-0.05, -0.245, 0.165];
-const ALTO_DO_TRONCO = -0.158;
+const ALTO_DO_TRONCO = -0.166;
+/** As primeiras voltas fecham o buraco do pescoço, por dentro da gola. */
+const VOLTAS_DO_PESCOCO = 3;
 
 interface FormasDoCorpo {
   tronco: BufferGeometry;
@@ -115,11 +117,11 @@ function osso(quadril: Tres, noX: (k: number) => number, noY: (k: number) => num
     bolha([quadril[0], quadril[1] + 0.03, 0], [0.13, 0.14, 0.172]),
     ...dosLados((z) => bolha(em(0.27, 0.05, 0, 0.075 * z), [0.058, 0.075, 0.08])),
     // A ombreira cobre a ponta da manga, e o começo do braço já aponta para o volante.
-    ...dosLados((z) => bolha([OMBRO[0], OMBRO[1] + 0.004, 0.158 * z], [0.076, 0.074, 0.08])),
+    ...dosLados((z) => bolha([OMBRO[0], OMBRO[1] + 0.004, 0.156 * z], [0.07, 0.068, 0.07])),
     ...dosLados((z) =>
       capsula([-0.045, -0.255, 0.165 * z], [-0.012, -0.29, 0.176 * z], 0.068, 0.06),
     ),
-    ...dosLados((z) => capsula([-0.055, -0.185, 0.03 * z], [-0.055, -0.222, 0.13 * z], 0.05)),
+    ...dosLados((z) => capsula([-0.055, -0.185, 0.03 * z], [-0.055, -0.232, 0.13 * z], 0.045)),
   );
 }
 
@@ -127,17 +129,17 @@ function osso(quadril: Tres, noX: (k: number) => number, noY: (k: number) => num
 function dobras(x: number, y: number, z: number, k: number) {
   const fora = Math.abs(z);
   const semente = z > 0 ? 3.1 : 17.7;
-  const barriga = suave(0.38, 0.62, k) * prega(z * 5, (y + 0.5 * z * z) * 24 + x * 5, 4.2) * 0.0085;
+  const barriga = suave(0.38, 0.62, k) * prega(z * 5, (y + 0.5 * z * z) * 24 + x * 5, 4.2) * 0.014;
   const naAxila = Math.hypot(fora - 0.15, y + 0.33, (x - 0.03) * 0.7);
   const giro = Math.atan2(y + 0.33, 0.17 - fora);
-  const axila = Math.exp(-((naAxila / 0.1) ** 2)) * prega(giro * 3.2, naAxila * 7, semente) * 0.009;
+  const axila = Math.exp(-((naAxila / 0.1) ** 2)) * prega(giro * 3.2, naAxila * 7, semente) * 0.015;
   const peito =
     suave(0.02, 0.2, k) *
     (1 - suave(0.5, 0.7, k)) *
     prega((fora * 0.9 + y * 0.55) * 17, (y - fora) * 5, semente + 5) *
-    0.004;
-  const ombro = suave(0.13, 0.2, fora) * prega((y * 0.8 + x * 0.6) * 22, z * 9, 8.8) * 0.004;
-  return barriga + axila + peito + ombro - 0.004;
+    0.008;
+  const ombro = suave(0.13, 0.2, fora) * prega((y * 0.8 + x * 0.6) * 22, z * 9, 8.8) * 0.007;
+  return barriga + axila + peito + ombro - 0.005;
 }
 
 function esculpirTronco(
@@ -147,7 +149,10 @@ function esculpirTronco(
   simples: boolean,
 ): Pick<FormasDoCorpo, 'tronco' | 'lugar'> {
   const [colunas, linhas] = simples ? [20, 14] : [112, 88];
-  const alturaDe = (t: number) => ALTO_DO_TRONCO + (fim - ALTO_DO_TRONCO) * t ** 1.55;
+  const alturaDe = (j: number) =>
+    ALTO_DO_TRONCO +
+    (fim - ALTO_DO_TRONCO) *
+      (Math.max(0, j - VOLTAS_DO_PESCOCO) / (linhas - VOLTAS_DO_PESCOCO)) ** 1.55;
   const kEm = (y: number) => Math.min(1, Math.max(0, (y + 0.17) / (fim + 0.17)));
   // O capacete também faz sombra no peito.
   const comACabeca = fundir(0.01, campo, bolha([0, 0, 0], [0.14, 0.135, 0.125]));
@@ -157,16 +162,18 @@ function esculpirTronco(
   for (let j = 0; j <= linhas; j += 1)
     for (let i = 0; i <= colunas; i += 1) {
       const a = (i / colunas) * Math.PI * 2 - Math.PI;
-      const y = alturaDe(j / linhas);
+      const y = alturaDe(j);
       const k = kEm(y);
       const o: Tres = [noX(k), y, 0];
       const d: Tres = [Math.cos(a), 0, Math.sin(a)];
       const r = encostar(campo, o, d);
       const relevo = dobras(o[0] + d[0] * r, y, d[2] * r, k) * (r > 0.04 ? 1 : 0);
-      const p: Tres = [o[0] + d[0] * (r + relevo), y, d[2] * (r + relevo)];
+      const dentro = 1 - Math.min(1, j / VOLTAS_DO_PESCOCO);
+      const raio = (r + relevo) * (1 - dentro) + 0.066 * dentro;
+      const p: Tres = [o[0] + d[0] * raio, y - 0.004 * dentro, d[2] * raio];
       pontos.push(p);
       // Quanto céu cada ponto vê: menos nos vales e debaixo do queixo.
-      let luz = 1 + Math.min(0, relevo) * 55;
+      let luz = 1 + Math.min(0, relevo) * 60;
       for (const passo of [0.03, 0.07, 0.12])
         luz -=
           Math.max(
@@ -176,10 +183,7 @@ function esculpirTronco(
       cores.push(...new Array<number>(3).fill(Math.min(1, Math.max(0.28, luz))));
     }
   const em = (i: number, j: number) => pontos[j * (colunas + 1) + i] ?? ([0, 0, 0] as const);
-  const tronco = grade(colunas, linhas, em, (i, j) => [
-    i / colunas,
-    (alturaDe(j / linhas) - fim) * 1,
-  ]);
+  const tronco = grade(colunas, linhas, em, (i, j) => [i / colunas, (alturaDe(j) - fim) * 1]);
   fecharVolta(tronco, colunas, linhas);
   const doDesenho = Array.from({ length: pontos.length }, (_, n) => [
     (n % (colunas + 1)) / colunas,
@@ -251,7 +255,7 @@ function amarrar(campo: Campo, quadril: Tres, antigo: boolean, simples: boolean)
     (de: number, ate: number, meio: (t: number) => number, meia: number, lado: number) =>
     (t: number, borda: number): readonly [Tres, Tres] => {
       const a = de + (ate - de) * t;
-      const z = (meio(t) + borda * meia) * lado;
+      const z = meio(t) * lado - borda * meia;
       return [
         [px, py, z],
         [Math.cos(a), Math.sin(a), 0],
@@ -357,6 +361,9 @@ function amarrar(campo: Campo, quadril: Tres, antigo: boolean, simples: boolean)
   };
 }
 
+/** A grossura da bota, do cano à ponta. */
+const BOTA = [0.05, 0.049, 0.047, 0.043, 0.041, 0.034, 0.006];
+
 /** No kart, sem carroceria em volta, as pernas aparecem. */
 function fazerPernas(quadril: Tres, pega: Tres, chao: number, simples: boolean) {
   const passos = simples ? 8 : 48;
@@ -404,9 +411,7 @@ function fazerPernas(quadril: Tres, pega: Tres, chao: number, simples: boolean) 
           tornozelo.clone().add(new Vector3(0.152, 0.048, 0)),
         ],
         simples ? 8 : 24,
-        (t, a) =>
-          [0.05, 0.049, 0.047, 0.043, 0.041, 0.034, 0.006][Math.round(t * 6)]! *
-          (1 - 0.18 * Math.abs(Math.cos(a))),
+        (t, a) => (BOTA[Math.round(t * 6)] ?? 0) * (1 - 0.18 * Math.abs(Math.cos(a))),
       ),
     );
   }

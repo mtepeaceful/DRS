@@ -2,8 +2,7 @@
 /**
  * A foto de lado de cada carro (lado.webp), para quem não tem 3D e enquanto o
  * 3D chega: 1200 × 360, fundo transparente, frente para a direita. Os logos
- * são recortados como no 3D (alphaMode MASK). Leva o piloto, posto pelo código
- * do site.
+ * são recortados como no 3D (alphaMode MASK). O carro vai vazio, sem piloto.
  *
  * Troca a foto em public/modelos/<carro>/ e atualiza a lista. Num carro novo
  * (<carro>.gltf ainda sem hash), grava lado.webp; depois rode preparar-modelos.
@@ -31,7 +30,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { porPiloto } from '/src/features/garagem/piloto/no-carro.ts';
+import { porVolante } from '/src/features/garagem/piloto/no-carro.ts';
 // O dobro do tamanho final: a foto é reduzida depois, e as bordas saem lisas.
 const W = 2400, H = 720, MARGEM = 72, CHAO = 22;
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -48,7 +47,7 @@ window.foto = async (url, modelo) => {
   const trocas = []; scene.traverse((n) => { if (n.userData.opcao && !n.userData.fabrica) trocas.push(n); });
   trocas.forEach((n) => n.removeFromParent());
   scene.traverse(({ material }) => { if (material?.map) material.map.anisotropy = 16; });
-  porPiloto(scene, { modelo });
+  porVolante(scene, modelo);
   s.add(scene); scene.updateMatrixWorld(true);
   const caixa = new THREE.Box3().setFromObject(scene, true);
   const tamanho = caixa.getSize(new THREE.Vector3()), centro = caixa.getCenter(new THREE.Vector3());

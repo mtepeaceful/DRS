@@ -15,7 +15,7 @@ export function pinturaDe(
   carro?: string | null,
   /** As peças trocadas desse carro (texto de kitParaTexto). */
   kit?: string | null,
-  /** O capacete do piloto (sem ele: o do piloto oficial do carro). */
+  /** O capacete do piloto (sem ele: o do oficial do carro); só Personalizar mostra. */
   capacete?: string | null,
 ): Pintura {
   return {

@@ -23,19 +23,25 @@ const SEM_APOIO = /^senna-/;
 /** Os carros antigos sem volante no modelo ganham um redondo. */
 const DE_ARO = /^mp4/;
 
+/** O volante do carro, solto para girar (e um simples para o modelo que veio sem). */
+export const porVolante = (carro: Object3D, modelo: string) =>
+  montarVolante(carro, lugarDaCabeca(modelo), DE_ARO.test(modelo));
+
 /**
  * Põe o piloto numa cópia do carro, em metros do carro e com o kit montado, com
  * as mãos no volante. Entra depois da pintura: macacão e capacete não são
- * carroceria. A corrida mexe o volante, as mãos e a cabeça (maos.ts); na
- * garagem ele fica parado.
+ * carroceria. A corrida mexe o volante, as mãos e a cabeça (maos.ts).
+ *
+ * Só quem está pilotando aparece: na corrida, no replay e na aba Capacete de
+ * Personalizar, onde ele fica parado. Na garagem e nas fotos o carro vai vazio.
  */
 export function porPiloto(
   carro: Object3D,
   quem: NoCarro,
   detalhe: 'leve' | 'completo' = 'completo',
+  volante: Volante = porVolante(carro, quem.modelo),
 ): Sentado {
   const lugar = lugarDaCabeca(quem.modelo);
-  const volante = montarVolante(carro, lugar, DE_ARO.test(quem.modelo));
   const roupa = roupaNoCarro(quem);
   const { id, categoria } = veiculoDoModelo(quem.modelo);
   const { grupo, cabeca, ombros, macacao, luva } = sentarPiloto({

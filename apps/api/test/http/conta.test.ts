@@ -1063,6 +1063,12 @@ describe('garagem viciante', () => {
       titulo: 'promessa',
       borda: 'bronze',
     });
+
+    // Com o email confirmado, o perfil mostra a escolha para todos.
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+    const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
+    expect(perfil.json().visual).toEqual({ titulo: 'promessa', borda: 'bronze' });
   });
 
   describe('troca entre amigos', () => {

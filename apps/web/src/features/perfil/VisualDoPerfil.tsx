@@ -68,6 +68,7 @@ export function EscolherVisual({ visual, inventario, nivel }: MeuVisual) {
     <details className={styles.escolher}>
       <summary>{t.trocar}</summary>
       <div role="group" aria-label={t.titulo}>
+        <b>{t.titulo}</b>
         {TITULOS.map((item) => {
           const como = falta(item);
           return (
@@ -85,6 +86,7 @@ export function EscolherVisual({ visual, inventario, nivel }: MeuVisual) {
         })}
       </div>
       <div role="group" aria-label={t.borda}>
+        <b>{t.borda}</b>
         {BORDAS.map((item) => {
           const como = falta(item);
           return (

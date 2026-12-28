@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { corridaNoHistoricoSchema } from './corrida-da-garagem.js';
 import { carroMontadoSchema } from './garagem.js';
 import { rivalSchema } from './jornada.js';
+import { visualDoPerfilSchema } from './titulos.js';
 
 /** O perfil aberto de um usuário com email confirmado: o apelido e o carro exposto. */
 export const perfilPublicoSchema = z.object({
@@ -18,6 +19,8 @@ export const perfilPublicoSchema = z.object({
       historico: z.array(corridaNoHistoricoSchema),
     })
     .optional(),
+  /** O título embaixo do apelido e a borda do carro exposto. */
+  visual: visualDoPerfilSchema.optional(),
   /** O rival do mês e o placar cara a cara (quando há). */
   rival: rivalSchema.nullable().optional(),
 });

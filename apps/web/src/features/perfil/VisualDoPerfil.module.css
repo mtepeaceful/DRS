@@ -33,20 +33,28 @@
   font-weight: 800;
 }
 
-.moldura:not([data-borda='simples']) > div > section:first-child {
-  border-radius: var(--raio);
-  box-shadow:
-    0 0 0 3px var(--borda),
-    0 0 26px color-mix(in srgb, var(--borda) 45%, transparent);
+.moldura {
+  --brilho: 0 0 0 3px var(--borda), 0 0 26px color-mix(in srgb, var(--borda) 45%, transparent);
+}
+
+.moldura[data-borda='simples'] {
+  --brilho: none;
 }
 
 /* A do Senna leva as três cores do capacete. */
-.moldura[data-borda='senna'] > div > section:first-child {
-  box-shadow:
-    0 0 0 3px #ffe14d,
-    0 0 0 6px #1f8f4d,
-    0 0 0 9px #2456c7,
-    0 0 34px rgb(255 225 77 / 0.5);
+.moldura[data-borda='senna'] {
+  --brilho: 0 0 0 3px #ffe14d, 0 0 0 6px #1f8f4d, 0 0 0 9px #2456c7, 0 0 34px rgb(255 225 77 / 0.5);
+}
+
+.moldura > div > section:first-child {
+  box-shadow: var(--brilho);
+}
+
+/* No celular a caixa do carro some; quem ganha a borda é o palco. */
+@media (max-width: 860px) {
+  .moldura > div > section:first-child > :first-child {
+    box-shadow: var(--brilho);
+  }
 }
 
 .escolher {
@@ -64,6 +72,12 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+}
+
+.escolher b {
+  flex-basis: 100%;
+  color: var(--cor-texto-suave);
+  font-size: 0.88rem;
 }
 
 .escolher button {

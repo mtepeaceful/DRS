@@ -225,11 +225,12 @@ export async function buildApp(
         : undefined;
 
       await app.register(rotasGaragemDaConta, { ...conta, garagens, ...(loja ? { loja } : {}) });
-      if (loja) {
+      const progressao = loja && new ProgressaoDiaria(loja, corridas ?? null);
+      if (loja && progressao) {
         await app.register(rotasLoja, {
           ...conta,
           loja,
-          progressao: new ProgressaoDiaria(loja, corridas ?? null),
+          progressao,
         });
         if (trocas) await app.register(rotasTrocas, { ...conta, trocas: new Trocas(trocas, loja) });
         const corridasDaGaragem = new Corridas(
@@ -257,7 +258,18 @@ export async function buildApp(
           ),
         });
       }
-      await app.register(rotasPerfis, { garagens, ...(corridas ? { corridas } : {}) });
+      await app.register(rotasPerfis, {
+        garagens,
+        ...(corridas ? { corridas } : {}),
+        ...(progressao && trocas
+          ? {
+              visual: async (apelido) => {
+                const pessoa = await trocas.pessoa(apelido);
+                return pessoa && progressao.visual(pessoa.id);
+              },
+            }
+          : {}),
+      });
     }
   }
 

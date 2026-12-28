@@ -95,18 +95,18 @@ window.tirarDeCima = ({ colunas, lado, metros }) => {
   r.setScissorTest(false);
   return r.domElement.toDataURL('image/png');
 };
-// O piloto do kart de cima, sem o kart e sem a cabeça, com o volante na mão.
+// O piloto do kart de cima, sem o kart e sem a cabeça.
 window.tirarPilotoDeKart = async (metros) => {
   const { conjunto } = carroDoModelo(await carregarModelo('kart', 'completo'), { asaDianteira: 'padrao', asaTraseira: 'padrao', composto: null, kit: null }, 0);
-  const { piloto, cabeca, bracos, volante } = porPiloto(conjunto, { modelo: 'kart' });
+  const { piloto, cabeca, bracos } = porPiloto(conjunto, { modelo: 'kart' });
   cena.add(conjunto); conjunto.updateMatrixWorld(true);
   const fica = new Set();
-  for (const o of [piloto, bracos.malha, volante.pivo]) o.traverse((n) => fica.add(n));
+  for (const o of [piloto, bracos.malha]) o.traverse((n) => fica.add(n));
   cabeca.traverse((n) => fica.delete(n));
   conjunto.traverse((n) => { if (n.isMesh && !fica.has(n)) n.visible = false; });
   const [x] = lugarDaCabeca('kart');
   const camera = new THREE.OrthographicCamera(-metros / 2, metros / 2, metros / 2, -metros / 2, 0.01, 10);
-  camera.position.set(x + metros * 0.3, 5, 0); camera.up.set(0, 0, -1); camera.lookAt(x + metros * 0.3, 0, 0);
+  camera.position.set(x + metros * 0.35, 5, 0); camera.up.set(0, 0, -1); camera.lookAt(x + metros * 0.35, 0, 0);
   r.setViewport(0, 0, 640, 640); r.setSize(640, 640); r.render(cena, camera);
   cena.remove(conjunto);
   return r.domElement.toDataURL('image/png');

@@ -2,7 +2,11 @@ import { COSMETICOS, gridDeReserva, TOKENS } from '@drs/contracts';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { carroDaEquipe, MODELOS_ESPECIAIS } from '../src/features/garagem/modelos';
-import { DOS_PILOTOS, SKINS } from '../src/features/garagem/piloto/capacetes';
+import { capaceteDeCima } from '../src/features/corrida/ao-vivo/capacete-de-cima';
+import { medidas2d } from '../src/features/corrida/ao-vivo/veiculo2d';
+import folha from '../src/features/garagem/piloto/capacetes-de-cima.json';
+import { lugarDaCabeca } from '../src/features/garagem/piloto/lugar';
+import { DOS_PILOTOS, DOS_VEICULOS, SKINS } from '../src/features/garagem/piloto/capacetes';
 import { porPiloto } from '../src/features/garagem/piloto/no-carro';
 import { capaceteNoCarro } from '../src/features/garagem/piloto/quem-pilota';
 import { roupaNoCarro } from '../src/features/garagem/piloto/roupa';
@@ -51,6 +55,23 @@ describe('o piloto no carro', () => {
         ) as THREE.Mesh
       ).geometry;
     expect(forma('norris')).toBe(forma('piastri'));
+  });
+});
+
+describe('o piloto no mapa', () => {
+  it('todo capacete está na folha de cima, e a cabeça cai dentro do carro', () => {
+    for (const modelo of TODOS) {
+      const { rodas, dimensoes } = {
+        rodas: medidas2d(veiculoDoModelo(modelo)).rodas,
+        dimensoes: veiculoDoModelo(modelo).dimensoes,
+      };
+      const capacete = capaceteDeCima({ modelo }, rodas);
+      const metros = ((capacete?.cabeca ?? 0) - 1) * dimensoes.comprimento + dimensoes.frente;
+      expect(metros, modelo).toBeCloseTo(lugarDaCabeca(modelo)[0], 1);
+    }
+    expect([...folha.nomes].sort()).toEqual(
+      Object.keys({ ...DOS_VEICULOS, ...DOS_PILOTOS, ...SKINS }).sort(),
+    );
   });
 });
 

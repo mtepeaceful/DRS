@@ -50,6 +50,19 @@ describe('Sua pintura no carro', () => {
     if (!equipe) throw new Error('sem equipe');
     const lido = deParametros(paraParametros(equipe, montagemPadrao(), CODIGO));
     expect(lido?.tinta).toBe(CODIGO);
+    const comCapacete = paraParametros(
+      equipe,
+      montagemPadrao(),
+      null,
+      null,
+      {},
+      null,
+      null,
+      'galaxia',
+    );
+    expect(deParametros(comCapacete)?.capacete).toBe('galaxia');
+    comCapacete.set('capacete', 'nao-existe');
+    expect(deParametros(comCapacete)?.capacete).toBeNull();
     expect(
       deParametros(new URLSearchParams({ equipe: equipe.id, pintura: 'sua.quebrada' }))?.tinta,
     ).toBeNull();

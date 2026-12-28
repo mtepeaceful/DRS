@@ -68,9 +68,9 @@ export function desenharCapacete(
   if (!capacete) return;
   const cabeca = (capacete.cabeca - 0.5) * comprimento;
   if (capacete.corpo && pronta(capacete.corpo)) {
-    // O quadrado dele começa atrás das costas, com a cabeça a um quinto do começo.
+    // O quadrado dele começa atrás das costas, com a cabeça a 15% do começo.
     const inteiro = (capacete.tamanho / folha.metros) * comprimento * LADO_DO_CORPO;
-    contexto.drawImage(capacete.corpo, cabeca - inteiro / 5, -inteiro / 2, inteiro, inteiro);
+    contexto.drawImage(capacete.corpo, cabeca - inteiro * 0.15, -inteiro / 2, inteiro, inteiro);
   }
   if (!pronta(capacete.folha)) return;
   const lado = capacete.tamanho * comprimento;

@@ -17,10 +17,12 @@ export const suave = (de: number, ate: number, v: number) => {
 /** Um ovo com um raio para cada lado. */
 export function bolha([cx, cy, cz]: Tres, [rx, ry, rz]: Tres): Campo {
   return (x, y, z) => {
-    const [a, b, c] = [(x - cx) / rx, (y - cy) / ry, (z - cz) / rz];
-    const k = Math.hypot(a, b, c);
+    const a = (x - cx) / rx;
+    const b = (y - cy) / ry;
+    const c = (z - cz) / rz;
+    const k = Math.sqrt(a * a + b * b + c * c);
     if (k < 1e-6) return -Math.min(rx, ry, rz);
-    return (k * (k - 1)) / Math.hypot(a / rx, b / ry, c / rz);
+    return (k * (k - 1)) / Math.sqrt((a / rx) ** 2 + (b / ry) ** 2 + (c / rz) ** 2);
   };
 }
 
@@ -29,9 +31,12 @@ export function capsula(a: Tres, b: Tres, raio: number, fim = raio): Campo {
   const [vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const quadrado = vx * vx + vy * vy + vz * vz;
   return (x, y, z) => {
-    const [px, py, pz] = [x - a[0], y - a[1], z - a[2]];
+    const px = x - a[0];
+    const py = y - a[1];
+    const pz = z - a[2];
     const t = Math.min(1, Math.max(0, (px * vx + py * vy + pz * vz) / quadrado));
-    return Math.hypot(px - vx * t, py - vy * t, pz - vz * t) - (raio + (fim - raio) * t);
+    const fora = Math.sqrt((px - vx * t) ** 2 + (py - vy * t) ** 2 + (pz - vz * t) ** 2);
+    return fora - (raio + (fim - raio) * t);
   };
 }
 
@@ -41,15 +46,16 @@ export function fundir(k: number, ...campos: Campo[]): Campo {
     let d = Number.POSITIVE_INFINITY;
     for (const campo of campos) {
       const outro = campo(x, y, z);
-      const h = Math.max(k - Math.abs(d - outro), 0) / k;
-      d = Math.min(d, outro) - (h * h * k) / 4;
+      const falta = k - Math.abs(d - outro);
+      if (outro < d) d = outro;
+      if (falta > 0) d -= (falta * falta) / (4 * k);
     }
     return d;
   };
 }
 
 /** De onde o raio que chega de fora encosta no campo: a distância até a origem. */
-export function encostar(campo: Campo, o: Tres, d: Tres, folga = 0, longe = 0.5) {
+export function encostar(campo: Campo, o: Tres, d: Tres, folga = 0, longe = 0.4) {
   let r = longe;
   for (let i = 0; i < 160 && r > 0; i += 1) {
     const falta = campo(o[0] + d[0] * r, o[1] + d[1] * r, o[2] + d[2] * r) - folga;
@@ -64,14 +70,16 @@ const sorteio = (x: number, y: number, z: number) => {
   return n - Math.floor(n);
 };
 
+const curva = (t: number) => t * t * (3 - 2 * t);
+
 /** Ruído liso, de 0 a 1. */
 export function ruido(x: number, y: number, z: number) {
-  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const [u, v, w] = [x - i, y - j, z - k].map((t) => t * t * (3 - 2 * t)) as [
-    number,
-    number,
-    number,
-  ];
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const k = Math.floor(z);
+  const u = curva(x - i);
+  const v = curva(y - j);
+  const w = curva(z - k);
   const em = (a: number, b: number) => {
     const de = sorteio(i, j + a, k + b);
     return de + (sorteio(i + 1, j + a, k + b) - de) * u;

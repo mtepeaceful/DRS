@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  capaceteDoCarro,
   type Colecao,
   COSMETICO_DO_SENNA,
   COSMETICOS,
@@ -90,6 +91,22 @@ describe('adesivos do carro', () => {
     );
     expect(cosmeticosQueFaltam({ pintura: null }, {})).toEqual([]);
     expect(cosmeticosQueFaltam({ pintura: 'tributo-senna' }, {})).toEqual([COSMETICO_DO_SENNA]);
+  });
+
+  it('o capacete dos baús também precisa ter saído, e o escolhido vence o do piloto', () => {
+    const carro = { pintura: null, capacete: 'galaxia' };
+    expect(cosmeticosQueFaltam(carro, {})).toEqual(['capacete:galaxia']);
+    expect(cosmeticosQueFaltam(carro, { 'capacete:galaxia': 1 })).toEqual([]);
+    expect(soComOQueTem(carro, {})).not.toHaveProperty('capacete', 'galaxia');
+    // Só o carro inteiro do Senna é mítico: nenhum capacete concorre com ele.
+    for (const { id, raridade } of COSMETICOS.filter(({ classe }) => classe === 'capacete'))
+      expect(raridade, id).not.toBe('mitica');
+
+    const comPiloto = { piloto: { emUso: 'norris', tokens: { norris: 1 }, giros: 0 } } as never;
+    expect(capaceteDoCarro(carro, comPiloto)).toBe('galaxia');
+    expect(capaceteDoCarro({}, null)).toBeNull();
+    // Quem corria com o carro de coleção fica, até o jogador escolher outro.
+    expect(capaceteDoCarro({ carro: 'carro:senna-fw16' }, comPiloto)).toBeNull();
   });
 
   it('tira só o que a pessoa não tem: as cores e os adesivos de todo mundo ficam', () => {

@@ -856,7 +856,7 @@ describe('loja da garagem', () => {
     expect(emUso.json()).toMatchObject({ codigo: 'PECA_EM_USO' });
   });
 
-  it('só guarda no carro a pintura e o adesivo que saíram de um baú', async () => {
+  it('só guarda no carro a pintura, o adesivo e o capacete que saíram de um baú', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
     const adesivo = {
@@ -890,6 +890,16 @@ describe('loja da garagem', () => {
     const ganho = await guardar(cookie, { vagas: [comAdesivo, null], exposto: 0 });
     expect(ganho.statusCode).toBe(200);
     expect(ganho.json().vagas[0].decalques.camadas).toEqual([adesivo]);
+
+    // O capacete segue a mesma regra.
+    const comCapacete = { ...semAdesivo, capacete: 'galaxia' };
+    const semCapacete = await guardar(cookie, { vagas: [comCapacete, null], exposto: 0 });
+    expect(semCapacete.json()).toMatchObject({ codigo: 'VISUAL_NAO_GANHO' });
+    for (const guardada of carteiras.carteiras.values()) {
+      guardada.inventario = { ...guardada.inventario, colecao: { 'capacete:galaxia': 1 } };
+    }
+    const comEle = await guardar(cookie, { vagas: [comCapacete, null], exposto: 0 });
+    expect(comEle.json().vagas[0].capacete).toBe('galaxia');
   });
 
   it('não evolui peça de carro guardado que passaria do teto (o carro pararia de correr)', async () => {

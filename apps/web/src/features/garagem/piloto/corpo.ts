@@ -193,12 +193,13 @@ function esculpirTronco(
   tronco.setAttribute('color', new Float32BufferAttribute(cores, 3));
 
   const lugar: LugarNoCorpo = (u, v) => {
-    const [i, j] = [Math.min(colunas - 1, Math.floor(u * colunas)), Math.floor(v * linhas)];
-    const [s, t] = [u * colunas - i, v * linhas - j];
-    const cantos = [em(i, j), em(i + 1, j), em(i, j + 1), em(i + 1, j + 1)] as const;
+    const i = Math.min(colunas - 1, Math.floor(u * colunas));
+    const j = Math.min(linhas - 1, Math.floor(v * linhas));
+    const s = u * colunas - i;
+    const t = v * linhas - j;
+    const [a, b, c, d] = [em(i, j), em(i + 1, j), em(i, j + 1), em(i + 1, j + 1)];
     const misturar = (n: 0 | 1 | 2) =>
-      (cantos[0][n] * (1 - s) + cantos[1][n] * s) * (1 - t) +
-      (cantos[2][n] * (1 - s) + cantos[3][n] * s) * t;
+      (a[n] * (1 - s) + b[n] * s) * (1 - t) + (c[n] * (1 - s) + d[n] * s) * t;
     return [misturar(0), misturar(1), misturar(2)];
   };
   return { tronco, lugar };
@@ -427,7 +428,7 @@ function formasDoCorpo(
   simples: boolean,
 ): FormasDoCorpo {
   // No monoposto ele vai deitado, com o quadril bem à frente; no kart, sentado.
-  const quadril: Tres = kart ? [0.13, 0.2 - altura, 0] : [0.3, Math.max(0.2 - altura, -0.62), 0];
+  const quadril: Tres = [kart ? 0.13 : 0.3, 0.2 - altura, 0];
   const noX = (k: number) => quadril[0] * k ** 1.3 - 0.04 * (1 - k);
   const noY = (k: number) => -0.17 + (quadril[1] + 0.17) * k;
   const campo = osso(quadril, noX, noY);
@@ -460,11 +461,13 @@ export function sentarPiloto({
 
   const pega: Tres = [volante[0] - x, volante[1] - y, volante[2] - z];
   const kart = categoria === 'KART';
+  // Nos carros mais altos as pernas esticam no assoalho: o corpo é o mesmo.
+  const altura = kart ? y : Math.min(y, 0.82);
   const chave =
-    [y, ...(kart ? pega : [])].map((n) => n.toFixed(3)).join() + [kart, antigo, simples];
+    [altura, ...(kart ? pega : [])].map((n) => n.toFixed(3)).join() + [kart, antigo, simples];
   let formas = prontas.get(chave);
   if (!formas) {
-    formas = formasDoCorpo(y, pega, kart, antigo, simples);
+    formas = formasDoCorpo(altura, pega, kart, antigo, simples);
     prontas.set(chave, formas);
   }
 

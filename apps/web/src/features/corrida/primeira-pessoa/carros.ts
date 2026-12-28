@@ -7,6 +7,7 @@ import { materialRealista } from '../../garagem/materiais';
 import { montarKit } from '../../garagem/kit';
 import { porPiloto } from '../../garagem/piloto/no-carro';
 import type { NoCarro } from '../../garagem/piloto/quem-pilota';
+import { limparATela } from '../../garagem/piloto/volante';
 import { padronizar } from '../../garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
@@ -165,6 +166,7 @@ export async function montarCarro(
           .applyMatrix4(
             new THREE.Matrix4().copy(pivo.matrixWorld).invert().multiply(lcd.matrixWorld),
           );
+        limparATela(detalhado, caixa, pivo.matrixWorld.clone().invert());
         const tam = caixa.getSize(new THREE.Vector3());
         const c = document.createElement('canvas');
         c.width = 256;

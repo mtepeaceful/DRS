@@ -124,6 +124,35 @@ function comTriangulos(g: THREE.BufferGeometry, ficam: (t: number) => boolean) {
   return saida;
 }
 
+/** Tira o que o modelo tem na frente da tela do volante: um pino solto tapava a marcha no W17. */
+export function limparATela(no: THREE.Object3D, tela: THREE.Box3, paraATela: THREE.Matrix4) {
+  no.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    const matriz = paraATela.clone().multiply(o.matrixWorld);
+    const posicao = g.getAttribute('position');
+    const indice = indiceDe(g);
+    const p = new THREE.Vector3();
+    const naFrente = (t: number) =>
+      [0, 1, 2].every((v) => {
+        p.fromBufferAttribute(posicao, indice[t + v] ?? 0).applyMatrix4(matriz);
+        return (
+          p.x < tela.min.x - 0.002 &&
+          p.y > tela.min.y &&
+          p.y < tela.max.y &&
+          p.z > tela.min.z &&
+          p.z < tela.max.z
+        );
+      });
+    const quantos = indice.length - 2;
+    for (let t = 0; t < quantos; t += 3)
+      if (naFrente(t)) {
+        o.geometry = comTriangulos(g, (k) => !naFrente(k));
+        return;
+      }
+  });
+}
+
 interface Corte {
   resto: THREE.BufferGeometry;
   volante: THREE.BufferGeometry;

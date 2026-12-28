@@ -16,7 +16,7 @@ import { montarKit } from '../src/features/garagem/kit';
 import { criarBracos, GIRO_MAXIMO } from '../src/features/garagem/piloto/bracos';
 import { lugarDaCabeca } from '../src/features/garagem/piloto/lugar';
 import { porPiloto } from '../src/features/garagem/piloto/no-carro';
-import { montarVolante } from '../src/features/garagem/piloto/volante';
+import { limparATela, montarVolante } from '../src/features/garagem/piloto/volante';
 import { lerModelo } from './modelo-do-disco';
 
 const PASTA = join(import.meta.dirname, '../public/modelos');
@@ -182,4 +182,22 @@ describe('o movimento', () => {
     moverMaos(c, new THREE.Vector3(5, 1, 0), 0.02);
     expect(c.maos.bracos.malha.visible).toBe(true);
   });
+});
+
+it('a tela do volante fica livre: o pino solto na frente dela sai, a moldura não', () => {
+  const caixa = (x: number, y: number, z: number, lado: number) => {
+    const g = new THREE.BoxGeometry(0.01, lado, lado);
+    return g.translate(x, y, z);
+  };
+  const tela = new THREE.Box3(
+    new THREE.Vector3(0, -0.03, -0.05),
+    new THREE.Vector3(0.002, 0.03, 0.05),
+  );
+  const pino = new THREE.Mesh(caixa(-0.05, 0, 0, 0.01));
+  const botao = new THREE.Mesh(caixa(-0.05, 0, 0.09, 0.01));
+  const atras = new THREE.Mesh(caixa(0.05, 0, 0, 0.01));
+  const no = new THREE.Group().add(pino, botao, atras);
+  no.updateMatrixWorld(true);
+  limparATela(no, tela, new THREE.Matrix4());
+  expect([pino, botao, atras].map(triangulos)).toEqual([0, 12, 12]);
 });

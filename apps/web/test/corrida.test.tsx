@@ -97,7 +97,7 @@ beforeEach(() => {
 
 const PISTA_DO_DIA = pistaDoDia(diaDaCorrida(new Date()));
 const MANCHETE =
-  /^(Você venceu!|Pódio!|Top 10!|\+\d+ posiç(ão|ões)!|Na frente de .+!|Corrida completa!)$/;
+  /^(Você venceu!|Pódio!|Top 10!|\+\d+ posiç(ão|ões)!|Na frente de .+!|Corrida completa!|Seu carro não terminou\.)$/;
 
 /** As escolhas da corrida rápida ficam atrás de "Personalizar". */
 async function personalizar(usuario: Usuario) {

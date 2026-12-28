@@ -3,11 +3,11 @@ import {
   chaveDaPeca,
   CUSTO_DA_EVOLUCAO,
   type IdDaCategoria,
-  maestriaParaEvoluir,
   NIVEL_MAXIMO_DA_PECA,
-  nivelDaMaestria,
   oficinaDe,
   pecaGratis,
+  pedidoDaMaestria,
+  saiuDeBau,
   raridadeEmUso,
   precoDaPeca,
   type RegraDaPeca,
@@ -28,11 +28,11 @@ const TEXTOS = {
     entrar: 'Entre para comprar',
     comprar: (valor: string) => `Comprar · ${valor}`,
     sua: (nivel: number) => `Sua · nível ${nivel} de ${NIVEL_MAXIMO_DA_PECA}`,
-    evoluir: (valor: string) => `Evoluir · ${valor}`,
+    evoluir: (valor: string) => `Melhorar · ${valor}`,
     vender: (valor: string) => `Vender · ${valor}`,
     rotulo: (acao: string, peca: string) => `${acao}: ${peca}`,
     perguntaComprar: (peca: string) => `Comprar ${peca}?`,
-    perguntaEvoluir: (peca: string, nivel: number) => `Evoluir ${peca} para o nível ${nivel}?`,
+    perguntaEvoluir: (peca: string, nivel: number) => `Melhorar ${peca} para o nível ${nivel}?`,
     perguntaVender: (peca: string) => `Vender ${peca}?`,
     gasto: (valor: string, depois: string) =>
       `Você gasta ${valor} e fica com ${depois}. Créditos gastos não voltam.`,
@@ -40,10 +40,11 @@ const TEXTOS = {
     venda: (valor: string, nivel: number) =>
       `Você recebe ${valor} e perde a peça e o nível ${nivel} dela. Para tê-la de novo, precisa comprar outra vez pelo preço cheio.`,
     simComprar: (valor: string) => `Comprar por ${valor}`,
-    simEvoluir: (valor: string) => `Evoluir por ${valor}`,
+    simEvoluir: (valor: string) => `Melhorar por ${valor}`,
     simVender: (valor: string) => `Vender por ${valor}`,
-    pedeMaestria: (nivel: number) => `Evoluir pede maestria ${nivel} (corra com a peça)`,
-    oficina: 'Ver na Oficina',
+    faltamCartas: (n: number) =>
+      n === 1 ? 'Falta 1 carta para melhorar' : `Faltam ${n} cartas para melhorar`,
+    oficina: 'Ver em Peças e baús',
   },
   en: {
     preco: (valor: string) => `Price: ${valor}`,
@@ -64,8 +65,8 @@ const TEXTOS = {
     simComprar: (valor: string) => `Buy for ${valor}`,
     simEvoluir: (valor: string) => `Upgrade for ${valor}`,
     simVender: (valor: string) => `Sell for ${valor}`,
-    pedeMaestria: (nivel: number) => `Upgrading needs mastery ${nivel} (race with the part)`,
-    oficina: 'See in the Workshop',
+    faltamCartas: (n: number) => (n === 1 ? '1 card to upgrade' : `${n} cards to upgrade`),
+    oficina: 'See in Parts and crates',
   },
 };
 
@@ -107,11 +108,9 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const nivel = carteira.inventario.pecas[chave];
   const oficina = oficinaDe(carteira.inventario);
   const raridade = raridadeEmUso(oficina, chave);
-  const maestria = nivelDaMaestria(oficina.maestria[chave] ?? 0);
-  const faltaMaestria =
-    nivel !== undefined &&
-    !carteira.godMode &&
-    maestria < maestriaParaEvoluir(Math.min(NIVEL_MAXIMO_DA_PECA, nivel + 1));
+  // Melhorar pede cartas da peça, que saem nos baús e na loja do dia.
+  const faltam = carteira.godMode ? 0 : (pedidoDaMaestria(carteira.inventario, chave)?.faltam ?? 0);
+  const deBau = saiuDeBau(carteira.inventario, chave);
   const pedido = { categoria, peca: peca.id };
   const esta = acao.variables?.categoria === categoria && acao.variables.peca === peca.id;
   const gratis = carteira.godMode;
@@ -138,7 +137,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   }
 
   async function vender(nivelAtual: number) {
-    const valor = valorDeVenda(peca, nivelAtual);
+    const valor = valorDeVenda(peca, nivelAtual, deBau);
     const sim = await confirmar({
       titulo: t.perguntaVender(nome),
       texto: <p>{t.venda(cr(valor), nivelAtual)}</p>,
@@ -178,10 +177,10 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
               className={styles.botaoDaLoja}
               disabled={
                 acao.isPending ||
-                faltaMaestria ||
+                faltam > 0 ||
                 (!gratis && carteira.creditos < (CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0))
               }
-              title={faltaMaestria ? t.pedeMaestria(maestriaParaEvoluir(nivel + 1)) : undefined}
+              title={faltam > 0 ? t.faltamCartas(faltam) : undefined}
               aria-label={t.rotulo(t.evoluir(cr(CUSTO_DA_EVOLUCAO[nivel + 1] ?? 0)), nome)}
               onClick={() => void evoluir(nivel + 1)}
             >
@@ -192,16 +191,14 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
             type="button"
             className={styles.botaoDaLojaSuave}
             disabled={acao.isPending}
-            aria-label={t.rotulo(t.vender(cr(valorDeVenda(peca, nivel))), nome)}
+            aria-label={t.rotulo(t.vender(cr(valorDeVenda(peca, nivel, deBau))), nome)}
             onClick={() => void vender(nivel)}
           >
-            {t.vender(cr(valorDeVenda(peca, nivel)))}
+            {t.vender(cr(valorDeVenda(peca, nivel, deBau)))}
           </button>
         </>
       )}
-      {faltaMaestria && nivel !== undefined && nivel < NIVEL_MAXIMO_DA_PECA && (
-        <span className={styles.motivo}>{t.pedeMaestria(maestriaParaEvoluir(nivel + 1))}</span>
-      )}
+      {faltam > 0 && <span className={styles.motivo}>{t.faltamCartas(faltam)}</span>}
       {esta && acao.isError && (
         <span className={styles.motivo} role="alert">
           {mensagem(acao.error)}

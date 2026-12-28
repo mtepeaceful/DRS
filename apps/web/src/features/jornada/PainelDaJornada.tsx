@@ -54,10 +54,10 @@ const TEXTOS = {
     vitoria: 'V',
     derrota: 'D',
     anteriores: 'Meses anteriores',
-    maestria: 'Maestria das peças',
+    maestria: 'Rodagem das peças',
     explicaMaestria:
       'Cada volta conta. A partir do nível 2, a peça soma no atributo forte dela, e o dobro nas pistas que combinam.',
-    semPecas: 'Seu carro ainda só tem peças de série. Peças compradas ganham maestria correndo.',
+    semPecas: 'Seu carro ainda só tem peças de série. Peças novas ganham rodagem correndo.',
     nivel: (n: number) => `nível ${n}`,
     faltam: (n: number) => `faltam ${n} voltas`,
     maximo: 'nível máximo',
@@ -86,10 +86,10 @@ const TEXTOS = {
     vitoria: 'W',
     derrota: 'L',
     anteriores: 'Previous months',
-    maestria: 'Part mastery',
+    maestria: 'Part mileage',
     explicaMaestria:
       'Every lap counts. From level 2, a part adds to its strong stat, and twice as much on tracks that suit it.',
-    semPecas: 'Your car only has stock parts so far. Bought parts gain mastery as you race.',
+    semPecas: 'Your car only has stock parts so far. New parts gain mileage as you race.',
     nivel: (n: number) => `level ${n}`,
     faltam: (n: number) => `${n} laps to go`,
     maximo: 'max level',
@@ -103,7 +103,7 @@ function nomeDaPista(id: string) {
   return circuitoDaCorrida(id)?.nome ?? id;
 }
 
-/** Contratos, rival do mês e maestria das peças: o que faz voltar todo dia. */
+/** Contratos, rival do mês e rodagem das peças: o que faz voltar todo dia. */
 export function PainelDaJornada({ jornada }: { jornada: JornadaDTO }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();

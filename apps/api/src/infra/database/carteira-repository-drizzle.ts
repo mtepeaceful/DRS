@@ -24,21 +24,31 @@ const colunas = {
   corridasValendo: carteiras.corridasValendo,
 };
 
-function lerCarteira(linha: Linha): Carteira {
-  const inventario = inventarioSchema.safeParse(linha.inventario);
-  // Uma Oficina estragada não pode levar as peças junto: sem ela, o resto vale.
-  const semOficina =
-    inventario.success || typeof linha.inventario !== 'object' || linha.inventario === null
-      ? null
-      : inventarioSchema.omit({ oficina: true }).safeParse(linha.inventario);
+/**
+ * Uma parte estragada não pode levar as peças junto: sem a progressão diária,
+ * ou sem ela e a Oficina, o resto vale.
+ */
+function lerInventario(guardado: unknown) {
+  if (typeof guardado !== 'object' || guardado === null) return inventarioVazio();
 
+  const tentativas = [
+    guardado,
+    { ...guardado, diario: undefined },
+    { ...guardado, oficina: undefined },
+    { ...guardado, diario: undefined, oficina: undefined },
+  ];
+  for (const tentativa of tentativas) {
+    const lido = inventarioSchema.safeParse(tentativa);
+    if (lido.success) return lido.data;
+  }
+
+  return inventarioVazio();
+}
+
+function lerCarteira(linha: Linha): Carteira {
   return {
     creditos: linha.creditos,
-    inventario: inventario.success
-      ? inventario.data
-      : semOficina?.success
-        ? semOficina.data
-        : inventarioVazio(),
+    inventario: lerInventario(linha.inventario),
     dia: linha.dia,
     corridasHoje: linha.corridasHoje,
     pontos: linha.pontos,

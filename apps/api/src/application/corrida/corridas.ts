@@ -78,14 +78,16 @@ import {
   BONUS_DA_SEQUENCIA,
   conquistasDaCorrida,
   construtoresDoCampeonato,
+  bauDaCorrida,
   contagemDaCorrida,
+  contratosDoDia,
+  type DiarioDTO,
   MISSOES,
   missoesDoDia,
   nivelDoXp,
   PREMIO_DA_MISSAO,
   type ProgressoDTO,
   type RecompensasDaCorridaDTO,
-  type TipoDeBau,
   TETO_DE_CREDITOS_DAS_CONQUISTAS,
   type TipoDeConquista,
   valorDasConquistas,
@@ -274,6 +276,24 @@ export interface CorridaDaSalaParaFechar {
   chegada: number[];
   /** O grid da classificação e as reações às luzes. */
   largada: LargadaGuardada;
+}
+
+const SEM_PROGRESSO: ProgressoGuardado = {
+  xp: 0,
+  sequencia: 0,
+  ultimoDia: null,
+  missoes: {},
+  creditosDoDia: 0,
+};
+
+/** O XP do contrato que se cumpre na garagem (os da pista somam no fim da corrida). */
+export async function somarXpDoContrato(guardadas: CorridaRepository | null, usuarioId: string) {
+  if (!guardadas) return;
+  const progresso = (await guardadas.progresso(usuarioId)) ?? SEM_PROGRESSO;
+  await guardadas.guardarProgresso(usuarioId, {
+    ...progresso,
+    xp: progresso.xp + PREMIO_DA_MISSAO.xp,
+  });
 }
 
 /** As corridas da garagem: ao vivo, volta a volta, contra o grid oficial e outros usuários. */
@@ -1111,7 +1131,7 @@ export class Corridas {
 
     const semana = sessao.semana ? await this.guardarTentativa(sessao, posicao) : null;
     const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
-    const oficina = await this.oficinaDaCorrida(sessao, recompensas, gp?.fim.cumpriu ?? false);
+    const oficina = await this.oficinaDaCorrida(sessao, posicao, gp?.fim.cumpriu ?? false);
     const jornada = await this.fecharJornada(sessao).catch(() => null);
 
     return {
@@ -1143,45 +1163,37 @@ export class Corridas {
   }
 
   /**
-   * Oficina Lendária: baú da 1ª corrida do dia, um por missão cumprida e um
-   * pelo objetivo do GP; e a maestria das peças pelas voltas que o carro correu.
+   * O baú da corrida (pelo resultado; quem abandona não ganha) vai para uma das
+   * 4 vagas, e as peças do carro ganham rodagem pelas voltas que ele correu.
    */
-  private oficinaDaCorrida(
-    sessao: Sessao,
-    recompensas: RecompensasDaCorridaDTO | null,
-    cumpriuOGp: boolean,
-  ) {
-    const baus: TipoDeBau[] = [
-      ...(recompensas?.sequencia ? (['dia'] as const) : []),
-      ...(recompensas?.missoes.map(() => 'missao' as const) ?? []),
-      ...(cumpriuOGp ? (['gp'] as const) : []),
-    ];
-    const voltas = sessao.corrida.historico
+  private oficinaDaCorrida(sessao: Sessao, posicao: number, cumpriuOGp: boolean) {
+    const { historico } = sessao.corrida;
+    const voltas = historico
       .slice(1)
       .filter((volta) => volta.carros[0]?.tempo !== null && volta.carros[0] !== undefined).length;
+    const abandonou = (historico.at(-1)?.carros[0]?.tempo ?? null) === null;
 
     return this.loja.registrarCorrida(sessao.usuarioId, {
-      baus,
+      bau: bauDaCorrida({ posicao, abandonou, cumpriuOGp }, this.relogio.sortear()),
       montagem: sessao.carros[0]?.montagem,
       voltas,
       pesos: sessao.circuito.pesos,
-      dia: diaDaCorrida(this.relogio.agora()),
     });
   }
 
   /** O progresso como aparece na tela (nível, missões do dia, sequência). */
-  private progressoParaTela(guardado: ProgressoGuardado, hoje: string): ProgressoDTO {
+  private progressoParaTela(
+    guardado: ProgressoGuardado,
+    hoje: string,
+    diario: DiarioDTO | undefined,
+  ): ProgressoDTO {
     const doDia = guardado.missoes.dia === hoje ? guardado.missoes : { feito: {}, cumpridas: [] };
     const sequenciaViva = guardado.ultimoDia === hoje || guardado.ultimoDia === diaAnterior(hoje);
     return {
       xp: guardado.xp,
       ...nivelDoXp(guardado.xp),
       sequencia: sequenciaViva ? guardado.sequencia : 0,
-      missoes: missoesDoDia(hoje).map((missao) => {
-        const meta = MISSOES[missao].meta;
-        const feito = Math.min(meta, doDia.feito?.[missao] ?? 0);
-        return { id: missao, meta, feito, cumprida: feito >= meta };
-      }),
+      missoes: contratosDoDia(hoje, doDia.feito ?? {}, diario),
       creditosDeHoje: guardado.ultimoDia === hoje ? guardado.creditosDoDia : 0,
     };
   }
@@ -1191,8 +1203,9 @@ export class Corridas {
     const hoje = diaDaCorrida(this.relogio.agora());
     const guardado = (await this.guardadas?.progresso(usuarioId)) ?? null;
     return this.progressoParaTela(
-      guardado ?? { xp: 0, sequencia: 0, ultimoDia: null, missoes: {}, creditosDoDia: 0 },
+      guardado ?? SEM_PROGRESSO,
       hoje,
+      (await this.loja.carteira(usuarioId)).inventario.diario,
     );
   }
 
@@ -1209,13 +1222,7 @@ export class Corridas {
     const repositorio = this.guardadas;
     if (!repositorio) return null;
     const hoje = diaDaCorrida(this.relogio.agora());
-    const guardado = (await repositorio.progresso(usuarioId)) ?? {
-      xp: 0,
-      sequencia: 0,
-      ultimoDia: null,
-      missoes: {},
-      creditosDoDia: 0,
-    };
+    const guardado = (await repositorio.progresso(usuarioId)) ?? SEM_PROGRESSO;
 
     const conquistas = conquistasDaCorrida(historico, 0);
     const valor = valorDasConquistas(conquistas);
@@ -1241,7 +1248,10 @@ export class Corridas {
             cumpridas: [...(guardado.missoes.cumpridas ?? [])],
           }
         : { dia: hoje, feito: {} as Record<string, number>, cumpridas: [] as string[] };
-    const contagem = contagemDaCorrida(conquistas, posicao);
+    const paradas = historico
+      .flatMap((volta) => volta.eventos)
+      .filter((evento) => evento.tipo === 'parada' && evento.carro === 0).length;
+    const contagem = contagemDaCorrida(conquistas, posicao, paradas);
     const cumpridasAgora: (keyof typeof MISSOES)[] = [];
     for (const missao of missoesDoDia(hoje)) {
       const { meta, conta } = MISSOES[missao];
@@ -1292,7 +1302,11 @@ export class Corridas {
       missoes: cumpridasAgora,
       sequencia: bonusDaSequencia,
       nivelAntes: nivelDoXp(guardado.xp).nivel,
-      progresso: this.progressoParaTela(novo, hoje),
+      progresso: this.progressoParaTela(
+        novo,
+        hoje,
+        (await this.loja.carteira(usuarioId)).inventario.diario,
+      ),
     };
   }
 

@@ -158,8 +158,8 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/oficina',
-          nome: 'Oficina Lendária',
-          descricao: 'Abra baús, forje peças raras e complete o álbum',
+          nome: 'Peças e baús',
+          descricao: 'Pegue os prêmios do dia, abra baús e melhore o carro',
           icone: 'oficina',
         },
         {
@@ -326,8 +326,8 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/oficina',
-          nome: 'Legendary Workshop',
-          descricao: 'Open crates, forge rare parts and fill the album',
+          nome: 'Parts and crates',
+          descricao: 'Claim daily prizes, open crates and upgrade your car',
           icone: 'oficina',
         },
         {

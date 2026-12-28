@@ -127,7 +127,7 @@ export interface Garagem {
   /** Prende a câmera enquanto um adesivo é arrastado. */
   prenderCamera: (presa: boolean) => void;
   /** Leva a câmera a um dos ângulos prontos do modo foto. */
-  vista: (angulo: Angulo) => void;
+  vista: (angulo: Angulo, distancia?: number) => void;
   /** Troca o que fica atrás do carro: o piso do estúdio, ou nada. */
   fundo: (fundo: Fundo) => void;
   /**
@@ -1452,8 +1452,8 @@ export function montarGaragem(
 
   baixarModelo(pintura.modelo);
 
-  function vista(angulo: Angulo) {
-    const { direcao, distancia } = ANGULOS[angulo];
+  function vista(angulo: Angulo, distancia = ANGULOS[angulo].distancia) {
+    const { direcao } = ANGULOS[angulo];
     if (pertoDoVolante) {
       aproximarDoVolante(false);
     }

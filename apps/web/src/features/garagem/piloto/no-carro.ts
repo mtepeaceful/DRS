@@ -36,17 +36,25 @@ export function porPiloto(
 ): Sentado {
   const lugar = lugarDaCabeca(quem.modelo);
   const volante = montarVolante(carro, lugar, DE_ARO.test(quem.modelo));
+  const roupa = roupaNoCarro(quem);
   const { id, categoria } = veiculoDoModelo(quem.modelo);
   const { grupo, cabeca, ombros, macacao, luva } = sentarPiloto({
     cabeca: lugar,
     categoria,
     antigo: SEM_APOIO.test(id),
     capacete: capaceteNoCarro(quem),
-    roupa: roupaNoCarro(quem),
+    roupa,
     volante: volante.pivo.position.toArray(),
     simples: detalhe === 'leve',
   });
-  const bracos = criarBracos({ volante, ombros, macacao, luva, detalhe });
+  const bracos = criarBracos({
+    volante,
+    ombros,
+    macacao,
+    luva,
+    enfeite: roupa.detalhe,
+    detalhe,
+  });
   bracos.malha.userData.compartilhado = true;
   carro.add(grupo, bracos.malha);
   return {

@@ -50,3 +50,4 @@ export * from './verbete.js';
 export * from './contratos.js';
 export * from './maestria.js';
 export * from './jornada.js';
+export * from './carros.js';

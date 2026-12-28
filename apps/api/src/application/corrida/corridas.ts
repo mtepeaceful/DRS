@@ -21,6 +21,7 @@ import {
   carroParaCorrida,
   carrosOficiais,
   climasDaCorrida,
+  bonusDoToken,
   circuitoDaCorrida,
   type DecisaoDaVolta,
   DESAFIOS_PREMIADOS_POR_DUPLA,
@@ -161,6 +162,17 @@ const RELOGIO_DE_VERDADE: Relogio = { agora: () => new Date(), sortear: Math.ran
 
 /** Sem pedir volta por este tempo, a corrida termina sozinha no piloto automático. */
 export const MINUTOS_PARADA = 10;
+
+/** O carro com os pontos do token de piloto em uso (o do Senna só vale com chuva na corrida). */
+function comOToken<C extends Pick<CarroNaCorrida, 'atributos'>>(
+  carro: C,
+  inventario: InventarioDTO | null,
+  chove: boolean,
+): C {
+  const bonus = bonusDoToken(inventario?.piloto, chove);
+  if (Object.keys(bonus).length === 0) return carro;
+  return { ...carro, atributos: comMaestria(carro.atributos, bonus) as C['atributos'] };
+}
 
 /** Confere o carro antes da largada: peças compradas, base liberada e teto. */
 export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: InventarioDTO) {
@@ -595,6 +607,7 @@ export class Corridas {
       vaga = carreira.vaga;
     }
     let rival: { usuarioId: string; apelido: string | null; carro: CarroNaLargada } | null = null;
+    let inventarioDoRival: InventarioDTO | null = null;
 
     if (pedido.modo === 'link') {
       const desafio = await this.desafioValido(pedido.codigo ?? '');
@@ -645,7 +658,7 @@ export class Corridas {
       throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
     }
     // A maestria das peças soma no atributo forte de cada uma (o dobro na pista que combina).
-    const meu = this.comAMaestria(semMaestria, inventario, circuito);
+    const semToken = this.comAMaestria(semMaestria, inventario, circuito);
 
     if (pedido.modo === 'valendo') {
       const { pontos } = await this.loja.carteira(usuarioId);
@@ -663,6 +676,7 @@ export class Corridas {
         sorteado && doSorteado && this.comAMaestria(doSorteado, sorteado.inventario, circuito);
       // Sem ninguém na liga, o adversário sai do grid (mais abaixo).
       if (sorteado && carroDele) {
+        inventarioDoRival = sorteado.inventario;
         rival = {
           usuarioId: sorteado.usuarioId,
           apelido: sorteado.apelido,
@@ -675,7 +689,10 @@ export class Corridas {
     const voltas =
       semana?.voltas ?? voltasDaCorrida(circuito.id, carreira ? 'normal' : pedido.tamanho);
     const clima = semana?.clima ?? (carreira ? 'pista' : (pedido.clima ?? 'pista'));
-    const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
+    const climas = climasDaCorrida(semente, circuito, voltas, clima);
+    const climaDaLargada = climas[0] ?? 'seco';
+    const chove = climas.some((daVolta) => daVolta !== 'seco');
+    const meu = comOToken(semToken, inventario, chove);
 
     const carros: CarroNaLargada[] = [
       {
@@ -689,6 +706,7 @@ export class Corridas {
       // O adversário larga com o pneu certo para o clima da largada.
       const certo = pneuDoClima(climaDaLargada);
       if (certo) rival.carro = { ...rival.carro, pneu: certo };
+      rival.carro = comOToken(rival.carro, inventarioDoRival, chove);
       carros.push(rival.carro);
       tela.push(carroNaTela(rival.carro, rival.apelido));
     }
@@ -1395,12 +1413,7 @@ export class Corridas {
       creditosDoDia: creditosDoDia + creditosDasConquistas,
     };
     await repositorio.guardarProgresso(usuarioId, novo);
-    if (creditos > 0) {
-      await this.loja.alterar(usuarioId, (atual) => ({
-        carteira: { ...atual, creditos: atual.creditos + creditos },
-        resultado: null,
-      }));
-    }
+    await this.loja.somarCorrida(usuarioId, { creditos, contagem });
 
     const porTipo = new Map<TipoDeConquista, { quantas: number; xp: number; creditos: number }>();
     for (const conquista of conquistas) {

@@ -15,6 +15,8 @@ import { CorridasDoPerfil } from './CorridasDoPerfil';
 import { apelidoDoEndereco, perfilPublico } from './api';
 import { caminhoDoPerfil } from './caminho';
 import { Compartilhar } from './Compartilhar';
+import { useMeuVisual } from './useMeuVisual';
+import { EscolherVisual, MolduraDoPerfil, TituloDoPerfil } from './VisualDoPerfil';
 
 const mesEAno = porIdioma(
   (locale) => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }),
@@ -90,6 +92,8 @@ function Perfil({ apelido }: { apelido: string }) {
   const idioma = useIdioma();
   const perfil = useQuery(perfilPublico(apelido));
   const usuario = useUsuario();
+  const meu = usuario.data?.username === apelido.toLowerCase();
+  const meuVisual = useMeuVisual(meu);
 
   if (perfil.isPending) {
     return (
@@ -115,7 +119,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const nome = perfil.data.apelido;
   const lido = carro ? montagemDoCarro(carro) : null;
   const especial = lido ? nomeDaPintura(lido.tinta, idioma) : null;
-  const meu = usuario.data?.username === nome.toLowerCase();
+  const visual = meuVisual?.visual ?? perfil.data.visual;
 
   return (
     <>
@@ -131,8 +135,10 @@ function Perfil({ apelido }: { apelido: string }) {
             </>
           )}
         </h1>
+        {visual && <TituloDoPerfil visual={visual} />}
         <p className={montagem.resumo}>{t.desde(mesEAno().format(new Date(desde)))}</p>
       </header>
+      {meuVisual && <EscolherVisual {...meuVisual} />}
       {carro && lido ? (
         <>
           <h2 className={montagem.legenda}>
@@ -142,33 +148,38 @@ function Perfil({ apelido }: { apelido: string }) {
               {especial && ` · ${t.pintura(especial)}`}
             </span>
           </h2>
-          <CarroExposto
-            carro={carro}
-            lido={lido}
-            acoes={
-              <>
-                <Link
-                  to={`/garagem?${parametrosDoCarro(carro).toString()}`}
-                  className={botao.primario}
-                >
-                  {t.montarIgual}
-                </Link>
-                {!meu && (
+          <MolduraDoPerfil visual={visual}>
+            <CarroExposto
+              carro={carro}
+              lido={lido}
+              acoes={
+                <>
                   <Link
-                    to={`/corrida?${new URLSearchParams({ modo: 'amigo', contra: nome }).toString()}`}
-                    className={botao.secundario}
+                    to={`/garagem?${parametrosDoCarro(carro).toString()}`}
+                    className={botao.primario}
                   >
-                    {t.desafiar}
+                    {t.montarIgual}
                   </Link>
-                )}
-                <Compartilhar caminho={caminhoDoPerfil(nome)} titulo={`${t.titulo(nome)} · DRS`} />
-              </>
-            }
-          >
-            <Link to="/garagens" className={montagem.saibaMais}>
-              {t.garagens} →
-            </Link>
-          </CarroExposto>
+                  {!meu && (
+                    <Link
+                      to={`/corrida?${new URLSearchParams({ modo: 'amigo', contra: nome }).toString()}`}
+                      className={botao.secundario}
+                    >
+                      {t.desafiar}
+                    </Link>
+                  )}
+                  <Compartilhar
+                    caminho={caminhoDoPerfil(nome)}
+                    titulo={`${t.titulo(nome)} · DRS`}
+                  />
+                </>
+              }
+            >
+              <Link to="/garagens" className={montagem.saibaMais}>
+                {t.garagens} →
+              </Link>
+            </CarroExposto>
+          </MolduraDoPerfil>
         </>
       ) : (
         <Aviso

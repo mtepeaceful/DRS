@@ -4,6 +4,7 @@ import {
   nivelDoXp,
   perfilPublicoSchema,
   TAMANHO_DA_VITRINE,
+  type VisualDoPerfilDTO,
   vitrineSchema,
 } from '@drs/contracts';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -15,12 +16,17 @@ interface Opcoes {
   garagens: GaragemRepository;
   /** Com ele, o perfil mostra pontos e as últimas corridas. */
   corridas?: CorridaRepository;
+  /** Com ele, o perfil mostra o título e a borda. */
+  visual?: (apelido: string) => Promise<VisualDoPerfilDTO | null>;
 }
 
 const CORRIDAS_NO_PERFIL = 10;
 
 /** Os perfis abertos (/perfis/:apelido) e a vitrine dos carros expostos (/garagens). */
-export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens, corridas }) => {
+export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (
+  app,
+  { garagens, corridas, visual },
+) => {
   app.get(
     '/perfis/:apelido',
     {
@@ -42,10 +48,11 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens
 
       reply.header('cache-control', 'public, max-age=30');
 
-      const [deCorrida, rival, xp] = await Promise.all([
+      const [deCorrida, rival, xp, doVisual] = await Promise.all([
         corridas?.perfil(request.params.apelido, CORRIDAS_NO_PERFIL),
         corridas?.rivalDoApelido(request.params.apelido).catch(() => null),
         corridas?.xpDoApelido(request.params.apelido).catch(() => null),
+        visual?.(request.params.apelido).catch(() => null),
       ]);
 
       return {
@@ -53,6 +60,7 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (app, { garagens
         ...(deCorrida ? { corridas: deCorrida } : {}),
         ...(rival ? { rival } : {}),
         ...(typeof xp === 'number' ? { nivel: nivelDoXp(xp).nivel } : {}),
+        ...(doVisual ? { visual: doVisual } : {}),
       };
     },
   );

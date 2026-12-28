@@ -42,6 +42,47 @@ function lerCarteira(
   };
 }
 
+export type Transacao = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Lê a carteira com a linha travada (outra mudança espera esta terminar). Se o
+ * inventário veio com defeito, guarda uma cópia do original: a gravação que vem
+ * depois apaga ele. Null sem carteira.
+ */
+export async function travarCarteira(tx: Transacao, usuarioId: string) {
+  const [linha] = await tx
+    .select(colunas)
+    .from(carteiras)
+    .where(eq(carteiras.usuarioId, usuarioId))
+    .for('update');
+  if (!linha) return null;
+
+  const { inventario, defeitos } = lerInventario(linha.inventario);
+  if (defeitos.length > 0) {
+    await tx
+      .insert(inventariosComDefeito)
+      .values({ usuarioId, inventario: linha.inventario, defeitos });
+  }
+
+  return { carteira: lerCarteira(linha, inventario), defeitos };
+}
+
+export async function gravarCarteira(tx: Transacao, usuarioId: string, carteira: Carteira) {
+  await tx
+    .update(carteiras)
+    .set({
+      creditos: carteira.creditos,
+      inventario: carteira.inventario,
+      dia: carteira.dia,
+      corridasHoje: carteira.corridasHoje,
+      pontos: carteira.pontos,
+      vitorias: carteira.vitorias,
+      corridasValendo: carteira.corridasValendo,
+      atualizadaEm: sql`now()`,
+    })
+    .where(eq(carteiras.usuarioId, usuarioId));
+}
+
 export class CarteiraRepositoryDrizzle implements CarteiraRepository {
   constructor(
     private readonly db: Database,
@@ -73,41 +114,14 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
 
     let defeitos: string[] = [];
     const resultado = await this.db.transaction(async (tx) => {
-      // Trava a linha: outra compra espera esta terminar.
-      const [linha] = await tx
-        .select(colunas)
-        .from(carteiras)
-        .where(eq(carteiras.usuarioId, usuarioId))
-        .for('update');
-
-      if (!linha) {
+      const travada = await travarCarteira(tx, usuarioId);
+      if (!travada) {
         throw new Error('Carteira sumiu no meio da mudança.');
       }
 
-      const lido = lerInventario(linha.inventario);
-      const { carteira, resultado } = mudar(lerCarteira(linha, lido.inventario));
-
-      // A gravação logo abaixo apaga o original: antes, guarda uma cópia dele.
-      if (lido.defeitos.length > 0) {
-        await tx
-          .insert(inventariosComDefeito)
-          .values({ usuarioId, inventario: linha.inventario, defeitos: lido.defeitos });
-        defeitos = lido.defeitos;
-      }
-
-      await tx
-        .update(carteiras)
-        .set({
-          creditos: carteira.creditos,
-          inventario: carteira.inventario,
-          dia: carteira.dia,
-          corridasHoje: carteira.corridasHoje,
-          pontos: carteira.pontos,
-          vitorias: carteira.vitorias,
-          corridasValendo: carteira.corridasValendo,
-          atualizadaEm: sql`now()`,
-        })
-        .where(eq(carteiras.usuarioId, usuarioId));
+      const { carteira, resultado } = mudar(travada.carteira);
+      await gravarCarteira(tx, usuarioId, carteira);
+      defeitos = travada.defeitos;
 
       return resultado;
     });

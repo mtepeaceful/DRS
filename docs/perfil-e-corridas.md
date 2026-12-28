@@ -35,6 +35,13 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 - **Bases:** as duas primeiras equipes são grátis (uma por vaga); as outras custam 1.000 CR.
 - **God mode:** não paga nada e não passa pela conferência.
 - Na API: `GET /conta/carteira`, `POST /conta/loja/{comprar,evoluir,vender}` e `POST /conta/loja/base`. Guardar um carro (`PUT /conta/garagem`) confere peças, base e teto.
+- **Garagem viva** (tudo na carteira, sorteado e contado no servidor):
+    - Bônus de equipe (`conjuntos.ts`): 3 peças da mesma equipe dão +2 e 5 dão +4 no ponto forte dela.
+    - Pilotos (`tokens.ts`): a roleta gasta 1 troféu e dá um piloto, que soma pontos no carro só na largada. O do Senna vale com chuva. Lendário garantido em 10 giros, Senna em 40.
+    - Baú diamante (`raridade.ts`): 2.500 CR, 15 cartas, 1 lendária e 1 troféu. Só com créditos do jogo, nunca com dinheiro.
+    - Evento da semana (`evento-da-semana.ts`): um tema por semana, três metas, três prêmios.
+    - Trocas (`trocas.ts`, tabela `trocas_de_cartas`): 5 cartas por 5, por convite, até 3 trocas por dia. `GET/POST /conta/trocas` e `POST /conta/trocas/:id/{aceitar,recusar}`.
+    - Títulos e bordas do perfil (`titulos.ts`): vêm com o nível ou com um feito; só aparência.
 - Inventário com defeito não zera a garagem: `reparar-inventario.ts` conserta só o pedaço estragado e, antes de gravar por cima, o original vai para a tabela `inventarios_com_defeito`.
 
 ## Corridas

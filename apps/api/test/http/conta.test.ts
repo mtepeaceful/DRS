@@ -7,6 +7,7 @@ import {
   HORA,
   montarDaColecao,
   oficinaVazia,
+  semanaDoDesafio,
   voltasDaCorrida,
 } from '@drs/contracts';
 import { buildApp } from '../../src/app.js';
@@ -21,6 +22,7 @@ import {
   GaragemRepositoryEmMemoria,
   ImportacaoRepositoryEmMemoria,
   PilotoRepositoryEmMemoria,
+  TrocaRepositoryEmMemoria,
 } from '../../src/infra/memoria/repositorios-em-memoria.js';
 import { configuracaoDeTeste } from '../support/configuracao.js';
 
@@ -30,6 +32,7 @@ const SENHA = 'uma-senha-bem-comprida';
 let app: FastifyInstance;
 let emails: EmailDaConta[];
 let carteiras: CarteiraRepositoryEmMemoria;
+let corridas: CorridaRepositoryEmMemoria;
 let lista: string[];
 let falhas: string[];
 
@@ -48,6 +51,7 @@ async function criarApp({
   const dadosDaConta = novoBancoDaConta();
   const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
   carteiras = new CarteiraRepositoryEmMemoria();
+  corridas = new CorridaRepositoryEmMemoria(() => dadosDaConta.usuarios, garagens, carteiras);
   app = await buildApp(
     {
       equipes,
@@ -56,7 +60,8 @@ async function criarApp({
       campeoes: new CampeoesRepositoryEmMemoria(),
       garagens,
       carteiras,
-      corridas: new CorridaRepositoryEmMemoria(() => dadosDaConta.usuarios, garagens, carteiras),
+      corridas,
+      trocas: new TrocaRepositoryEmMemoria(() => dadosDaConta.usuarios, carteiras),
     },
     {
       ...configuracaoDeTeste,
@@ -970,6 +975,190 @@ describe('loja da garagem', () => {
   });
 });
 
+describe('garagem viciante', () => {
+  async function entrar() {
+    await criarApp();
+    const cookie = cookieDe(await cadastrar());
+    await postar('/diario/check-in', {}, cookie);
+    return cookie;
+  }
+
+  function daConta() {
+    const [guardada] = carteiras.carteiras.values();
+    if (!guardada) throw new Error('sem carteira');
+    return guardada;
+  }
+
+  it('o baú diamante cobra o preço, traz um troféu e não abre sem créditos', async () => {
+    const cookie = await entrar();
+    const abrir = () => postar('/diario/bau', { tipo: 'diamante' }, cookie);
+
+    expect((await abrir()).json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
+    daConta().creditos = 2600;
+    const aberto = (await abrir()).json();
+    expect(aberto).toMatchObject({
+      abertura: { bau: 'diamante' },
+      carteira: { creditos: 100, inventario: { piloto: { trofeus: 2 } } },
+    });
+    expect(aberto.abertura.cartas.length).toBeGreaterThanOrEqual(15);
+  });
+
+  it('a roleta gasta o troféu de boas-vindas e o token já fica em uso', async () => {
+    const cookie = await entrar();
+    const girado = (await postar('/diario/girar', {}, cookie)).json();
+    const { token } = girado.giro;
+
+    expect(girado.giro).toMatchObject({ nivel: 1, resultado: 'novo' });
+    expect(girado.carteira.inventario.piloto).toMatchObject({ trofeus: 0, emUso: token });
+    expect((await postar('/diario/girar', {}, cookie)).json()).toMatchObject({
+      codigo: 'SEM_TROFEU',
+    });
+
+    const outro = token === 'senna' ? 'gasly' : 'senna';
+    expect((await postar('/diario/token', { token: outro }, cookie)).json()).toMatchObject({
+      codigo: 'NAO_TEM_O_TOKEN',
+    });
+    const sem = (await postar('/diario/token', { token: null }, cookie)).json();
+    expect(sem.carteira.inventario.piloto.emUso).toBeUndefined();
+  });
+
+  it('o evento da semana paga cada prêmio uma vez', async () => {
+    const cookie = await entrar();
+    const pegar = () => postar('/diario/evento', {}, cookie);
+
+    expect((await pegar()).json()).toMatchObject({ codigo: 'EVENTO_AINDA_NAO' });
+    const { diario } = daConta().inventario;
+    if (!diario) throw new Error('sem diário');
+    diario.evento = { semana: semanaDoDesafio(new Date()), feito: 999, pegos: 0 };
+
+    expect((await pegar()).json()).toMatchObject({
+      premio: { tipo: 'fragmentos' },
+      carteira: { inventario: { oficina: { fragmentos: 60 } } },
+    });
+    expect((await pegar()).json()).toMatchObject({ abertura: { bau: 'ouro' } });
+    expect((await pegar()).json()).toMatchObject({
+      premio: { tipo: 'trofeus', quantos: 2 },
+      carteira: { inventario: { piloto: { trofeus: 3 } } },
+    });
+    expect((await pegar()).statusCode).toBe(409);
+  });
+
+  it('o título e a borda só valem com o nível', async () => {
+    const cookie = await entrar();
+    const usar = (titulo: string, borda: string) =>
+      postar('/diario/visual', { titulo, borda }, cookie);
+
+    expect((await usar('promessa', 'bronze')).json()).toMatchObject({ codigo: 'VISUAL_NAO_GANHO' });
+    expect((await usar('inventado', 'bronze')).statusCode).toBe(400);
+    const [id] = carteiras.carteiras.keys();
+    corridas.progressos.set(id ?? '', {
+      xp: 1000,
+      sequencia: 0,
+      ultimoDia: null,
+      missoes: {},
+      creditosDoDia: 0,
+    });
+    const usado = await usar('promessa', 'bronze');
+    expect(usado.json().carteira.inventario.visual).toEqual({
+      titulo: 'promessa',
+      borda: 'bronze',
+    });
+
+    // Com o email confirmado, o perfil mostra a escolha para todos.
+    const link = new URL(emails.at(-1)?.link ?? '');
+    await app.inject({ method: 'GET', url: link.pathname.replace(/^\/api/, '') + link.search });
+    const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
+    expect(perfil.json().visual).toEqual({ titulo: 'promessa', borda: 'bronze' });
+  });
+
+  describe('troca entre amigos', () => {
+    const MOTOR = 'motor:evolucao';
+    const FREIO = 'freios:pincas';
+
+    /** Mello tem cartas do motor e Lia, as dos freios. */
+    async function doisAmigos() {
+      await criarApp();
+      const mello = cookieDe(await cadastrar());
+      const lia = cookieDe(
+        await cadastrar({ name: 'Lia', username: 'Lia', email: 'lia@exemplo.com' }),
+      );
+      for (const { link } of emails) {
+        const url = new URL(link);
+        await app.inject({ method: 'GET', url: url.pathname.replace(/^\/api/, '') + url.search });
+      }
+      await postar('/diario/check-in', {}, mello);
+      await postar('/diario/check-in', {}, lia);
+      const [dele, dela] = [...carteiras.carteiras.values()];
+      if (!dele || !dela) throw new Error('faltou conta');
+      dele.inventario.oficina = { ...oficinaVazia(), cartas: { [MOTOR]: 20 } };
+      dela.inventario.oficina = { ...oficinaVazia(), cartas: { [FREIO]: 20 } };
+      return { mello, lia };
+    }
+
+    const convidar = (cookie: string, dados: object = {}) =>
+      postar('/trocas', { apelido: 'lia', da: MOTOR, quer: FREIO, ...dados }, cookie);
+    const ver = async (cookie: string) =>
+      (await app.inject({ method: 'GET', url: '/conta/trocas', headers: { cookie } })).json();
+    const cartasDe = (indice: number) =>
+      [...carteiras.carteiras.values()][indice]?.inventario.oficina?.cartas;
+
+    it('convida, aceita e as cartas mudam de dono uma vez só', async () => {
+      const { mello, lia } = await doisAmigos();
+      const doAmigo = await app.inject({
+        method: 'GET',
+        url: '/conta/trocas/amigo/Lia',
+        headers: { cookie: mello },
+      });
+      expect(doAmigo.json()).toEqual({ apelido: 'Lia', pecas: [FREIO] });
+
+      expect((await convidar(mello)).json().abertas).toMatchObject([
+        { amigo: 'Lia', minha: true, da: MOTOR, recebe: FREIO },
+      ]);
+      const { abertas } = await ver(lia);
+      expect(abertas).toMatchObject([{ amigo: 'Mello', minha: false, da: FREIO, recebe: MOTOR }]);
+
+      const aceitar = (cookie: string) => postar(`/trocas/${abertas[0].id}/aceitar`, {}, cookie);
+      expect((await aceitar(mello)).statusCode).toBe(404);
+      const aceitas = await Promise.all([aceitar(lia), aceitar(lia)]);
+      expect(aceitas.map(({ statusCode }) => statusCode).sort()).toEqual([200, 404]);
+      expect(cartasDe(0)).toEqual({ [MOTOR]: 15, [FREIO]: 4 });
+      expect(cartasDe(1)).toEqual({ [FREIO]: 15, [MOTOR]: 4 });
+      expect(await ver(mello)).toEqual({ abertas: [], restamHoje: 2 });
+    });
+
+    it('recusa troca sem cartas, consigo mesmo, com quem não existe e além do limite', async () => {
+      const { mello, lia } = await doisAmigos();
+
+      const codigo = async (dados: object) => (await convidar(mello, dados)).json().codigo;
+      expect(await codigo({ apelido: 'mello' })).toBe('TROCA_CONSIGO');
+      expect(await codigo({ apelido: 'ninguem' })).toBe('PERFIL_NAO_ENCONTRADO');
+      expect(await codigo({ da: 'motor:durabilidade' })).toBe('FALTAM_CARTAS');
+      expect(await codigo({ quer: 'freios:ventilados' })).toBe('TROCA_NAO_SERVE');
+
+      for (let vez = 0; vez < 3; vez += 1) expect((await convidar(mello)).statusCode).toBe(200);
+      expect(await codigo({})).toBe('CONVITES_DEMAIS');
+
+      const { abertas } = await ver(lia);
+      for (const { id } of abertas) {
+        expect((await postar(`/trocas/${id}/aceitar`, {}, lia)).statusCode).toBe(200);
+      }
+      expect(await codigo({})).toBe('LIMITE_DE_TROCAS');
+    });
+
+    it('quem recebeu recusa e ninguém perde cartas; de fora não dá para mexer', async () => {
+      const { mello, lia } = await doisAmigos();
+      await convidar(mello);
+      const { abertas } = await ver(lia);
+      const outro = cookieDe(await cadastrar({ username: 'Teo', email: 'teo@exemplo.com' }));
+
+      const recusar = (cookie: string) => postar(`/trocas/${abertas[0].id}/recusar`, {}, cookie);
+      expect((await recusar(outro)).statusCode).toBe(404);
+      expect((await recusar(lia)).json().abertas).toEqual([]);
+      expect(cartasDe(0)).toEqual({ [MOTOR]: 20 });
+    });
+  });
+});
+
 describe('progressão diária', () => {
   // 15h em Brasília: o dia vira 9 horas depois.
   const INICIO = Date.UTC(2026, 11, 10, 18);
@@ -1236,6 +1425,39 @@ describe('corridas ao vivo', () => {
     expect(oficina.maestria).toEqual([
       expect.objectContaining({ peca: 'arrasto', antes: 0, voltas: 2, depois: 2 }),
     ]);
+  });
+
+  it('o token de piloto soma no carro que larga; o do Senna, só com chuva na corrida', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const [dono] = carteiras.carteiras.keys();
+    if (!dono) throw new Error('sem carteira');
+
+    async function curvasNaLargada(emUso: string | null, clima: 'seco' | 'forte') {
+      const guardada = carteiras.carteiras.get(dono as string);
+      if (!guardada) throw new Error('sem carteira');
+      guardada.inventario = {
+        ...guardada.inventario,
+        piloto: {
+          trofeus: 0,
+          tokens: { leclerc: 1, senna: 1 },
+          garantia: { lendaria: 0, mitica: 0 },
+          ...(emUso ? { emUso } : {}),
+        },
+      };
+      const inicio = await postar('/corridas', { ...largada, clima }, cookie);
+      expect(inicio.statusCode).toBe(200);
+      await postar(`/corridas/${inicio.json().id}/volta`, { decisao }, cookie);
+      const guardadas = corridas.emAndamentoPorUsuario.get(dono as string)?.dados as {
+        carros: { atributos: { curva: number } }[];
+      };
+      return guardadas.carros[0]?.atributos.curva ?? 0;
+    }
+
+    const semToken = await curvasNaLargada(null, 'seco');
+    expect((await curvasNaLargada('leclerc', 'seco')) - semToken).toBe(3);
+    expect((await curvasNaLargada('senna', 'seco')) - semToken).toBe(0);
+    expect((await curvasNaLargada('senna', 'forte')) - semToken).toBe(10);
   });
 
   it('larga com o grid cheio e anda volta a volta com as suas decisões', async () => {

@@ -16,6 +16,7 @@ import {
   veiculoPronto,
   type BauDeCorrida,
   contarMelhoria,
+  contarNoEvento,
   type CarroMontadoDTO,
   type ErroDaOficina,
   ganharBaus,
@@ -246,6 +247,24 @@ export class Loja {
         inventario: { ...carteira.inventario, diario },
       },
     };
+  }
+
+  /** Soma uma corrida no evento da semana e paga os créditos dela. */
+  async somarCorrida(
+    usuarioId: string,
+    { creditos, contagem }: { creditos: number; contagem: Readonly<Record<string, number>> },
+  ) {
+    await this.alterar(usuarioId, (atual) => ({
+      carteira: {
+        ...atual,
+        creditos: atual.creditos + creditos,
+        inventario: {
+          ...atual.inventario,
+          diario: contarNoEvento(atual.inventario.diario, contagem, this.agora()),
+        },
+      },
+      resultado: null,
+    }));
   }
 
   async cumpriuContrato(usuarioId: string) {

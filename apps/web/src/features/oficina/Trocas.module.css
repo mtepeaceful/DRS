@@ -1,0 +1,154 @@
+.trocas {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px 28px;
+  padding-bottom: 10px;
+}
+
+.trocas > section {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.trocas h3 {
+  margin: 0;
+  font-family: var(--fonte-display);
+  font-size: 1.2rem;
+}
+
+.trocas section > p {
+  color: #c9c9ce;
+  font-size: 0.92rem;
+}
+
+.trocas form {
+  display: flex;
+  gap: 9px;
+  max-width: 440px;
+}
+
+.trocas input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font: inherit;
+}
+
+.escolha h4 {
+  margin: 0 0 5px;
+  color: #ffe2ab;
+  font-size: 0.9rem;
+}
+
+.escolha > div {
+  display: flex;
+  gap: 9px;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.escolha button {
+  flex: none;
+  padding: 0 12px 0 0;
+  overflow: hidden;
+  border: 1.5px solid rgb(255 255 255 / 0.18);
+  border-radius: 11px;
+  background: #131316;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.escolha button[aria-pressed='true'] {
+  border-color: var(--verde);
+  background: #10251a;
+}
+
+.peca {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.peca img {
+  width: 84px;
+  height: 58px;
+  object-fit: cover;
+}
+
+.peca > span {
+  display: grid;
+  min-width: 0;
+}
+
+.peca strong {
+  font-size: 0.93rem;
+  line-height: 1.2;
+}
+
+.peca em,
+.peca small {
+  color: #b9b9c0;
+  font-size: 0.8rem;
+  font-style: normal;
+}
+
+.convites {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convites li {
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 13px;
+  background: rgb(19 19 21 / 0.88);
+}
+
+.convites li[data-recebido] {
+  border-color: rgb(255 192 77 / 0.7);
+}
+
+.convites div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+}
+
+.convites .peca img {
+  width: 58px;
+  height: 44px;
+  border-radius: 7px;
+}
+
+.convites li > p {
+  display: flex;
+  gap: 9px;
+}
+
+@media (max-width: 999px) {
+  .trocas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* No celular, quem recebeu convite vê ele primeiro. */
+  .trocas > section:has([data-recebido]) {
+    order: -1;
+  }
+}

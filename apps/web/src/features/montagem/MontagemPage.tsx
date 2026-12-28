@@ -15,7 +15,6 @@ import {
   orcamentoComEvolucoes,
   PRECO_DE_OUTRA_BASE,
   BASES_GRATIS,
-  capaceteDoCarro,
   type CarteiraDTO,
   cosmeticosQueFaltam,
   type DecalquesDTO,
@@ -428,11 +427,9 @@ export function MontagemPage() {
   }, [equipe.id, aba]);
 
   const carteira = useCarteira();
-  // Sem capacete escolhido, vale o do piloto da roleta que está em uso.
-  const noPiloto = capaceteDoCarro({ capacete: capacete ?? undefined }, carteira?.inventario);
   const pintura = useMemo(
-    () => pinturaDe(equipe, montagem, tinta, volante, decalques, null, null, noPiloto),
-    [equipe, montagem, tinta, volante, decalques, noPiloto],
+    () => pinturaDe(equipe, montagem, tinta, volante, decalques),
+    [equipe, montagem, tinta, volante, decalques],
   );
   // A página toda ganha a cor de destaque da pintura especial.
   const acento = tintaDoCarro(tinta, pintura.modelo)?.acento;

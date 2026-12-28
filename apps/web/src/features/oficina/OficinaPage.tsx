@@ -2,7 +2,6 @@ import {
   type AberturaDTO,
   ATRIBUTOS_DA_PROGRESSAO,
   type Bau as TipoDoBau,
-  capaceteDoCarro,
   type CarteiraDTO,
   COMPONENTES,
   type GiroDTO,
@@ -157,7 +156,6 @@ export function OficinaPage() {
     decalques,
     garagem.carro.carro,
     garagem.carro.kit,
-    capaceteDoCarro(garagem.carro, carteira?.inventario),
   );
   // As peças são sempre do carro da equipe.
   const modeloDasPecas = carroDaEquipe(equipe.id);

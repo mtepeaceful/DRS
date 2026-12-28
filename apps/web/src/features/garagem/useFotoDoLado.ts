@@ -13,20 +13,19 @@ export function useFotoDoLado(
   tinta: string | null,
   adesivos: string | null = null,
   kit: string | null = null,
-  capacete: string | null = null,
 ) {
   const pronta = enderecoDoLado(modelo);
   const [pintada, setPintada] = useState<{ chave: string; foto: string } | null>(null);
-  const chave = `${modelo}:${tinta ?? ''}:${adesivos ?? ''}:${kit ?? ''}:${capacete ?? ''}`;
+  const chave = `${modelo}:${tinta ?? ''}:${adesivos ?? ''}:${kit ?? ''}`;
 
   useEffect(() => {
-    if (!(tinta || adesivos || kit || capacete) || !temWebgl()) {
+    if (!(tinta || adesivos || kit) || !temWebgl()) {
       return;
     }
 
     let cancelado = false;
     void import('./fotografo')
-      .then(({ fotoComTinta }) => fotoComTinta(modelo, tinta, adesivos, kit, capacete))
+      .then(({ fotoComTinta }) => fotoComTinta(modelo, tinta, adesivos, kit))
       .then((foto) => {
         if (!cancelado && foto) {
           setPintada({ chave, foto });
@@ -36,7 +35,7 @@ export function useFotoDoLado(
     return () => {
       cancelado = true;
     };
-  }, [modelo, tinta, adesivos, kit, capacete, chave]);
+  }, [modelo, tinta, adesivos, kit, chave]);
 
   return pintada?.chave === chave ? pintada.foto : pronta;
 }

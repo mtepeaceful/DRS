@@ -1,4 +1,4 @@
-import { capaceteDoCarro, type CarroMontadoDTO, fichaComInventario } from '@drs/contracts';
+import { type CarroMontadoDTO, fichaComInventario } from '@drs/contracts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -64,7 +64,6 @@ export function CarroDaLargada({
       lido.decalques,
       carro.carro,
       carro.kit,
-      capaceteDoCarro(carro, inventario),
     );
   const acerto = carro.acerto;
 

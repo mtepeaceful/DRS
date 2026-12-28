@@ -57,7 +57,7 @@ import {
 import { type Adesivos, criarAdesivos } from './decalques';
 import { paletaDaPintura } from './paleta';
 import { lugarDaCabeca } from './piloto/lugar';
-import { porPiloto } from './piloto/no-carro';
+import { porPiloto, porVolante, type Sentado } from './piloto/no-carro';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { liberarAdesivos, recebeAdesivo, revelado } from './tinta';
 import type { CompostoDoPneu } from './pneu';
@@ -90,7 +90,10 @@ export interface Pintura {
   kit?: string | null | undefined;
   /** O carro de onde vem o volante (montagem); sem ele, o do próprio carro. */
   volante?: ModeloDoSite | null | undefined;
-  /** O capacete do piloto (skin dos baús ou piloto); sem ele, o do piloto oficial do carro. */
+  /**
+   * O capacete do piloto (skin dos baús ou piloto); sem ele, o do piloto oficial do carro.
+   * O piloto só aparece no ângulo `capacete`.
+   */
   capacete?: string | null | undefined;
 }
 
@@ -299,7 +302,7 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
   const visual = { ...VISUAL_PADRAO, ...pintura.visual };
 
   if (!baixado) {
-    return { conjunto: new Group(), dobradica: new Group(), sentado: null };
+    return { conjunto: new Group(), dobradica: new Group(), volante: null };
   }
 
   const montado = carroDoModelo(
@@ -320,12 +323,7 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
     paleta: paletaDaPintura(pintura.tinta),
     adesivos,
   });
-  const sentado = porPiloto(
-    montado.conjunto,
-    pintura,
-    nivelDo3d() === 'leve' ? 'leve' : 'completo',
-  );
-  return { ...montado, sentado };
+  return { ...montado, volante: porVolante(montado.conjunto, pintura.modelo) };
 }
 
 /** Lado da textura do reflexo do carro no piso (só em aparelho forte). */
@@ -985,7 +983,6 @@ export function montarGaragem(
       melhorNaPlaca(pinturaAtual.modelo),
       adesivos,
     );
-    outroCarro.sentado?.mostrar(!pertoDoVolante && explosao.para === 0);
     comparacao.conjunto = outroCarro.conjunto;
     comparacao.conjunto.visible = false;
     afastar(comparacao.conjunto, explosao.fator);
@@ -1115,9 +1112,17 @@ export function montarGaragem(
   let distanciaDesejada: number | null = null;
   let girandoAntes = false;
 
-  /** Perto do volante e com as peças afastadas, o piloto sai da frente. */
+  /** O carro é a estrela: o piloto só senta para mostrar o que ele veste (o capacete). */
+  let comPiloto = false;
+  let sentado: { em: Group; piloto: Sentado } | null = null;
   function arrumarPiloto() {
-    atual.sentado?.mostrar(!pertoDoVolante && explosao.para === 0);
+    const { conjunto, volante } = atual;
+    const visivel = comPiloto && !pertoDoVolante && explosao.para === 0;
+    if (visivel && volante && sentado?.em !== conjunto) {
+      const detalhe = nivelDo3d() === 'leve' ? 'leve' : 'completo';
+      sentado = { em: conjunto, piloto: porPiloto(conjunto, pinturaAtual, detalhe, volante) };
+    }
+    if (sentado?.em === conjunto) sentado.piloto.mostrar(visivel);
     refazerSombra();
   }
 
@@ -1494,6 +1499,10 @@ export function montarGaragem(
     controles.autoRotate = false;
     // O piloto tem o mesmo tamanho em todo carro; o resto acompanha o porte do veículo.
     const noPiloto = angulo === 'capacete';
+    if (noPiloto !== comPiloto) {
+      comPiloto = noPiloto;
+      arrumarPiloto();
+    }
     alvoDesejado.set(...(noPiloto ? lugarDaCabeca(pinturaAtual.modelo) : mostruario.alvo));
     controles.minDistance = noPiloto ? 0.9 : mostruario.minima;
     controles.target.copy(alvoDesejado);

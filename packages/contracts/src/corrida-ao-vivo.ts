@@ -17,7 +17,7 @@ import {
 } from './garagem.js';
 import { TAMANHO_DO_TEXTO_DOS_DECALQUES, textoDosDecalquesSchema } from './decalques.js';
 import { pinturaGuardavel } from './sua-pintura.js';
-import { type VeiculoId, VEICULOS_IDS } from './veiculos.js';
+import { type VeiculoId, VEICULOS, VEICULOS_IDS } from './veiculos.js';
 import {
   dentroDaZona,
   freandoNoMapa,
@@ -1064,6 +1064,8 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
     nome: carro.nome,
     equipe: carro.equipe,
     dono,
+    // O carro da coleção não é da equipe que empresta as regras a ele.
+    ...(carro.veiculo && !carro.piloto ? { nomeDaEquipe: VEICULOS[carro.veiculo].nome.pt } : {}),
     piloto: carro.piloto
       ? {
           id: carro.piloto.id,

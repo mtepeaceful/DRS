@@ -6,7 +6,8 @@
  * fica cada roda. Grava public/pit-pop/cima-<carro>.<hash>.webp e
  * src/features/corrida/ao-vivo/pit-pop-fotos.json.
  *
- * Rodar de apps/web: node scripts/fotos-de-cima.mjs
+ * Rodar de apps/web: node scripts/fotos-de-cima.mjs [carro...]
+ * (sem nomes, refaz todos; com nomes, só aqueles)
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { createHash } from 'node:crypto';
@@ -15,6 +16,7 @@ import {
     existsSync,
     mkdirSync,
     readdirSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -129,11 +131,17 @@ await pagina.goto(`http://localhost:${porta}/`);
 await pagina.waitForFunction(() => window.pronto === true);
 
 const pasta = join(raiz, 'public/pit-pop');
-if (existsSync(pasta)) for (const f of readdirSync(pasta)) rmSync(join(pasta, f));
 mkdirSync(pasta, { recursive: true });
-const saida = {};
+const pedidos = process.argv.slice(2);
+const carros = pedidos.length ? pedidos : Object.keys(lista);
+for (const f of readdirSync(pasta))
+    if (!pedidos.length || carros.some((carro) => f.startsWith(`cima-${carro}.`)))
+        rmSync(join(pasta, f));
+const JSON_DAS_FOTOS = join(raiz, 'src/features/corrida/ao-vivo/pit-pop-fotos.json');
+const saida = pedidos.length ? JSON.parse(readFileSync(JSON_DAS_FOTOS, 'utf8')) : {};
 const sharp = (await import('sharp').catch(() => null))?.default;
-for (const [carro, arquivos] of Object.entries(lista)) {
+for (const carro of carros) {
+    const arquivos = lista[carro];
     const foto = await pagina.evaluate(
         (url) => window.foto(url),
         `/modelos/${carro}/${arquivos.completo}`,
@@ -157,9 +165,6 @@ for (const [carro, arquivos] of Object.entries(lista)) {
     };
     console.log(carro, nome, largura, bytes.length);
 }
-writeFileSync(
-    join(raiz, 'src/features/corrida/ao-vivo/pit-pop-fotos.json'),
-    `${JSON.stringify(saida, null, 2)}\n`,
-);
+writeFileSync(JSON_DAS_FOTOS, `${JSON.stringify(saida, null, 2)}\n`);
 await navegador.close();
 servidor.close();

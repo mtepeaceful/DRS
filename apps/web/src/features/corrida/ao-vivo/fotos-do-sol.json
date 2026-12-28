@@ -350,5 +350,133 @@
       "w17-noite-6.ec6aae9c.webp",
       "w17-noite-7.b8f7bd0e.webp"
     ]
+  },
+  "lotus98t": {
+    "dia": [
+      "lotus98t-dia-0.61493337.webp",
+      "lotus98t-dia-1.83d9f517.webp",
+      "lotus98t-dia-2.d7e78fc7.webp",
+      "lotus98t-dia-3.3a652b98.webp",
+      "lotus98t-dia-4.ba9855f6.webp",
+      "lotus98t-dia-5.aba324cf.webp",
+      "lotus98t-dia-6.d61e592e.webp",
+      "lotus98t-dia-7.ece926e2.webp"
+    ],
+    "tarde": [
+      "lotus98t-tarde-0.1d3e8dd2.webp",
+      "lotus98t-tarde-1.34662fd9.webp",
+      "lotus98t-tarde-2.cd293ca0.webp",
+      "lotus98t-tarde-3.8b0b308e.webp",
+      "lotus98t-tarde-4.7fb3cfc5.webp",
+      "lotus98t-tarde-5.5bb8ba84.webp",
+      "lotus98t-tarde-6.f83f1f2a.webp",
+      "lotus98t-tarde-7.b2bbd28d.webp"
+    ],
+    "noite": [
+      "lotus98t-noite-0.a946cf42.webp",
+      "lotus98t-noite-1.7dda161c.webp",
+      "lotus98t-noite-2.3e624edb.webp",
+      "lotus98t-noite-3.5e5eb751.webp",
+      "lotus98t-noite-4.620f9ded.webp",
+      "lotus98t-noite-5.104fa3c4.webp",
+      "lotus98t-noite-6.dcfeaf75.webp",
+      "lotus98t-noite-7.71d7c393.webp"
+    ]
+  },
+  "fw16": {
+    "dia": [
+      "fw16-dia-0.e6ff2a3e.webp",
+      "fw16-dia-1.674985f9.webp",
+      "fw16-dia-2.d8b0d75c.webp",
+      "fw16-dia-3.5de6c840.webp",
+      "fw16-dia-4.02b9a2ba.webp",
+      "fw16-dia-5.b3944a05.webp",
+      "fw16-dia-6.9249b3d5.webp",
+      "fw16-dia-7.36563021.webp"
+    ],
+    "tarde": [
+      "fw16-tarde-0.8fa46c4d.webp",
+      "fw16-tarde-1.09b214e5.webp",
+      "fw16-tarde-2.05a635a7.webp",
+      "fw16-tarde-3.7fe82086.webp",
+      "fw16-tarde-4.975abdef.webp",
+      "fw16-tarde-5.91a03add.webp",
+      "fw16-tarde-6.690c2e99.webp",
+      "fw16-tarde-7.7857683e.webp"
+    ],
+    "noite": [
+      "fw16-noite-0.77863f39.webp",
+      "fw16-noite-1.847aa70c.webp",
+      "fw16-noite-2.9dfce651.webp",
+      "fw16-noite-3.e7878818.webp",
+      "fw16-noite-4.8627b10b.webp",
+      "fw16-noite-5.af20f644.webp",
+      "fw16-noite-6.a5e39d7a.webp",
+      "fw16-noite-7.1ba0d090.webp"
+    ]
+  },
+  "mp45": {
+    "dia": [
+      "mp45-dia-0.a3326424.webp",
+      "mp45-dia-1.cdad91bf.webp",
+      "mp45-dia-2.b59f931e.webp",
+      "mp45-dia-3.37b13a81.webp",
+      "mp45-dia-4.269b725b.webp",
+      "mp45-dia-5.ef7b060d.webp",
+      "mp45-dia-6.88c6e182.webp",
+      "mp45-dia-7.ba019fa7.webp"
+    ],
+    "tarde": [
+      "mp45-tarde-0.43d33a59.webp",
+      "mp45-tarde-1.14cbce56.webp",
+      "mp45-tarde-2.ed7dc3fa.webp",
+      "mp45-tarde-3.18d4e928.webp",
+      "mp45-tarde-4.2bb06935.webp",
+      "mp45-tarde-5.61417876.webp",
+      "mp45-tarde-6.9259eec8.webp",
+      "mp45-tarde-7.c9c12316.webp"
+    ],
+    "noite": [
+      "mp45-noite-0.ef4f1abc.webp",
+      "mp45-noite-1.90ceba0d.webp",
+      "mp45-noite-2.31c8b6bc.webp",
+      "mp45-noite-3.8b169604.webp",
+      "mp45-noite-4.d48d0917.webp",
+      "mp45-noite-5.668e7b31.webp",
+      "mp45-noite-6.c42e3571.webp",
+      "mp45-noite-7.51e92787.webp"
+    ]
+  },
+  "kart": {
+    "dia": [
+      "kart-dia-0.0c35ecd1.webp",
+      "kart-dia-1.8c662821.webp",
+      "kart-dia-2.62c6830e.webp",
+      "kart-dia-3.d4e1f0d8.webp",
+      "kart-dia-4.6b035441.webp",
+      "kart-dia-5.364ceefa.webp",
+      "kart-dia-6.5b0ee1e8.webp",
+      "kart-dia-7.709e70e5.webp"
+    ],
+    "tarde": [
+      "kart-tarde-0.766e6b5c.webp",
+      "kart-tarde-1.9771d744.webp",
+      "kart-tarde-2.883b90db.webp",
+      "kart-tarde-3.f5ca52d5.webp",
+      "kart-tarde-4.766d806e.webp",
+      "kart-tarde-5.bb72d5af.webp",
+      "kart-tarde-6.ea73fbcf.webp",
+      "kart-tarde-7.3e4bdb49.webp"
+    ],
+    "noite": [
+      "kart-noite-0.91f9cfeb.webp",
+      "kart-noite-1.38e0d6fb.webp",
+      "kart-noite-2.aabe582f.webp",
+      "kart-noite-3.06fd1f74.webp",
+      "kart-noite-4.ca0be5f7.webp",
+      "kart-noite-5.1b3bb00b.webp",
+      "kart-noite-6.bfe8c843.webp",
+      "kart-noite-7.c871d0ad.webp"
+    ]
   }
 }

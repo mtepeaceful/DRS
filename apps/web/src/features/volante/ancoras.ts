@@ -1,4 +1,4 @@
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 
 /**
  * Onde cada botão fica no volante de cada equipe, visto de frente (os pontos
@@ -283,7 +283,7 @@ const CADILLAC: Ancoras = {
   ],
 };
 
-export const ANCORAS: Record<ModeloDoSite, Ancoras> = {
+export const ANCORAS: Record<ModeloDaEquipe, Ancoras> = {
   mcl40: MCLAREN,
   sf26: FERRARI,
   w17: MERCEDES,
@@ -298,7 +298,7 @@ export const ANCORAS: Record<ModeloDoSite, Ancoras> = {
 };
 
 /** Todas as posições de um botão no volante de um modelo (nenhuma se ele não tiver). */
-export function ancorasDe(modelo: ModeloDoSite, id: string): readonly Ancora[] {
+export function ancorasDe(modelo: ModeloDaEquipe, id: string): readonly Ancora[] {
   const ancora = ANCORAS[modelo][id];
   if (!ancora) {
     return [];

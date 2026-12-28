@@ -12,10 +12,10 @@ import { aplicarTinta } from './tinta';
 import { ACABAMENTOS, type Tinta } from './tintas';
 
 /**
- * A pintura de qualquer veículo por uma porta só. Os carros de 2026 trazem as
- * cores desenhadas na textura e passam por tinta.ts, que troca cor por cor. Os
- * modelos com os nomes MAT_* têm uma peça por cor: aqui a cor e o acabamento
- * vão direto no material, sem tabela por carro. Os adesivos são os mesmos nos
+ * A pintura de qualquer veículo por uma porta só. Os carros de 2026 e os
+ * históricos trazem as cores desenhadas na textura e passam por tinta.ts, que
+ * troca cor por cor. Nos outros modelos MAT_* cada peça tem uma cor: aqui a cor
+ * e o acabamento vão direto no material, sem tabela por carro. Os adesivos são os mesmos nos
  * dois casos.
  */
 
@@ -31,6 +31,16 @@ export function pintaPorPeca(raiz: Object3D) {
     const padrao = padraoDeclarado(material);
     return padrao === 'MAT_BODY_PRIMARY' || padrao === 'MAT_BODY_SECONDARY';
   });
+}
+
+/** A carroceria tem mais de uma cor desenhada na textura, como nos carros históricos. */
+function pintaPelaTextura(raiz: Object3D) {
+  return materiaisDe(raiz).some(
+    (material) =>
+      padraoDeclarado(material)?.startsWith('MAT_BODY') &&
+      material instanceof MeshStandardMaterial &&
+      material.map,
+  );
 }
 
 const pintados = new WeakMap<Material, Map<string, Material>>();
@@ -91,16 +101,16 @@ function pintado(material: Material, paleta: Paleta): Material {
 }
 
 export interface PinturaDoVeiculo {
-  /** Nos carros de 2026: a troca de cores da textura (sua-pintura.ts, tintas.ts). */
+  /** Nos carros com textura: a troca de cores da textura (sua-pintura.ts, tintas.ts). */
   tinta?: Tinta | null | undefined;
-  /** Nos modelos MAT_*: as cores por peça (paleta.ts). */
+  /** Nos modelos sem textura na carroceria: as cores por peça (paleta.ts). */
   paleta?: Paleta | null | undefined;
   adesivos?: Adesivos | null | undefined;
 }
 
 /** Pinta uma cópia do carro. A malha e os materiais do modelo carregado não mudam. */
 export function pintarVeiculo(raiz: Object3D, { tinta, paleta, adesivos }: PinturaDoVeiculo) {
-  const porPeca = pintaPorPeca(raiz);
+  const porPeca = pintaPorPeca(raiz) && !(tinta && pintaPelaTextura(raiz));
   if (porPeca && paleta) {
     raiz.traverse((objeto) => {
       if (objeto instanceof Mesh) {

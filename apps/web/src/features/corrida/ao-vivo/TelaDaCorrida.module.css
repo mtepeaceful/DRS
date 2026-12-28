@@ -451,7 +451,7 @@ kbd {
 /* No 3D o alto é das câmeras: a dica vai para cima do velocímetro. */
 .dicaDosAtalhos[data-visao='3d'] {
   top: auto;
-  bottom: 7.25rem;
+  bottom: 6.5rem;
 }
 
 .dicaDosAtalhos p {

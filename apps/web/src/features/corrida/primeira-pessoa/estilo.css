@@ -250,10 +250,10 @@ canvas {
 body:has(#torre:not([hidden])) #topo {
   display: none;
 }
-body:has(#relogio-da-volta:not([hidden])) #cams {
+body:not(.na-tela):has(#relogio-da-volta:not([hidden])) #cams {
   top: calc(3vh + 90px);
 }
-body:has(#relogio-da-volta:not([hidden])) #cam {
+body:not(.na-tela):has(#relogio-da-volta:not([hidden])) #cam {
   display: none;
 }
 /* Botões de câmera somem depois de uns segundos sem mexer (tela limpa, como na TV). */

@@ -1637,6 +1637,20 @@ describe('corridas ao vivo', () => {
     expect(inicio.carros[0]).toMatchObject({ veiculo: 'senna-lotus-98t' });
   });
 
+  it('subiu de liga sem ter um F1: larga com o F1 da escola, com a garagem vazia ou só com o kart', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    comPontos(300, { 'carro:kart-padrao': 1 });
+
+    for (const vagas of [[null], [daColecao('carro:kart-padrao')]]) {
+      const garagem = { vagas, exposto: vagas[0] ? 0 : null };
+      expect((await guardarNaGaragem(cookie, garagem)).statusCode).toBe(200);
+      const { inicio } = await correr(cookie, { ...largada, modo: 'valendo' });
+      expect(inicio.carros[0]).toMatchObject({ nome: 'F1 da escola' });
+      expect(inicio.carros[0].veiculo).toBeUndefined();
+    }
+  });
+
   it('valendo na liga do Kart: entra o kart da garagem, contra karts', async () => {
     await criarApp({ veiculoPronto: () => true });
     const cookie = await piloto('Mello');

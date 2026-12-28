@@ -562,6 +562,11 @@
   object-fit: contain;
 }
 
+/* A foto da peça aparece inteira, sem corte. */
+.tela .carta .pecaDoKit {
+  object-fit: contain;
+}
+
 .tela .carta > span:last-child {
   right: 10px;
 }

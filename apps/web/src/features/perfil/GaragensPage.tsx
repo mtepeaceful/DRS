@@ -192,7 +192,12 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
     lido.decalques,
     carro.carro,
   );
-  const foto = useFotoDoLado(modelo, lido.tinta, decalquesParaTexto(lido.decalques));
+  const foto = useFotoDoLado(
+    modelo,
+    lido.tinta,
+    decalquesParaTexto(lido.decalques),
+    carro.kit ?? null,
+  );
 
   return (
     <li className={styles.cartao} style={{ borderTopColor: lido.equipe.cor }}>

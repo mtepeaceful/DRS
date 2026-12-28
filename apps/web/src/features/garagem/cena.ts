@@ -83,6 +83,8 @@ export interface Pintura {
   tinta?: string | null | undefined;
   /** Os adesivos por cima da pintura, de baixo para cima. */
   decalques?: DecalquesDTO | undefined;
+  /** As peças trocadas do veículo (texto de kitParaTexto). */
+  kit?: string | null | undefined;
   /** O carro de onde vem o volante (montagem); sem ele, o do próprio carro. */
   volante?: ModeloDoSite | null | undefined;
 }
@@ -227,7 +229,7 @@ function afastar(conjunto: Object3D, fator: number) {
   }
 }
 
-export type Angulo = 'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima';
+export type Angulo = 'tres-quartos' | 'vitrine' | 'lado' | 'frente' | 'traseira' | 'cima' | 'banco';
 export type Fundo = 'estudio' | 'claro' | 'transparente';
 
 /** De onde a câmera olha o carro em cada ângulo do modo foto (direção e distância). */
@@ -239,6 +241,8 @@ const ANGULOS: Record<Angulo, { direcao: Ponto; distancia: number }> = {
   frente: { direcao: [1, 0.16, 0], distancia: 7.2 },
   traseira: { direcao: [-1, 0.34, -0.75], distancia: 8.2 },
   cima: { direcao: [0.02, 1, 0.01], distancia: 9.4 },
+  // Por cima do ombro de quem pilota: o volante de um carro aberto.
+  banco: { direcao: [-0.75, 1, 0.42], distancia: 6 },
 };
 
 /** A linha da comparação: uma lâmina de luz atravessando o carro. */
@@ -297,6 +301,7 @@ function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | nul
       asaTraseira: visual.asaTraseira,
       composto: visual.pneus,
       volante: volanteDe(pintura) ? volantePronto(volanteDe(pintura) ?? pintura.modelo) : null,
+      kit: { veiculo: veiculoDoModelo(pintura.modelo).id, texto: pintura.kit },
     },
     FLAP_FECHADO,
   );

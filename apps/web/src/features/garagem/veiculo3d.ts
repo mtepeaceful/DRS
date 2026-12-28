@@ -1,5 +1,6 @@
 import { type VehicleSpec, VEICULOS } from '@drs/contracts';
-import { Box3, Group, type Material, Mesh, type Object3D, Vector3 } from 'three';
+import { Box3, Group, type Material, Mesh, type Object3D, Quaternion, Vector3 } from 'three';
+import { eixoDoPneu } from '../corrida/primeira-pessoa/rodas';
 import { mapearMateriais, materiaisDe, padraoDo } from './papeis';
 import type { Importacao, Receita } from './veiculos-do-site';
 
@@ -28,16 +29,40 @@ const ehPneu = (malha: Mesh) =>
     .flat()
     .some((material) => padraoDo(material) === 'MAT_TIRE');
 
-/** A caixa do pneu de uma roda. O duto de freio e a suspensão não entram na conta. */
-function caixaDoPneu(roda: Object3D) {
+/** As malhas do pneu de uma roda. O duto de freio e a suspensão não entram na conta. */
+function malhasDoPneu(roda: Object3D) {
   const malhas: Mesh[] = [];
   roda.traverse((objeto) => {
     if (objeto instanceof Mesh) malhas.push(objeto);
   });
   const pneus = malhas.filter(ehPneu);
+  return pneus.length ? pneus : malhas;
+}
+
+function caixaDoPneu(roda: Object3D) {
   const caixa = new Box3();
-  for (const malha of pneus.length ? pneus : malhas) caixa.expandByObject(malha, true);
+  for (const malha of malhasDoPneu(roda)) caixa.expandByObject(malha, true);
   return caixa;
+}
+
+/**
+ * A largura do pneu no eixo dele. A caixa não serve: com a roda inclinada pela
+ * cambagem, ela soma um pedaço da altura (5 cm a 4° num F1).
+ */
+function larguraDoPneu(roda: Object3D) {
+  const pontos = malhasDoPneu(roda).flatMap((malha) => {
+    const posicao = malha.geometry.getAttribute('position');
+    return Array.from({ length: posicao.count }, (_, i) =>
+      new Vector3().fromBufferAttribute(posicao, i).applyMatrix4(malha.matrixWorld),
+    );
+  });
+  const deitar = new Quaternion().setFromUnitVectors(
+    eixoDoPneu(pontos).direcao,
+    new Vector3(0, 0, 1),
+  );
+  return new Box3()
+    .setFromPoints(pontos.map((ponto) => ponto.applyQuaternion(deitar)))
+    .getSize(new Vector3()).z;
 }
 
 const media = (valores: readonly number[]) => valores.reduce((a, b) => a + b, 0) / valores.length;
@@ -131,7 +156,7 @@ export function conferirModelo(raiz: Object3D, spec: VehicleSpec): string[] {
     conferir(`${nome} (lugar)`, centro.x, ficha.x, folga);
     conferir(`${nome} (lado)`, Math.abs(centro.z), ficha.z, folga);
     conferir(`${nome} (raio)`, doPneu.y / 2, ficha.raio, ficha.raio * FOLGA);
-    conferir(`${nome} (largura)`, doPneu.z, ficha.largura, ficha.largura * 0.2);
+    conferir(`${nome} (largura)`, larguraDoPneu(no), ficha.largura, ficha.largura * 0.2);
   }
 
   const materiais = materiaisDe(raiz);

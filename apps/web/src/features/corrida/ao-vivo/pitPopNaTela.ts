@@ -14,10 +14,11 @@ import { type CaixaDaRoda, medidas2d } from './veiculo2d';
 
 const carregadas = new Map<string, HTMLImageElement>();
 
-/** O que decide a foto: a equipe, a pintura e os adesivos da garagem e o veículo especial. */
+/** O que decide a foto: a equipe, a pintura, os adesivos e as peças da garagem e o veículo. */
 type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & {
   pintura?: string | null | undefined;
   adesivos?: string | null | undefined;
+  kit?: string | null | undefined;
 };
 
 /**
@@ -26,7 +27,7 @@ type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & {
  * assim que fica pronta.
  */
 export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
-  const { pintura, adesivos } = carro;
+  const { pintura, adesivos, kit } = carro;
   const modelo = modeloDoCarro(carro);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
@@ -51,10 +52,10 @@ export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
       : reserva;
   });
   const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas };
-  if ((pintura || adesivos) && typeof Image !== 'undefined') {
+  if ((pintura || adesivos || kit) && typeof Image !== 'undefined') {
     void import('../../garagem/fotografo')
       .then(({ fotoDeCimaComTinta }) =>
-        fotoDeCimaComTinta(modelo, pintura ?? null, adesivos ?? null),
+        fotoDeCimaComTinta(modelo, pintura ?? null, adesivos ?? null, kit ?? null),
       )
       .then((url) => {
         if (!url) return;
@@ -79,12 +80,13 @@ const doSol = new Map<string, HTMLImageElement>();
 /**
  * As 8 fotos de cima do carro da equipe com a luz do horário, o sol a cada
  * 45° (scripts/fotos-do-sol.mjs). Baixam só as do horário da pista (~15 KB cada).
+ * null com peças trocadas: elas só têm as de fábrica, e vale a foto tirada no navegador.
  */
 export function fotosDoSolDoCarro(
   carro: CarroDaFoto,
   hora: HoraDaCorrida,
 ): HTMLImageElement[] | null {
-  if (typeof Image === 'undefined') return null;
+  if (typeof Image === 'undefined' || carro.kit) return null;
   const nomes = (fotosDoSol as Record<string, Record<string, string[]>>)[modeloDoCarro(carro)]?.[
     HORA_DAS_FOTOS[hora]
   ];

@@ -640,6 +640,7 @@ function acharPitPop(p: ParadaNoPit | undefined) {
           veiculo: veiculoDoModelo(MEU_MODELO).id,
           pintura: DTO.carros[VOCE]?.pintura ?? q.get('pintura'),
           adesivos: DTO.carros[VOCE]?.adesivos ?? q.get('adesivos'),
+          kit: DTO.carros[VOCE]?.kit ?? q.get('kit'),
         }),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',
@@ -1485,7 +1486,7 @@ async function completarPerto() {
   trocandoModelo = true;
   alvo.completo = true;
   try {
-    const novo = await montarCarro(alvo.modelo, 0, 1, false, 'completo');
+    const novo = await montarCarro(alvo.modelo, 0, 1, false, 'completo', DTO.carros[alvo.k]?.kit);
     cena.remove(novo.sombra);
     pintarComoNaGaragem(novo.raiz, alvo.modelo, DTO.carros[alvo.k] ?? {});
     const velho = alvo.raiz;
@@ -2068,10 +2069,11 @@ function medir() {
   relogio = MODO === 'corrida' ? relogioInicial() : INICIO_Q;
   const montar = async (k: number) => {
     const modelo = k === VOCE ? MEU_MODELO : modeloDoCarro(DTO.carros[k]!);
-    const c = (await montarCarro(modelo, 0, 1, k === VOCE)) as Carro3D;
+    const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
+    const kit = DTO.carros[k]?.kit ?? noLink('kit');
+    const c = (await montarCarro(modelo, 0, 1, k === VOCE, undefined, kit)) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
-    const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
     pintarComoNaGaragem(c.raiz, modelo, {
       pintura: DTO.carros[k]?.pintura ?? noLink('pintura'),
       adesivos: DTO.carros[k]?.adesivos ?? noLink('adesivos'),

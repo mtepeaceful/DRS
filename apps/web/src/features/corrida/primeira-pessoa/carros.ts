@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { materialRealista } from '../../garagem/materiais';
+import { montarKit } from '../../garagem/kit';
 import { padronizar } from '../../garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
@@ -88,10 +89,12 @@ export async function montarCarro(
   ritmo: number,
   meu: boolean,
   detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
+  kit?: string | null,
 ): Promise<Carro> {
   const spec = veiculoDoModelo(modelo);
   const { dimensoes, rodas: fichaDasRodas } = spec;
   const raiz = (await baixar(modelo, detalhe)).clone(true);
+  montarKit(raiz, spec.id, kit);
   raiz.updateMatrixWorld(true);
   const noVolante = raiz.getObjectByName('volante');
   const piloto = pilotoSentado(
@@ -135,6 +138,7 @@ export async function montarCarro(
   if (meu && arquivoDoVolante) {
     const original = raiz.getObjectByName('volante');
     const detalhado = (await carregador.loadAsync(`/modelos/${modelo}/${arquivoDoVolante}`)).scene;
+    montarKit(detalhado, spec.id, kit);
     detalhado.traverse((o) => {
       if (o instanceof THREE.Mesh)
         o.material = Array.isArray(o.material)

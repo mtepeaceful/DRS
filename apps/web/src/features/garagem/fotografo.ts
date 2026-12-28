@@ -15,10 +15,12 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { criarAdesivos } from './decalques';
 import { carregarModelo } from './modelo';
+import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
 import { paletaDaPintura } from './paleta';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { tintaDoCarro } from './sua-pintura';
+import { veiculoDoModelo } from './veiculos-do-site';
 
 /** O tamanho da foto de lado (o mesmo das fotos em /modelos). */
 const LARGURA = 1200;
@@ -70,19 +72,25 @@ function oEstudio(): Estudio {
 }
 
 /**
- * Uma cópia do carro com a pintura e os adesivos da garagem, para uma foto.
+ * Uma cópia do carro com a pintura, os adesivos e as peças da garagem, para uma foto.
  * null quando não há nada para mudar no carro da equipe.
  */
-async function carroPintado(modelo: ModeloDoSite, idDaTinta: string | null, texto: string | null) {
+async function carroPintado(
+  modelo: ModeloDoSite,
+  idDaTinta: string | null,
+  texto: string | null,
+  kit: string | null,
+) {
   const tinta = tintaDoCarro(idDaTinta, modelo);
   const decalques = decalquesDeTexto(texto);
-  if (!tinta && !decalques) return null;
+  if (!tinta && !decalques && !kit) return null;
 
   const baixado = await carregarModelo(modelo, 'leve');
   const adesivos = decalques && criarAdesivos();
   // A foto é uma só: espera todos os desenhos chegarem.
   if (decalques) await adesivos?.atualizar(decalques);
   const carro = baixado.clone(true);
+  montarKit(carro, veiculoDoModelo(modelo).id, kit);
   pintarVeiculo(carro, { tinta, paleta: paletaDaPintura(idDaTinta), adesivos });
   return { carro, liberar: () => adesivos?.liberar() };
 }
@@ -91,8 +99,9 @@ async function fotografar(
   modelo: ModeloDoSite,
   idDaTinta: string | null,
   texto: string | null,
+  kit: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto);
+  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
   if (!pintado) return null;
 
   const { carro, liberar } = pintado;
@@ -137,12 +146,13 @@ export function fotoComTinta(
   modelo: ModeloDoSite,
   tinta: string | null,
   adesivos: string | null = null,
+  kit: string | null = null,
 ): Promise<string | null> {
-  const chave = `${modelo}:${tinta}:${adesivos}`;
+  const chave = `${modelo}:${tinta}:${adesivos}:${kit}`;
   let foto = fotos.get(chave);
 
   if (!foto) {
-    foto = fila.then(() => fotografar(modelo, tinta, adesivos)).catch(() => null);
+    foto = fila.then(() => fotografar(modelo, tinta, adesivos, kit)).catch(() => null);
     fila = foto;
     fotos.set(chave, foto);
   }
@@ -157,8 +167,9 @@ async function fotografarDeCima(
   modelo: ModeloDoSite,
   idDaTinta: string | null,
   texto: string | null,
+  kit: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto);
+  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
   if (!pintado) return null;
   const { carro, liberar } = pintado;
   const { renderizador, cena } = oEstudio();
@@ -204,11 +215,12 @@ export function fotoDeCimaComTinta(
   modelo: ModeloDoSite,
   tinta: string | null,
   adesivos: string | null = null,
+  kit: string | null = null,
 ): Promise<string | null> {
-  const chave = `cima:${modelo}:${tinta}:${adesivos}`;
+  const chave = `cima:${modelo}:${tinta}:${adesivos}:${kit}`;
   let foto = fotos.get(chave);
   if (!foto) {
-    foto = fila.then(() => fotografarDeCima(modelo, tinta, adesivos)).catch(() => null);
+    foto = fila.then(() => fotografarDeCima(modelo, tinta, adesivos, kit)).catch(() => null);
     fila = foto;
     fotos.set(chave, foto);
   }

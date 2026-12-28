@@ -577,6 +577,7 @@ function CartaoDoJogador({
         lido.volante,
         lido.decalques,
         jogador.carro?.carro,
+        jogador.carro?.kit,
       )
     : null;
   const equipe = jogador.carro ? equipePorId(jogador.carro.base.equipe) : null;

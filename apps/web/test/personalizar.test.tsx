@@ -3,6 +3,7 @@ import {
   type CarteiraDTO,
   type InventarioDTO,
   oficinaVazia,
+  VEICULOS,
 } from '@drs/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -88,6 +89,42 @@ beforeEach(() => {
 });
 
 describe('Pintura e adesivos', () => {
+  it('no kart, troca as peças, desfaz e salva; a de fábrica não ocupa nada', async () => {
+    guardarNoNavegador({ ...CARRO, nome: 'Kart', carro: 'carro:kart-padrao' });
+    const { usuario } = renderizar('/personalizar');
+
+    expect(await screen.findByRole('tab', { name: 'Peças' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await usuario.click(screen.getByRole('button', { name: /^Flecha/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Rodas' }));
+    await usuario.click(screen.getByRole('button', { name: /^5 raios/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
+    expect(await screen.findByText('Já está no seu perfil!')).toBeInTheDocument();
+    expect(guardado()).toMatchObject({
+      kit: 'bico-flecha.rodas-raios',
+      carro: 'carro:kart-padrao',
+    });
+    expect(screen.getByRole('button', { name: 'Salvar carro' })).toBeDisabled();
+
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(screen.getByRole('button', { name: /^Lisas/ })).toHaveAttribute('aria-pressed', 'true');
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }));
+    await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
+    await waitFor(() => expect(guardado()).not.toHaveProperty('kit'));
+  });
+
+  it('o F1 não tem a aba das peças', async () => {
+    guardarNoNavegador(CARRO);
+    renderizar('/personalizar');
+    expect(await screen.findByRole('tab', { name: 'Pintura' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('tab', { name: 'Peças' })).toBeNull();
+  });
+
   it('muda a cor e o brilho, desfaz e salva no carro do perfil', async () => {
     guardarNoNavegador(CARRO);
     const { usuario } = renderizar('/personalizar');
@@ -262,5 +299,10 @@ describe('Gestos do adesivo', () => {
     const primeiro = lugarLivre([]);
     const segundo = lugarLivre([{ ...ADESIVO, ...primeiro }]);
     expect(segundo.ponto).not.toEqual(primeiro.ponto);
+    // No kart, os lugares são os do kart.
+    const kart = VEICULOS['kart-padrao'];
+    expect(kart.ancorasDeDecalque.map(({ ponto }) => ponto)).toContainEqual(
+      lugarLivre([], kart).ponto,
+    );
   });
 });

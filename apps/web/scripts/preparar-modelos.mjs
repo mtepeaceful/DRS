@@ -6,10 +6,11 @@
  *   meshopt. A forma e as texturas não mudam: só o arquivo fica menor;
  * - a versão leve (um .glb de ~100–200 KB), com a malha simplificada e as
  *   texturas em 256 px. É ela que aparece primeiro, enquanto a completa chega;
- * - a foto de lado (lado.webp), para quem não tem 3D;
+ * - a foto de lado (lado.webp, de fotos-de-lado.mjs), para quem não tem 3D;
  * - o volante sozinho (volante.glb), para a página do volante e a montagem.
  *   No carro, o volante vira um nó próprio (volante, dentro da carroceria),
  *   que a montagem esconde para pôr o volante de outra equipe no lugar.
+ *   Um carro sem volante separado no arquivo fica sem esse .glb.
  *
  * As texturas 4K (4k-*.webp), feitas por preparar-texturas-4k.mjs a partir
  * dos arquivos originais, são mantidas de uma rodada para a outra.
@@ -51,6 +52,10 @@ const LISTA = join(RAIZ, 'src/features/garagem/arquivos-dos-modelos.json');
 
 // A versão leve fica com cerca de 8 mil triângulos (a completa tem ~170 mil).
 const TRIANGULOS_DA_LEVE = 8000;
+// Pneus e aros dos carros com materiais MAT_* não ficam com menos que isto:
+// com poucos lados, a roda bamboleia ao rolar (rodas-da-corrida.test.ts).
+// Pelo mesmo motivo, a borda do pneu quase não pode sair do lugar.
+const MINIMO_NA_RODA = { MAT_TIRE: 600, MAT_RIM: 200 };
 // Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
 const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000 };
 const TEXTURA_DA_LEVE = 256;
@@ -124,7 +129,11 @@ function separarVolante(documento, carro) {
             }
         }
     }
-    if (minimo[0] === Infinity) throw new Error(`Não achei o volante de ${carro}.`);
+    if (minimo[0] === Infinity) {
+        // Os carros de coleção vêm com o volante preso ao cockpit: ficam sem volante.glb.
+        console.log(`${carro}: sem volante separado`);
+        return false;
+    }
 
     const malha = documento.createMesh('volante');
     for (const parte of partes) {
@@ -293,6 +302,7 @@ async function volante(documento, arquivos) {
         .getRoot()
         .listNodes()
         .find((candidato) => candidato.getName() === 'volante');
+    if (!no) return null;
 
     clearNodeParent(no);
     for (const filho of cena.listChildren()) {
@@ -363,7 +373,8 @@ const malhas = new Map();
 async function completa(carro, arquivos) {
     const { documento, preparado } = lidos.get(carro);
     const separado = separarVolante(documento, carro);
-    const degraus = alisarCrista(documento);
+    // Uma vez só: de novo, a crista que já é rampa mudaria a cada rodada.
+    const degraus = preparado ? 0 : alisarCrista(documento);
     const relevos = ligarRelevo(documento);
     if (degraus || relevos) {
         console.log(
@@ -430,13 +441,21 @@ function simplificar(fracao) {
                     pontos.set(ponto, i * 3);
                 }
 
-                const alvo = Math.max(3, Math.floor((indices.getCount() * fracao) / 3) * 3);
+                const material = parte
+                    .getMaterial()
+                    ?.getName()
+                    .replace(/\.\d+$/, '');
+                const minimo = (MINIMO_NA_RODA[material] ?? 1) * 3;
+                const alvo = Math.min(
+                    indices.getCount(),
+                    Math.max(minimo, Math.floor((indices.getCount() * fracao) / 3) * 3),
+                );
                 const [novos] = MeshoptSimplifier.simplify(
                     new Uint32Array(indices.getArray()),
                     pontos,
                     3,
                     alvo,
-                    0.05,
+                    material === 'MAT_TIRE' ? 0.0015 : 0.05,
                     ['Permissive'],
                 );
                 if (novos.length === 0) continue;
@@ -512,13 +531,13 @@ for (const carro of carros) {
         completo: nomeCompleta,
         leve: nomeLeve,
         lado: nomeLado,
-        volante: nomeVolante,
+        ...(nomeVolante ? { volante: nomeVolante } : {}),
         ...(em4k ? { em4k } : {}),
     };
     const kb = (nome) => Math.round(arquivos.get(nome).length / 1024);
     const binario = [...arquivos.keys()].find((nome) => nome.endsWith('.bin'));
     console.log(
-        `${carro}: malha ${binario ? `${kb(binario)} KB` : 'compartilhada'}; leve ${kb(nomeLeve)} KB (${tri} de ${de} triângulos); volante ${kb(nomeVolante)} KB`,
+        `${carro}: malha ${binario ? `${kb(binario)} KB` : 'compartilhada'}; leve ${kb(nomeLeve)} KB (${tri} de ${de} triângulos)${nomeVolante ? `; volante ${kb(nomeVolante)} KB` : ''}`,
     );
 }
 

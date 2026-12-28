@@ -1,4 +1,5 @@
 import type { Categoria } from './categorias.js';
+import { VEICULOS_DA_COLECAO, VEICULOS_DA_COLECAO_IDS } from './veiculos-da-colecao.js';
 
 /**
  * A ficha do corpo de cada veículo: medidas, rodas, câmera e lugares de adesivo.
@@ -18,6 +19,7 @@ export const VEICULOS_IDS = [
   'senna-lotus-98t',
   'senna-fw16',
   'senna-mp4-5',
+  ...VEICULOS_DA_COLECAO_IDS,
 ] as const;
 export type VeiculoId = (typeof VEICULOS_IDS)[number];
 
@@ -216,6 +218,7 @@ export const VEICULOS: Record<VeiculoId, VehicleSpec> = {
     ],
   },
 
+  ...VEICULOS_DA_COLECAO,
   /** 1986, o Lotus preto e dourado do Senna: entre-eixos de 2,72 m e nada de halo. */
   'senna-lotus-98t': {
     id: 'senna-lotus-98t',

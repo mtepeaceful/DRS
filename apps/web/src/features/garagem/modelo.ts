@@ -132,8 +132,12 @@ export function carregarVolante(modelo: ModeloDoSite): Promise<Group> {
   let pedido = volantes.get(modelo);
 
   if (!pedido) {
+    const endereco = enderecoDoVolante(modelo);
+    if (!endereco) {
+      return Promise.reject(new Error(`O ${modelo} não tem volante separado.`));
+    }
     pedido = oCarregador()
-      .loadAsync(enderecoDoVolante(modelo))
+      .loadAsync(endereco)
       .then(({ scene }) => {
         scene.traverse((objeto) => {
           objeto.userData.compartilhado = true;

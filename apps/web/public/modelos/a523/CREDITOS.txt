@@ -1,0 +1,4 @@
+"Alpine A523 2023" por Redgrund (https://sketchfab.com/redgrund)
+https://sketchfab.com/3d-models/alpine-a523-2023-e97c2bb620d8461c92a03d007d63188c
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: rodas separadas, malha simplificada e texturas convertidas para WebP.

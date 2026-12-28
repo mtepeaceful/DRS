@@ -10,7 +10,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { preferePoucoMovimento } from '../garagem/suporte';
 import styles from './AberturaDoBau.module.css';
 import { Bau } from './Bau';
@@ -66,7 +66,7 @@ interface Props {
   bau: TipoDoBau;
   /** null enquanto o servidor sorteia. */
   abertura: AberturaDTO | null;
-  modelo: ModeloDoSite;
+  modelo: ModeloDaEquipe;
   /** Quantos baús iguais ainda dá para abrir. */
   restantes: number;
   aoAbrirOutro: () => void;
@@ -178,7 +178,7 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
 }
 
 /** Uma carta virada: a peça no carro da pessoa (ou o cosmético) e o que ela rendeu. */
-function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: ModeloDoSite }) {
+function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: ModeloDaEquipe }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const estilo = { '--r': CORES_DAS_RARIDADES[carta.raridade] } as CSSProperties;

@@ -40,3 +40,20 @@ Um material com `mapaDeMetal: true` nos `extras` mantém as texturas de metal e 
 - `montarRoda` (`rodas.ts`) monta cada roda com um grupo de fora que esterça e um de dentro que rola no eixo do pneu.
 - `pintarVeiculo` (`pintura-do-veiculo.ts`) põe cores e acabamentos em qualquer modelo. Quem tem as cores na textura (carros de 2026 e históricos) troca cor por cor; os outros, uma cor por peça.
 - `medidas2d` (`veiculo2d.ts`) tira da ficha o tamanho, as rodas e o espaço na pista. A foto de cima é tirada do próprio 3D pintado; sem ela, vale a silhueta com as mesmas cores.
+
+## Peças trocáveis (kit)
+
+Um veículo pode ter peças que o jogador troca de graça e que só mudam o visual: nenhum número da
+corrida muda. Hoje só o kart tem (bico, traseira, volante e rodas, com 3 opções cada).
+
+- **Lista:** `KITS`, em `packages/contracts/src/kit.ts`. A primeira opção de cada peça é a de fábrica.
+- **Texto salvo:** `bico-asa.rodas-raios`, só com o que saiu da fábrica. Sem nada trocado, o campo
+  `kit` não existe. Peça ou opção que o veículo não tem é ignorada.
+- **No modelo 3D:** todas as opções ficam no mesmo arquivo, cada uma num nó com os extras `peca`,
+  `opcao` e `fabrica`. `montarKit` (`garagem/kit.ts`) tira da cena as que não foram escolhidas.
+- **No 2D e no pit stop:** com kit, a foto é tirada do próprio modelo no navegador.
+- **Na tela:** nomes e câmera de cada peça em `personalizar/textos-do-kit.ts`; as fotos das cartas
+  saem de `node scripts/fotos-dos-itens.mjs kart-`.
+
+Para dar peças a outro veículo: acrescente a lista em `KITS`, marque os nós do modelo com os extras,
+escreva os textos e tire as fotos.

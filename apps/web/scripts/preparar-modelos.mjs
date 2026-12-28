@@ -65,7 +65,8 @@ const TRIANGULOS_DO_PNEU = 1000;
 const TRIANGULOS_DO_ARO = 600;
 const ERRO_DO_PNEU = 0.003;
 // Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
-const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000 };
+// O kart traz as opções do kit no mesmo arquivo, e só uma de cada aparece.
+const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000, kart: 16000 };
 const TEXTURA_DA_LEVE = 256;
 
 const antes = existsSync(LISTA) ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};

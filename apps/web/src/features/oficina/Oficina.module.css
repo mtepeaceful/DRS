@@ -1270,7 +1270,7 @@
   width: 100%;
 }
 
-.carros button {
+.carros :is(button, a) {
   justify-self: start;
   margin-top: 6px;
 }

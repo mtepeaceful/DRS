@@ -48,6 +48,9 @@ s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.0
 const sol = new THREE.DirectionalLight('#ffffff', 1.3); sol.position.set(2, 6, 5); s.add(sol);
 window.foto = async (url) => {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  // Das peças do kit (kart), só as de fábrica.
+  const trocas = []; scene.traverse((n) => { if (n.userData.opcao && !n.userData.fabrica) trocas.push(n); });
+  trocas.forEach((n) => n.removeFromParent());
   scene.traverse(({ material }) => { if (material?.map) material.map.anisotropy = 16; });
   s.add(scene); scene.updateMatrixWorld(true);
   const caixa = new THREE.Box3().setFromObject(scene, true);

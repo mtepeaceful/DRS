@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useTextos } from '../../shared/i18n/idioma';
 import { arteDoDecalque } from '../garagem/arte-dos-decalques';
-import type { Garagem, Pintura } from '../garagem/cena';
+import type { Angulo, Garagem, Pintura } from '../garagem/cena';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
 import { temWebgl } from '../garagem/suporte';
 import { Montagem3D } from '../montagem/Montagem3D';
@@ -52,6 +52,11 @@ interface Gesto {
   quadro: number;
 }
 
+export interface Olhar {
+  angulo: Angulo;
+  distancia: number;
+}
+
 interface Props {
   pintura: Pintura;
   descricao: string;
@@ -59,6 +64,8 @@ interface Props {
   escolhida: number | null;
   /** Só na aba dos adesivos o toque pega neles; fora dela, gira o carro. */
   editando: boolean;
+  /** De onde olhar a peça que está sendo trocada (sem: a vista do carro inteiro). */
+  olhar?: Olhar | undefined;
   nomeDe: (arte: string) => string;
   despachar: Dispatch<AcaoNoVisual>;
 }
@@ -92,6 +99,7 @@ export function PalcoDosAdesivos({
   camadas,
   escolhida,
   editando,
+  olhar,
   nomeDe,
   despachar,
 }: Props) {
@@ -118,8 +126,9 @@ export function PalcoDosAdesivos({
     const { clientWidth = 1, clientHeight = 1 } = palco.current ?? {};
     const livre = clientWidth < TELA_LARGA ? clientWidth : clientWidth - LARGURA_DOS_PAINEIS;
     const afastar = Math.max(1, PROPORCAO_LARGA / (livre / Math.max(1, clientHeight)));
-    garagem?.vista('vitrine', DISTANCIA * afastar);
-  }, [garagem]);
+    const { angulo, distancia } = olhar ?? { angulo: 'vitrine' as const, distancia: DISTANCIA };
+    garagem?.vista(angulo, distancia * afastar);
+  }, [garagem, olhar]);
 
   useEffect(enquadrar, [enquadrar]);
 

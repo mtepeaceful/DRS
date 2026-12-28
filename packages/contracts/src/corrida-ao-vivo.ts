@@ -16,6 +16,7 @@ import {
   REGRAS_DAS_CATEGORIAS,
 } from './garagem.js';
 import { TAMANHO_DO_TEXTO_DOS_DECALQUES, textoDosDecalquesSchema } from './decalques.js';
+import { textoDoKitSchema } from './kit.js';
 import { pinturaGuardavel } from './sua-pintura.js';
 import { type VeiculoId, VEICULOS, VEICULOS_IDS } from './veiculos.js';
 import {
@@ -823,6 +824,8 @@ export interface CarroNaLargada {
   pintura?: string | undefined;
   /** Os adesivos da garagem (texto de decalquesParaTexto), também só para a tela. */
   adesivos?: string | undefined;
+  /** As peças trocadas do veículo (texto de kitParaTexto), também só para a tela. */
+  kit?: string | undefined;
   /** O veículo especial (kart, carro histórico). Sem ele: o F1 de 2026 da equipe. Só para a tela. */
   veiculo?: VeiculoId | undefined;
 }
@@ -840,6 +843,7 @@ export const carroNaLargadaSchema = z.object({
   acerto: acertoDoCarroSchema.optional(),
   pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
   adesivos: textoDosDecalquesSchema.optional(),
+  kit: textoDoKitSchema.optional(),
 });
 
 /** Como cada carro termina uma volta. */
@@ -999,6 +1003,8 @@ export const carroNaTelaSchema = z.object({
   pintura: z.string().max(60).optional(),
   /** Os adesivos da garagem do dono (texto de decalquesParaTexto). */
   adesivos: z.string().max(TAMANHO_DO_TEXTO_DOS_DECALQUES).optional(),
+  /** As peças trocadas do veículo (texto de kitParaTexto). */
+  kit: textoDoKitSchema.optional(),
   /** O veículo especial (sem: o F1 de 2026 da equipe). */
   veiculo: z.enum(VEICULOS_IDS).optional(),
   /** A nota dos mecânicos (o ritmo do Pit Pop). */
@@ -1076,6 +1082,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
+    ...(carro.kit ? { kit: carro.kit } : {}),
     ...(carro.veiculo ? { veiculo: carro.veiculo } : {}),
     ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
     ficha: {
@@ -4107,6 +4114,7 @@ export function paraLargada(
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
     ...(carro.veiculo ? { veiculo: carro.veiculo } : {}),
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
+    ...(carro.kit ? { kit: carro.kit } : {}),
   };
 }
 

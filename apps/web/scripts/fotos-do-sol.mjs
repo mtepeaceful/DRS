@@ -89,7 +89,11 @@ let atual = null;
 window.carregar = async (url) => {
   if (atual) s.remove(atual.o);
   const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-  const o = gl.scene; s.add(o); o.updateMatrixWorld(true);
+  const o = gl.scene; s.add(o);
+  // Das peças do kit (kart), só as de fábrica.
+  const trocas = []; o.traverse((n) => { if (n.userData.opcao && !n.userData.fabrica) trocas.push(n); });
+  trocas.forEach((n) => n.removeFromParent());
+  o.updateMatrixWorld(true);
   const rodas = ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD'].map((n) => o.getObjectByName(n));
   const caixas = rodas.map((n) => n ? new THREE.Box3().setFromObject(n) : null);
   rodas.forEach((n) => { if (n) n.visible = false; });

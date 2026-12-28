@@ -2,16 +2,19 @@
 /**
  * As fotos dos prêmios dos baús que são pintura ou acabamento: cada pintura no
  * carro dela, cada acabamento no mesmo carro vermelho, e o carro do Senna
- * grande para a hora em que ele sai; e os desenhos da "sua pintura". Usa o carregador e o shader do site.
+ * grande para a hora em que ele sai; os desenhos da "sua pintura"; e as peças
+ * trocáveis do kart, de perto. Usa o carregador e o shader do site.
  * Grava public/itens/<nome>.webp.
  *
- * Rodar de apps/web: node scripts/fotos-dos-itens.mjs
+ * Rodar de apps/web: node scripts/fotos-dos-itens.mjs [começo do nome]
+ * (sem nada, refaz todas; com `kart-`, só as do kart)
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { KITS } from '@drs/contracts';
 import sharp from 'sharp';
 import { createServer } from 'vite';
 
@@ -23,6 +26,8 @@ import { criarAdesivos } from '/src/features/garagem/decalques.ts';
 import { carregarModelo, carroDoModelo } from '/src/features/garagem/modelo.ts';
 import { carroDaEquipe } from '/src/features/garagem/modelos.ts';
 import { tintaDoCarro } from '/src/features/garagem/sua-pintura.ts';
+import { paletaDaPintura } from '/src/features/garagem/paleta.ts';
+import { pintarVeiculo } from '/src/features/garagem/pintura-do-veiculo.ts';
 import { aplicarTinta } from '/src/features/garagem/tinta.ts';
 import { TINTA_TRIBUTO, TINTAS } from '/src/features/garagem/tintas.ts';
 
@@ -45,11 +50,12 @@ cena.environmentIntensity = 2.4;
 const teto = new THREE.SpotLight('#fff0dc', 220, 30, 0.5, 0.8); teto.position.set(1, 9, 3); cena.add(teto);
 
 window.pinturas = [...TINTAS, TINTA_TRIBUTO].map(({ id, equipe }) => ({ id, modelo: carroDaEquipe(equipe) }));
-window.tirar = async ({ modelo, tinta, camera: { pos, alvo, fov }, w, h }) => {
-  const { conjunto } = carroDoModelo(await carregarModelo(modelo, 'completo'), { asaDianteira: 'padrao', asaTraseira: 'padrao', composto: null }, 0);
+window.tirar = async ({ modelo, tinta, kit, camera: { pos, alvo, fov }, w, h }) => {
+  const { conjunto } = carroDoModelo(await carregarModelo(modelo, 'completo'), { asaDianteira: 'padrao', asaTraseira: 'padrao', composto: null, kit }, 0);
   // Os acabamentos aparecem no carro limpo, sem as marcas de fábrica.
   const limpo = tinta.startsWith('sua.') ? criarAdesivos({ semOriginais: true, camadas: [] }) : null;
-  aplicarTinta(conjunto, tintaDoCarro(tinta, modelo), limpo);
+  if (kit) pintarVeiculo(conjunto, { tinta: tintaDoCarro(tinta, modelo), paleta: paletaDaPintura(tinta), adesivos: null });
+  else aplicarTinta(conjunto, tintaDoCarro(tinta, modelo), limpo);
   cena.add(conjunto);
   const camera = new THREE.PerspectiveCamera(fov, w / h, 0.05, 100);
   camera.position.set(...pos); camera.lookAt(...alvo);
@@ -93,7 +99,9 @@ await pagina.waitForFunction(() => document.title === 'pronto', null, { timeout:
 const pasta = join(raiz, 'public/itens');
 mkdirSync(pasta, { recursive: true });
 
+const comeco = process.argv[2] ?? '';
 async function fotografar(nome, pedido, largura) {
+    if (!nome.startsWith(comeco)) return;
     const png = await pagina.evaluate((p) => window.tirar(p), pedido);
     await sharp(Buffer.from(png.split(',')[1], 'base64'))
         .resize({ width: largura })
@@ -145,6 +153,30 @@ for (const [nome, sigla] of [
         { modelo: 'rb22', tinta, camera: DE_PERTO, w: 960, h: 480 },
         440,
     );
+}
+
+// As peças do kart, cada uma de onde ela aparece melhor.
+const DO_KART = {
+    bico: { pos: [3.2, 1.35, 1.7], alvo: [0.72, 0.17, 0.02], fov: 17 },
+    traseira: { pos: [-3.1, 1.5, 1.7], alvo: [-0.74, 0.36, 0.05], fov: 17.5 },
+    volante: { pos: [-0.75, 1.15, 0.12], alvo: [0.22, 0.49, 0], fov: 18 },
+    rodas: { pos: [-0.35, 0.3, 2.6], alvo: [-0.5, 0.145, 0.6], fov: 7.5 },
+};
+for (const { id, opcoes } of KITS['kart-padrao']) {
+    for (const opcao of opcoes) {
+        await fotografar(
+            `kart-${id}-${opcao}`,
+            {
+                modelo: 'kart',
+                tinta: 'sua.c4121c.f2f2ee.101014.x.p.x.ffffff',
+                kit: { veiculo: 'kart-padrao', texto: `${id}-${opcao}` },
+                camera: DO_KART[id],
+                w: 960,
+                h: 480,
+            },
+            440,
+        );
+    }
 }
 
 await navegador.close();

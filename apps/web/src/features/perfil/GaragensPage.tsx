@@ -197,6 +197,7 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
     lido.tinta,
     decalquesParaTexto(lido.decalques),
     carro.kit ?? null,
+    carro.capacete ?? null,
   );
 
   return (

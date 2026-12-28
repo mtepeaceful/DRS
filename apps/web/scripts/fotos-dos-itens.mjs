@@ -3,14 +3,14 @@
  * As fotos dos prêmios dos baús que são pintura ou acabamento: cada pintura no
  * carro dela, cada acabamento no mesmo carro vermelho, e o carro do Senna
  * grande para a hora em que ele sai; os desenhos da "sua pintura"; e as peças
- * trocáveis do kart, de perto. Usa o carregador e o shader do site.
- * Grava public/itens/<nome>.webp.
+ * trocáveis do kart e os capacetes, de perto. Usa o carregador e o shader do site.
+ * Grava public/itens/<nome>.webp e a folha dos capacetes vistos de cima, para o 2D.
  *
  * Rodar de apps/web: node scripts/fotos-dos-itens.mjs [começo do nome]
- * (sem nada, refaz todas; com `kart-`, só as do kart)
+ * (sem nada, refaz todas; com `kart-` ou `capacete-`, só essas)
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -29,6 +29,10 @@ import { tintaDoCarro } from '/src/features/garagem/sua-pintura.ts';
 import { paletaDaPintura } from '/src/features/garagem/paleta.ts';
 import { pintarVeiculo } from '/src/features/garagem/pintura-do-veiculo.ts';
 import { aplicarTinta } from '/src/features/garagem/tinta.ts';
+import { montarCapacete } from '/src/features/garagem/piloto/capacete.ts';
+import { lugarDaCabeca } from '/src/features/garagem/piloto/lugar.ts';
+import { porPiloto } from '/src/features/garagem/piloto/no-carro.ts';
+import { DOS_PILOTOS, DOS_VEICULOS, SKINS } from '/src/features/garagem/piloto/capacetes.ts';
 import { TINTA_TRIBUTO, TINTAS } from '/src/features/garagem/tintas.ts';
 
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -60,6 +64,50 @@ window.tirar = async ({ modelo, tinta, kit, camera: { pos, alvo, fov }, w, h }) 
   const camera = new THREE.PerspectiveCamera(fov, w / h, 0.05, 100);
   camera.position.set(...pos); camera.lookAt(...alvo);
   r.setSize(w, h); r.render(cena, camera);
+  cena.remove(conjunto);
+  return r.domElement.toDataURL('image/png');
+};
+const CAPACETES = { ...DOS_VEICULOS, ...DOS_PILOTOS, ...SKINS };
+window.capacetes = Object.keys(CAPACETES);
+window.tirarCapacete = ({ capacete, camera: { pos, alvo, fov }, w, h }) => {
+  const conjunto = montarCapacete(capacete, CAPACETES[capacete]);
+  cena.add(conjunto);
+  const camera = new THREE.PerspectiveCamera(fov, w / h, 0.05, 100);
+  camera.position.set(...pos); camera.lookAt(...alvo);
+  r.setSize(w, h); r.render(cena, camera);
+  cena.remove(conjunto);
+  return r.domElement.toDataURL('image/png');
+};
+// Todos de cima, com a frente para a direita, cada um no seu quadrado da folha.
+window.tirarDeCima = ({ colunas, lado, metros }) => {
+  const linhas = Math.ceil(window.capacetes.length / colunas);
+  const camera = new THREE.OrthographicCamera(-metros / 2, metros / 2, metros / 2, -metros / 2, 0.01, 10);
+  camera.position.set(0, 5, 0); camera.up.set(0, 0, -1); camera.lookAt(0, 0, 0);
+  r.setSize(colunas * lado, linhas * lado); r.setScissorTest(true);
+  window.capacetes.forEach((capacete, k) => {
+    const conjunto = montarCapacete(capacete, CAPACETES[capacete]);
+    cena.add(conjunto);
+    const quadro = [(k % colunas) * lado, (linhas - 1 - Math.floor(k / colunas)) * lado, lado, lado];
+    r.setViewport(...quadro); r.setScissor(...quadro);
+    r.render(cena, camera);
+    cena.remove(conjunto);
+  });
+  r.setScissorTest(false);
+  return r.domElement.toDataURL('image/png');
+};
+// O piloto do kart de cima, sem o kart e sem a cabeça, com o volante na mão.
+window.tirarPilotoDeKart = async (metros) => {
+  const { conjunto } = carroDoModelo(await carregarModelo('kart', 'completo'), { asaDianteira: 'padrao', asaTraseira: 'padrao', composto: null, kit: null }, 0);
+  const { piloto, cabeca, bracos, volante } = porPiloto(conjunto, { modelo: 'kart' });
+  cena.add(conjunto); conjunto.updateMatrixWorld(true);
+  const fica = new Set();
+  for (const o of [piloto, bracos.malha, volante.pivo]) o.traverse((n) => fica.add(n));
+  cabeca.traverse((n) => fica.delete(n));
+  conjunto.traverse((n) => { if (n.isMesh && !fica.has(n)) n.visible = false; });
+  const [x] = lugarDaCabeca('kart');
+  const camera = new THREE.OrthographicCamera(-metros / 2, metros / 2, metros / 2, -metros / 2, 0.01, 10);
+  camera.position.set(x + metros * 0.3, 5, 0); camera.up.set(0, 0, -1); camera.lookAt(x + metros * 0.3, 0, 0);
+  r.setViewport(0, 0, 640, 640); r.setSize(640, 640); r.render(cena, camera);
   cena.remove(conjunto);
   return r.domElement.toDataURL('image/png');
 };
@@ -102,7 +150,10 @@ mkdirSync(pasta, { recursive: true });
 const comeco = process.argv[2] ?? '';
 async function fotografar(nome, pedido, largura) {
     if (!nome.startsWith(comeco)) return;
-    const png = await pagina.evaluate((p) => window.tirar(p), pedido);
+    const png = await pagina.evaluate(
+        (p) => (p.capacete ? window.tirarCapacete(p) : window.tirar(p)),
+        pedido,
+    );
     await sharp(Buffer.from(png.split(',')[1], 'base64'))
         .resize({ width: largura })
         .webp({ quality: 74, alphaQuality: 85 })
@@ -177,6 +228,41 @@ for (const { id, opcoes } of KITS['kart-padrao']) {
             440,
         );
     }
+}
+
+for (const capacete of await pagina.evaluate(() => window.capacetes)) {
+    await fotografar(
+        `capacete-${capacete}`,
+        {
+            capacete,
+            camera: { pos: [1.05, 0.32, 1.15], alvo: [0.01, 0, 0], fov: 12.5 },
+            w: 960,
+            h: 720,
+        },
+        320,
+    );
+}
+
+if ('capacetes-de-cima'.startsWith(comeco)) {
+    const folha = { colunas: 8, lado: 128, metros: 0.36 };
+    const png = await pagina.evaluate((p) => window.tirarDeCima(p), folha);
+    await sharp(Buffer.from(png.split(',')[1], 'base64'))
+        .resize({ width: folha.colunas * 64 })
+        .webp({ quality: 80, alphaQuality: 90 })
+        .toFile(join(pasta, 'capacetes-de-cima.webp'));
+    const nomes = await pagina.evaluate(() => window.capacetes);
+    writeFileSync(
+        join(raiz, 'src/features/garagem/piloto/capacetes-de-cima.json'),
+        `${JSON.stringify({ colunas: folha.colunas, lado: 64, metros: folha.metros, nomes }, null, 2)}\n`,
+    );
+}
+
+if ('piloto-de-kart-de-cima'.startsWith(comeco)) {
+    const png = await pagina.evaluate(() => window.tirarPilotoDeKart(1.2));
+    await sharp(Buffer.from(png.split(',')[1], 'base64'))
+        .resize({ width: 256 })
+        .webp({ quality: 80, alphaQuality: 90 })
+        .toFile(join(pasta, 'piloto-de-kart-de-cima.webp'));
 }
 
 await navegador.close();

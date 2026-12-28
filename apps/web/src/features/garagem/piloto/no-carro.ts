@@ -3,7 +3,8 @@ import { veiculoDoModelo } from '../veiculos-do-site';
 import { type Bracos, criarBracos } from './bracos';
 import { sentarPiloto } from './corpo';
 import { lugarDaCabeca } from './lugar';
-import { capaceteNoCarro, type NoCarro, roupaNoCarro } from './quem-pilota';
+import { capaceteNoCarro, type NoCarro } from './quem-pilota';
+import { roupaNoCarro } from './roupa';
 import { montarVolante, type Volante } from './volante';
 
 /** O piloto no lugar, com o que se mexe nele. */
@@ -17,6 +18,8 @@ export interface Sentado {
   mostrar: (visivel: boolean) => void;
 }
 
+/** O apoio do pescoço veio em 2003: os carros do Senna são de antes. */
+const SEM_APOIO = /^senna-/;
 /** Os carros antigos sem volante no modelo ganham um redondo. */
 const DE_ARO = /^mp4/;
 
@@ -34,9 +37,11 @@ export function porPiloto(
   const lugar = lugarDaCabeca(quem.modelo);
   const volante = montarVolante(carro, lugar, DE_ARO.test(quem.modelo));
   const roupa = roupaNoCarro(quem);
+  const { id, categoria } = veiculoDoModelo(quem.modelo);
   const { grupo, cabeca, ombros, macacao, luva } = sentarPiloto({
     cabeca: lugar,
-    categoria: veiculoDoModelo(quem.modelo).categoria,
+    categoria,
+    antigo: SEM_APOIO.test(id),
     capacete: capaceteNoCarro(quem),
     roupa,
     volante: volante.pivo.position.toArray(),

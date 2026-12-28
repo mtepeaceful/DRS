@@ -644,6 +644,8 @@ function acharPitPop(p: ParadaNoPit | undefined) {
           pintura: DTO.carros[VOCE]?.pintura ?? q.get('pintura'),
           adesivos: DTO.carros[VOCE]?.adesivos ?? q.get('adesivos'),
           kit: DTO.carros[VOCE]?.kit ?? q.get('kit'),
+          capacete: DTO.carros[VOCE]?.capacete ?? q.get('capacete'),
+          piloto: DTO.carros[VOCE]?.piloto,
         }),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',

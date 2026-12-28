@@ -48,7 +48,7 @@
   "fw16": {
     "completo": "fw16.aeaa2208.gltf",
     "leve": "fw16-leve.c1428d29.glb",
-    "lado": "lado.a0a7101e.webp",
+    "lado": "lado.c60aa582.webp",
     "volante": "volante.118e1ec4.glb"
   },
   "fw35": {
@@ -65,7 +65,7 @@
   "kart": {
     "completo": "kart.57175dc0.gltf",
     "leve": "kart-leve.2ce1b441.glb",
-    "lado": "lado.59a3fed2.webp",
+    "lado": "lado.0e1a5a24.webp",
     "volante": "volante.55f150e5.glb"
   },
   "lotus98t": {
@@ -99,7 +99,7 @@
   "mcl40": {
     "completo": "mcl40.82bbfe26.gltf",
     "leve": "mcl40-leve.5db043de.glb",
-    "lado": "lado.6b31a540.webp",
+    "lado": "lado.88e7ed9b.webp",
     "volante": "volante.a9042434.glb",
     "em4k": {
       "mclaren_decals": "4k-textura-5.d97d6b87.webp",

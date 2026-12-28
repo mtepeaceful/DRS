@@ -45,7 +45,7 @@ const TEXTOS = {
 };
 
 /** Os ângulos da foto (o da vitrine é só da tela de pintura e adesivos). */
-type AnguloDaFoto = Exclude<Angulo, 'vitrine' | 'banco'>;
+type AnguloDaFoto = Exclude<Angulo, 'vitrine' | 'banco' | 'capacete'>;
 
 const ANGULOS: AnguloDaFoto[] = ['tres-quartos', 'lado', 'frente', 'traseira', 'cima'];
 const FUNDOS: Fundo[] = ['estudio', 'claro', 'transparente'];

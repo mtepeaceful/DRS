@@ -84,6 +84,7 @@ interface Props {
   /** O acerto para a corrida (null: os engenheiros acertam em cada pista). */
   acerto?: AcertoDoCarro | null;
   decalques?: DecalquesDTO | null;
+  capacete?: string | null;
   /** Pintura, brilho e adesivos que a pessoa ainda não ganhou (o servidor recusa guardar). */
   faltaGanhar?: readonly string[];
   godMode: boolean;
@@ -182,6 +183,7 @@ export function GuardarCarro(props: Props) {
       props.ajustes,
       props.acerto ?? null,
       props.decalques ?? null,
+      props.capacete ?? null,
     );
     const vaiExpor = expor || exposto === null;
     setRecusa(null);

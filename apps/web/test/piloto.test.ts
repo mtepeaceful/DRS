@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { carroDaEquipe, MODELOS_ESPECIAIS } from '../src/features/garagem/modelos';
 import { DOS_PILOTOS, SKINS } from '../src/features/garagem/piloto/capacetes';
 import { porPiloto } from '../src/features/garagem/piloto/no-carro';
-import { capaceteNoCarro, roupaNoCarro } from '../src/features/garagem/piloto/quem-pilota';
+import { capaceteNoCarro } from '../src/features/garagem/piloto/quem-pilota';
+import { roupaNoCarro } from '../src/features/garagem/piloto/roupa';
 import { recebeAdesivo } from '../src/features/garagem/tinta';
 import { veiculoDoModelo } from '../src/features/garagem/veiculos-do-site';
 

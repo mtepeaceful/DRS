@@ -230,11 +230,11 @@ export const VEICULOS: Record<VeiculoId, VehicleSpec> = {
       dianteira: { x: 1.4, z: 0.905, raio: 0.325, largura: 0.32 },
       traseira: { x: -1.32, z: 0.808, raio: 0.328, largura: 0.431 },
     },
-    piloto: { cabeca: [0.22, 0.83, 0] },
+    piloto: { cabeca: [0.5, 0.8, 0] },
     camera: {
       showroom: { fov: 35, alvo: [0.15, 0.4, 0], distancia: 7.8, minima: 2, maxima: 12 },
       corrida: {
-        cockpit: { pos: [0.38, 0.84, 0], olha: [10, 0.5, 0], fov: 60 },
+        cockpit: { pos: [0.62, 0.84, 0], olha: [10, 0.5, 0], fov: 60 },
         tcam: { pos: [-0.35, 1.25, 0], olha: [12, 0.6, 0], fov: 50 },
         chase: { pos: [-5, 1.15, 0], olha: [6, 0.5, 0], fov: 40 },
         livre: { fov: 58, distancia: 6.6, minima: 2.9, alturaDoAlvo: 0.65 },

@@ -97,6 +97,7 @@ export function carroDaMontagem(
   ajustes: Ajustes = {},
   acerto: AcertoDoCarro | null = null,
   decalques: DecalquesDTO | null = null,
+  capacete: string | null = null,
 ): CarroMontadoDTO {
   // Os ajustes (ajuste-reta=100) vão junto com as peças; só valem no god mode.
   const parametros = paraParametros(equipe, montagem, tinta, volante, godMode ? ajustes : {});
@@ -120,6 +121,7 @@ export function carroDaMontagem(
     ...(godMode ? { godMode: true as const } : {}),
     ...(acerto ? { acerto } : {}),
     ...(adesivos ? { decalques: adesivos } : {}),
+    ...(capacete ? { capacete } : {}),
   };
 }
 
@@ -131,6 +133,7 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
   if (carro.volante) parametros.set('volante', carro.volante);
   const adesivos = decalquesParaTexto(carro.decalques);
   if (adesivos) parametros.set('adesivos', adesivos);
+  if (carro.capacete) parametros.set('capacete', carro.capacete);
   if (carro.acerto) parametros.set('acerto', textoDoAcerto(carro.acerto));
 
   return parametros;

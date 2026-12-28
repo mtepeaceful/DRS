@@ -203,15 +203,36 @@ describe('Pintura e adesivos', () => {
     const gravados = entrar({ 'pintura:tributo-senna': 1, 'decalque:oracle': 2 });
     const { usuario } = renderizar('/personalizar');
 
-    await usuario.click(await screen.findByRole('tab', { name: /Coleção\s*2 de 45/ }));
+    await usuario.click(await screen.findByRole('tab', { name: /Coleção\s*2 de 59/ }));
     const cartas = within(screen.getByRole('list', { name: 'Coleção' })).getAllByRole('button');
-    expect(cartas).toHaveLength(45);
+    expect(cartas).toHaveLength(59);
     expect(cartas[2]).toHaveTextContent('Só em baú');
 
     await usuario.click(screen.getByRole('button', { name: /É seu! Usar agora/ }));
     await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
     await waitFor(() => expect(gravados).toHaveLength(1));
     expect(gravados[0]?.vagas[0]?.pintura).toBe('tributo-senna');
+  });
+
+  it('o capacete dos baús troca num toque, volta para o do piloto e fica salvo', async () => {
+    const gravados = entrar({ 'capacete:galaxia': 1 });
+    const { usuario } = renderizar('/personalizar');
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Capacete' }));
+    const lista = within(screen.getByRole('list', { name: 'Capacete' }));
+    const doPiloto = lista.getByRole('button', { name: /^Do piloto/ });
+    expect(doPiloto).toHaveAttribute('aria-pressed', 'true');
+
+    // O que ainda não saiu nos baús dá para provar, mas não para salvar.
+    await usuario.click(lista.getByRole('button', { name: /Dragão/ }));
+    expect(screen.getByText('Você está provando: Dragão')).toBeVisible();
+    await usuario.click(doPiloto);
+    expect(doPiloto).toHaveAttribute('aria-pressed', 'true');
+
+    await usuario.click(lista.getByRole('button', { name: /Galáxia/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
+    await waitFor(() => expect(gravados).toHaveLength(1));
+    expect(gravados[0]?.vagas[0]?.capacete).toBe('galaxia');
   });
 
   it('sem nenhum carro, salva o primeiro e a tela continua como está', async () => {

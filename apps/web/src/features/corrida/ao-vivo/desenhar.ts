@@ -510,6 +510,17 @@ function ladoComOMotor(pista: Pista, posicao: PosicaoNaTela, porte: Porte) {
   return Math.max(Math.max(-metade, menor), Math.min(Math.min(metade, maior), alvo));
 }
 
+/** Metros do meio da pista (+ = esquerda) → o lado no desenho (o 2D é espelhado). */
+function ladoDaSimulacao(pista: Pista, fracao: number, lateralOffset: number) {
+  if (!pista.tracado) return ladoNaLinhaIdeal(pista, fracao);
+  const { MEIA, N } = pista.tracado;
+  const f = (((fracao % 1) + 1) % 1) * N;
+  const i = Math.floor(f) % N;
+  const a = MEIA[i] ?? 6.5;
+  const meia = a + ((MEIA[(i + 1) % N] ?? a) - a) * (f - Math.floor(f));
+  return (-lateralOffset * pista.largura) / 2 / meia;
+}
+
 /** O lado e a fila de cada carro, de um quadro para o outro (mola sem teletransporte). */
 const LADOS = new WeakMap<object, EstadoDosLados>();
 /** O que cada carro lembra do quadro anterior: lado (para a velocidade de lado) e rumo. */
@@ -708,7 +719,12 @@ export function desenharCorrida(
     .filter(
       ({ indice, posicao }) =>
         // Os carros no grid ficam nas vagas deles (relogio.ts), fora da fila.
-        posicao.ativo && !posicao.noBox && !prova.pit?.has(indice) && !posicao.noGrid,
+        // Com a simulação ninguém se arruma aqui: o espaço entre os carros já é da física.
+        posicao.ativo &&
+        !posicao.noBox &&
+        !prova.pit?.has(indice) &&
+        !posicao.noGrid &&
+        !posicao.naSimulacao,
     );
   const memoria = prova.memoria ?? pista;
   /** O relógio das molas (ms): o da corrida, para o 8× andar igual ao 1×. */
@@ -865,9 +881,12 @@ export function desenharCorrida(
       (carro.destaque === 'voce' ? 1.1 : carro.destaque ? 1.05 : 1) *
       ESCALA_DO_CARRO *
       (1 - Math.abs(noGrid) * (1 - fatorDoGrid));
-    const lado = noGrid
-      ? ideal + Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
-      : (arrumado?.lado ?? ideal);
+    const { naSimulacao } = posicao;
+    const lado = naSimulacao
+      ? ladoDaSimulacao(pista, progresso, naSimulacao.lateralOffset)
+      : noGrid
+        ? ideal + Math.abs(noGrid) * (Math.sign(noGrid) * LADO_DA_VAGA - ideal)
+        : (arrumado?.lado ?? ideal);
     // Como um carro de verdade: as rodas de trás e as da frente (uma distância de entre-eixos)
     // andam no caminho e o chassi fica entre elas, apontando de uma para a outra.
     const eixo = medidas.meioEntreEixos / metrosDaPista(pista);
@@ -921,15 +940,25 @@ export function desenharCorrida(
     if (posicao.deslize && pista.tracado && !noPit && !posicao.noBox) {
       const fora = -foraNoDeslize(pista.tracado, posicao.deslize);
       cena = encenar(posicao.deslize);
-      const { MEIA, N } = pista.tracado;
-      const amostra = Math.floor((((progresso % 1) + 1) % 1) * N) % N;
-      const metro = pista.largura / 2 / (MEIA[amostra] ?? 6.5);
-      const comprimento = Math.hypot(fx0 - tx0, fy0 - ty0) || 1;
-      const alvo = fora * (pista.largura / 2 + cena.borda * metro);
-      const anda = (alvo - lado) * cena.peso;
-      x += (-(fy0 - ty0) / comprimento) * anda;
-      y += ((fx0 - tx0) / comprimento) * anda;
-      direcao += fora * cena.giro;
+      if (naSimulacao) {
+        // Passou da beira do caminho (que não dobra por dentro da curva): o resto vai de lado.
+        const [menor, maior] = limitesDoLado(pista, progresso);
+        const resto = lado - Math.max(menor, Math.min(maior, lado));
+        const comprimento = Math.hypot(fx0 - tx0, fy0 - ty0) || 1;
+        x += (-(fy0 - ty0) / comprimento) * resto;
+        y += ((fx0 - tx0) / comprimento) * resto;
+        direcao -= naSimulacao.giro;
+      } else {
+        const { MEIA, N } = pista.tracado;
+        const amostra = Math.floor((((progresso % 1) + 1) % 1) * N) % N;
+        const metro = pista.largura / 2 / (MEIA[amostra] ?? 6.5);
+        const comprimento = Math.hypot(fx0 - tx0, fy0 - ty0) || 1;
+        const alvo = fora * (pista.largura / 2 + cena.borda * metro);
+        const anda = (alvo - lado) * cena.peso;
+        x += (-(fy0 - ty0) / comprimento) * anda;
+        y += ((fx0 - tx0) / comprimento) * anda;
+        direcao += fora * cena.giro;
+      }
     }
     if (noPit) {
       // No pit lane: anda pela faixa, para no box da equipe e volta (box.ts).

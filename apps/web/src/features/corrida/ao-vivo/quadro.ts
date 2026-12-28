@@ -11,6 +11,7 @@ import {
 import { type Pista, velocidadeDeVerdade } from '../pista';
 import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
 import { janelaDoDrs, temDueloDeDrs } from './duelo';
+import { janelaDoOvertake, temOvertakeNaHora } from './overtake';
 import {
   ARRANQUE,
   diferencaParaOLider,
@@ -125,9 +126,9 @@ export function quadroDaCorrida(
 
   const carros = corrida.carros.map((carro, indice): CarroNoQuadro => {
     const posicao = posicoes[indice] as PosicaoNaTela;
-    const daVolta = voltas[Math.max(1, Math.floor(posicao.progresso) + 1)]?.carros[indice];
-    const overtake = daVolta?.overtake;
-    const comOvertake = overtake ? t >= overtake[0] && t < overtake[1] : false;
+    const suaVolta = Math.max(1, Math.floor(posicao.progresso) + 1);
+    const daVolta = voltas[suaVolta]?.carros[indice];
+    const comOvertake = janelaDoOvertake(voltas, indice, suaVolta, t) !== undefined;
     const [x, y] = pista.pontoEm(posicao.progresso);
     const [fx, fy] = pista.pontoEm(posicao.progresso + 0.003);
     const fracao = ((posicao.progresso % 1) + 1) % 1;
@@ -170,7 +171,7 @@ export function quadroDaCorrida(
       bateria: daVolta?.bateria ?? null,
       drs: daVolta?.asaAberta && naZona ? 'aberto' : liberado ? 'liberado' : 'fechado',
       // Overtake de 11 s: o fogo só enquanto está ligado, não na volta inteira.
-      boost: overtake ? comOvertake : Boolean(daVolta?.boost),
+      boost: temOvertakeNaHora(voltas) ? comOvertake : Boolean(daVolta?.boost),
       dano: Boolean(daVolta?.dano),
       clipping: Boolean(daVolta?.clipping),
       diferenca: diferencaParaOLider(

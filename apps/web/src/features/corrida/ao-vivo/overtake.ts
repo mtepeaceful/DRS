@@ -75,6 +75,35 @@ export function segundosNaVolta(
   return comeco === null ? 0 : Math.max(0, Math.round((t - comeco) * 1000) / 1000);
 }
 
+/** Ligou o Overtake nesta volta (e não só gastou o que sobrou da passada)? */
+export function usouNaVolta(voltas: readonly VoltaDaCorrida[], carro: number, volta: number) {
+  const desde = voltas[volta]?.carros[carro]?.overtake?.[0];
+  const comeco = comecoDoSetor(voltas, carro, volta, 0);
+  return desde !== undefined && comeco !== null && desde >= comeco - 0.001;
+}
+
+/**
+ * De quando até quando vai o Overtake que está ligado em `t`. O da volta passada continua
+ * nesta, menos quando o motor o desligou na linha (box ou bandeira).
+ */
+export function janelaDoOvertake(
+  voltas: readonly VoltaDaCorrida[],
+  carro: number,
+  volta: number,
+  t: number,
+) {
+  for (const numero of [volta, volta + 1, volta - 1]) {
+    const daVolta = voltas[numero]?.carros[carro];
+    const janela = daVolta?.overtake;
+    if (!janela || t < janela[0] || t >= janela[1]) continue;
+    const fim = daVolta.tempo;
+    const seguinte = voltas[numero + 1]?.carros[carro];
+    if (fim !== null && t >= fim && seguinte && !seguinte.boost) continue;
+    return janela;
+  }
+  return undefined;
+}
+
 /** O Overtake ligado agora: quanto falta (s) e a fração dos 11 s, ou null. */
 export function overtakeNoRelogio(
   voltas: readonly VoltaDaCorrida[],
@@ -82,14 +111,10 @@ export function overtakeNoRelogio(
   volta: number,
   t: number,
 ) {
-  for (const numero of [volta, volta + 1, volta - 1]) {
-    const janela = voltas[numero]?.carros[carro]?.overtake;
-    if (janela && t >= janela[0] && t < janela[1]) {
-      const falta = janela[1] - t;
-      return { falta, fracao: Math.min(1, falta / OVERTAKE_NA_HORA.duracao) };
-    }
-  }
-  return null;
+  const janela = janelaDoOvertake(voltas, carro, volta, t);
+  if (!janela) return null;
+  const falta = janela[1] - t;
+  return { falta, fracao: Math.min(1, falta / OVERTAKE_NA_HORA.duracao) };
 }
 
 /**

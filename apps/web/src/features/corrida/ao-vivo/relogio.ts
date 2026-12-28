@@ -43,6 +43,11 @@ export interface PosicaoNaTela {
    * tem na volta de desaceleração (1 na linha, ~0,45 depois).
    */
   ritmo?: number;
+  /**
+   * O carro na simulação (simulacao/): com ela, o `progresso` já é o da física e o
+   * lado (m, + = esquerda de quem dirige) já inclui a disputa e o erro.
+   */
+  naSimulacao?: { lateralOffset: number; giro: number };
 }
 
 /**

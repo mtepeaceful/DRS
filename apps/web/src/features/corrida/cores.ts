@@ -11,13 +11,12 @@ interface CarroColorido {
 
 /**
  * A cor principal de uma pintura da garagem: a 1ª cor da amostra da pintura
- * especial (só se for da mesma equipe) ou a principal da "sua pintura".
+ * especial (que serve em qualquer carro) ou a principal da "sua pintura".
  */
-export function corDaPintura(pintura: string | undefined, equipe: string) {
+export function corDaPintura(pintura: string | undefined) {
   if (!pintura) return null;
   if (ehSuaPintura(pintura)) return suaPinturaDeTexto(pintura)?.principal ?? null;
-  const tinta = tintaPorId(pintura);
-  return tinta?.equipe === equipe ? (tinta.amostra[0] ?? null) : null;
+  return tintaPorId(pintura)?.amostra[0] ?? null;
 }
 
 /**
@@ -27,7 +26,7 @@ export function corDaPintura(pintura: string | undefined, equipe: string) {
  */
 export function coresDosCarros(carros: readonly CarroColorido[]) {
   return carros.map(({ equipe, pintura }) =>
-    legivel(corDaPintura(pintura, equipe) ?? equipePorId(equipe)?.cor ?? '#e10600'),
+    legivel(corDaPintura(pintura) ?? equipePorId(equipe)?.cor ?? '#e10600'),
   );
 }
 

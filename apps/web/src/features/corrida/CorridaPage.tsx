@@ -362,7 +362,7 @@ export function CorridaPage() {
           })
         : // Sem conta, o treino roda aqui mesmo, com as mesmas regras e sem créditos.
           carro &&
-          largarNoNavegador(
+          (await largarNoNavegador(
             carro,
             {
               circuito,
@@ -371,7 +371,7 @@ export function CorridaPage() {
               classificacao: !semClassificacao,
             },
             await queryClient.fetchQuery(gridDaCorrida),
-          );
+          ));
       if (fonte) {
         setNovaEscolhida(false);
         chaves.current += 1;

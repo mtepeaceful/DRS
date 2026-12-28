@@ -1,39 +1,26 @@
 import {
   type CarroMontadoDTO,
-  Classificacao,
-  CorridaAoVivo,
   type CorridaAoVivoDTO,
-  carroNaTela,
-  carroParaCorrida,
-  carrosOficiais,
-  circuitoDaCorrida,
-  climasDaCorrida,
   type DecisaoDaClassificacao,
   type DecisaoDaVolta,
   efeitoDaReacao,
-  ESTRATEGIA_PADRAO,
   esperaDasLuzes,
   type FimDaCorridaDTO,
   type GpNaTelaDTO,
   type GridOficialDTO,
-  type AcertoDoCarro,
-  juntarDecisao,
   type LargadaDTO,
   type MudancaDaVoltaDTO,
-  novaSemente,
-  type PedidoDaCorridaAoVivo,
   type PedidoDeLargadaDTO,
-  paraLargada,
   type RespostaDaClassificacaoDTO,
   type RespostaDaReacaoDTO,
   type RespostaDaMudancaDTO,
-  refazerCorridaAoVivo,
   type RespostaDaVoltaDTO,
   type RespostaDoFimDTO,
-  voltasDaCorrida as voltasNaPista,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { pedir } from '../../conta/api';
+import { abrirTreino } from '../simulacao/cliente/treino-da-tela';
+import type { PedidoDoTreino } from '../simulacao/nucleo/treino';
 
 /**
  * O que vem antes da 1ª volta: a classificação (Q1, Q2 e Q3, com as suas
@@ -155,92 +142,35 @@ function fonteDoServidor(largada: LargadaDTO, retomada = false): FonteDaCorrida 
   };
 }
 
-/** Treino sem conta: a mesma corrida, rodando aqui, sem créditos. */
-export function largarNoNavegador(
+/**
+ * Treino sem conta: a mesma corrida, neste navegador e sem créditos. O motor roda fora da
+ * thread da tela (simulacao/nucleo/treino.ts); aqui ficam só as luzes e o relógio da reação.
+ */
+export async function largarNoNavegador(
   carro: CarroMontadoDTO,
-  pedido: Pick<PedidoDeLargadaDTO, 'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima'> & {
-    classificacao?: boolean;
-    acerto?: AcertoDoCarro | undefined;
-  },
+  pedido: PedidoDoTreino,
   grid: GridOficialDTO,
-): FonteDaCorrida | null {
-  const circuito = circuitoDaCorrida(pedido.circuito);
-  const meu = carroParaCorrida('voce', carro, null, ESTRATEGIA_PADRAO);
-  if (!circuito || !meu) return null;
+): Promise<FonteDaCorrida | null> {
+  const treino = abrirTreino();
+  const corrida = await treino('largar', carro, pedido, grid);
+  if (!corrida) return null;
 
-  const semente = novaSemente();
-  const clima = pedido.clima ?? 'pista';
-  const voltasDaCorrida = voltasNaPista(pedido.circuito, pedido.tamanho);
-  const climaDaLargada = climasDaCorrida(semente, circuito, voltasDaCorrida, clima)[0] ?? 'seco';
-  const carros = [
-    {
-      ...paraLargada(meu, pedido.pneu, pedido.motor),
-      ...(pedido.acerto ? { acerto: pedido.acerto } : {}),
-    },
-    ...carrosOficiais(grid, circuito, semente, climaDaLargada, 1),
-  ];
-
-  const voltas = voltasDaCorrida;
-  let pedidoDoMotor: PedidoDaCorridaAoVivo = { semente, circuito, voltas, carros, clima };
-  let motor = new CorridaAoVivo(pedidoDoMotor);
-  const largada = motor.largada();
-  const comClassificacao = pedido.classificacao !== false;
-  const classificacao = comClassificacao ? new Classificacao(pedidoDoMotor) : null;
   let apagouEm: number | null = null;
   let apagaram: Promise<void> | null = null;
   let reagiu = false;
-  const recomecar = () => {
-    motor = new CorridaAoVivo(pedidoDoMotor);
-    return motor.largada();
-  };
-  const decisoes: DecisaoDaVolta[] = [];
-  const fim = (): FimDaCorridaDTO | null => {
-    if (!motor.terminou) return null;
-    const posicao = motor.chegada.indexOf(0) + 1;
-    return {
-      id: null,
-      tipo: 'treino',
-      posicao,
-      total: carros.length,
-      venceu: posicao === 1,
-      creditosGanhos: 0,
-      creditos: 0,
-      pontosGanhos: null,
-      adversario: null,
-      placar: null,
-    };
-  };
-
-  const corrida: CorridaAoVivoDTO = {
-    circuito: circuito.id,
-    voltas,
-    tempoDaVolta: circuito.tempoDaVolta,
-    clima,
-    carros: carros.map((item) => carroNaTela(item, null)),
-    voce: 0,
-    rival: null,
-    voltasDaCorrida: [largada],
-    preparacao: { classificacao: comClassificacao, luzes: true },
-  };
 
   return {
     corrida,
     preparacao: {
-      classificacao: comClassificacao,
+      classificacao: Boolean(corrida.preparacao?.classificacao),
       luzes: true,
       sessao: 0,
       sincronizada: false,
       esperarADecisao: () => Promise.resolve(),
       classificar: async (_numero, decisao) => {
-        if (!classificacao || classificacao.terminou) {
-          throw new Error('A classificação desta corrida já acabou.');
-        }
-        const sessao = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
-        if (!classificacao.terminou) return { sessao, largada: null };
-        pedidoDoMotor = { ...pedidoDoMotor, grid: classificacao.grid() };
-        const nova = recomecar();
-        corrida.voltasDaCorrida = [nova];
-        return { sessao, largada: nova };
+        const resposta = await treino('classificar', decisao);
+        if (resposta.largada) corrida.voltasDaCorrida = [resposta.largada];
+        return resposta;
       },
       acender: async () => {
         // Uma vez só, mesmo que a tela peça de novo.
@@ -256,8 +186,7 @@ export function largarNoNavegador(
         const valeu = queimou || (apagouEm === null && reacao !== null) ? -1 : reacao;
         if (!reagiu) {
           reagiu = true;
-          pedidoDoMotor = { ...pedidoDoMotor, luzes: { reacoes: { 0: valeu } } };
-          recomecar();
+          await treino('reagir', valeu);
         }
         return {
           reacao: valeu !== null && valeu < 0 ? null : valeu,
@@ -266,22 +195,9 @@ export function largarNoNavegador(
       },
     },
     pitPop: true,
-    proximaVolta: async (decisao) => {
-      decisoes.push(decisao);
-      // A última volta não fecha: até ela acabar na tela ainda vale o boost nela.
-      return { volta: motor.proximaVolta(new Map([[0, decisao]])), fim: null };
-    },
-    terminar: async () => ({ voltas: motor.terminar(), fim: fim() }),
-    mudar: async (volta, mudanca) => {
-      const andadas = decisoes.length;
-      if (volta > andadas || volta < Math.max(1, andadas - 1)) return [];
-      decisoes[volta - 1] = juntarDecisao(decisoes[volta - 1], mudanca);
-      motor = refazerCorridaAoVivo(pedidoDoMotor, 0, decisoes, andadas);
-      return motor.historico.slice(volta);
-    },
-    fechar: async () => {
-      motor.terminar();
-      return fim();
-    },
+    proximaVolta: (decisao) => treino('proximaVolta', decisao),
+    terminar: () => treino('terminar'),
+    mudar: (volta, mudanca) => treino('mudar', volta, mudanca),
+    fechar: () => treino('fechar'),
   };
 }

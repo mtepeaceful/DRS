@@ -87,7 +87,8 @@ export class Interpolador {
 
   /** Dá para responder neste instante? */
   tem(t: number) {
-    return t >= this.comeco && t <= this.fim + EXTRAPOLA;
+    // (O relógio da foto é gravado com menos casas que o da tela.)
+    return t >= this.comeco - 1e-3 && t <= this.fim + EXTRAPOLA;
   }
 
   /** O carro no instante `t`, ou null fora do que está guardado. */

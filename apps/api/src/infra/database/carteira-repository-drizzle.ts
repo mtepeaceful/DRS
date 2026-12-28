@@ -1,8 +1,8 @@
-import { inventarioSchema, inventarioVazio } from '@drs/contracts';
 import { eq, sql } from 'drizzle-orm';
 import type { Carteira, CarteiraRepository } from '../../application/ports/carteira-repository.js';
+import { lerInventario } from '../../application/garagem/reparar-inventario.js';
 import type { Database } from './client.js';
-import { carteiras } from './schema.js';
+import { carteiras, inventariosComDefeito } from './schema.js';
 
 interface Linha {
   creditos: number;
@@ -24,31 +24,16 @@ const colunas = {
   corridasValendo: carteiras.corridasValendo,
 };
 
-/**
- * Uma parte estragada não pode levar as peças junto: sem a progressão diária,
- * ou sem ela e a Oficina, o resto vale.
- */
-function lerInventario(guardado: unknown) {
-  if (typeof guardado !== 'object' || guardado === null) return inventarioVazio();
+/** Avisa que um inventário com defeito foi consertado (os dados de antes ficam guardados). */
+export type AvisoDeReparo = (reparo: { usuarioId: string; defeitos: string[] }) => void;
 
-  const tentativas = [
-    guardado,
-    { ...guardado, diario: undefined },
-    { ...guardado, oficina: undefined },
-    { ...guardado, diario: undefined, oficina: undefined },
-  ];
-  for (const tentativa of tentativas) {
-    const lido = inventarioSchema.safeParse(tentativa);
-    if (lido.success) return lido.data;
-  }
-
-  return inventarioVazio();
-}
-
-function lerCarteira(linha: Linha): Carteira {
+function lerCarteira(
+  linha: Linha,
+  inventario = lerInventario(linha.inventario).inventario,
+): Carteira {
   return {
     creditos: linha.creditos,
-    inventario: lerInventario(linha.inventario),
+    inventario,
     dia: linha.dia,
     corridasHoje: linha.corridasHoje,
     pontos: linha.pontos,
@@ -58,7 +43,10 @@ function lerCarteira(linha: Linha): Carteira {
 }
 
 export class CarteiraRepositoryDrizzle implements CarteiraRepository {
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly avisarReparo: AvisoDeReparo = () => {},
+  ) {}
 
   async buscar(usuarioId: string) {
     const [linha] = await this.db
@@ -83,7 +71,8 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
         .onConflictDoNothing();
     }
 
-    return this.db.transaction(async (tx) => {
+    let defeitos: string[] = [];
+    const resultado = await this.db.transaction(async (tx) => {
       // Trava a linha: outra compra espera esta terminar.
       const [linha] = await tx
         .select(colunas)
@@ -95,7 +84,16 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
         throw new Error('Carteira sumiu no meio da mudança.');
       }
 
-      const { carteira, resultado } = mudar(lerCarteira(linha));
+      const lido = lerInventario(linha.inventario);
+      const { carteira, resultado } = mudar(lerCarteira(linha, lido.inventario));
+
+      // A gravação logo abaixo apaga o original: antes, guarda uma cópia dele.
+      if (lido.defeitos.length > 0) {
+        await tx
+          .insert(inventariosComDefeito)
+          .values({ usuarioId, inventario: linha.inventario, defeitos: lido.defeitos });
+        defeitos = lido.defeitos;
+      }
 
       await tx
         .update(carteiras)
@@ -113,5 +111,9 @@ export class CarteiraRepositoryDrizzle implements CarteiraRepository {
 
       return resultado;
     });
+
+    if (defeitos.length > 0) this.avisarReparo({ usuarioId, defeitos });
+
+    return resultado;
   }
 }

@@ -5,7 +5,6 @@ import {
   type CorridaNoHistoricoDTO,
   type EscolhaDeClima,
   garagemDoUsuarioSchema,
-  inventarioSchema,
   type RivalDTO,
 } from '@drs/contracts';
 import { and, between, desc, eq, gt, gte, isNotNull, ne, or, sql } from 'drizzle-orm';
@@ -26,6 +25,7 @@ import type {
   LargadaGuardada,
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
+import { lerInventario } from '../../application/garagem/reparar-inventario.js';
 import type { Database } from './client.js';
 import {
   carreiras,
@@ -71,7 +71,6 @@ function paraCandidato(linha: LinhaDeCandidato): Candidato[] {
     escalados: linha.escalados ?? undefined,
   });
   const apelido = apelidoDe(linha);
-  const inventario = inventarioSchema.safeParse(linha.inventario);
 
   return garagem.success && apelido
     ? [
@@ -80,7 +79,7 @@ function paraCandidato(linha: LinhaDeCandidato): Candidato[] {
           apelido,
           pontos: Number(linha.pontos),
           garagem: garagem.data,
-          inventario: inventario.success ? inventario.data : null,
+          inventario: linha.inventario ? lerInventario(linha.inventario).inventario : null,
         },
       ]
     : [];

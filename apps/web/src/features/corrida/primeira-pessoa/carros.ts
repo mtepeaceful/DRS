@@ -122,6 +122,12 @@ export async function montarCarro(
     if (/^rodaF/.test(peca.name)) dianteiras.push(pivo);
   }
   const altura = 0.02 - (Number.isFinite(baixo) ? baixo : 0) - 0.008; // 8 mm de pneu amassado
+  // O que a lente deixa nítido no borrão de velocidade (efeitos.ts): só o carro, sem as luzes e
+  // os brilhos pendurados nele, que faziam a caixa ter o dobro da largura.
+  raiz.userData.caixaLocal = new THREE.Box3(
+    new THREE.Vector3(dimensoes.frente - dimensoes.comprimento, -altura, -dimensoes.largura / 2),
+    new THREE.Vector3(dimensoes.frente, dimensoes.altura - altura, dimensoes.largura / 2),
+  );
   let volante: THREE.Object3D | undefined;
   let telaV: Carro['tela'];
   // Um carro de coleção sem volante separado corre com o volante fixo no cockpit.

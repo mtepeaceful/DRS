@@ -27,6 +27,10 @@ export interface PonteDaPrimeiraPessoa {
   foco?: () => number | null;
   /** O 3D pede para focar outro carro (setas da barra de câmeras). */
   focar?: (indice: number | null) => void;
+  /** A tela pediu os melhores momentos em replay? Responde uma vez só por pedido. */
+  pedidoDeReplay?: () => boolean;
+  /** O replay do 3D começou ou acabou: a tela tira da frente o que é da corrida ao vivo. */
+  aoMudarReplay?: (ativo: boolean) => void;
 }
 
 export const PONTE_DA_PRIMEIRA_PESSOA = 'drsPrimeiraPessoa';

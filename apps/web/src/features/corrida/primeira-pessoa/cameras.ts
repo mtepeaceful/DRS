@@ -19,9 +19,11 @@ import { QUALIDADE } from './qualidade';
 // Na tela da corrida começa atrás do carro, como numa transmissão (a livre 360° continua a um
 // arrasto de distância para ver a pintura).
 export let CAMERA = (q.get('camera') ?? (DA_TELA ? 'chase' : 'cockpit')) as
-  'livre' | 'cockpit' | 'halo' | 'tcam' | 'chase' | 'cima';
+  'livre' | 'cockpit' | 'halo' | 'tcam' | 'chase' | 'drone' | 'capacete' | 'cima';
 /** O laço (motor.ts) liga aqui a troca do carro em foco: as setas e o [ ] usam. */
 export const focoDaCamera = { focarProximo: (_passo: 1 | -1): void => undefined };
+/** O replay (replay.ts) liga aqui: a pessoa escolheu uma câmera (botão, tecla ou arraste). */
+export const escolhaDeCamera = { avisar: (): void => undefined };
 export const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 12000);
 /** As câmeras vêm da ficha do veículo da corrida (todos os carros são da mesma categoria). */
 const { corrida: DA_FICHA } = veiculoDoModelo(MEU_MODELO).camera;
@@ -35,6 +37,12 @@ const pose = ({ pos, olha, fov }: PoseDeCamera): Pose => ({
   olha: new THREE.Vector3(...olha),
   fov,
 });
+/** Os olhos do piloto, com a lente bem aberta. Mais atrás disso, alguns modelos têm um capacete no caminho. */
+const DOS_OLHOS: PoseDeCamera = {
+  pos: [DA_FICHA.cockpit.pos[0], DA_FICHA.cockpit.pos[1] + 0.03, 0],
+  olha: DA_FICHA.cockpit.olha,
+  fov: 74,
+};
 export const POSES: Record<typeof CAMERA, Pose> = {
   // A livre usa só o campo de visão: a posição vem da órbita (orbita.ts).
   livre: { ...pose(DA_FICHA.chase), fov: DA_FICHA.livre.fov },
@@ -42,18 +50,48 @@ export const POSES: Record<typeof CAMERA, Pose> = {
   halo: pose(DA_FICHA.halo ?? DA_FICHA.cockpit),
   tcam: pose(DA_FICHA.tcam ?? DA_FICHA.chase),
   chase: pose(DA_FICHA.chase),
+  capacete: pose(DOS_OLHOS),
+  // O drone voa sozinho (drone.ts): daqui sai só a lente de partida.
+  drone: { ...pose(DA_FICHA.chase), fov: 60 },
   cima: { pos: new THREE.Vector3(-40, 160, 0.01), olha: new THREE.Vector3(60, 0, 0), fov: 60 },
 };
-const TODAS_AS_CAMERAS = ['livre', 'chase', 'tcam', 'halo', 'cockpit'] as const;
+const TODAS_AS_CAMERAS = [
+  'livre',
+  'chase',
+  'drone',
+  'capacete',
+  'tcam',
+  'halo',
+  'cockpit',
+] as const;
 /** Só as que o veículo tem: kart não tem halo nem santantônio. */
-export const ORDEM_DAS_CAMERAS = TODAS_AS_CAMERAS.filter((nome) => DA_FICHA[nome]);
+export const ORDEM_DAS_CAMERAS = TODAS_AS_CAMERAS.filter(
+  (nome) => nome === 'drone' || nome === 'capacete' || DA_FICHA[nome],
+);
 export const NOMES_DAS_CAMERAS = INGLES
-  ? { livre: 'Free 360°', chase: 'Chase', tcam: 'T-Cam', halo: 'Halo', cockpit: 'Driver' }
-  : { livre: 'Livre 360°', chase: 'Atrás', tcam: 'T-Cam', halo: 'Halo', cockpit: 'Piloto' };
+  ? {
+      livre: 'Free 360°',
+      chase: 'Chase',
+      drone: 'Drone',
+      capacete: 'Helmet',
+      tcam: 'T-Cam',
+      halo: 'Halo',
+      cockpit: 'Driver',
+    }
+  : {
+      livre: 'Livre 360°',
+      chase: 'Atrás',
+      drone: 'Drone',
+      capacete: 'Capacete',
+      tcam: 'T-Cam',
+      halo: 'Halo',
+      cockpit: 'Piloto',
+    };
 // A câmera livre: arrastar gira em volta do carro, roda/pinça aproxima (orbita.ts).
 export const orbita = criarOrbita(
   renderer.domElement,
   () => {
+    escolhaDeCamera.avisar();
     if (CAMERA !== 'livre') trocarCamera('livre');
     document.body.dataset.mexeu = 'sim';
   },
@@ -74,7 +112,10 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
       botao.type = 'button';
       botao.dataset.cam = nome;
       botao.textContent = NOMES_DAS_CAMERAS[nome];
-      botao.addEventListener('click', () => trocarCamera(nome));
+      botao.addEventListener('click', () => {
+        escolhaDeCamera.avisar();
+        trocarCamera(nome);
+      });
       barra.insertBefore(botao, document.getElementById('foco-antes'));
     }
     const antes = document.getElementById('foco-antes');
@@ -164,6 +205,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'h' || e.key === 'H') alternarBarra();
   if (e.key === 'c' || e.key === 'C') {
     const ordem = ORDEM_DAS_CAMERAS;
+    escolhaDeCamera.avisar();
     trocarCamera(ordem[(ordem.indexOf(CAMERA as (typeof ordem)[number]) + 1) % ordem.length]!);
   }
   if (e.key === 'v' || e.key === 'V') orbita.voltarParaTras();

@@ -93,7 +93,8 @@ export function Layout() {
       <VoltarAoTopo />
       {senna.quadro}
       <AvisoDeEspera ativo={buscando} />
-      <ScrollRestoration />
+      {/* Abrir um endereço direto usa sempre a mesma chave: sem o caminho, uma página abria na altura da outra. */}
+      <ScrollRestoration getKey={({ key, pathname }) => (key === 'default' ? pathname : key)} />
     </>
   );
 }

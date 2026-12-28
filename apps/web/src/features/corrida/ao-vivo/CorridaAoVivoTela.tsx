@@ -2771,7 +2771,7 @@ export function CorridaAoVivoTela({
           </p>
         )}
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
-        {dica && fonte && !terminou && !largada && (
+        {dica && !faixa && fonte && !terminou && !largada && (
           <div className={st.dicaDosAtalhos} role="note">
             {asaAtiva ? (
               <>
@@ -2793,7 +2793,11 @@ export function CorridaAoVivoTela({
           </div>
         )}
         {jogando && semOrdens && !pausado && (
-          <p className={st.semOrdens} role="status">
+          <p
+            className={st.semOrdens}
+            data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
+            role="status"
+          >
             {t.semOrdens}
           </p>
         )}

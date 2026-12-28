@@ -479,6 +479,11 @@ kbd {
   text-align: center;
 }
 
+/* No 3D, acima do velocímetro. */
+.semOrdens[data-visao='3d'] {
+  bottom: 7.25rem;
+}
+
 .erro {
   position: absolute;
   top: 1rem;

@@ -82,11 +82,37 @@ const PARTES: Record<ModeloDoSite, PartesDoModelo> = {
     principal: { cinza: 'escuro' },
     secundaria: { cinza: 'claro' },
   },
+  kart: {
+    principal: { cores: ['#e6e8eb'] },
+    secundaria: { cores: ['#3a3f47'] },
+  },
+  lotus98t: {
+    principal: { cores: ['#101010', '#232622'] },
+    secundaria: { cores: ['#ae9048'] },
+  },
+  mp45: {
+    principal: { cores: ['#e1e1e1'] },
+    secundaria: { cores: ['#e42709'] },
+    detalhes: { cores: ['#0d0d0d'] },
+  },
+  fw16: {
+    principal: { cores: ['#001992'] },
+    secundaria: { cores: ['#ffffff'] },
+    detalhes: { cores: ['#9c8843'] },
+  },
 };
 
-/** Quais partes cada carro deixa trocar (Cadillac não tem a dos detalhes). */
+/** Quais partes cada carro deixa trocar (Cadillac, kart e Lotus não têm a dos detalhes). */
 export function partesDoModelo(modelo: ModeloDoSite) {
   return { detalhes: Boolean(PARTES[modelo].detalhes) };
+}
+
+/** As cores de fábrica do modelo, para o desenho do 2D (null se a pintura é por cinzas). */
+export function coresDeFabrica(modelo: ModeloDoSite) {
+  const { principal, secundaria } = PARTES[modelo];
+  const [primaria] = 'cores' in principal ? principal.cores : [];
+  const [segunda] = 'cores' in secundaria ? secundaria.cores : [];
+  return primaria && segunda ? { primaria, secundaria: segunda } : null;
 }
 
 /** O desenho escolhido, espalhado pelo carro todo na cor pedida. */

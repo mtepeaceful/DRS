@@ -51,6 +51,8 @@ const LISTA = join(RAIZ, 'src/features/garagem/arquivos-dos-modelos.json');
 
 // A versão leve fica com cerca de 8 mil triângulos (a completa tem ~170 mil).
 const TRIANGULOS_DA_LEVE = 8000;
+// Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
+const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000 };
 const TEXTURA_DA_LEVE = 256;
 
 const antes = existsSync(LISTA) ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};
@@ -451,7 +453,7 @@ async function leve(carro, fonte, arquivos) {
     const total = triangulos(documento);
     await documento.transform(
         weld(),
-        simplificar(Math.min(1, TRIANGULOS_DA_LEVE / total)),
+        simplificar(Math.min(1, (TRIANGULOS_POR_CARRO[carro] ?? TRIANGULOS_DA_LEVE) / total)),
         textureCompress({
             encoder: sharp,
             targetFormat: 'webp',

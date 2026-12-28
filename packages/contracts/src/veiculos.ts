@@ -12,7 +12,13 @@ import type { Categoria } from './categorias.js';
 
 export type Ponto3 = readonly [x: number, y: number, z: number];
 
-export const VEICULOS_IDS = ['kart-padrao', 'f1-2026'] as const;
+export const VEICULOS_IDS = [
+  'kart-padrao',
+  'f1-2026',
+  'senna-lotus-98t',
+  'senna-fw16',
+  'senna-mp4-5',
+] as const;
 export type VeiculoId = (typeof VEICULOS_IDS)[number];
 
 export interface DimensoesDoVeiculo {
@@ -86,6 +92,8 @@ export interface VehicleSpec {
   pronto: boolean;
   dimensoes: DimensoesDoVeiculo;
   rodas: { dianteira: RodaDoVeiculo; traseira: RodaDoVeiculo };
+  /** O centro do capacete, nos veículos cujo modelo 3D vem com o banco vazio. */
+  piloto?: { cabeca: Ponto3 };
   camera: CameraDoVeiculo;
   ancorasDeDecalque: readonly AncoraDeDecalque[];
 }
@@ -99,12 +107,13 @@ export const VEICULOS: Record<VeiculoId, VehicleSpec> = {
     id: 'kart-padrao',
     categoria: 'KART',
     nome: { pt: 'Kart', en: 'Kart' },
-    pronto: false,
+    pronto: true,
     dimensoes: { comprimento: 1.96, largura: 1.4, altura: 0.65, entreEixos: 1.05, frente: 1.03 },
     rodas: {
       dianteira: { x: 0.55, z: 0.555, raio: 0.135, largura: 0.13 },
       traseira: { x: -0.5, z: 0.595, raio: 0.142, largura: 0.21 },
     },
+    piloto: { cabeca: [-0.36, 0.82, 0] },
     camera: {
       showroom: { fov: 35, alvo: [0, 0.24, 0], distancia: 4, minima: 1, maxima: 6 },
       corrida: {
@@ -202,6 +211,186 @@ export const VEICULOS: Record<VeiculoId, VehicleSpec> = {
         ponto: [-2.15, 0.8, 0.585],
         normal: [0, 0, 1],
         tamanhoMaximo: 0.35,
+        espelhado: true,
+      },
+    ],
+  },
+
+  /** 1986, o Lotus preto e dourado do Senna: entre-eixos de 2,72 m e nada de halo. */
+  'senna-lotus-98t': {
+    id: 'senna-lotus-98t',
+    categoria: 'F1',
+    nome: { pt: 'Lotus 98T', en: 'Lotus 98T' },
+    pronto: true,
+    dimensoes: { comprimento: 4.22, largura: 2.13, altura: 1, entreEixos: 2.72, frente: 2.3 },
+    rodas: {
+      dianteira: { x: 1.4, z: 0.905, raio: 0.325, largura: 0.32 },
+      traseira: { x: -1.32, z: 0.808, raio: 0.328, largura: 0.431 },
+    },
+    piloto: { cabeca: [0.22, 0.83, 0] },
+    camera: {
+      showroom: { fov: 35, alvo: [0.15, 0.4, 0], distancia: 7.8, minima: 2, maxima: 12 },
+      corrida: {
+        cockpit: { pos: [0.38, 0.84, 0], olha: [10, 0.5, 0], fov: 60 },
+        tcam: { pos: [-0.35, 1.25, 0], olha: [12, 0.6, 0], fov: 50 },
+        chase: { pos: [-5, 1.15, 0], olha: [6, 0.5, 0], fov: 40 },
+        livre: { fov: 58, distancia: 6.6, minima: 2.9, alturaDoAlvo: 0.65 },
+      },
+    },
+    ancorasDeDecalque: [
+      {
+        slot: 'nose',
+        ponto: [1.9, 0.35, 0],
+        normal: [0.4, 0.92, 0],
+        tamanhoMaximo: 0.3,
+        espelhado: false,
+      },
+      {
+        slot: 'front_wing',
+        ponto: [1.8, 0.2, 0.6],
+        normal: [0.3, 0.95, 0],
+        tamanhoMaximo: 0.35,
+        espelhado: true,
+      },
+      {
+        slot: 'sidepod',
+        ponto: [-0.4, 0.3, 0.73],
+        normal: [0, 0, 1],
+        tamanhoMaximo: 0.4,
+        espelhado: true,
+      },
+      {
+        slot: 'engine_cover',
+        ponto: [-0.4, 0.79, 0],
+        normal: [-0.1, 1, 0],
+        tamanhoMaximo: 0.45,
+        espelhado: false,
+      },
+      {
+        slot: 'rear_wing',
+        ponto: [-1.6, 0.8, 0.48],
+        normal: [0, 0, 1],
+        tamanhoMaximo: 0.3,
+        espelhado: true,
+      },
+    ],
+  },
+
+  /** 1989, o McLaren Honda do Senna: entre-eixos de 2,896 m. */
+  'senna-mp4-5': {
+    id: 'senna-mp4-5',
+    categoria: 'F1',
+    nome: { pt: 'McLaren MP4/5', en: 'McLaren MP4/5' },
+    pronto: true,
+    dimensoes: { comprimento: 4.42, largura: 2.15, altura: 0.97, entreEixos: 2.896, frente: 2.37 },
+    rodas: {
+      dianteira: { x: 1.4, z: 0.872, raio: 0.321, largura: 0.344 },
+      traseira: { x: -1.496, z: 0.837, raio: 0.341, largura: 0.476 },
+    },
+    piloto: { cabeca: [0.08, 0.82, 0] },
+    camera: {
+      showroom: { fov: 35, alvo: [0.15, 0.4, 0], distancia: 7.8, minima: 2, maxima: 12 },
+      corrida: {
+        cockpit: { pos: [0.12, 0.86, 0], olha: [10, 0.5, 0], fov: 60 },
+        tcam: { pos: [-0.5, 1.25, 0], olha: [12, 0.6, 0], fov: 50 },
+        chase: { pos: [-5, 1.15, 0], olha: [6, 0.5, 0], fov: 40 },
+        livre: { fov: 58, distancia: 6.6, minima: 2.9, alturaDoAlvo: 0.65 },
+      },
+    },
+    ancorasDeDecalque: [
+      {
+        slot: 'nose',
+        ponto: [1.8, 0.34, 0],
+        normal: [0.4, 0.92, 0],
+        tamanhoMaximo: 0.3,
+        espelhado: false,
+      },
+      {
+        slot: 'front_wing',
+        ponto: [2, 0.14, 0.6],
+        normal: [0.2, 0.98, 0],
+        tamanhoMaximo: 0.35,
+        espelhado: true,
+      },
+      {
+        slot: 'sidepod',
+        ponto: [-0.75, 0.32, 0.58],
+        normal: [-0.4, 0, 0.92],
+        tamanhoMaximo: 0.35,
+        espelhado: true,
+      },
+      {
+        slot: 'engine_cover',
+        ponto: [-0.6, 0.65, 0.2],
+        normal: [0, 0.5, 0.87],
+        tamanhoMaximo: 0.4,
+        espelhado: true,
+      },
+      {
+        slot: 'rear_wing',
+        ponto: [-1.8, 0.8, 0.5],
+        normal: [0, 0, 1],
+        tamanhoMaximo: 0.3,
+        espelhado: true,
+      },
+    ],
+  },
+
+  /** 1994, o Williams Renault do Senna: entre-eixos de 2,92 m. */
+  'senna-fw16': {
+    id: 'senna-fw16',
+    categoria: 'F1',
+    nome: { pt: 'Williams FW16', en: 'Williams FW16' },
+    pronto: true,
+    dimensoes: { comprimento: 4.26, largura: 2, altura: 0.97, entreEixos: 2.92, frente: 2.31 },
+    rodas: {
+      dianteira: { x: 1.451, z: 0.809, raio: 0.327, largura: 0.307 },
+      traseira: { x: -1.469, z: 0.827, raio: 0.327, largura: 0.337 },
+    },
+    piloto: { cabeca: [0.33, 0.8, 0] },
+    camera: {
+      showroom: { fov: 35, alvo: [0.15, 0.4, 0], distancia: 7.8, minima: 2, maxima: 12 },
+      corrida: {
+        cockpit: { pos: [0.3, 0.84, 0], olha: [10, 0.5, 0], fov: 60 },
+        tcam: { pos: [-0.3, 1.25, 0], olha: [12, 0.6, 0], fov: 50 },
+        chase: { pos: [-5, 1.15, 0], olha: [6, 0.5, 0], fov: 40 },
+        livre: { fov: 58, distancia: 6.6, minima: 2.9, alturaDoAlvo: 0.65 },
+      },
+    },
+    ancorasDeDecalque: [
+      {
+        slot: 'nose',
+        ponto: [1.8, 0.44, 0],
+        normal: [0.4, 0.92, 0],
+        tamanhoMaximo: 0.3,
+        espelhado: false,
+      },
+      {
+        slot: 'front_wing',
+        ponto: [2, 0.14, 0.6],
+        normal: [0.2, 0.98, 0],
+        tamanhoMaximo: 0.35,
+        espelhado: true,
+      },
+      {
+        slot: 'sidepod',
+        ponto: [-0.3, 0.3, 0.67],
+        normal: [0, 0, 1],
+        tamanhoMaximo: 0.5,
+        espelhado: true,
+      },
+      {
+        slot: 'engine_cover',
+        ponto: [-0.5, 0.62, 0.15],
+        normal: [0, 0.4, 0.92],
+        tamanhoMaximo: 0.4,
+        espelhado: true,
+      },
+      {
+        slot: 'rear_wing',
+        ponto: [-1.7, 0.8, 0.53],
+        normal: [0, 0, 1],
+        tamanhoMaximo: 0.3,
         espelhado: true,
       },
     ],

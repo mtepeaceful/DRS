@@ -1,5 +1,7 @@
 import { type AcabamentoDaSuaPintura, ehSuaPintura, suaPinturaDeTexto } from '@drs/contracts';
 import { equipePorId } from '../montagem/catalogo';
+import { modeloDoVeiculo } from './modelos';
+import { coresDeFabrica } from './sua-pintura';
 import { tintaPorId } from './tintas';
 
 /**
@@ -41,16 +43,19 @@ export function paletaDaPintura(pintura: string | null | undefined): Paleta | nu
   };
 }
 
-/** As cores de um carro: as da pintura da garagem ou, sem uma, as da equipe. */
+/** As cores de um carro: as da pintura da garagem, as do veículo especial ou as da equipe. */
 export function paletaDoCarro(carro: {
   equipe: string;
   pintura?: string | null | undefined;
+  veiculo?: string | null | undefined;
 }): Paleta {
   const equipe = equipePorId(carro.equipe);
+  const especial = carro.veiculo ? modeloDoVeiculo(carro.veiculo) : undefined;
+  const deFabrica = especial ? coresDeFabrica(especial) : null;
   return (
     paletaDaPintura(carro.pintura) ?? {
-      primaria: equipe?.cor ?? '#e10600',
-      secundaria: equipe?.corSecundaria ?? '#f2f2f2',
+      primaria: deFabrica?.primaria ?? equipe?.cor ?? '#e10600',
+      secundaria: deFabrica?.secundaria ?? equipe?.corSecundaria ?? '#f2f2f2',
       detalhes: DETALHES,
       acabamento: 'padrao',
     }

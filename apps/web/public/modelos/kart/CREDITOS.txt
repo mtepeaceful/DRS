@@ -1,0 +1,1 @@
+Kart genérico do DRS, desenhado em código (apps/web/scripts/gerar-kart.mjs). Sem marcas e sem modelo de terceiros.

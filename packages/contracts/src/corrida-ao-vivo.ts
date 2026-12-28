@@ -17,6 +17,7 @@ import {
 } from './garagem.js';
 import { TAMANHO_DO_TEXTO_DOS_DECALQUES, textoDosDecalquesSchema } from './decalques.js';
 import { pinturaGuardavel } from './sua-pintura.js';
+import { type VeiculoId, VEICULOS_IDS } from './veiculos.js';
 import {
   dentroDaZona,
   freandoNoMapa,
@@ -822,6 +823,8 @@ export interface CarroNaLargada {
   pintura?: string | undefined;
   /** Os adesivos da garagem (texto de decalquesParaTexto), também só para a tela. */
   adesivos?: string | undefined;
+  /** O veículo especial (kart, carro histórico). Sem ele: o F1 de 2026 da equipe. Só para a tela. */
+  veiculo?: VeiculoId | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -996,6 +999,8 @@ export const carroNaTelaSchema = z.object({
   pintura: z.string().max(60).optional(),
   /** Os adesivos da garagem do dono (texto de decalquesParaTexto). */
   adesivos: z.string().max(TAMANHO_DO_TEXTO_DOS_DECALQUES).optional(),
+  /** O veículo especial (sem: o F1 de 2026 da equipe). */
+  veiculo: z.enum(VEICULOS_IDS).optional(),
   /** A nota dos mecânicos (o ritmo do Pit Pop). */
   mecanicos: z.number().int().min(0).max(100).optional(),
   /** A ficha resumida do carro (0 a 100), para o painel da corrida. */
@@ -1069,6 +1074,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
+    ...(carro.veiculo ? { veiculo: carro.veiculo } : {}),
     ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
     ficha: {
       reta: Math.round(carro.atributos.reta ?? 0),

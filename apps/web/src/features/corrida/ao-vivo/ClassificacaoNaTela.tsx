@@ -556,11 +556,11 @@ export function ClassificacaoNaTela({
       corrida.carros.map((carro) => ({
         ...veiculoDaCorrida(carro),
         // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
-        foto: fotoDoCarro(carro.equipe, carro.pintura, carro.adesivos),
+        foto: fotoDoCarro(carro),
         sol:
           carro.pintura || carro.adesivos
             ? null
-            : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+            : fotosDoSolDoCarro(carro, horaDaPista(corrida.circuito)),
       })),
     [corrida.carros, corrida.circuito],
   );

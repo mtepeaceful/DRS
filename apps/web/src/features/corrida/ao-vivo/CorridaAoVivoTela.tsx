@@ -606,11 +606,11 @@ export function CorridaAoVivoTela({
       corrida.carros.map((carro) => ({
         ...veiculoDaCorrida(carro),
         // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
-        foto: fotoDoCarro(carro.equipe, carro.pintura, carro.adesivos),
+        foto: fotoDoCarro(carro),
         sol:
           carro.pintura || carro.adesivos
             ? null
-            : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+            : fotosDoSolDoCarro(carro, horaDaPista(corrida.circuito)),
         // As asas e o sidepod aparecem no desenho (proposta 4).
         pecas: carro.aparencia
           ? pecasVisiveis(carro.aparencia, {
@@ -866,14 +866,7 @@ export function CorridaAoVivoTela({
   const ultimoQuadro = useRef({ agora: 0, ritmo: 0 });
   const equipes = useMemo(() => equipesNaOrdem(corrida.carros), [corrida]);
   const fotoDoMeu = useMemo(
-    () =>
-      voce !== null && corrida.carros[voce]
-        ? fotoDoCarro(
-            corrida.carros[voce].equipe,
-            corrida.carros[voce].pintura,
-            corrida.carros[voce].adesivos,
-          )
-        : null,
+    () => (voce !== null && corrida.carros[voce] ? fotoDoCarro(corrida.carros[voce]) : null),
     [corrida, voce],
   );
   // PC fraco (a qualidade "leve" escolhida, ou poucos núcleos): pista sem cenário pesado.

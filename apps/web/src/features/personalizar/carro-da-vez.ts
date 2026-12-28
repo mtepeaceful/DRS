@@ -97,15 +97,16 @@ export function comOVisual(
   { pintura, decalques }: Visual,
   godMode: boolean,
 ): CarroMontadoDTO {
-  const { decalques: _antigos, ...resto } = carro;
   // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
   const adesivos = decalquesDeTexto(decalquesParaTexto(decalques));
-  return {
-    ...resto,
+  const novo: CarroMontadoDTO = {
+    ...carro,
     pintura,
-    ...(adesivos ? { decalques: adesivos } : {}),
     ...(godMode ? { godMode: true as const } : {}),
   };
+  if (adesivos) novo.decalques = adesivos;
+  else delete novo.decalques;
+  return novo;
 }
 
 /** O carro da tela é igual ao que está guardado na vaga. */

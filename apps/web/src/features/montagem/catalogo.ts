@@ -615,5 +615,5 @@ export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null)
 
 /** A pintura existe: especial ou "sua pintura". As duas servem em qualquer carro. */
 function tintaQueExiste(tinta: string | null) {
-  return ehSuaPintura(tinta) ? suaPinturaDeTexto(tinta) !== null : tintaPorId(tinta) !== null;
+  return ehSuaPintura(tinta) ? suaPinturaDeTexto(tinta) !== null : Boolean(tintaPorId(tinta));
 }

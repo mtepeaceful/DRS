@@ -204,7 +204,7 @@ export function PalcoDosAdesivos({
     const [pegou, pegouOSegundo] = atual.pegou;
     if (!garagem || !dedo || !pegou) return;
 
-    let mudanca: Partial<DecalqueDTO> = {};
+    let mudanca: Partial<DecalqueDTO>;
     if (atual.tipo === 'canto') {
       const centro = centroDe(atual.inicio);
       mudanca = girarEAumentar(

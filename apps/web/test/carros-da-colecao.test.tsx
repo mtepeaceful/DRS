@@ -42,7 +42,7 @@ function comModelo(...ids: string[]) {
     lista.splice(0, lista.length, ...antes.lista);
     for (const id of ids) {
       if (antes.fichas[id]) fichas[id] = antes.fichas[id];
-      else delete fichas[id];
+      else Reflect.deleteProperty(fichas, id);
     }
   };
 }

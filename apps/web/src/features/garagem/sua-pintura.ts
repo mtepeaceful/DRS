@@ -205,13 +205,40 @@ export function tintaDaSuaPintura(
   };
 }
 
-/** A pintura que vai num carro: especial deste modelo ou "sua pintura". */
+/**
+ * A mesma pintura num carro que não é o dela: a cor principal no carro todo,
+ * com o desenho, as asas, as rodas e o brilho da original. Não depende da
+ * textura do modelo, então o prêmio serve em qualquer carro.
+ */
+function tintaEmOutroCarro(tinta: Tinta, modelo: ModeloDoSite): Tinta {
+  const { id, equipe, nome, corrida, data, historia, acento, amostra } = tinta;
+  const lisa = tinta.lisa ?? amostra[0] ?? acento;
+  return {
+    id: `${id}@${modelo}`,
+    equipe,
+    modelo,
+    nome,
+    corrida,
+    data,
+    historia,
+    cores: [],
+    lisa,
+    ...(tinta.asas ? { asas: tinta.asas } : {}),
+    ...(tinta.rodas ? { rodas: tinta.rodas } : {}),
+    ...(tinta.acabamento ? { acabamento: tinta.acabamento } : {}),
+    ...(tinta.desenho ? { desenho: tinta.desenho } : {}),
+    acento,
+    amostra,
+  };
+}
+
+/** A pintura que vai num carro: especial (deste carro ou não) ou "sua pintura". */
 export function tintaDoCarro(id: string | null | undefined, modelo: ModeloDoSite) {
   if (ehSuaPintura(id)) {
     return tintaDaSuaPintura(id, modelo);
   }
   const tinta = tintaPorId(id);
-  return tinta?.modelo === modelo ? tinta : undefined;
+  return tinta && tinta.modelo !== modelo ? tintaEmOutroCarro(tinta, modelo) : tinta;
 }
 
 /** O ponto de partida do editor: as cores da equipe, sem desenho. */

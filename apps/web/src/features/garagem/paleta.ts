@@ -16,14 +16,8 @@ export interface Paleta {
 
 const DETALHES = '#16161a';
 
-/**
- * As cores de uma pintura da garagem (id especial ou "sua pintura"). Com a
- * equipe, uma pintura especial de outra equipe não vale: devolve null.
- */
-export function paletaDaPintura(
-  pintura: string | null | undefined,
-  equipe?: string,
-): Paleta | null {
+/** As cores de uma pintura da garagem (id especial ou "sua pintura"), em qualquer carro. */
+export function paletaDaPintura(pintura: string | null | undefined): Paleta | null {
   if (!pintura) return null;
   if (ehSuaPintura(pintura)) {
     const sua = suaPinturaDeTexto(pintura);
@@ -38,7 +32,7 @@ export function paletaDaPintura(
   }
   const tinta = tintaPorId(pintura);
   const [primaria, secundaria] = tinta?.amostra ?? [];
-  if (!tinta || !primaria || (equipe !== undefined && tinta.equipe !== equipe)) return null;
+  if (!tinta || !primaria) return null;
   return {
     primaria,
     secundaria: secundaria ?? tinta.acento,
@@ -54,7 +48,7 @@ export function paletaDoCarro(carro: {
 }): Paleta {
   const equipe = equipePorId(carro.equipe);
   return (
-    paletaDaPintura(carro.pintura, carro.equipe) ?? {
+    paletaDaPintura(carro.pintura) ?? {
       primaria: equipe?.cor ?? '#e10600',
       secundaria: equipe?.corSecundaria ?? '#f2f2f2',
       detalhes: DETALHES,

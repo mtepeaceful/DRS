@@ -9,10 +9,10 @@ interface CarroColorido {
 
 /**
  * A cor principal de uma pintura da garagem (id especial ou "sua pintura"), ou
- * null se ela não existe ou não é daquela equipe.
+ * null se ela não existe.
  */
-export function corDaPintura(pintura: string, equipe: string): string | null {
-  return paletaDaPintura(pintura, equipe)?.primaria ?? null;
+export function corDaPintura(pintura: string | undefined): string | null {
+  return paletaDaPintura(pintura)?.primaria ?? null;
 }
 
 /**

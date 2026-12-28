@@ -125,6 +125,9 @@ function paraCarreira(linha: LinhaDaCarreira): CarreiraGuardada {
   };
 }
 
+/** O maior número que cabe numa coluna `integer` (a faixa "qualquer pontuação" passa dele). */
+const MAIOR_INTEIRO = 2_147_483_647;
+
 export class CorridaRepositoryDrizzle implements CorridaRepository {
   constructor(private readonly db: Database) {}
 
@@ -422,7 +425,7 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
           eq(usuarios.emailVerified, true),
           ne(usuarios.id, excluir),
           isNotNull(garagens.exposto),
-          between(pontosDaCarteira, pontosMinimos, pontosMaximos),
+          between(pontosDaCarteira, pontosMinimos, Math.min(pontosMaximos, MAIOR_INTEIRO)),
         ),
       )
       .orderBy(sql`random()`)

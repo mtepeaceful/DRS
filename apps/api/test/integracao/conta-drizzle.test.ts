@@ -249,6 +249,15 @@ describe('corridas no PostgreSQL', () => {
         })
       ).map((c) => c.apelido),
     ).toEqual(['Gabi']);
+    // A última faixa do sorteio aceita qualquer pontuação.
+    expect(
+      await corridas.candidatos({
+        excluir: mello,
+        pontosMinimos: 0,
+        pontosMaximos: Number.MAX_SAFE_INTEGER,
+        limite: 5,
+      }),
+    ).toHaveLength(1);
     expect(
       await corridas.candidatos({
         excluir: mello,

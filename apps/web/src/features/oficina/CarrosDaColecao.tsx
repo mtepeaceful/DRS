@@ -27,6 +27,7 @@ const TEXTOS = {
     projeto: 'Os projetos saem nos baús',
     expor: 'Expor no perfil',
     exposto: '✓ No seu perfil',
+    daLiga: (liga: string) => `Alcance o Rank ${liga} e ele é seu!`,
     cheia: 'Sua garagem está cheia. Libere uma vaga para expor este carro.',
   },
   en: {
@@ -35,6 +36,7 @@ const TEXTOS = {
     projeto: 'Blueprints come from crates',
     expor: 'Show on profile',
     exposto: '✓ On your profile',
+    daLiga: (liga: string) => `Reach ${liga} Rank and it is yours!`,
     cheia: 'Your garage is full. Free a slot to show this car.',
   },
 };
@@ -134,12 +136,9 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
                 </>
               ) : (
                 <p>
-                  {avisoDoCarro(
-                    carro.origem === 'liga'
-                      ? { podeCorrer: false, motivo: 'rank-baixo', precisa: carro.categoria }
-                      : situacao,
-                    idioma,
-                  )}
+                  {carro.origem === 'liga'
+                    ? t.daLiga(nomeDaCategoria(carro.categoria, idioma))
+                    : avisoDoCarro(situacao, idioma)}
                 </p>
               )}
             </li>

@@ -17,6 +17,7 @@ import {
   situacaoDoCarro,
   sortearBonus,
   sorteador,
+  veiculoPronto,
 } from '../src/index.js';
 
 const carro = (id: string) => {
@@ -114,9 +115,9 @@ describe('um rank só', () => {
 });
 
 describe('bônus dos baús', () => {
-  it('hoje nenhum lendário tem modelo, então a barra do Senna fica desligada', () => {
-    expect(lendarioDaVez({})).toBeNull();
-    expect(sortearBonus({ colecao: {}, semProjeto: 9 }, 'F1', () => 0).bonus).toBeNull();
+  it('a barra do Senna só mostra carro com modelo pronto', () => {
+    const vez = lendarioDaVez({});
+    expect(vez === null || veiculoPronto(vez.veiculo)).toBe(true);
   });
 
   it('sem modelo pronto, nunca promete carro nem projeto', () => {
@@ -156,11 +157,11 @@ describe('bônus dos baús', () => {
     expect(lendarioDaVez(fim.colecao, todosProntos)?.id).not.toBe(primeiro.id);
   });
 
-  it('o MP4/4 é o último, e a pintura do Senna continua só na garantia mítica', () => {
-    const semMp44 = Object.fromEntries(
+  it('o MP4/5 é o último, e a pintura do Senna continua só na garantia mítica', () => {
+    const semMp45 = Object.fromEntries(
       CARROS.filter(({ id }) => id !== CARRO_DO_SENNA).map(({ id }) => [id, 1]),
     );
-    expect(lendarioDaVez(semMp44, todosProntos)?.id).toBe(CARRO_DO_SENNA);
+    expect(lendarioDaVez(semMp45, todosProntos)?.id).toBe(CARRO_DO_SENNA);
     expect(cosmeticoPorId(COSMETICO_DO_SENNA)?.raridade).toBe('mitica');
 
     const sortear = sorteador(9);

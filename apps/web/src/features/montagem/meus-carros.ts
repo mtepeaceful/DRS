@@ -4,6 +4,9 @@ import {
   carroMontadoSchema,
   type CarroMontadoDTO,
   completarVagas,
+  type EscaladosDTO,
+  escaladosSchema,
+  type Categoria,
   LIMITE_DE_CARROS,
 } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +35,8 @@ const CHAVE = 'drs:meus-carros';
 export interface MeusCarros {
   vagas: (CarroMontadoDTO | null)[];
   exposto: number | null;
+  /** A vaga que corre em cada liga (sem: o jogo escolhe). */
+  escalados?: EscaladosDTO | undefined;
 }
 
 function vazia(): MeusCarros {
@@ -46,7 +51,7 @@ function lerMeusCarros(): MeusCarros {
       return vazia();
     }
 
-    const { vagas, exposto } = salvo as Partial<MeusCarros>;
+    const { vagas, exposto, escalados } = salvo as Partial<MeusCarros>;
     const lidas = vazia().vagas.map((_, indice) => {
       const lido = carroMontadoSchema.safeParse(Array.isArray(vagas) ? vagas[indice] : null);
       return lido.success ? lido.data : null;
@@ -54,7 +59,13 @@ function lerMeusCarros(): MeusCarros {
     const primeiro = lidas.findIndex(Boolean);
     const valido = typeof exposto === 'number' && lidas[exposto] ? exposto : null;
 
-    return { vagas: lidas, exposto: valido ?? (primeiro === -1 ? null : primeiro) };
+    const escala = escaladosSchema.safeParse(escalados);
+
+    return completarVagas({
+      vagas: lidas,
+      exposto: valido ?? (primeiro === -1 ? null : primeiro),
+      ...(escala.success ? { escalados: escala.data } : {}),
+    });
   } catch {
     return vazia();
   }
@@ -131,7 +142,7 @@ function comCarro(
   const vagas = [...atual.vagas];
   vagas[vaga] = carro;
 
-  return { vagas, exposto: expor ? vaga : (atual.exposto ?? vaga) };
+  return { ...atual, vagas, exposto: expor ? vaga : (atual.exposto ?? vaga) };
 }
 
 function comExposto(atual: MeusCarros, vaga: number): MeusCarros {
@@ -143,7 +154,18 @@ function semCarro(atual: MeusCarros, vaga: number): MeusCarros {
   vagas[vaga] = null;
   const exposto = atual.exposto === vaga ? vagas.findIndex(Boolean) : atual.exposto;
 
-  return { vagas, exposto: exposto === -1 ? null : exposto };
+  // completarVagas tira da escala o carro que saiu.
+  return completarVagas({ ...atual, vagas, exposto: exposto === -1 ? null : exposto });
+}
+
+/** Põe o carro na primeira vaga livre e no perfil. Sem vaga, nada muda. */
+function comNovoExposto(atual: MeusCarros, carro: CarroMontadoDTO): MeusCarros {
+  const ja = atual.vagas.findIndex(
+    (item) => item?.carro !== undefined && item.carro === carro.carro,
+  );
+  const vaga = ja === -1 ? atual.vagas.indexOf(null) : ja;
+  if (vaga === -1) return atual;
+  return ja === -1 ? comCarro(atual, vaga, carro, true) : comExposto(atual, vaga);
 }
 
 /** Os carros deste navegador entram nas vagas livres da conta. */
@@ -160,7 +182,7 @@ function juntarNaConta(conta: MeusCarros, navegador: MeusCarros): MeusCarros {
 
   const primeiro = vagas.findIndex(Boolean);
 
-  return { vagas, exposto: conta.exposto ?? (primeiro === -1 ? null : primeiro) };
+  return { ...conta, vagas, exposto: conta.exposto ?? (primeiro === -1 ? null : primeiro) };
 }
 
 function useCarrosDoNavegador() {
@@ -259,6 +281,20 @@ export function useMeusCarros() {
       (vaga: number) => void mudar((atual) => semCarro(atual, vaga)).catch(() => undefined),
       [mudar],
     ),
+    /** O carro desta vaga passa a correr por você na liga. */
+    escalar: useCallback(
+      (vaga: number, liga: Categoria) =>
+        void mudar((atual) => ({
+          ...atual,
+          escalados: { ...atual.escalados, [liga]: vaga },
+        })).catch(() => undefined),
+      [mudar],
+    ),
+    /** Um carro da coleção vai para uma vaga livre e para o perfil, num toque. */
+    exporDaColecao: useCallback(
+      (carro: CarroMontadoDTO) => mudar((atual) => comNovoExposto(atual, carro)),
+      [mudar],
+    ),
     /** Desfaz uma exclusão: o carro volta para a vaga, e para o perfil se estava exposto. */
     restaurar: useCallback(
       (vaga: number, carro: CarroMontadoDTO, estavaExposto: boolean) =>
@@ -268,7 +304,7 @@ export function useMeusCarros() {
           if (destino === -1) return atual;
           const vagas = [...atual.vagas];
           vagas[destino] = carro;
-          return { vagas, exposto: estavaExposto ? destino : (atual.exposto ?? destino) };
+          return { ...atual, vagas, exposto: estavaExposto ? destino : (atual.exposto ?? destino) };
         }).catch(() => undefined),
       [mudar],
     ),

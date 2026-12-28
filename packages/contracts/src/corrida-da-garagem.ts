@@ -1,5 +1,6 @@
 import { recompensasDaCorridaSchema } from './recompensas.js';
-import { oficinaDaCorridaSchema } from './oficina.js';
+import { CATEGORIAS } from './categorias.js';
+import { aberturaSchema, oficinaDaCorridaSchema } from './oficina.js';
 import { jornadaNaCorridaSchema } from './jornada.js';
 import { z } from 'zod';
 import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
@@ -115,6 +116,7 @@ export function carroParaCorrida(
       estrategia,
       ...(carro.acerto ? { acerto: carro.acerto } : {}),
       ...(carro.pintura ? { pintura: carro.pintura } : {}),
+      ...(carro.carro ? { carro: carro.carro } : {}),
     }
   );
 }
@@ -268,6 +270,16 @@ export const fimDaCorridaSchema = z.object({
   pontosGanhos: z.number().int().nullable(),
   /** O apelido do dono do outro carro de usuário (null no treino). */
   adversario: z.string().nullable(),
+  /** Valendo sem ninguém na liga: o piloto do computador que correu contra você. */
+  piloto: z.string().optional(),
+  /** Você chegou a uma liga nova: o carro dela (se há) e o baú de ouro já aberto. */
+  subiuDeLiga: z
+    .object({
+      liga: z.enum(CATEGORIAS),
+      carro: z.string().nullable(),
+      abertura: aberturaSchema,
+    })
+    .optional(),
   /** Contra amigo: vitórias de cada lado nos desafios entre os dois. */
   placar: z.object({ voce: z.number().int(), adversario: z.number().int() }).nullable(),
   /** Na sala ao vivo: a chegada de todos os jogadores, do primeiro ao último. */
@@ -356,13 +368,9 @@ export const respostaDoFimSchema = z.object({
 
 export type RespostaDoFimDTO = z.infer<typeof respostaDoFimSchema>;
 
-/** Pontos de ranking de quem desafia: ganha na vitória e perde na derrota (mínimo 0). */
+/** Pontos de quem corre valendo (a conta inteira fica em carros.ts: nunca cai de liga). */
 export const PONTOS_DA_VITORIA = 30;
 export const PONTOS_DA_DERROTA = 20;
-
-export function pontosDaCorrida(pontos: number, venceu: boolean) {
-  return venceu ? PONTOS_DA_VITORIA : -Math.min(pontos, PONTOS_DA_DERROTA);
-}
 
 /** O adversário é sorteado entre quem tem pontos e nota parecidos. */
 export const FAIXA_DE_PONTOS = 150;

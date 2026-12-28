@@ -124,6 +124,8 @@ export interface ConfiguracaoDoApp {
   temposDaSala?: Partial<TemposDaSala>;
   /** O relógio e o sorteio das corridas (fixos nos testes que dependem da semente). */
   relogioDasCorridas?: Relogio;
+  /** Quais veículos já têm modelo 3D (fixo nos testes; sem ele, vale a lista do jogo). */
+  veiculoPronto?: (veiculo: string) => boolean;
   /** Quanto as luzes da largada ficam acesas, em ms (fixo nos testes). */
   tempoDasLuzes?: (sortear: () => number) => number;
 }
@@ -152,6 +154,7 @@ export async function buildApp(
     temposDaSala,
     relogioDasCorridas,
     tempoDasLuzes,
+    veiculoPronto,
   }: ConfiguracaoDoApp,
   options: FastifyServerOptions = {},
 ) {
@@ -201,6 +204,7 @@ export async function buildApp(
       const loja = carteiras
         ? new Loja(carteiras, garagens, {
             ...(agora ? { agora } : {}),
+            ...(veiculoPronto ? { pronto: veiculoPronto } : {}),
             aoCumprirContrato: (usuarioId) => somarXpDoContrato(corridas ?? null, usuarioId),
           })
         : undefined;

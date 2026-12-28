@@ -92,6 +92,8 @@ interface Props {
   semClima?: boolean | undefined;
   /** O que vem no fim da coluna das escolhas: o botão de largar fica sempre à vista. */
   children?: ReactNode;
+  /** O carro que corre no lugar do da vaga (o travado da carreira ou o escalado da liga). */
+  naPista?: CarroMontadoDTO | null;
   /** O carro travado da carreira (não muda na garagem). */
   travado?: boolean;
   /** Os carros da conta ainda estão chegando: sem o aviso de "nenhum carro". */
@@ -136,6 +138,7 @@ export function Preparacao({
   semClima = false,
   children,
   travado = false,
+  naPista = null,
   carregando = false,
 }: Props) {
   const t = useTextos(TEXTOS);
@@ -145,7 +148,7 @@ export function Preparacao({
   const id = useId();
   const pista = CIRCUITOS_DA_CORRIDA.find((item) => item.id === circuito);
   const tracado = pistaDoCircuito(circuito);
-  const carro = vagas[vaga] ?? null;
+  const carro = naPista ?? vagas[vaga] ?? null;
   const pneus = compostosDoClima(largada.clima);
 
   return (

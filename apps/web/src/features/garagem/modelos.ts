@@ -34,6 +34,25 @@ export function carroDaEquipe(equipe: string): ModeloDoSite {
   return modeloDaEquipe(equipe) ?? MODELO_DE_RESERVA;
 }
 
+/**
+ * Os carros da coleção (liga, Senna e outras temporadas): o veículo de
+ * contracts/veiculos.ts → o modelo 3D. Ao pôr um veículo como `pronto`, o
+ * modelo dele entra aqui (o teste test/carros-da-colecao.test.ts confere).
+ */
+export const MODELOS_DA_COLECAO: Partial<Record<string, ModeloDoSite>> = {};
+
+/** O modelo de um carro da garagem ou da corrida: o da coleção ou o da equipe. */
+export function modeloDoCarro({
+  equipe,
+  carro,
+}: {
+  equipe: string;
+  /** O id na coleção (`carro:…`), se for um carro dela. */
+  carro?: string | null | undefined;
+}): ModeloDoSite {
+  return MODELOS_DA_COLECAO[carro?.replace(/^carro:/, '') ?? ''] ?? carroDaEquipe(equipe);
+}
+
 /** O modelo de uma equipe, pelo id da montagem ou pelo nome vindo da API. */
 export function modeloDaEquipe(equipe: string): ModeloDoSite | undefined {
   const id = ` ${equipe

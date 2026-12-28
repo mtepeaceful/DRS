@@ -1,7 +1,9 @@
 import {
   type AberturaDTO,
-  abrirBau,
+  abrirBauDaLiga,
+  type Bau,
   type BauDaHora,
+  type Categoria,
   chaveDaPeca,
   contratosDoDia,
   diaDaCorrida,
@@ -15,7 +17,9 @@ import {
   type PedidoDeBauDTO,
   precoParaAbrir,
   type PremioDoCheckIn,
+  projetosDoEvento,
   proximoBauGratis,
+  rankDosPontos,
   reivindicarRecompensaDiaria,
   TEMPO_DO_BAU,
 } from '@drs/contracts';
@@ -83,6 +87,20 @@ export class ProgressaoDiaria {
     });
   }
 
+  /** Abre o baú com a carta bônus da liga em que ele foi ganho (ou da liga de agora). */
+  private abrir(
+    { pontos }: Carteira,
+    inventario: InventarioDTO,
+    bau: Bau,
+    { liga, deEvento = 0 }: { liga?: Categoria | undefined; deEvento?: number } = {},
+  ) {
+    return abrirBauDaLiga(inventario, bau, this.sortear, {
+      liga: liga ?? rankDosPontos(pontos),
+      deEvento,
+      pronto: this.loja.pronto,
+    });
+  }
+
   /** O check-in de hoje: créditos, fragmentos ou um baú que abre na hora. */
   reivindicarRecompensaDiaria(usuarioId: string) {
     return this.agir(usuarioId, (atual, agora) => {
@@ -94,7 +112,7 @@ export class ProgressaoDiaria {
       const inventario = { ...atual.inventario, diario: { ...diario, checkIn: resgate.checkIn } };
 
       if (premio.tipo === 'bau') {
-        const aberto = abrirBau(inventario, premio.bau, this.sortear);
+        const aberto = this.abrir(atual, inventario, premio.bau);
         return {
           carteira: { ...atual, inventario: aberto.inventario },
           abertura: aberto.abertura,
@@ -130,10 +148,12 @@ export class ProgressaoDiaria {
     const naPista = await this.naPista(usuarioId);
 
     return this.agir(usuarioId, (atual, agora) => {
-      const aberto = abrirBau(
+      const aberto = this.abrir(
+        atual,
         this.usarBauDaHora(tipo, atual.inventario, naPista, agora),
         tipo,
-        this.sortear,
+        // Nos dias do Senna, o baú grátis traz projetos a mais.
+        { deEvento: tipo === 'diario' ? projetosDoEvento(diaDaCorrida(new Date(agora))) : 0 },
       );
       return { carteira: { ...atual, inventario: aberto.inventario }, abertura: aberto.abertura };
     });
@@ -180,10 +200,11 @@ export class ProgressaoDiaria {
       if (atual.creditos < preco) throw semCreditos();
 
       const vagas = diario.vagas.map((item) => (item?.id === id ? null : item));
-      const aberto = abrirBau(
+      const aberto = this.abrir(
+        atual,
         { ...atual.inventario, diario: { ...diario, vagas } },
         vaga.tipo,
-        this.sortear,
+        { liga: vaga.liga },
       );
 
       return {

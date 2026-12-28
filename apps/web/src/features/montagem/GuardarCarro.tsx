@@ -243,6 +243,8 @@ export function GuardarCarro(props: Props) {
             >
               <legend className={styles.rotulo}>{t.qualVaga}</legend>
               {vagas.map((carro, indice) => {
+                // Das livres, basta a primeira: a lista fica do tamanho da garagem.
+                if (!carro && indice !== vagas.indexOf(null)) return null;
                 const ficha = carro ? fichaDoCarro(carro) : null;
                 return (
                   <label

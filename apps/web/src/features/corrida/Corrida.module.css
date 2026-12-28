@@ -1190,3 +1190,40 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* A festa da liga nova, no cartão do resultado. */
+.subiuDeLiga {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #ffd36b;
+  border-radius: var(--raio);
+  background: linear-gradient(140deg, rgb(224 154 22 / 0.35), rgb(0 0 0 / 0.35) 75%);
+  text-align: center;
+}
+
+.subiuDeLiga > strong {
+  color: #ffd36b;
+  font-family: var(--fonte-display);
+  font-size: 1.6rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.subiuDeLiga img {
+  width: min(100%, 360px);
+  height: auto;
+}
+
+.subiuDeLiga button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bauDaLiga {
+  display: inline-block;
+  width: 40px;
+}

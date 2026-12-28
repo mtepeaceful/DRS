@@ -10,8 +10,10 @@ import {
   type Composto,
   type ConfiguracaoDaSalaDTO,
   CorridaAoVivo,
+  carroDoMontado,
   carroNaTela,
-  carrosOficiais,
+  divisaoDaCategoria,
+  nomeDaCategoria,
   circuitoDaCorrida,
   climasDaCorrida,
   type DecisaoDaClassificacao,
@@ -557,6 +559,21 @@ export class Salas {
       }
     }
 
+    // Um kart não divide a pista com um F1: todos com a categoria de quem criou.
+    const categoriaDe = (item: Jogador) =>
+      (item.carro && carroDoMontado(item.carro)?.categoria) ?? 'F1';
+    const anfitriao = sala.jogadores.find((item) => item.usuarioId === sala.anfitriaoId);
+    const categoria = anfitriao ? categoriaDe(anfitriao) : 'F1';
+    const deOutra = sala.jogadores.find((item) => categoriaDe(item) !== categoria);
+    if (deOutra) {
+      throw new ErroDaSala(
+        409,
+        'OUTRA_CATEGORIA',
+        `@${deOutra.apelido} está com um carro de outra categoria. A sala corre de ${nomeDaCategoria(categoria)}.`,
+        deOutra.apelido,
+      );
+    }
+
     const circuito = this.circuito(sala.configuracao.circuito);
     const semente = novaSemente(this.relogio.sortear);
     const voltas = voltasDaCorrida(sala.configuracao.circuito, sala.configuracao.tamanho);
@@ -574,15 +591,15 @@ export class Salas {
       carros.push(carro);
       tela.push(carroNaTela(carro, jogador.apelido));
     }
-    for (const oficial of carrosOficiais(
-      this.corridas.gridAtual(),
+    for (const oficial of this.corridas.oficiaisDaPista(
+      divisaoDaCategoria(categoria),
       circuito,
       semente,
       climaDaLargada,
       carros.length,
     )) {
-      carros.push(oficial);
-      tela.push(carroNaTela(oficial, null));
+      carros.push(oficial.carro);
+      tela.push(oficial.tela);
     }
 
     const largada: LargadaGuardada = { grid: null, reacoes: {} };

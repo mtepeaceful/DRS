@@ -42,7 +42,7 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const { equipe, montagem, tinta, volante, ajustes } = lido;
   const valores = atributos(equipe, montagem, carro.godMode === true, ajustes);
-  const pintura = pinturaDe(equipe, montagem, tinta, volante);
+  const pintura = pinturaDe(equipe, montagem, tinta, volante, carro.carro);
 
   return (
     <div className={styles.perfil}>
@@ -51,7 +51,7 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
           <Montagem3D
             pintura={pintura}
             girando={girando}
-            descricao={t.descricao(carro.nome, equipe.nome)}
+            descricao={carro.carro ? carro.nome : t.descricao(carro.nome, equipe.nome)}
             aoFicarParado={() => setGirando(false)}
           />
         ) : (

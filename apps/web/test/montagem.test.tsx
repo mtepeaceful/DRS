@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { LIMITE_DE_CARROS } from '@drs/contracts';
+import { act, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -386,7 +387,7 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
       pintura: null,
       volante: null,
     });
-    expect(salvos.vagas).toHaveLength(5);
+    expect(salvos.vagas).toHaveLength(LIMITE_DE_CARROS);
 
     await usuario.click(screen.getByRole('link', { name: /Ver meu carro exposto/ }));
     expect(await screen.findByRole('heading', { name: 'Rossa veloz' })).toBeVisible();
@@ -518,14 +519,12 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     expect(gravacoes[0]?.vagas.map((carro) => (carro as { nome: string } | null)?.nome)).toEqual([
       'Prata',
       'Do navegador',
-      undefined,
-      undefined,
-      undefined,
+      ...Array(LIMITE_DE_CARROS - 2).fill(undefined),
     ]);
     expect(await screen.findByText('Do navegador')).toBeVisible();
     await expect
       .poll(() => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').vagas)
-      .toEqual([null, null, null, null, null]);
+      .toEqual(Array(LIMITE_DE_CARROS).fill(null));
   });
 
   it('volta ao carro anterior e avisa quando o servidor recusa', async () => {
@@ -668,9 +667,15 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     let janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
     expect(within(janela).getByRole('radio', { name: /^Vaga 2 · livre/ })).toBeChecked();
     await usuario.click(within(janela).getByRole('button', { name: 'Guardar na vaga 2' }));
-    for (const vaga of [3, 4, 5]) {
-      await guardarCarro(usuario, vaga);
-    }
+    // O resto da garagem enche de uma vez, para o teste não montar dez carros.
+    const guardados = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
+    act(() => {
+      localStorage.setItem(
+        'drs:meus-carros',
+        JSON.stringify({ ...guardados, vagas: Array(LIMITE_DE_CARROS).fill(guardados.vagas[0]) }),
+      );
+      window.dispatchEvent(new Event('storage'));
+    });
 
     // Com as vagas cheias, nada vem marcado e trocar avisa o que se perde.
     await usuario.click(screen.getByRole('button', { name: 'Guardar carro' }));
@@ -687,11 +692,7 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
     expect(salvos.vagas.map((carro: { nome: string } | null) => carro?.nome)).toEqual([
-      'Ferrari',
-      'Ferrari',
-      'Ferrari',
-      'Ferrari',
-      'Ferrari',
+      ...Array(LIMITE_DE_CARROS).fill('Ferrari'),
     ]);
   });
 

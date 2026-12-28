@@ -1178,6 +1178,71 @@
   color: var(--cor-texto);
 }
 
+.colecao .carros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.carros li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: var(--raio);
+  background: #131315;
+}
+
+.carros li[data-tem] {
+  border-color: color-mix(in srgb, var(--r) 60%, transparent);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--r) 26%, #131315), #131315 70%);
+}
+
+.carros img {
+  width: 100%;
+  height: auto;
+}
+
+.carros li:not([data-tem]) img {
+  filter: brightness(0) invert(0.35);
+}
+
+.carros strong {
+  font-family: var(--fonte-display);
+  font-size: 1.15rem;
+}
+
+.carros small {
+  color: color-mix(in srgb, var(--r) 65%, #fff);
+  font-weight: 700;
+}
+
+.carros p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.88rem;
+}
+
+.carros b {
+  color: var(--cor-texto);
+}
+
+.carros em {
+  color: var(--cor-sucesso);
+  font-style: normal;
+  font-weight: 800;
+}
+
+.carros progress {
+  width: 100%;
+}
+
+.carros button {
+  justify-self: start;
+  margin-top: 6px;
+}
+
 .colecao > .discreto {
   justify-self: start;
 }

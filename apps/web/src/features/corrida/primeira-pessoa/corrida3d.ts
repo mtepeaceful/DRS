@@ -38,6 +38,8 @@ import { LANE, PIT_L, pitDistEm } from './tracado3d';
 
 export const MODO = (FOTO ? 'corrida' : (q.get('modo') ?? 'corrida')) as
   'corrida' | 'classificacao';
+/** O carro da coleção com que você corre (sem: o F1 de 2026 da equipe). */
+export const CARRO_DA_COLECAO = FOTO?.corrida.carros[VOCE]?.carro;
 export const EQUIPE = FOTO?.corrida.carros[VOCE]?.equipe ?? q.get('equipe') ?? 'mclaren';
 export const SEMENTE = Number(q.get('semente') ?? '7');
 export const SESSAO = Math.max(0, Math.min(2, Number(q.get('sessao') ?? '3') - 1));

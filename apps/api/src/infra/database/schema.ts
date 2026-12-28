@@ -174,6 +174,8 @@ export const garagens = pgTable(
       .references(() => usuarios.id, { onDelete: 'cascade' }),
     vagas: jsonb().notNull(),
     exposto: smallint(),
+    /** A vaga que corre em cada liga: {"KART": 0, "F1": 2}. */
+    escalados: jsonb(),
     atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [

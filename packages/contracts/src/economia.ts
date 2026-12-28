@@ -264,7 +264,11 @@ export function problemaNoInventario(
     return null;
   }
 
-  if (!baseLiberada(inventario, carro.base.equipe)) {
+  // O carro da coleção não usa a base da equipe: precisa estar na coleção.
+  const temOCarro = carro.carro
+    ? (inventario.colecao?.[carro.carro] ?? 0) > 0
+    : baseLiberada(inventario, carro.base.equipe);
+  if (!temOCarro) {
     return { tipo: 'base', equipe: carro.base.equipe };
   }
 
@@ -296,7 +300,7 @@ export function inventarioDosCarros(carros: readonly (CarroMontadoDTO | null)[])
       continue;
     }
 
-    if (!inventario.bases.includes(carro.base.equipe)) {
+    if (!carro.carro && !inventario.bases.includes(carro.base.equipe)) {
       inventario.bases.push(carro.base.equipe);
     }
 

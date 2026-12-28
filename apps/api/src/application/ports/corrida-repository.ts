@@ -7,6 +7,7 @@ import type {
   DecisaoDaVolta,
   CorridaNoHistoricoDTO,
   EscolhaDeClima,
+  GaragemDoUsuarioDTO,
   InventarioDTO,
   PilotoNoRankingDTO,
   ContratoDTO,
@@ -111,12 +112,12 @@ export interface CorridaGuardada extends NovaCorrida {
   adversario: string | null;
 }
 
-/** Um carro exposto que pode ser o adversário de uma corrida valendo. */
+/** Alguém com carro guardado, que pode ser o adversário. O carro sai da escalação dele. */
 export interface Candidato {
   usuarioId: string;
   apelido: string;
   pontos: number;
-  carro: CarroMontadoDTO;
+  garagem: GaragemDoUsuarioDTO;
   inventario: InventarioDTO | null;
 }
 
@@ -263,13 +264,13 @@ export interface CorridaRepository {
 
   guardar(corrida: NovaCorrida): Promise<{ id: string; criadaEm: Date }>;
   buscar(id: string): Promise<CorridaGuardada | null>;
-  /** Carros expostos de quem confirmou o email, com pontos na faixa. */
+  /** Quem confirmou o email e tem carro, com pontos na faixa. */
   candidatos(filtro: FiltroDeCandidatos): Promise<Candidato[]>;
   /** Quem mais tem pontos, entre quem já correu valendo. */
   ranking(limite: number): Promise<PilotoNoRankingDTO[]>;
   /** Pontos e últimas corridas de um perfil (null se o apelido não existe). */
   perfil(apelido: string, limite: number): Promise<CorridasDoPerfil | null>;
-  /** O carro exposto de um perfil com email confirmado (null se não há). */
+  /** A garagem de um perfil com email confirmado (null se não há carro). */
   candidatoDoPerfil(apelido: string): Promise<Candidato | null>;
   /** Desafios entre `a` e `b`: vitórias de cada um e quantos desde `desde`. */
   dupla(a: string, b: string, desde: Date): Promise<DuplaDoDesafio>;

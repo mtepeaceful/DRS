@@ -146,6 +146,16 @@
   line-height: 1.15;
 }
 
+.carta .carro {
+  height: auto;
+  margin: 22px 0;
+  object-fit: contain;
+}
+
+.carta progress {
+  width: 100%;
+}
+
 .onde {
   color: var(--cor-texto-suave);
   font-size: 0.82rem;

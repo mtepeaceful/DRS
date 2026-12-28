@@ -184,7 +184,7 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const pintura = nomeDaPintura(lido.tinta, idioma);
-  const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
+  const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante, carro.carro);
   const foto = useFotoDoLado(modelo, lido.tinta);
 
   return (
@@ -205,7 +205,8 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
           </Link>
         </span>
         <span className={styles.dono}>
-          {t.de(apelido)} · {lido.equipe.nome}
+          {t.de(apelido)}
+          {!carro.carro && ` · ${lido.equipe.nome}`}
           {pintura && ` · ${pintura}`}
         </span>
       </div>

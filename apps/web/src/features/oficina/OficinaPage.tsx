@@ -123,7 +123,7 @@ export function OficinaPage() {
 
   const garagem = carroDaGaragem(meus);
   const { equipe, montagem, tinta, volante } = garagem.lido;
-  const pintura = pinturaDe(equipe, montagem, tinta, volante);
+  const pintura = pinturaDe(equipe, montagem, tinta, volante, garagem.carro.carro);
   const componentes = COMPONENTES.map(({ id }) => ({
     id,
     pecas: pecasDoComponente(id, garagem, carteira, idioma),
@@ -357,7 +357,7 @@ export function OficinaPage() {
         )}
       </div>
 
-      {carteira && <Colecao carteira={carteira} />}
+      {carteira && <Colecao carteira={carteira} meus={meus} />}
 
       {baus && (
         <AberturaDoBau

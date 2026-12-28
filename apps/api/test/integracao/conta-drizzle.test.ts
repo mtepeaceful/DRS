@@ -127,10 +127,11 @@ describe('GaragemRepositoryDrizzle', () => {
     await garagens.guardar(user.id, { vagas: [carro, null], exposto: 0 });
     await garagens.guardar(user.id, { vagas: [carro, carro], exposto: 1 });
 
-    expect(await garagens.buscar(user.id)).toEqual({
-      vagas: [carro, carro, null, null, null],
-      exposto: 1,
-    });
+    const vagas = [carro, carro, ...Array(10).fill(null)];
+    expect(await garagens.buscar(user.id)).toEqual({ vagas, exposto: 1 });
+
+    await garagens.guardar(user.id, { vagas, exposto: 1, escalados: { KART: 0 } });
+    expect(await garagens.buscar(user.id)).toEqual({ vagas, exposto: 1, escalados: { KART: 0 } });
   });
 
   it('mostra perfil e vitrine só de quem confirmou o email, filtrando pela equipe exposta', async () => {
@@ -256,7 +257,9 @@ describe('corridas no PostgreSQL', () => {
         limite: 5,
       }),
     ).toEqual([]);
-    expect((await corridas.candidatoDoPerfil('GABI'))?.carro.nome).toBe('mercedes');
+    expect((await corridas.candidatoDoPerfil('GABI'))?.garagem.vagas.find(Boolean)?.nome).toBe(
+      'mercedes',
+    );
     expect(await corridas.candidatoDoPerfil('mello')).toBeNull();
 
     await carteiras.alterar(

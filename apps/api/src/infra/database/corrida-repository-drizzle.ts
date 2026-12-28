@@ -59,23 +59,27 @@ interface LinhaDeCandidato {
   username: string | null;
   vagas: unknown;
   exposto: number | null;
+  escalados: unknown;
   pontos: number;
   inventario: unknown;
 }
 
 function paraCandidato(linha: LinhaDeCandidato): Candidato[] {
-  const garagem = garagemDoUsuarioSchema.safeParse({ vagas: linha.vagas, exposto: linha.exposto });
-  const carro = garagem.success ? garagem.data.vagas[garagem.data.exposto ?? -1] : undefined;
+  const garagem = garagemDoUsuarioSchema.safeParse({
+    vagas: linha.vagas,
+    exposto: linha.exposto,
+    escalados: linha.escalados ?? undefined,
+  });
   const apelido = apelidoDe(linha);
   const inventario = inventarioSchema.safeParse(linha.inventario);
 
-  return carro && apelido
+  return garagem.success && apelido
     ? [
         {
           usuarioId: linha.usuarioId,
           apelido,
           pontos: Number(linha.pontos),
-          carro,
+          garagem: garagem.data,
           inventario: inventario.success ? inventario.data : null,
         },
       ]
@@ -90,6 +94,7 @@ const colunasDeCandidato = {
   username: usuarios.username,
   vagas: garagens.vagas,
   exposto: garagens.exposto,
+  escalados: garagens.escalados,
   pontos: pontosDaCarteira,
   inventario: carteiras.inventario,
 };

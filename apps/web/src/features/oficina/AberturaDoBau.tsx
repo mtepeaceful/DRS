@@ -1,14 +1,17 @@
 import {
   type AberturaDTO,
   type Bau as TipoDoBau,
+  carroPorId,
   type CartaAbertaDTO,
   type IdDaCategoria,
   indiceDaRaridade,
+  nomeDoCarro,
 } from '@drs/contracts';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import type { ModeloDoSite } from '../garagem/modelos';
+import { enderecoDoLado } from '../garagem/arquivos';
+import { modeloDoCarro, type ModeloDoSite } from '../garagem/modelos';
 import { preferePoucoMovimento } from '../garagem/suporte';
 import styles from './AberturaDoBau.module.css';
 import { Bau } from './Bau';
@@ -30,6 +33,11 @@ const TEXTOS = {
     cartas: (n: number) => (n === 1 ? '+1 carta' : `+${n} cartas`),
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NOVO ITEM!',
+    projetos: (n: number) => (n === 1 ? '+1 projeto' : `+${n} projetos`),
+    faltam: (tem: number, de: number) => `${tem} de ${de}`,
+    montou: 'CARRO MONTADO!',
+    carro: 'CARRO NOVO!',
+    naGaragem: 'Já está na sua coleção',
     garantida: 'Garantida',
     guardada: (carro: string) =>
       `Não coube no teto do carro "${carro}". Ela está guardada: troque quando quiser.`,
@@ -43,6 +51,11 @@ const TEXTOS = {
     cartas: (n: number) => (n === 1 ? '+1 card' : `+${n} cards`),
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NEW ITEM!',
+    projetos: (n: number) => (n === 1 ? '+1 blueprint' : `+${n} blueprints`),
+    faltam: (tem: number, de: number) => `${tem} of ${de}`,
+    montou: 'CAR COMPLETE!',
+    carro: 'NEW CAR!',
+    naGaragem: 'Already in your collection',
     garantida: 'Guaranteed',
     guardada: (carro: string) =>
       `It did not fit the cost cap of "${carro}". It is stored: swap it whenever you like.`,
@@ -188,6 +201,41 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
         <span className={styles.onde}>{classe}</span>
         <em data-novo={!carta.repetida || undefined}>
           {carta.repetida ? t.fragmentos(carta.fragmentos) : t.naColecao}
+        </em>
+      </li>
+    );
+  }
+
+  if (carta.tipo === 'projeto' || carta.tipo === 'carro') {
+    const carro = carroPorId(carta.tipo === 'carro' ? carta.id : carta.carro);
+    const inteiro = carta.tipo === 'carro' || carta.montou;
+    return (
+      <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
+        {carro && (
+          <img
+            className={styles.carro}
+            src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, carro: carro.id }))}
+            alt=""
+            width={1200}
+            height={360}
+          />
+        )}
+        <small className={styles.raridade}>{raridade}</small>
+        <strong>{carro && nomeDoCarro(carro, idioma)}</strong>
+        {carta.tipo === 'projeto' && !carta.montou ? (
+          <>
+            <progress max={carta.de} value={carta.tem} aria-label={t.faltam(carta.tem, carta.de)} />
+            <span className={styles.onde}>{t.faltam(carta.tem, carta.de)}</span>
+          </>
+        ) : (
+          <span className={styles.onde}>{t.naGaragem}</span>
+        )}
+        <em data-novo>
+          {inteiro
+            ? carta.tipo === 'carro'
+              ? t.carro
+              : t.montou
+            : carta.tipo === 'projeto' && t.projetos(carta.quantos)}
         </em>
       </li>
     );

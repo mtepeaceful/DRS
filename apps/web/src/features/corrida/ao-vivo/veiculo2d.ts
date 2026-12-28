@@ -1,5 +1,5 @@
 import { type VehicleSpec, VEICULO_PADRAO, VEICULOS } from '@drs/contracts';
-import { carroDaEquipe } from '../../garagem/modelos';
+import { modeloDoCarro } from '../../garagem/modelos';
 import { type Paleta, paletaDoCarro } from '../../garagem/paleta';
 import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
 
@@ -85,9 +85,13 @@ export const aproximacaoDaProva = (carros: Parameters<typeof porteDaProva>[0]) =
   Math.sqrt(FILA_DO_F1 / porteDaProva(carros).comprimento);
 
 /** A ficha e as cores de um carro da corrida: as mesmas que ele tem na garagem. */
-export function veiculoDaCorrida(carro: { equipe: string; pintura?: string | null | undefined }): {
+export function veiculoDaCorrida(carro: {
+  equipe: string;
+  carro?: string | undefined;
+  pintura?: string | null | undefined;
+}): {
   veiculo: VehicleSpec;
   paleta: Paleta;
 } {
-  return { veiculo: veiculoDoModelo(carroDaEquipe(carro.equipe)), paleta: paletaDoCarro(carro) };
+  return { veiculo: veiculoDoModelo(modeloDoCarro(carro)), paleta: paletaDoCarro(carro) };
 }

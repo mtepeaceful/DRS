@@ -51,7 +51,7 @@ import { EQUIPE_ENTRA, EQUIPE_SUMIU } from './pit/tempo';
 import type { ColegaNoBox } from './pit/tipos';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
-import { carroDaEquipe } from '../../garagem/modelos';
+import { modeloDoCarro } from '../../garagem/modelos';
 import { paletaDaPintura } from '../../garagem/paleta';
 import { pintarVeiculo } from '../../garagem/pintura-do-veiculo';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
@@ -1840,7 +1840,9 @@ function medir() {
   relogio = MODO === 'corrida' ? relogioInicial() : INICIO_Q;
   const montar = async (k: number) => {
     const modelo =
-      k === VOCE ? (q.get('carro') ?? carroDaEquipe(EQUIPE)) : carroDaEquipe(DTO.carros[k]!.equipe);
+      k === VOCE
+        ? (q.get('carro') ?? modeloDoCarro({ equipe: EQUIPE, carro: DTO.carros[k]?.carro }))
+        : modeloDoCarro(DTO.carros[k]!);
     const c = (await montarCarro(modelo, 0, 1, k === VOCE)) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
@@ -1860,7 +1862,7 @@ function medir() {
   // O seu carro primeiro; os modelos dos rivais já baixam junto, em paralelo (cada modelo uma vez).
   const meu = montar(meuK);
   const rivais = Promise.all(perto.map((k) => meu.then(() => montar(k))));
-  for (const k of perto) void baixar(carroDaEquipe(DTO.carros[k]!.equipe), 'leve').catch(() => {});
+  for (const k of perto) void baixar(modeloDoCarro(DTO.carros[k]!), 'leve').catch(() => {});
   eu = await meu;
   outros.push(...(await rivais));
   todos.push(eu, ...outros);

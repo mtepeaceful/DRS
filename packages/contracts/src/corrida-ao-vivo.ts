@@ -819,6 +819,8 @@ export interface CarroNaLargada {
   acerto?: AcertoDoCarro | undefined;
   /** A pintura da garagem (só para a tela; não muda a simulação). */
   pintura?: string | undefined;
+  /** O carro da coleção (`carro:…`), só para a tela. */
+  carro?: string | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -990,6 +992,8 @@ export const carroNaTelaSchema = z.object({
     .optional(),
   /** A pintura da garagem do dono (sem: a cor da equipe). */
   pintura: z.string().max(60).optional(),
+  /** O carro da coleção (`carro:…`). Sem ele, é o F1 de 2026 da equipe. */
+  carro: z.string().max(60).optional(),
   /** A nota dos mecânicos (o ritmo do Pit Pop). */
   mecanicos: z.number().int().min(0).max(100).optional(),
   /** A ficha resumida do carro (0 a 100), para o painel da corrida. */
@@ -1062,6 +1066,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
         }
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
+    ...(carro.carro ? { carro: carro.carro } : {}),
     ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
     ficha: {
       reta: Math.round(carro.atributos.reta ?? 0),
@@ -4090,6 +4095,7 @@ export function paraLargada(
     ...(extras.piloto ? { piloto: extras.piloto } : {}),
     ...(extras.mecanicos === undefined ? {} : { mecanicos: extras.mecanicos }),
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
+    ...(carro.carro ? { carro: carro.carro } : {}),
   };
 }
 

@@ -379,6 +379,8 @@ export interface CarroNaCorrida {
    * muda a simulação. Sem ela, o carro sai com a cor da equipe.
    */
   pintura?: string | undefined;
+  /** O carro da coleção (`carro:…`), só para a tela. Sem ele, é o F1 de 2026 da equipe. */
+  carro?: string | undefined;
 }
 
 export type TipoDeEvento =

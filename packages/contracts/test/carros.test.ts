@@ -1,18 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
+  abrirBauDaLiga,
   avisoDoCarro,
+  BONUS_DO_BAU,
   CARRO_DO_SENNA,
   CARROS,
+  carroEscalado,
+  type CarroDoJogo,
   carroPorId,
+  CHANCE_DO_HISTORICO,
   CATEGORIAS,
+  colecaoValida,
+  comCarrosDaLiga,
+  completarVagas,
   COSMETICO_DO_SENNA,
   cosmeticoPorId,
+  escaladosSchema,
+  fichaDoCarro,
+  GARANTIA_DOS_BAUS,
   ganharProjetos,
   GARANTIA_DO_PROJETO,
   lendarioDaVez,
+  inventarioVazio,
+  montarDaColecao,
+  oficinaVazia,
   podeExpor,
   pontosComACarreira,
   pontosDepoisDaCorrida,
+  problemaNoInventario,
+  projetosDoEvento,
+  quemCorre,
   rankDosPontos,
   situacaoDoCarro,
   sortearBonus,
@@ -30,6 +47,7 @@ const kart = carro('carro:kart-padrao');
 const ferrari = carro('carro:f1-2026-ferrari');
 const comSenna = { bases: ['ferrari'], colecao: { [CARRO_DO_SENNA]: 1 } };
 const todosProntos = () => true;
+const travada = { pronto: todosProntos };
 
 describe('catálogo de carros', () => {
   it('nenhum carro corre abaixo da própria categoria, e todos podem ser expostos', () => {
@@ -61,7 +79,7 @@ describe('quem pode correr', () => {
     expect(podeExpor(comSenna, 'KART', senna)).toBe(true);
 
     for (const modo of ['valendo', 'treino', 'amigo', 'carreira', 'semana'] as const) {
-      const situacao = situacaoDoCarro(senna, pessoa, modo);
+      const situacao = situacaoDoCarro(senna, pessoa, modo, travada);
       expect(situacao).toMatchObject({ podeCorrer: false, motivo: 'rank-baixo', precisa: 'F1' });
       expect(avisoDoCarro(situacao)).toBe(
         'Exponha no perfil agora — alcance o Rank F1 para pilotar!',
@@ -73,7 +91,7 @@ describe('quem pode correr', () => {
     for (const rank of CATEGORIAS) {
       const posse = { bases: ['ferrari'], colecao: { [CARRO_DO_SENNA]: 1 } };
       for (const item of [senna, kart, ferrari]) {
-        expect(situacaoDoCarro(item, { posse, rank }, 'valendo').podeCorrer).toBe(
+        expect(situacaoDoCarro(item, { posse, rank }, 'valendo', travada).podeCorrer).toBe(
           item.categoria === rank,
         );
       }
@@ -82,9 +100,16 @@ describe('quem pode correr', () => {
 
   it('na F1, o kart ainda corre no treino e na carreira do Kart', () => {
     const pessoa = { posse: comSenna, rank: 'F1' } as const;
-    expect(situacaoDoCarro(kart, pessoa, 'treino')).toEqual({ podeCorrer: true, liga: 'KART' });
-    expect(situacaoDoCarro(kart, pessoa, 'carreira', 'kart').podeCorrer).toBe(true);
-    expect(situacaoDoCarro(senna, pessoa, 'carreira', 'kart')).toMatchObject({
+    expect(situacaoDoCarro(kart, pessoa, 'treino', travada)).toEqual({
+      podeCorrer: true,
+      liga: 'KART',
+    });
+    expect(
+      situacaoDoCarro(kart, pessoa, 'carreira', { ...travada, divisao: 'kart' }).podeCorrer,
+    ).toBe(true);
+    expect(
+      situacaoDoCarro(senna, pessoa, 'carreira', { ...travada, divisao: 'kart' }),
+    ).toMatchObject({
       motivo: 'outra-liga',
       liga: 'KART',
     });
@@ -173,13 +198,170 @@ describe('bônus dos baús', () => {
 
   it('as chances sorteadas batem com a tabela', () => {
     const sortear = sorteador(21);
-    const conta = { projeto: 0, cosmetico: 0, carro: 0 };
+    const conta = { projeto: 0, cosmetico: 0, carro: 0, historico: 0 };
     for (let i = 0; i < 40_000; i += 1) {
       const { bonus } = sortearBonus({ colecao: {}, semProjeto: 0 }, 'F3', sortear, todosProntos);
-      if (bonus) conta[bonus.tipo] += 1;
+      if (bonus) conta[bonus.id.startsWith('carro:historico-') ? 'historico' : bonus.tipo] += 1;
     }
     expect(conta.projeto / 40_000).toBeCloseTo(0.14, 1);
     expect(conta.cosmetico / 40_000).toBeCloseTo(0.3, 1);
     expect(conta.carro / 40_000).toBeCloseTo(0.005, 2);
+    expect(conta.historico / 40_000).toBeCloseTo(CHANCE_DO_HISTORICO, 2);
+  });
+});
+
+describe('trava por categoria', () => {
+  const pronto = (veiculo: string) => veiculo === 'kart-padrao';
+
+  it('sem o modelo da liga, ela corre de F1 2026; o lendário continua pedindo o rank F1', () => {
+    const pessoa = { posse: comSenna, rank: 'F4' } as const;
+    expect(situacaoDoCarro(ferrari, pessoa, 'valendo', { pronto }).podeCorrer).toBe(true);
+    expect(situacaoDoCarro(senna, pessoa, 'valendo', { pronto })).toMatchObject({
+      motivo: 'rank-baixo',
+    });
+  });
+
+  it('com o modelo do kart, o Kart só aceita kart', () => {
+    const pessoa = { posse: comSenna, rank: 'KART' } as const;
+    expect(situacaoDoCarro(ferrari, pessoa, 'valendo', { pronto })).toMatchObject({
+      motivo: 'rank-baixo',
+      precisa: 'F1',
+    });
+    expect(situacaoDoCarro(kart, pessoa, 'valendo', { pronto }).podeCorrer).toBe(true);
+  });
+});
+
+describe('carro da coleção na garagem', () => {
+  const daFerrari = {
+    ...montarDaColecao(senna),
+    nome: 'Ferrari',
+    carro: undefined,
+    base: { ano: 2026 as const, equipe: 'ferrari' },
+  };
+  const garagem = completarVagas({ vagas: [montarDaColecao(senna), daFerrari], exposto: 0 });
+
+  it('entra na vaga de quem tem, com a força da melhor base', () => {
+    const carroDoSenna = montarDaColecao(senna);
+    const inventario = { ...inventarioVazio(), colecao: { [CARRO_DO_SENNA]: 1 } };
+    expect(problemaNoInventario(carroDoSenna, inventario)).toBeNull();
+    expect(problemaNoInventario(carroDoSenna, inventarioVazio())).toMatchObject({ tipo: 'base' });
+    expect(fichaDoCarro(carroDoSenna)?.equipe.tecnologia).toBe(senna.tecnologia);
+    expect(CARROS.every((item) => colecaoValida(montarDaColecao(item)))).toBe(true);
+    expect(colecaoValida({ ...carroDoSenna, base: { ano: 2026, equipe: 'cadillac' } })).toBe(false);
+  });
+
+  it('expor o Senna no Kart não muda o carro que corre', () => {
+    const nenhum = () => false;
+    expect(carroEscalado(garagem, 'KART', { pronto: nenhum })?.nome).toBe('Ferrari');
+    expect(carroEscalado(garagem, 'F1', { pronto: nenhum })?.carro).toBe(CARRO_DO_SENNA);
+    const escalada = { ...garagem, escalados: { F1: 1 } };
+    expect(carroEscalado(escalada, 'F1', { pronto: nenhum })?.nome).toBe('Ferrari');
+  });
+
+  it('com a liga travada e sem carro dela, corre com o que vem de graça', () => {
+    expect(carroEscalado(garagem, 'KART', travada)?.carro).toBe('carro:kart-padrao');
+    const inventario = comCarrosDaLiga(inventarioVazio(), 'F4', todosProntos);
+    expect(Object.keys(inventario.colecao ?? {})).toEqual(['carro:kart-padrao', 'carro:f4-padrao']);
+    expect(comCarrosDaLiga(inventario, 'F4', todosProntos)).toBe(inventario);
+  });
+
+  it('a escalação usa as mesmas ligas e esquece a vaga que ficou livre', () => {
+    expect(escaladosSchema.keyType.options).toEqual([...CATEGORIAS]);
+    const limpa = completarVagas({ ...garagem, escalados: { KART: 1, F4: 5 } });
+    expect(limpa.escalados).toEqual({ KART: 1 });
+  });
+});
+
+describe('abrir baú com bônus', () => {
+  const vazio = { ...inventarioVazio(), oficina: { ...oficinaVazia(), baus: [] } };
+
+  it('a carta bônus vem a mais, sem mexer nas cartas do baú', () => {
+    const { abertura, inventario } = abrirBauDaLiga(vazio, 'comum', () => 0.05, {
+      liga: 'F1',
+      ...travada,
+    });
+    const semBonus = abrirBauDaLiga(vazio, 'comum', () => 0.5, { liga: 'F1', ...travada });
+    expect(abertura.cartas).toHaveLength(semBonus.abertura.cartas.length + 1);
+    expect(abertura.cartas.at(-1)).toMatchObject({ tipo: 'projeto', tem: 1, quantos: 1 });
+    expect(inventario.oficina?.garantia.projeto).toBe(0);
+    expect(semBonus.inventario.oficina?.garantia.projeto).toBe(1);
+  });
+
+  it('a primeira mítica é a pintura do Senna e a segunda, o MP4/5 inteiro', () => {
+    const quase = (colecao: Record<string, number>) => ({
+      ...vazio,
+      colecao,
+      oficina: {
+        ...vazio.oficina,
+        garantia: { epica: 0, lendaria: 0, mitica: GARANTIA_DOS_BAUS.mitica - 1 },
+      },
+    });
+    const abrir = (colecao: Record<string, number>, pronto = todosProntos) =>
+      abrirBauDaLiga(quase(colecao), 'comum', () => 0.5, { liga: 'KART', pronto });
+    const primeira = abrir({});
+    expect(primeira.inventario.colecao).toHaveProperty([COSMETICO_DO_SENNA]);
+    const colecao = { [COSMETICO_DO_SENNA]: 1 };
+    expect(abrir(colecao).abertura.cartas).toContainEqual({
+      tipo: 'carro',
+      id: CARRO_DO_SENNA,
+      raridade: 'mitica',
+    });
+    expect(abrir(colecao, () => false).inventario.colecao).toEqual(colecao);
+  });
+
+  it('os dias do Senna dão projetos a mais', () => {
+    expect(projetosDoEvento('2027-03-21')).toBe(3);
+    expect(projetosDoEvento('2028-05-01')).toBe(3);
+    expect(projetosDoEvento('2027-11-07')).toBe(3);
+    expect(projetosDoEvento('2027-11-08')).toBe(0);
+    const { abertura } = abrirBauDaLiga(vazio, 'diario', () => 0.5, {
+      liga: 'KART',
+      deEvento: 3,
+      ...travada,
+    });
+    expect(abertura.cartas.at(-1)).toMatchObject({ tipo: 'projeto', quantos: 3, tem: 3 });
+  });
+});
+
+describe('carros de outras temporadas', () => {
+  const rb19 = (veiculo: string) => veiculo === 'historico-rb19';
+  const estado = { colecao: {}, semProjeto: 0 };
+  // Logo abaixo da faixa dos cosméticos do Kart (25%).
+  const valor = 1 - BONUS_DO_BAU.KART.cosmetico - CHANCE_DO_HISTORICO / 2;
+
+  it('saem inteiros do baú, uma vez cada, e só com o modelo pronto', () => {
+    const { bonus, colecao } = sortearBonus(estado, 'KART', () => valor, rb19);
+    expect(bonus).toEqual({ tipo: 'carro', id: 'carro:historico-rb19' });
+    expect(sortearBonus({ colecao, semProjeto: 0 }, 'KART', () => valor, rb19).bonus).toBeNull();
+    expect(
+      sortearBonus(
+        estado,
+        'KART',
+        () => valor,
+        () => false,
+      ).bonus,
+    ).toBeNull();
+  });
+});
+
+describe('quemCorre', () => {
+  const pronto = () => true;
+  const kart = montarDaColecao(carroPorId('carro:kart-padrao') as CarroDoJogo);
+  const lotus = montarDaColecao(carroPorId('carro:senna-lotus-98t') as CarroDoJogo);
+  const garagem = { vagas: [lotus, kart], exposto: 0 };
+
+  it('carro de baú de rank mais alto não corre; no rank F1, corre', () => {
+    expect(quemCorre(garagem, 0, 'KART', 'treino', { pronto })).toMatchObject({
+      carro: null,
+      motivo: 'rank-baixo',
+    });
+    expect(quemCorre(garagem, 0, 'F1', 'valendo', { pronto }).carro).toBe(lotus);
+  });
+
+  it('carro de outra liga dá lugar ao da liga, mesmo que ele não esteja numa vaga', () => {
+    expect(quemCorre(garagem, 1, 'F4', 'valendo', { pronto }).carro).toMatchObject({
+      carro: 'carro:f4-padrao',
+    });
+    expect(quemCorre(garagem, 1, 'F4', 'treino', { pronto }).carro).toBe(kart);
   });
 });

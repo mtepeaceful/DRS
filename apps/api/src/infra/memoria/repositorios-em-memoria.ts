@@ -339,18 +339,21 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
       .filter((usuario) => usuario.emailVerified && usuario.id !== excluir)
       .flatMap((usuario): Candidato[] => {
         const garagem = this.garagens.garagens.get(usuario.id)?.garagem;
-        const carro = garagem && garagem.exposto !== null ? garagem.vagas[garagem.exposto] : null;
         const carteira = this.carteiras.carteiras.get(usuario.id);
         const pontos = carteira?.pontos ?? 0;
         const apelido = usuario.displayUsername ?? usuario.username;
 
-        return carro && apelido && pontos >= pontosMinimos && pontos <= pontosMaximos
+        return garagem &&
+          garagem.exposto !== null &&
+          apelido &&
+          pontos >= pontosMinimos &&
+          pontos <= pontosMaximos
           ? [
               {
                 usuarioId: usuario.id,
                 apelido,
                 pontos,
-                carro: structuredClone(carro),
+                garagem: structuredClone(garagem),
                 inventario: structuredClone(carteira?.inventario ?? null),
               },
             ]

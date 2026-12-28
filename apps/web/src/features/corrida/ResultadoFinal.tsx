@@ -6,6 +6,7 @@ import { formatarCreditos } from '../montagem/loja';
 import { OficinaNoFim } from '../oficina/OficinaNoFim';
 import { ContarAte } from './ContarAte';
 import { Recompensas } from './Recompensas';
+import { SubiuDeLiga } from './SubiuDeLiga';
 import styles from './Corrida.module.css';
 
 const TEXTOS = {
@@ -14,6 +15,9 @@ const TEXTOS = {
     venceuRival: (apelido: string) => `Você chegou na frente de @${apelido}!`,
     perdeuTreino: 'Não foi desta vez.',
     perdeuRival: (apelido: string) => `@${apelido} chegou na sua frente.`,
+    venceuPiloto: (nome: string) => `Você chegou na frente de ${nome}!`,
+    perdeuPiloto: (nome: string) => `${nome} chegou na sua frente.`,
+    contraPiloto: 'Ninguém da sua liga por perto: contra o computador, vale metade dos pontos.',
     abandono: 'Seu carro não terminou.',
     posicao: (posicao: number, total: number) => `Você terminou em ${posicao}º de ${total}.`,
     ganhou: (creditos: string) => `+${creditos}`,
@@ -53,6 +57,9 @@ const TEXTOS = {
     venceuRival: (apelido: string) => `You finished ahead of @${apelido}!`,
     perdeuTreino: 'Not this time.',
     perdeuRival: (apelido: string) => `@${apelido} finished ahead of you.`,
+    venceuPiloto: (nome: string) => `You finished ahead of ${nome}!`,
+    perdeuPiloto: (nome: string) => `${nome} finished ahead of you.`,
+    contraPiloto: 'Nobody from your league nearby: against the computer, points are halved.',
     abandono: 'Your car did not finish.',
     posicao: (posicao: number, total: number) => `You finished P${posicao} of ${total}.`,
     ganhou: (creditos: string) => `+${creditos}`,
@@ -113,9 +120,13 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
       ? venceu
         ? t.venceuRival(adversario)
         : t.perdeuRival(adversario)
-      : venceu
-        ? t.venceuTreino
-        : t.perdeuTreino;
+      : fim.piloto
+        ? venceu
+          ? t.venceuPiloto(fim.piloto)
+          : t.perdeuPiloto(fim.piloto)
+        : venceu
+          ? t.venceuTreino
+          : t.perdeuTreino;
 
   return (
     <section className={venceu ? styles.vitoria : styles.derrota} role="status">
@@ -135,6 +146,8 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           {fim.pontosGanhos !== null && <span>{t.pontos(fim.pontosGanhos)}</span>}
         </p>
       )}
+      {comPremio && fim.subiuDeLiga && <SubiuDeLiga {...fim.subiuDeLiga} />}
+      {fim.piloto && <p className={styles.detalhe}>{t.contraPiloto}</p>}
       {fim.placar && adversario && (
         <p className={styles.placar}>
           {t.placar(fim.placar.voce, fim.placar.adversario, adversario)}

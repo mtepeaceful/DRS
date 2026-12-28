@@ -86,7 +86,7 @@ function lendario(nome: string, veiculo: string, raridade: Raridade, projetos: n
 }
 
 /** O prêmio máximo do jogo. */
-export const CARRO_DO_SENNA = 'carro:senna-mp4-4';
+export const CARRO_DO_SENNA = 'carro:senna-mp4-5';
 
 export const CARROS: readonly CarroDoJogo[] = [
   carroDaLiga('KART'),
@@ -107,10 +107,9 @@ export const CARROS: readonly CarroDoJogo[] = [
     equipe: id,
   })),
   // Na ordem em que os projetos montam: do mais fácil ao prêmio máximo.
-  lendario('Lotus 97T do Senna', 'senna-lotus-97t', 'lendaria', 20),
-  lendario('McLaren MP4/8 do Senna', 'senna-mp4-8', 'lendaria', 30),
-  lendario('McLaren MP4/6 do Senna', 'senna-mp4-6', 'lendaria', 40),
-  lendario('McLaren MP4/4 do Senna', 'senna-mp4-4', 'mitica', 60),
+  lendario('Lotus 98T do Senna', 'senna-lotus-98t', 'lendaria', 25),
+  lendario('Williams FW16 do Senna', 'senna-fw16', 'lendaria', 35),
+  lendario('McLaren MP4/5 do Senna', 'senna-mp4-5', 'mitica', 60),
 ];
 
 const POR_ID = new Map(CARROS.map((carro) => [carro.id, carro]));

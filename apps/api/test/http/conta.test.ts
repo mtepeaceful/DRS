@@ -1359,7 +1359,7 @@ describe('corridas ao vivo', () => {
 
     comPontos(1500);
     const { inicio } = await correr(cookie, { ...largada, modo: 'valendo' });
-    expect(inicio.carros[0]).toMatchObject({ carro: 'carro:senna-lotus-98t' });
+    expect(inicio.carros[0]).toMatchObject({ veiculo: 'senna-lotus-98t' });
   });
 
   it('valendo na liga do Kart: entra o kart da garagem, contra karts', async () => {
@@ -1374,8 +1374,8 @@ describe('corridas ao vivo', () => {
     ).toMatchObject({ exposto: 2, escalados: { KART: 1 } });
 
     const { inicio } = await correr(cookie, { ...largada, modo: 'valendo' });
-    expect(inicio.carros.map((item: { carro?: string }) => item.carro)).toEqual(
-      inicio.carros.map(() => 'carro:kart-padrao'),
+    expect(inicio.carros.map((item: { veiculo?: string }) => item.veiculo)).toEqual(
+      inicio.carros.map(() => 'kart-padrao'),
     );
   });
 

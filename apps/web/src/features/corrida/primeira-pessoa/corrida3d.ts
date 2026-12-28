@@ -14,6 +14,7 @@ import {
   type VoltaDaCorrida,
   voltasDaCorrida,
 } from '@drs/contracts';
+import { modeloDoCarro } from '../../garagem/modelos';
 import { boxDaEquipe, equipesNaOrdem } from '../ao-vivo/box';
 import {
   corridaNoPit,
@@ -38,8 +39,6 @@ import { LANE, PIT_L, pitDistEm } from './tracado3d';
 
 export const MODO = (FOTO ? 'corrida' : (q.get('modo') ?? 'corrida')) as
   'corrida' | 'classificacao';
-/** O carro da coleção com que você corre (sem: o F1 de 2026 da equipe). */
-export const CARRO_DA_COLECAO = FOTO?.corrida.carros[VOCE]?.carro;
 export const EQUIPE = FOTO?.corrida.carros[VOCE]?.equipe ?? q.get('equipe') ?? 'mclaren';
 export const SEMENTE = Number(q.get('semente') ?? '7');
 export const SESSAO = Math.max(0, Math.min(2, Number(q.get('sessao') ?? '3') - 1));
@@ -92,6 +91,8 @@ export const DTO = FOTO
 export let FIM_DAS_VOLTAS = FOTO
   ? (tempoEm(VOLTAS, VOCE, VOLTAS.length - 1) ?? Infinity)
   : Infinity;
+/** O modelo 3D do seu carro (`?carro=` troca, para testes). */
+export const MEU_MODELO = q.get('carro') ?? modeloDoCarro(DTO.carros[VOCE] ?? { equipe: EQUIPE });
 export const EQUIPES = equipesNaOrdem(DTO.carros);
 export const CORES = coresDosCarros(DTO.carros);
 export const mapa = (f: number) => pista.distanciaNoTempo(f);

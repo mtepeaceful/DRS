@@ -15,11 +15,29 @@
       "force_india_decals": "4k-textura-12.0759958c.webp"
     }
   },
+  "fw16": {
+    "completo": "fw16.aeaa2208.gltf",
+    "leve": "fw16-leve.af067f24.glb",
+    "lado": "lado.c71d9635.webp",
+    "volante": "volante.118e1ec4.glb"
+  },
   "fw48": {
     "completo": "fw48.443f08b4.gltf",
     "leve": "fw48-leve.05d1582f.glb",
     "lado": "lado.a7ff7d89.webp",
     "volante": "../a526/volante.d86c6e2e.glb"
+  },
+  "kart": {
+    "completo": "kart.cfd6ed79.gltf",
+    "leve": "kart-leve.82534f33.glb",
+    "lado": "lado.c4acbc9f.webp",
+    "volante": "volante.682dab4a.glb"
+  },
+  "lotus98t": {
+    "completo": "lotus98t.1a7883a2.gltf",
+    "leve": "lotus98t-leve.babb8052.glb",
+    "lado": "lado.3edd1c16.webp",
+    "volante": "volante.baedd839.glb"
   },
   "mac26": {
     "completo": "mac26.917eaa6a.gltf",
@@ -41,6 +59,12 @@
       "mclaren_decals": "4k-textura-5.d97d6b87.webp",
       "mclaren_number_1": "4k-textura-16.1654eff5.webp"
     }
+  },
+  "mp45": {
+    "completo": "mp45.8267b28e.gltf",
+    "leve": "mp45-leve.a706181e.glb",
+    "lado": "lado.e42d8b77.webp",
+    "volante": "volante.5d6a8507.glb"
   },
   "r26": {
     "completo": "r26.8f42ac2b.gltf",

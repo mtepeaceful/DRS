@@ -87,8 +87,8 @@ export const aproximacaoDaProva = (carros: Parameters<typeof porteDaProva>[0]) =
 /** A ficha e as cores de um carro da corrida: as mesmas que ele tem na garagem. */
 export function veiculoDaCorrida(carro: {
   equipe: string;
-  carro?: string | undefined;
   pintura?: string | null | undefined;
+  veiculo?: string | null | undefined;
 }): {
   veiculo: VehicleSpec;
   paleta: Paleta;

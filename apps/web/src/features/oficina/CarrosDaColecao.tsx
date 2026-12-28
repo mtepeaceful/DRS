@@ -98,7 +98,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
               style={{ '--r': CORES_DAS_RARIDADES[carro.raridade] } as CSSProperties}
             >
               <img
-                src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, carro: carro.id }))}
+                src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, veiculo: carro.veiculo }))}
                 alt=""
                 width={1200}
                 height={360}

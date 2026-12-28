@@ -53,12 +53,12 @@ import {
   carroEscalado,
   carroPorId,
   divisaoDaCategoria,
+  ehVeiculo,
   divisaoDosPontos,
   type GaragemDoUsuarioDTO,
   type ModoDaCorrida,
   type Rank,
   rankDosPontos,
-  situacaoNaPista,
   parteDoTamanho,
   premioDaCorrida,
   problemaNoInventario,
@@ -391,6 +391,7 @@ export class Corridas {
     const escolha = quemCorre(garagem, vaga, rank, modo, {
       ...(divisao ? { divisao } : {}),
       ...(categoria ? { categoria } : {}),
+      inventario,
       pronto,
     });
     if (!escolha.carro) {
@@ -466,7 +467,7 @@ export class Corridas {
       const carro = {
         ...oficial,
         ...(daDivisao ? { equipe: daDivisao.pinturas[oficial.equipe] ?? oficial.equipe } : {}),
-        ...(daLiga ? { carro: daLiga.id } : {}),
+        ...(daLiga && ehVeiculo(daLiga.veiculo) ? { veiculo: daLiga.veiculo } : {}),
       };
       return {
         carro,
@@ -653,7 +654,9 @@ export class Corridas {
       : await this.carroDaVaga(usuarioId, vaga, pedido.modo, {
           ...(carreira ? { divisao: carreira.divisao } : {}),
           // No link, o carro do amigo já está escolhido: o seu acompanha.
-          ...(rival ? { categoria: carroPorId(rival.carro.carro ?? '')?.categoria ?? 'F1' } : {}),
+          ...(rival
+            ? { categoria: carroPorId(`carro:${rival.carro.veiculo}`)?.categoria ?? 'F1' }
+            : {}),
         });
     const categoria = carroDoMontado(carro)?.categoria ?? 'F1';
     if (pedido.modo === 'amigo') {
@@ -2190,36 +2193,33 @@ export class Corridas {
    * O carro de uma vaga para o lobby da sala: o carro, a nota e, se não pode
    * correr, o motivo (sem dar erro, para aparecer no cartão).
    */
-  async carroDaSala(usuarioId: string, vaga: number) {
+  async carroDaSala(usuarioId: string, vaga: number, categoria?: Categoria) {
     const garagem = await this.garagens.buscar(usuarioId);
-    const carro = garagem?.vagas[vaga] ?? null;
-    if (!carro) {
+    const daVaga = garagem?.vagas[vaga] ?? null;
+    if (!garagem || !daVaga) {
       return { carro: null, nota: null, problema: 'VAGA_VAZIA', largada: null };
     }
 
     const { inventario, pontos } = await this.loja.carteira(usuarioId);
-    const doJogo = carroDoMontado(carro);
-    const rankBaixo =
-      doJogo !== null &&
-      !carro.godMode &&
-      !situacaoNaPista(doJogo, rankDosPontos(pontos), 'amigo', { pronto: this.loja.pronto })
-        .podeCorrer;
-    const problema = problemaNoInventario(carro, inventario);
-    const largada =
-      problema || rankBaixo
-        ? null
-        : carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
+    const escolha = quemCorre(garagem, vaga, rankDosPontos(pontos), 'amigo', {
+      ...(categoria ? { categoria } : {}),
+      inventario,
+      pronto: this.loja.pronto,
+    });
+    const carro = escolha.carro ?? daVaga;
+    const problema = escolha.carro
+      ? (problemaNoInventario(carro, inventario)?.tipo ?? null)
+      : escolha.motivo === 'rank-baixo'
+        ? 'RANK_BAIXO'
+        : 'SEM_CARRO_DA_LIGA';
+    const largada = problema
+      ? null
+      : carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
 
     return {
       carro,
       nota: fichaComInventario(carro, inventario)?.nota ?? null,
-      problema: problema
-        ? problema.tipo
-        : rankBaixo
-          ? 'RANK_BAIXO'
-          : largada
-            ? null
-            : 'BASE_NAO_LIBERADA',
+      problema: problema ?? (largada ? null : 'BASE_NAO_LIBERADA'),
       largada,
     };
   }
@@ -2231,7 +2231,8 @@ export class Corridas {
     const { pontos } = await this.loja.carteira(usuarioId);
     const escalado = carroEscalado(garagem, rankDosPontos(pontos), { pronto: this.loja.pronto });
     const vaga = garagem.vagas.findIndex((carro) => carro !== null && carro === escalado);
-    return vaga >= 0 ? vaga : null;
+    const primeira = garagem.vagas.findIndex(Boolean);
+    return vaga >= 0 ? vaga : primeira >= 0 ? primeira : null;
   }
 
   /** Os números do perfil para o cartão do lobby (null sem corridas guardadas). */

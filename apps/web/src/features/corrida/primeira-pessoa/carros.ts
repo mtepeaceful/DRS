@@ -8,6 +8,7 @@ import { padronizar } from '../../garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
 import { NOITE } from './ceu';
+import { pilotoSentado } from './piloto-sentado';
 import { montarRoda } from './rodas';
 import { tela } from './texturas';
 
@@ -88,9 +89,18 @@ export async function montarCarro(
   meu: boolean,
   detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
 ): Promise<Carro> {
-  const { dimensoes, rodas: fichaDasRodas } = veiculoDoModelo(modelo);
+  const spec = veiculoDoModelo(modelo);
+  const { dimensoes, rodas: fichaDasRodas } = spec;
   const raiz = (await baixar(modelo, detalhe)).clone(true);
   raiz.updateMatrixWorld(true);
+  const noVolante = raiz.getObjectByName('volante');
+  const piloto = pilotoSentado(
+    spec,
+    noVolante
+      ? new THREE.Box3().setFromObject(noVolante).getCenter(new THREE.Vector3()).toArray()
+      : null,
+  );
+  if (piloto) raiz.add(piloto);
   const rodas: THREE.Object3D[] = [];
   const dianteiras: THREE.Object3D[] = [];
   const comEixo: THREE.Object3D[] = [];

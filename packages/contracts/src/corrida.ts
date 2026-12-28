@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
+import type { VeiculoId } from './veiculos.js';
 import { pinturaGuardavel } from './sua-pintura.js';
 
 /**
@@ -379,8 +380,8 @@ export interface CarroNaCorrida {
    * muda a simulação. Sem ela, o carro sai com a cor da equipe.
    */
   pintura?: string | undefined;
-  /** O carro da coleção (`carro:…`), só para a tela. Sem ele, é o F1 de 2026 da equipe. */
-  carro?: string | undefined;
+  /** O carro da coleção, só para a tela. Sem ele, é o F1 de 2026 da equipe. */
+  veiculo?: VeiculoId | undefined;
 }
 
 export type TipoDeEvento =

@@ -17,7 +17,7 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ResultadoFinal } from '../src/features/corrida/ResultadoFinal';
-import { MODELOS_DA_COLECAO } from '../src/features/garagem/modelos';
+import { modeloDoVeiculo } from '../src/features/garagem/modelos';
 import { renderizar } from './renderizar';
 import { servidor } from './servidor';
 
@@ -92,7 +92,7 @@ beforeEach(() => {
 afterEach(() => desfazer());
 
 it('todo carro da coleção que aparece no jogo tem o modelo 3D no mapa', () => {
-  const sem = carrosDaColecao().filter(({ veiculo }) => !MODELOS_DA_COLECAO[veiculo]);
+  const sem = carrosDaColecao().filter(({ veiculo }) => !modeloDoVeiculo(veiculo));
   expect(sem).toEqual([]);
 });
 

@@ -214,7 +214,7 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
         {carro && (
           <img
             className={styles.carro}
-            src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, carro: carro.id }))}
+            src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, veiculo: carro.veiculo }))}
             alt=""
             width={1200}
             height={360}

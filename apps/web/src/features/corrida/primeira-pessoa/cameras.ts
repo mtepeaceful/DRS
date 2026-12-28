@@ -2,11 +2,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
 import type { PoseDeCamera } from '@drs/contracts';
-import { modeloDoCarro } from '../../garagem/modelos';
 import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { criarOrbita } from './orbita';
 import { DA_TELA, INGLES, q } from './contexto';
-import { CARRO_DA_COLECAO, EQUIPE } from './corrida3d';
+import { MEU_MODELO } from './corrida3d';
 import { renderer } from './cena';
 import {
   escolhaDaCorrida,
@@ -25,9 +24,7 @@ export let CAMERA = (q.get('camera') ?? (DA_TELA ? 'chase' : 'cockpit')) as
 export const focoDaCamera = { focarProximo: (_passo: 1 | -1): void => undefined };
 export const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 12000);
 /** As câmeras vêm da ficha do veículo da corrida (todos os carros são da mesma categoria). */
-const { corrida: DA_FICHA } = veiculoDoModelo(
-  q.get('carro') ?? modeloDoCarro({ equipe: EQUIPE, carro: CARRO_DA_COLECAO }),
-).camera;
+const { corrida: DA_FICHA } = veiculoDoModelo(MEU_MODELO).camera;
 interface Pose {
   pos: THREE.Vector3;
   olha: THREE.Vector3;

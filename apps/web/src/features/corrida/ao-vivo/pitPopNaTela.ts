@@ -1,4 +1,4 @@
-import { carroDaEquipe } from '../../garagem/modelos';
+import { modeloDoCarro } from '../../garagem/modelos';
 import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import type { FotoDoCarro, TextosDoPitPop } from './pitPop';
 import fotos from './pit-pop-fotos.json';
@@ -14,13 +14,17 @@ import { type CaixaDaRoda, medidas2d } from './veiculo2d';
 
 const carregadas = new Map<string, HTMLImageElement>();
 
+/** O que decide a foto: a equipe, a pintura da garagem e o veículo especial. */
+type CarroDaFoto = Parameters<typeof modeloDoCarro>[0] & { pintura?: string | null | undefined };
+
 /**
  * A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB).
  * Com a pintura da garagem, a foto é tirada no navegador e troca a da equipe
  * assim que fica pronta.
  */
-export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarro {
-  const modelo = carroDaEquipe(equipe);
+export function fotoDoCarro(carro: CarroDaFoto): FotoDoCarro {
+  const { pintura } = carro;
+  const modelo = modeloDoCarro(carro);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
   )[modelo];
@@ -71,9 +75,12 @@ const doSol = new Map<string, HTMLImageElement>();
  * As 8 fotos de cima do carro da equipe com a luz do horário, o sol a cada
  * 45° (scripts/fotos-do-sol.mjs). Baixam só as do horário da pista (~15 KB cada).
  */
-export function fotosDoSolDoCarro(equipe: string, hora: HoraDaCorrida): HTMLImageElement[] | null {
+export function fotosDoSolDoCarro(
+  carro: CarroDaFoto,
+  hora: HoraDaCorrida,
+): HTMLImageElement[] | null {
   if (typeof Image === 'undefined') return null;
-  const nomes = (fotosDoSol as Record<string, Record<string, string[]>>)[carroDaEquipe(equipe)]?.[
+  const nomes = (fotosDoSol as Record<string, Record<string, string[]>>)[modeloDoCarro(carro)]?.[
     HORA_DAS_FOTOS[hora]
   ];
   if (!nomes || nomes.length !== 8) return null;

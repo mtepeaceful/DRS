@@ -87,4 +87,4 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 - **Ganhou, expõe na hora; para pilotar, precisa do rank do carro.** Corrida valendo é só com carro da categoria da liga; treino e amigo seguem a categoria do carro.
 - **Um rank só:** os pontos e a divisão da carreira andam juntos (`Corridas.rankDe`) e valem sempre os mais altos. Subir de liga dá o carro dela e um baú de ouro na tela do resultado.
 - **Exposto não é escalado:** o exposto aparece no perfil; `escalados` (coluna de `garagens`) diz quem corre em cada liga.
-- **Carro novo:** uma linha em `CARROS`, a ficha em `veiculos.ts` e o modelo em `MODELOS_DA_COLECAO`. Enquanto o veículo não estiver `pronto`, ele não aparece nem sai nos baús, e a liga dele corre com os F1 de 2026.
+- **Carro novo:** uma linha em `CARROS`, a ficha em `veiculos.ts` e o modelo em `MODELOS_ESPECIAIS` (passo a passo em `docs/veiculos.md`). Enquanto o veículo não estiver `pronto`, ele não aparece nem sai nos baús, e a liga dele corre com os F1 de 2026.

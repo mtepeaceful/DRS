@@ -4,6 +4,7 @@ import {
   ancoraDe,
   CATEGORIAS,
   encaixarDecalques,
+  suaPinturaParaTexto,
   VEICULO_PADRAO,
   veiculoPronto,
   VEICULOS,
@@ -24,11 +25,14 @@ import {
   porteDaProva,
 } from '../src/features/corrida/ao-vivo/veiculo2d';
 import { montarRoda, rolar } from '../src/features/corrida/primeira-pessoa/rodas';
+import { MODELOS_ESPECIAIS, modeloDoCarro, modeloDoVeiculo } from '../src/features/garagem/modelos';
+import { pilotoSentado } from '../src/features/corrida/primeira-pessoa/piloto-sentado';
 import type { Paleta } from '../src/features/garagem/paleta';
 import { paletaDaPintura, paletaDoCarro } from '../src/features/garagem/paleta';
 import { mapearMateriais, materiaisDe, padraoDo, papelDo } from '../src/features/garagem/papeis';
 import { pintarVeiculo } from '../src/features/garagem/pintura-do-veiculo';
 import { profundidade } from '../src/features/garagem/projecao';
+import { suaPinturaInicial, tintaDoCarro } from '../src/features/garagem/sua-pintura';
 import { ACABAMENTOS } from '../src/features/garagem/tintas';
 import { conferirModelo, padronizar } from '../src/features/garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../src/features/garagem/veiculos-do-site';
@@ -130,6 +134,34 @@ describe.each(MODELOS)('o $modelo no padrão', ({ modelo, caminho }) => {
   });
 });
 
+describe('os veículos especiais na corrida', () => {
+  it('trocam o carro da equipe, e um id que não existe não troca', () => {
+    for (const [modelo, veiculo] of Object.entries(MODELOS_ESPECIAIS)) {
+      expect(modeloDoVeiculo(veiculo)).toBe(modelo);
+      expect(modeloDoCarro({ equipe: 'ferrari', veiculo })).toBe(modelo);
+    }
+    for (const veiculo of [undefined, 'f1-2026', 'nao-existe'])
+      expect(modeloDoCarro({ equipe: 'ferrari', veiculo })).toBe('sf26');
+  });
+
+  it('usam as cores de fábrica no 2D, ou as da pintura', () => {
+    const fw16 = { equipe: 'ferrari', veiculo: 'senna-fw16' };
+    expect(paletaDoCarro(fw16)).toMatchObject({ primaria: '#001992', secundaria: '#ffffff' });
+  });
+
+  it.each(Object.values(MODELOS_ESPECIAIS))('o piloto do %s senta dentro do carro', (id) => {
+    const spec = VEICULOS[id];
+    const piloto = pilotoSentado(spec, null);
+    const caixa = new THREE.Box3().setFromObject(piloto ?? new THREE.Group());
+    const { frente, comprimento, largura } = spec.dimensoes;
+    expect(caixa.max.x).toBeLessThan(frente);
+    expect(caixa.min.x).toBeGreaterThan(frente - comprimento);
+    expect(caixa.min.y).toBeGreaterThan(0);
+    expect(caixa.max.z).toBeLessThan(largura / 2);
+    expect(pilotoSentado(F1, null)).toBeNull();
+  });
+});
+
 describe('um modelo cru do Sketchfab', () => {
   it('sai em metros, no chão, de frente para +x e com as rodas no lugar da ficha', () => {
     const raiz = kartNoPadrao();
@@ -206,6 +238,19 @@ describe('pintura em qualquer categoria', () => {
     expect(`#${trim.color.getHexString()}`).toBe(CORES.detalhes);
     expect(corpo.roughness).toBe(ACABAMENTOS[acabamento].aspereza);
     expect(corpo.metalness).toBe(ACABAMENTOS[acabamento].metal);
+  });
+
+  it('com as cores na textura, troca cor por cor e não apaga o desenho', () => {
+    const raiz = kartNoPadrao();
+    const corpo = () =>
+      materiaisDe(raiz).find(
+        (m) => padraoDo(m) === 'MAT_BODY_PRIMARY',
+      ) as THREE.MeshStandardMaterial;
+    const textura = new THREE.Texture();
+    corpo().map = textura;
+    const codigo = suaPinturaParaTexto({ ...suaPinturaInicial('#2255ee', '#ffcc00') });
+    pintarVeiculo(raiz, { tinta: tintaDoCarro(codigo, 'fw16'), paleta: paletaDaPintura(codigo) });
+    expect(corpo().map).toBe(textura);
   });
 
   it('não mexe no modelo guardado', () => {

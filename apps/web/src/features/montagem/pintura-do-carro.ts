@@ -14,7 +14,7 @@ export function pinturaDe(
   carro?: string | null,
 ): Pintura {
   return {
-    modelo: modeloDoCarro({ equipe: equipe.id, carro }),
+    modelo: modeloDoCarro({ equipe: equipe.id, veiculo: carro?.replace(/^carro:/, '') }),
     tinta,
     volante: volante ? carroDaEquipe(volante) : null,
     visual: {

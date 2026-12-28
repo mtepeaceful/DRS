@@ -284,7 +284,7 @@ export function CorridaPage() {
   // Quem vai para a pista com esta escolha (a mesma conta do servidor).
   const escolha =
     conectado && carteira && carro && !carroDaCarreira
-      ? quemCorre(garagem, vagaEscolhida, rank, modo)
+      ? quemCorre(garagem, vagaEscolhida, rank, modo, { inventario: carteira.inventario })
       : null;
   const bloqueio =
     escolha && !escolha.carro && escolha.motivo === 'rank-baixo'

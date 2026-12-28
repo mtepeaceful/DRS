@@ -15,10 +15,11 @@ import {
 } from './corrida-da-garagem.js';
 import { type Colecao, sortearCosmetico } from './cosmeticos.js';
 import type { DivisaoDaCarreira } from './divisoes.js';
-import { type InventarioDTO } from './economia.js';
+import { type InventarioDTO, problemaNoInventario } from './economia.js';
 import {
   ANO_PADRAO,
   type CarroMontadoDTO,
+  fichaDoCarro,
   type GaragemDoUsuarioDTO,
   type Nivel,
   REGRAS_DAS_EQUIPES,
@@ -355,8 +356,14 @@ export function quemCorre(
   {
     divisao,
     categoria,
+    inventario,
     pronto = veiculoPronto,
-  }: { divisao?: DivisaoDaCarreira; categoria?: Categoria; pronto?: Pronto } = {},
+  }: {
+    divisao?: DivisaoDaCarreira;
+    categoria?: Categoria;
+    inventario?: InventarioDTO;
+    pronto?: Pronto;
+  } = {},
 ): QuemCorre {
   const carro = garagem.vagas[vaga] ?? null;
   const doJogo = carro && carroDoMontado(carro);
@@ -371,7 +378,15 @@ export function quemCorre(
 
   const liga = categoria ?? (modo === 'carreira' && divisao ? categoriaDaDivisao(divisao) : rank);
   const daLiga = carroEscalado(garagem, rank, { liga, pronto });
-  return daLiga ? { carro: daLiga } : { carro: null, motivo: 'sem-carro' };
+  if (!daLiga) return { carro: null, motivo: 'sem-carro' };
+  if (garagem.vagas.includes(daLiga)) return { carro: daLiga };
+
+  // O carro da liga que ainda não está numa vaga corre com as peças do escolhido (se couberem).
+  const comPecas = { ...daLiga, pecas: carro.pecas, acerto: carro.acerto };
+  const cabe = inventario
+    ? !problemaNoInventario(comPecas, inventario)
+    : fichaDoCarro(comPecas) !== null;
+  return { carro: cabe ? comPecas : daLiga };
 }
 
 /** Os carros da coleção que já têm modelo 3D: só eles aparecem para a pessoa. */

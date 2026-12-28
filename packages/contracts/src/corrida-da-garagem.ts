@@ -35,6 +35,7 @@ import {
   regraDaEquipe,
 } from './garagem.js';
 import type { GridOficialDTO } from './grid-oficial.js';
+import { ehVeiculo } from './veiculos.js';
 import { fimDaSemanaSchema, fimDoGpSchema, gpNaTelaSchema } from './temporada.js';
 
 /**
@@ -105,6 +106,7 @@ export function carroParaCorrida(
   estrategia: EstrategiaDTO,
 ): CarroNaCorrida | null {
   const ficha = fichaComInventario(carro, inventario);
+  const veiculo = carro.carro?.replace(/^carro:/, '');
 
   return (
     ficha && {
@@ -116,7 +118,7 @@ export function carroParaCorrida(
       estrategia,
       ...(carro.acerto ? { acerto: carro.acerto } : {}),
       ...(carro.pintura ? { pintura: carro.pintura } : {}),
-      ...(carro.carro ? { carro: carro.carro } : {}),
+      ...(veiculo && ehVeiculo(veiculo) ? { veiculo } : {}),
     }
   );
 }

@@ -16,7 +16,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { carregarVolante } from '../garagem/modelo';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { desenhoPorSoftware, preferePoucoMovimento } from '../garagem/suporte';
 import { ancorasDe, chaveDoPino } from './ancoras';
 
@@ -34,7 +34,7 @@ export interface PontoNaTela {
 }
 
 export interface CenaDoVolante {
-  trocar: (modelo: ModeloDoSite) => void;
+  trocar: (modelo: ModeloDaEquipe) => void;
   /** Vira o volante para mostrar as costas (borboletas e engate) ou a frente. */
   virar: (costas: boolean) => void;
   focar: (id: string | null, ponto?: PontoDoVolante) => void;
@@ -117,7 +117,7 @@ const suave = (t: number) => t * t * (3 - 2 * t);
 
 export function montarVolante(
   recipiente: HTMLElement,
-  modeloInicial: ModeloDoSite,
+  modeloInicial: ModeloDaEquipe,
   opcoes: Opcoes = {},
 ): CenaDoVolante {
   const software = desenhoPorSoftware();
@@ -259,7 +259,7 @@ export function montarVolante(
     pedirQuadro();
   }
 
-  function entrar(modelo: ModeloDoSite, original: Group) {
+  function entrar(modelo: ModeloDaEquipe, original: Group) {
     if (destruido || modelo !== modeloAtual) {
       return;
     }
@@ -307,7 +307,7 @@ export function montarVolante(
   }
 
   // Um raio de frente (ou de trás) acha onde cada botão está na superfície.
-  function medirBotoes(modelo: ModeloDoSite, alvo: Object3D) {
+  function medirBotoes(modelo: ModeloDaEquipe, alvo: Object3D) {
     naSuperficie.clear();
     const raio = new Raycaster();
     for (const { id, ponto } of opcoes.pontos ?? []) {
@@ -329,7 +329,7 @@ export function montarVolante(
     }
   }
 
-  function trocar(modelo: ModeloDoSite) {
+  function trocar(modelo: ModeloDaEquipe) {
     modeloAtual = modelo;
     opcoes.aoMudarDeEstado?.('carregando');
     carregarVolante(modelo).then(

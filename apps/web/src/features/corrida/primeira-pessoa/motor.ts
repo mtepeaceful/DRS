@@ -52,6 +52,7 @@ import type { ColegaNoBox } from './pit/tipos';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { modeloDoCarro } from '../../garagem/modelos';
+import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { paletaDaPintura } from '../../garagem/paleta';
 import { pintarVeiculo } from '../../garagem/pintura-do-veiculo';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
@@ -130,6 +131,7 @@ import {
   DTO,
   EQUIPE,
   EQUIPES,
+  MEU_MODELO,
   FIM_DAS_VOLTAS,
   GRAVAR,
   MODO,
@@ -609,7 +611,11 @@ function acharPitPop(p: ParadaNoPit | undefined) {
       volta: p.volta,
       trabalho,
       cena: new CenaDoPitPop({
-        foto: fotoDoCarro(EQUIPE, DTO.carros[VOCE]?.pintura ?? q.get('pintura')),
+        foto: fotoDoCarro({
+          equipe: EQUIPE,
+          veiculo: veiculoDoModelo(MEU_MODELO).id,
+          pintura: DTO.carros[VOCE]?.pintura ?? q.get('pintura'),
+        }),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',
         base: p.parado,
@@ -1839,10 +1845,7 @@ function medir() {
 (async () => {
   relogio = MODO === 'corrida' ? relogioInicial() : INICIO_Q;
   const montar = async (k: number) => {
-    const modelo =
-      k === VOCE
-        ? (q.get('carro') ?? modeloDoCarro({ equipe: EQUIPE, carro: DTO.carros[k]?.carro }))
-        : modeloDoCarro(DTO.carros[k]!);
+    const modelo = k === VOCE ? MEU_MODELO : modeloDoCarro(DTO.carros[k]!);
     const c = (await montarCarro(modelo, 0, 1, k === VOCE)) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.

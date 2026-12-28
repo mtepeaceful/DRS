@@ -1,14 +1,17 @@
 // 1ª pessoa: Carregar e montar os carros (rodas, volante, sombra).
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import type { Ponto3 } from '@drs/contracts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { materialRealista } from '../../garagem/materiais';
 import { montarKit } from '../../garagem/kit';
+import { montarVolante } from '../../garagem/piloto/volante';
 import { padronizar } from '../../garagem/veiculo3d';
 import { receitaDo, veiculoDoModelo } from '../../garagem/veiculos-do-site';
 import { ARQ2, cena, leve } from './cena';
 import { NOITE } from './ceu';
+import { type MaosDoPiloto, porAsMaos } from './maos';
 import { pilotoSentado } from './piloto-sentado';
 import { montarRoda } from './rodas';
 import type { Inclinacao } from './carroceria';
@@ -22,7 +25,9 @@ export interface Carro {
   rodas: THREE.Object3D[];
   /** O pivô das rodas da frente: só esterça. */
   dianteiras: THREE.Object3D[];
+  /** Só gira em volta da coluna (rotation.x); as mãos vão junto (maos.ts). */
   volante?: THREE.Object3D | undefined;
+  maos?: MaosDoPiloto;
   tela?: { ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; ultimo: string } | undefined;
   sombra: THREE.Mesh;
   s: number;
@@ -31,6 +36,8 @@ export interface Carro {
   raioRoda: number;
   altura: number;
   esterco: number;
+  /** O contra-esterço da traseira que escapou, por cima do esterço da curva (rad). */
+  contra?: number;
   rumoAnterior?: number;
   /** Piloto: velocidade de lado (m/s), deriva (rad) e ângulo da roda. */
   vl?: number;
@@ -40,6 +47,8 @@ export interface Carro {
   kmhAntes?: number;
   angRoda?: number;
 }
+/** Onde fica a cabeça do piloto de um F1 atual, para a ficha que ainda não diz. */
+const CABECA_PADRAO: Ponto3 = [0.36, 0.84, 0];
 export const cache = new Map<string, Promise<THREE.Group>>();
 export function baixar(modelo: string, detalhe: 'leve' | 'completo') {
   const chave = modelo + detalhe;
@@ -97,14 +106,11 @@ export async function montarCarro(
   const raiz = (await baixar(modelo, detalhe)).clone(true);
   montarKit(raiz, spec.id, kit);
   raiz.updateMatrixWorld(true);
-  const noVolante = raiz.getObjectByName('volante');
-  const piloto = pilotoSentado(
-    spec,
-    noVolante
-      ? new THREE.Box3().setFromObject(noVolante).getCenter(new THREE.Vector3()).toArray()
-      : null,
-  );
+  const direcao = montarVolante(raiz, spec.piloto?.cabeca ?? CABECA_PADRAO, /^mp4/.test(modelo));
+  direcao.giro.userData.categoria = spec.categoria;
+  const piloto = pilotoSentado(spec, direcao.pivo.position.toArray());
   if (piloto) raiz.add(piloto);
+  const maos = piloto && porAsMaos(raiz, piloto, direcao, detalhe);
   const rodas: THREE.Object3D[] = [];
   const dianteiras: THREE.Object3D[] = [];
   const comEixo: THREE.Object3D[] = [];
@@ -132,9 +138,8 @@ export async function montarCarro(
     new THREE.Vector3(dimensoes.frente - dimensoes.comprimento, -altura, -dimensoes.largura / 2),
     new THREE.Vector3(dimensoes.frente, dimensoes.altura - altura, dimensoes.largura / 2),
   );
-  let volante: THREE.Object3D | undefined;
   let telaV: Carro['tela'];
-  // Um carro de coleção sem volante separado corre com o volante fixo no cockpit.
+  // Quem não tem o arquivo do volante detalhado corre com o do próprio modelo.
   const arquivoDoVolante = ARQ2[modelo]?.volante;
   if (meu && arquivoDoVolante) {
     const original = raiz.getObjectByName('volante');
@@ -147,14 +152,11 @@ export async function montarCarro(
           : materialRealista(o.material);
     });
     if (original) {
-      const centro = new THREE.Box3().setFromObject(original).getCenter(new THREE.Vector3());
-      raiz.worldToLocal(centro);
       original.visible = false;
-      const pivo = new THREE.Group();
-      pivo.position.copy(centro);
+      // O arquivo vem em pé, centrado no cubo: desfaz a inclinação da coluna, que o giro já tem.
+      const pivo = direcao.giro;
+      detalhado.rotation.z = -direcao.pivo.rotation.z;
       pivo.add(detalhado);
-      raiz.add(pivo);
-      volante = pivo;
       // A tela do volante (LCD) mostra a marcha e o km/h, como no carro de verdade.
       pivo.updateMatrixWorld(true);
       let lcd: THREE.Mesh | undefined;
@@ -203,7 +205,8 @@ export async function montarCarro(
     raiz,
     rodas,
     dianteiras,
-    volante,
+    volante: direcao.giro,
+    ...(maos ? { maos } : {}),
     tela: telaV,
     sombra,
     s,

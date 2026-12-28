@@ -29,6 +29,10 @@ export interface PitLane {
   limite: number;
   /** De que lado fica (+1 = esquerda de quem dirige). */
   lado: 1 | -1;
+  /** Em quantos metros o carro vai do meio do pit lane até a vaga dele. */
+  desvio: number;
+  /** O 2º carro da equipe espera esta distância (m) atrás do box; o 3º, atrás dele. */
+  fila: number;
 }
 
 /** Onde o regulamento manda 60 km/h no pit lane. */
@@ -42,8 +46,17 @@ const SAI = 1.1 * 9.81;
 const ACELERA = 1.3 * 9.81;
 /** Distância (m) do pit lane ao meio da pista, para saber se ele cabe na curva. */
 const LONGE = 24;
-/** O 2º carro da equipe espera esta distância (m) atrás do box. */
-const FILA = 9;
+/** Da fila até o box: quanto antes da troca ele sai de lá (s). */
+const DA_FILA = 2;
+/** Um carro cabe nisto (m), já com uma folga: de comprimento e de largura. */
+const COMPRIDO = 5.7;
+const LARGO = 1.9;
+/** Do meio do pit lane até a vaga (m). */
+const ATE_A_VAGA = 4;
+/** Na linha do limitador, cada um entra pelo menos esta distância (m) atrás do outro. */
+const DISTANCIA = 10;
+/** Atrás de quem vai parar na fila, a distância é maior (m): ele freia ainda perto da faixa. */
+const DISTANCIA_DA_FILA = 24;
 
 const LANES = new WeakMap<Pista, PitLane>();
 const alisa = (x: number) => {
@@ -78,6 +91,8 @@ export function pitDaPista(
   // O lugar mais perto da linha em que o pit lane não dobra por dentro de uma curva.
   const { centro, rampa } = lugarDoPit(pista, L, comprido, lado);
   const boxes = Math.min(comprido / 2 - 22, 125);
+  // São 11 vagas: com os boxes juntos, o desvio é mais curto para não raspar em quem está ao lado.
+  const entreBoxes = (boxes * 4) / 21;
   lane = {
     liga: centro - comprido / 2,
     desliga: centro + comprido / 2,
@@ -86,6 +101,8 @@ export function pitDaPista(
     ultimoBox: centro + boxes,
     limite,
     lado,
+    desvio: Math.min(24, 2 * (entreBoxes - COMPRIDO)),
+    fila: Math.min(9, entreBoxes * 0.66),
   };
   LANES.set(pista, lane);
   return lane;
@@ -123,6 +140,16 @@ export function dentroDoPit(lane: PitLane, x: number) {
   );
 }
 
+/**
+ * Quanto o carro já saiu do meio do pit lane para a vaga (0 a 1), a `x` metros da linha. Quem
+ * espera na fila (`fila` metros atrás do box) fica entre a faixa e as vagas: ninguém bate nele.
+ */
+export function dentroDaVaga(lane: PitLane, x: number, box: number, fila = 0) {
+  const vaga = alisa(1 - Math.abs(x - box) / lane.desvio);
+  if (!fila || x > box) return vaga;
+  return Math.max(vaga, alisa((x - (box - fila)) / (lane.desvio / 2) + 1) / 2);
+}
+
 /** De que lado o 2D desenha o pit lane (a normal dele aponta para a direita de quem dirige). */
 export const ladoDoPitNo2D = (pista: Pista) => (LANES.get(pista)?.lado === 1 ? -1 : 1);
 
@@ -136,6 +163,7 @@ export function pontoNoPit(
   comprimento: number,
   x: number,
   box: number,
+  fila = 0,
 ) {
   const mais = (pista.largura - 40) / 2;
   const sinal = ladoDoPitNo2D(pista);
@@ -144,7 +172,7 @@ export function pontoNoPit(
     const [px, py] = pista.pontoEm(fracao);
     const [fx, fy] = pista.pontoEm(fracao + 0.0005);
     const angulo = Math.atan2(fy - py, fx - px);
-    const perto = alisa(1 - Math.abs(m - box) / 24);
+    const perto = dentroDaVaga(lane, m, box, fila);
     const ideal = ladoNaLinhaIdeal(pista, fracao);
     const faixa = sinal * (PIT_NO_2D.faixa + mais + (PIT_NO_2D.box - PIT_NO_2D.faixa) * perto);
     const lado = ideal + (faixa - ideal) * dentroDoPit(lane, m);
@@ -175,6 +203,10 @@ export interface PlanoDoPit {
   saiu: number;
   largou: number;
   box: number;
+  /** Quantos metros atrás do box ele espera a vaga (0 = vai direto). */
+  fila: number;
+  /** Quando cruza a linha do limitador. */
+  naLinha: number;
   /** A volta em que a linha de chegada é o zero dos metros. */
   volta: number;
   /** Freada: a velocidade antes dela, onde o plano começa e a força (m/s²). */
@@ -220,14 +252,26 @@ const PASSO = 0.05;
 const naCorrida = (c: CorridaNoPit, carro: number, t: number) =>
   posicaoNoRelogio(c.voltas, carro, t, c.tempoDaVolta, c.mapa).progresso * c.comprimento;
 
-/** A parada: o caminho em metros. `espera`: segundos a mais no box até o pit lane ficar livre. */
+/** O que os outros carros do pit lane mudam na parada. */
+interface Ajustes {
+  /** Só cruza a linha do limitador depois disto (tem alguém logo à frente). */
+  naLinha?: number;
+  /** Quantos metros atrás do box espera a vaga, e quando a equipe pode começar. */
+  fila?: number;
+  trabalho?: number;
+  /** A hora exata em que sai do box (sem: quando a equipe termina, ou na vez dele na corrida). */
+  largou?: number;
+  /** Quem vai à frente na saída: onde está (m) e a velocidade, ou null. */
+  frente?: (t: number, x: number) => { x: number; v: number } | null;
+}
+
+/** A parada: o caminho em metros. */
 export function planejar(
   c: CorridaNoPit,
   carro: number,
   p: ParadaNaTela,
   vaga: number,
-  espera = 0,
-  liberado?: number,
+  ajustes: Ajustes = {},
 ): PlanoDoPit {
   const { lane, comprimento: L } = c;
   const zero = (p.volta - 1) * L;
@@ -238,6 +282,7 @@ export function planejar(
   let alvo = lane.liga - 85;
   let entrada = inicio;
   let v0 = 60;
+  const ritmoEm = (t: number) => Math.max(lane.limite + 0.5, (x(t) - x(t - 0.2)) / 0.2);
   for (let vez = 0; vez < 4; vez += 1) {
     const ate = Math.min(alvo, -2);
     let a = inicio - 14;
@@ -248,22 +293,31 @@ export function planejar(
       else b = m;
     }
     entrada = (a + b) / 2;
-    v0 = Math.max(lane.limite + 0.5, (x(entrada) - x(entrada - 0.2)) / 0.2);
+    v0 = ritmoEm(entrada);
     alvo = lane.liga - (v0 * v0 - lane.limite ** 2) / (2 * FREIA);
   }
-  const xEntrada = x(entrada);
+  let xEntrada = x(entrada);
   // 2) Até a linha, no limitador até o box (ou a fila atrás dele).
-  const freia =
-    alvo > xEntrada
-      ? FREIA
-      : (v0 * v0 - lane.limite ** 2) / (2 * Math.max(5, lane.liga - xEntrada));
-  const reto = Math.max(0, alvo - xEntrada) / v0;
-  const naLinha = entrada + reto + (v0 - lane.limite) / freia;
+  const leve = () => (v0 * v0 - lane.limite ** 2) / (2 * Math.max(5, lane.liga - xEntrada));
+  let freia = alvo > xEntrada ? FREIA : leve();
+  let naLinha = entrada + Math.max(0, alvo - xEntrada) / v0 + (v0 - lane.limite) / freia;
+  // Tem alguém logo à frente: freia antes e mais leve, para cruzar a linha atrás dele.
+  const minimo = ajustes.naLinha ?? -Infinity;
+  for (let antes = 0.05; naLinha < minimo && antes < 9; antes += 0.05) {
+    const t = entrada - 0.05;
+    if (x(t) < -L / 2) break;
+    entrada = t;
+    v0 = ritmoEm(t);
+    xEntrada = x(t);
+    freia = leve();
+    naLinha = t + (v0 - lane.limite) / freia;
+  }
   const ateParar = lane.limite / PARA;
   const parada = (onde: number) =>
     naLinha + (onde - lane.liga - (lane.limite * ateParar) / 2) / lane.limite + ateParar;
   const chegou = parada(box);
-  const trabalho = chegou + p.espera;
+  const trabalho = Math.max(chegou + p.espera, ajustes.trabalho ?? 0);
+  const fila = ajustes.fila ?? (p.espera > 2.2 ? lane.fila : 0);
   const saiu = trabalho + p.parado;
   // 3) Sai do box, limitador até a linha, e corre atrás da corrida.
   const arranca = lane.limite / SAI;
@@ -286,7 +340,14 @@ export function planejar(
       const daPista = c.velocidadeEm((((onde / L) % 1) + 1) % 1);
       const teto =
         k > 1200 ? ritmo * 1.15 + 1 : Math.max(ritmo, Math.min(ritmo * 1.35 + 4, daPista * 1.05));
-      const quer = Math.min(teto, Math.max(lane.limite, ritmo + falta / 1.5));
+      const frente = ajustes.frente?.(t, onde);
+      const livre = frente ? frente.v + Math.max(-3, (frente.x - onde - 8) * 0.6) : Infinity;
+      // Nunca mais devagar que o limitador: quem sai cedo demais espera no box, não na pista.
+      const quer = Math.min(
+        livre,
+        Math.max(teto, lane.limite),
+        Math.max(lane.limite, ritmo + falta / 1.5),
+      );
       const acelera = ACELERA * Math.max(0.25, 1 - (v / 105) ** 2);
       v += Math.max(-FREIA * PASSO, Math.min(acelera * PASSO, quer - v));
       onde += v * PASSO;
@@ -298,9 +359,9 @@ export function planejar(
     }
     return { lista, sobra: sobra ?? 0 };
   };
-  let largou = liberado ?? saiu + espera;
+  let largou = ajustes.largou ?? saiu;
   let depois = correr(largou);
-  for (let vez = 0; vez < 4 && depois.sobra > 0.02; vez += 1) {
+  for (let vez = 0; vez < 4 && depois.sobra > 0.02 && ajustes.largou === undefined; vez += 1) {
     largou += depois.sobra;
     depois = correr(largou);
   }
@@ -313,6 +374,8 @@ export function planejar(
     saiu,
     largou,
     box,
+    fila,
+    naLinha,
     volta: p.volta,
     v0,
     xEntrada,
@@ -351,8 +414,7 @@ export function noPlano(lane: PitLane, p: PlanoDoPit, t: number): NoPlano {
   u -= freia;
   if (t < p.largou) {
     // Com fila (o colega no box): para atrás e anda até o box quando ele sai.
-    const espera = p.trabalho - p.chegou;
-    const fila = espera > 2.2 ? FILA : 0;
+    const { fila } = p;
     const para = limite / PARA;
     const fim = p.box - fila;
     const anda = (fim - lane.liga - (limite * para) / 2) / limite;
@@ -366,7 +428,7 @@ export function noPlano(lane: PitLane, p: PlanoDoPit, t: number): NoPlano {
         limitador: true,
       };
     if (fila && t < p.trabalho) {
-      const k = Math.min(1, Math.max(0, (t - (p.trabalho - 2)) / 1.9));
+      const k = Math.min(1, Math.max(0, (t - (p.trabalho - DA_FILA)) / 1.9));
       const x = fim + fila * alisa(k);
       return { ...base, x, v: (fila * 6 * k * (1 - k)) / 1.9, limitador: true, parado: k <= 0 };
     }
@@ -397,6 +459,8 @@ export interface ParadaNoPit extends ParadaNaTela {
   /** De que volta do motor saiu (volta refeita = parada refeita) e se já viu o trânsito. */
   dados: object;
   livre?: boolean;
+  /** O que os outros carros mudaram nela. */
+  ajustes?: Ajustes;
   /** Quantas voltas do motor havia quando foi planejada (ele alcança a corrida na volta seguinte). */
   vistas: number;
 }
@@ -431,39 +495,225 @@ export function paradasDaCorrida(
     }
     return lista;
   });
-  // A saída do box espera quem vem passando no pit lane (até 22 m atrás, no limitador).
-  const todas = paradas.flatMap((lista, carro) => lista.map((parada) => ({ carro, parada })));
-  todas.sort((a, b) => a.parada.plano.largou - b.parada.plano.largou);
-  for (const { carro, parada } of todas) {
-    if (parada.livre) continue;
-    parada.livre = true;
-    let espera = 0;
-    for (let vez = 0; vez < 4; vez += 1) {
-      const sai = parada.plano.largou + espera;
-      const vem = todas.find((outra) => {
-        if (outra.carro === carro || outra.parada.vaga === parada.vaga) return false;
-        const { plano } = outra.parada;
-        if (sai < plano.entrada || sai > plano.saida || plano.volta !== parada.volta) return false;
-        const o = noPlano(c.lane, plano, sai);
-        return !o.parado && o.x > parada.plano.box - 26 && o.x < parada.plano.box + 7;
-      });
-      if (!vem) break;
-      const o = noPlano(c.lane, vem.parada.plano, sai);
-      espera += Math.max(0.2, (parada.plano.box + 8 - o.x) / c.lane.limite);
-    }
-    if (espera > 0)
-      parada.plano = planejar(
-        c,
-        carro,
-        parada,
-        parada.vaga,
-        parada.plano.largou - parada.plano.saiu + espera,
-      );
-    parada.chegou = parada.plano.chegou;
-    parada.trabalho = parada.plano.trabalho;
-    parada.saiu = parada.plano.saiu;
-    parada.entrada = parada.plano.entrada;
-    parada.saida = parada.plano.saida;
-  }
+  arrumarOPit(
+    c,
+    paradas.flatMap((lista, carro) => lista.map((parada) => ({ carro, parada }))),
+  );
   return paradas;
+}
+
+interface NoPitLane {
+  carro: number;
+  parada: ParadaNoPit;
+}
+
+/** Quantos metros `b` está à frente de `a`, sem contar as voltas a mais. */
+const aFrente = (c: CorridaNoPit, a: number, b: number) => {
+  const L = c.comprimento;
+  return ((((b - a + L / 2) % L) + L) % L) - L / 2;
+};
+
+/** Dois carros ocupando o mesmo lugar do pit lane em `t`? */
+export function encostam(c: CorridaNoPit, a: PlanoDoPit, b: PlanoDoPit, t: number) {
+  const xa = noPlano(c.lane, a, t).x;
+  const xb = noPlano(c.lane, b, t).x;
+  if (Math.abs(aFrente(c, xa, xb)) >= COMPRIDO) return false;
+  const lado = dentroDaVaga(c.lane, xa, a.box, a.fila) - dentroDaVaga(c.lane, xb, b.box, b.fila);
+  return Math.abs(lado) * ATE_A_VAGA < LARGO;
+}
+
+/** Sai do box em `largou`: até a linha do limitador ninguém passa por cima dele? */
+function podeSair(
+  c: CorridaNoPit,
+  plano: PlanoDoPit,
+  outros: readonly PlanoDoPit[],
+  largou: number,
+) {
+  const fim = largou + plano.tDesliga - plano.largou;
+  const saindo = { ...plano, largou, tDesliga: fim };
+  return outros.every((outro) => {
+    const ate = Math.min(fim, outro.saida);
+    for (let t = Math.max(largou, outro.entrada); t < ate; t += 0.05)
+      if (encostam(c, saindo, outro, t)) return false;
+    return true;
+  });
+}
+
+/** A primeira hora, de `plano.largou` em diante, em que ele sai sem ninguém no caminho. */
+function horaDeSair(c: CorridaNoPit, plano: PlanoDoPit, outros: readonly PlanoDoPit[]) {
+  for (let espera = 0; espera < 40; espera += 0.1)
+    if (podeSair(c, plano, outros, plano.largou + espera)) return plano.largou + espera;
+  return null;
+}
+
+/** Depois do limitador: quem vai logo à frente de `x` em `t`, até a pista. */
+const quemVaiAFrente =
+  (c: CorridaNoPit, outros: readonly PlanoDoPit[]) => (t: number, x: number) => {
+    const ate = c.lane.desliga + c.lane.rampa + 80;
+    let perto: { x: number; v: number } | null = null;
+    for (const outro of outros) {
+      if (t < outro.largou || t > outro.saida) continue;
+      const o = noPlano(c.lane, outro, t);
+      const falta = aFrente(c, x, o.x);
+      if (o.x < ate && falta > 0 && falta < 60 && (!perto || x + falta < perto.x))
+        perto = { x: x + falta, v: o.v };
+    }
+    return perto;
+  };
+
+/**
+ * A parada refeita quando o minigame muda a hora: a equipe soltou o carro em `liberado`, ou a vaga
+ * demorou a ficar livre (`espera`). `outros`: as paradas dos outros boxes.
+ */
+export function refazerParada(
+  c: CorridaNoPit,
+  carro: number,
+  parada: ParadaNoPit,
+  outros: readonly PlanoDoPit[],
+  { liberado, espera }: { liberado?: number; espera?: Pick<Ajustes, 'fila' | 'trabalho'> },
+): PlanoDoPit {
+  const parado =
+    liberado === undefined ? parada.parado : Math.max(0, liberado - parada.plano.trabalho);
+  const p = { ...parada, parado };
+  const ajustes = { ...parada.ajustes, ...espera };
+  const base = planejar(c, carro, p, p.vaga, ajustes);
+  const largou = horaDeSair(c, base, outros) ?? base.largou;
+  const naLinha = largou + base.tDesliga - base.largou;
+  const antes = outros.filter((outro) => outro.tDesliga < naLinha);
+  return planejar(c, carro, p, p.vaga, { ...ajustes, frente: quemVaiAFrente(c, antes), largou });
+}
+
+/** Quando o carro começa a frear para parar na fila, `fila` metros atrás do box. */
+const freiaNaFila = (lane: PitLane, plano: PlanoDoPit, fila: number) =>
+  plano.chegou - fila / lane.limite - lane.limite / PARA;
+
+/**
+ * O box ainda ocupado quando o carro chega: espera na fila até quem está nele sair.
+ * `filaAte`: até quando outro carro da equipe ocupa o 1º lugar da fila.
+ */
+export function esperaAVaga(
+  lane: PitLane,
+  plano: PlanoDoPit,
+  largouAFrente: number,
+  filaAte = -Infinity,
+): Pick<Ajustes, 'fila' | 'trabalho'> {
+  const fila = filaAte > freiaNaFila(lane, plano, lane.fila) ? 2 * lane.fila - 1 : lane.fila;
+  if (largouAFrente <= freiaNaFila(lane, plano, fila)) return {};
+  return { fila, trabalho: Math.max(plano.chegou + DA_FILA, largouAFrente + DA_FILA) };
+}
+
+/** Os carros da mesma equipe que chegaram ao box antes deste. */
+const antesNaVaga = (item: NoPitLane, lista: readonly NoPitLane[]) =>
+  lista.filter(
+    (outro) =>
+      outro.parada.vaga === item.parada.vaga &&
+      outro.carro !== item.carro &&
+      outro.parada.plano.naLinha < item.parada.plano.naLinha &&
+      outro.parada.plano.naLinha > item.parada.plano.naLinha - 120,
+  );
+
+/** Até quando estes carros da mesma equipe ocupam a fila. */
+const filaOcupada = (naFrente: readonly NoPitLane[]) =>
+  Math.max(
+    -Infinity,
+    ...naFrente.map(({ parada: { plano } }) => (plano.fila ? plano.trabalho - DA_FILA : -Infinity)),
+  );
+
+/** Quem ainda não tem hora de sair: parado no box, ou na fila se a vaga estiver ocupada. */
+function aindaNoBox(lane: PitLane, { parada }: NoPitLane, naFrente: readonly NoPitLane[]) {
+  const { plano } = parada;
+  const parado = { ...plano, largou: Infinity, tDesliga: Infinity, saida: Infinity };
+  const livre = Math.max(-Infinity, ...naFrente.map((outro) => outro.parada.plano.saiu));
+  const { fila = plano.fila } = esperaAVaga(lane, plano, livre, filaOcupada(naFrente));
+  return naFrente.length > 0 && fila ? { ...parado, fila, trabalho: Infinity } : parado;
+}
+
+/**
+ * Ninguém ocupa o lugar do outro no pit lane. Só o caminho na tela muda: o tempo e a ordem do
+ * motor continuam os mesmos, e quem esperou alcança o lugar dele na corrida depois.
+ */
+function arrumarOPit(c: CorridaNoPit, todas: NoPitLane[]) {
+  // 1) Entram em fila, na ordem em que chegam à linha.
+  todas.sort((a, b) => a.parada.plano.naLinha - b.parada.plano.naLinha);
+  const entradas = new Map<ParadaNoPit, Ajustes>();
+  let livreEm = -Infinity;
+  todas.forEach((item, k) => {
+    const { carro, parada } = item;
+    if (!parada.livre) {
+      const ajustes = parada.plano.naLinha < livreEm ? { naLinha: livreEm } : {};
+      entradas.set(parada, ajustes);
+      if (ajustes.naLinha) parada.plano = planejar(c, carro, parada, parada.vaga, ajustes);
+    }
+    const { fila } = aindaNoBox(c.lane, item, antesNaVaga(item, todas.slice(0, k)));
+    const distancia = fila ? DISTANCIA_DA_FILA : DISTANCIA;
+    livreEm = Math.max(livreEm, parada.plano.naLinha + distancia / c.lane.limite);
+  });
+  // 2) Saem na ordem em que a equipe termina; o colega que chegou depois espera a vaga.
+  const pendentes = todas.filter(({ parada }) => !parada.livre);
+  const prontos = todas.filter(({ parada }) => parada.livre);
+  while (pendentes.length > 0) {
+    // Só sai quem já não tem ninguém da equipe à frente. Preso atrás da fila de outro box, espera
+    // a vez: primeiro sai o carro que destrava essa fila.
+    const candidatos = pendentes
+      .filter((item) => antesNaVaga(item, pendentes).length === 0)
+      .sort((a, b) => a.parada.plano.saiu - b.parada.plano.saiu);
+    let escolhido: { item: NoPitLane; largou: number } | null = null;
+    for (const item of candidatos) {
+      const { parada } = item;
+      // Os outros ainda no box ficam lá: quem sair depois é que espera este.
+      const outros = [
+        ...prontos.map((outro) => outro.parada.plano),
+        ...pendentes
+          .filter((outro) => outro.parada.vaga !== parada.vaga)
+          .map((outro) => aindaNoBox(c.lane, outro, antesNaVaga(outro, pendentes))),
+      ];
+      const largou = horaDeSair(c, parada.plano, outros);
+      if (largou === null) continue;
+      escolhido = { item, largou };
+      break;
+    }
+    const item = escolhido?.item ?? candidatos[0] ?? pendentes[0];
+    if (!item) break;
+    pendentes.splice(pendentes.indexOf(item), 1);
+    const { parada } = item;
+    const { plano: antes } = parada;
+    const atraso = (escolhido?.largou ?? antes.largou) - antes.largou;
+    parada.plano = {
+      ...antes,
+      largou: antes.largou + atraso,
+      tDesliga: antes.tDesliga + atraso,
+      saida: antes.saida + atraso,
+    };
+    prontos.push(item);
+    // O próximo da equipe já sabe quando a vaga fica livre.
+    for (const outro of pendentes) {
+      if (!antesNaVaga(outro, [item]).length) continue;
+      const { plano } = outro.parada;
+      const naFrente = antesNaVaga(outro, [...prontos, ...pendentes]);
+      const espera = esperaAVaga(c.lane, plano, parada.plano.largou, filaOcupada(naFrente));
+      if (!espera.fila) continue;
+      // Quem já estava em 3º continua onde parou até a vaga ser dele.
+      const guardado = entradas.get(outro.parada);
+      const fila = Math.max(espera.fila, guardado?.fila ?? 0);
+      const ajustes = { ...guardado, ...espera, fila };
+      entradas.set(outro.parada, ajustes);
+      outro.parada.plano = planejar(c, outro.carro, outro.parada, outro.parada.vaga, ajustes);
+    }
+  }
+  // 3) Depois do limitador, cada um acelera atrás de quem saiu antes.
+  prontos.sort((a, b) => a.parada.plano.tDesliga - b.parada.plano.tDesliga);
+  prontos.forEach(({ carro, parada }, k) => {
+    if (parada.livre) return;
+    const { largou } = parada.plano;
+    const daFrente = prontos.slice(Math.max(0, k - 30), k).map((outro) => outro.parada.plano);
+    const frente = quemVaiAFrente(c, daFrente);
+    parada.ajustes = entradas.get(parada) ?? {};
+    const plano = planejar(c, carro, parada, parada.vaga, { ...parada.ajustes, frente, largou });
+    Object.assign(parada, { plano, livre: true });
+    parada.chegou = plano.chegou;
+    parada.trabalho = plano.trabalho;
+    parada.saiu = plano.saiu;
+    parada.entrada = plano.entrada;
+    parada.saida = plano.saida;
+  });
 }

@@ -17,11 +17,13 @@ import {
 import { boxDaEquipe, equipesNaOrdem } from '../ao-vivo/box';
 import {
   corridaNoPit,
+  dentroDaVaga,
+  esperaAVaga,
   noPlano,
   paradasDaCorrida,
   type ParadaNoPit,
   type PlanoDoPit,
-  planejar,
+  refazerParada,
 } from '../ao-vivo/pit-lane';
 import { tempoEm } from '../ao-vivo/relogio';
 import { coresDosCarros } from '../cores';
@@ -120,9 +122,9 @@ const ATE_A_BORDA = 80;
 export const PIT_DE = LANE.liga - LANE.rampa - ATE_A_BORDA;
 export const PIT_ATE = LANE.desliga + LANE.rampa + ATE_A_BORDA;
 /** O carro no pit lane, a `x` metros da linha: no meio da faixa, e no box mais perto das garagens. */
-export function noPitLane(x: number, box: number, lado: number, fundo = 0) {
+export function noPitLane(x: number, box: number, lado: number, fundo = 0, fila = 0) {
   const naFaixa = Math.min(suave((x - PIT_DE) / ATE_A_BORDA), suave((PIT_ATE - x) / ATE_A_BORDA));
-  const trabalho = suave(1 - Math.abs(x - box) / 24);
+  const trabalho = dentroDaVaga(LANE, x, box, fila);
   const faixa = PIT_L * (pitDistEm(x) + (4 + fundo) * trabalho);
   const linha = linhaEm(x) + lado;
   const p = noTracado(x, linha + (faixa - linha) * naFaixa);
@@ -130,6 +132,11 @@ export function noPitLane(x: number, box: number, lado: number, fundo = 0) {
 }
 
 const refeitos = new WeakMap<ParadaNoPit, PlanoDoPit>();
+/** Quem usa o pit lane perto desta parada, fora os carros da mesma equipe. */
+const outrosBoxes = (p: ParadaNoPit) =>
+  PARADAS.flat()
+    .filter((o) => o.vaga !== p.vaga && o.saida > p.entrada && o.entrada < p.saida + 60)
+    .map((o) => o.plano);
 /**
  * O plano da parada. `saiuEm`: a hora em que a equipe liberou no minigame
  * (Infinity enquanto trabalha); o carro espera por ela e segue dali.
@@ -138,7 +145,28 @@ export function planoDe(k: number, p: ParadaNoPit, saiuEm?: number): PlanoDoPit 
   if (saiuEm === Infinity) return { ...p.plano, largou: Infinity, tDesliga: Infinity };
   // Liberou na hora de sempre: vale o plano que já espera o trânsito do pit lane.
   if (saiuEm !== undefined && Math.abs(saiuEm - p.plano.saiu) > 0.15 && !refeitos.has(p))
-    refeitos.set(p, planejar(doPit, k, p, p.vaga, 0, saiuEm));
+    refeitos.set(p, refazerParada(doPit, k, p, outrosBoxes(p), { liberado: saiuEm }));
   return refeitos.get(p) ?? p.plano;
+}
+const naFila = new WeakMap<ParadaNoPit, { largou: number; plano: PlanoDoPit }>();
+/**
+ * O plano de um colega que chega depois de você: se o minigame segura o seu carro além da hora
+ * marcada (`largou`; Infinity enquanto a equipe trabalha), ele espera a vaga atrás do box.
+ */
+export function planoDoColega(k: number, p: ParadaNoPit, minha: ParadaNoPit, largou: number) {
+  const { plano } = p;
+  const depois = p.vaga === minha.vaga && plano.naLinha > minha.plano.naLinha;
+  if (!depois || p.volta > minha.volta + 1 || plano.trabalho >= largou + 2) return plano;
+  const { fila = 0, trabalho = 0 } = esperaAVaga(LANE, plano, largou);
+  if (!fila) return plano;
+  const espera = { fila: Math.max(fila, plano.fila), trabalho };
+  if (largou === Infinity)
+    return { ...plano, ...espera, saiu: Infinity, largou, tDesliga: Infinity, saida: Infinity };
+  let feito = naFila.get(p);
+  if (feito?.largou !== largou) {
+    feito = { largou, plano: refazerParada(doPit, k, p, outrosBoxes(p), { espera }) };
+    naFila.set(p, feito);
+  }
+  return feito.plano;
 }
 export const ondeNoPit3D = (plano: PlanoDoPit, t: number) => noPlano(LANE, plano, t);

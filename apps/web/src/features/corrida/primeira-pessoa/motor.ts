@@ -144,6 +144,7 @@ import {
   noPitLane,
   ondeNoPit3D,
   planoDe,
+  planoDoColega,
   SESSOES,
 } from './corrida3d';
 import { RPM_MAX, RPM_SOBE, marchaCerta, rpmDe } from './cambio';
@@ -635,6 +636,12 @@ function saidaDoMeuBox(p: ParadaNoPit) {
   const liberado = agora.cena.liberado;
   return liberado === undefined ? Infinity : agora.trabalho + liberado;
 }
+/** O plano de cada carro com a hora do minigame: o seu sai quando a equipe solta, o colega espera. */
+function planoAgora(k: number, parada: ParadaNoPit, minha: ParadaNoPit | undefined) {
+  if (k === VOCE) return planoDe(k, parada, saidaDoMeuBox(parada));
+  if (!minha) return planoDe(k, parada);
+  return planoDoColega(k, parada, minha, planoDe(VOCE, minha, saidaDoMeuBox(minha)).largou);
+}
 /** Mede o carro e monta a equipe na vaga dela (uma vez, antes de a corrida aparecer). */
 function montarEquipeDoBox() {
   equipeDoBox = new EquipeNoBox3D({
@@ -650,12 +657,16 @@ function montarEquipeDoBox() {
 }
 const colegaNoBox: ColegaNoBox = { chega: 0, saiu: 0 };
 /** O outro carro da equipe, se ele usa o box colado na sua parada (em segundos dela). */
-function colegaDaParada(trabalho: number, saiu: number | undefined) {
+function colegaDaParada(
+  trabalho: number,
+  saiu: number | undefined,
+  minha: ParadaNoPit | undefined,
+) {
   const equipe = DTO.carros[VOCE]?.equipe;
   for (let k = 0; k < PARADAS.length; k += 1) {
     if (k === VOCE || DTO.carros[k]?.equipe !== equipe) continue;
     for (const parada of PARADAS[k] ?? []) {
-      const plano = planoDe(k, parada);
+      const plano = planoAgora(k, parada, minha);
       // Quem espera na fila só entra na vaga 2 s antes da equipe; os outros, freando.
       const chega = Math.max(plano.chegou, plano.trabalho) - 2 - trabalho;
       const sai = plano.largou - trabalho;
@@ -691,7 +702,7 @@ function equipeNoBox(p: ParadaNoPit | undefined) {
       feita?.cena ?? null,
       relogio - trabalho,
       largou,
-      colegaDaParada(trabalho, saiu),
+      colegaDaParada(trabalho, saiu, p),
     );
   }
   if (q) {
@@ -942,8 +953,8 @@ function moverCarro(
   lado: number,
   kmh: number,
   dt: number,
-  /** No pit lane: metros a partir da linha, onde fica o box e quanto ele entra na garagem. */
-  pit: { x: number; box: number; fundo?: number } | null,
+  /** No pit lane: metros a partir da linha, o box, quanto entra na garagem e onde espera a vaga. */
+  pit: { x: number; box: number; fundo?: number; fila?: number } | null,
 ) {
   let x: number, z: number, sPista: number, rumo: number | null;
   // Rede de segurança: número inválido nunca entra na cena (um NaN fica grudado nas molas e
@@ -967,8 +978,8 @@ function moverCarro(
   }
   const v = Math.max(1, kmh / 3.6);
   if (pit) {
-    const a = noPitLane(pit.x, pit.box, c.lado, pit.fundo);
-    const b = noPitLane(pit.x + 0.6, pit.box, c.lado, pit.fundo);
+    const a = noPitLane(pit.x, pit.box, c.lado, pit.fundo, pit.fila);
+    const b = noPitLane(pit.x + 0.6, pit.box, c.lado, pit.fundo, pit.fila);
     c.erro = undefined;
     delete c.sAlvoAntes;
     delete c.desvio;
@@ -1355,7 +1366,7 @@ function quadro(agora: number) {
         }
         if (relogio > parada.saida + 40) continue;
         // A sua saída do box é a da equipe (o minigame): o carro fica até ela liberar.
-        const plano = planoDe(k, parada, k === VOCE ? saidaDoMeuBox(parada) : undefined);
+        const plano = planoAgora(k, parada, minhaParada);
         if (relogio > plano.saida && plano.largou !== Infinity) {
           naRampaDoPit(k, parada.volta, plano, planos, noPit);
           continue;
@@ -1377,7 +1388,11 @@ function quadro(agora: number) {
       if (parada && noPit.has(c.k)) {
         const { onde, plano } = parada;
         c.p3 = (plano.volta - 1) * COMPRIMENTO + onde.x;
-        moverCarro(c, 0, 0, onde.v * 3.6, dt, { x: onde.x, box: plano.box });
+        moverCarro(c, 0, 0, onde.v * 3.6, dt, {
+          x: onde.x,
+          box: plano.box,
+          fila: plano.fila,
+        });
         if (c === eu) {
           kmh = onde.v * 3.6;
           limitador = limite;

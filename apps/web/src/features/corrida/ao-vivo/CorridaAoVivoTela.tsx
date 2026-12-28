@@ -1205,7 +1205,7 @@ export function CorridaAoVivoTela({
           if (desenho) desenho.kmh = onde.v * 3.6;
           if (dentroDoPit(lane, onde.x) > 0) {
             noPit.set(indice, {
-              ...pontoNoPit(pista, lane, comprimento, onde.x, parada.plano.box),
+              ...pontoNoPit(pista, lane, comprimento, onde.x, parada.plano.box, parada.plano.fila),
               trabalho: onde.trabalho,
               parado: onde.parado,
               limitador: onde.limitador,

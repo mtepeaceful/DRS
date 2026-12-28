@@ -114,6 +114,11 @@ describe('um rank só', () => {
 });
 
 describe('bônus dos baús', () => {
+  it('hoje nenhum lendário tem modelo, então a barra do Senna fica desligada', () => {
+    expect(lendarioDaVez({})).toBeNull();
+    expect(sortearBonus({ colecao: {}, semProjeto: 9 }, 'F1', () => 0).bonus).toBeNull();
+  });
+
   it('sem modelo pronto, nunca promete carro nem projeto', () => {
     const sortear = sorteador(3);
     let estado: { colecao: Record<string, number>; semProjeto: number } = {

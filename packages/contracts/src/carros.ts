@@ -17,6 +17,7 @@ import { type Colecao, sortearCosmetico } from './cosmeticos.js';
 import type { DivisaoDaCarreira } from './divisoes.js';
 import { type Nivel, REGRAS_DAS_EQUIPES } from './garagem.js';
 import type { Raridade } from './raridade.js';
+import { veiculoPronto } from './veiculos.js';
 
 /**
  * Os carros que a pessoa coleciona, do Kart à F1, e a regra de quem corre com
@@ -284,14 +285,12 @@ export function idDoProjeto(carro: CarroDoJogo) {
 /** O lendário que os projetos estão montando agora (null: tem todos, ou nenhum está pronto). */
 export function lendarioDaVez(
   colecao: Colecao | null | undefined,
-  veiculoPronto: (veiculo: string) => boolean,
+  pronto: (veiculo: string) => boolean = veiculoPronto,
 ): CarroDoJogo | null {
   return (
     CARROS.find(
       (carro) =>
-        carro.ehLendarioHistorico &&
-        veiculoPronto(carro.veiculo) &&
-        !((colecao?.[carro.id] ?? 0) > 0),
+        carro.ehLendarioHistorico && pronto(carro.veiculo) && !((colecao?.[carro.id] ?? 0) > 0),
     ) ?? null
   );
 }
@@ -330,10 +329,10 @@ export function sortearBonus(
   estado: { colecao: Colecao | null | undefined; semProjeto: number },
   liga: Categoria,
   sortear: () => number,
-  veiculoPronto: (veiculo: string) => boolean,
+  pronto: (veiculo: string) => boolean = veiculoPronto,
 ): { bonus: BonusDoBau | null; colecao: Colecao; semProjeto: number } {
   const colecao = estado.colecao ?? {};
-  const alvo = lendarioDaVez(colecao, veiculoPronto);
+  const alvo = lendarioDaVez(colecao, pronto);
   const chances = BONUS_DO_BAU[liga];
   const valor = sortear();
   const semProjeto = alvo ? estado.semProjeto + 1 : 0;

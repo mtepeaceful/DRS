@@ -654,6 +654,36 @@ export const DISPUTA = {
   /** Os erros já dão posições de graça: a disputa limpa pede um pouco mais (s). */
   maisDificil: 0.14,
 } as const;
+
+/**
+ * A disputa sem botão de defesa (versões 28 e 29): o carro da frente fecha a
+ * linha de dentro sozinho, e passar depende só da diferença de velocidade
+ * (motor, desgaste do pneu, bateria e Overtake). Não há sorte nem nota de piloto.
+ */
+export const DEFESA_AUTOMATICA = {
+  /** Onde é difícil passar (Mônaco), a linha interna vale mais. */
+  pistaDificil: 1.3,
+  /** O que a linha de dentro fechada pede a mais de quem ataca (s). */
+  segura: 0.12,
+} as const;
+
+/**
+ * Carro de jogador sem ordens (versões 28 e 29): depois de `folga` voltas sem
+ * mudar o motor, usar o Overtake ou chamar o box, o piloto só leva o carro e
+ * perde posições. Até onde cai depende do carro: o que não é melhor que os
+ * outros vai para o fundo; quanto mais perto da nota 100, mais na frente fica.
+ */
+export const SEM_ORDENS = {
+  folga: 2,
+  /** Em quantas voltas o ritmo cai. */
+  queda: 2,
+  /** O ritmo do fundo: o do carro nesta posição, de trás para a frente. */
+  carroDoFundo: 3,
+  /** O lugar em que a queda para: do carro comum e do carro nota 100. */
+  lugar: [20, 8],
+  /** Acima desse lugar, anda ainda mais devagar: estes pontos de ritmo a menos. */
+  caindo: 50,
+} as const;
 /** Pontos do lado na pista em cada volta (versões 26 e 27): um a cada ~0,9 s. */
 export const LADOS_DA_VOLTA = 96;
 /** Marcos de cada volta no motor em tempo real (a tela liga os carros por eles). */
@@ -801,6 +831,8 @@ export const decisaoDaVoltaSchema = z.object({
    * segundos desde o começo da volta do carro (sem o box). O lado é `defesa`.
    */
   defesaEm: z.number().min(0).max(600).optional(),
+  /** O box veio do plano da equipe, e não de um toque de quem joga (versões 28 e 29). */
+  doPlano: z.boolean().optional(),
 });
 
 export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
@@ -864,6 +896,8 @@ export const estadoDoCarroSchema = z.object({
   boost: z.boolean(),
   /** Asa danificada (bandeira preta e laranja) até parar no box. */
   dano: z.boolean().optional(),
+  /** Carro de jogador há voltas sem ordens: perde ritmo até a próxima (versões 28 e 29). */
+  semOrdens: z.boolean().optional(),
   /** Regras da temporada: o DRS está liberado para este carro na próxima volta. */
   drs: z.boolean().optional(),
   /** Regras da temporada: a asa abriu nesta volta, com esta qualidade (0 a 1). */
@@ -1282,6 +1316,17 @@ export interface PedidoDaCorridaAoVivo {
    * vem atrás aproveita (padrão: sim; as versões até 25 só somam o tempo).
    */
   errosNaPista?: boolean | undefined;
+  /**
+   * Defesa automática (com os erros na pista): sai o botão Defender, e a
+   * ultrapassagem depende só da diferença de velocidade (padrão: sim; as
+   * versões até 27 têm a defesa manual).
+   */
+  defesaAutomatica?: boolean | undefined;
+  /**
+   * Os carros de quem joga, pelo índice: sem ordens por algumas voltas, eles
+   * caem para o fundo (sem isto, como nas versões até 27, ninguém cai).
+   */
+  jogadores?: readonly number[] | undefined;
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
@@ -1348,6 +1393,10 @@ export class CorridaAoVivo {
   readonly tempoReal: boolean;
   /** Erros com lugar e duração e disputa em etapas (versões 26 e 27). */
   readonly errosNaPista: boolean;
+  /** Defesa automática, sem botão (versões 28 e 29). */
+  readonly defesaAutomatica: boolean;
+  /** Há quantas voltas cada carro de jogador está sem ordens (versões 28 e 29). */
+  private readonly semOrdens = new Map<number, number>();
   /** Os erros marcados para a volta e os que já aconteceram nela. */
   private readonly marcados = new Map<number, ErroMarcado[]>();
   private readonly deslizes = new Map<number, Deslize[]>();
@@ -1386,6 +1435,8 @@ export class CorridaAoVivo {
     this.overtakeNaPista = this.overtakeNaHora && (pedido.overtakeNaPista ?? true);
     this.tempoReal = this.overtakeNaPista && (pedido.tempoReal ?? true);
     this.errosNaPista = this.tempoReal && (pedido.errosNaPista ?? true);
+    this.defesaAutomatica = this.errosNaPista && (pedido.defesaAutomatica ?? true);
+    for (const indice of pedido.jogadores ?? []) this.semOrdens.set(indice, 0);
     this.dificuldadeDaPista = this.tempoReal
       ? (DIFICULDADE_DA_PISTA[pedido.circuito.id] ?? 0.5) +
         (this.errosNaPista ? DISPUTA.maisDificil : 0)
@@ -1765,6 +1816,7 @@ export class CorridaAoVivo {
       box,
       boost,
       ...(piloto.dano ? { dano: true } : {}),
+      ...((this.semOrdens.get(indice) ?? 0) >= SEM_ORDENS.folga ? { semOrdens: true } : {}),
       ...(this.desgasteDasPecas ? { pecas: this.pecasNaTela(piloto) } : {}),
       ...(this.temporada
         ? {
@@ -1829,6 +1881,41 @@ export class CorridaAoVivo {
     // Na chuva, errar pouco vale ritmo.
     const naChuva = (piloto.notas.consistencia - 50) * 0.03 * CHUVA_NOS_PESOS[clima];
     return carro + doPiloto + naChuva;
+  }
+
+  /** Uma ordem é mudar o motor, usar o Overtake ou chamar o box (null: não mandou nada). */
+  private contarOrdens(indice: number, decisao: DecisaoDaVolta | null) {
+    const paradas = this.semOrdens.get(indice);
+    if (paradas === undefined) return;
+    const mandou =
+      decisao !== null &&
+      ((decisao.box !== null && !decisao.doPlano) ||
+        decisao.boost ||
+        decisao.motor !== this.pilotos[indice]?.motor);
+    this.semOrdens.set(indice, mandou ? 0 : paradas + 1);
+  }
+
+  /** O ritmo na volta: o do carro ou, sem ordens, o que cai até o do fundo do grid. */
+  private ritmoComOrdens(indice: number, clima: Clima) {
+    const ritmo = this.ritmo(this.pilotos[indice] as Piloto, clima);
+    const demais = (this.semOrdens.get(indice) ?? 0) - SEM_ORDENS.folga;
+    if (demais <= 0) return ritmo;
+    const outros = this.pilotos
+      .filter((_, outro) => !this.semOrdens.has(outro))
+      .map((piloto) => this.ritmo(piloto, clima))
+      .sort((a, b) => a - b);
+    const fundo = outros[Math.min(outros.length, SEM_ORDENS.carroDoFundo) - 1];
+    const melhor = outros.at(-1);
+    if (fundo === undefined || melhor === undefined) return ritmo;
+    // Quanto o carro sobra: 0 se não é melhor que o melhor dos outros, 1 na nota 100.
+    const sobra = Math.min(1, Math.max(0, (ritmo - melhor) / Math.max(1, 100 - melhor)));
+    const [comum, nota100] = SEM_ORDENS.lugar;
+    const lugar = this.ordem.indexOf(indice) + 1;
+    const alvo =
+      fundo +
+      (melhor - fundo) * sobra -
+      (lugar < comum - (comum - nota100) * sobra ? SEM_ORDENS.caindo : 0);
+    return ritmo - Math.max(0, ritmo - alvo) * Math.min(1, demais / SEM_ORDENS.queda);
   }
 
   /** A volta 0: o grid, por ritmo e um pouco de sorte (a classificação). */
@@ -2196,7 +2283,12 @@ export class CorridaAoVivo {
     const automaticas = new Set<number>();
     const escolhas = this.pilotos.map((_, indice) => {
       const decisao = decisoes.get(indice);
-      if (decisao) return decisao;
+      if (decisao) {
+        if (decisao.box || (this.semOrdens.get(indice) ?? 0) < SEM_ORDENS.folga) return decisao;
+        // Sem ordens há voltas: a equipe chama para o box antes de o pneu furar.
+        const { box } = this.decisaoAutomatica(indice);
+        return box ? { ...decisao, box, doPlano: true } : decisao;
+      }
       automaticas.add(indice);
       return this.decisaoAutomatica(indice);
     });
@@ -2241,6 +2333,7 @@ export class CorridaAoVivo {
 
       const escolha = escolhas[indice] as DecisaoDaVolta;
       const sorte = this.sorte(volta, indice, 4);
+      if (!neutra) this.contarOrdens(indice, automaticas.has(indice) ? null : escolha);
       piloto.motor = escolha.motor;
       const motor = MOTOR[piloto.motor];
 
@@ -2426,7 +2519,7 @@ export class CorridaAoVivo {
       } else {
         tempo +=
           circuito.tempoDaVolta +
-          (70 - this.ritmo(piloto, clima)) * SEGUNDOS_POR_PONTO -
+          (70 - this.ritmoComOrdens(indice, clima)) * SEGUNDOS_POR_PONTO -
           (piloto.acerto ? piloto.acerto.ganho : ganhoDoAcerto(piloto.carro.montagem, circuito)) -
           (this.realista ? MOTOR_REALISTA[piloto.motor].ritmo : motor.ritmo) +
           RITMO_DO_PNEU[clima][piloto.composto] +
@@ -3694,9 +3787,11 @@ export class CorridaAoVivo {
         if (defesasNaZona.has(chaveDaDefesa)) {
           defesa = defesasNaZona.get(chaveDaDefesa) ?? null;
         } else {
-          defesa = this.defesaNaHora(volta, frente.indice, zona, t, defesas, mapa !== null);
+          defesa = this.defesaAutomatica
+            ? 'dentro'
+            : this.defesaNaHora(volta, frente.indice, zona, t, defesas, mapa !== null);
           defesasNaZona.set(chaveDaDefesa, defesa);
-          if (defesa !== null && mapa) {
+          if (defesa !== null && mapa && !this.defesaAutomatica) {
             const ateOFim = voltaLocal(aZona.fim - frente.x) / Math.max(1e-6, frente.v);
             frente.saidaRuimAte = agora + ateOFim + PILOTAGEM_REAL.saidaRuim;
             frente.piloto.bateria = Math.max(
@@ -3714,7 +3809,9 @@ export class CorridaAoVivo {
         if (mapa && antesDaFreada(aZona, carro.x)) {
           // Na chegada já põe o carro de lado, no lado livre: mostra que vai.
           if (comErros && distancia < 0.4) {
-            const livre = duelo.ataque[carro.indice] ?? (defesa === 'dentro' ? 'fora' : 'dentro');
+            const livre =
+              (this.defesaAutomatica ? undefined : duelo.ataque[carro.indice]) ??
+              (defesa === 'dentro' ? 'fora' : 'dentro');
             carro.ladoAlvo = (livre === 'dentro' ? -1 : 1) * DISPUTA.mostraOCarro;
             carro.ladoAte = agora + 0.8;
           }
@@ -3748,7 +3845,7 @@ export class CorridaAoVivo {
         const sorte = this.sorte(volta, carro.indice, 81 + zona)();
         // O atacante reage à defesa: vai pelo lado livre (por fora é mais difícil).
         // Quem joga escolhe o lado; contra a porta fechada quase não passa.
-        const escolhido = duelo.ataque[carro.indice];
+        const escolhido = this.defesaAutomatica ? undefined : duelo.ataque[carro.indice];
         const ladoDoAtaque: LadoDoDuelo = mapa
           ? (escolhido ?? (defesa === 'dentro' ? 'fora' : 'dentro'))
           : (escolhido ?? (this.sorte(volta, carro.indice, 84 + zona)() < 0.5 ? 'dentro' : 'fora'));
@@ -3769,14 +3866,20 @@ export class CorridaAoVivo {
         // Sem DRS em 2026 (volta real): a ajuda de quem ataca é só o Overtake e o vácuo.
         const drs =
           naReta && !mapa ? AJUDA_DO_DRS * Math.min(1.2, duelo.asas[carro.indice] ?? 0) : 0;
+        const semBateria = (mapa || naReta) && clipping[frente.indice] ? VULNERAVEL_NO_CLIPPING : 0;
         const precisa =
-          ((this.precisaParaPassar - drs - ajuda) * habilidade +
-            lado -
-            cruzando -
-            ((mapa || naReta) && clipping[frente.indice] ? VULNERAVEL_NO_CLIPPING : 0) +
-            (sorte - 0.5) * 0.3 +
+          ((this.defesaAutomatica
+            ? this.precisaParaPassar - ajuda + DEFESA_AUTOMATICA.segura
+            : (this.precisaParaPassar - drs - ajuda) * habilidade +
+              lado -
+              cruzando +
+              (sorte - 0.5) * 0.3) -
+            semBateria +
             margem +
-            this.dificuldadeDaPista) *
+            this.dificuldadeDaPista *
+              (this.defesaAutomatica && this.dificuldadeDaPista > 0
+                ? DEFESA_AUTOMATICA.pistaDificil
+                : 1)) *
           (mapa ? 0.35 : (PESO_DO_SETOR[zona] ?? 0.35));
         tentativa.melhor = Math.max(tentativa.melhor, ganho - precisa);
 
@@ -3784,6 +3887,7 @@ export class CorridaAoVivo {
         let tarde = false;
         if (
           comErros &&
+          !this.defesaAutomatica &&
           ganho <= precisa &&
           ganho > precisa - DISPUTA.freadaTardia * carro.ousadia &&
           defesa !== ladoDoAtaque
@@ -3816,7 +3920,7 @@ export class CorridaAoVivo {
         if (comErros && !tentativa.passou) {
           const vezes = carro.falhou?.alvo === frente.indice ? carro.falhou.vezes + 1 : 1;
           carro.falhou = { alvo: frente.indice, vezes };
-          if (vezes >= DISPUTA.desisteDepoisDe && carro.ousadia < 0.5) {
+          if (!this.defesaAutomatica && vezes >= DISPUTA.desisteDepoisDe && carro.ousadia < 0.5) {
             carro.desistiuAte = agora + DISPUTA.desistePor;
             carro.falhou = null;
           }
@@ -3830,7 +3934,8 @@ export class CorridaAoVivo {
           for (const outro of naOrdem) {
             if (outro === errado || outro.x > errado.x) continue;
             if ((errado.x - outro.x) / outro.v < 0.6) {
-              outro.ladoAlvo = -0.5;
+              // Quem errou fechando por dentro é passado por fora.
+              outro.ladoAlvo = this.defesaAutomatica && errado.ladoAlvo < 0 ? 0.5 : -0.5;
               outro.ladoAte = agora + 0.8;
             }
             if (outro.q <= errado.q || outro.passando === errado.indice) continue;

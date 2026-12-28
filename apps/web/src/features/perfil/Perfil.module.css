@@ -167,3 +167,14 @@
 .perdeu {
   color: var(--cor-texto-suave);
 }
+
+.nivel {
+  display: inline-block;
+  padding: 0.25em 0.7em;
+  border-radius: 999px;
+  background: rgb(255 211 107 / 0.16);
+  color: #ffd36b;
+  font-size: 0.34em;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}

@@ -786,7 +786,7 @@ export const TINTA_TRIBUTO: Tinta = {
   id: 'tributo-senna',
   equipe: 'mclaren',
   modelo: 'mcl40',
-  nome: { pt: 'Carro do Senna', en: 'Senna car' },
+  nome: { pt: 'Pintura do Senna', en: 'Senna livery' },
   corrida: { pt: 'Pintura secreta', en: 'Secret livery' },
   data: '1988-10-30',
   historia: {

@@ -54,6 +54,7 @@ export interface NovaCorrida {
    * 22/23 = Overtake pela distância na pista na linha (retardatário também conta).
    * 24/25 = motor em tempo real: passos de 0,1 s, ultrapassagem na hora em que abre, defesa.
    * 26/27 = erros com lugar e duração (zebra, travada, saída larga, rodada, muro) e disputa em etapas.
+   * 28/29 = defesa automática: passar depende só da velocidade; carro sem ordens cai para o fundo.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
@@ -83,7 +84,9 @@ export interface NovaCorrida {
     | 24
     | 25
     | 26
-    | 27;
+    | 27
+    | 28
+    | 29;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;
@@ -260,6 +263,8 @@ export interface CorridaRepository {
   /** Apaga a corrida em andamento, se ainda for a `id`. */
   apagarEmAndamento(usuarioId: string, id: string): Promise<void>;
   progresso(usuarioId: string): Promise<ProgressoGuardado | null>;
+  /** O XP de um perfil com email confirmado (0 para quem ainda não correu). */
+  xpDoApelido(apelido: string): Promise<number>;
   guardarProgresso(usuarioId: string, progresso: ProgressoGuardado): Promise<void>;
 
   guardar(corrida: NovaCorrida): Promise<{ id: string; criadaEm: Date }>;

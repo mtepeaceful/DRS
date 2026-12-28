@@ -374,8 +374,14 @@ export function quemCorre(
 ): QuemCorre {
   const carro = garagem.vagas[vaga] ?? null;
   const doJogo = carro && carroDoMontado(carro);
+  const liga = categoria ?? (modo === 'carreira' && divisao ? categoriaDaDivisao(divisao) : rank);
+  // Vaga vazia não impede de correr: vai o carro da liga (o Kart da escola, no começo).
+  if (!carro) {
+    const daLiga = carroEscalado(garagem, rank, { liga, pronto });
+    return daLiga ? { carro: daLiga } : { carro: null, motivo: 'sem-carro' };
+  }
   // O god mode corre com o que quiser, onde quiser.
-  if (!doJogo || carro.godMode) return carro ? { carro } : { carro, motivo: 'sem-carro' };
+  if (!doJogo || carro.godMode) return { carro };
 
   const situacao = situacaoNaPista(doJogo, rank, modo, { ...(divisao ? { divisao } : {}), pronto });
   if (!situacao.podeCorrer && situacao.motivo === 'rank-baixo' && doJogo.origem === 'bau') {
@@ -383,15 +389,14 @@ export function quemCorre(
   }
   if (situacao.podeCorrer && (!categoria || doJogo.categoria === categoria)) return { carro };
 
-  const liga = categoria ?? (modo === 'carreira' && divisao ? categoriaDaDivisao(divisao) : rank);
   const daLiga = carroEscalado(garagem, rank, { liga, pronto });
   if (!daLiga) return { carro: null, motivo: 'sem-carro' };
   if (garagem.vagas.includes(daLiga)) return { carro: daLiga };
 
-  // O carro da liga que ainda não está numa vaga leva o nome, a pintura e as peças do
-  // escolhido (as peças, se couberem).
-  const { nome, pintura, decalques, volante, pecas, acerto } = carro;
-  const seu = { ...daLiga, nome, pintura, volante, ...(decalques ? { decalques } : {}) };
+  // O carro da liga que ainda não está numa vaga leva a pintura e as peças do escolhido
+  // (as peças, se couberem), mas o nome é o dele: a tela diz qual carro corre.
+  const { pintura, decalques, volante, pecas, acerto } = carro;
+  const seu = { ...daLiga, pintura, volante, ...(decalques ? { decalques } : {}) };
   const comPecas = { ...seu, pecas, ...(acerto ? { acerto } : {}) };
   const cabe = inventario
     ? !problemaNoInventario(comPecas, inventario)

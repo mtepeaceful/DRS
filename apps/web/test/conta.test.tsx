@@ -131,7 +131,8 @@ describe('conta', () => {
     await pessoa.click(screen.getByRole('checkbox', { name: /newsletter/ }));
     await pessoa.click(screen.getByRole('button', { name: 'Criar conta' }));
 
-    await expect.poll(() => router.state.location.pathname).toBe('/conta');
+    await expect.poll(() => router.state.location.pathname).toBe('/boas-vindas');
+    await router.navigate('/conta');
     expect(await screen.findByRole('heading', { name: '@Mello' })).toBeInTheDocument();
     expect(screen.getByText(/^Você recebe a newsletter./)).toBeInTheDocument();
     // O apelido no topo abre o menu da conta: o perfil público vem primeiro.

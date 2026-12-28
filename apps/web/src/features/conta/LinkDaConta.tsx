@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
+import { useProgresso } from '../corrida/api';
 import { caminhoDoPerfil } from '../perfil/caminho';
 import { useSair, useUsuario } from './api';
 import styles from './LinkDaConta.module.css';
@@ -8,6 +9,7 @@ import styles from './LinkDaConta.module.css';
 const TEXTOS = {
   pt: {
     entrar: 'Entrar',
+    nivel: (nivel: number) => `Nível ${nivel}`,
     menuDaConta: (apelido: string) => `Menu da conta de @${apelido}`,
     perfil: 'Meu perfil',
     perfilDescricao: 'O seu carro e as suas corridas',
@@ -16,6 +18,7 @@ const TEXTOS = {
   },
   en: {
     entrar: 'Sign in',
+    nivel: (nivel: number) => `Level ${nivel}`,
     menuDaConta: (apelido: string) => `Account menu for @${apelido}`,
     perfil: 'My profile',
     perfilDescricao: 'Your car and your races',
@@ -38,6 +41,7 @@ export function LinkDaConta({
 }) {
   const t = useTextos(TEXTOS);
   const usuario = useUsuario();
+  const nivel = useProgresso(Boolean(usuario.data)).data?.nivel;
 
   if (usuario.isPending) {
     return null;
@@ -57,7 +61,8 @@ export function LinkDaConta({
     return (
       <>
         <Link to={caminhoDoPerfil(apelido)} className={className}>
-          @{apelido} · {t.perfil}
+          @{apelido}
+          {nivel !== undefined && ` · ${t.nivel(nivel)}`} · {t.perfil}
         </Link>
         <Link to="/conta" className={className}>
           {t.configuracoes}
@@ -66,10 +71,18 @@ export function LinkDaConta({
     );
   }
 
-  return <MenuDaConta apelido={apelido} className={className} />;
+  return <MenuDaConta apelido={apelido} nivel={nivel} className={className} />;
 }
 
-function MenuDaConta({ apelido, className }: { apelido: string; className?: string | undefined }) {
+function MenuDaConta({
+  apelido,
+  nivel,
+  className,
+}: {
+  apelido: string;
+  nivel?: number | undefined;
+  className?: string | undefined;
+}) {
   const t = useTextos(TEXTOS);
   const { pathname } = useLocation();
   const navegar = useNavigate();
@@ -103,11 +116,13 @@ function MenuDaConta({ apelido, className }: { apelido: string; className?: stri
         type="button"
         className={className}
         aria-label={t.menuDaConta(apelido)}
+        title={nivel === undefined ? undefined : t.nivel(nivel)}
         aria-expanded={aberto}
         aria-controls={painel}
         onClick={() => setAbertoEm(aberto ? null : pathname)}
       >
-        @{apelido}
+        <span className={styles.apelido}>@{apelido}</span>
+        {nivel !== undefined && <span className={styles.nivel}>{t.nivel(nivel)}</span>}
         <svg className={styles.seta} viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 4.5l3 3 3-3" />
         </svg>

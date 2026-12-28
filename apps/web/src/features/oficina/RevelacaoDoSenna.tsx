@@ -7,24 +7,24 @@ import { NOMES_DAS_RARIDADES } from './cartas';
 
 const TEXTOS = {
   pt: {
-    nome: 'Carro do Senna',
+    nome: 'Pintura do Senna',
     seu: 'É seu. O número 12 e as cores do capacete.',
     usar: 'Usar agora',
     mostrar: 'Mostrar para um amigo',
-    convite: 'Ganhei o carro do Senna no DRS!',
+    convite: 'Ganhei a Pintura do Senna no DRS!',
     outras: 'Ver as outras cartas',
   },
   en: {
-    nome: 'Senna car',
+    nome: 'Senna livery',
     seu: "It's yours. Number 12 and the helmet colours.",
     usar: 'Use it now',
     mostrar: 'Show a friend',
-    convite: 'I won the Senna car in DRS!',
+    convite: 'I won the Senna livery in DRS!',
     outras: 'See the other cards',
   },
 };
 
-/** A hora do prêmio máximo: o carro do Senna sozinho na tela. */
+/** A hora do prêmio máximo: a Pintura do Senna sozinha na tela. */
 export function RevelacaoDoSenna({ aoFechar }: { aoFechar: () => void }) {
   const t = useTextos(TEXTOS);
   const raridade = NOMES_DAS_RARIDADES[useIdioma()].mitica;

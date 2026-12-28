@@ -5,7 +5,6 @@ import {
   type CorridaAoVivoDTO,
   carroNaTela,
   carroParaCorrida,
-  carrosOficiais,
   circuitoDaCorrida,
   climasDaCorrida,
   type DecisaoDaClassificacao,
@@ -17,6 +16,10 @@ import {
   type GpNaTelaDTO,
   type GridOficialDTO,
   type AcertoDoCarro,
+  carroDoMontado,
+  divisaoDaCategoria,
+  pilotosDaLiga,
+  sementeDoGridDoMes,
   juntarDecisao,
   type LargadaDTO,
   type MudancaDaVoltaDTO,
@@ -172,16 +175,32 @@ export function largarNoNavegador(
   const clima = pedido.clima ?? 'pista';
   const voltasDaCorrida = voltasNaPista(pedido.circuito, pedido.tamanho);
   const climaDaLargada = climasDaCorrida(semente, circuito, voltasDaCorrida, clima)[0] ?? 'seco';
+  // Sem conta, a pessoa está no começo da escada: o grid é o da categoria do carro dela.
+  const pilotos = pilotosDaLiga(
+    {
+      divisao: divisaoDaCategoria(carroDoMontado(carro)?.categoria ?? 'F1'),
+      grid,
+      sementeDoGrid: sementeDoGridDoMes(new Date()),
+    },
+    { circuito, semente, clima: climaDaLargada, jaNaPista: 1 },
+  );
   const carros = [
     {
       ...paraLargada(meu, pedido.pneu, pedido.motor),
       ...(pedido.acerto ? { acerto: pedido.acerto } : {}),
     },
-    ...carrosOficiais(grid, circuito, semente, climaDaLargada, 1),
+    ...pilotos.map((piloto) => piloto.carro),
   ];
 
   const voltas = voltasDaCorrida;
-  let pedidoDoMotor: PedidoDaCorridaAoVivo = { semente, circuito, voltas, carros, clima };
+  let pedidoDoMotor: PedidoDaCorridaAoVivo = {
+    semente,
+    circuito,
+    voltas,
+    carros,
+    clima,
+    jogadores: [0],
+  };
   let motor = new CorridaAoVivo(pedidoDoMotor);
   const largada = motor.largada();
   const comClassificacao = pedido.classificacao !== false;
@@ -216,7 +235,7 @@ export function largarNoNavegador(
     voltas,
     tempoDaVolta: circuito.tempoDaVolta,
     clima,
-    carros: carros.map((item) => carroNaTela(item, null)),
+    carros: carros.map((item, indice) => pilotos[indice - 1]?.tela ?? carroNaTela(item, null)),
     voce: 0,
     rival: null,
     voltasDaCorrida: [largada],

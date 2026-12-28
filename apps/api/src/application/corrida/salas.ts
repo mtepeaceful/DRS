@@ -622,7 +622,8 @@ export class Salas {
     }
 
     const largada: LargadaGuardada = { grid: null, reacoes: {} };
-    const pedido = { semente, circuito, voltas, carros, clima };
+    const jogadores = [...indices.values()];
+    const pedido = { semente, circuito, voltas, carros, clima, jogadores };
     const motor = new CorridaAoVivo(pedido);
     motor.largada();
     const corrida: CorridaDaSala = {
@@ -677,6 +678,7 @@ export class Salas {
       clima: corrida.clima,
       ...(largada.grid ? { grid: largada.grid } : {}),
       luzes: { reacoes: largada.reacoes },
+      jogadores: [...corrida.indices.values()],
     };
   }
 

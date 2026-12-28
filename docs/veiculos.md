@@ -30,6 +30,9 @@ Na corrida, o campo `veiculo` do carro troca o F1 da equipe pelo veículo especi
 
 - **Lotus 98T, McLaren MP4/5 e Williams FW16:** Sketchfab, CC BY 4.0 (créditos em cada pasta). `scripts/importar-lendarios.mjs` acerta a escala pelo carro real, separa rodas e volante e tira as marcas de cigarro.
 - **Kart:** desenhado em código por `scripts/gerar-kart.mjs`.
+- **Carros de coleção (MP4/4, 2019 a 2025 e o grid de 2013):** Sketchfab, com autor e licença no `CREDITOS.txt` de cada pasta. As fichas ficam em `veiculos-da-colecao.ts` e as cores do 2D em `CORES_DA_COLECAO` (`garagem/sua-pintura.ts`).
+
+Um material com `mapaDeMetal: true` nos `extras` mantém as texturas de metal e aspereza do autor (a prata da Audi).
 
 ## O que o site garante sozinho
 

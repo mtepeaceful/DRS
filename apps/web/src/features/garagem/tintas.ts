@@ -58,6 +58,19 @@ export type Camada = Base &
 
 export type Acabamento = 'metalico' | 'acetinado' | 'fosco' | 'cromado' | 'iridescente';
 
+/**
+ * O brilho de cada acabamento: metal, aspereza e verniz (a camada de resina
+ * por cima da tinta). O fosco e o acetinado de verdade não levam verniz.
+ */
+export const ACABAMENTOS: Record<Acabamento, { metal: number; aspereza: number; verniz: number }> =
+  {
+    metalico: { metal: 0.55, aspereza: 0.28, verniz: 1 },
+    acetinado: { metal: 0.25, aspereza: 0.5, verniz: 0.12 },
+    fosco: { metal: 0, aspereza: 0.85, verniz: 0 },
+    cromado: { metal: 1, aspereza: 0.1, verniz: 0.4 },
+    iridescente: { metal: 0.6, aspereza: 0.22, verniz: 0.75 },
+  };
+
 export interface Tinta {
   id: string;
   /** O id da equipe na montagem (catalogo.ts). */
@@ -80,6 +93,8 @@ export interface Tinta {
    * em preto e branco fino (Cadillac e Haas), em que a cor exata se perde.
    */
   cinzas?: readonly [string, string];
+  /** O carro todo nesta cor, sem os patrocinadores nem o número que vieram nele. */
+  lisa?: string;
   /** Logos escuros e vermelhos do carro passam a esta cor. */
   logos?: string;
   /** Só os logos vermelhos (ou só os escuros) mudam de cor. */
@@ -778,18 +793,30 @@ export const TINTA_TRIBUTO: Tinta = {
     pt: 'Vermelho e branco como o carro do primeiro título, em 1988, e as cores do capacete na lateral. Uma homenagem ao Ayrton Senna.',
     en: 'Red and white like the car of the first title, in 1988, with the helmet colours down the side. A tribute to Ayrton Senna.',
   },
-  cores: [
-    ['#ff6400', '#d0021b'],
-    ['#095164', '#f4f4f2'],
-    ['#222053', '#f4f4f2'],
-  ],
-  logos: '#141414',
-  numero: '#141414',
+  cores: [],
+  lisa: '#f4f4f2',
   asas: '#d0021b',
+  rodas: '#d9b24a',
+  acabamento: 'metalico',
   desenho: [
-    { tipo: 'faixa', cor: '#ffd400', vista: 'lado', area: { x: [-1.6, 1.5], y: [0.5, 0.56] } },
-    { tipo: 'faixa', cor: '#009c3b', vista: 'lado', area: { x: [-1.6, 1.5], y: [0.44, 0.5] } },
-    { tipo: 'faixa', cor: '#1d3f9e', vista: 'lado', area: { x: [-1.6, 1.5], y: [0.38, 0.44] } },
+    // Vermelho na tampa do motor, no bico e na faixa de baixo; branco no meio.
+    { tipo: 'faixa', cor: '#d0021b', vista: 'lado', area: { x: [-2.8, -0.35], y: [0.62, 1.4] } },
+    { tipo: 'faixa', cor: '#d0021b', vista: 'cima', area: { x: [-2.8, -0.35] } },
+    { tipo: 'faixa', cor: '#d0021b', vista: 'lado', area: { x: [-2.8, 2.8], y: [0, 0.27] } },
+    { tipo: 'faixa', cor: '#d0021b', vista: 'lado', area: { x: [2.0, 2.8] } },
+    { tipo: 'faixa', cor: '#d0021b', vista: 'cima', area: { x: [2.0, 2.8] } },
+    // As faixas do capacete.
+    { tipo: 'faixa', cor: '#009c3b', vista: 'lado', area: { x: [-1.7, 1.5], y: [0.51, 0.55] } },
+    { tipo: 'faixa', cor: '#ffd400', vista: 'lado', area: { x: [-1.7, 1.5], y: [0.47, 0.51] } },
+    { tipo: 'faixa', cor: '#1d3f9e', vista: 'lado', area: { x: [-1.7, 1.5], y: [0.43, 0.47] } },
+    {
+      tipo: 'texto',
+      texto: '12',
+      cor: '#ffffff',
+      vista: 'lado',
+      italico: true,
+      area: { x: [-1.35, -0.75], y: [0.66, 0.92] },
+    },
   ],
   acento: '#ffd400',
   amostra: ['#d0021b', '#f4f4f2', '#ffd400'],

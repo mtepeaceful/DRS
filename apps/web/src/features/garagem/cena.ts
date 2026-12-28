@@ -1,3 +1,4 @@
+import type { DecalqueDTO, DecalquesDTO } from '@drs/contracts';
 import {
   Box3,
   Raycaster,
@@ -16,6 +17,7 @@ import {
   NeutralToneMapping,
   type Object3D,
   Matrix3,
+  Matrix4,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
@@ -51,7 +53,8 @@ import {
   versaoPronta,
   volantePronto,
 } from './modelo';
-import { aplicarTinta, revelado } from './tinta';
+import { type Adesivos, criarAdesivos } from './decalques';
+import { aplicarTinta, liberarAdesivos, recebeAdesivo, revelado } from './tinta';
 import type { CompostoDoPneu } from './pneu';
 import type { Tinta } from './tintas';
 import { tintaDoCarro } from './sua-pintura';
@@ -75,6 +78,8 @@ export interface Pintura {
   visual?: Partial<Visual> | undefined;
   /** Uma pintura especial do carro (tintas.ts); sem ela, a oficial. */
   tinta?: string | null | undefined;
+  /** Os adesivos por cima da pintura, de baixo para cima. */
+  decalques?: DecalquesDTO | undefined;
   /** O carro de onde vem o volante (montagem); sem ele, o do próprio carro. */
   volante?: ModeloDoSite | null | undefined;
 }
@@ -100,6 +105,9 @@ export interface PontoNaTela {
   visivel: boolean;
 }
 
+/** Um lugar na carroceria, nas medidas do carro montado. */
+export type Toque = Pick<DecalqueDTO, 'ponto' | 'normal'>;
+
 export interface Garagem {
   pintar: (pintura: Pintura) => void;
   abrirAsa: (aberta: boolean) => void;
@@ -108,6 +116,13 @@ export interface Garagem {
   /** Leva a câmera para perto do volante, no cockpit (ou de volta ao carro inteiro). */
   aproximarDoVolante: (perto: boolean) => void;
   projetar: (ponto: Ponto) => PontoNaTela;
+  /**
+   * O ponto da carroceria embaixo do dedo ou do ponteiro, para colar ou
+   * arrastar um adesivo. null fora do carro.
+   */
+  tocar: (toque: { clientX: number; clientY: number }) => Toque | null;
+  /** Prende a câmera enquanto um adesivo é arrastado. */
+  prenderCamera: (presa: boolean) => void;
   /** Leva a câmera a um dos ângulos prontos do modo foto. */
   vista: (angulo: Angulo) => void;
   /** Troca o que fica atrás do carro: o piso do estúdio, ou nada. */
@@ -270,7 +285,7 @@ const VISUAL_PADRAO: Visual = {
  * O carro baixado com as peças da montagem. Enquanto o modelo não chega, o
  * conjunto fica vazio: o palco mostra o aviso de carregamento.
  */
-function carro(pintura: Pintura, baixado: Group | null) {
+function carro(pintura: Pintura, baixado: Group | null, adesivos: Adesivos | null = null) {
   const visual = { ...VISUAL_PADRAO, ...pintura.visual };
 
   if (!baixado) {
@@ -289,8 +304,8 @@ function carro(pintura: Pintura, baixado: Group | null) {
   );
   montado.dobradica.name = 'dobradica';
   const tinta = tintaDa(pintura);
-  if (tinta) {
-    aplicarTinta(montado.conjunto, tinta);
+  if (tinta || adesivos) {
+    aplicarTinta(montado.conjunto, tinta, adesivos);
   }
   return montado;
 }
@@ -516,6 +531,24 @@ export function montarGaragem(
     renderizador.shadowMap.needsUpdate = true;
     pedido = true;
   };
+
+  // Os adesivos do carro no palco. Mudar o lugar de um deles não refaz nada.
+  let adesivos: Adesivos | null = null;
+  let decalquesNoPalco: DecalquesDTO | undefined;
+
+  function trocarAdesivos(decalques: DecalquesDTO | undefined) {
+    decalquesNoPalco = decalques;
+    if (!decalques || (decalques.camadas.length === 0 && !decalques.semOriginais)) {
+      const antigos = adesivos;
+      adesivos = null;
+      return antigos;
+    }
+    adesivos ??= criarAdesivos();
+    void adesivos.atualizar(decalques).then((chegou) => {
+      if (chegou) pedirQuadro();
+    });
+    return null;
+  }
 
   let atual = carro(pintura, null);
   let pinturaAtual = pintura;
@@ -925,6 +958,7 @@ export function montarGaragem(
     comparacao.conjunto = carro(
       { ...pinturaAtual, tinta: comparacao.tinta },
       melhorNaPlaca(pinturaAtual.modelo),
+      adesivos,
     ).conjunto;
     comparacao.conjunto.visible = false;
     afastar(comparacao.conjunto, explosao.fator);
@@ -1002,7 +1036,11 @@ export function montarGaragem(
     const angulo = atual.dobradica.rotation.z;
     cena.remove(atual.conjunto);
     paraLiberar.push(atual.conjunto);
-    atual = carro(nova, melhorNaPlaca(nova.modelo));
+    const semUso = trocarAdesivos(nova.decalques);
+    atual = carro(nova, melhorNaPlaca(nova.modelo), adesivos);
+    if (semUso) {
+      liberarAdesivos(semUso);
+    }
     atual.dobradica.rotation.z = angulo;
     afastar(atual.conjunto, explosao.fator);
     cena.add(atual.conjunto);
@@ -1104,17 +1142,46 @@ export function montarGaragem(
   const ponteiro = new Vector2();
   let dePerto: { distancia: number; girando: boolean } | null = null;
 
+  /** A primeira coisa do carro embaixo do ponteiro. */
+  function embaixoDe({ clientX, clientY }: { clientX: number; clientY: number }) {
+    const caixa = renderizador.domElement.getBoundingClientRect();
+    ponteiro.set(
+      ((clientX - caixa.left) / caixa.width) * 2 - 1,
+      -((clientY - caixa.top) / caixa.height) * 2 + 1,
+    );
+    raio.setFromCamera(ponteiro, camera);
+    return raio.intersectObject(atual.conjunto, true)[0];
+  }
+
+  function tocar(onde: { clientX: number; clientY: number }): Toque | null {
+    const achado = embaixoDe(onde);
+    const malha = achado?.object;
+    const direcao = achado?.normal ?? achado?.face?.normal;
+    if (
+      !achado ||
+      !direcao ||
+      !(malha instanceof Mesh) ||
+      Array.isArray(malha.material) ||
+      !recebeAdesivo(malha.material)
+    ) {
+      return null;
+    }
+    // Do mundo para o carro montado: a asa aberta ou a peça afastada não mudam o lugar.
+    const lugar = new Matrix4().fromArray(malha.userData.noCarro as number[]);
+    const ponto = malha.worldToLocal(achado.point.clone()).applyMatrix4(lugar);
+    const normal = direcao.clone().applyMatrix3(new Matrix3().getNormalMatrix(lugar)).normalize();
+    const curto = (valor: number) => Math.round(valor * 1000) / 1000;
+    return {
+      ponto: [curto(ponto.x), curto(ponto.y), curto(ponto.z)],
+      normal: [curto(normal.x), curto(normal.y), curto(normal.z)],
+    };
+  }
+
   function aoDuploClique(evento: MouseEvent) {
     if (pertoDoVolante) {
       return;
     }
-    const caixa = renderizador.domElement.getBoundingClientRect();
-    ponteiro.set(
-      ((evento.clientX - caixa.left) / caixa.width) * 2 - 1,
-      -((evento.clientY - caixa.top) / caixa.height) * 2 + 1,
-    );
-    raio.setFromCamera(ponteiro, camera);
-    const [toque] = dePerto ? [] : raio.intersectObject(atual.conjunto, true);
+    const toque = dePerto ? undefined : embaixoDe(evento);
 
     if (toque) {
       dePerto = {
@@ -1162,7 +1229,30 @@ export function montarGaragem(
 
   let trocaDeTinta = 0;
 
+  /** Só mudou o lugar, o tamanho ou a cor de um adesivo: o carro é o mesmo. */
+  function soMexeuNosAdesivos(nova: Pintura) {
+    const { decalques, ...resto } = nova;
+    const { decalques: antes, ...restoDeAntes } = pinturaAtual;
+    return (
+      adesivos !== null &&
+      decalques !== undefined &&
+      antes !== undefined &&
+      decalques.camadas.length + Number(decalques.semOriginais) > 0 &&
+      decalques.semOriginais === antes.semOriginais &&
+      JSON.stringify(resto) === JSON.stringify(restoDeAntes)
+    );
+  }
+
   function pintar(nova: Pintura) {
+    if (soMexeuNosAdesivos(nova)) {
+      pinturaAtual = nova;
+      if (nova.decalques !== decalquesNoPalco) {
+        trocarAdesivos(nova.decalques);
+        pedirQuadro();
+      }
+      return;
+    }
+
     const antiga = tintaDa(pinturaAtual);
     const tinta = tintaDa(nova);
     const mesmoCarro = nova.modelo === pinturaAtual.modelo;
@@ -1193,7 +1283,7 @@ export function montarGaragem(
         return;
       }
       revelado(tinta).value = 0;
-      const proximo = carro(nova, melhorNaPlaca(nova.modelo));
+      const proximo = carro(nova, melhorNaPlaca(nova.modelo), adesivos);
       // O shader da pintura é compilado antes de o carro entrar no palco.
       void renderizador
         .compileAsync(proximo.conjunto, camera, cena)
@@ -1401,6 +1491,10 @@ export function montarGaragem(
       void recipiente.requestFullscreen?.().catch(() => undefined);
     },
     vista,
+    tocar,
+    prenderCamera: (presa) => {
+      controles.enabled = !presa;
+    },
     fundo,
     fotografar,
     comparar,
@@ -1442,6 +1536,9 @@ export function montarGaragem(
       aviso.remover();
       selo?.remover();
       renderizador.setAnimationLoop(null);
+      if (adesivos) {
+        liberarAdesivos(adesivos);
+      }
       efeitos?.destruir();
       vigia.disconnect();
       observador.disconnect();

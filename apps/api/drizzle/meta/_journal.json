@@ -169,6 +169,13 @@
       "when": 1798464502575,
       "tag": "0023_guarda_a_copia_do_inventario",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798465134036,
+      "tag": "0024_guarda_as_trocas",
+      "breakpoints": true
     }
   ]
 }

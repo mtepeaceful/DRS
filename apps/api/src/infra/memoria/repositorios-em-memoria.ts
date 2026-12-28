@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
 import type { Carteira, CarteiraRepository } from '../../application/ports/carteira-repository.js';
+import type { NovaTroca, TrocaRepository } from '../../application/ports/troca-repository.js';
 import type {
   Candidato,
   CarreiraGuardada,
@@ -292,6 +293,88 @@ export class CarteiraRepositoryEmMemoria implements CarteiraRepository {
     this.carteiras.set(usuarioId, structuredClone(carteira));
 
     return structuredClone(resultado);
+  }
+}
+
+export class TrocaRepositoryEmMemoria implements TrocaRepository {
+  readonly trocas: (NovaTroca & { id: string; feitaEm: Date | null })[] = [];
+
+  constructor(
+    private readonly usuarios: () => UsuarioEmMemoria[],
+    private readonly carteiras: CarteiraRepositoryEmMemoria,
+  ) {}
+
+  private apelido(id: string) {
+    const usuario = this.usuarios().find((item) => item.id === id);
+    return usuario?.displayUsername ?? usuario?.username ?? '';
+  }
+
+  private aberta(id: string) {
+    return this.trocas.find((troca) => troca.id === id && troca.feitaEm === null);
+  }
+
+  async pessoa(apelido: string) {
+    const usuario = this.usuarios().find(
+      (item) => item.emailVerified && item.username === apelido.toLowerCase(),
+    );
+    return usuario ? { id: usuario.id, apelido: this.apelido(usuario.id) } : null;
+  }
+
+  async abertas(usuarioId: string) {
+    return this.trocas
+      .filter(
+        ({ deId, paraId, feitaEm }) =>
+          feitaEm === null && (deId === usuarioId || paraId === usuarioId),
+      )
+      .map(({ id, deId, paraId, da, quer }) => ({
+        id,
+        deId,
+        paraId,
+        da,
+        quer,
+        de: this.apelido(deId),
+        para: this.apelido(paraId),
+      }))
+      .reverse();
+  }
+
+  private contarFeitas(usuarioId: string, desde: Date) {
+    return this.trocas.filter(
+      ({ deId, paraId, feitaEm }) =>
+        feitaEm !== null && feitaEm >= desde && (deId === usuarioId || paraId === usuarioId),
+    ).length;
+  }
+
+  async feitas(usuarioId: string, desde: Date) {
+    return this.contarFeitas(usuarioId, desde);
+  }
+
+  async criar(troca: NovaTroca) {
+    this.trocas.push({ ...troca, id: randomUUID(), feitaEm: null });
+  }
+
+  async apagar(id: string) {
+    const aberta = this.aberta(id);
+    if (aberta) this.trocas.splice(this.trocas.indexOf(aberta), 1);
+  }
+
+  async fechar(id: string, desde: Date, mudar: Parameters<TrocaRepository['fechar']>[2]) {
+    const troca = this.aberta(id);
+    const de = troca && this.carteiras.carteiras.get(troca.deId);
+    const para = troca && this.carteiras.carteiras.get(troca.paraId);
+    if (!troca || !de || !para) return null;
+
+    const nova = mudar(troca, {
+      de: structuredClone(de),
+      para: structuredClone(para),
+      feitasDe: this.contarFeitas(troca.deId, desde),
+      feitasPara: this.contarFeitas(troca.paraId, desde),
+    });
+    this.carteiras.carteiras.set(troca.deId, structuredClone(nova.de));
+    this.carteiras.carteiras.set(troca.paraId, structuredClone(nova.para));
+    troca.feitaEm = new Date();
+
+    return structuredClone(nova.para);
   }
 }
 

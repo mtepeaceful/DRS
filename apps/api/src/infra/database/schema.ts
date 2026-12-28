@@ -219,6 +219,29 @@ export const inventariosComDefeito = pgTable('inventarios_com_defeito', {
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Os convites de troca de cartas entre amigos (`feitaEm` nulo: sem resposta). */
+export const trocasDeCartas = pgTable(
+  'trocas_de_cartas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    deId: text('de_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    paraId: text('para_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    /** A peça (`categoria:peça`) de quem convida e a que ela pede. */
+    da: varchar({ length: 60 }).notNull(),
+    quer: varchar({ length: 60 }).notNull(),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+    feitaEm: timestamp('feita_em', { withTimezone: true }),
+  },
+  (tabela) => [
+    index('trocas_de_cartas_de').on(tabela.deId),
+    index('trocas_de_cartas_para').on(tabela.paraId),
+  ],
+);
+
 /**
  * As corridas entre usuários (valendo pontos e desafios). Guarda só o que
  * refaz a simulação: pista, semente e os carros como estavam na largada.

@@ -6,7 +6,9 @@ import {
   pedidoDeEvolucaoSchema,
   painelDiarioSchema,
   pedidoDaRaridadeSchema,
+  pedidoDoTokenSchema,
   respostaDiariaSchema,
+  visualDoPerfilSchema,
 } from '@drs/contracts';
 import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -174,7 +176,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
         const { ligado } = godModeDe(usuario);
 
         try {
-          const { carteira, abertura, premio } = await executar(
+          const { carteira, abertura, premio, giro } = await executar(
             usuario.id,
             request.body as z.output<Corpo>,
             ligado,
@@ -184,6 +186,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
             diario: await progressao.painel(usuario.id),
             abertura,
             premio,
+            giro,
           };
         } catch (erro) {
           return responderErroDaGaragem(reply, erro);
@@ -203,6 +206,11 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   acaoDiaria('oferta', z.object({ id: z.string().max(100) }), (id, pedido, godMode) =>
     progressao.comprarOfertaDiaria(id, pedido.id, { godMode }),
   );
+
+  acaoDiaria('evento', semCorpo, (id) => progressao.pegarEvento(id));
+  acaoDiaria('girar', semCorpo, (id) => progressao.girar(id));
+  acaoDiaria('token', pedidoDoTokenSchema, (id, { token }) => progressao.usarToken(id, token));
+  acaoDiaria('visual', visualDoPerfilSchema, (id, visual) => progressao.usarVisual(id, visual));
 
   app.post(
     '/conta/oficina/usar',

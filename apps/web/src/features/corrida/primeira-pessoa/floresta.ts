@@ -5,7 +5,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista: os índices são sempre válidos */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CHAO, MEIA, N, PASSO, hora, meia } from './contexto';
+import { manchas, semVerso } from './folhagem';
+import { CHAO, MEIA, N, NOVO, PASSO, hora, meia } from './contexto';
 import { cena } from './cena';
 import { NOITE } from './ceu';
 import { texturaDeFoto } from './ativos3d';
@@ -23,27 +24,6 @@ export function animarFloresta(decorrido: number) {
 
 let semente = 20261222;
 const acaso = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
-const h2 = (x: number, z: number) => {
-  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
-/** Ruído suave (bosques e clareiras). */
-function manchas(x: number, z: number, escala: number) {
-  const gx = x / escala,
-    gz = z / escala;
-  const ix = Math.floor(gx),
-    iz = Math.floor(gz);
-  const fx = gx - ix,
-    fz = gz - iz;
-  const sx = fx * fx * (3 - 2 * fx),
-    sz = fz * fz * (3 - 2 * fz);
-  const a = h2(ix, iz),
-    b = h2(ix + 1, iz),
-    c = h2(ix, iz + 1),
-    d = h2(ix + 1, iz + 1);
-  return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
-}
-
 /** Sem foto (Médio): três pinheiros desenhados no navegador, no mesmo formato do atlas. */
 function pinheirosDesenhados() {
   const [c, g] = tela(512);
@@ -71,14 +51,15 @@ function pinheirosDesenhados() {
 }
 
 function materialDaArvore(mapa: THREE.Texture | null, celulas: number, inverter: boolean) {
-  const mat = new THREE.MeshStandardMaterial({
+  // No visual novo, sem reflexo do céu: ele cobria as folhas de cinza.
+  const mat = new (NOVO ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({
     map: mapa,
     alphaTest: 0.45,
     alphaToCoverage: MSAA,
     side: THREE.DoubleSide,
-    roughness: 0.95,
+    ...(NOVO ? {} : { roughness: 0.95 }),
     // As placas não têm sombra própria: um pouco de luz própria tira o "recorte preto".
-    emissive: new THREE.Color(NOITE ? '#000000' : '#0b1208'),
+    emissive: new THREE.Color(NOITE ? '#000000' : NOVO ? '#0d1409' : '#0b1208'),
   });
   mat.onBeforeCompile = (s) => {
     s.uniforms.vento = vento;
@@ -101,7 +82,23 @@ function materialDaArvore(mapa: THREE.Texture | null, celulas: number, inverter:
       );
   };
   // KTX2 vem com a origem no alto (a foto ficaria de cabeça para baixo na placa).
-  mat.customProgramCacheKey = () => `floresta-${celulas}-${inverter}`;
+  if (NOVO) {
+    const base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (s, r) => {
+      base.call(mat, s, r);
+      // De longe a foto reduzida perde folha e a copa vira farrapo preto: a borda é refeita
+      // na medida do ponto da tela, com um corte mais baixo quanto mais longe.
+      s.fragmentShader = semVerso(s.fragmentShader)
+        .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -1.0);')
+        .replace(
+          '#include <alphatest_fragment>',
+          `float corte = mix(0.45, 0.32, smoothstep(0.004, 0.03, fwidth(vMapUv.y)));
+        diffuseColor.a = clamp((diffuseColor.a - corte) / max(fwidth(diffuseColor.a), 0.05) + 0.5, 0.0, 1.0);
+        #include <alphatest_fragment>`,
+        );
+    };
+  }
+  mat.customProgramCacheKey = () => `floresta-${celulas}-${inverter}-${NOVO ? 1 : 0}`;
   return mat;
 }
 
@@ -141,6 +138,7 @@ function plantar(
     // Cada árvore com um tom (umas mais escuras, outras mais secas).
     const v = 0.7 + acaso() * 0.45;
     tom.setRGB(v * (0.95 + acaso() * 0.1), v, v * (0.9 + acaso() * 0.1));
+    if (NOVO) tom.multiply(new THREE.Color(0.72, 0.85, 0.5));
     if (hora === 'entardecer') tom.multiply(new THREE.Color(1.05, 0.95, 0.85));
     arv.setColorAt(k, tom);
   });
@@ -167,7 +165,7 @@ const FILEIRAS = QUALIDADE.fileirasDeArvores;
 if (FILEIRAS > 0 && !RUA && !AREIA) {
   const coniferas: Parameters<typeof plantar>[0] = [];
   const folhosas: Parameters<typeof plantar>[0] = [];
-  const fileiras = FLORESTA ? FILEIRAS : Math.ceil(FILEIRAS / 2);
+  const fileiras = FLORESTA || NOVO ? FILEIRAS : Math.ceil(FILEIRAS / 2);
   const cada = Math.max(1, Math.round(6 / PASSO));
   for (let i = 0; i < N; i += cada) {
     for (const l of [1, -1] as const) {
@@ -178,7 +176,7 @@ if (FILEIRAS > 0 && !RUA && !AREIA) {
         p.x += (acaso() - 0.5) * 4;
         p.z += (acaso() - 0.5) * 4;
         // Fora da floresta: bosques (manchas) com clareiras.
-        if (!FLORESTA && manchas(p.x, p.z, 90) < 0.55) continue;
+        if (!FLORESTA && manchas(p.x, p.z, 90) < (NOVO ? 0.36 : 0.55)) continue;
         const altura = FLORESTA ? 17 + acaso() * 10 : 11 + acaso() * 8;
         if (LIVRE(p.x, p.z) < MEIA + 10 + f * 2) continue;
         if (naAgua(p.x, p.z, 6) || !livreDeObra(p.x, p.z, 4)) continue;

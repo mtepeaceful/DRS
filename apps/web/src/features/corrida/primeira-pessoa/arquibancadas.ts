@@ -6,7 +6,7 @@ import { QUALIDADE } from './qualidade';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { equipePorId } from '../../montagem/catalogo';
 import { coresDosCarros } from '../cores';
-import { ALTURA, CHAO, ID, MEIA, N, PASSO, dados, em } from './contexto';
+import { ALTURA, CHAO, ID, MEIA, N, NOVO, PASSO, dados, em } from './contexto';
 import { DTO, EQUIPES } from './corrida3d';
 import { corDoNome, formaDaGaragem, type MedidaDaGaragem, PORTA } from './pit/garagens';
 import { cena, leve } from './cena';
@@ -34,6 +34,7 @@ import {
   ponto,
 } from './tracado3d';
 import { naAgua, std } from './chao';
+import { arquibancadaNova, type Modulo } from './arquibancada-nova';
 
 // ---------- boxes (garagens) e muro dos boxes ----------
 /** Cores de F1 para o público e os motorhomes (as garagens usam a cor de cada equipe). */
@@ -268,7 +269,9 @@ export const ARQUIBANCADAS: THREE.Matrix4[] = [];
     return paraTextura(c);
   })();
   const lugares = ARQUIBANCADAS;
-  const arquibancada = (centro: number, l: 1 | -1, amostras: number) => {
+  const novos: Modulo[] = [];
+  const arquibancada = (centro: number, l: 1 | -1, amostras: number, principal = false) => {
+    const grupo: { k: number; modulo: Modulo }[] = [];
     // Módulos de 14 m, de frente para a pista, atrás do muro.
     const passoMod = Math.max(1, Math.round(14 / PASSO));
     for (let k = -Math.floor(amostras / 2); k <= Math.floor(amostras / 2); k += passoMod) {
@@ -287,9 +290,30 @@ export const ARQUIBANCADAS: THREE.Matrix4[] = [];
       lugares.push(new THREE.Matrix4().compose(p, q2, new THREE.Vector3(14.5, 2.2, 14)));
       const fundo = ponto(i, l * (base + 7));
       ocupado.push({ x: fundo.x, z: fundo.z, r: 11 });
+      if (!NOVO) continue;
+      const lugar = lugares[lugares.length - 1]!;
+      // A principal tem dois andares, onde o de cima cabe: ele começa sobre a metade do de baixo.
+      const dois = principal && base + 28 < ateLado(l, i);
+      grupo.push({ k, modulo: { lugar, coberto: !dois, elevado: false, pontas: [] } });
+      if (!dois) continue;
+      const alto = lugar.clone().setPosition(ponto(i, l * (base + 11)).setY(11));
+      lugares.push(alto);
+      ocupado.push({ ...ponto(i, l * (base + 18)), r: 11 });
+      grupo.push({ k, modulo: { lugar: alto, coberto: true, elevado: true, pontas: [] } });
+    }
+    // Parede só na ponta do grupo (e onde um andar acaba).
+    for (const { k, modulo } of grupo) {
+      const tem = (outro: number) =>
+        grupo.some((g) => g.k === outro && g.modulo.elevado === modulo.elevado);
+      // Do lado esquerdo da pista o x do módulo anda com a corrida; do direito, ao contrário.
+      const pontas = [
+        ...(tem(k - passoMod) ? [] : [-0.5 * l]),
+        ...(tem(k + passoMod) ? [] : [0.5 * l]),
+      ];
+      novos.push({ ...modulo, pontas });
     }
   };
-  arquibancada(0, 1, de2(40));
+  arquibancada(0, 1, de2(40), true);
   for (const [, fracao] of dados.curvas) {
     const alvo = Math.round(fracao * A2);
     // O mesmo ápice do 2D (cenario.ts): a fração já é a da curva, só acerta o fundo dela.
@@ -302,6 +326,7 @@ export const ARQUIBANCADAS: THREE.Matrix4[] = [];
     }
     arquibancada(de2(melhor), foraDa(melhor), de2(16));
   }
+  if (NOVO) arquibancadaNova(novos, NOVO.assentos, sorteio);
   const concreto = std({ color: '#8a8d92', roughness: 0.9 });
   const arq = new THREE.InstancedMesh(estrutura, concreto, lugares.length);
   const rampa = new THREE.PlaneGeometry(1, 1)
@@ -330,6 +355,7 @@ export const ARQUIBANCADAS: THREE.Matrix4[] = [];
     x.castShadow = !leve;
     x.receiveShadow = true;
     x.userData.arquibancada = true;
-    cena.add(x);
+    // No visual novo quem desenha é arquibancada-nova.ts.
+    if (!NOVO) cena.add(x);
   }
 }

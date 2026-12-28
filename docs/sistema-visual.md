@@ -89,6 +89,10 @@ Para ver o resultado:
 
 Brilho do asfalto na tela que serviu de alvo (0 a 255): dia 80 a 125, contraluz 45 ou mais, molhado 35 a 70, noite 45 a 85. Um reflexo de luz forte dentro do trecho medido passa disso sem ser defeito.
 
+### Visual novo (`visual`, em `P/circuitos3d.ts`)
+
+Uma pista com o campo `visual` troca a cenografia inteira: grama em três tons com campos em volta, muro de uma cor só nas curvas e na reta (guard-rail no resto), pneus em 3D, arquibancadas com cadeiras (`P/arquibancada-nova.ts`), prédio dos boxes (`P/predio-dos-boxes.ts`), galpões e bosques no lugar dos prédios. Sem o campo, nada muda. Hoje só `catalunya` tem; traçado, física e pit stop são os mesmos nos dois casos.
+
 ## 3. Conferência antes de subir
 
 ```sh

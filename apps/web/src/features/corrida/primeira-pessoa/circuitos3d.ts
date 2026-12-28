@@ -25,6 +25,22 @@ export type Marco =
   /** A curva inclinada do antigo oval (a "Sopraelevata" de Monza). */
   | { tipo: 'oval-antigo'; de: number; ate: number; lado: LadoDoMarco; distancia: number };
 
+/** O visual novo (muros, arquibancadas, boxes e entorno mais perto dos circuitos de verdade). */
+export interface VisualNovo {
+  /** A grama perto da pista: viva, seca e o mato. */
+  grama: readonly [string, string, string];
+  /** Os campos em volta do circuito, longe da pista. */
+  campos: readonly [string, string, string, string];
+  /** A cor dos muros com propaganda. */
+  muro: string;
+  /** As cores das cadeiras das arquibancadas. */
+  assentos: readonly string[];
+  /** A faixa da testeira do prédio dos boxes. */
+  testeira: string;
+  /** Galpões no entorno (zona industrial em volta do circuito). */
+  galpoes: number;
+}
+
 export interface Circuito3D {
   /** Largura do asfalto (m) em pontos da volta: [fração, metros], interpolada. */
   largura: readonly (readonly [number, number])[];
@@ -37,6 +53,8 @@ export interface Circuito3D {
   /** Trechos com escape de asfalto pintado no lugar da brita. */
   escapeDeAsfalto?: readonly (readonly [number, number])[];
   marcos: readonly Marco[];
+  /** Só nas pistas que já têm o visual novo. */
+  visual?: VisualNovo;
 }
 
 export const CIRCUITOS_3D: Record<string, Circuito3D> = {
@@ -364,11 +382,19 @@ export const CIRCUITOS_3D: Record<string, Circuito3D> = {
     ],
     pit: 'direita',
     asfalto: [53, 52, 54],
-    zebra: ['#d21f26', '#f5d20a'],
+    zebra: ['#b3261f', '#dcdad3'],
     escapeDeAsfalto: [
       [0.13, 0.18],
       [0.69, 0.73],
     ],
+    visual: {
+      grama: ['#525c2b', '#77703f', '#37451f'],
+      campos: ['#77744a', '#8f8260', '#59622f', '#786650'],
+      muro: '#1b2338',
+      assentos: ['#a3262a', '#a3262a', '#b4b4b0', '#6f7278'],
+      testeira: '#c8102e',
+      galpoes: 34,
+    },
     marcos: [
       { tipo: 'placa', fracao: 0.151, lado: 'fora', texto: 'ELF' },
       { tipo: 'placa', fracao: 0.34, lado: 'fora', texto: 'REPSOL' },

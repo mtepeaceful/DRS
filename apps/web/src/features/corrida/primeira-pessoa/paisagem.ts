@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CHUVA, ID, MEIA, hora } from './contexto';
+import { CHAO, CHUVA, ID, MEIA, NOVO, hora } from './contexto';
 import { cena, leve, sorte } from './cena';
 import { HORIZONTE, NOITE } from './ceu';
 import { AMBIENTE } from './ambiente';
@@ -12,6 +12,8 @@ import { AREIA, FLORESTA, LIVRE, MARCA, RUA, livreDeObra, mx, mz, ocupado } from
 import { aguas, naAgua, std } from './chao';
 import { MSAA } from './muros';
 import { QUALIDADE } from './qualidade';
+import { materialDasPecas, Pecas } from './pit/pecas';
+import { manchas, semVerso } from './folhagem';
 import { MURO_MAIS_LONGE, QUANTAS, pontoPerto, sorteio } from './arquibancadas';
 
 /** Os prédios e barcos que ficaram na cena (letreiros e cabines em ambientacao.ts). */
@@ -107,7 +109,7 @@ function fachadaDe(tipo: TipoDePredio) {
   return { mapa: paraTextura(c), janelas: paraTextura(cj) };
 }
 {
-  const total = Math.round(QUANTAS[MARCA]!.predios * (leve ? 0.4 : 1));
+  const total = NOVO ? 0 : Math.round(QUANTAS[MARCA]!.predios * (leve ? 0.4 : 1));
   const porTipo: Record<TipoDePredio, THREE.BufferGeometry[]> = {
     vidro: [],
     concreto: [],
@@ -222,6 +224,42 @@ function fachadaDe(tipo: TipoDePredio) {
     pr.receiveShadow = true;
     pr.userData.predios = true;
     cena.add(pr);
+  }
+}
+if (NOVO) {
+  // Em volta do circuito: galpões baixos e compridos, em grupos, longe da pista.
+  const pecas = new Pecas();
+  const giro = new THREE.Matrix4();
+  const [x0, x1, z0, z1] = [CHAO.x0, CHAO.x1, CHAO.z0, CHAO.z1];
+  let feitos = 0;
+  for (let t = 0; t < NOVO.galpoes * 40 && feitos < NOVO.galpoes; t += 1) {
+    const x = x0 - 250 + sorteio() * (x1 - x0 + 500);
+    const z = z0 - 250 + sorteio() * (z1 - z0 + 500);
+    const [largo, alto, fundo] = [45 + sorteio() * 60, 7 + sorteio() * 5, 26 + sorteio() * 26];
+    const raio = Math.hypot(largo, fundo) / 2;
+    // Uma zona industrial de verdade tem quadras: só onde a mancha é alta.
+    if (manchas(x, z, 420) < 0.5 || LIVRE(x, z) < Math.min(119, 60 + raio)) continue;
+    if (naAgua(x, z, raio) || !livreDeObra(x, z, raio + 6)) continue;
+    const y = CHAO.plano ? CHAO.media : CHAO.H(x, z);
+    const parede = ['#c9cbcb', '#d8d5cc', '#aeb6bb', '#c2b8a6'][Math.floor(sorteio() * 4)]!;
+    const teto = ['#dfe1e1', '#b9bfc2', '#cfd2d2'][Math.floor(sorteio() * 3)]!;
+    giro.makeRotationY(0.52 + (sorteio() < 0.5 ? Math.PI / 2 : 0)).setPosition(x, y, z);
+    const caixa = (tam: [number, number, number], onde: [number, number, number], cor: string) =>
+      pecas.por(new THREE.BoxGeometry(...tam).translate(...onde).applyMatrix4(giro), cor);
+    caixa([largo, alto + 3, fundo], [0, (alto - 3) / 2, 0], parede);
+    caixa([largo + 0.8, 0.5, fundo + 0.8], [0, alto + 0.2, 0], teto);
+    caixa([largo + 0.1, 1.1, fundo + 0.1], [0, alto - 1.8, 0], '#4a5964');
+    for (let k = 0; k < 4; k += 1)
+      caixa([2.4, 0.9, fundo * 0.7], [largo * (k / 4 - 0.375), alto + 0.7, 0], '#a9b4ba');
+    ocupado.push({ x, z, r: raio });
+    feitos += 1;
+  }
+  if (!pecas.vazia) {
+    const m = new THREE.Mesh(pecas.juntar(), materialDasPecas({ roughness: 0.75 }));
+    m.castShadow = !leve;
+    m.receiveShadow = true;
+    m.userData.porAmostra = true;
+    cena.add(m);
   }
 }
 {
@@ -360,7 +398,7 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
     const copa = mergeGeometries(placas)!;
     const madeira = new THREE.InstancedMesh(
       mergeGeometries(madeiras)!,
-      std({ color: '#4d3a2a', roughness: 0.95, side: THREE.FrontSide }),
+      std({ color: NOVO ? '#403a31' : '#4d3a2a', roughness: 0.95, side: THREE.FrontSide }),
       quais.length,
     );
     const folhas = new THREE.InstancedMesh(
@@ -380,7 +418,10 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
       folhas.setMatrixAt(n, base);
       const hsl = { h: 0, s: 0, l: 0 };
       cores[k]!.getHSL(hsl);
-      folhas.setColorAt(n, new THREE.Color().setHSL(hsl.h + 0.04, 0.3, 0.55 + (hsl.l - 0.6) * 0.6));
+      folhas.setColorAt(
+        n,
+        new THREE.Color().setHSL(hsl.h + (NOVO ? -0.05 : 0.04), 0.3, 0.55 + (hsl.l - 0.6) * 0.6),
+      );
     });
     for (const x of [madeira, folhas]) {
       x.castShadow = true;
@@ -412,6 +453,40 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
     g.arc(x, y, 6 + sorte() * 10, 0, Math.PI * 2);
     g.fill();
   }
+  if (NOVO) {
+    // Copa em tufos, com vão entre eles e a luz por cima de cada um (a bola lisa parecia plástico).
+    let semente = 20261228;
+    const acaso = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+    g.clearRect(0, 0, 256, 256);
+    g.strokeStyle = '#3b332a';
+    for (const [x, y, w] of [
+      [128, 90, 9],
+      [80, 100, 5],
+      [178, 95, 5],
+    ] as const) {
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(128, 256);
+      g.quadraticCurveTo(128, 170, x, y);
+      g.stroke();
+    }
+    const tufos = Array.from({ length: 24 }, () => {
+      const a = acaso() * Math.PI * 2;
+      const r = Math.sqrt(acaso());
+      return { x: 128 + Math.cos(a) * r * 82, y: 98 + Math.sin(a) * r * 66, r: 17 + acaso() * 17 };
+    }).sort((a, b) => b.y - a.y);
+    for (const tufo of tufos)
+      for (let k = 0; k < 190; k += 1) {
+        const a = acaso() * Math.PI * 2;
+        const r = Math.pow(acaso(), 0.6) * tufo.r * 1.15;
+        const [dx, dy] = [Math.cos(a) * r, Math.sin(a) * r * 0.8];
+        const luz = 0.62 - (dy / tufo.r) * 0.42 - (tufo.y - 98) / 260 + acaso() * 0.35;
+        g.fillStyle = `rgb(${64 * luz},${76 * luz},${42 * luz})`;
+        g.beginPath();
+        g.ellipse(tufo.x + dx, tufo.y + dy, 1.6 + acaso() * 3, 1.2 + acaso() * 2, a, 0, 7);
+        g.fill();
+      }
+  }
   const t = paraTextura(c);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   // Três placas cruzadas (de perto parece menos "papelão" que duas).
@@ -430,16 +505,22 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
     alphaToCoverage: MSAA,
     side: THREE.DoubleSide,
   });
+  if (NOVO)
+    mat.onBeforeCompile = (s) => {
+      s.fragmentShader = semVerso(s.fragmentShader);
+    };
   const lugares: THREE.Matrix4[] = [];
   const cores: THREE.Color[] = [];
-  const total = Math.round(QUANTAS[MARCA]!.arvores * (leve ? 0.35 : 1));
+  const total = Math.round((NOVO ? 4200 : QUANTAS[MARCA]!.arvores) * (leve ? 0.35 : 1));
   let tentativas = 0;
-  while (lugares.length < total && tentativas < total * 10) {
+  while (lugares.length < total && tentativas < total * (NOVO ? 30 : 10)) {
     tentativas += 1;
     const p = pontoPerto(FLORESTA ? 260 : 420);
     const s = 9 + sorteio() * 11;
     // Fora do muro e do alambrado, com folga para a copa (metade da altura).
     const longe = LIVRE(p.x, p.z);
+    // Visual novo: bosques fechados com clareira entre um e outro, e só umas árvores soltas.
+    if (NOVO && manchas(p.x, p.z, 130) < 0.57 && sorteio() < 0.975) continue;
     if (
       longe < (FLORESTA ? MEIA + 14 : MEIA + 20) + s * 0.5 ||
       naAgua(p.x, p.z, s) ||
@@ -457,7 +538,7 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
       new THREE.Color().setHSL(
         AREIA ? 0.22 : 0.2 + sorteio() * 0.1,
         0.3,
-        (hora === 'entardecer' ? 0.42 : NOITE ? 0.3 : 0.62) + sorteio() * 0.18,
+        (NOVO ? -0.14 : 0) + (hora === 'entardecer' ? 0.42 : NOITE ? 0.3 : 0.62) + sorteio() * 0.18,
       ),
     );
   }
@@ -468,7 +549,7 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
   const onde = new THREE.Vector3();
   lugares.forEach((m, k) => {
     onde.setFromMatrixPosition(m);
-    (QUALIDADE.arvores3d && LIVRE(onde.x, onde.z) < 170 ? perto : longe).push(k);
+    (QUALIDADE.arvores3d && LIVRE(onde.x, onde.z) < (NOVO ? 60 : 170) ? perto : longe).push(k);
   });
   const arv = new THREE.InstancedMesh(geo, mat, Math.max(1, longe.length));
   arv.count = longe.length;

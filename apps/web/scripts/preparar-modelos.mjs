@@ -56,6 +56,14 @@ const TRIANGULOS_DA_LEVE = 8000;
 // com poucos lados, a roda bamboleia ao rolar (rodas-da-corrida.test.ts).
 // Pelo mesmo motivo, a borda do pneu quase não pode sair do lugar.
 const MINIMO_NA_RODA = { MAT_TIRE: 600, MAT_RIM: 200 };
+// Os carros de 2026 têm nomes próprios nos materiais (sidewall, tyre_sides, tread_medium...).
+// O pneu inteiro (lateral e banda) e o aro ficam com cerca disto por roda, e o pneu só pode
+// sair do lugar 0,3% do tamanho dele: com ~250 triângulos ele rolava facetado.
+const PNEU_2026 = /^(?!MAT_).*(sidewall|tire|tyre|tread)/i;
+const ARO_2026 = /wheel(_hub)?$/i;
+const TRIANGULOS_DO_PNEU = 1000;
+const TRIANGULOS_DO_ARO = 600;
+const ERRO_DO_PNEU = 0.003;
 // Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
 const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000 };
 const TEXTURA_DA_LEVE = 256;
@@ -420,6 +428,27 @@ async function completa(carro, arquivos) {
     return { nome, fonte, volante: await volante(documento, arquivos) };
 }
 
+/** O nome do material sem o número que o Blender põe no fim (tyre_sides.008). */
+const nomeDoMaterial = (parte) => (parte.getMaterial()?.getName() ?? '').replace(/\.\d+$/, '');
+
+/** O mínimo de triângulos de cada parte da roda de 2026, dividido pelo tamanho de cada uma. */
+function minimosDaRoda(malha) {
+    const minimos = new Map();
+    const partes = malha.listPrimitives().filter((parte) => parte.getIndices());
+    if (!partes.some((parte) => PNEU_2026.test(nomeDoMaterial(parte)))) return minimos;
+    for (const [quais, total] of [
+        [PNEU_2026, TRIANGULOS_DO_PNEU],
+        [ARO_2026, TRIANGULOS_DO_ARO],
+    ]) {
+        const grupo = partes.filter((parte) => quais.test(nomeDoMaterial(parte)));
+        const soma = grupo.reduce((n, parte) => n + parte.getIndices().getCount(), 0);
+        for (const parte of grupo) {
+            minimos.set(parte, (total * parte.getIndices().getCount()) / soma);
+        }
+    }
+    return minimos;
+}
+
 /**
  * Simplifica cada parte da malha até a fração pedida de triângulos. O modo
  * "Permissive" deixa juntar vértices nas costuras da textura: sem ele, as
@@ -428,6 +457,7 @@ async function completa(carro, arquivos) {
 function simplificar(fracao) {
     return (documento) => {
         for (const malha of documento.getRoot().listMeshes()) {
+            const roda = minimosDaRoda(malha);
             for (const parte of malha.listPrimitives()) {
                 const indices = parte.getIndices();
                 const posicao = parte.getAttribute('POSITION');
@@ -441,11 +471,8 @@ function simplificar(fracao) {
                     pontos.set(ponto, i * 3);
                 }
 
-                const material = parte
-                    .getMaterial()
-                    ?.getName()
-                    .replace(/\.\d+$/, '');
-                const minimo = (MINIMO_NA_RODA[material] ?? 1) * 3;
+                const material = nomeDoMaterial(parte);
+                const minimo = Math.ceil(MINIMO_NA_RODA[material] ?? roda.get(parte) ?? 1) * 3;
                 const alvo = Math.min(
                     indices.getCount(),
                     Math.max(minimo, Math.floor((indices.getCount() * fracao) / 3) * 3),
@@ -455,7 +482,11 @@ function simplificar(fracao) {
                     pontos,
                     3,
                     alvo,
-                    material === 'MAT_TIRE' ? 0.0015 : 0.05,
+                    material === 'MAT_TIRE'
+                        ? 0.0015
+                        : PNEU_2026.test(material)
+                          ? ERRO_DO_PNEU
+                          : 0.05,
                     ['Permissive'],
                 );
                 if (novos.length === 0) continue;

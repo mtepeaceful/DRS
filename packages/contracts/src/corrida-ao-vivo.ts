@@ -15,6 +15,7 @@ import {
   type Montagem,
   REGRAS_DAS_CATEGORIAS,
 } from './garagem.js';
+import { TAMANHO_DO_TEXTO_DOS_DECALQUES, textoDosDecalquesSchema } from './decalques.js';
 import { pinturaGuardavel } from './sua-pintura.js';
 import {
   dentroDaZona,
@@ -819,6 +820,8 @@ export interface CarroNaLargada {
   acerto?: AcertoDoCarro | undefined;
   /** A pintura da garagem (só para a tela; não muda a simulação). */
   pintura?: string | undefined;
+  /** Os adesivos da garagem (texto de decalquesParaTexto), também só para a tela. */
+  adesivos?: string | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -833,6 +836,7 @@ export const carroNaLargadaSchema = z.object({
   mecanicos: z.number().int().min(0).max(100).optional(),
   acerto: acertoDoCarroSchema.optional(),
   pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
+  adesivos: textoDosDecalquesSchema.optional(),
 });
 
 /** Como cada carro termina uma volta. */
@@ -990,6 +994,8 @@ export const carroNaTelaSchema = z.object({
     .optional(),
   /** A pintura da garagem do dono (sem: a cor da equipe). */
   pintura: z.string().max(60).optional(),
+  /** Os adesivos da garagem do dono (texto de decalquesParaTexto). */
+  adesivos: z.string().max(TAMANHO_DO_TEXTO_DOS_DECALQUES).optional(),
   /** A nota dos mecânicos (o ritmo do Pit Pop). */
   mecanicos: z.number().int().min(0).max(100).optional(),
   /** A ficha resumida do carro (0 a 100), para o painel da corrida. */
@@ -1062,6 +1068,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
         }
       : null,
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
+    ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
     ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
     ficha: {
       reta: Math.round(carro.atributos.reta ?? 0),
@@ -4090,6 +4097,7 @@ export function paraLargada(
     ...(extras.piloto ? { piloto: extras.piloto } : {}),
     ...(extras.mecanicos === undefined ? {} : { mecanicos: extras.mecanicos }),
     ...(carro.pintura ? { pintura: carro.pintura } : {}),
+    ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
   };
 }
 

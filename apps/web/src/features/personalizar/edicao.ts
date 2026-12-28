@@ -6,25 +6,36 @@ import {
 } from '@drs/contracts';
 
 /**
- * O que a pessoa faz com os adesivos na garagem, com desfazer e refazer. Só
+ * O que a pessoa faz na tela de pintura e adesivos, com desfazer e refazer. Só
  * conta pura, para usar com useReducer: a tela e o 3D ficam de fora.
  *
  * Arrastar manda dezenas de mudanças por segundo. As seguidas do mesmo gesto
  * (`gesto`) contam como uma só, e o desfazer volta para antes dele.
  */
 
-export interface EdicaoDosAdesivos {
-  agora: DecalquesDTO;
+/** A aparência do carro: a pintura (null é a oficial) e os adesivos. */
+export interface Visual {
+  pintura: string | null;
+  decalques: DecalquesDTO;
+}
+
+export interface EdicaoDoVisual {
+  agora: Visual;
   /** A camada escolhida, ou null. */
   escolhida: number | null;
-  passado: readonly DecalquesDTO[];
-  futuro: readonly DecalquesDTO[];
+  passado: readonly Visual[];
+  futuro: readonly Visual[];
   gesto: string | null;
 }
 
-export type AcaoNosAdesivos =
-  | { tipo: 'colar'; arte: string; onde: Pick<DecalqueDTO, 'ponto' | 'normal'> }
-  | { tipo: 'mexer'; mudanca: Partial<Omit<DecalqueDTO, 'arte'>>; gesto?: string }
+export type AcaoNoVisual =
+  | { tipo: 'pintar'; pintura: string | null; gesto?: string }
+  | {
+      tipo: 'colar';
+      arte: string;
+      onde: Pick<DecalqueDTO, 'ponto' | 'normal'> & Partial<Pick<DecalqueDTO, 'tamanho'>>;
+    }
+  | { tipo: 'mexer'; mudanca: Partial<DecalqueDTO>; gesto?: string }
   | { tipo: 'escolher'; camada: number | null }
   | { tipo: 'mover'; de: number; para: number }
   | { tipo: 'apagar' }
@@ -48,9 +59,11 @@ const AO_COLAR = {
 /** Perto do meio do carro, os dois lados se sobrepõem: ali não se repete. */
 const MEIO = 0.12;
 
-export function comecarEdicao(decalques: DecalquesDTO | undefined): EdicaoDosAdesivos {
+export function comecarEdicao(
+  visual: { pintura?: string | null; decalques?: DecalquesDTO | null | undefined } = {},
+): EdicaoDoVisual {
   return {
-    agora: decalques ?? semDecalques(),
+    agora: { pintura: visual.pintura ?? null, decalques: visual.decalques ?? semDecalques() },
     escolhida: null,
     passado: [],
     futuro: [],
@@ -58,19 +71,17 @@ export function comecarEdicao(decalques: DecalquesDTO | undefined): EdicaoDosAde
   };
 }
 
-export function editarAdesivos(
-  edicao: EdicaoDosAdesivos,
-  acao: AcaoNosAdesivos,
-): EdicaoDosAdesivos {
+export function editarVisual(edicao: EdicaoDoVisual, acao: AcaoNoVisual): EdicaoDoVisual {
   const { agora, escolhida, passado, futuro } = edicao;
-  const { camadas } = agora;
+  const { decalques } = agora;
+  const { camadas } = decalques;
 
   const guardar = (
-    novo: DecalquesDTO,
+    mudanca: Partial<Visual>,
     nova: number | null,
     gesto: string | null = null,
-  ): EdicaoDosAdesivos => ({
-    agora: novo,
+  ): EdicaoDoVisual => ({
+    agora: { ...agora, ...mudanca },
     escolhida: nova,
     // O mesmo gesto continua: o passado já tem como estava antes dele.
     passado:
@@ -79,26 +90,30 @@ export function editarAdesivos(
     gesto,
   });
 
+  const colar = (novas: DecalqueDTO[]): Partial<Visual> => ({
+    decalques: { ...decalques, camadas: novas },
+  });
+
   switch (acao.tipo) {
+    case 'pintar':
+      if (acao.pintura === agora.pintura) return edicao;
+      return guardar({ pintura: acao.pintura }, escolhida, acao.gesto ?? null);
     case 'colar': {
       if (camadas.length >= MAXIMO_DE_DECALQUES) return edicao;
       const nova: DecalqueDTO = {
         arte: acao.arte,
-        ...acao.onde,
         ...AO_COLAR,
+        ...acao.onde,
         espelhado: Math.abs(acao.onde.ponto[2]) > MEIO,
       };
-      return guardar({ ...agora, camadas: [...camadas, nova] }, camadas.length);
+      return guardar(colar([...camadas, nova]), camadas.length);
     }
     case 'mexer': {
       if (escolhida === null || !camadas[escolhida]) return edicao;
       return guardar(
-        {
-          ...agora,
-          camadas: camadas.map((camada, i) =>
-            i === escolhida ? { ...camada, ...acao.mudanca } : camada,
-          ),
-        },
+        colar(
+          camadas.map((camada, i) => (i === escolhida ? { ...camada, ...acao.mudanca } : camada)),
+        ),
         escolhida,
         acao.gesto ?? null,
       );
@@ -112,15 +127,15 @@ export function editarAdesivos(
       }
       const resto = camadas.filter((_, i) => i !== acao.de);
       return guardar(
-        { ...agora, camadas: [...resto.slice(0, acao.para), saiu, ...resto.slice(acao.para)] },
+        colar([...resto.slice(0, acao.para), saiu, ...resto.slice(acao.para)]),
         acao.para,
       );
     }
     case 'apagar':
       if (escolhida === null || !camadas[escolhida]) return edicao;
-      return guardar({ ...agora, camadas: camadas.filter((_, i) => i !== escolhida) }, null);
+      return guardar(colar(camadas.filter((_, i) => i !== escolhida)), null);
     case 'carro-limpo':
-      return guardar({ ...agora, semOriginais: acao.ligado }, escolhida);
+      return guardar({ decalques: { ...decalques, semOriginais: acao.ligado } }, escolhida);
     case 'desfazer': {
       const antes = passado.at(-1);
       if (!antes) return edicao;

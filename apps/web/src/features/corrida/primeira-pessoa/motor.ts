@@ -2,6 +2,7 @@
 // As partes da cena ficam em módulos próprios (contexto, céu, pista, cenário, carros, câmeras,
 // efeitos); aqui fica a corrida: carros na pista, relógio, painel, Pit Pop e o laço.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import { decalquesDeTexto } from '@drs/contracts';
 import * as THREE from 'three';
 import type { ModeloDoSite } from '../../garagem/modelos';
 import './estilo.css';
@@ -52,6 +53,7 @@ import type { ColegaNoBox } from './pit/tipos';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
 import { carroDaEquipe } from '../../garagem/modelos';
+import { type Adesivos, criarAdesivos } from '../../garagem/decalques';
 import { paletaDaPintura } from '../../garagem/paleta';
 import { pintarVeiculo } from '../../garagem/pintura-do-veiculo';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
@@ -609,7 +611,11 @@ function acharPitPop(p: ParadaNoPit | undefined) {
       volta: p.volta,
       trabalho,
       cena: new CenaDoPitPop({
-        foto: fotoDoCarro(EQUIPE, DTO.carros[VOCE]?.pintura ?? q.get('pintura')),
+        foto: fotoDoCarro(
+          EQUIPE,
+          DTO.carros[VOCE]?.pintura ?? q.get('pintura'),
+          DTO.carros[VOCE]?.adesivos ?? q.get('adesivos'),
+        ),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',
         base: p.parado,
@@ -1272,6 +1278,30 @@ let posDoFocoAntes = 0;
 let posDoFocoK = -1;
 // Alto e ultra: o rival que chega perto da câmera troca, uma vez, para o modelo completo
 // (o mesmo do seu carro). Um de cada vez, sem travar o quadro.
+/** Os adesivos de cada carro: o modelo leve e o completo usam os mesmos. */
+const adesivosProntos = new Map<string, Adesivos>();
+/** A pintura e os adesivos da garagem (de quem tiver), por cima do carro da equipe. */
+function pintarComoNaGaragem(
+  raiz: THREE.Object3D,
+  modelo: string,
+  {
+    pintura,
+    adesivos,
+  }: { pintura?: string | null | undefined; adesivos?: string | null | undefined },
+) {
+  const decalques = decalquesDeTexto(adesivos);
+  if (!pintura && !decalques) return;
+  let colados: Adesivos | undefined;
+  if (adesivos && decalques) {
+    colados = adesivosProntos.get(adesivos) ?? criarAdesivos(decalques);
+    adesivosProntos.set(adesivos, colados);
+  }
+  pintarVeiculo(raiz, {
+    tinta: pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null,
+    paleta: paletaDaPintura(pintura),
+    adesivos: colados,
+  });
+}
 let trocandoModelo = false;
 async function completarPerto() {
   if (trocandoModelo) return;
@@ -1285,9 +1315,7 @@ async function completarPerto() {
   try {
     const novo = await montarCarro(alvo.modelo, 0, 1, false, 'completo');
     cena.remove(novo.sombra);
-    const pintura = DTO.carros[alvo.k]?.pintura;
-    const tinta = pintura ? tintaDoCarro(pintura, alvo.modelo as ModeloDoSite) : null;
-    if (pintura) pintarVeiculo(novo.raiz, { tinta, paleta: paletaDaPintura(pintura) });
+    pintarComoNaGaragem(novo.raiz, alvo.modelo, DTO.carros[alvo.k] ?? {});
     const velho = alvo.raiz;
     Object.assign(alvo, {
       raiz: novo.raiz,
@@ -1844,9 +1872,11 @@ function medir() {
     const c = (await montarCarro(modelo, 0, 1, k === VOCE)) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
-    const pintura = DTO.carros[k]?.pintura ?? (k === VOCE ? q.get('pintura') : null);
-    const tinta = pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null;
-    if (pintura) pintarVeiculo(c.raiz, { tinta, paleta: paletaDaPintura(pintura) });
+    const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
+    pintarComoNaGaragem(c.raiz, modelo, {
+      pintura: DTO.carros[k]?.pintura ?? noLink('pintura'),
+      adesivos: DTO.carros[k]?.adesivos ?? noLink('adesivos'),
+    });
     vestirCarro(c);
     return c;
   };

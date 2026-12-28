@@ -5,11 +5,15 @@ import {
   COSMETICOS,
   cosmeticoPorId,
   cosmeticosQueFaltam,
+  decalquesDeTexto,
+  decalquesParaTexto,
   decalquesSchema,
   ganharCosmetico,
   MAXIMO_DE_DECALQUES,
   sortearCosmetico,
   temCosmetico,
+  soComOQueTem,
+  TAMANHO_DO_TEXTO_DOS_DECALQUES,
 } from '../src/index.js';
 
 const DECALQUE = {
@@ -86,5 +90,54 @@ describe('adesivos do carro', () => {
     );
     expect(cosmeticosQueFaltam({ pintura: null }, {})).toEqual([]);
     expect(cosmeticosQueFaltam({ pintura: 'tributo-senna' }, {})).toEqual([COSMETICO_DO_SENNA]);
+  });
+
+  it('tira só o que a pessoa não tem: as cores e os adesivos de todo mundo ficam', () => {
+    const carro = {
+      nome: 'Meu',
+      pintura: 'sua.ff8000.111114.f2f2f2.x.c.x.ffffff',
+      decalques: decalquesSchema.parse({
+        semOriginais: true,
+        camadas: [DECALQUE, { ...DECALQUE, arte: 'numero-12', acabamento: 'metalico' }],
+      }),
+    };
+    expect(soComOQueTem(carro, {})).toEqual({
+      nome: 'Meu',
+      pintura: 'sua.ff8000.111114.f2f2f2.x.p.x.ffffff',
+      decalques: {
+        semOriginais: true,
+        camadas: [{ ...DECALQUE, arte: 'numero-12', acabamento: null }],
+      },
+    });
+    expect(soComOQueTem({ pintura: 'tributo-senna' }, {})).toEqual({ pintura: null });
+    const dele = { pintura: 'tributo-senna' };
+    expect(soComOQueTem(dele, { [COSMETICO_DO_SENNA]: 1 })).toBe(dele);
+  });
+
+  it('vai e volta pelo texto do link, e recusa texto estragado', () => {
+    const cheio = decalquesSchema.parse({
+      semOriginais: true,
+      camadas: Array.from({ length: MAXIMO_DE_DECALQUES }, (_, i) => ({
+        arte: 'faixas-do-capacete',
+        ponto: [-1.234, 0.567, -0.789],
+        normal: [-0.12, 0.34, -0.93],
+        tamanho: 1.25,
+        giro: -170 + i,
+        opacidade: 0.85,
+        cor: '#a1b2c3',
+        acabamento: 'iridescente',
+        espelhado: i % 2 === 0,
+      })),
+    });
+    const texto = decalquesParaTexto(cheio) ?? '';
+    expect(texto.length).toBeLessThan(TAMANHO_DO_TEXTO_DOS_DECALQUES);
+    expect(decalquesDeTexto(texto)).toEqual(cheio);
+
+    expect(decalquesParaTexto(undefined)).toBeNull();
+    expect(decalquesParaTexto({ semOriginais: false, camadas: [] })).toBeNull();
+    expect(decalquesDeTexto('l')).toEqual({ semOriginais: true, camadas: [] });
+    for (const ruim of ['', 'z', 'o*drs', `${texto}*`, texto.replace('1250', '99x')]) {
+      expect(decalquesDeTexto(ruim)).toBeNull();
+    }
   });
 });

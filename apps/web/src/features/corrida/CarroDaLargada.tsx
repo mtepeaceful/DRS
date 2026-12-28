@@ -51,7 +51,8 @@ export function CarroDaLargada({
   const lido = useMemo(() => montagemDoCarro(carro), [carro]);
   const ficha = fichaComInventario(carro, useCarteira()?.inventario ?? null);
   const equipe = equipePorId(carro.base.equipe);
-  const pintura = lido && pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
+  const pintura =
+    lido && pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante, lido.decalques);
   const acerto = carro.acerto;
 
   return (

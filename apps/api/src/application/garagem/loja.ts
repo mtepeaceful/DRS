@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
   abrirBauGuardado,
+  cosmeticosQueFaltam,
   type AberturaDTO,
   atualizarTimers,
   type BauDeCorrida,
@@ -479,7 +480,8 @@ export class Loja {
 
   /**
    * Antes de guardar a garagem: cada carro novo precisa das peças compradas,
-   * da base liberada e, com as evoluções, caber no teto. Os carros que já
+   * da base liberada, da pintura e dos adesivos ganhos e, com as evoluções,
+   * caber no teto. Os carros que já
    * estavam guardados ficam como estão. As bases grátis ficam liberadas no uso.
    */
   async conferirGaragem(usuarioId: string, nova: GaragemDoUsuarioDTO) {
@@ -528,6 +530,13 @@ export class Loja {
             422,
             'PASSA_DO_TETO',
             `Com as evoluções, o carro "${carro.nome}" passa do teto de gastos.`,
+          );
+        }
+        if (cosmeticosQueFaltam(carro, inventario.colecao).length > 0) {
+          throw new ErroDaGaragem(
+            422,
+            'VISUAL_NAO_GANHO',
+            `O carro "${carro.nome}" usa uma pintura ou um adesivo que você ainda não ganhou.`,
           );
         }
       }

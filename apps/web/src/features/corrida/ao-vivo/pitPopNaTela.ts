@@ -16,10 +16,14 @@ const carregadas = new Map<string, HTMLImageElement>();
 
 /**
  * A foto de cima do carro da equipe (começa a baixar na hora; leve, ~30 KB).
- * Com a pintura da garagem, a foto é tirada no navegador e troca a da equipe
+ * Com a pintura ou os adesivos da garagem, a foto é tirada no navegador e troca a da equipe
  * assim que fica pronta.
  */
-export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarro {
+export function fotoDoCarro(
+  equipe: string,
+  pintura?: string | null,
+  adesivos?: string | null,
+): FotoDoCarro {
   const modelo = carroDaEquipe(equipe);
   const dados = (
     fotos as Record<string, { foto: string; proporcao: number; rodas: (number[] | null)[] }>
@@ -44,9 +48,11 @@ export function fotoDoCarro(equipe: string, pintura?: string | null): FotoDoCarr
       : reserva;
   });
   const foto: FotoDoCarro = { imagem, proporcao: dados.proporcao, rodas };
-  if (pintura && typeof Image !== 'undefined') {
+  if ((pintura || adesivos) && typeof Image !== 'undefined') {
     void import('../../garagem/fotografo')
-      .then(({ fotoDeCimaComTinta }) => fotoDeCimaComTinta(modelo, pintura))
+      .then(({ fotoDeCimaComTinta }) =>
+        fotoDeCimaComTinta(modelo, pintura ?? null, adesivos ?? null),
+      )
       .then((url) => {
         if (!url) return;
         const pintada = new Image();

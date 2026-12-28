@@ -122,8 +122,8 @@ export function OficinaPage() {
   const contador = useRef(0);
 
   const garagem = carroDaGaragem(meus);
-  const { equipe, montagem, tinta, volante } = garagem.lido;
-  const pintura = pinturaDe(equipe, montagem, tinta, volante);
+  const { equipe, montagem, tinta, volante, decalques } = garagem.lido;
+  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques);
   const componentes = COMPONENTES.map(({ id }) => ({
     id,
     pecas: pecasDoComponente(id, garagem, carteira, idioma),

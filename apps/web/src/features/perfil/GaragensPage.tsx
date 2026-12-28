@@ -1,4 +1,4 @@
-import { type CarroMontadoDTO, fichaDoCarro } from '@drs/contracts';
+import { type CarroMontadoDTO, decalquesParaTexto, fichaDoCarro } from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -185,7 +185,7 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
   const idioma = useIdioma();
   const pintura = nomeDaPintura(lido.tinta, idioma);
   const { modelo } = pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
-  const foto = useFotoDoLado(modelo, lido.tinta);
+  const foto = useFotoDoLado(modelo, lido.tinta, decalquesParaTexto(lido.decalques));
 
   return (
     <li className={styles.cartao} style={{ borderTopColor: lido.equipe.cor }}>

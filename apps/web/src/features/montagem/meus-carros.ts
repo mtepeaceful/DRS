@@ -4,7 +4,11 @@ import {
   carroMontadoSchema,
   type CarroMontadoDTO,
   completarVagas,
+  decalquesDeTexto,
+  type DecalquesDTO,
+  decalquesParaTexto,
   LIMITE_DE_CARROS,
+  soComOQueTem,
 } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -49,7 +53,9 @@ function lerMeusCarros(): MeusCarros {
     const { vagas, exposto } = salvo as Partial<MeusCarros>;
     const lidas = vazia().vagas.map((_, indice) => {
       const lido = carroMontadoSchema.safeParse(Array.isArray(vagas) ? vagas[indice] : null);
-      return lido.success ? lido.data : null;
+      if (!lido.success) return null;
+      // Sem conta não há baú: o que é prêmio não fica no carro.
+      return lido.data.godMode ? lido.data : soComOQueTem(lido.data, null);
     });
     const primeiro = lidas.findIndex(Boolean);
     const valido = typeof exposto === 'number' && lidas[exposto] ? exposto : null;
@@ -79,9 +85,12 @@ export function carroDaMontagem(
   godMode = false,
   ajustes: Ajustes = {},
   acerto: AcertoDoCarro | null = null,
+  decalques: DecalquesDTO | null = null,
 ): CarroMontadoDTO {
   // Os ajustes (ajuste-reta=100) vão junto com as peças; só valem no god mode.
   const parametros = paraParametros(equipe, montagem, tinta, volante, godMode ? ajustes : {});
+  // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
+  const adesivos = decalquesDeTexto(decalquesParaTexto(decalques));
   const pecas: Record<string, string> = {};
 
   for (const [chave, valor] of parametros) {
@@ -99,6 +108,7 @@ export function carroDaMontagem(
     volante: parametros.get('volante'),
     ...(godMode ? { godMode: true as const } : {}),
     ...(acerto ? { acerto } : {}),
+    ...(adesivos ? { decalques: adesivos } : {}),
   };
 }
 
@@ -108,6 +118,8 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
 
   if (carro.pintura) parametros.set('pintura', carro.pintura);
   if (carro.volante) parametros.set('volante', carro.volante);
+  const adesivos = decalquesParaTexto(carro.decalques);
+  if (adesivos) parametros.set('adesivos', adesivos);
   if (carro.acerto) parametros.set('acerto', textoDoAcerto(carro.acerto));
 
   return parametros;

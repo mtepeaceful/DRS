@@ -196,9 +196,22 @@ export function arteDoDecalque(arte: string) {
   return pronta;
 }
 
+/** O endereço do desenho, para uma <img> (os feitos aqui viram uma imagem na hora). */
+export async function enderecoDaArte(arte: string) {
+  if (PATROCINADORES.has(arte)) return enderecoDoPatrocinador(arte);
+  const desenho = await arteDoDecalque(arte);
+  return desenho instanceof HTMLCanvasElement ? desenho.toDataURL() : desenho.src;
+}
+
+function enderecoDoPatrocinador(arte: string) {
+  return `/decalques/${arte}.webp`;
+}
+
 async function preparar(arte: string) {
   const feito = feitoAqui(arte);
   if (feito) {
+    // Sem a fonte do site carregada, o texto sairia com outra letra.
+    await document.fonts?.load(FONTE.replace('{t}', '100')).catch(() => undefined);
     const tela = document.createElement('canvas');
     tela.width = feito.largura;
     tela.height = feito.altura;
@@ -213,7 +226,7 @@ async function preparar(arte: string) {
     throw new Error(`Adesivo sem desenho: ${arte}.`);
   }
   const imagem = new Image();
-  imagem.src = `/decalques/${arte}.webp`;
+  imagem.src = enderecoDoPatrocinador(arte);
   await imagem.decode();
   return imagem;
 }

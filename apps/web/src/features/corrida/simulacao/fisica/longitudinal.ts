@@ -20,8 +20,8 @@ const LARGADA = 1.7;
 export const arrasto = (mapa: MapaDaPista, v: number) =>
   (POTENCIA / (MASSA * mapa.topo)) * 0.85 * (v / mapa.topo) ** 2;
 
-/** O máximo que o carro freia (m/s²): a asa ajuda em alta velocidade. */
-export const freadaMaxima = (v: number, pneu: number) => (22 + 0.0033 * v * v) * pneu;
+/** O máximo que o carro freia (m/s²): a asa ajuda em alta velocidade, até uns 6 g. */
+export const freadaMaxima = (v: number, pneu: number) => Math.min(62, (22 + 0.0033 * v * v) * pneu);
 
 /** O máximo que ele acelera (m/s²): pneu na saída, potência no resto. */
 export const aceleracaoMaxima = (v: number, pneu: number, extra: number) =>

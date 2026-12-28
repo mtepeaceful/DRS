@@ -193,7 +193,7 @@ describe('sala ao vivo', () => {
       conectado: true,
       vaga: 0,
       problema: null,
-      carro: { nome: 'Carro de Mello' },
+      carro: { nome: 'Kart da escola' },
       perfil: { pontos: expect.any(Number), corridas: 0 },
     });
     expect(lobby.sala.jogadores[1]).toMatchObject({ apelido: 'Gabi', anfitriao: false });

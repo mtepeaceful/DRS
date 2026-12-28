@@ -1,0 +1,13 @@
+import { createContext, useContext } from 'react';
+
+/** O que a pista sabe da sua chegada, para o resultado comemorar: posições ganhas e quem ficou atrás. */
+export interface Chegada {
+  ganhou: number;
+  bateu: string | null;
+}
+
+export const ChegadaNaPista = createContext<Chegada | null>(null);
+
+export function useChegada() {
+  return useContext(ChegadaNaPista);
+}

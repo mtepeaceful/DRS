@@ -394,12 +394,17 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
       buscarJson(`${this.jolpica}.json`, calendario),
       buscarJson(`${this.jolpica}/driverStandings.json?limit=30`, classificacaoDePilotos),
       buscarJson(`${this.jolpica}/constructorStandings.json?limit=30`, classificacaoDeConstrutores),
-      buscarJson(`${this.jolpica}/last/results.json?limit=3`, ultimoResultado),
+      buscarJson(`${this.jolpica}/last/results.json?limit=30`, ultimoResultado),
     ]);
     const corridas = agenda.MRData.RaceTable.Races.map(paraCorrida);
     const tabelaDePilotos = pilotos.MRData.StandingsTable.StandingsLists[0];
     const tabelaDeConstrutores = construtores.MRData.StandingsTable.StandingsLists[0];
     const corridaAnterior = ultima.MRData.RaceTable.Races[0];
+    // Quem trocou de equipe no ano aparece na classificação com as duas, sem ordem de
+    // tempo: vale a da última corrida, como no grid.
+    const equipeDeHoje = new Map(
+      (corridaAnterior?.Results ?? []).map((r) => [nome(r.Driver), r.Constructor.name]),
+    );
     const proximaCorrida =
       corridas.find((corrida) => corrida.inicio > agora) ??
       (encerrada(corridas, agora)
@@ -415,7 +420,7 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
         id: linha.Driver.driverId,
         posicao: linha.position ?? indice + 1,
         nome: nome(linha.Driver),
-        equipe: linha.Constructors.at(-1)?.name ?? '',
+        equipe: equipeDeHoje.get(nome(linha.Driver)) ?? linha.Constructors.at(-1)?.name ?? '',
         pontos: linha.points,
         vitorias: linha.wins,
       })),

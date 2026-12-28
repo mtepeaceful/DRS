@@ -13,10 +13,8 @@ const TEXTOS = {
     titulo: 'Recompensas',
     combo: (combo: number) => `Combo máximo ×${combo}`,
     xp: (xp: number) => `+${xp} XP`,
-    creditos: (creditos: number) => `+${creditos} CR`,
-    missaoFeita: 'Contrato do dia',
-    sequencia: (dias: number, creditos: number) =>
-      `${dias} ${dias === 1 ? 'dia' : 'dias'} seguidos: +${creditos} CR`,
+    missaoFeita: 'Missão do dia',
+    sequencia: (dias: number) => `${dias} ${dias === 1 ? 'dia seguido' : 'dias seguidos'}!`,
     nivel: (nivel: number) => `Nível ${nivel}`,
     subiu: (nivel: number) => `Subiu para o nível ${nivel}!`,
     teto: 'Os créditos das conquistas de hoje já chegaram ao teto. O XP continua.',
@@ -25,9 +23,8 @@ const TEXTOS = {
     titulo: 'Rewards',
     combo: (combo: number) => `Best combo ×${combo}`,
     xp: (xp: number) => `+${xp} XP`,
-    creditos: (creditos: number) => `+${creditos} CR`,
-    missaoFeita: 'Daily contract',
-    sequencia: (dias: number, creditos: number) => `${dias}-day streak: +${creditos} CR`,
+    missaoFeita: 'Daily mission',
+    sequencia: (dias: number) => `${dias}-day streak!`,
     nivel: (nivel: number) => `Level ${nivel}`,
     subiu: (nivel: number) => `Level up: ${nivel}!`,
     teto: 'Today’s reward credits hit the cap. XP still counts.',
@@ -58,7 +55,6 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
         {t.titulo}
         <span className={styles.ganhos}>
           <strong>{t.xp(recompensas.xp)}</strong>
-          {recompensas.creditos > 0 && <strong>{t.creditos(recompensas.creditos)}</strong>}
         </span>
       </p>
       {recompensas.conquistas.length > 0 && (
@@ -84,9 +80,7 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
         );
       })}
       {recompensas.sequencia && (
-        <p className={styles.sequencia}>
-          🔥 {t.sequencia(recompensas.sequencia.dias, recompensas.sequencia.creditos)}
-        </p>
+        <p className={styles.sequencia}>🔥 {t.sequencia(recompensas.sequencia.dias)}</p>
       )}
       <div className={subiu ? styles.nivelSubiu : styles.nivel}>
         <span>{subiu ? t.subiu(progresso.nivel) : t.nivel(progresso.nivel)}</span>
@@ -114,13 +108,13 @@ const TEXTOS_DO_CHIP = {
     rotulo: 'Seu progresso',
     nivel: (nivel: number) => `Nível ${nivel}`,
     sequencia: (dias: number) => `🔥 ${dias} ${dias === 1 ? 'dia' : 'dias'}`,
-    missoes: (feitas: number, total: number) => `Contratos de hoje ${feitas}/${total}`,
+    missoes: (feitas: number, total: number) => `Missões de hoje ${feitas}/${total}`,
   },
   en: {
     rotulo: 'Your progress',
     nivel: (nivel: number) => `Level ${nivel}`,
     sequencia: (dias: number) => `🔥 ${dias}-day streak`,
-    missoes: (feitas: number, total: number) => `Today’s contracts ${feitas}/${total}`,
+    missoes: (feitas: number, total: number) => `Today’s missions ${feitas}/${total}`,
   },
 };
 

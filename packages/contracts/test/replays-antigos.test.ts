@@ -12,6 +12,7 @@ import {
   paraLargada,
   refazerCorridaAoVivo,
 } from '../src/index.js';
+import { REPLAYS_V26 } from './fixtures/replays-v26.js';
 import { REPLAYS_ATE_V11 } from './fixtures/replays-ate-v11.js';
 
 /**
@@ -115,5 +116,57 @@ describe('replays antigos', () => {
     expect(novo['interlagos-1-v10-auto']).not.toBe(GUARDADOS['interlagos-1-v10-auto']);
     // Sem as regras da temporada não existe o realista: as versões antigas seguem iguais.
     expect(novo['monza-7-v8-jogando']).toBe(GUARDADOS['monza-7-v8-jogando']);
+  }, 60_000);
+
+  it('as versões 26 e 27 (com a defesa manual) refazem iguais', () => {
+    const saida: Record<string, string> = {};
+    for (const id of ['interlagos', 'monza', 'monaco', 'spa']) {
+      const circuito = existe(circuitoDaCorrida(id));
+      for (const semente of [1, 7]) {
+        const meu = paraLargada(
+          {
+            id: 'voce',
+            nome: 'mclaren',
+            equipe: 'mclaren',
+            atributos: Object.fromEntries(ATRIBUTOS_DO_CARRO.map((item) => [item, 73])) as Record<
+              Atributo,
+              number
+            >,
+            montagem: montagemPadrao(),
+            estrategia: ESTRATEGIA_PADRAO,
+          },
+          'medio',
+          'normal',
+        );
+        const carros = [meu, ...carrosOficiais(gridDeReserva(), circuito, semente, 'seco', 1)];
+        const jogando: DecisaoDaVolta[] = Array.from({ length: 15 }, (_, v) => ({
+          box: v === 8 ? 'duro' : null,
+          motor: v % 3 === 0 ? 'ataque' : 'normal',
+          boost: v % 2 === 0,
+          overtakeEm: 5,
+          ...(v % 2 ? { defesa: v % 4 === 1 ? 'dentro' : 'fora', defesaEm: 10 } : {}),
+        }));
+        for (const [modo, lista] of [
+          ['auto', []],
+          ['jogando', jogando],
+        ] as const) {
+          const corrida = refazerCorridaAoVivo(
+            {
+              semente,
+              circuito,
+              voltas: 15,
+              carros,
+              clima: 'pista',
+              defesaAutomatica: false,
+              overtakeDaquiParaFrente: false,
+            },
+            0,
+            lista,
+          );
+          saida[`${id}-${semente}-${modo}`] = hash(JSON.stringify(corrida.historico));
+        }
+      }
+    }
+    expect(saida).toEqual(REPLAYS_V26);
   }, 60_000);
 });

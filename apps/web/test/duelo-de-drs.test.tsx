@@ -64,8 +64,8 @@ describe('Duelo de DRS na tela da corrida', () => {
     servidor.use(...corrida.rotas);
     const { usuario } = renderizar('/corrida');
 
+    await usuario.click(await screen.findByRole('button', { name: 'Personalizar' }));
     await usuario.selectOptions(await screen.findByLabelText('Pista'), 'monza');
-    await usuario.click(screen.getByRole('checkbox', { name: /Largar sem classificação/ }));
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
     await screen.findByRole('img', { name: /Mapa de/ }, { timeout: 8000 });
 

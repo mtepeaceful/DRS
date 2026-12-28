@@ -106,7 +106,7 @@ export const TEXTOS = {
     dica: 'Arraste no carro · puxe o canto para girar e aumentar',
     dicaNoToque: 'Um dedo arrasta · dois giram e aumentam',
     premio: 'Mítica · Prêmio máximo',
-    senna: 'Carro do Senna',
+    senna: 'Pintura do Senna',
     garantido: (n: number) => (n <= 1 ? 'Garantido no próximo baú!' : `Garantido em ${n} baús`),
     seu: 'É seu!',
     usar: 'Usar agora',
@@ -173,7 +173,7 @@ export const TEXTOS = {
     dica: 'Drag it on the car · pull the corner to turn and resize',
     dicaNoToque: 'One finger drags · two turn and resize',
     premio: 'Mythic · Top prize',
-    senna: 'Senna car',
+    senna: 'Senna livery',
     garantido: (n: number) =>
       n <= 1 ? 'Guaranteed in the next crate!' : `Guaranteed within ${n} crates`,
     seu: "It's yours!",

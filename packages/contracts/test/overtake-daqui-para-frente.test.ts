@@ -54,11 +54,28 @@ function mexeuNoPassado(
   return mudou;
 }
 
+const VERSAO_27 = { overtakeDaquiParaFrente: false, defesaAutomatica: false };
+
 describe('Overtake daqui para a frente', () => {
   it.each(CASOS)('apertar não muda o que já passou (semente %i, carro %i)', (...caso) => {
     expect(mexeuNoPassado(caso)).toBe(0);
     // As corridas guardadas antes disso continuam com o sorteio delas.
-    expect(mexeuNoPassado(caso, { overtakeDaquiParaFrente: false })).toBeGreaterThan(0);
+    expect(mexeuNoPassado(caso, VERSAO_27)).toBeGreaterThan(0);
+  });
+
+  it('depois de voltas sem ordens, apertar também não muda o começo da volta', () => {
+    let ligou = 0;
+    for (const volta of [5, 6, 7, 8]) {
+      const { sem, com } = comESem(pedido('losail', 8, { jogadores: [8] }), 8, volta, 40);
+      const antes = sem[volta]?.carros[8];
+      const depois = com[volta]?.carros[8];
+      if (!depois?.overtake) continue;
+      ligou += 1;
+      const desde = depois.overtake[0];
+      for (const [k, marco] of (depois.marcos ?? []).entries())
+        if (marco < desde - 0.2) expect(marco).toBeCloseTo(antes?.marcos?.[k] ?? 0, 2);
+    }
+    expect(ligou).toBeGreaterThan(0);
   });
 
   it('quem ainda gasta o da volta passada pode ligar outro quando ele acaba', () => {

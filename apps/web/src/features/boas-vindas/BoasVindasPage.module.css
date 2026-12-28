@@ -1,0 +1,75 @@
+.tela {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  min-height: 60vh;
+  text-align: center;
+}
+
+.sobretitulo {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cor-corrida);
+}
+
+.titulo {
+  font-size: clamp(2.2rem, 7vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.baus {
+  display: flex;
+  justify-content: center;
+  gap: clamp(10px, 4vw, 32px);
+}
+
+.baus svg {
+  width: clamp(84px, 22vw, 150px);
+  height: auto;
+  animation: flutua 2.4s ease-in-out infinite;
+}
+
+.baus svg:nth-child(2) {
+  animation-delay: 200ms;
+}
+
+.baus svg:nth-child(3) {
+  animation-delay: 400ms;
+}
+
+@keyframes flutua {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .baus svg {
+    animation: none;
+  }
+}
+
+.grande {
+  min-width: min(320px, 100%);
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+
+.discreto {
+  padding: 10px;
+  color: var(--cor-texto-suave);
+  font-weight: 700;
+}
+
+.nota {
+  color: var(--cor-texto-suave);
+  font-size: 0.85rem;
+}
+
+.erro {
+  color: var(--cor-perigo);
+}

@@ -2,8 +2,8 @@ import {
   type AcertoDoCarro,
   type CarroMontadoDTO,
   carroNaTela,
+  carroDoMontado,
   carroParaCorrida,
-  carrosOficiais,
   circuitoDaCorrida,
   Classificacao,
   climasDaCorrida,
@@ -11,6 +11,7 @@ import {
   type CorridaAoVivoDTO,
   type DecisaoDaClassificacao,
   type DecisaoDaVolta,
+  divisaoDaCategoria,
   ESTRATEGIA_PADRAO,
   type FimDaCorridaDTO,
   type GridOficialDTO,
@@ -20,8 +21,10 @@ import {
   paraLargada,
   type PedidoDaCorridaAoVivo,
   type PedidoDeLargadaDTO,
+  pilotosDaLiga,
   refazerCorridaAoVivo,
   type RespostaDaClassificacaoDTO,
+  sementeDoGridDoMes,
   type VoltaDaCorrida,
   voltasDaCorrida,
 } from '@drs/contracts';
@@ -61,14 +64,30 @@ export class Treino {
     const clima = pedido.clima ?? 'pista';
     const voltas = voltasDaCorrida(pedido.circuito, pedido.tamanho);
     const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
+    // Sem conta, a pessoa está no começo da escada: o grid é o da categoria do carro dela.
+    const pilotos = pilotosDaLiga(
+      {
+        divisao: divisaoDaCategoria(carroDoMontado(carro)?.categoria ?? 'F1'),
+        grid,
+        sementeDoGrid: sementeDoGridDoMes(new Date()),
+      },
+      { circuito, semente, clima: climaDaLargada, jaNaPista: 1 },
+    );
     const carros = [
       {
         ...paraLargada(meu, pedido.pneu, pedido.motor),
         ...(pedido.acerto ? { acerto: pedido.acerto } : {}),
       },
-      ...carrosOficiais(grid, circuito, semente, climaDaLargada, 1),
+      ...pilotos.map((piloto) => piloto.carro),
     ];
-    const doMotor: PedidoDaCorridaAoVivo = { semente, circuito, voltas, carros, clima };
+    const doMotor: PedidoDaCorridaAoVivo = {
+      semente,
+      circuito,
+      voltas,
+      carros,
+      clima,
+      jogadores: [0],
+    };
     const comClassificacao = pedido.classificacao !== false;
     const motor = new CorridaAoVivo(doMotor);
     this.corrida = {
@@ -82,7 +101,7 @@ export class Treino {
       voltas,
       tempoDaVolta: circuito.tempoDaVolta,
       clima,
-      carros: carros.map((item) => carroNaTela(item, null)),
+      carros: carros.map((item, indice) => pilotos[indice - 1]?.tela ?? carroNaTela(item, null)),
       voce: 0,
       rival: null,
       voltasDaCorrida: [motor.largada()],

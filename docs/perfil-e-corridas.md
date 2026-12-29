@@ -7,7 +7,7 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 - **Regras num lugar só:** `packages/contracts/src/garagem.ts` guarda as regras das peças (custo, nível de tecnologia, efeito nos atributos), o teto de gastos, a nota geral e o formato do carro montado. O site usa essas regras para montar o carro, e a API vai usar as mesmas para conferir um carro.
 - **Textos separados das regras:** nomes, descrições e o visual 3D de cada peça ficam em `apps/web/src/features/montagem/catalogo.ts` (e `catalogo.en.ts`).
 - **Seis atributos e uma nota geral:** reta, curvas, tração, frenagem, energia e confiabilidade, de 0 a 100. A nota geral é a média pelos pesos de `PESOS_DA_NOTA`.
-- **Até doze carros por pessoa** (`LIMITE_DE_CARROS`). Sem conta, ficam no navegador (`drs:meus-carros`); com conta, na tabela `garagens`, e o carro exposto aparece em `/perfil/@apelido`.
+- **Até 36 carros por pessoa** (`LIMITE_DE_CARROS`). Sem conta, ficam no navegador (`drs:meus-carros`); com conta, na tabela `garagens`, e o carro exposto aparece em `/perfil/@apelido`.
 
 ## O carro montado
 

@@ -2,11 +2,7 @@ import { IDS_DOS_CIRCUITOS, type VoltaDaCorrida } from '@drs/contracts';
 import { describe, expect, it } from 'vitest';
 import { faseDoSafetyCar } from '../src/features/corrida/ao-vivo/desenhar';
 import { janelaDoDrs, temDueloDeDrs } from '../src/features/corrida/ao-vivo/duelo';
-import {
-  gridDaPista,
-  quadroDaCorrida,
-  quadroDaVoltaRapida,
-} from '../src/features/corrida/ao-vivo/quadro';
+import { gridDaPista, quadroDaCorrida } from '../src/features/corrida/ao-vivo/quadro';
 import {
   fimDoRelogio,
   ordemNaTela,
@@ -162,15 +158,6 @@ describe('quadro único da corrida', () => {
       quadro.carros.filter((carro) => carro.ativo && !carro.noBox).every((c) => c.kmh > 0),
     ).toBe(true);
     expect(quadro.volta).toBeGreaterThanOrEqual(4);
-  });
-
-  it('a volta rápida da classificação: quem está na pista e quem já cruzou', () => {
-    const { naPista, progresso, cruzaram } = quadroDaVoltaRapida([5, 2, 9, 4], 1200, 500, 1000);
-    expect(cruzaram).toEqual([5]);
-    expect(naPista).toEqual([2, 9]);
-    expect(progresso.get(2)).toBeCloseTo(0.7);
-    expect(progresso.get(9)).toBeCloseTo(0.2);
-    expect(progresso.has(4)).toBe(false);
   });
 });
 

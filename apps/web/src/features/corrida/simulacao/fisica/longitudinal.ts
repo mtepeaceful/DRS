@@ -1,4 +1,4 @@
-import { SLIP_TRACTION_LOSS } from './curva-fechada';
+import { HAIRPIN_RUSH_CUT, SLIP_TRACTION_LOSS } from './curva-fechada';
 import { type MapaDaPista, trechoDe, valorEm } from './mapa-da-pista';
 
 /** Quanto mais fundo o piloto freia em cada modo do motor (1 = normal). */
@@ -16,6 +16,9 @@ const ANTECIPA = 0.15;
 const PEDAL = 0.35;
 /** Na largada o motor da corrida sai quase lançado: a arrancada é mais forte para não ficar longe. */
 const LARGADA = 1.7;
+
+/** Por mais corajoso que seja o piloto, ele conta com menos que o freio inteiro. */
+const FREIO_CONTADO = 0.98;
 
 /** O arrasto do ar (m/s²): no fim da reta come quase toda a potência. */
 export const arrasto = (mapa: MapaDaPista, v: number) =>
@@ -36,21 +39,36 @@ export interface Condicao {
   /** Metros longe do traçado ideal. */
   foraDaLinha: number;
   ousadia: number;
+  /** O que o piloto muda (1 = nada). */
+  piloto?: {
+    curva: number;
+    saida: number;
+    freada: number;
+    /** Quanto ele perde fora do traçado. */
+    foraDaLinha: number;
+  };
 }
 
 /** A velocidade que a curva aguenta para este carro, neste estado (m/s). */
 export function velocidadeDaCurva(mapa: MapaDaPista, i: number, c: Condicao) {
   const base = mapa.cornerTargetSpeed[i] ?? Infinity;
   if (base === Infinity) return Infinity;
-  const fora = PERDE_FORA_DA_LINHA * Math.min(1, c.foraDaLinha / 3.5);
-  return base * c.ritmo * (1 + PESO_DO_PNEU * (Math.sqrt(c.aderencia) - 1)) * (1 - fora);
+  const fora =
+    PERDE_FORA_DA_LINHA * Math.min(1, c.foraDaLinha / 3.5) * (c.piloto?.foraDaLinha ?? 1);
+  return (
+    base *
+    (c.piloto?.curva ?? 1) *
+    c.ritmo *
+    (1 + PESO_DO_PNEU * (Math.sqrt(c.aderencia) - 1)) *
+    (1 - fora)
+  );
 }
 
 /**
  * O lookahead da freada: a maior velocidade que o carro pode ter AQUI e ainda chegar
  * em cada curva à frente na velocidade dela. Pneu gasto freia menos, então o ponto de
  * freada vem antes; no ataque o piloto conta com um pouco mais de freio. `ganho` é a pressa
- * de quem está atrás do lugar dele: na curva fechada ela não conta, ou ele chega rápido demais.
+ * de quem está atrás do lugar dele: na curva fechada quase não conta, ou ele chega rápido demais.
  */
 export function velocidadeComFreada(
   mapa: MapaDaPista,
@@ -59,7 +77,9 @@ export function velocidadeComFreada(
   c: Condicao,
   ganho = 0,
 ) {
-  const freio = freadaMaxima(v, c.aderencia) * c.ousadia * 0.92;
+  const freio =
+    freadaMaxima(v, c.aderencia) *
+    Math.min(FREIO_CONTADO, c.ousadia * 0.92 * (c.piloto?.freada ?? 1));
   const olhar = (v * v) / (2 * Math.max(15, freio)) + 12;
   const trechos = Math.ceil(olhar / mapa.passo);
   const inicio = trechoDe(mapa, s);
@@ -68,7 +88,7 @@ export function velocidadeComFreada(
     const i = (inicio + k) % mapa.N;
     const curva = velocidadeDaCurva(mapa, i, c);
     if (curva === Infinity) continue;
-    const pressa = 1 + ganho * (1 - Math.min(1, (mapa.fechada[i] ?? 0) * 4));
+    const pressa = 1 + ganho * (1 - HAIRPIN_RUSH_CUT * Math.min(1, (mapa.fechada[i] ?? 0) * 4));
     menor = Math.min(menor, Math.sqrt(curva * curva + 2 * freio * k * mapa.passo) * pressa);
   }
   return menor;
@@ -124,6 +144,7 @@ export function acelerar(
   );
   const ar = arrasto(mapa, v);
   const freio = freadaMaxima(v, condicao.aderencia);
+  const saida = condicao.piloto?.saida ?? 1;
   const forca =
     aceleracaoMaxima(v, condicao.aderencia, p.potenciaExtra + 0.35 * pressa) *
     (p.largando ? LARGADA : 1) *
@@ -132,7 +153,7 @@ export function acelerar(
   // Pé progressivo: o acelerador não vai do zero ao fundo de uma vez.
   const cheio = forca + ar;
   let throttle = Math.max(0, Math.min(1, (a + ar) / cheio));
-  throttle = Math.min(throttle, pedais.throttle + dt / PEDAL);
+  throttle = Math.min(throttle, pedais.throttle + (dt / PEDAL) * saida);
   a = a > -ar ? throttle * cheio - ar : a;
   pedais.throttle = throttle;
   pedais.brake = a < -ar ? Math.min(1, (-a - ar) / Math.max(1, freio - ar)) : 0;

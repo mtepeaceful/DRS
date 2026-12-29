@@ -13,9 +13,14 @@ export const HAIRPIN_LATERAL_G = 2.3;
 export const HAIRPIN_SPEED_CURVE = 0.5;
 /** O carro já está na velocidade da curva tantos metros antes dela. */
 export const HAIRPIN_BRAKING_MARGIN = 6;
+/** Quanto some, na curva fechada, da pressa de quem está atrás do lugar dele (0 a 1). */
+export const HAIRPIN_RUSH_CUT = 0.3;
 
 /** Até onde o traçado é refeito antes e depois da curva fechada (m). */
 export const RACING_LINE_REACH = 70;
+
+/** Quanto a linha ideal puxa, na curva fechada, quem está atacando ou defendendo (0 a 1). */
+export const HAIRPIN_LINE_PULL = 0.6;
 
 /** De lado, na curva fechada, o carro anda no máximo isto (m/s) e com esta aceleração (m/s²). */
 export const MAX_LATERAL_SPEED = 1.5;
@@ -118,7 +123,7 @@ export interface CargaNaSaida {
 export function vontadeDeEscapar(c: CargaNaSaida) {
   const pe = entre01((c.throttle - 0.35) / 0.5);
   const risco =
-    0.18 +
+    0.26 +
     0.4 * Math.min(1.1, Math.max(0, c.desgaste)) +
     (c.ataque ? 0.28 : 0) +
     (c.molhado ? 0.2 : 0) +

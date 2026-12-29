@@ -8,11 +8,13 @@ import {
   type IdDoComponente,
   oficinaDe,
   pilotoDe,
+  pontosLivres,
 } from '@drs/contracts';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useUsuario } from '../conta/api';
+import { useProgresso } from '../corrida/progresso';
 import { useMensagemDaConta } from '../conta/mensagens';
 import type { Angulo, Garagem } from '../garagem/cena';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
@@ -132,7 +134,12 @@ export function OficinaPage() {
   const { usar } = useOficina();
   const acaoDiaria = useAcaoDiaria();
 
-  const [aba, setAba] = useState<Aba>('asa-dianteira');
+  // ?aba=pilotos vem da corrida (trocar o token, usar os pontos).
+  const [parametros] = useSearchParams();
+  const [aba, setAba] = useState<Aba>(
+    () => ABAS_DO_JOGO.find((id) => id === parametros.get('aba')) ?? 'asa-dianteira',
+  );
+  const nivel = useProgresso(Boolean(usuario.data)).data?.nivel ?? 1;
   const [chave, setChave] = useState<string | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [festa, setFesta] = useState<{ id: number; texto: string } | null>(null);
@@ -173,10 +180,10 @@ export function OficinaPage() {
   const ocupado =
     acaoDiaria.isPending || loja.isPending || usar.isPending || meus.carregando || baus !== null;
   const guardados = oficinaDe(carteira?.inventario).baus.length;
-  const trofeus = pilotoDe(carteira?.inventario).trofeus;
+  const { trofeus, pontos } = pilotoDe(carteira?.inventario);
   /** A bolinha verde de cada aba do jogo. */
   const chamam: Record<AbaDoJogo, boolean> = {
-    pilotos: trofeus > 0,
+    pilotos: trofeus > 0 || pontosLivres(nivel, pontos) > 0,
     trocas: trocas?.abertas.some(({ minha }) => !minha) === true,
     loja: false,
   };

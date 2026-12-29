@@ -65,6 +65,9 @@ export interface CameraQueSegue {
   centro: [number, number] | null;
   /** O zoom do quadro anterior (para a troca de vista andar junto com o zoom). */
   zoom?: number | null;
+  /** Para onde olhava e a quanto andava (mundo/s): separa carro rápido de troca de vista. */
+  base?: readonly [number, number];
+  ritmo?: number;
 }
 
 export function novaCameraQueSegue(): CameraQueSegue {
@@ -117,9 +120,16 @@ export function centroQueSegue(
       base[0] + estado.sobra[0] - antes[0],
       base[1] + estado.sobra[1] - antes[1],
     );
-    if (pulo > 40) estado.sobra = [antes[0] - base[0], antes[1] - base[1]];
+    // Em 4× ou 8× (ou com a tela engasgando) o carro anda mais que 40 num quadro só: isso não é
+    // pulo. Contava como um, a câmera ficava para trás a cada quadro e o carro saía da tela.
+    if (pulo > Math.max(40, 2.5 * (estado.ritmo ?? 0) * segundos))
+      estado.sobra = [antes[0] - base[0], antes[1] - base[1]];
     estado.sobra = [estado.sobra[0] * (1 - k), estado.sobra[1] * (1 - k)];
   }
+  if (estado.base && segundos > 0) {
+    estado.ritmo = Math.hypot(base[0] - estado.base[0], base[1] - estado.base[1]) / segundos;
+  }
+  estado.base = base;
   const centro: [number, number] = [base[0] + estado.sobra[0], base[1] + estado.sobra[1]];
   estado.centro = centro;
   return centro;

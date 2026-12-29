@@ -141,7 +141,8 @@ export class Classificacao {
       if (pegouAVermelha) tempo += EFEITOS_DA_CLASSIFICACAO.vermelha;
 
       // No limite: mais rápido, mas quem erra mais perde a volta pelo limite de pista.
-      const chanceDeAnular = 0.2 * (1.6 - (1.2 * notas.consistencia) / 100);
+      const precisao = this.pedido.carros[indice]?.modificadores?.vezes.desvioNoPico ?? 1;
+      const chanceDeAnular = 0.2 * (1.6 - (1.2 * notas.consistencia) / 100) * precisao;
       const anulada =
         decisao.volta === 'limite' && this.sorte(numero, indice, 11)() < chanceDeAnular;
       if (decisao.volta === 'limite') {

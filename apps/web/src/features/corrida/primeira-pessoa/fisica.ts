@@ -45,6 +45,8 @@ export interface Tracado {
   /** A linha ideal (m), lisa. */
   LX: Float64Array;
   LZ: Float64Array;
+  /** A linha antes de abrir as curvas fechadas: é nela que a volta real foi alinhada. */
+  LINHA_DO_ALINHAMENTO: { LX: Float64Array; LZ: Float64Array };
 }
 
 const G = 9.81;
@@ -122,24 +124,31 @@ export function tracadoEmMetros(
   const limite = MEIA.map(
     (m, i) => m - MEIO_CARRO - 0.4 + (RODA_NA_ZEBRA + 0.4) * Math.min(1, perto[i]! * 2),
   );
+  const primeira = linhaIdeal(X, Z, limite);
   const LINHA_LISA = suavizar(
     abrirCurvasFechadas(
       X,
       Z,
       limite,
-      linhaIdeal(X, Z, limite),
+      primeira,
       (i) => quantoFechada(curvaLisa[i]!),
       Math.round(RACING_LINE_REACH / PASSO),
     ),
     2,
     1,
   );
-  const lx = new Float64Array(N);
-  const lz = new Float64Array(N);
-  for (let i = 0; i < N; i += 1) {
-    lx[i] = X[i]! + TZ[i]! * LINHA_LISA[i]!;
-    lz[i] = Z[i]! - TX[i]! * LINHA_LISA[i]!;
-  }
+  const emMetros = (linha: Float64Array) => ({
+    LX: suavizar(
+      linha.map((d, i) => X[i]! + TZ[i]! * d),
+      2,
+      2,
+    ),
+    LZ: suavizar(
+      linha.map((d, i) => Z[i]! - TX[i]! * d),
+      2,
+      2,
+    ),
+  });
   return {
     N,
     PASSO,
@@ -151,8 +160,8 @@ export function tracadoEmMetros(
     curvaLisa,
     LINHA_LISA,
     MEIA,
-    LX: suavizar(lx, 2, 2),
-    LZ: suavizar(lz, 2, 2),
+    ...emMetros(LINHA_LISA),
+    LINHA_DO_ALINHAMENTO: emMetros(suavizar(primeira, 2, 1)),
   };
 }
 

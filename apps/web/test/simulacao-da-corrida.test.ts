@@ -1,3 +1,4 @@
+import { criarStats, resolverPiloto } from '@drs/contracts';
 import { describe, expect, it } from 'vitest';
 import { boxDaEquipe, equipesNaOrdem } from '../src/features/corrida/ao-vivo/box';
 import {
@@ -7,6 +8,7 @@ import {
   posicaoNoRelogio,
 } from '../src/features/corrida/ao-vivo/relogio';
 import { pistaDoCircuito } from '../src/features/corrida/pista';
+import type { ProvaDaSimulacao } from '../src/features/corrida/simulacao/contrato/comandos';
 import type { EventoDaSimulacao } from '../src/features/corrida/simulacao/contrato/eventos';
 import { CAMPO, lugarDoCarro, SINAL } from '../src/features/corrida/simulacao/contrato/snapshot';
 import { mapaDaPista, valorEm } from '../src/features/corrida/simulacao/fisica/mapa-da-pista';
@@ -37,8 +39,9 @@ function preparar(circuito: string) {
 }
 
 /** Roda `segundos` de corrida e devolve a foto de cada décimo e tudo o que aconteceu. */
-function rodar(circuito: string, segundos: number) {
-  const { corrida, prova, pista, mapa } = preparar(circuito);
+function rodar(circuito: string, segundos: number, pilotos?: ProvaDaSimulacao['pilotos']) {
+  const { corrida, prova: base, pista, mapa } = preparar(circuito);
+  const prova = pilotos ? { ...base, pilotos } : base;
   const voltas = corrida.voltasDaCorrida;
   const simulacao = new SimulacaoDaCorrida(prova);
   simulacao.receberVoltas(0, voltas, voltas.length);
@@ -58,7 +61,9 @@ function rodar(circuito: string, segundos: number) {
       const de = (antes[i] ?? 0) * mapa.comprimento + (antes[i + 1] ?? 0);
       const para = (dados[i] ?? 0) * mapa.comprimento + (dados[i + 1] ?? 0);
       const v = dados[i + CAMPO.velocidade] ?? 0;
-      maiorPulo = Math.max(maiorPulo, Math.abs(para - de - v * FIXED_DT));
+      // Por dentro de um grampo o carro anda poucos metros e avança mais na volta.
+      const anda = v * FIXED_DT * valorEm(mapa, mapa.avanco, dados[i + CAMPO.s] ?? 0);
+      maiorPulo = Math.max(maiorPulo, Math.abs(para - de - anda));
     }
     antes = dados;
     if (k % 6 === 0) fotos.push({ t: simulacao.relogio, dados });
@@ -96,7 +101,7 @@ describe('a física na linha ideal', () => {
     const { mapa } = preparar('monza');
     // A freada mais forte da volta: o ponto logo antes da curva mais lenta.
     const lenta = mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed));
-    const s = lenta * mapa.passo - 90;
+    const s = lenta * mapa.passo - 130;
     const base = { ritmo: 1, aderencia: 1, foraDaLinha: 0, ousadia: 1 };
     const pode = (muda: Partial<typeof base>) =>
       velocidadeComFreada(mapa, s, 85, { ...base, ...muda });
@@ -271,5 +276,53 @@ describe('o laço da simulação', () => {
     expect(errando).toBeGreaterThan(300);
     // Eram trancos de mais de 1 m num quadro só, dez vezes por segundo.
     expect(maior).toBeLessThan(0.45);
+  });
+});
+
+describe('o piloto na física', () => {
+  const todos = (valor: number) => resolverPiloto(criarStats(() => valor));
+
+  it('piloto neutro anda igual a antes, e o que tem controle segue melhor o traçado', () => {
+    const sem = rodar('interlagos', 40);
+    const pilotos = (valor: number) => Array.from({ length: sem.carros }, () => todos(valor));
+    const neutro = rodar('interlagos', 40, pilotos(50));
+    expect(neutro.fotos.at(-1)?.dados).toEqual(sem.fotos.at(-1)?.dados);
+    expect(neutro.eventos).toEqual(sem.eventos);
+
+    const longe = ({ fotos, mapa, carros }: typeof sem) => {
+      let soma = 0;
+      for (const { t, dados } of fotos) {
+        if (t < 20) continue;
+        for (let c = 0; c < carros; c += 1)
+          soma += Math.abs(
+            campo(dados, c, 'lateralOffset') - valorEm(mapa, mapa.ideal, campo(dados, c, 's')),
+          );
+      }
+      return soma;
+    };
+    expect(longe(rodar('interlagos', 40, pilotos(95)))).toBeLessThan(
+      longe(rodar('interlagos', 40, pilotos(10))),
+    );
+  });
+
+  it('quem freia melhor freia depois, e quem é da chuva perde menos aderência', () => {
+    const { mapa } = preparar('monza');
+    const s = mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed)) * mapa.passo - 130;
+    const pode = (valor: number) =>
+      velocidadeComFreada(mapa, s, 85, {
+        ritmo: 1,
+        aderencia: 1,
+        foraDaLinha: 0,
+        ousadia: 1,
+        piloto: { curva: 1, saida: 1, foraDaLinha: 1, freada: todos(valor).vezes.freada },
+      });
+    expect(pode(90)).toBeGreaterThan(pode(50));
+    const pneu = { composto: 'medio', desgaste: 0.2, temperatura: 98 } as const;
+    const { perdaNaChuva } = resolverPiloto(
+      criarStats(() => 50),
+      [{ id: 'rain-master', nivel: 1 }],
+    ).vezes;
+    expect(aderencia(pneu, 'forte', perdaNaChuva)).toBeGreaterThan(aderencia(pneu, 'forte'));
+    expect(aderencia(pneu, 'seco', perdaNaChuva)).toBe(aderencia(pneu, 'seco'));
   });
 });

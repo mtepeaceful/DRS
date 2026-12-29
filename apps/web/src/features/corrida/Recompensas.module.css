@@ -194,3 +194,29 @@
   color: #1f9d55;
   font-weight: 600;
 }
+
+.doPiloto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  font-size: 0.9rem;
+}
+
+.doPiloto ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0;
+  color: #35c97b;
+  font-weight: 700;
+  list-style: none;
+}
+
+.doPiloto a {
+  min-height: 32px;
+  color: inherit;
+  font-weight: 700;
+}

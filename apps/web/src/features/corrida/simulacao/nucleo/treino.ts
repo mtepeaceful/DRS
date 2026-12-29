@@ -19,6 +19,7 @@ import {
   type MudancaDaVoltaDTO,
   novaSemente,
   paraLargada,
+  pilotoDoJogador,
   type PedidoDaCorridaAoVivo,
   type PedidoDeLargadaDTO,
   pilotosDaLiga,
@@ -31,7 +32,7 @@ import {
 
 export type PedidoDoTreino = Pick<
   PedidoDeLargadaDTO,
-  'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima'
+  'circuito' | 'tamanho' | 'pneu' | 'motor' | 'clima' | 'dificuldade'
 > & {
   classificacao?: boolean;
   acerto?: AcertoDoCarro | undefined;
@@ -70,6 +71,7 @@ export class Treino {
         divisao: divisaoDaCategoria(carroDoMontado(carro)?.categoria ?? 'F1'),
         grid,
         sementeDoGrid: sementeDoGridDoMes(new Date()),
+        dificuldade: pedido.dificuldade,
       },
       { circuito, semente, clima: climaDaLargada, jaNaPista: 1 },
     );
@@ -77,6 +79,7 @@ export class Treino {
       {
         ...paraLargada(meu, pedido.pneu, pedido.motor),
         ...(pedido.acerto ? { acerto: pedido.acerto } : {}),
+        modificadores: pilotoDoJogador(undefined),
       },
       ...pilotos.map((piloto) => piloto.carro),
     ];

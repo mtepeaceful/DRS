@@ -1,7 +1,4 @@
 import {
-  animacaoDaSessao,
-  SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO,
-  VOLTA_DA_CLASSIFICACAO_NA_TELA,
   type CorridaAoVivoDTO,
   type DecisaoDaClassificacao,
   EFEITOS_DA_CLASSIFICACAO,
@@ -10,24 +7,35 @@ import {
   SESSOES_DA_CLASSIFICACAO,
   TEMPO_PARA_DECIDIR,
   circuitoDaCorrida,
+  VEICULO_PADRAO,
+  VEICULOS,
 } from '@drs/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
-import { boxDaEquipe, equipesNaOrdem, naVoltaRapida } from './box';
+import { escolhaDeQualidade, nivelDo3d } from '../../garagem/nivel-do-3d';
 import { cenarioDaPista, horaDaPista } from './cenario';
-import { lugarDoBox, pitDaPista, pontoNoPit } from './pit-lane';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import { mundoDa, pistaDoCircuito, pistaEmEscalaReal } from '../pista';
 import {
   type CameraDaCorrida,
   type CarroNoDesenho,
-  type CarroNoPit,
   desenharCorrida,
   ondeOCarroAparece,
+  vistaDaCamera,
 } from './desenhar';
 import { fotoDoCarro, fotosDoSolDoCarro } from './pitPopNaTela';
-import { veiculoDaCorrida } from './veiculo2d';
-import { quadroDaVoltaRapida } from './quadro';
+import { aproximacaoDaProva, ESCALA_DO_CARRO, medidas2d, veiculoDaCorrida } from './veiculo2d';
+import { abrirPonte, ehTeclaDo3D } from '../primeira-pessoa/ponte';
+import { nivelDaCorrida } from '../primeira-pessoa/nivel-da-corrida';
+import {
+  type CarroNaSessao,
+  cruzaramAte,
+  CHEGADA_LANCADA,
+  focoDaSessao,
+  montarSessao,
+  ondeNaSessao,
+  ritmoNaSala,
+  type SessaoNaPista,
+} from './sessao-na-pista';
 import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
 import type { MensagemDoRadio } from './radio';
@@ -40,6 +48,7 @@ import {
   escalaDoZoom,
   novaCameraQueSegue,
   passoDoZoom,
+  ZOOM_LONGE,
   zoomPelaVelocidade,
 } from './cameraCalma';
 import { pontoNaLinhaIdeal } from './linhaIdeal';
@@ -102,11 +111,19 @@ const TEXTOS = {
     dicaDaCamera: 'Arraste para mover · roda ou pinça para zoom · 2 cliques aproxima',
     pertoDoCorte: 'Perto da linha de corte',
     marcaDoCorte: 'corte',
+    ver3d: 'Visão 3D',
+    ver3dDica: 'Mostra esta sessão em 3D, no mesmo tempo, com as câmeras da corrida.',
+    ver2d: 'Voltar ao 2D',
+    carregando3d: 'Carregando 3D…',
+    rotulo3d: 'A classificação em 3D',
+    noBox: 'No box',
+    chegando: 'Abrindo a volta',
     // Narração
     inicio: [
-      'Q1: cada piloto tem uma volta rápida. Os 7 mais lentos ficam de fora.',
-      'Q2: mais uma volta rápida. Os 10 melhores vão para o Q3.',
-      'Q3: os 10 disputam a pole position.',
+      (cortados: number) =>
+        `Q1: cada piloto tem uma volta rápida. Os ${cortados} mais lentos ficam de fora.`,
+      () => 'Q2: mais uma volta rápida. Os 10 melhores vão para o Q3.',
+      () => 'Q3: os 10 disputam a pole position.',
     ],
     escolha: 'Escolha a hora de sair, o tipo de volta e o pneu. Você tem 8 segundos.',
     vermelhaNarrada: (sessao: string) =>
@@ -173,10 +190,18 @@ const TEXTOS = {
     dicaDaCamera: 'Drag to move · wheel or pinch to zoom · double-click zooms in',
     pertoDoCorte: 'Near the cut line',
     marcaDoCorte: 'cut',
+    ver3d: '3D view',
+    ver3dDica: 'Shows this session in 3D, at the same time, with the race cameras.',
+    ver2d: 'Back to 2D',
+    carregando3d: 'Loading 3D…',
+    rotulo3d: 'Qualifying in 3D',
+    noBox: 'In the pits',
+    chegando: 'Starting the lap',
     inicio: [
-      'Q1: every driver gets one flying lap. The 7 slowest are out.',
-      'Q2: one more flying lap. The top 10 go to Q3.',
-      'Q3: the top 10 fight for pole position.',
+      (cortados: number) =>
+        `Q1: every driver gets one flying lap. The ${cortados} slowest are out.`,
+      () => 'Q2: one more flying lap. The top 10 go to Q3.',
+      () => 'Q3: the top 10 fight for pole position.',
     ],
     escolha: 'Pick when to go out, the kind of lap and the tyre. You have 8 seconds.',
     vermelhaNarrada: (sessao: string) =>
@@ -196,10 +221,10 @@ const TEXTOS = {
 };
 
 const DECISAO_PADRAO: DecisaoDaClassificacao = { saida: 'cedo', volta: 'segura', pneu: 'novo' };
-/** Quanto dura a volta rápida de cada carro na animação (ms). */
-const VOLTA_NA_TELA = VOLTA_DA_CLASSIFICACAO_NA_TELA;
-/** Velocidades da classificação (fora da sala): como na corrida, sem o 8×. */
-const VELOCIDADES = [1, 2, 4] as const;
+/** Velocidades da classificação (fora da sala), como na corrida: 1× é o tempo de verdade. */
+const VELOCIDADES = [1, 2, 4, 8] as const;
+/** O seu carro nunca aparece menor que isto na câmera que segue (px da tela). */
+const CARRO_NA_TELA = 28;
 
 interface Props {
   corrida: CorridaAoVivoDTO;
@@ -210,6 +235,9 @@ interface Props {
   /** Chamado com o grid pronto (a largada já trocou na fonte). */
   aoTerminar: () => void;
 }
+
+const cortadosNa = (sessao: number, naDisputa: number) =>
+  Math.max(0, naDisputa - (PASSAM_DA_SESSAO[sessao] ?? naDisputa));
 
 function reduzido() {
   return (
@@ -243,6 +271,7 @@ export function ClassificacaoNaTela({
   const [eliminados, setEliminados] = useState<number[][]>([]);
   const [resultado, setResultado] = useState<ResultadoDaSessao | null>(null);
   const [revelados, setRevelados] = useState<Set<number>>(new Set());
+  const [porSair, setPorSair] = useState('');
   const [escolha, setEscolha] = useState<DecisaoDaClassificacao>(DECISAO_PADRAO);
   const [restante, setRestante] = useState(TEMPO_PARA_DECIDIR);
   const [pausado, setPausado] = useState(false);
@@ -253,8 +282,8 @@ export function ClassificacaoNaTela({
   const decidir = useRef<((decisao: DecisaoDaClassificacao | null) => void) | null>(null);
   const terminarAnimacao = useRef<(() => void) | null>(null);
   const pulando = useRef(false);
-  // O relógio da animação (ms): anda no ritmo da velocidade escolhida (1×, 2×, 4×).
-  const [velocidade, setVelocidade] = useState<(typeof VELOCIDADES)[number]>(1);
+  // O relógio da sessão (s): anda no ritmo da velocidade escolhida (na sala, no do servidor).
+  const [velocidade, setVelocidade] = useState<(typeof VELOCIDADES)[number]>(2);
   const velocidadeAtual = useRef<number>(velocidade);
   useEffect(() => {
     velocidadeAtual.current = preparacao.sincronizada ? 1 : velocidade;
@@ -262,9 +291,7 @@ export function ClassificacaoNaTela({
   const relogio = useRef(0);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const caixa = useRef<HTMLDivElement | null>(null);
-  const animacao = useRef<{ inicio: number; ordem: number[]; resultado: ResultadoDaSessao } | null>(
-    null,
-  );
+  const animacao = useRef<{ inicio: number; sessao: SessaoNaPista } | null>(null);
   const prontoRef = useRef<HTMLButtonElement | null>(null);
   // A câmera segue quem está na volta rápida (você, quando é a sua vez); Z mostra a pista inteira.
   const camera = useRef<CameraDaCorrida | null>(null);
@@ -274,6 +301,25 @@ export function ClassificacaoNaTela({
   useEffect(() => {
     pistaInteiraAtual.current = pistaInteira;
   }, [pistaInteira]);
+  // O 3D aparece no lugar da pista, no mesmo relógio (como na corrida).
+  const [em3d, setEm3d] = useState(false);
+  const em3dAgora = useRef(em3d);
+  useEffect(() => {
+    em3dAgora.current = em3d;
+  }, [em3d]);
+  const [montar3d, setMontar3d] = useState(false);
+  const [pronto3d, setPronto3d] = useState(false);
+  const quadro3d = useRef<HTMLIFrameElement | null>(null);
+  /** Onde cada carro está agora (null: no box): o 2D desenha e o 3D lê. */
+  const naSessaoAgora = useRef<(CarroNaSessao | null)[]>([]);
+  const foco = useRef<number | null>(null);
+  /** O carro que você escolheu nas setas do 3D (null: a sessão escolhe). */
+  const focoEscolhido = useRef<number | null>(null);
+  const painelDo3d = useRef({ posicao: '', volta: '' });
+  /** O cronômetro por cima da pista (no 2D e no 3D), escrito a cada quadro. */
+  /** Os carros que o 3D carregou (null: ainda nenhum). */
+  const comModelo = useRef<ReadonlySet<number> | null>(null);
+  const cronometro = useRef<HTMLParagraphElement | null>(null);
   // Os mesmos controles da corrida: arrastar, roda, pinça, 2 cliques e os botões + e −.
   const cameraLivre = useRef(novaCameraLivre());
   const zoomQueSegue = useRef<number | null>(null);
@@ -317,6 +363,8 @@ export function ClassificacaoNaTela({
     const tecla = (evento: KeyboardEvent) => {
       const alvo = evento.target as HTMLElement | null;
       if (alvo?.closest('input, textarea, select')) return;
+      // No 3D, o zoom é o da câmera dele.
+      if (em3dAgora.current) return;
       const k = evento.key;
       if (k === 'z' || k === 'Z') trocarVista();
       else if (k === '+' || k === '=') darZoom(PASSO_DO_ZOOM);
@@ -365,7 +413,7 @@ export function ClassificacaoNaTela({
           resolver();
           return;
         }
-        const alvo = relogio.current + ms;
+        const alvo = relogio.current + ms / 1000;
         const tempo = window.setInterval(() => {
           if (relogio.current >= alvo) {
             window.clearInterval(tempo);
@@ -392,7 +440,12 @@ export function ClassificacaoNaTela({
 
         const jogando = disputa.includes(voce);
         let decisao: DecisaoDaClassificacao | null = null;
-        if (!pulando.current) falar({ quem: 'fia', volta: 0, texto: t.inicio[sessao] ?? '' });
+        if (!pulando.current)
+          falar({
+            quem: 'fia',
+            volta: 0,
+            texto: t.inicio[sessao]?.(cortadosNa(sessao, disputa.length)) ?? '',
+          });
         if (jogando && !pulando.current) {
           falar({ quem: 'equipe', volta: 0, texto: t.escolha });
           mexeu.current = false;
@@ -414,23 +467,19 @@ export function ClassificacaoNaTela({
         const r = resposta.sessao;
         setResultado(r);
 
-        // A ordem em que os carros cruzam a linha: quem sai cedo primeiro.
-        const ordem = [...r.tempos]
-          .sort(
-            (a, b) =>
-              Number(a.decisao.saida === 'tarde') - Number(b.decisao.saida === 'tarde') ||
-              ((a.carro * 7919) % 23) - ((b.carro * 7919) % 23),
-          )
-          .map((item) => item.carro);
+        const naPista = montarSessao(r.tempos, voce);
         if (pulando.current || reduzido()) {
-          setRevelados(new Set(ordem));
+          setRevelados(new Set(naPista.ordem));
         } else {
-          animacao.current = { inicio: relogio.current, ordem, resultado: r };
+          focoEscolhido.current = null;
+          animacao.current = { inicio: relogio.current, sessao: naPista };
+          if (preparacao.sincronizada) velocidadeAtual.current = ritmoNaSala(naPista);
         }
-        await dormir(animacaoDaSessao(ordem.length));
+        await dormir(naPista.duracao * 1000);
+        if (preparacao.sincronizada) velocidadeAtual.current = 1;
         animacao.current = null;
         if (!ativo) return;
-        setRevelados(new Set(ordem));
+        setRevelados(new Set(naPista.ordem));
 
         // A narração do fim da sessão.
         if (!pulando.current) {
@@ -541,7 +590,6 @@ export function ClassificacaoNaTela({
       (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 4) <= 2),
     [],
   );
-  const equipes = useMemo(() => equipesNaOrdem(corrida.carros), [corrida.carros]);
   const cenario = useMemo(() => {
     // Sem Path2D (fora do navegador), fica a pista simples.
     if (typeof Path2D === 'undefined') return undefined;
@@ -565,88 +613,103 @@ export function ClassificacaoNaTela({
     [corrida.carros, corrida.circuito],
   );
 
-  // A volta rápida de todos no mapa: cada carro dá uma volta e o tempo aparece quando cruza a linha.
+  // A volta rápida de todos no mapa: o tempo aparece quando o carro cruza a linha.
   useEffect(() => {
     let quadro = 0;
     let antes = 0;
+    const circuito = circuitoDaCorrida(corrida.circuito);
+    const aproximacao = aproximacaoDaProva(fotos);
+    const meuComprimento = medidas2d(fotos[voce]?.veiculo ?? VEICULOS[VEICULO_PADRAO]).comprimento;
     const passo = (agora: number) => {
       const segundos = antes ? Math.min(0.1, (agora - antes) / 1000) : 0;
-      // O relógio da animação anda na velocidade escolhida (aba escondida: no máximo 0,25 s por vez).
-      relogio.current += (antes ? Math.min(250, agora - antes) : 0) * velocidadeAtual.current;
+      // O relógio da sessão anda na velocidade escolhida (aba escondida: no máximo 0,25 s por vez).
+      relogio.current +=
+        (antes ? Math.min(0.25, (agora - antes) / 1000) : 0) * velocidadeAtual.current;
       antes = agora;
-      const emAnimacao = relogio.current;
       const anim = animacao.current;
+      const instante = anim ? relogio.current - anim.inicio : 0;
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d') ?? null;
-      const espaco = anim ? SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO : 0;
-      const { cruzaram } = anim
-        ? quadroDaVoltaRapida(anim.ordem, emAnimacao - anim.inicio, espaco, VOLTA_NA_TELA)
-        : { cruzaram: [] };
-      // Cada carro sai do box da equipe pelo pit lane, faz a volta que vale e desacelera depois da linha.
-      const naPista: number[] = [];
-      const progresso = new Map<number, number>();
-      const alfas = new Map<number, number>();
-      const noPit = new Map<number, CarroNoPit>();
-      const doCircuito = circuitoDaCorrida(corrida.circuito);
-      const lane = pista && doCircuito ? pitDaPista(pista, doCircuito) : null;
-      const metros = (doCircuito?.comprimento ?? 5) * 1000;
-      anim?.ordem.forEach((carro, posicao) => {
-        const fracao = (emAnimacao - anim.inicio - posicao * espaco) / VOLTA_NA_TELA;
-        const vaga = boxDaEquipe(equipes, corrida.carros[carro]?.equipe ?? '');
-        const onde = naVoltaRapida(
-          fracao,
-          lane ? lugarDoBox(lane, vaga) / metros : 0,
-          lane ? Math.max(0, lane.desliga + lane.rampa) / metros : undefined,
-        );
-        if (!onde) return;
-        naPista.push(carro);
-        progresso.set(carro, onde.progresso);
-        if (onde.alfa !== undefined) alfas.set(carro, onde.alfa);
-        if (onde.pit && pista && lane) {
-          noPit.set(naPista.length - 1, {
-            ...pontoNoPit(pista, lane, metros, onde.pit.onde * metros, lugarDoBox(lane, vaga)),
-            trabalho: null,
-            parado: false,
-            pneuNovo: '#fff',
-            lenta: false,
-          });
-        }
-      });
+      // Cada carro tem sempre o mesmo índice: antes a lista era só de quem estava na pista, e
+      // quando um cruzava a linha os outros herdavam o lugar e o giro do vizinho e pulavam.
+      const agoraNaPista = corrida.carros.map((_, carro) =>
+        anim && pista && circuito
+          ? ondeNaSessao(pista, circuito, anim.sessao, carro, instante)
+          : null,
+      );
+      naSessaoAgora.current = agoraNaPista;
       if (anim) {
+        const cruzaram = cruzaramAte(anim.sessao, instante);
         setRevelados((atual) => (atual.size === cruzaram.length ? atual : new Set(cruzaram)));
+        foco.current = focoDaSessao(
+          anim.sessao,
+          voce,
+          instante,
+          foco.current,
+          (carro) => !em3dAgora.current || (comModelo.current?.has(carro) ?? true),
+        );
+        // Quem ainda não saiu dos boxes (texto: só redesenha a tabela quando muda).
+        const { ordem, voltas } = anim.sessao;
+        setPorSair(
+          ordem
+            .filter((carro) => instante < (voltas.get(carro)?.abre ?? 0) - CHEGADA_LANCADA)
+            .join(','),
+        );
+      } else {
+        foco.current = voce;
       }
-      if (elemento && contexto && pista) {
-        const carros: CarroNoDesenho[] = naPista.map((carro) => ({
-          ...fotos[carro],
-          cor: cores[carro] ?? '#fff',
-          rotulo: carro === voce ? meuNome.toUpperCase() : null,
-          destaque: carro === voce ? 'voce' : null,
-          boost: false,
-          curto: corrida.carros[carro]?.piloto?.sigla ?? null,
-          kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
-          ...(alfas.has(carro) ? { alfa: alfas.get(carro) ?? 1 } : {}),
+      const noFoco = focoEscolhido.current ?? foco.current;
+      const voltaDoFoco = anim?.sessao.voltas.get(noFoco);
+      const faseDoFoco = agoraNaPista[noFoco]?.fase;
+      painelDo3d.current = {
+        posicao: noFoco === voce ? meuNome : nome(noFoco),
+        volta:
+          !faseDoFoco || !voltaDoFoco
+            ? t.noBox
+            : faseDoFoco === 'chegando'
+              ? t.chegando
+              : tempoNaTela(Math.min(instante - voltaDoFoco.abre, voltaDoFoco.tempo)),
+      };
+      if (cronometro.current) {
+        const [quem, tempo] = cronometro.current.children;
+        if (quem) quem.textContent = painelDo3d.current.posicao;
+        if (tempo) tempo.textContent = painelDo3d.current.volta;
+        cronometro.current.hidden = !faseDoFoco;
+      }
+      // Com o 3D na tela, o 2D só conta o tempo.
+      if (elemento && contexto && pista && !(em3dAgora.current && pronto3d)) {
+        // A memória das molas é da sessão: a corrida (e a sessão seguinte) começam limpas.
+        const memoria = anim?.sessao ?? pista;
+        const carros: CarroNoDesenho[] = corrida.carros.map((dados, carro) => {
+          const onde = agoraNaPista[carro];
+          return {
+            ...fotos[carro],
+            cor: cores[carro] ?? '#fff',
+            rotulo: carro === voce ? meuNome.toUpperCase() : null,
+            destaque: carro === voce ? 'voce' : null,
+            boost: false,
+            curto: dados.piloto?.sigla ?? null,
+            kmh: onde?.kmh ?? 0,
+            alfa: onde?.alfa ?? 0,
+            escondido: !onde || onde.alfa <= 0,
+          };
+        });
+        const posicoes = agoraNaPista.map((onde) => ({
+          progresso: onde?.progresso ?? 0,
+          noBox: false,
+          ativo: Boolean(onde && onde.alfa > 0),
         }));
+        const meu = agoraNaPista[voce];
         // A câmera segue você na sua volta; fora dela mostra a pista inteira (todos cruzando a linha).
-        const seguido = naPista.includes(voce) ? voce : undefined;
-        const indiceDoSeguido = seguido === undefined ? -1 : naPista.indexOf(seguido);
-        const noPitDoSeguido = noPit.get(indiceDoSeguido);
         // A mesma câmera da corrida: presa no seu carro, olhando um pouco à frente.
-        const seguir = seguido !== undefined && !pistaInteiraAtual.current && !reduzido();
-        const p = seguido === undefined ? 0 : (progresso.get(seguido) ?? 0);
-        const kmh = noPitDoSeguido ? 80 : pista.velocidadeEm(p);
+        const seguir = meu && meu.alfa > 0 && !pistaInteiraAtual.current && !reduzido();
+        const kmh = meu?.kmh ?? 0;
         const [centroX, centroY] = centroQueSegue(
           cameraQueSegue.current,
           seguir
             ? {
-                carro: noPitDoSeguido
-                  ? [noPitDoSeguido.x, noPitDoSeguido.y]
-                  : ondeOCarroAparece(pista, indiceDoSeguido, p),
-                frente: noPitDoSeguido
-                  ? [
-                      noPitDoSeguido.x + Math.cos(noPitDoSeguido.direcao),
-                      noPitDoSeguido.y + Math.sin(noPitDoSeguido.direcao),
-                    ]
-                  : pontoNaLinhaIdeal(pista, p + 0.01),
+                carro: ondeOCarroAparece(pista, voce, meu.progresso, memoria),
+                frente: pontoNaLinhaIdeal(pista, meu.progresso + 0.01),
                 kmh,
               }
             : null,
@@ -654,7 +717,18 @@ export function ClassificacaoNaTela({
           segundos,
           zoomQueSegue.current ?? undefined,
         );
-        const fatorDoZoom = escalaDoZoom(mundoDa(pista));
+        // Mais perto se o seu carro ficaria pequeno demais (kart, tela baixa): abaixo de uns
+        // 11 px o desenho troca o carro por uma bolinha, e ele piscava entre um e outro.
+        const { escala } = vistaDaCamera(elemento.width, elemento.height, {
+          x: 0,
+          y: 0,
+          zoom: ZOOM_LONGE * escalaDoZoom(mundoDa(pista)),
+          mundo: mundoDa(pista),
+        });
+        const densidade = elemento.width / Math.max(1, elemento.clientWidth);
+        const minimo =
+          (CARRO_NA_TELA * densidade) / (meuComprimento * 1.1 * ESCALA_DO_CARRO * escala);
+        const fatorDoZoom = escalaDoZoom(mundoDa(pista)) * Math.max(1, aproximacao, minimo);
         const zoomAlvo = seguir ? zoomPelaVelocidade(kmh) * fatorDoZoom : 1;
         const antes = zoomQueSegue.current ?? zoomAlvo;
         zoomQueSegue.current = segundos
@@ -676,32 +750,82 @@ export function ClassificacaoNaTela({
             mundo: mundoDa(pista),
           };
         }
-        desenharCorrida(
-          contexto,
-          elemento.width,
-          elemento.height,
-          pista,
-          carros,
-          naPista.map((carro) => ({
-            progresso: progresso.get(carro) ?? 0,
-            noBox: false,
-            ativo: true,
-          })),
-          false,
-          {
-            agora,
-            parado: reduzido(),
-            pit: noPit,
-            camera: camera.current,
-            ...(cenario ? { cenario } : {}),
-          },
-        );
+        desenharCorrida(contexto, elemento.width, elemento.height, pista, carros, posicoes, false, {
+          agora,
+          relogio: relogio.current,
+          memoria,
+          parado: reduzido(),
+          camera: camera.current,
+          ...(cenario ? { cenario } : {}),
+        });
       }
       quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
     return () => cancelAnimationFrame(quadro);
-  }, [pista, cores, voce, corrida.carros, corrida.circuito, meuNome, cenario, equipes, fotos]);
+  }, [
+    pista,
+    cores,
+    voce,
+    corrida.carros,
+    corrida.circuito,
+    meuNome,
+    nome,
+    cenario,
+    fotos,
+    pronto3d,
+    t,
+    tempoNaTela,
+  ]);
+
+  // Fora do PC leve, o 3D carrega escondido enquanto você escolhe a estratégia.
+  useEffect(() => {
+    if (!pista || nivelDo3d() === 'leve') return;
+    const espera = window.setTimeout(() => setMontar3d(true), 2500);
+    return () => window.clearTimeout(espera);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!montar3d) return;
+    return abrirPonte({
+      corrida: {
+        circuito: corrida.circuito,
+        carros: corrida.carros,
+        voltas: corrida.voltas,
+        tempoDaVolta: corrida.tempoDaVolta,
+      },
+      voce,
+      voltas: () => corrida.voltasDaCorrida,
+      relogio: () => relogio.current,
+      chuva: () => false,
+      visivel: () => em3dAgora.current,
+      classificacao: () => ({ carros: naSessaoAgora.current, ...painelDo3d.current }),
+      foco: () => focoEscolhido.current ?? foco.current,
+      focar: (carro) => {
+        focoEscolhido.current = carro ?? voce;
+      },
+      tecla: (evento) =>
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: evento.key, code: evento.code })),
+      aoFicarPronto: (carros) => {
+        comModelo.current = new Set(carros);
+        setPronto3d(true);
+      },
+    });
+  }, [montar3d, corrida, voce]);
+  // As teclas de câmera do 3D valem com o foco fora dele.
+  useEffect(() => {
+    if (!em3d) return;
+    const tecla = (evento: KeyboardEvent) => {
+      if (!ehTeclaDo3D(evento) || evento.ctrlKey || evento.metaKey) return;
+      if ((evento.target as HTMLElement | null)?.closest?.('dialog, input, textarea, select'))
+        return;
+      quadro3d.current?.contentWindow?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: evento.key }),
+      );
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [em3d]);
 
   useEffect(() => {
     const elemento = canvas.current;
@@ -743,7 +867,7 @@ export function ClassificacaoNaTela({
 
   const nomeDaSessao = SESSOES_DA_CLASSIFICACAO[numero] ?? 'Q3';
   const passam = PASSAM_DA_SESSAO[numero] ?? Number.POSITIVE_INFINITY;
-  const cortados = Math.max(0, naDisputa.length - passam);
+  const cortados = cortadosNa(numero, naDisputa.length);
   const estouNaDisputa = naDisputa.includes(voce);
   const posicaoFinal = (() => {
     const grid = [...naDisputa, ...eliminados.flat()];
@@ -765,6 +889,7 @@ export function ClassificacaoNaTela({
       fora: false,
     })),
   ];
+  const noBox = new Set(porSair.split(',').filter(Boolean).map(Number));
   const linhasDosFora = eliminados.flat().map((carro) => ({ carro, tempo: null, fora: true }));
   // Cada tempo que chega desliza a linha para o lugar dela; os cortados descem para o fim.
   const listaDaTorre = useRef<HTMLOListElement | null>(null);
@@ -813,6 +938,20 @@ export function ClassificacaoNaTela({
             ))}
           </div>
         )}
+        {pista && (
+          <button
+            type="button"
+            className={styles.botaoDaBarra}
+            title={t.ver3dDica}
+            aria-pressed={em3d}
+            onClick={() => {
+              setMontar3d(true);
+              setEm3d((valor) => !valor);
+            }}
+          >
+            {em3d ? t.ver2d : t.ver3d}
+          </button>
+        )}
         {!preparacao.sincronizada && (
           <button type="button" className={styles.botaoDaBarra} onClick={pular}>
             {t.pular}
@@ -830,6 +969,23 @@ export function ClassificacaoNaTela({
           aria-label={t.mapa(nomeDaPista)}
         />
         <div className={styles.vinheta} aria-hidden="true" />
+        {montar3d && (
+          <iframe
+            ref={quadro3d}
+            className={styles.primeiraPessoa}
+            data-visivel={em3d ? 'sim' : 'nao'}
+            data-pronto={pronto3d ? 'sim' : 'nao'}
+            aria-hidden={!em3d}
+            tabIndex={em3d ? 0 : -1}
+            src={`/primeira-pessoa.html?de=tela&nivel=${nivelDaCorrida()}${locale.startsWith('en') ? '&lang=en' : ''}`}
+            title={t.rotulo3d}
+          />
+        )}
+        {em3d && !pronto3d && (
+          <p className={styles.carregando3d} role="status">
+            {t.carregando3d}
+          </p>
+        )}
         {fase === 'decidindo' && numero > 0 && estouNaDisputa && (
           <aside className={styles.quemEstaPertoDoCorte} aria-label={t.pertoDoCorte}>
             <h3>{t.pertoDoCorte}</h3>
@@ -855,7 +1011,11 @@ export function ClassificacaoNaTela({
             {dicas[corrida.circuito] && <p>💡 {dicas[corrida.circuito]?.[0]}</p>}
           </aside>
         )}
-        <div className={styles.controlesDaCamera}>
+        <p ref={cronometro} className={styles.cronometro} hidden aria-hidden="true">
+          <span />
+          <strong />
+        </p>
+        <div className={styles.controlesDaCamera} hidden={em3d}>
           {dicaDaCamera && (
             <span className={styles.dicaDaCamera} aria-hidden="true">
               {t.dicaDaCamera}
@@ -914,7 +1074,7 @@ export function ClassificacaoNaTela({
                     ? posicao === 0 || melhor === null
                       ? tempoNaTela(linha.tempo.tempo)
                       : diferenca(linha.tempo.tempo - melhor)
-                    : resultado
+                    : resultado && !noBox.has(linha.carro)
                       ? t.naPista
                       : t.nosBoxes}
                   {linha.tempo?.anulada && <em className={styles.anulada}> {t.anulada}</em>}
@@ -950,7 +1110,7 @@ export function ClassificacaoNaTela({
         </ol>
       </section>
 
-      <section className={styles.dockDaClassificacao} aria-label={t.classificacao}>
+      <section className={styles.dockDaClassificacao} data-fase={fase} aria-label={t.classificacao}>
         {fase === 'decidindo' ? (
           <>
             <div className={styles.prazo} role="timer" aria-live="off">
@@ -1051,7 +1211,7 @@ export function ClassificacaoNaTela({
               ? t.voceFora(posicaoFinal)
               : fase === 'esperando' && preparacao.sincronizada
                 ? t.esperandoOutros
-                : t.inicio[numero]}
+                : t.inicio[numero]?.(cortados)}
           </p>
         )}
       </section>

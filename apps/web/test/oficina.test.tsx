@@ -327,6 +327,43 @@ describe('peças e baús', () => {
     expect(screen.getByRole('button', { name: /^Girar/ })).toBeDisabled();
   });
 
+  it('no nível 5, distribui um ponto e põe o segundo token no slot novo', async () => {
+    entrar();
+    servidor.use(
+      http.get('*/api/conta/progresso', () =>
+        HttpResponse.json({
+          xp: 900,
+          nivel: 5,
+          noNivel: 40,
+          paraOProximo: 300,
+          sequencia: 1,
+          missoes: [],
+          creditosDeHoje: 0,
+        }),
+      ),
+    );
+    mudar({ piloto: { trofeus: 0, tokens: { novato: 1, senna: 1 }, emUso: 'novato' } });
+    const { usuario } = renderizar('/oficina?aba=pilotos');
+
+    expect(await screen.findByText('12 pontos para usar')).toBeVisible();
+    await usuario.click(screen.getByRole('button', { name: 'Subir Ritmo (1 ponto)' }));
+    const slots = screen.getByRole('list', { name: 'Tokens na corrida' });
+    expect(within(slots).getByText('Abre no nível 12')).toBeVisible();
+    // O segundo slot está vazio: é ele que recebe o próximo.
+    expect(within(slots).getByRole('button', { name: /Slot 2/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await usuario.click(await screen.findByRole('button', { name: 'Usar: Ayrton Senna' }));
+
+    expect(pedidos).toEqual([
+      { caminho: 'atributo', corpo: { atributo: 'pace' } },
+      { caminho: 'token', corpo: { token: 'senna', slot: 1 } },
+    ]);
+    await usuario.click(screen.getByText('Chances'));
+    expect(screen.getByText('0,001%')).toBeInTheDocument();
+  });
+
   it('convida um amigo para trocar cartas e aceita o convite dele', async () => {
     entrar();
     mudar({ oficina: { ...oficinaVazia(), cartas: { [CHAVE]: 7 } } });

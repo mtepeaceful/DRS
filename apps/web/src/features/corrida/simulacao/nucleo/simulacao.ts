@@ -1,7 +1,8 @@
 import {
   circuitoDaCorrida,
-  type Clima,
+  type ModificadoresDoPiloto,
   type ModoDoMotor,
+  noPico,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { type DeslizeNaTela, encenar } from '../../ao-vivo/deslize';
@@ -19,7 +20,7 @@ import {
   paradasDaCorrida,
   type PlanoDoPit,
 } from '../../ao-vivo/pit-lane';
-import { gridDaPista, type PosicaoNaTela } from '../../ao-vivo/relogio';
+import { gridDaPista } from '../../ao-vivo/relogio';
 import { type Pista, pistaDoCircuito } from '../../pista';
 import type { ProvaDaSimulacao } from '../contrato/comandos';
 import type { EventoDaSimulacao } from '../contrato/eventos';
@@ -33,6 +34,7 @@ import {
 import { type EstadoDoCambio, giroDoMotor, trocarMarcha } from '../fisica/cambio';
 import {
   escaparTraseira,
+  HAIRPIN_LINE_PULL,
   type Escorregada,
   SLIDE_ENDS,
   SLIDE_STARTS,
@@ -42,7 +44,14 @@ import {
   vontadeDeEscapar,
 } from '../fisica/curva-fechada';
 import { type CarroNoEspaco, disputarEspaco, separar } from '../fisica/espaco';
-import { type EstadoLateral, estercar, jeitoDoPiloto, ladoNoErro } from '../fisica/lateral';
+import {
+  acompanharAlvo,
+  dentroDoLimite,
+  type EstadoLateral,
+  estercar,
+  jeitoDoPiloto,
+  ladoNoErro,
+} from '../fisica/lateral';
 import { acelerar, freadaMaxima, OUSADIA, type Pedais } from '../fisica/longitudinal';
 import { aFrente, type MapaDaPista, mapaDaPista, trechoDe, valorEm } from '../fisica/mapa-da-pista';
 import { aderencia, esquentar, type EstadoDoPneu, TEMPERATURA } from '../fisica/pneu';
@@ -65,6 +74,32 @@ const LADO_DA_VAGA = 2.9;
 const ESCORREGA = { travada: 0.75, larga: 0.3, rodada: 0.85, zebra: 0.1, muro: 0.3 } as const;
 /** Antes de aparecer depois de um pulo, a física roda isto (s) para se acomodar. */
 const ACOMODA = 1.5;
+
+type Piloto = Pick<
+  ModificadoresDoPiloto['vezes'],
+  | 'aquecimento'
+  | 'curva'
+  | 'desvio'
+  | 'desvioNoPico'
+  | 'foraDaLinha'
+  | 'foraNaDisputa'
+  | 'freada'
+  | 'perdaNaChuva'
+  | 'saida'
+>;
+
+/** Sem piloto (corridas antigas), nada muda. */
+const SEM_PILOTO: Piloto = {
+  aquecimento: 1,
+  curva: 1,
+  desvio: 1,
+  desvioNoPico: 1,
+  foraDaLinha: 1,
+  foraNaDisputa: 1,
+  freada: 1,
+  perdaNaChuva: 1,
+  saida: 1,
+};
 
 interface Carro extends CarroNoEspaco {
   aceleracao: number;
@@ -193,13 +228,17 @@ export class SimulacaoDaCorrida {
     this.eventos = [];
   }
 
+  private piloto(carro: number): Piloto {
+    return this.prova.pilotos?.[carro]?.vezes ?? SEM_PILOTO;
+  }
+
   private distanciaDe(carro: number) {
     return this.carros[carro]?.distancia ?? 0;
   }
 
   private novoCarro(carro: number, t: number): Carro {
     const r = this.referencia.em(carro, t);
-    const lado = this.ladoPedido(carro, r.distancia, r.posicao, r.clima);
+    const lado = this.ladoPedido(carro, r.distancia, r);
     const kmh = r.velocidade * 3.6;
     const cambio = { marcha: 1, espera: 0 };
     for (let k = 0; k < 8; k += 1) {
@@ -219,6 +258,9 @@ export class SimulacaoDaCorrida {
       volante: {
         desvio: lado - valorEm(this.mapa, this.mapa.ideal, r.distancia),
         velocidade: 0,
+        alvo: lado - valorEm(this.mapa, this.mapa.ideal, r.distancia),
+        ideal: valorEm(this.mapa, this.mapa.ideal, r.distancia),
+        leva: 0,
       },
       teto: Infinity,
       ladoALado: false,
@@ -260,16 +302,22 @@ export class SimulacaoDaCorrida {
   }
 
   /** Onde o piloto quer andar (m do meio da pista): ideal + tática. */
-  private ladoPedido(carro: number, s: number, posicao: PosicaoNaTela, clima: Clima) {
+  private ladoPedido(carro: number, s: number, r: Referencia) {
     const { mapa } = this;
+    const { posicao, clima } = r;
+    const piloto = this.piloto(carro);
+    const desvio = piloto.desvio * (noPico(r.desgaste, r.bateria) ? piloto.desvioNoPico : 1);
     const ideal = valorEm(mapa, mapa.ideal, s);
     const limite = mapa.limite[trechoDe(mapa, s)] ?? 0;
     // Ataque, defesa e troco: o motor da corrida diz por dentro ou por fora.
     const quer = ladoDoMotor(this.tracado, posicao);
     const peso = pesoDoLado(quer);
+    // No meio da pista a curva fechada é uma quina: quem ataca ou defende também segue o arco.
+    const solta = 1 - HAIRPIN_LINE_PULL * valorEm(mapa, mapa.pertoDaFechada, s);
     const tactical =
-      peso * (quer * limite - ideal) +
-      (1 - peso) * jeitoDoPiloto(carro, s, ideal, clima !== 'seco');
+      solta *
+      (peso * (quer * limite - ideal) +
+        (1 - peso) * jeitoDoPiloto(carro, s, ideal, clima !== 'seco') * desvio);
     const normal = Math.max(-limite, Math.min(limite, ideal + tactical));
     // No grid cada um sai da sua vaga e entra aos poucos no traçado.
     const g = posicao.noGrid ?? 0;
@@ -293,7 +341,7 @@ export class SimulacaoDaCorrida {
       const noPit = this.andarNoPit(c, t);
       if (noPit) c.erroNoPit = r.posicao.deslize?.onde ?? null;
       if (!noPit && c.ativo) this.naPista.push(c);
-      if (!noPit) c.ladoPedido = this.ladoPedido(c.carro, c.distancia, r.posicao, r.clima);
+      if (!noPit) c.ladoPedido = this.ladoPedido(c.carro, c.distancia, r);
     }
     this.naPista.sort(
       (a, b) =>
@@ -378,6 +426,7 @@ export class SimulacaoDaCorrida {
     c.aceleracaoLateral = 0;
     c.velocidadeLateral = 0;
     c.volante.velocidade = 0;
+    c.volante.leva = 0;
     c.lado = valorEm(this.mapa, this.mapa.ideal, c.distancia) + c.volante.desvio;
     c.paradoNoBox = onde.parado;
     c.limitador = onde.limitador;
@@ -437,6 +486,8 @@ export class SimulacaoDaCorrida {
     } else {
       const ideal = valorEm(mapa, mapa.ideal, c.distancia);
       const modo = c.modoPedido ?? r.modo;
+      const piloto = this.piloto(c.carro);
+      const disputa = c.ladoALado || c.passando !== null;
       const a = acelerar(
         mapa,
         c.distancia,
@@ -445,9 +496,15 @@ export class SimulacaoDaCorrida {
         {
           condicao: {
             ritmo: c.ritmo,
-            aderencia: aderencia(c.pneu, r.clima),
+            aderencia: aderencia(c.pneu, r.clima, piloto.perdaNaChuva),
             foraDaLinha: Math.abs(c.lado - ideal),
             ousadia: OUSADIA[modo],
+            piloto: {
+              curva: piloto.curva,
+              saida: piloto.saida,
+              freada: piloto.freada,
+              foraDaLinha: piloto.foraDaLinha * (disputa ? piloto.foraNaDisputa : 1),
+            },
           },
           atraso,
           largando: t < LARGANDO,
@@ -473,15 +530,12 @@ export class SimulacaoDaCorrida {
     const { mapa } = this;
     const ideal = valorEm(mapa, mapa.ideal, c.distancia);
     const ladoAntes = c.lado;
-    estercar(
-      c.volante,
-      c.ladoPedido - ideal,
-      FIXED_DT,
-      valorEm(mapa, mapa.pertoDaFechada, c.distancia),
-    );
-    const limite = mapa.limite[trechoDe(mapa, c.distancia)] ?? 0;
-    const normal = Math.max(-limite, Math.min(limite, ideal + c.volante.desvio));
-    c.volante.desvio = normal - ideal;
+    const perto = valorEm(mapa, mapa.pertoDaFechada, c.distancia);
+    acompanharAlvo(c.volante, c.ladoPedido, ideal, perto, FIXED_DT);
+    estercar(c.volante, c.ladoPedido - ideal, FIXED_DT, perto);
+    const limite = valorEm(mapa, mapa.limite, c.distancia);
+    const normal = dentroDoLimite(ideal, c.volante.desvio, limite, perto);
+    if (!perto) c.volante.desvio = normal - ideal;
     c.errando = false;
     c.lado = normal;
     c.giro = 0;
@@ -561,6 +615,7 @@ export class SimulacaoDaCorrida {
         escorrega,
       },
       FIXED_DT,
+      this.piloto(c.carro).aquecimento,
     );
     if (!deslize || deslize.desde < 0) return;
     const comecou = t - deslize.desde;

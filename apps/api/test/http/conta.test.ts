@@ -147,6 +147,12 @@ function sessao(cookie: string) {
   return app.inject({ method: 'GET', url: '/conta/get-session', headers: { cookie } });
 }
 
+function daConta() {
+  const [guardada] = carteiras.carteiras.values();
+  if (!guardada) throw new Error('sem carteira');
+  return guardada;
+}
+
 describe('cadastro', () => {
   it('cria a conta, entra e guarda a sessão num cookie que o JavaScript não lê', async () => {
     await criarApp();
@@ -992,12 +998,6 @@ describe('garagem viciante', () => {
     const cookie = cookieDe(await cadastrar());
     await postar('/diario/check-in', {}, cookie);
     return cookie;
-  }
-
-  function daConta() {
-    const [guardada] = carteiras.carteiras.values();
-    if (!guardada) throw new Error('sem carteira');
-    return guardada;
   }
 
   it('o baú diamante cobra o preço, traz um troféu e não abre sem créditos', async () => {
@@ -2238,9 +2238,46 @@ describe('corridas ao vivo', () => {
     expect(depois.xp).toBe(fim.recompensas.xp);
     expect(depois.sequencia).toBe(1);
 
+    // O resultado e as voltas limpas dão XP, e a corrida dá troféu para a roleta.
+    expect(fim.recompensas.resultado.xp).toBeGreaterThan(0);
+    expect(fim.recompensas.limpas.xp).toBeLessThanOrEqual(60);
+    const { trofeus, pontos } = fim.recompensas.piloto;
+    expect(trofeus).toBeGreaterThanOrEqual(1);
+    expect(pontos).toBe((depois.nivel - 1) * 3);
+    expect(daConta().inventario.piloto?.trofeus).toBe(1 + trofeus);
+
     // O bônus da sequência é só na primeira corrida do dia.
     const segunda = await correr(cookie);
     expect(segunda.fim.recompensas.sequencia).toBeNull();
+  });
+
+  it('os atributos e os tokens vão para a pista, e o treino fácil paga menos', async () => {
+    await criarApp({ sortear: () => 0.5 });
+    const cookie = await piloto('Mello');
+    const { inventario } = daConta();
+    expect((await postar('/diario/atributo', { atributo: 'pace' }, cookie)).json()).toMatchObject({
+      codigo: 'FALTAM_PONTOS',
+    });
+    inventario.piloto = {
+      trofeus: 0,
+      tokens: { senna: 1, alonso: 1 },
+      emUso: 'alonso',
+      pontos: { pace: 5 },
+    };
+    expect(
+      (await postar('/diario/token', { token: 'senna', slot: 1 }, cookie)).json(),
+    ).toMatchObject({ codigo: 'SLOT_FECHADO' });
+
+    const { inicio, fim } = await correr(cookie, { ...largada, dificuldade: 'lenda' });
+    const [meu, rival] = inicio.carros;
+    expect(meu.modificadores.habilidades).toEqual(['iron-defense']);
+    expect(meu.modificadores.stats.pace).toBe(55);
+    expect(rival.modificadores.stats.pace).toBeGreaterThan(80);
+    expect(fim.recompensas.piloto.trofeus).toBeGreaterThanOrEqual(1);
+
+    expect((await postar('/diario/atributo', { atributo: null }, cookie)).json()).toMatchObject({
+      carteira: { inventario: { piloto: { pontos: {} } } },
+    });
   });
 
   it('a asa ativa (sem DRS) e o acerto chegam ao motor e o replay refaz igual', async () => {

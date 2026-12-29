@@ -59,8 +59,8 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   const navegar = useNavigate();
   const [erro, setErro] = useState<string | null>(null);
   const [indo, setIndo] = useState<string | null>(null);
-  const { inventario, pontos } = carteira;
-  const rank = rankDosPontos(pontos);
+  const { inventario, pontos, godMode } = carteira;
+  const rank = godMode ? 'F1' : rankDosPontos(pontos);
   const daVez = lendarioDaVez(inventario.colecao);
   const carros = carrosDaColecao();
   if (carros.length === 0) return null;

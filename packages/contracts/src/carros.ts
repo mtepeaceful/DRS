@@ -366,11 +366,14 @@ export function quemCorre(
     divisao,
     categoria,
     inventario,
+    livre = false,
     pronto = veiculoPronto,
   }: {
     divisao?: DivisaoDaCarreira;
     categoria?: Categoria;
     inventario?: InventarioDTO;
+    /** O god mode da conta está ligado. */
+    livre?: boolean | undefined;
     pronto?: Pronto;
   } = {},
 ): QuemCorre {
@@ -381,7 +384,7 @@ export function quemCorre(
   const daLiga = carroEscalado(garagem, rank, { liga, pronto }) ?? f1DaEscola(inventario);
   if (!carro) return { carro: daLiga };
   // O god mode corre com o que quiser, onde quiser.
-  if (!doJogo || carro.godMode) return { carro };
+  if (!doJogo || carro.godMode || livre) return { carro };
 
   const situacao = situacaoNaPista(doJogo, rank, modo, { ...(divisao ? { divisao } : {}), pronto });
   if (!situacao.podeCorrer && situacao.motivo === 'rank-baixo' && doJogo.origem === 'bau') {

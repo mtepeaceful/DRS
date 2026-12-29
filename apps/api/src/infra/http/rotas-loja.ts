@@ -1,5 +1,6 @@
 import {
   carteiraSchema,
+  comTudoLiberado,
   diaDaCorrida,
   erroSchema,
   pedidoDeBauSchema,
@@ -38,7 +39,9 @@ const respostas = {
 };
 
 function paraTela(carteira: Carteira, godMode: boolean) {
-  return { ...carteiraParaTela(carteira), godMode };
+  // A ação mexe no que foi ganho no teste; a tela mostra com tudo liberado por cima.
+  const inventario = godMode ? comTudoLiberado(carteira.inventario) : carteira.inventario;
+  return { ...carteiraParaTela({ ...carteira, inventario }), godMode };
 }
 
 /** Responde o erro da loja com o status dele; outro erro segue para o tratamento geral. */
@@ -209,7 +212,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   );
 
   acaoDiaria('evento', semCorpo, (id) => progressao.pegarEvento(id));
-  acaoDiaria('girar', semCorpo, (id) => progressao.girar(id));
+  acaoDiaria('girar', semCorpo, (id, _, godMode) => progressao.girar(id, { godMode }));
   acaoDiaria('token', pedidoDoTokenSchema, (id, { token, slot }) =>
     progressao.usarToken(id, token, slot),
   );

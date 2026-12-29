@@ -261,7 +261,15 @@ export function useGodMode() {
   });
   const trocar = useMutation({
     mutationFn: (ligado: boolean) => pedir<EstadoDoGodMode>('/god-mode', { ligado }, 'PUT'),
-    onSuccess: (novo) => queryClient.setQueryData(CHAVE_DO_GOD_MODE, novo),
+    onSuccess: async (novo) => {
+      queryClient.setQueryData(CHAVE_DO_GOD_MODE, novo);
+      // O god mode tem a carteira e os prêmios dele: busca os dois antes de liberar a chave.
+      await Promise.all(
+        ['carteira', 'diario'].map((parte) =>
+          queryClient.invalidateQueries({ queryKey: ['conta', parte] }),
+        ),
+      );
+    },
   });
 
   return {

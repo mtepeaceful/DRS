@@ -57,6 +57,7 @@ import type { ImportacaoRepository } from './application/ports/importacao-reposi
 import type { PilotoRepository } from './application/ports/piloto-repository.js';
 import { agendarTarefas } from './infra/agendar-tarefas.js';
 import type { Autenticacao } from './infra/conta/autenticacao.js';
+import { godModeDaConta } from './infra/conta/guardas.js';
 import { rotasCalendario } from './infra/http/rotas-calendario.js';
 import { rotasComoFoi } from './infra/http/rotas-como-foi.js';
 import { rotasConta } from './infra/http/rotas-conta.js';
@@ -220,6 +221,7 @@ export async function buildApp(
         ? new Loja(carteiras, garagens, {
             ...(agora ? { agora } : {}),
             ...(veiculoPronto ? { pronto: veiculoPronto } : {}),
+            emGodMode: godModeDaConta(conta),
             aoCumprirContrato: (usuarioId) => somarXpDoContrato(corridas ?? null, usuarioId),
           })
         : undefined;

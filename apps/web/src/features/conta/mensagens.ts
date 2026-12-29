@@ -60,6 +60,7 @@ const TEXTOS = {
     RARIDADE_PASSA_DO_TETO:
       'Com essa raridade, um carro guardado passa do teto de gastos. Troque uma peça nele antes.',
     SO_NO_GOD_MODE: 'Baús de teste só com o god mode ligado.',
+    TROCA_NO_GOD_MODE: 'Desligue o god mode para trocar cartas com amigos.',
     RANK_BAIXO:
       'Esse carro ainda não corre no seu rank. Exponha no perfil e suba de liga para pilotar!',
     OUTRA_CATEGORIA: 'Todos na sala precisam de carros da mesma categoria.',
@@ -132,6 +133,7 @@ const TEXTOS = {
     RARIDADE_PASSA_DO_TETO:
       'With this rarity, a kept car goes over the cost cap. Swap a part on it first.',
     SO_NO_GOD_MODE: 'Test crates only with god mode on.',
+    TROCA_NO_GOD_MODE: 'Turn god mode off to trade cards with friends.',
     SEM_TENTATIVAS: 'You have used your 3 tries this week. Come back on Monday.',
     SEM_CARREIRA: 'Start a career before racing.',
     CARREIRA_EM_ANDAMENTO: 'You already have a career going. Finish it or start over.',

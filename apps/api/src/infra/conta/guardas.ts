@@ -11,6 +11,18 @@ interface Opcoes {
 
 type UsuarioDaSessao = NonNullable<Awaited<ReturnType<typeof usuarioDaSessao>>>;
 
+/** Se uma conta está com o god mode ligado, pelo id (a corrida e a sala não têm o pedido em mãos). */
+export function godModeDaConta({ autenticacao, urlDoSite, emailsDoGodMode = [] }: Opcoes) {
+  const { godModeDe } = guardasDaConta({ autenticacao, urlDoSite, emailsDoGodMode });
+
+  return async (usuarioId: string) => {
+    if (emailsDoGodMode.length === 0) return false;
+    const { internalAdapter } = await autenticacao.$context;
+    const usuario = await internalAdapter.findUserById(usuarioId);
+    return usuario !== null && godModeDe(usuario).ligado;
+  };
+}
+
 /** O que as rotas da conta conferem antes de atender: origem, sessão e god mode. */
 export function guardasDaConta({ autenticacao, urlDoSite, emailsDoGodMode = [] }: Opcoes) {
   const site = new URL(urlDoSite).origin;

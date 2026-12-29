@@ -3,6 +3,7 @@ import {
   type CarteiraDTO,
   custoDoPonto,
   NIVEL_DE_CADA_SLOT,
+  nivelQueLibera,
   pilotoDe,
   pilotoDoJogador,
   pontosGastos,
@@ -70,7 +71,7 @@ export function AtributosDoPiloto({ carteira, progresso, ocupado, aoAgir }: Prop
   const nomes = ATRIBUTOS_NA_TELA[useIdioma()];
   const piloto = pilotoDe(carteira.inventario);
   const nivel = progresso?.nivel ?? 1;
-  const livres = pontosLivres(nivel, piloto.pontos);
+  const livres = pontosLivres(nivelQueLibera(carteira.godMode, nivel), piloto.pontos);
   const meus = statsDoJogador(piloto.pontos);
   const { stats } = pilotoDoJogador(piloto);
   const xp = progresso ? (progresso.noNivel / progresso.paraOProximo) * 100 : 0;
@@ -149,7 +150,7 @@ export function SlotsDoPiloto({
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const piloto = pilotoDe(carteira.inventario);
-  const abertos = slotsDoNivel(progresso?.nivel ?? 1);
+  const abertos = slotsDoNivel(nivelQueLibera(carteira.godMode, progresso?.nivel ?? 1));
   const slots = slotsDoPiloto(piloto);
 
   return (

@@ -93,7 +93,7 @@ export function atributoPrincipal(peca: RegraDaPeca): Atributo | null {
   return melhor;
 }
 
-export const inventarioSchema = z.object({
+const inventarioBaseSchema = z.object({
   /** Peças compradas, pela chave `categoria:peça`, com o nível de evolução (1 a 5). */
   pecas: z.record(z.string().max(60), z.number().int().min(1).max(NIVEL_MAXIMO_DA_PECA)),
   /** Equipes liberadas como base. As primeiras (BASES_GRATIS) saem de graça. */
@@ -108,6 +108,11 @@ export const inventarioSchema = z.object({
   piloto: estadoDoPilotoSchema.optional(),
   /** O título e a borda escolhidos para o perfil (titulos.ts confere). */
   visual: z.object({ titulo: z.string().max(30), borda: z.string().max(30) }).optional(),
+});
+
+export const inventarioSchema = inventarioBaseSchema.extend({
+  /** A carteira de teste do god mode (god-mode.ts): nada dela conta fora dele. */
+  godMode: inventarioBaseSchema.extend({ creditos: z.number().int() }).optional(),
 });
 
 export type InventarioDTO = z.infer<typeof inventarioSchema>;

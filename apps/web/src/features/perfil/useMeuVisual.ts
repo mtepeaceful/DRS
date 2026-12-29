@@ -6,6 +6,8 @@ export interface MeuVisual {
   visual: VisualDoPerfilDTO;
   inventario: InventarioDTO;
   nivel: number;
+  /** God mode: todos os títulos e bordas abertos. */
+  tudo: boolean;
 }
 
 /** O título e a borda de quem abre o próprio perfil: mudam na hora da escolha (null nos outros). */
@@ -15,5 +17,5 @@ export function useMeuVisual(meu: boolean): MeuVisual | null {
 
   if (!meu || !carteira || nivel === undefined) return null;
   const { inventario } = carteira;
-  return { visual: visualDoPerfil(inventario, nivel), inventario, nivel };
+  return { visual: visualDoPerfil(inventario, nivel), inventario, nivel, tudo: carteira.godMode };
 }

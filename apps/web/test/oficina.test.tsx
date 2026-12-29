@@ -152,6 +152,47 @@ describe('peças e baús', () => {
     expect(screen.getByRole('link', { name: 'Entrar para jogar' })).toBeVisible();
   });
 
+  it('god mode: liga e pede os baús de teste no topo dos prêmios', async () => {
+    entrar();
+    let ligado = false;
+    let comBaus = false;
+    const daConta = () => ({
+      ...carteira,
+      godMode: ligado,
+      inventario: {
+        ...carteira.inventario,
+        oficina: { ...oficinaVazia(), baus: Array(comBaus ? 10 : 0).fill('comum') },
+      },
+    });
+    servidor.use(
+      http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: true, ligado })),
+      http.put('*/api/conta/god-mode', () => {
+        ligado = true;
+        return HttpResponse.json({ pode: true, ligado });
+      }),
+      http.get('*/api/conta/carteira', () => HttpResponse.json(daConta())),
+      http.post('*/api/conta/oficina/baus-de-teste', () => {
+        comBaus = true;
+        return HttpResponse.json(daConta());
+      }),
+    );
+    const { usuario } = renderizar('/oficina');
+
+    const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
+    await usuario.click(await within(premios).findByRole('button', { name: 'Ligar' }));
+    await usuario.click(await within(premios).findByRole('button', { name: 'Pedir 10 baús' }));
+    await expect.poll(() => comBaus).toBe(true);
+    expect(await within(premios).findByText('10 baús guardados')).toBeVisible();
+  });
+
+  it('sem poder ligar o god mode, o cartão não aparece', async () => {
+    entrar();
+    renderizar('/oficina');
+
+    const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
+    expect(within(premios).queryByText('God mode')).toBeNull();
+  });
+
   it('resgata o prêmio do dia e mostra o de amanhã', async () => {
     entrar();
     const { usuario } = renderizar('/oficina');

@@ -102,6 +102,6 @@ describe('god mode', () => {
       'aria-checked',
       'true',
     );
-    expect(screen.getByText(/Ligado: qualquer peça/)).toBeVisible();
+    expect(screen.getByText(/Ligado: tudo liberado/)).toBeVisible();
   });
 });

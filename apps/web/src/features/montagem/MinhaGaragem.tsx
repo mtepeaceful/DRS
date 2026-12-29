@@ -209,7 +209,8 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
           const doJogo = carroDoMontado(carro);
           const podeCorrer =
             liga !== null &&
-            (carro.godMode === true ||
+            (carteira?.godMode === true ||
+              carro.godMode === true ||
               (doJogo !== null && situacaoNaPista(doJogo, liga, 'valendo').podeCorrer));
           return (
             <li key={indice} className={styles.vaga}>

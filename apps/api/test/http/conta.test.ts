@@ -3,11 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type CarroDoJogo,
   carroPorId,
+  CARROS,
+  COSMETICOS,
   diarioVazio,
   HORA,
   montarDaColecao,
   oficinaVazia,
   semanaDoDesafio,
+  TOKENS,
   voltasDaCorrida,
 } from '@drs/contracts';
 import { buildApp } from '../../src/app.js';
@@ -680,6 +683,130 @@ describe('god mode', () => {
 
     const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
     expect(perfil.statusCode).toBe(200);
+  });
+
+  describe('com tudo liberado', () => {
+    const naCarteira = async (cookie: string) =>
+      (await app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } })).json();
+
+    async function ligar() {
+      await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+      const cookie = cookieDe(await cadastrar());
+      await confirmar();
+      await postar('/diario/check-in', {}, cookie);
+      const antes = structuredClone(daConta());
+      const real = await naCarteira(cookie);
+      await chave(cookie, true);
+      return { cookie, antes, real };
+    }
+
+    it('libera carros, peças, visuais e tokens, e desligar traz tudo de volta como estava', async () => {
+      const { cookie, antes, real } = await ligar();
+      const { inventario } = await naCarteira(cookie);
+
+      for (const { id } of COSMETICOS.filter(({ gratis }) => !gratis)) {
+        expect(inventario.colecao).toHaveProperty([id]);
+      }
+      for (const { id, origem } of CARROS) {
+        if (origem !== 'base') expect(inventario.colecao).toHaveProperty([id]);
+      }
+      expect(Object.keys(inventario.piloto.tokens)).toHaveLength(TOKENS.length);
+      expect(inventario.bases).toHaveLength(11);
+
+      // Gasta, ganha e escolhe de tudo.
+      expect((await postar('/oficina/baus-de-teste', {}, cookie)).statusCode).toBe(200);
+      for (let vez = 0; vez < 3; vez += 1) {
+        expect((await postar('/diario/bau', { tipo: 'diario' }, cookie)).statusCode).toBe(200);
+        expect((await postar('/diario/girar', {}, cookie)).statusCode).toBe(200);
+        expect((await postar('/diario/check-in', {}, cookie)).statusCode).toBe(200);
+      }
+      const evoluida = await postar(
+        '/loja/evoluir',
+        { categoria: 'motor', peca: 'evolucao' },
+        cookie,
+      );
+      expect(evoluida.json().inventario.pecas['motor:evolucao']).toBe(2);
+      const doSenna = (await postar('/diario/token', { token: 'senna', slot: 2 }, cookie)).json();
+      expect(JSON.stringify(doSenna.carteira.inventario.piloto)).toContain('senna');
+      const borda = await postar('/diario/visual', { titulo: 'promessa', borda: 'bronze' }, cookie);
+      expect(borda.statusCode).toBe(200);
+      expect((await naCarteira(cookie)).inventario.pecas['motor:evolucao']).toBe(2);
+
+      // O emprestado não vai para o banco, nem na carteira de teste.
+      const guardado = daConta().inventario;
+      expect(Object.keys(guardado.godMode?.pecas ?? {}).length).toBeLessThan(
+        Object.keys(inventario.pecas).length,
+      );
+      expect(daConta().creditos).toBe(antes.creditos);
+      expect({ ...guardado, godMode: undefined }).toEqual({
+        ...antes.inventario,
+        godMode: undefined,
+      });
+
+      await chave(cookie, false);
+      expect(await naCarteira(cookie)).toEqual(real);
+    });
+
+    it('os baús de teste aparecem e abrem até o fim', async () => {
+      const { cookie } = await ligar();
+      const dados = (await postar('/oficina/baus-de-teste', {}, cookie)).json();
+      const quantos = dados.inventario.oficina.baus.length;
+      expect(quantos).toBeGreaterThanOrEqual(10);
+
+      for (let vez = 0; vez < quantos; vez += 1) {
+        const aberto = await postar('/diario/bau', { tipo: 'guardado' }, cookie);
+        expect(aberto.statusCode).toBe(200);
+        expect(aberto.json().abertura.cartas.length).toBeGreaterThan(0);
+      }
+      expect((await naCarteira(cookie)).inventario.oficina.baus).toHaveLength(0);
+    });
+
+    it('corre com qualquer carro da coleção', async () => {
+      const { cookie } = await ligar();
+      const carros = CARROS.filter(({ origem }) => origem !== 'base');
+      const doBau = carros.at(-1);
+      const carro = { ...godMode, pecas: {}, carro: `carro:${doBau?.id.replace(/^carro:/, '')}` };
+      expect((await guardar(cookie, { vagas: [carro, null], exposto: 0 })).statusCode).toBe(200);
+
+      const inicio = await postar(
+        '/corridas',
+        {
+          modo: 'valendo',
+          vaga: 0,
+          circuito: 'interlagos',
+          tamanho: 'curta',
+          pneu: 'medio',
+          motor: 'normal',
+          classificacao: false,
+        },
+        cookie,
+      );
+      expect(inicio.statusCode).toBe(200);
+      const fim = await postar(`/corridas/${inicio.json().id}/fim`, {}, cookie);
+      expect(fim.statusCode).toBe(200);
+    });
+
+    it('não troca cartas de teste com amigos', async () => {
+      const { cookie } = await ligar();
+      const lia = await cadastrar({ username: 'Lia', email: 'lia@exemplo.com' });
+      await confirmar();
+      expect(lia.statusCode).toBe(200);
+      const convite = { apelido: 'lia', da: 'motor:evolucao', quer: 'freios:pincas' };
+      expect((await postar('/trocas', convite, cookie)).json()).toMatchObject({
+        codigo: 'TROCA_NO_GOD_MODE',
+      });
+    });
+
+    it('conta comum não ganha nada disso', async () => {
+      await criarApp({ emailsDoGodMode: ['outro@exemplo.com'] });
+      const cookie = cookieDe(await cadastrar());
+      await confirmar();
+      await chave(cookie, true);
+
+      expect(await naCarteira(cookie)).toMatchObject({ godMode: false });
+      expect((await naCarteira(cookie)).inventario.piloto?.tokens?.senna).toBeUndefined();
+      expect((await postar('/oficina/baus-de-teste', {}, cookie)).statusCode).toBe(403);
+    });
   });
 });
 

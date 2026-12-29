@@ -299,7 +299,8 @@ export function CorridaPage() {
   const rank = rankDosPontos(carteira?.pontos ?? 0);
   const escalado = carroEscalado(garagem, rank);
   // Quem só tem um carro que ainda não pode pilotar começa numa vaga vazia: vai o carro da liga.
-  const corre = (indice: number) => quemCorre(garagem, indice, rank, 'treino').carro !== null;
+  const corre = (indice: number) =>
+    quemCorre(garagem, indice, rank, 'treino', { livre: carteira?.godMode }).carro !== null;
   const guardada = vagas.findIndex((item, indice) => item && corre(indice));
   const primeira = Math.max(
     0,
@@ -320,7 +321,7 @@ export function CorridaPage() {
   const escolha =
     pronto && !carregandoCarros && !carroDaCarreira
       ? quemCorre(garagem, vagaEscolhida, rank, modo, {
-          ...(carteira ? { inventario: carteira.inventario } : {}),
+          ...(carteira ? { inventario: carteira.inventario, livre: carteira.godMode } : {}),
         })
       : null;
   const bloqueio = escolha && !escolha.carro ? avisoDoCarro(escolha.situacao, idioma) : null;

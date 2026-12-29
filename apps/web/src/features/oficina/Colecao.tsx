@@ -23,7 +23,6 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import type { useMeusCarros } from '../montagem/meus-carros';
-import { useOficina } from './api';
 import { Bau } from './Bau';
 import {
   CORES_DAS_RARIDADES,
@@ -57,7 +56,6 @@ const TEXTOS = {
     tem: 'você tem',
     falta: 'ainda não tem',
     ver: (nome: string) => `Ver ${nome} no carro`,
-    godMode: 'God mode: ganhar 10 baús de teste',
   },
   en: {
     garantia: 'Guaranteed prizes',
@@ -78,7 +76,6 @@ const TEXTOS = {
     tem: 'you have it',
     falta: 'not yet',
     ver: (nome: string) => `See ${nome} on the car`,
-    godMode: 'God mode: get 10 test crates',
   },
 };
 
@@ -100,7 +97,6 @@ export function Colecao({
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
-  const { bausDeTeste } = useOficina();
   const oficina = oficinaDe(carteira.inventario);
   const colecao = carteira.inventario.colecao ?? {};
   const falta = faltaParaAGarantia(oficina);
@@ -244,17 +240,6 @@ export function Colecao({
           })}
         </ul>
       </details>
-
-      {carteira.godMode && (
-        <button
-          type="button"
-          className={styles.discreto}
-          disabled={bausDeTeste.isPending}
-          onClick={() => bausDeTeste.mutate()}
-        >
-          {t.godMode}
-        </button>
-      )}
     </div>
   );
 }

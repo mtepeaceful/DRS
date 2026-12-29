@@ -80,6 +80,13 @@ function ehPosse(caminho: Caminho) {
 
 function consertar(raiz: No, problema: Problema) {
   const caminho = problema.path;
+
+  // A carteira de teste do god mode não vale nada: com defeito, recomeça.
+  if (caminho[0] === 'godMode') {
+    Reflect.deleteProperty(raiz, 'godMode');
+    return;
+  }
+
   const chave = caminho.at(-1);
   const pai = noCaminho(raiz, caminho.slice(0, -1));
 

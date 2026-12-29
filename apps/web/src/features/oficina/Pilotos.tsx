@@ -3,6 +3,7 @@ import {
   CHANCES_DA_ROLETA,
   type GiroDTO,
   NIVEL_MAXIMO_DO_TOKEN,
+  nivelQueLibera,
   pilotoDe,
   slotsDoNivel,
   slotsDoPiloto,
@@ -83,7 +84,7 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
   const locale = useLocale();
   const piloto = pilotoDe(carteira.inventario);
   const progresso = useProgresso(true).data;
-  const abertos = slotsDoNivel(progresso?.nivel ?? 1);
+  const abertos = slotsDoNivel(nivelQueLibera(carteira.godMode, progresso?.nivel ?? 1));
   const slots = slotsDoPiloto(piloto);
   /** O slot que recebe o próximo token: o tocado ou, sem toque, o primeiro vazio. */
   const [tocado, setTocado] = useState<number | null>(null);

@@ -21,7 +21,18 @@ import {
  */
 
 const numero = z.number().min(-20).max(20);
-const NA_SOMA = ['ritmo', 'pico', 'chuva', 'ataque', 'defesa'] as const;
+const NA_SOMA = [
+  'ritmo',
+  'pico',
+  'chuva',
+  'ataque',
+  'defesa',
+  'comeco',
+  'fim',
+  'naFrente',
+  'atras',
+  'noAtaque',
+] as const satisfies readonly (keyof EfeitosQueSomam)[];
 const NO_PRODUTO = [
   'desgaste',
   'desgasteNoAtaque',
@@ -42,6 +53,7 @@ const NO_PRODUTO = [
   'foraNaDisputa',
   'aquecimento',
   'perdaNaChuva',
+  'bateria',
 ] as const satisfies readonly (keyof EfeitosQueMultiplicam)[];
 
 export const modificadoresSchema = z.object({
@@ -91,6 +103,11 @@ function efeitosDosStats(stats: DriverStats): EfeitosQueSomam & EfeitosQueMultip
     chuva: n('wetWeather') * 2.5,
     ataque: n('overtaking') * 0.15,
     defesa: n('overtaking') * 0.1,
+    comeco: 0,
+    fim: 0,
+    naFrente: 0,
+    atras: 0,
+    noAtaque: 0,
     desgaste: 1 - n('tyreManagement') * 0.12,
     desgasteNoAtaque: 1 - n('tyreManagement') * 0.05,
     penhasco: 1 - n('tyreManagement') * 0.2,
@@ -110,6 +127,7 @@ function efeitosDosStats(stats: DriverStats): EfeitosQueSomam & EfeitosQueMultip
     foraNaDisputa: 1,
     aquecimento: 1 - n('tyreManagement') * 0.12,
     perdaNaChuva: 1 - n('wetWeather') * 0.35,
+    bateria: 1,
   };
 }
 
@@ -152,6 +170,22 @@ export function resolverPiloto(
     soma: pegar(NA_SOMA),
     vezes: pegar(NO_PRODUTO),
   };
+}
+
+/** Os pontos de ritmo que só valem na hora certa da corrida (volta 0: ainda não largou). */
+export function ritmoDoMomento(
+  { comeco, fim, naFrente, atras, noAtaque }: ModificadoresDoPiloto['soma'],
+  momento: { volta: number; voltas: number; posicao: number; ataque: boolean },
+) {
+  const { volta, voltas, posicao, ataque } = momento;
+  if (volta < 1) return 0;
+  return (
+    (volta <= 3 ? comeco : 0) +
+    (volta > voltas * 0.7 ? fim : 0) +
+    (posicao >= 1 && posicao <= 3 ? naFrente : 0) +
+    (posicao >= 10 ? atras : 0) +
+    (ataque ? noAtaque : 0)
+  );
 }
 
 /** O pneu está novo ou a bateria cheia: a hora do Quali Ace. */

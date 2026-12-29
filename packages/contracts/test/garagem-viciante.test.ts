@@ -146,9 +146,9 @@ describe('tokens de piloto', () => {
     expect(sorteados).not.toContain('novato');
   });
 
-  it('o Senna só vale na chuva', () => {
+  it('o Senna vale sempre, e mais na chuva', () => {
     const piloto = { ...pilotoNovo(), tokens: { senna: 2, norris: 1 }, emUso: 'senna' };
-    expect(bonusDoToken(piloto, false)).toEqual({});
+    expect(bonusDoToken(piloto, false)).toEqual({ curva: 7 });
     expect(bonusDoToken(piloto, true)).toEqual({ curva: 11 });
     expect(bonusDoToken({ ...piloto, emUso: 'norris' }, false)).toEqual({ reta: 3 });
     expect(bonusDoToken({ ...piloto, emUso: 'hamilton' }, true)).toEqual({});

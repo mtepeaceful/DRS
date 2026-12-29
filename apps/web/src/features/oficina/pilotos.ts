@@ -33,13 +33,24 @@ export const NUMEROS_DOS_PILOTOS: Record<string, number> = {
   verstappen: 3,
   hamilton: 44,
   senna: 12,
+  grosjean: 8,
+  kobayashi: 10,
+  barrichello: 11,
+  button: 22,
+  ricciardo: 3,
+  raikkonen: 7,
+  vettel: 5,
+  mansell: 5,
+  prost: 2,
+  schumacher: 7,
 };
 
-/** O que o token faz: "+3 Velocidade" ou "+10 Curvas na chuva". */
+/** O que o token faz: "+3 Velocidade" ou "+6 Curvas (+10 na chuva)". */
 export function efeitoDoToken(token: TokenDePiloto, nivel: number, idioma: Idioma) {
   const chuva = idioma === 'en' ? ' in the rain' : ' na chuva';
   const pontos = `+${pontosDoToken(token, nivel)} ${nomeDoAtributo(token.atributo, idioma)}`;
-  return token.naChuva ? pontos + chuva : pontos;
+  if (!token.naChuva) return pontos;
+  return `${pontos} (+${pontosDoToken(token, nivel) + token.naChuva}${chuva})`;
 }
 
 /** O nome curto e a cor de cada equipe que dá bônus. */

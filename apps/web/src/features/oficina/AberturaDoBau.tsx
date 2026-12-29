@@ -35,6 +35,7 @@ const TEXTOS = {
     nova: 'PEÇA NOVA!',
     subiu: 'FICOU MAIS FORTE!',
     cartas: (n: number) => (n === 1 ? '+1 carta' : `+${n} cartas`),
+    vendida: (n: number) => `Vendida · +${n} CR`,
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NOVO ITEM!',
     projetos: (n: number) => (n === 1 ? '+1 projeto' : `+${n} projetos`),
@@ -54,6 +55,7 @@ const TEXTOS = {
     nova: 'NEW PART!',
     subiu: 'IT GOT STRONGER!',
     cartas: (n: number) => (n === 1 ? '+1 card' : `+${n} cards`),
+    vendida: (n: number) => `Sold · +${n} CR`,
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NEW ITEM!',
     projetos: (n: number) => (n === 1 ? '+1 blueprint' : `+${n} blueprints`),
@@ -260,14 +262,16 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
       <small className={styles.raridade}>{raridade}</small>
       <strong>{nomeDaPeca(categoria, carta.peca, idioma)}</strong>
       <span className={styles.onde}>{nomeDaCategoria(categoria, idioma)}</span>
-      <em data-novo={carta.resultado !== 'repetida' || undefined}>
-        {carta.resultado === 'nova'
-          ? t.nova
-          : carta.resultado === 'subiu'
-            ? t.subiu
-            : carta.cartas > 0
-              ? t.cartas(carta.cartas)
-              : t.fragmentos(carta.fragmentos)}
+      <em data-novo={(carta.resultado !== 'repetida' && carta.vendida === undefined) || undefined}>
+        {carta.vendida !== undefined
+          ? t.vendida(carta.vendida)
+          : carta.resultado === 'nova'
+            ? t.nova
+            : carta.resultado === 'subiu'
+              ? t.subiu
+              : carta.cartas > 0
+                ? t.cartas(carta.cartas)
+                : t.fragmentos(carta.fragmentos)}
       </em>
       {carta.guardada && <span className={styles.aviso}>{t.guardada(carta.guardada)}</span>}
     </li>

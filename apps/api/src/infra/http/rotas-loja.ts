@@ -1,4 +1,5 @@
 import {
+  autovendaSchema,
   carteiraSchema,
   diaDaCorrida,
   erroSchema,
@@ -8,6 +9,7 @@ import {
   pedidoDaRaridadeSchema,
   pedidoDoAtributoSchema,
   pedidoDoTokenSchema,
+  pedidoDeVendaSchema,
   respostaDiariaSchema,
   visualDoPerfilSchema,
 } from '@drs/contracts';
@@ -139,6 +141,39 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
     },
   );
 
+  /** Vender várias de uma vez e escolher a venda automática: responde a carteira nova. */
+  function acaoDoInventario<Corpo extends z.ZodType>(
+    caminho: string,
+    corpo: Corpo,
+    executar: (id: string, corpo: z.output<Corpo>) => Promise<Carteira>,
+  ) {
+    app.post(
+      `/conta/inventario/${caminho}`,
+      {
+        config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+        schema: { body: corpo, response: respostas },
+      },
+      async (request, reply) => {
+        if (!(await exigirOrigem(request, reply))) return reply;
+
+        const usuario = await exigirUsuario(request, reply);
+        if (!usuario) return reply;
+
+        try {
+          const carteira = await executar(usuario.id, request.body as z.output<Corpo>);
+          return paraTela(carteira, godModeDe(usuario).ligado);
+        } catch (erro) {
+          return responderErroDaGaragem(reply, erro);
+        }
+      },
+    );
+  }
+
+  acaoDoInventario('vender', pedidoDeVendaSchema, (id, { itens }) => loja.venderVarias(id, itens));
+  acaoDoInventario('autovenda', autovendaSchema, (id, autovenda) =>
+    loja.escolherAutovenda(id, autovenda),
+  );
+
   const pedidosDaOficina = {
     config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
   };
@@ -197,7 +232,9 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   }
 
   const semCorpo = z.unknown();
-  acaoDiaria('check-in', semCorpo, (id) => progressao.reivindicarRecompensaDiaria(id));
+  acaoDiaria('check-in', semCorpo, (id, _corpo, godMode) =>
+    progressao.reivindicarRecompensaDiaria(id, godMode),
+  );
   acaoDiaria('bau', pedidoDeBauSchema, (id, pedido, godMode) =>
     progressao.abrirBau(id, pedido, { godMode }),
   );
@@ -208,7 +245,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
     progressao.comprarOfertaDiaria(id, pedido.id, { godMode }),
   );
 
-  acaoDiaria('evento', semCorpo, (id) => progressao.pegarEvento(id));
+  acaoDiaria('evento', semCorpo, (id, _corpo, godMode) => progressao.pegarEvento(id, godMode));
   acaoDiaria('girar', semCorpo, (id) => progressao.girar(id));
   acaoDiaria('token', pedidoDoTokenSchema, (id, { token, slot }) =>
     progressao.usarToken(id, token, slot),

@@ -3,14 +3,24 @@ import {
   ATRIBUTOS_DA_PROGRESSAO,
   type Bau as TipoDoBau,
   type CarteiraDTO,
+  espacoDoInventario,
   COMPONENTES,
   type GiroDTO,
   type IdDoComponente,
+  type ItemDaVendaDTO,
   oficinaDe,
+  pecasNosCarros,
   pilotoDe,
   pontosLivres,
 } from '@drs/contracts';
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useUsuario } from '../conta/api';
@@ -39,6 +49,7 @@ import {
 } from './carro-da-garagem';
 import { FUNDO_DA_GARAGEM, nomeDoAtributo, NOMES_DOS_COMPONENTES } from './cartas';
 import { Colecao } from './Colecao';
+import { Inventario } from './Inventario';
 import { LojaDoDia } from './LojaDoDia';
 import styles from './Oficina.module.css';
 import { AcaoDaPeca, FilaDePecas } from './PecasDoComponente';
@@ -58,6 +69,7 @@ const TEXTOS = {
     descricao: (carro: string) => `${carro} em 3D na garagem.`,
     partes: 'Partes do carro',
     pilotos: 'Pilotos',
+    inventario: 'Inventário',
     trocas: 'Trocas',
     pronto: 'tem algo para você',
     trofeus: (n: number) => (n === 1 ? '+1 troféu!' : `+${n} troféus!`),
@@ -81,6 +93,7 @@ const TEXTOS = {
     descricao: (carro: string) => `${carro} in 3D in the garage.`,
     partes: 'Car parts',
     pilotos: 'Drivers',
+    inventario: 'Inventory',
     trocas: 'Trades',
     pronto: 'something for you',
     trofeus: (n: number) => (n === 1 ? '+1 trophy!' : `+${n} trophies!`),
@@ -112,7 +125,7 @@ const TELA_LARGA = 1000;
 const LARGURA_DOS_PAINEIS = 560;
 
 /** As abas que não são de peças (só com conta). */
-const ABAS_DO_JOGO = ['pilotos', 'trocas', 'loja'] as const;
+const ABAS_DO_JOGO = ['inventario', 'pilotos', 'trocas', 'loja'] as const;
 
 type AbaDoJogo = (typeof ABAS_DO_JOGO)[number];
 type Aba = IdDoComponente | AbaDoJogo;
@@ -131,7 +144,7 @@ export function OficinaPage() {
   const diario = useDiario();
   const meus = useMeusCarros();
   const { peca: loja } = useLoja();
-  const { usar } = useOficina();
+  const { usar, vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
 
   // ?aba=pilotos vem da corrida (trocar o token, usar os pontos).
@@ -178,11 +191,21 @@ export function OficinaPage() {
     pecas[0];
   const { atuais, depois } = comparar(garagem, escolhida, carteira?.inventario ?? null);
   const ocupado =
-    acaoDiaria.isPending || loja.isPending || usar.isPending || meus.carregando || baus !== null;
+    acaoDiaria.isPending ||
+    loja.isPending ||
+    usar.isPending ||
+    vender.isPending ||
+    autovenda.isPending ||
+    meus.carregando ||
+    baus !== null;
   const guardados = oficinaDe(carteira?.inventario).baus.length;
   const { trofeus, pontos } = pilotoDe(carteira?.inventario);
+  const nosCarros = pecasNosCarros(meus.vagas);
+  const espaco = carteira && espacoDoInventario(carteira.inventario, nosCarros);
+  const cheio = espaco?.cheio === true && carteira?.godMode !== true;
   /** A bolinha verde de cada aba do jogo. */
   const chamam: Record<AbaDoJogo, boolean> = {
+    inventario: false,
     pilotos: trofeus > 0 || pontosLivres(nivel, pontos) > 0,
     trocas: trocas?.abertas.some(({ minha }) => !minha) === true,
     loja: false,
@@ -194,8 +217,16 @@ export function OficinaPage() {
     setFesta({ id: contador.current, texto });
   }
 
+  /** Cheio, nada novo entra: em vez do erro, a pessoa cai na venda. */
+  function abrirInventario() {
+    setBaus(null);
+    setErro(null);
+    setAba('inventario');
+  }
+
   async function agir(acao: AcaoDiaria) {
     const tipo = bauDaAcao(acao);
+    if (cheio && (tipo || acao.acao === 'oferta')) return abrirInventario();
     contador.current += 1;
     const id = contador.current;
     setErro(null);
@@ -261,6 +292,7 @@ export function OficinaPage() {
   }
 
   function comprar(item: PecaNaTela) {
+    if (cheio) return abrirInventario();
     setChave(item.chave);
     void tentar(() => loja.mutateAsync({ acao: 'comprar', ...pedidoDe(item) }), t.peca);
   }
@@ -269,6 +301,10 @@ export function OficinaPage() {
     setChave(item.chave);
     const novo = comAPeca(garagem.carro, item.categoria, por ? item.peca.id : null);
     void tentar(() => meus.guardar(garagem.vaga, novo), por ? t.noCarro : 'OK');
+  }
+
+  function venderItens(itens: ItemDaVendaDTO[], valor: number) {
+    void tentar(() => vender.mutateAsync({ itens }), `+${valor} CR`);
   }
 
   function trocarRaridade(item: PecaNaTela, raridade: PecaNaTela['raridade']) {
@@ -298,7 +334,20 @@ export function OficinaPage() {
           <h1 className={styles.escondido}>{t.titulo}</h1>
           <h2>{garagem.carro.nome}</h2>
           <p>{garagem.guardado ? t.seuCarro : t.exemplo}</p>
-          {carteira && <Saldo carteira={carteira} />}
+          {carteira && (
+            <Saldo carteira={carteira}>
+              {espaco && (
+                <li data-cheio={cheio || undefined}>
+                  <button type="button" onClick={abrirInventario}>
+                    {t.inventario}{' '}
+                    <b>
+                      {espaco.usado}/{espaco.limite}
+                    </b>
+                  </button>
+                </li>
+              )}
+            </Saldo>
+          )}
         </div>
         <Numeros atuais={atuais} depois={ehDoJogo(aba) ? atuais : depois} />
 
@@ -381,6 +430,19 @@ export function OficinaPage() {
               gratis={carteira?.godMode === true}
               ocupado={ocupado}
               aoAgir={(acao) => void agir(acao)}
+            />
+          ) : aba === 'inventario' && carteira ? (
+            <Inventario
+              carteira={carteira}
+              componentes={componentes}
+              nosCarros={nosCarros}
+              modelo={modeloDasPecas}
+              ocupado={ocupado}
+              aoVender={venderItens}
+              aoMudarAutovenda={(escolha) => {
+                setErro(null);
+                autovenda.mutate(escolha, { onError: setErro });
+              }}
             />
           ) : aba === 'pilotos' && carteira ? (
             <Pilotos carteira={carteira} ocupado={ocupado} aoAgir={(acao) => void agir(acao)} />
@@ -496,7 +558,7 @@ function Palco({
   );
 }
 
-function Saldo({ carteira }: { carteira: CarteiraDTO }) {
+function Saldo({ carteira, children }: { carteira: CarteiraDTO; children: ReactNode }) {
   const t = useTextos(TEXTOS);
   const locale = useLocale();
 
@@ -511,6 +573,7 @@ function Saldo({ carteira }: { carteira: CarteiraDTO }) {
         {oficinaDe(carteira.inventario).fragmentos.toLocaleString(locale)}
         <span className={styles.escondido}>{t.fragmentos}</span>
       </li>
+      {children}
     </ul>
   );
 }

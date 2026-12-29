@@ -93,6 +93,15 @@ export function atributoPrincipal(peca: RegraDaPeca): Atributo | null {
   return melhor;
 }
 
+/** A venda automática: as raridades que saem na hora (inventario.ts). */
+export const autovendaSchema = z.object({
+  raridades: z.array(z.enum(['comum', 'rara', 'epica'])).max(3),
+  /** As repetidas das peças que estão nos carros ficam. */
+  guardarDosCarros: z.boolean(),
+});
+
+export type AutovendaDTO = z.infer<typeof autovendaSchema>;
+
 export const inventarioSchema = z.object({
   /** Peças compradas, pela chave `categoria:peça`, com o nível de evolução (1 a 5). */
   pecas: z.record(z.string().max(60), z.number().int().min(1).max(NIVEL_MAXIMO_DA_PECA)),
@@ -108,6 +117,8 @@ export const inventarioSchema = z.object({
   piloto: estadoDoPilotoSchema.optional(),
   /** O título e a borda escolhidos para o perfil (titulos.ts confere). */
   visual: z.object({ titulo: z.string().max(30), borda: z.string().max(30) }).optional(),
+  /** O que se vende sozinho ao sair do baú (sem ela: nada). */
+  autovenda: autovendaSchema.optional(),
 });
 
 export type InventarioDTO = z.infer<typeof inventarioSchema>;

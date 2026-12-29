@@ -1,5 +1,6 @@
 import {
   type AberturaDTO,
+  type AutovendaDTO,
   atualizarTimers,
   type CarteiraDTO,
   COSMETICO_DO_SENNA,
@@ -110,6 +111,13 @@ function entrar() {
       convites = [];
       return HttpResponse.json(carteira);
     }),
+    http.post('*/api/conta/inventario/:acao', async ({ params, request }) => {
+      const corpo = (await request.json()) as AutovendaDTO;
+      pedidos.push({ caminho: String(params.acao), corpo });
+      if (params.acao === 'autovenda') mudar({ autovenda: corpo });
+      else mudar({ oficina: { ...oficinaVazia(), cartas: {} } });
+      return HttpResponse.json(carteira);
+    }),
     http.post('*/api/conta/loja/evoluir', async ({ request }) => {
       pedidos.push({ caminho: 'evoluir', corpo: await request.json() });
       carteira = { ...carteira, creditos: carteira.creditos - 250 };
@@ -137,6 +145,72 @@ beforeEach(() => {
 });
 
 describe('peças e baús', () => {
+  describe('inventário', () => {
+    async function comCinquenta() {
+      entrar();
+      mudar({
+        pecas: { [CHAVE]: 1, 'freios:ventilados': 1 },
+        oficina: { ...oficinaVazia(), cartas: { [CHAVE]: 48 } },
+      });
+      const tela = renderizar('/oficina');
+      await screen.findByRole('button', { name: 'Inventário 50/50' });
+      return tela;
+    }
+
+    it('cheio, tocar num baú leva para a venda em vez de abrir', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(await screen.findByRole('button', { name: 'Pegar', description: '' }));
+
+      expect(await screen.findByText(/Cheio! Venda peças/)).toBeInTheDocument();
+      expect(pedidos).toEqual([]);
+    });
+
+    it('escolhe as repetidas e vende todas de uma vez', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
+      await usuario.click(await screen.findByRole('button', { name: 'Escolher repetidas (48)' }));
+      await usuario.click(screen.getByRole('button', { name: /Vender 48 repetidas/ }));
+
+      expect(await screen.findByRole('button', { name: 'Inventário 2/50' })).toBeInTheDocument();
+      expect(pedidos).toEqual([
+        {
+          caminho: 'vender',
+          corpo: { itens: [{ chave: CHAVE, repetidas: 48, inteira: false }] },
+        },
+      ]);
+    });
+
+    it('vender a peça inteira pede confirmação', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
+      await usuario.click(await screen.findByRole('button', { name: /Ventilados|Freios/ }));
+      await usuario.click(screen.getByRole('button', { name: /Vender a peça/ }));
+      expect(pedidos).toEqual([]);
+      await usuario.click(await screen.findByRole('button', { name: /Vender por/ }));
+
+      expect(pedidos).toEqual([
+        {
+          caminho: 'vender',
+          corpo: { itens: [{ chave: 'freios:ventilados', repetidas: 0, inteira: true }] },
+        },
+      ]);
+    });
+
+    it('liga a venda automática de uma raridade', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
+      const auto = await screen.findByRole('group', { name: 'Venda automática' });
+      await usuario.click(within(auto).getByRole('button', { name: 'Comum' }));
+
+      expect(
+        await within(auto).findByRole('button', { name: 'Comum', pressed: true }),
+      ).toBeVisible();
+      expect(pedidos).toEqual([
+        { caminho: 'autovenda', corpo: { raridades: ['comum'], guardarDosCarros: true } },
+      ]);
+    });
+  });
+
   it('sem conta, mostra as peças e chama para entrar', async () => {
     renderizar('/oficina');
 

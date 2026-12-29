@@ -1225,6 +1225,78 @@ describe('progressão diária', () => {
     expect((await abrir()).statusCode).toBe(200);
   });
 
+  describe('inventário de 50', () => {
+    const CHAVE = 'asa-dianteira:carga';
+    const vender = (cookie: string, item: object) =>
+      postar('/inventario/vender', { itens: [{ chave: CHAVE, inteira: false, ...item }] }, cookie);
+
+    async function cheio() {
+      const cookie = await entrar();
+      await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
+      darCartas({ [CHAVE]: 49 });
+      return cookie;
+    }
+
+    it('cheio, não abre baú nem compra, e nada se perde', async () => {
+      const cookie = await cheio();
+      const freios = { categoria: 'freios', peca: 'ventilados' };
+
+      expect((await postar('/diario/bau', { tipo: 'diario' }, cookie)).json()).toMatchObject({
+        codigo: 'INVENTARIO_CHEIO',
+      });
+      expect((await postar('/diario/bau', { tipo: 'guardado' }, cookie)).json()).toMatchObject({
+        codigo: 'INVENTARIO_CHEIO',
+      });
+      expect((await postar('/loja/comprar', freios, cookie)).json()).toMatchObject({
+        codigo: 'INVENTARIO_CHEIO',
+      });
+      expect((await painel(cookie)).bauGratis.pronto).toBe(true);
+      // Créditos não ocupam lugar: o check-in de hoje segue valendo.
+      expect((await postar('/diario/check-in', {}, cookie)).statusCode).toBe(200);
+    });
+
+    it('vender uma repetida já abre espaço para o baú', async () => {
+      const cookie = await cheio();
+      const vendida = (await vender(cookie, { repetidas: 1 })).json();
+
+      expect(vendida.inventario.oficina.cartas[CHAVE]).toBe(48);
+      expect(vendida.creditos).toBeGreaterThan(300);
+      expect((await postar('/diario/bau', { tipo: 'diario' }, cookie)).statusCode).toBe(200);
+    });
+
+    it('não vende mais do que tem, nem em duas partes: ou sai tudo, ou nada', async () => {
+      const cookie = await cheio();
+      const metade = { chave: CHAVE, repetidas: 30, inteira: false };
+      const demais = await postar('/inventario/vender', { itens: [metade, metade] }, cookie);
+
+      expect(demais.statusCode).toBe(409);
+      const { inventario } = (
+        await app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } })
+      ).json();
+      expect(inventario.oficina.cartas[CHAVE]).toBe(49);
+      expect((await vender('', { repetidas: 1 })).statusCode).toBe(401);
+    });
+
+    it('a venda automática fica guardada e vende o que sai do baú', async () => {
+      const cookie = await entrar();
+      const escolha = { raridades: ['comum', 'rara', 'epica'], guardarDosCarros: false };
+      const guardada = await postar('/inventario/autovenda', escolha, cookie);
+      expect(guardada.json().inventario.autovenda).toEqual(escolha);
+      expect(
+        (await postar('/inventario/autovenda', { ...escolha, raridades: ['mitica'] }, cookie))
+          .statusCode,
+      ).toBe(400);
+
+      let vendidas = 0;
+      for (let vez = 0; vez < 25; vez += 1) {
+        const { abertura } = (await postar('/diario/bau', { tipo: 'diario' }, cookie)).json();
+        vendidas += abertura.cartas.filter((carta: { vendida?: number }) => carta.vendida).length;
+        instante += 24 * HORA;
+      }
+      expect(vendidas).toBeGreaterThan(0);
+    });
+  });
+
   it('dois pedidos juntos não abrem o baú grátis duas vezes', async () => {
     const cookie = await entrar();
     const respostas = await Promise.all(

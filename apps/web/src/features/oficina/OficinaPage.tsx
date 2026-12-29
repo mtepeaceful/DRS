@@ -342,7 +342,7 @@ export function OficinaPage() {
           <p>{garagem.guardado ? t.seuCarro : t.exemplo}</p>
           {carteira && (
             <Saldo carteira={carteira}>
-              {espaco && (
+              {espaco && !carteira.godMode && (
                 <li data-cheio={cheio || undefined}>
                   <button type="button" onClick={abrirInventario}>
                     {t.inventario}{' '}

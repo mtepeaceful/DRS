@@ -32,6 +32,7 @@ const TEXTOS = {
     titulo: 'Inventário',
     espaco: (usado: number, limite: number) => `${usado} de ${limite} lugares ocupados`,
     cheio: 'Cheio! Venda peças para abrir baús e ganhar mais.',
+    semLimite: 'No god mode não há limite.',
     conta: 'Peças nos seus carros não ocupam lugar.',
     tudo: 'Tudo',
     filtro: 'Mostrar',
@@ -62,6 +63,7 @@ const TEXTOS = {
     titulo: 'Inventory',
     espaco: (usado: number, limite: number) => `${usado} of ${limite} slots used`,
     cheio: 'Full! Sell parts to open crates and win more.',
+    semLimite: 'God mode has no limit.',
     conta: 'Parts on your cars take no slot.',
     tudo: 'All',
     filtro: 'Show',
@@ -142,7 +144,9 @@ export function Inventario({
   const [janela, confirmar] = useConfirmar();
 
   const { inventario } = carteira;
-  const { usado, limite, cheio } = espacoDoInventario(inventario, nosCarros);
+  const { usado, limite, cheio: lotado } = espacoDoInventario(inventario, nosCarros);
+  const semLimite = carteira.godMode;
+  const cheio = lotado && !semLimite;
   const estado = oficinaDe(inventario);
   const itens: Item[] = componentes.flatMap(({ id, pecas }) =>
     pecas
@@ -285,10 +289,15 @@ export function Inventario({
       <aside className={styles.lado}>
         <div className={styles.espaco} data-cheio={cheio || undefined}>
           <p>
-            <b>{usado}</b>/{limite}
+            <b>{usado}</b>
+            {!semLimite && `/${limite}`}
           </p>
-          <progress max={limite} value={usado} aria-label={t.espaco(usado, limite)} />
-          <small role={cheio ? 'status' : undefined}>{cheio ? t.cheio : t.conta}</small>
+          {!semLimite && (
+            <progress max={limite} value={usado} aria-label={t.espaco(usado, limite)} />
+          )}
+          <small role={cheio ? 'status' : undefined}>
+            {semLimite ? t.semLimite : cheio ? t.cheio : t.conta}
+          </small>
         </div>
 
         {escolhidas.length === 0 ? (

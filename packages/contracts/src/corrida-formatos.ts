@@ -328,6 +328,8 @@ export const corridaAoVivoSchema = z.object({
   circuito: z.string(),
   voltas: z.number().int(),
   tempoDaVolta: z.number(),
+  /** O pit lane com o tempo inteiro (sem isto, corrida de antes da versão 32). */
+  pitCompleto: z.boolean().optional(),
   /** O clima escolhido na largada (corridas antigas não têm). */
   clima: z.enum(ESCOLHAS_DE_CLIMA).optional(),
   carros: z.array(carroNaTelaSchema),
@@ -481,6 +483,13 @@ export interface PedidoDaCorridaAoVivo {
    * 29, quando chove, chove até o fim).
    */
   chuvaQuePara?: boolean | undefined;
+  /**
+   * Pit lane completo (com a chuva que para): a parada custa uns 20 s no total, e o
+   * pneu furado leva a uma volta lenta e depois a uma parada de verdade, que também
+   * conserta o carro (padrão: sim; as versões até 31 contavam 65% do pit lane e
+   * trocavam o pneu furado na mesma volta).
+   */
+  pitCompleto?: boolean | undefined;
   /**
    * Os carros de quem joga, pelo índice: sem ordens por algumas voltas, eles
    * caem para o fundo (sem isto, como nas versões até 27, ninguém cai).

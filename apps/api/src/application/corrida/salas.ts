@@ -889,6 +889,7 @@ export class Salas {
       circuito: corrida.circuito.id,
       voltas: corrida.motor.voltas,
       tempoDaVolta: corrida.circuito.tempoDaVolta,
+      pitCompleto: corrida.motor.pitCompleto,
       clima: corrida.clima,
       carros: corrida.tela,
       voce: indice,

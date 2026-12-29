@@ -33,6 +33,8 @@ export interface CircuitoDaCorrida {
   pesos: Pesos;
   /** Chance de chover (0 a 1). */
   chanceDeChuva: number;
+  /** O pit lane conta o tempo inteiro (corridas da versão 32 em diante; ver travessiaDoBox). */
+  pitCompleto?: boolean;
   /** O acerto que combina com a pista. */
   acerto: { altura: 'baixa' | 'media' | 'alta'; asas: 'carga' | 'arrasto' | 'equilibrio' };
 }
@@ -320,6 +322,15 @@ const CIRCUITO_POR_ID = new Map(CIRCUITOS_DA_CORRIDA.map((circuito) => [circuito
 
 export function circuitoDaCorrida(id: string) {
   return CIRCUITO_POR_ID.get(id) ?? null;
+}
+
+const COM_PIT_COMPLETO = new Map(
+  CIRCUITOS_DA_CORRIDA.map((circuito) => [circuito.id, { ...circuito, pitCompleto: true }]),
+);
+
+/** A pista com o pit lane daquela corrida: as antigas contavam só uma parte do tempo dele. */
+export function circuitoDaProva(corrida: { circuito: string; pitCompleto?: boolean | undefined }) {
+  return (corrida.pitCompleto ? COM_PIT_COMPLETO : CIRCUITO_POR_ID).get(corrida.circuito) ?? null;
 }
 
 export const IDS_DOS_CIRCUITOS = CIRCUITOS_DA_CORRIDA.map((circuito) => circuito.id);

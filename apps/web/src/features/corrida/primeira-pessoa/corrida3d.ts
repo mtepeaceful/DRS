@@ -17,9 +17,11 @@ import {
 import { modeloDoCarro } from '../../garagem/modelos';
 import { boxDaEquipe, equipesNaOrdem } from '../ao-vivo/box';
 import {
+  ATE_A_BORDA,
   corridaNoPit,
   dentroDaVaga,
   esperaAVaga,
+  naBordaDoPit,
   noPlano,
   paradasDaCorrida,
   type ParadaNoPit,
@@ -86,8 +88,9 @@ export const DTO = FOTO
       circuito: ID,
       voltas: TOTAL,
       tempoDaVolta: circuito.tempoDaVolta,
+      pitCompleto: true,
       carros: largadores.map((c) => carroNaTela(c, null)),
-    } as Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta'>);
+    } as Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta' | 'pitCompleto'>);
 // Corrida de verdade (vinda do 2D): pode estar no meio; o relógio para na última volta pronta.
 export let FIM_DAS_VOLTAS = FOTO
   ? (tempoEm(VOLTAS, VOCE, VOLTAS.length - 1) ?? Infinity)
@@ -120,14 +123,12 @@ export const suave = (k: number) => {
   const t = Math.min(1, Math.max(0, k));
   return t * t * (3 - 2 * t);
 };
-/** Antes da rampa o carro leva esta distância (m) da linha ideal até a borda da pista. */
-const ATE_A_BORDA = 80;
 /** Onde o caminho do pit lane começa e termina (m a partir da linha de chegada). */
 export const PIT_DE = LANE.liga - LANE.rampa - ATE_A_BORDA;
 export const PIT_ATE = LANE.desliga + LANE.rampa + ATE_A_BORDA;
 /** O carro no pit lane, a `x` metros da linha: no meio da faixa, e no box mais perto das garagens. */
 export function noPitLane(x: number, box: number, lado: number, fundo = 0, fila = 0) {
-  const naFaixa = Math.min(suave((x - PIT_DE) / ATE_A_BORDA), suave((PIT_ATE - x) / ATE_A_BORDA));
+  const naFaixa = naBordaDoPit(LANE, x);
   const trabalho = dentroDaVaga(LANE, x, box, fila);
   const faixa = PIT_L * (pitDistEm(x) + (4 + fundo) * trabalho);
   const linha = linhaEm(x) + lado;

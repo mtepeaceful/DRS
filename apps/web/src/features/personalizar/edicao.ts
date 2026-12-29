@@ -16,6 +16,8 @@ import {
 /** A aparência do carro: a pintura (null é a oficial), os adesivos, as peças e o capacete. */
 export interface Visual {
   pintura: string | null;
+  /** O nome que a pessoa deu para a pintura dela (null: ainda sem nome). */
+  nomeDaPintura: string | null;
   decalques: DecalquesDTO;
   /** Texto de kitParaTexto (null: tudo de fábrica). */
   kit: string | null;
@@ -34,6 +36,7 @@ export interface EdicaoDoVisual {
 
 export type AcaoNoVisual =
   | { tipo: 'pintar'; pintura: string | null; gesto?: string }
+  | { tipo: 'nomear'; nome: string | null }
   | {
       tipo: 'colar';
       arte: string;
@@ -68,6 +71,7 @@ export const MEIO_DO_CARRO = 0.12;
 export function comecarEdicao(
   visual: {
     pintura?: string | null;
+    nomeDaPintura?: string | null | undefined;
     decalques?: DecalquesDTO | null | undefined;
     kit?: string | null | undefined;
     capacete?: string | null | undefined;
@@ -76,6 +80,7 @@ export function comecarEdicao(
   return {
     agora: {
       pintura: visual.pintura ?? null,
+      nomeDaPintura: visual.nomeDaPintura ?? null,
       decalques: visual.decalques ?? semDecalques(),
       kit: visual.kit ?? null,
       capacete: visual.capacete ?? null,
@@ -114,6 +119,11 @@ export function editarVisual(edicao: EdicaoDoVisual, acao: AcaoNoVisual): Edicao
     case 'pintar':
       if (acao.pintura === agora.pintura) return edicao;
       return guardar({ pintura: acao.pintura }, escolhida, acao.gesto ?? null);
+    case 'nomear':
+      // Digitar o nome inteiro conta como uma mudança só.
+      return acao.nome === agora.nomeDaPintura
+        ? edicao
+        : guardar({ nomeDaPintura: acao.nome }, escolhida, 'nome-da-pintura');
     case 'colar': {
       if (camadas.length >= MAXIMO_DE_DECALQUES) return edicao;
       const nova: DecalqueDTO = {

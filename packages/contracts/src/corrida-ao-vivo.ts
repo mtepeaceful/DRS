@@ -210,6 +210,8 @@ interface Piloto {
   recarga: number;
   motor: ModoDoMotor;
   semBateria: boolean;
+  /** O pneu furou na volta passada: para no box no começo desta (versões 32 e 33). */
+  furado: boolean;
   /** Eficiência da recarga (motor realista; 1 nos outros). */
   eficiencia: number;
   dano: boolean;
@@ -253,6 +255,8 @@ export class CorridaAoVivo {
   readonly climas: Clima[];
   /** Chuva que pode parar e pista que seca (versões 30 e 31). */
   readonly chuvaQuePara: boolean;
+  /** Pit lane com o tempo inteiro e furo que termina numa parada (versões 32 e 33). */
+  readonly pitCompleto: boolean;
   private readonly tempo: TempoDaCorrida;
   protected readonly pilotos: Piloto[];
   protected ordem: number[] = [];
@@ -333,6 +337,7 @@ export class CorridaAoVivo {
     this.mapa = this.tempoReal ? mapaDaVolta(pedido.circuito.id) : null;
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.chuvaQuePara = this.defesaAutomatica && (pedido.chuvaQuePara ?? true);
+    this.pitCompleto = this.chuvaQuePara && (pedido.pitCompleto ?? true);
     const doTempo = [
       pedido.semente,
       pedido.circuito,
@@ -363,6 +368,7 @@ export class CorridaAoVivo {
         recarga: 0,
         motor: carro.motor,
         semBateria: false,
+        furado: false,
         eficiencia: this.realista ? eficienciaDaRecarga(carro.atributos.energia) : 1,
         dano: false,
         pecas: pecasNovas(),
@@ -1297,7 +1303,12 @@ export class CorridaAoVivo {
       const piloto = this.pilotos[indice] as Piloto;
       if (piloto.tempo === null) continue;
 
-      const escolha = escolhas[indice] as DecisaoDaVolta;
+      const pedida = escolhas[indice] as DecisaoDaVolta;
+      const escolha =
+        piloto.furado && !pedida.box
+          ? { ...pedida, box: pneuDoClima(clima) ?? this.slickPara(this.voltas - volta + 1) }
+          : pedida;
+      piloto.furado = false;
       const sorte = this.sorte(volta, indice, 4);
       if (!neutra) this.contarOrdens(indice, automaticas.has(indice) ? null : escolha);
       piloto.motor = escolha.motor;
@@ -1363,7 +1374,10 @@ export class CorridaAoVivo {
         if (consertou) this.consertar(piloto);
         const perdido =
           Math.round(
-            (travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + espera + parado) * 1000,
+            (travessiaDoBox(circuito.id, this.fatorDoBox(volta), this.pitCompleto) +
+              espera +
+              parado) *
+              1000,
           ) / 1000;
         filaDoBox.set(piloto.box, espera + parado + ESPERA_DA_FILA);
         boxes[indice] = perdido;
@@ -1404,31 +1418,39 @@ export class CorridaAoVivo {
             incidentes.push({ carro: indice, tipo: 'quebra' });
             continue;
           }
-          const mecanicos = piloto.carro.mecanicos ?? 50;
-          const base = tempoParado(mecanicos);
-          const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
-          const parado = jogada ? jogada.parado : base;
-          const novo = pneuDoClima(clima) ?? this.slickPara(this.voltas - volta + 1);
-          const perdido =
-            Math.round(
-              (VOLTA_COM_FURO + travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + parado) *
-                1000,
-            ) / 1000;
-          boxes[indice] = perdido;
-          tempo += perdido;
-          eventos.push({ volta, tipo: 'furo', carro: indice });
-          this.pecasNoIncidente(volta, indice, 'furo', eventos);
-          eventos.push({
-            volta,
-            tipo: 'parada',
-            carro: indice,
-            composto: novo,
-            parado: Math.round(parado * 10) / 10,
-            ...(jogada ? { jogada: true } : {}),
-          });
-          piloto.composto = novo;
-          piloto.desgaste = 0;
-          piloto.gastoDoJogo = 1;
+          if (this.pitCompleto) {
+            // Vai devagar até o fim da volta e para no box na seguinte, como qualquer parada.
+            tempo += VOLTA_COM_FURO;
+            piloto.furado = true;
+            eventos.push({ volta, tipo: 'furo', carro: indice });
+            this.pecasNoIncidente(volta, indice, 'furo', eventos);
+          } else {
+            const mecanicos = piloto.carro.mecanicos ?? 50;
+            const base = tempoParado(mecanicos);
+            const jogada = escolha.parada ? tempoDaParadaJogada(base, escolha.parada) : null;
+            const parado = jogada ? jogada.parado : base;
+            const novo = pneuDoClima(clima) ?? this.slickPara(this.voltas - volta + 1);
+            const perdido =
+              Math.round(
+                (VOLTA_COM_FURO + travessiaDoBox(circuito.id, this.fatorDoBox(volta)) + parado) *
+                  1000,
+              ) / 1000;
+            boxes[indice] = perdido;
+            tempo += perdido;
+            eventos.push({ volta, tipo: 'furo', carro: indice });
+            this.pecasNoIncidente(volta, indice, 'furo', eventos);
+            eventos.push({
+              volta,
+              tipo: 'parada',
+              carro: indice,
+              composto: novo,
+              parado: Math.round(parado * 10) / 10,
+              ...(jogada ? { jogada: true } : {}),
+            });
+            piloto.composto = novo;
+            piloto.desgaste = 0;
+            piloto.gastoDoJogo = 1;
+          }
         }
       }
 

@@ -95,6 +95,17 @@ export interface Tinta {
   cinzas?: readonly [string, string];
   /** O carro todo nesta cor, sem os patrocinadores nem o número que vieram nele. */
   lisa?: string;
+  /** O carbono à vista na carenagem passa a esta cor, para a pintura não ficar com pedaços pretos. */
+  carbono?: string;
+  /**
+   * Carros de coleção: cada tom da textura vai para a cor de fábrica mais
+   * parecida (principal, segunda) e dali para a nova (principal, segunda, detalhes).
+   */
+  tons?: { de: readonly [string, string]; para: readonly [string, string, string] };
+  /** Assoalho e suspensão vêm na textura da pintura: o que é escuro e não está à vista não muda. */
+  guardaEscuro?: boolean;
+  /** Fora do carro dela: o desenho é ajustado ao comprimento e à altura deste. */
+  adaptada?: boolean;
   /** Logos escuros e vermelhos do carro passam a esta cor. */
   logos?: string;
   /** Só os logos vermelhos (ou só os escuros) mudam de cor. */
@@ -795,6 +806,7 @@ export const TINTA_TRIBUTO: Tinta = {
   },
   cores: [],
   lisa: '#f4f4f2',
+  carbono: '#f4f4f2',
   asas: '#d0021b',
   rodas: '#d9b24a',
   acabamento: 'metalico',

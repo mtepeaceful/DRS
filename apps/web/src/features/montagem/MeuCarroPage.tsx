@@ -80,7 +80,7 @@ export function MeuCarroPage() {
   }
 
   const { equipe, tinta } = lido;
-  const especial = nomeDaPintura(tinta, idioma);
+  const especial = nomeDaPintura(tinta, idioma, carro.nomeDaPintura);
   const apelido = usuario ? (usuario.displayUsername ?? usuario.username) : null;
   const outro = vagas.findIndex((item, indice) => item && indice !== exposto);
   const outroCarro = outro === -1 ? null : vagas[outro];

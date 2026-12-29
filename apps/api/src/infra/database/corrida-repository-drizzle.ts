@@ -75,6 +75,8 @@ const VERSOES = {
   29: true,
   30: true,
   31: true,
+  32: true,
+  33: true,
 } satisfies Record<VersaoDaCorrida, true>;
 
 const piloto = alias(usuarios, 'piloto');

@@ -13,9 +13,11 @@ import {
   SRGBColorSpace,
   type Texture,
   Vector3,
+  Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { ANISOTROPIA } from './materiais';
+import { marcarCarenagem, type Superficie } from './camada';
 import { type Adesivos, CABECALHO_DOS_ADESIVOS } from './decalques';
 import { desenharCamadas, sementeDe } from './desenhos';
 import type { ModeloDoSite } from './modelos';
@@ -229,17 +231,20 @@ const MAXIMO_DE_CORES = 6;
 
 const VERTICE = /* glsl */ `
 attribute vec3 noCarro;
-attribute vec3 normalNoCarro;
+attribute vec4 normalNoCarro;
 varying vec3 vTintaCarro;
-varying vec3 vTintaNormal;`;
+varying vec3 vTintaNormal;
+varying float vCarenagem;`;
 
 const POSICAO = /* glsl */ `
 vTintaCarro = noCarro;
-vTintaNormal = normalNoCarro;`;
+vTintaNormal = normalNoCarro.xyz;
+vCarenagem = normalNoCarro.w;`;
 
 const CABECALHO = /* glsl */ `
 varying vec3 vTintaCarro;
 varying vec3 vTintaNormal;
+varying float vCarenagem;
 uniform float uRevelado;
 uniform vec3 uDe[${MAXIMO_DE_CORES}];
 uniform vec3 uPara[${MAXIMO_DE_CORES}];
@@ -261,7 +266,25 @@ uniform float uAlvo;
 uniform float uTemCinzas;
 uniform vec3 uCinzaEscuro;
 uniform vec3 uCinzaClaro;
+uniform vec4 uMedidas;
+uniform float uNitidez;
+uniform float uPuxaLado;
+uniform float uCarbono;
+uniform vec3 uCorDoCarbono;
+uniform float uTemTons;
+uniform float uGuardaEscuro;
+uniform vec3 uTomDe[2];
+uniform vec3 uTomPara[3];
 float tintaMascara = 0.0;
+
+/** O quanto duas cores se parecem: o tom pesa mais do que a luz. */
+float longeDoTom(vec3 c, vec3 tom) {
+  float maior = max(max(c.r, c.g), c.b);
+  float outra = max(max(tom.r, tom.g), tom.b);
+  float firme = smoothstep(0.01, 0.08, maior);
+  return distance(c / (maior + 0.01), tom / (outra + 0.01)) * firme
+    + abs(sqrt(maior) - sqrt(outra)) * 0.7;
+}
 
 float tintaRevelada() {
   float ponto = ${FRENTE.toFixed(2)} - uRevelado * ${(FRENTE - TRAS).toFixed(2)};
@@ -302,9 +325,40 @@ const CORPO = /* glsl */ `
     nova = mix(nova, mix(uCinzaEscuro, uCinzaClaro, luz), cinza);
     trocado = max(trocado, cinza);
   }
+  // Carros de coleção: dezenas de tons por textura. Cada ponto vai para a cor
+  // de fábrica mais parecida, e o carro mantém o desenho dele.
+  if (uTemTons > 0.5) {
+    float menorTom = min(uTomDe[0].r + uTomDe[0].g + uTomDe[0].b, uTomDe[1].r + uTomDe[1].g + uTomDe[1].b);
+    float maiorTom = max(min(min(uTomDe[0].r, uTomDe[0].g), uTomDe[0].b), min(min(uTomDe[1].r, uTomDe[1].g), uTomDe[1].b));
+    float aPrincipal = exp(-9.0 * longeDoTom(original, uTomDe[0]));
+    float aSegunda = exp(-9.0 * longeDoTom(original, uTomDe[1]));
+    float oEscuro = menorTom < 0.2 ? 0.0 : exp(-9.0 * longeDoTom(original, vec3(0.008)));
+    // O branco dos patrocinadores continua branco, se a pintura não é branca.
+    float oBranco = maiorTom > 0.4 ? 0.0 : exp(-9.0 * longeDoTom(original, vec3(0.9)));
+    vec4 pesos = vec4(aPrincipal, aSegunda, oEscuro, oBranco);
+    // Escolhe uma: misturadas, vermelho com azul viraria roxo.
+    pesos = pow(pesos, vec4(5.0));
+    pesos /= max(dot(pesos, vec4(1.0)), 1e-30);
+    nova = uTomPara[0] * pesos.x + uTomPara[1] * pesos.y + uTomPara[2] * pesos.z + original * pesos.w;
+    trocado = 1.0;
+  }
   // Carro liso: uma cor só, sem o que veio desenhado na textura.
   if (uLiso > 0.5) {
     nova = uCorLisa;
+    trocado = 1.0;
+  }
+  // Assoalho, suspensão e o fundo das entradas de ar dos carros de coleção vêm
+  // na mesma textura da pintura: o que é escuro e não está à vista fica escuro.
+  if (uGuardaEscuro > 0.5) {
+    float claridade = max(max(original.r, original.g), original.b);
+    float pintavel = max(smoothstep(0.4, 0.6, vCarenagem), smoothstep(0.02, 0.05, claridade));
+    pintavel = max(pintavel, uTemAsas * max(step(2.1, vTintaCarro.x), step(vTintaCarro.x, -2.0)));
+    nova = mix(original, nova, pintavel);
+    trocado *= pintavel;
+  }
+  // O carbono à vista na carenagem entra na pintura; o resto dele continua carbono.
+  if (uCarbono > 0.5) {
+    nova = uLiso > 0.5 ? uCorLisa : uCorDoCarbono;
     trocado = 1.0;
   }
   float asa = uTemAsas * max(
@@ -313,17 +367,19 @@ const CORPO = /* glsl */ `
   );
   if (uTemDesenho > 0.5) {
     vec3 n = abs(normalize(vTintaNormal));
-    vec2 uvLado = vec2((vTintaCarro.x + 2.8) / 5.6, vTintaCarro.y / 1.4);
+    // O desenho foi feito nas medidas de um carro de 2026; nos outros ele estica ou encolhe.
+    vec3 aqui = vec3(vTintaCarro.x * uMedidas.x + uMedidas.y, vTintaCarro.y * uMedidas.z, vTintaCarro.z * uMedidas.w);
+    vec2 uvLado = vec2((aqui.x + 2.8) / 5.6, aqui.y / 1.4);
     vec4 deLado = vTintaCarro.z >= 0.0 ? texture2D(uLado, uvLado) : texture2D(uLadoOutro, uvLado);
-    vec4 deCima = texture2D(uCima, vec2((vTintaCarro.x + 2.8) / 5.6, (vTintaCarro.z + 1.1) / 2.2));
-    float pesoLado = pow(n.z, 3.0);
-    float pesoCima = pow(n.y, 3.0);
+    vec4 deCima = texture2D(uCima, vec2((aqui.x + 2.8) / 5.6, (aqui.z + 1.1) / 2.2));
+    float pesoLado = pow(n.z, uNitidez) * uPuxaLado;
+    float pesoCima = pow(n.y, uNitidez);
     float total = pesoLado + pesoCima + 1e-4;
     vec4 desenho = (deLado * pesoLado + deCima * pesoCima) / total;
-    nova = mix(nova, desenho.rgb, desenho.a * trocado * (1.0 - asa) * clamp(total * 1.6, 0.0, 1.0));
+    nova = mix(nova, desenho.rgb, desenho.a * trocado * (1.0 - asa) * clamp((pow(n.z, 3.0) + pow(n.y, 3.0)) * 1.6, 0.0, 1.0));
   }
   nova = mix(nova, uAsas, trocado * asa);
-  float revelada = tintaRevelada();
+  float revelada = tintaRevelada() * mix(1.0, smoothstep(0.4, 0.6, vCarenagem), uCarbono);
   tintaMascara = trocado * (1.0 - asa) * revelada;
   diffuseColor.rgb = mix(original, nova, revelada);
 }`;
@@ -394,6 +450,9 @@ function fisico(material: Material) {
   return copia;
 }
 
+/** A mesma tinta das partes que já vêm pintadas (materiais.ts). */
+const VERNIZ_DE_FABRICA = { metal: 0.08, aspereza: 0.42, verniz: 0.75 };
+
 function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Adesivos) {
   if (papel === 'rodas') {
     const copia = material.clone();
@@ -410,8 +469,14 @@ function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Ade
   const copia = iridescente ? fisico(material) : material.clone();
   const cores = tinta.cores.slice(0, MAXIMO_DE_CORES);
   const vazio = Array.from({ length: MAXIMO_DE_CORES }, () => new Color());
-  const desenho = papel === 'corpo' ? desenhoDa(tinta) : null;
-  const acabamento = papel === 'corpo' && tinta.acabamento ? ACABAMENTOS[tinta.acabamento] : null;
+  const pintaCarbono = papel === 'carbono' && Boolean(tinta.carbono);
+  const desenho = papel === 'corpo' || pintaCarbono ? desenhoDa(tinta) : null;
+  const acabamento =
+    papel === 'corpo' && tinta.acabamento
+      ? ACABAMENTOS[tinta.acabamento]
+      : pintaCarbono || (papel === 'corpo' && tinta.tons)
+        ? (tinta.acabamento && ACABAMENTOS[tinta.acabamento]) || VERNIZ_DE_FABRICA
+        : null;
   const corDoPapel =
     papel === 'logos' ? tinta.logos : papel === 'numero' ? tinta.numero : undefined;
 
@@ -420,7 +485,7 @@ function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Ade
     corpo: CORPO,
     logos: tinta.logos ? LOGOS : '',
     numero: tinta.numero ? NUMERO : '',
-    carbono: '',
+    carbono: pintaCarbono ? CORPO : '',
   }[papel];
   if (papel === 'numero' && copia instanceof MeshStandardMaterial) {
     const redesenhado = numeroDoPiloto(tinta, copia.map);
@@ -446,6 +511,18 @@ function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Ade
     shader.uniforms.uLado = { value: desenho?.lado ?? null };
     shader.uniforms.uLadoOutro = { value: desenho?.ladoOutro ?? null };
     shader.uniforms.uCima = { value: desenho?.cima ?? null };
+    shader.uniforms.uMedidas = medidasDa(tinta);
+    shader.uniforms.uNitidez = { value: tinta.adaptada ? 9 : 3 };
+    // Um pouco a favor da lateral: o número não é cortado onde a tampa do motor afina.
+    shader.uniforms.uPuxaLado = { value: tinta.adaptada ? 16 : 1 };
+    shader.uniforms.uCarbono = { value: pintaCarbono ? 1 : 0 };
+    shader.uniforms.uCorDoCarbono = { value: cor(tinta.carbono ?? '#000000') };
+    shader.uniforms.uTemTons = { value: tinta.tons ? 1 : 0 };
+    shader.uniforms.uGuardaEscuro = { value: tinta.guardaEscuro ? 1 : 0 };
+    shader.uniforms.uTomDe = { value: (tinta.tons?.de ?? ['#000000', '#000000']).map(cor) };
+    shader.uniforms.uTomPara = {
+      value: (tinta.tons?.para ?? ['#000000', '#000000', '#000000']).map(cor),
+    };
     shader.uniforms.uTemAcabamento = { value: acabamento ? 1 : 0 };
     shader.uniforms.uMetal = { value: acabamento?.metal ?? 0 };
     shader.uniforms.uAspereza = { value: acabamento?.aspereza ?? 1 };
@@ -478,7 +555,7 @@ function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Ade
         '#include <map_fragment>',
         `#include <map_fragment>${trecho}${adesivos ? ADESIVOS : ''}`,
       );
-    if (papel === 'corpo') {
+    if (papel === 'corpo' || pintaCarbono) {
       fragmento = fragmento
         .replace(
           '#include <metalnessmap_fragment>',
@@ -543,7 +620,7 @@ function pintado(material: Material, tinta: Tinta, adesivos?: Adesivos): Materia
   const recebe = papel !== 'rodas' ? adesivos : undefined;
   if (
     !recebe &&
-    (papel === 'carbono' ||
+    ((papel === 'carbono' && !tinta.carbono) ||
       (papel === 'logos' && !tinta.logos) ||
       (papel === 'numero' && !tinta.numero && !tinta.piloto) ||
       (papel === 'rodas' && !tinta.rodas))
@@ -605,6 +682,7 @@ function malhaComLugar(malha: Mesh, raiz: Object3D): BufferGeometry {
   const deDirecao = new Matrix3().getNormalMatrix(matriz);
   const pontos = new Float32Array(posicao.count * 3);
   // Quatro bytes por ponto, e não três: a placa de vídeo lê de quatro em quatro.
+  // A quarta diz se o ponto é carenagem à vista (camada.ts).
   const direcoes = new Int8Array(posicao.count * 4);
   const v = new Vector3();
   for (let i = 0; i < posicao.count; i += 1) {
@@ -629,6 +707,78 @@ function malhaComLugar(malha: Mesh, raiz: Object3D): BufferGeometry {
   return geometria;
 }
 
+// ---------- o carro como um todo ----------
+
+/** Um carro de 2026, em que os desenhos foram feitos: comprimento, altura e meia largura. */
+const DE_2026 = { tras: -2.46, comprimento: 5.68, alto: 1.09, largo: 0.95 };
+/** Até aqui o desenho serve como está. */
+const PARECIDO = 0.06;
+
+const medidas = new Map<string, { value: Vector4 }>();
+
+/** Como levar um ponto deste carro para o desenho: x · a + b, y · c, z · d. */
+function medidasDa(tinta: Tinta) {
+  let atual = medidas.get(tinta.modelo);
+  if (!tinta.adaptada) return { value: new Vector4(1, 0, 1, 1) };
+  if (!atual) {
+    atual = { value: new Vector4(1, 0, 1, 1) };
+    medidas.set(tinta.modelo, atual);
+  }
+  return atual;
+}
+
+function medirCarro(tinta: Tinta, superficies: readonly Superficie[]) {
+  let [tras, frente, alto, largo] = [9, -9, 0, 0];
+  for (const { pontos } of superficies) {
+    for (let i = 0; i < pontos.length; i += 3) {
+      tras = Math.min(tras, pontos[i] as number);
+      frente = Math.max(frente, pontos[i] as number);
+      alto = Math.max(alto, pontos[i + 1] as number);
+      largo = Math.max(largo, Math.abs(pontos[i + 2] as number));
+    }
+  }
+  if (frente <= tras) return;
+  const ajuste = (escala: number) => (Math.abs(escala - 1) < PARECIDO ? 1 : escala);
+  const x = ajuste(DE_2026.comprimento / (frente - tras));
+  medidasDa(tinta).value.set(
+    x,
+    x === 1 ? 0 : DE_2026.tras - tras * x,
+    ajuste(DE_2026.alto / alto),
+    ajuste(DE_2026.largo / largo),
+  );
+}
+
+/** As malhas em que a carenagem à vista já foi anotada. */
+const comCarenagem = new WeakSet<Superficie>();
+const superficies = new WeakMap<BufferGeometry, Superficie>();
+
+function superficieDa(geometria: BufferGeometry): Superficie {
+  let atual = superficies.get(geometria);
+  if (!atual) {
+    atual = {
+      pontos: geometria.getAttribute('noCarro').array as Float32Array,
+      direcoes: geometria.getAttribute('normalNoCarro').array as Int8Array,
+      indice: geometria.index?.array ?? null,
+    };
+    superficies.set(geometria, atual);
+  }
+  return atual;
+}
+
+/** O que a pintura e os adesivos precisam saber do carro inteiro, e não de uma malha só. */
+function medirPintados(malhas: readonly Mesh[], tinta: Tinta, adesivos?: Adesivos | null) {
+  const todas = malhas.map(({ geometry }) => superficieDa(geometry));
+  if (tinta.adaptada) medirCarro(tinta, todas);
+  if ((tinta.carbono || tinta.guardaEscuro) && todas.some((malha) => !comCarenagem.has(malha))) {
+    marcarCarenagem(todas, todas);
+    for (const { geometry } of malhas) {
+      comCarenagem.add(superficieDa(geometry));
+      geometry.getAttribute('normalNoCarro').needsUpdate = true;
+    }
+  }
+  adesivos?.vestir(todas);
+}
+
 /** A pintura da equipe, para quando o carro só ganha adesivos. */
 const SEM_TINTA: Tinta = {
   id: 'oficial',
@@ -649,6 +799,7 @@ const SEM_TINTA: Tinta = {
  */
 export function aplicarTinta(raiz: Object3D, tinta?: Tinta | null, adesivos?: Adesivos | null) {
   const qual = tinta ?? SEM_TINTA;
+  const malhas: Mesh[] = [];
   raiz.traverse((objeto) => {
     if (!(objeto instanceof Mesh)) {
       return;
@@ -669,6 +820,8 @@ export function aplicarTinta(raiz: Object3D, tinta?: Tinta | null, adesivos?: Ad
     objeto.material = Array.isArray(antes) ? depois : (depois[0] ?? antes);
     if (!materiais.every((material) => papelDo(material) === 'rodas')) {
       objeto.geometry = malhaComLugar(objeto, raiz);
+      malhas.push(objeto);
     }
   });
+  medirPintados(malhas, qual, adesivos);
 }

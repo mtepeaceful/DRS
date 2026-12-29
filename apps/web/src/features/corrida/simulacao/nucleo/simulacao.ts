@@ -1,6 +1,6 @@
 import {
   type BandeiraDaCorrida,
-  circuitoDaCorrida,
+  circuitoDaProva,
   type EventoAoVivo,
   type ModificadoresDoPiloto,
   type ModoDoMotor,
@@ -18,6 +18,9 @@ import {
 import {
   type CorridaNoPit,
   corridaNoPit,
+  dentroDoPit,
+  NA_BORDA,
+  naBordaDoPit,
   noPlano,
   type ParadaNoPit,
   paradasDaCorrida,
@@ -46,10 +49,12 @@ import {
   SLIP_RATIO,
   vontadeDeEscapar,
 } from '../fisica/curva-fechada';
-import { type CarroNoEspaco, disputarEspaco, separar } from '../fisica/espaco';
+import { type CarroNoEspaco, disputarEspaco, distanciaEntre, separar } from '../fisica/espaco';
 import {
   acompanharAlvo,
   dentroDoLimite,
+  type DesvioDoErro,
+  escorregarPeloErro,
   type EstadoLateral,
   estercar,
   jeitoDoPiloto,
@@ -75,6 +80,10 @@ const PASSOU = 3;
 const LADO_DA_VAGA = 2.9;
 /** Quanto a roda escorrega (0 a 1) em cada erro. */
 const ESCORREGA = { travada: 0.75, larga: 0.3, rodada: 0.85, zebra: 0.1, muro: 0.3 } as const;
+/** O quanto a roda em cima da zebra segura menos: de leve, só para o carro sair mais devagar. */
+const ZEBRA_ESCORREGA = 0.025;
+/** Perto de quem entra ou sai do box, os outros se afastam da borda da pista. */
+const ABRE_PARA_A_RAMPA = { metros: 40, folga: 0.4, porSegundo: 3.4 } as const;
 /** Antes de aparecer depois de um pulo, a física roda isto (s) para se acomodar. */
 const ACOMODA = 1.5;
 
@@ -119,6 +128,8 @@ interface Carro extends CarroNoEspaco {
   aceleracaoLateral: number;
   velocidadeLateral: number;
   volante: EstadoLateral;
+  /** O quanto o erro ainda o tira do lugar. */
+  erro: DesvioDoErro;
   pedais: Pedais;
   cambio: EstadoDoCambio;
   pneu: EstadoDoPneu;
@@ -135,6 +146,10 @@ interface Carro extends CarroNoEspaco {
   modoPedido: ModoDoMotor | null;
   ativo: boolean;
   noPit: boolean;
+  /** Ainda (ou já) em cima da pista, entrando ou saindo do pit lane: os outros desviam dele. */
+  naRampa: boolean;
+  /** Um pouco antes disso: já dá para ver que ele vem, e quem passa abre espaço. */
+  chegandoNaPista: boolean;
   paradoNoBox: boolean;
   limitador: boolean;
   noBoxAntes: boolean;
@@ -144,6 +159,8 @@ interface Carro extends CarroNoEspaco {
   /** O erro que começou com o carro ainda no pit lane (onde): saindo do box, não entra nele no meio. */
   erroNoPit: number | null;
   naZebra: boolean;
+  /** Quanto a zebra já tira da aderência (0 a 1): entra e sai aos poucos. */
+  zebra: number;
 }
 
 /**
@@ -196,7 +213,7 @@ export class SimulacaoDaCorrida {
   receberVoltas(de: number, voltas: readonly VoltaDaCorrida[], total: number) {
     this.referencia.receber(de, voltas, total);
     this.guardarFatos();
-    const circuito = circuitoDaCorrida(this.prova.circuito);
+    const circuito = circuitoDaProva(this.prova);
     if (!circuito) return;
     this.pit = corridaNoPit(this.pista, circuito, this.referencia.todas);
     this.paradas = paradasDaCorrida(this.pit, this.prova.vagas, this.paradas);
@@ -289,6 +306,7 @@ export class SimulacaoDaCorrida {
         ideal: valorEm(this.mapa, this.mapa.ideal, r.distancia),
         leva: 0,
       },
+      erro: { metros: 0, velocidade: 0 },
       teto: Infinity,
       ladoALado: false,
       noVacuo: false,
@@ -308,6 +326,8 @@ export class SimulacaoDaCorrida {
       modoPedido: null,
       ativo: r.posicao.ativo,
       noPit: false,
+      naRampa: false,
+      chegandoNaPista: false,
       paradoNoBox: false,
       limitador: false,
       noBoxAntes: false,
@@ -315,6 +335,7 @@ export class SimulacaoDaCorrida {
       erroAvisado: r.posicao.deslize ? t - r.posicao.deslize.desde : -Infinity,
       erroNoPit: null,
       naZebra: false,
+      zebra: 0,
     };
   }
 
@@ -368,6 +389,11 @@ export class SimulacaoDaCorrida {
       const noPit = this.andarNoPit(c, t);
       if (noPit) c.erroNoPit = r.posicao.deslize?.onde ?? null;
       if (!noPit && c.ativo) this.naPista.push(c);
+      if (c.naRampa) {
+        this.naPista.push(c);
+        c.ladoPedido = c.lado;
+        c.errando = true;
+      }
       if (!noPit) c.ladoPedido = this.ladoPedido(c.carro, c.distancia, r);
     }
     this.naPista.sort(
@@ -376,6 +402,7 @@ export class SimulacaoDaCorrida {
     );
     this.darPassagem();
     disputarEspaco(mapa, this.naPista, this.prova.porte);
+    this.abrirParaARampa((c, lado) => (c.ladoPedido = lado));
 
     for (const c of carros) {
       const r = refs[c.carro];
@@ -384,8 +411,21 @@ export class SimulacaoDaCorrida {
     }
     const lados = this.naPista.map((c) => c.lado);
     const velocidades = this.naPista.map((c) => c.velocidade);
+    const naRampa = this.naPista.filter((c) => c.naRampa);
+    const lugares = naRampa.map(({ distancia, velocidade, lado }) => ({
+      distancia,
+      velocidade,
+      lado,
+    }));
     separar(mapa, this.naPista, this.prova.porte, FIXED_DT);
+    // Quem está na rampa segue o plano da parada: só os outros abrem espaço.
+    naRampa.forEach((c, i) => Object.assign(c, lugares[i]));
+    this.abrirParaARampa((c, lado) => {
+      const passo = ABRE_PARA_A_RAMPA.porSegundo * FIXED_DT;
+      c.lado += Math.max(-passo, Math.min(passo, lado - c.lado));
+    });
     this.naPista.forEach((c, i) => {
+      if (c.naRampa) return;
       // O encosto e o pedal juntos não freiam mais que o pneu aguenta.
       const antes = (velocidades[i] ?? c.velocidade) - c.aceleracao * FIXED_DT;
       const freio = freadaMaxima(antes, 1) * FIXED_DT;
@@ -398,6 +438,21 @@ export class SimulacaoDaCorrida {
     });
     this.verUltrapassagens(t);
     this.contarFatos(t);
+  }
+
+  /** Quem passa pela saída (ou entrada) do box deixa livre a borda onde o outro está. */
+  private abrirParaARampa(mudar: (c: Carro, lado: number) => void) {
+    for (const naRampa of this.carros) {
+      if (!naRampa.noPit || !naRampa.chegandoNaPista) continue;
+      const paraDentro = naRampa.lado > 0 ? -1 : 1;
+      const livre =
+        naRampa.lado + paraDentro * (this.prova.porte.largura + ABRE_PARA_A_RAMPA.folga);
+      for (const c of this.naPista) {
+        if (c.naRampa || c.errando) continue;
+        const perto = Math.abs(distanciaEntre(this.mapa, naRampa, c)) < ABRE_PARA_A_RAMPA.metros;
+        if (perto && (c.lado - livre) * paraDentro < 0) mudar(c, livre);
+      }
+    }
   }
 
   private lerEstado(c: Carro, r: Referencia, t: number) {
@@ -426,6 +481,7 @@ export class SimulacaoDaCorrida {
     });
     if (!parada || !this.pit) {
       c.noPit = false;
+      c.naRampa = false;
       c.paradoNoBox = false;
       c.limitador = false;
       c.noBoxAntes = false;
@@ -434,6 +490,23 @@ export class SimulacaoDaCorrida {
     const plano = this.planoDe(c.carro, parada);
     const { lane } = this.pit;
     const onde = noPlano(lane, plano, t);
+    // Passou da rampa: volta a correr com os outros. Seguindo o plano até alcançar o lugar dele, o
+    // carro atravessava quem vinha na pista e ficava preso no ritmo do limitador.
+    if (onde.x > lane.desliga + lane.rampa) {
+      const pedida = c.distanciaPedida - (plano.volta - 1) * this.mapa.comprimento;
+      if (!c.noPit || Math.abs(pedida - onde.x) < PERDIDO * 0.8) {
+        if (c.noPit) {
+          // Sai da borda para a linha com o volante, no tempo dele.
+          c.volante.ideal = valorEm(this.mapa, this.mapa.ideal, c.distancia);
+          c.volante.desvio = c.lado - c.volante.ideal;
+        }
+        c.noPit = false;
+        c.naRampa = false;
+        c.limitador = false;
+        c.noBoxAntes = false;
+        return false;
+      }
+    }
     const antes = c.velocidade;
     const manda = (plano.volta - 1) * this.mapa.comprimento + onde.x;
     // Vinha um pouco à frente ou atrás do plano: acerta no caminho, sem pulo.
@@ -453,9 +526,16 @@ export class SimulacaoDaCorrida {
     c.aceleracao = (onde.v - antes) / FIXED_DT;
     c.aceleracaoLateral = 0;
     c.velocidadeLateral = 0;
+    c.erro = { metros: 0, velocidade: 0 };
     c.volante.velocidade = 0;
     c.volante.leva = 0;
-    c.lado = valorEm(this.mapa, this.mapa.ideal, c.distancia) + c.volante.desvio;
+    // Vai para a borda antes da rampa e sai dela pela borda, como no desenho do pit lane.
+    const linha = valorEm(this.mapa, this.mapa.ideal, c.distancia) + c.volante.desvio;
+    const borda = lane.lado * (valorEm(this.mapa, this.mapa.meia, c.distancia) - NA_BORDA);
+    c.lado = linha + (borda - linha) * naBordaDoPit(lane, onde.x);
+    const noCorredor = dentroDoPit(lane, onde.x);
+    c.naRampa = noCorredor < 0.5;
+    c.chegandoNaPista = noCorredor < 0.97;
     c.paradoNoBox = onde.parado;
     c.limitador = onde.limitador;
     c.pedais.brake = Math.min(1, Math.max(0, -c.aceleracao / 40));
@@ -524,7 +604,8 @@ export class SimulacaoDaCorrida {
         {
           condicao: {
             ritmo: c.ritmo,
-            aderencia: aderencia(c.pneu, r.clima, piloto.perdaNaChuva),
+            aderencia:
+              aderencia(c.pneu, r.clima, piloto.perdaNaChuva) * (1 - ZEBRA_ESCORREGA * c.zebra),
             foraDaLinha: Math.abs(c.lado - ideal),
             ousadia: OUSADIA[modo],
             piloto: {
@@ -561,19 +642,30 @@ export class SimulacaoDaCorrida {
     const perto = valorEm(mapa, mapa.pertoDaFechada, c.distancia);
     acompanharAlvo(c.volante, c.ladoPedido, ideal, perto, FIXED_DT);
     estercar(c.volante, c.ladoPedido - ideal, FIXED_DT, perto);
-    const limite = valorEm(mapa, mapa.limite, c.distancia);
-    const normal = dentroDoLimite(ideal, c.volante.desvio, limite, perto);
-    if (!perto) c.volante.desvio = normal - ideal;
+    const limite = valorEm(mapa, mapa.beira, c.distancia);
+    const normal = dentroDoLimite(ideal, c.volante.desvio, limite);
     c.errando = false;
     c.lado = normal;
     c.giro = 0;
     if (deslize) {
       const cena = encenar(deslize);
       const fora = foraNoDeslize(this.tracado, deslize);
-      c.lado = ladoNoErro(mapa, c.distancia, normal, cena, fora);
+      const alvo = ladoNoErro(mapa, c.distancia, normal, cena, fora) - normal;
       c.giro = cena.giro * fora;
       c.errando = cena.peso > 0.15;
-    }
+      if (deslize.tipo === 'batida' || deslize.tipo === 'parou')
+        c.erro = { metros: alvo, velocidade: 0 };
+      else
+        escorregarPeloErro(
+          c.erro,
+          alvo,
+          FIXED_DT,
+          deslize.tipo === 'muro' || deslize.tipo === 'rodada',
+        );
+    } else if (c.erro.metros) escorregarPeloErro(c.erro, 0, FIXED_DT, false);
+    c.lado = normal + c.erro.metros;
+    // Ainda fora do lugar por causa do erro: quem vem atrás continua desviando.
+    if (Math.abs(c.erro.metros) > 1) c.errando = true;
     const v = (c.lado - ladoAntes) / FIXED_DT;
     c.velocidadeLateral += (v - c.velocidadeLateral) * 0.25;
     const curva = valorEm(mapa, mapa.curvaturaDaLinha, c.distancia);
@@ -590,6 +682,7 @@ export class SimulacaoDaCorrida {
       this.avisar({ tipo: 'KERB_HIT', ...this.base(c, t, erro ? 1 : 0.35), erro });
     }
     c.naZebra = naZebra;
+    c.zebra += (Number(naZebra) - c.zebra) * 0.15;
   }
 
   /** Na saída da curva fechada, com o pé no fundo, a traseira escapa um pouco e volta. */

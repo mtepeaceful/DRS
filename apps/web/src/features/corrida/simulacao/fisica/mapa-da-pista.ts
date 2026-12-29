@@ -18,6 +18,8 @@ export interface MapaDaPista {
   meia: Float64Array;
   /** Até onde o carro vai de lado sem sair da pista (m do meio). */
   limite: Float64Array;
+  /** O mesmo, já com a mordida na zebra e sem degraus: ali o volante segura o carro aos poucos. */
+  beira: Float64Array;
   /** O traçado ideal, de −1 (borda direita) a +1 (borda esquerda): por fora, no ápice, por fora. */
   idealOffset: Float64Array;
   /** O mesmo em metros do meio da pista. */
@@ -46,6 +48,11 @@ const GRAMPO = 0.3;
 /** O volante já fica mais calmo a esta distância da curva fechada (m). */
 const PERTO_DA_FECHADA = 50;
 const METROS_ATE_SUMIR = 40;
+
+/** Quanto do lado de lá do limite o carro morde na zebra (m), antes de não ir mais. */
+const MORDE_A_ZEBRA = 0.45;
+/** O raio (m) a partir do qual a curva tem zebra. */
+const CURVA_COM_ZEBRA = 450;
 
 const MAPAS = new WeakMap<Pista, MapaDaPista>();
 
@@ -126,6 +133,17 @@ export function mapaDaPista(pista: Pista): MapaDaPista | null {
     limite[i] = seco + (liso - seco) * (pertoDaFechada[i] ?? 0);
   }
 
+  // A beira de verdade: maior de ±20 m, alisado, na pista toda. Na curva morde um pouco da zebra.
+  const beira = maior.map((_, i) => {
+    let soma = 0;
+    for (let k = -janela; k <= janela; k += 1) {
+      const j = anel(i + k);
+      const naCurva = Math.min(1, Math.abs(tracado.curvaLisa[j] ?? 0) * CURVA_COM_ZEBRA);
+      soma += (maior[j] ?? 0) + MORDE_A_ZEBRA * naCurva;
+    }
+    return soma / (2 * janela + 1);
+  });
+
   const mapa: MapaDaPista = {
     N,
     passo: PASSO,
@@ -134,6 +152,7 @@ export function mapaDaPista(pista: Pista): MapaDaPista | null {
     curvaturaDaLinha,
     meia,
     limite,
+    beira,
     idealOffset,
     ideal,
     velocidade,

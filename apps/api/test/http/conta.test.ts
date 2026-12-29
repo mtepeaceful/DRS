@@ -2426,7 +2426,7 @@ describe('corridas ao vivo', () => {
     await postar(`/corridas/${id}/volta`, { decisao }, cookie);
     const [guardada] = corridas.emAndamentoPorUsuario.values();
     const dados = guardada?.dados as { versao?: number };
-    expect(dados.versao).toBe(30);
+    expect(dados.versao).toBe(32);
 
     // As guardadas antes da chuva que para não diziam a versão.
     delete dados.versao;

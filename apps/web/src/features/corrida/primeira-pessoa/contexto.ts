@@ -1,7 +1,7 @@
 // 1ª pessoa: O que vem da URL, a pista, o traçado em metros, o relevo e a largura.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import * as THREE from 'three';
-import { circuitoDaCorrida, velocidadeMedia } from '@drs/contracts';
+import { circuitoDaProva, velocidadeMedia } from '@drs/contracts';
 import { tracadoEmMetros, perfilFisico } from './fisica';
 import { alturaDaPista, campoDeAltura } from './relevo';
 import { pistaDoCircuito, maximaNaVolta } from '../pista';
@@ -42,7 +42,10 @@ export const CHUVA = DA_TELA ? DA_TELA.chuva() : q.get('chuva') === '1';
 export const MEDIR = q.get('medir') === '1';
 
 export const pista = pistaDoCircuito(ID)!;
-export const circuito = circuitoDaCorrida(ID)!;
+export const circuito = circuitoDaProva({
+  circuito: ID,
+  pitCompleto: FOTO ? FOTO.corrida.pitCompleto : true,
+})!;
 export const dados = CENARIOS[ID] ?? { hora: 'dia', marca: 'campo', curvas: [] };
 export const hora = (q.get('hora') as typeof dados.hora | null) ?? dados.hora;
 export const media = velocidadeMedia(circuito, circuito.tempoDaVolta);

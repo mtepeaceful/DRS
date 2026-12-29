@@ -183,7 +183,7 @@ interface PropsDoCartao {
 function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const pintura = nomeDaPintura(lido.tinta, idioma);
+  const pintura = nomeDaPintura(lido.tinta, idioma, lido.nomeDaPintura);
   const { modelo } = pinturaDe(
     lido.equipe,
     lido.montagem,

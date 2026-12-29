@@ -77,6 +77,7 @@ function montar({ circuito = 'monza', rival, semente = 3, asaAtiva }: Opcoes) {
     circuito: pista.id,
     voltas,
     tempoDaVolta: pista.tempoDaVolta,
+    pitCompleto: motor.pitCompleto,
     clima: 'seco',
     carros: carros.map((item, indice) => carroNaTela(item, donos[indice] ?? null)),
     voce: 0,

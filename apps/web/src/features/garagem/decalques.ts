@@ -4,10 +4,21 @@ import {
   MAXIMO_DE_DECALQUES,
   semDecalques,
 } from '@drs/contracts';
-import { CanvasTexture, Color, NoColorSpace, Vector4 } from 'three';
+import {
+  CanvasTexture,
+  Color,
+  DataTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  NoColorSpace,
+  RedFormat,
+  Vector4,
+} from 'three';
 import { arteDoDecalque, LARGURA_DA_ARTE } from './arte-dos-decalques';
+import { camadaDoAdesivo, LADO, SEM_MEDIDA, type Superficie } from './camada';
 import { ANISOTROPIA } from './materiais';
-import { doOutroLado, type Linha, projetar } from './projecao';
+import { doOutroLado, type Linha, type Projecao, projetar } from './projecao';
 import { ACABAMENTOS } from './tintas';
 
 /**
@@ -28,6 +39,8 @@ const DESENHO = ALTURA - FOLGA * 2;
 /** Cada camada ocupa dois lugares: o lado em que está e o outro (espelhado). */
 const LADOS = 2;
 const LUGARES = MAXIMO_DE_DECALQUES * LADOS;
+/** Quanto a carroceria pode fugir da altura medida e ainda ser a mesma peça, em metros. */
+const FOLGA_DA_PECA = 0.025;
 
 const vetores = (quantos: number) => Array.from({ length: quantos }, () => new Vector4());
 
@@ -41,6 +54,8 @@ export interface Adesivos {
    * acabou de chegar (true) ou na hora, se não faltava nada (false).
    */
   atualizar: (decalques: DecalquesDTO) => Promise<boolean>;
+  /** O carro em que estão: cada adesivo fica só na peça em que foi colado. */
+  vestir: (superficies: readonly Superficie[]) => void;
   liberar: () => void;
 }
 
@@ -66,12 +81,34 @@ export function criarAdesivos(inicial: DecalquesDTO = semDecalques()): Adesivos 
   const cores = vetores(MAXIMO_DE_DECALQUES);
   const acabamentos = vetores(MAXIMO_DE_DECALQUES);
 
+  // A altura da peça de cada adesivo, um quadrado ao lado do outro.
+  const alturas = new Uint16Array(LADO * LADO * LUGARES).fill(DataUtils.toHalfFloat(SEM_MEDIDA));
+  const camadas = new DataTexture(alturas, LADO, LADO * LUGARES, RedFormat, HalfFloatType);
+  camadas.minFilter = LinearFilter;
+  camadas.magFilter = LinearFilter;
+  camadas.needsUpdate = true;
+  let carro: readonly Superficie[] = [];
+  /** A projeção que já foi medida em cada lugar: parado, o adesivo não é medido de novo. */
+  const medidas: (string | null)[] = Array.from({ length: LUGARES }, () => null);
+
+  function medir(lugar: number, projecao: Projecao) {
+    const chave = [...projecao.direita, ...projecao.cima, ...projecao.fora].join();
+    if (medidas[lugar] === chave) return;
+    medidas[lugar] = chave;
+    const camada = carro.length > 0 ? camadaDoAdesivo(carro, projecao) : null;
+    for (let i = 0; i < LADO * LADO; i += 1) {
+      alturas[lugar * LADO * LADO + i] = DataUtils.toHalfFloat(camada?.[i] ?? SEM_MEDIDA);
+    }
+    camadas.needsUpdate = true;
+  }
+
   const adesivos: Adesivos = {
     id: `adesivos-${++criados}`,
     semOriginais: inicial.semOriginais,
     uniformes: {
       uAdesivos: { value: textura },
       uAdesivosNoCarroLiso: { value: inicial.semOriginais ? 1 : 0 },
+      uAdesivoCamadas: { value: camadas },
       uAdesivoDireita: { value: direita },
       uAdesivoCima: { value: cima },
       uAdesivoFora: { value: fora },
@@ -80,7 +117,19 @@ export function criarAdesivos(inicial: DecalquesDTO = semDecalques()): Adesivos 
       uAdesivoAcabamento: { value: acabamentos },
     },
     atualizar,
-    liberar: () => textura.dispose(),
+    vestir(superficies) {
+      const mesmo =
+        superficies.length === carro.length &&
+        superficies.every(({ pontos }, i) => pontos === carro[i]?.pontos);
+      if (mesmo) return;
+      carro = superficies;
+      medidas.fill(null);
+      mostrar();
+    },
+    liberar: () => {
+      textura.dispose();
+      camadas.dispose();
+    },
   };
 
   /** Que desenho está em cada quadrado da textura, e a proporção dele. */
@@ -89,6 +138,7 @@ export function criarAdesivos(inicial: DecalquesDTO = semDecalques()): Adesivos 
     () => null,
   );
   let vez = 0;
+  let atuais: DecalquesDTO['camadas'] = [];
 
   /** Reaproveita o quadrado de uma arte que já está na textura. */
   function quadradoDa(arte: string) {
@@ -135,6 +185,7 @@ export function criarAdesivos(inicial: DecalquesDTO = semDecalques()): Adesivos 
     const lados = decalque.espelhado ? [decalque, doOutroLado(decalque)] : [decalque];
     lados.forEach((lado, i) => {
       const projecao = projetar(lado, proporcao);
+      medir(indice * LADOS + i, projecao);
       por(direita[indice * LADOS + i], projecao.direita);
       por(cima[indice * LADOS + i], projecao.cima);
       por(fora[indice * LADOS + i], projecao.fora);
@@ -162,17 +213,19 @@ export function criarAdesivos(inicial: DecalquesDTO = semDecalques()): Adesivos 
     );
   }
 
+  function mostrar() {
+    for (let i = 0; i < MAXIMO_DE_DECALQUES; i += 1) {
+      const camada = atuais[i];
+      if (camada) posicionar(i, camada);
+      else apagar(i);
+    }
+  }
+
   async function atualizar({ camadas, semOriginais }: DecalquesDTO) {
+    atuais = camadas;
     adesivos.semOriginais = semOriginais;
     adesivos.uniformes.uAdesivosNoCarroLiso.value = semOriginais ? 1 : 0;
     const minha = ++vez;
-    const mostrar = () => {
-      for (let i = 0; i < MAXIMO_DE_DECALQUES; i += 1) {
-        const camada = camadas[i];
-        if (camada) posicionar(i, camada);
-        else apagar(i);
-      }
-    };
     mostrar();
 
     const emUso = new Set(camadas.map(({ arte }) => arte));
@@ -193,6 +246,7 @@ export function criarAdesivos(inicial: DecalquesDTO = semDecalques()): Adesivos 
 /** O trecho do shader que cola os adesivos em `diffuseColor`. */
 export const CABECALHO_DOS_ADESIVOS = /* glsl */ `
 uniform sampler2D uAdesivos;
+uniform sampler2D uAdesivoCamadas;
 uniform vec4 uAdesivoDireita[${LUGARES}];
 uniform vec4 uAdesivoCima[${LUGARES}];
 uniform vec4 uAdesivoFora[${LUGARES}];
@@ -210,12 +264,21 @@ vec3 colarAdesivos(vec3 base) {
   vec3 passoY = dFdy(vTintaCarro);
   for (int i = 0; i < ${LUGARES}; i++) {
     vec4 fora = uAdesivoFora[i];
-    if (abs(dot(fora, aqui)) > 0.5) continue;
+    float altura = dot(fora, aqui);
+    if (abs(altura) > 0.5) continue;
     vec2 lugar = vec2(dot(uAdesivoDireita[i], aqui), dot(uAdesivoCima[i], aqui));
     if (max(abs(lugar.x), abs(lugar.y)) > 0.5) continue;
     // Onde a carroceria vira de lado o desenho esticaria: ali ele acaba.
     float deFrente = smoothstep(0.34, 0.46, dot(normal, normalize(fora.xyz)));
     if (deFrente <= 0.0) continue;
+    // Só a peça em que ele foi colado: a que está embaixo dela fica como é.
+    vec2 noQuadrado = clamp((lugar + 0.5) * ${LADO}.0, 0.5, ${LADO - 0.5});
+    float daPeca = textureLod(
+      uAdesivoCamadas,
+      vec2(noQuadrado.x, noQuadrado.y + float(i) * ${LADO}.0) / vec2(${LADO}.0, ${LADO * LUGARES}.0),
+      0.0
+    ).r;
+    if (daPeca > ${SEM_MEDIDA / 2} && abs(altura - daPeca) > ${FOLGA_DA_PECA} * length(fora.xyz)) continue;
     int camada = i / ${LADOS};
     vec4 caixa = uAdesivoCaixa[camada];
     // O passo é calculado antes do desvio: sem isso a borda do adesivo pisca.

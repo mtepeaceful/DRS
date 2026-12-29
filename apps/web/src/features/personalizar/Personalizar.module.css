@@ -521,6 +521,28 @@
   background: rgb(255 255 255 / 0.2);
 }
 
+.nomeDaPintura {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.nomeDaPintura input {
+  width: 212px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+  /* 16 px: abaixo disso o celular dá zoom ao tocar no campo. */
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 .numero {
   display: flex;
   align-items: center;

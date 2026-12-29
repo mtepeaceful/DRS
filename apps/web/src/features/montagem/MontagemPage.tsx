@@ -381,13 +381,24 @@ export function MontagemPage() {
   }, [antes]);
 
   const textoDosParametros = parametros.toString();
-  const { equipe, montagem, tinta, volante, ajustes, acerto, decalques, capacete } = useMemo(() => {
+  const {
+    equipe,
+    montagem,
+    tinta,
+    nomeDaPintura: nomeDado,
+    volante,
+    ajustes,
+    acerto,
+    decalques,
+    capacete,
+  } = useMemo(() => {
     const pedidos = new URLSearchParams(textoDosParametros);
     const base = deParametros(pedidos, livre) ??
       lerSalva(livre) ?? {
         equipe: EQUIPES[0] as EquipeDaGaragem,
         montagem: montagemPadrao(),
         tinta: null,
+        nomeDaPintura: null,
         volante: null,
         ajustes: {},
         acerto: null,
@@ -485,6 +496,7 @@ export function MontagemPage() {
     acerto,
     decalques,
     capacete,
+    nomeDado,
   );
   const chaveAtual = chaveDe(parametrosAtuais);
   const guardado = meus.vagas.findIndex(
@@ -553,6 +565,7 @@ export function MontagemPage() {
       novoAcerto,
       novosDecalques,
       novoCapacete,
+      novaTinta === tinta ? nomeDado : null,
     );
     if (novaEquipe.id !== equipe.id) {
       setComparando(false);
@@ -626,6 +639,7 @@ export function MontagemPage() {
       acerto,
       decalques,
       capacete,
+      nomeDado,
     ).toString();
 
     try {
@@ -711,6 +725,7 @@ export function MontagemPage() {
               acerto={acerto}
               decalques={decalques}
               capacete={capacete}
+              nomeDaPintura={nomeDado}
               faltaGanhar={faltaGanhar}
               godMode={livre}
               meus={meus}
@@ -736,7 +751,7 @@ export function MontagemPage() {
           {foto && (
             <ModoFoto
               garagem={palco}
-              legenda={`DRS · ${equipe.nome} · ${nomeDaPintura(tinta, idioma) ?? t.oficial}`}
+              legenda={`DRS · ${equipe.nome} · ${nomeDaPintura(tinta, idioma, nomeDado) ?? t.oficial}`}
               fundo={foto}
               aoMudarFundo={setFoto}
               aoSair={sairDaFoto}
@@ -1086,7 +1101,7 @@ export function MontagemPage() {
             {aba === 'pintura' && (
               <>
                 <CartaoDaPintura
-                  nome={nomeDaPintura(tinta, idioma) ?? t.oficial}
+                  nome={nomeDaPintura(tinta, idioma, nomeDado) ?? t.oficial}
                   adesivos={decalques?.camadas.length ?? 0}
                   para={`/personalizar?${parametrosAtuais.toString()}`}
                   vaga={vagaDoCarro ?? guardadoNa}

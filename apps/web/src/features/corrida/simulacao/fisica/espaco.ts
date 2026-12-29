@@ -38,7 +38,7 @@ const CEDE = 26;
 const FOLGA_ATRAS = 1.1;
 
 /** Metros de verdade entre os dois: por dentro da curva a mesma distância encolhe. */
-function distanciaEntre(mapa: MapaDaPista, a: CarroNoEspaco, b: CarroNoEspaco) {
+export function distanciaEntre(mapa: MapaDaPista, a: CarroNoEspaco, b: CarroNoEspaco) {
   const ds = aFrente(mapa.comprimento, a.distancia, b.distancia);
   if (Math.abs(ds) > OLHAR) return ds;
   const curva = valorEm(mapa, mapa.curvatura, a.distancia);
@@ -128,8 +128,16 @@ export function disputarEspaco(mapa: MapaDaPista, lista: readonly CarroNoEspaco[
   }
 }
 
+/** De lado, o empurrão chega inteiro a partir deste encosto (m): de leve, empurra de leve. */
+const ENCOSTO = 0.5;
 /** A partir daqui (m) o encosto é fundo: o porte tem folga além da carroceria. */
 const FUNDO = { frente: 1.4, lado: 0.7 } as const;
+
+/** Quem já morde a zebra não vai mais para fora com o empurrão, mas também não é puxado de volta. */
+function empurrado(mapa: MapaDaPista, s: number, lado: number, quanto: number) {
+  const limite = Math.max(valorEm(mapa, mapa.beira, s), Math.abs(lado));
+  return Math.max(-limite, Math.min(limite, lado + quanto));
+}
 
 /**
  * Depois de andar: dois carros nunca no mesmo lugar. O que sobrou de encosto se desfaz
@@ -155,11 +163,11 @@ export function separar(
       const faltaDeFrente = porte.comprimento - ds;
       const sinal = dl >= 0 ? 1 : -1;
       if (faltaDeLado < faltaDeFrente && !a.errando && !b.errando) {
-        const anda = Math.min(faltaDeLado, deLado);
+        const anda = Math.min(faltaDeLado, deLado * Math.min(1, faltaDeLado / ENCOSTO));
         const antes = a.lado;
-        a.lado = cabeNaPista(mapa, a.distancia, a.lado + sinal * anda);
+        a.lado = empurrado(mapa, a.distancia, a.lado, sinal * anda);
         const sobra = anda - Math.abs(a.lado - antes);
-        if (sobra > 0) b.lado = cabeNaPista(mapa, b.distancia, b.lado - sinal * sobra);
+        if (sobra > 0) b.lado = empurrado(mapa, b.distancia, b.lado, -sinal * sobra);
         if (faltaDeLado < 0.6) continue;
       }
       // Recua só uma parte do que andou neste passo: freia, não volta para trás.

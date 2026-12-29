@@ -55,6 +55,8 @@ export interface DadosDoPitPop {
   /** O tempo da equipe (pela nota dos mecânicos) e o parado que o motor mandou. */
   base: number;
   parado: number;
+  /** Segundos a mais para consertar o carro: valem também quando a parada é sua. */
+  conserto?: number;
   /** Pneu preso no automático (o motor mandou `lenta`). */
   lenta: boolean;
   antigo: Composto;
@@ -157,6 +159,8 @@ export const T_SAI = (2 * SAI.total) / V;
 export const ANTES_DO_PIT_POP = T_ENTRA + 0.9;
 // Depois da saída, o placar da parada fica ~1,8 s e a cena some em fade (TelaDaCorrida.module.css).
 export const DEPOIS_DO_PIT_POP = T_SAI + 1.8;
+/** Solto o carro, a corrida volta à velocidade escolhida depois disto (s). */
+export const FIM_DO_TEMPO_REAL = 0.4;
 
 interface Rotulo {
   roda: number;
@@ -284,7 +288,7 @@ export class CenaDoPitPop {
       }
       const jogada = this.jogada();
       this.paradoFinal = jogada
-        ? tempoDaParadaJogada(this.dados.base, jogada).parado
+        ? tempoDaParadaJogada(this.dados.base, jogada).parado + (this.dados.conserto ?? 0)
         : this.dados.parado;
       const natural = Math.max(
         ...this.encaixou.filter((v): v is number => v !== undefined),

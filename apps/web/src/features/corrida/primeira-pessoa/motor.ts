@@ -426,6 +426,7 @@ const propria =
     : abrirSimulacao({
         circuito: DTO.circuito,
         tempoDaVolta: DTO.tempoDaVolta,
+        pitCompleto: DTO.pitCompleto,
         equipes: EQUIPES,
         carros: DTO.carros.map((carro) => ({
           equipe: carro.equipe,
@@ -646,6 +647,8 @@ let equipeDoBox: EquipeNoBox3D | null = null;
 let ultimaParada: { volta: number; trabalho: number; cena: CenaDoPitPop } | null = null;
 /** 0 = câmera de sempre, 1 = câmera do box (anda em tempo real, não no relógio da corrida). */
 let naCameraDoBox = 0;
+/** Mais longe que isto do box (m), a câmera dele não segue mais o carro. */
+const LONGE_DO_BOX = 70;
 const cameraDoBox = new THREE.PerspectiveCamera(46, 1, 0.1, 4000);
 function apertarPorca() {
   if (DA_TELA?.apertarPorca) return DA_TELA.apertarPorca();
@@ -715,6 +718,12 @@ function acharPitPop(p: ParadaNoPit | undefined) {
   if (DA_TELA) {
     // Na tela da corrida o minigame é o do 2D (que manda a jogada ao servidor).
     pop = DA_TELA.pitPop?.() ?? null;
+    // A hora em que a equipe soltou vale até o fim da parada. Sem ela, quando o minigame fechava o
+    // carro voltava para o plano antigo, pulava de lugar e a câmera ia atrás.
+    if (pop?.cena.liberado !== undefined)
+      popFeito = { volta: pop.volta, saida: pop.trabalho + pop.cena.liberado };
+    else if (p && popFeito?.volta === p.volta && relogio < p.trabalho - ANTES_DO_PIT_POP)
+      popFeito = null;
     return;
   }
   // A equipe começa quando o carro do 3D chega ao box (e espera o colega, se houver).
@@ -888,8 +897,11 @@ const vistaDoBox: CameraDoBox = {
 };
 const alvoDoBox = new THREE.Vector3();
 /** Leva a câmera, sem corte, para onde o pit manda (pit/camera-do-box.ts) e de volta. */
-function camerasNoBox(dt: number) {
+function camerasNoBox(emTempoReal: number) {
   const agora = popNaTela();
+  // Acelerada, a câmera volta no mesmo pedaço de pista: em tempo real ela ficava para trás e
+  // atravessava o cenário atrás do carro.
+  const dt = Math.max(emTempoReal, dtCorrida);
   const parada = equipeDoBox?.grupo.visible ? equipeDoBox.quadro : null;
   // Liberado mas preso no trânsito do pit lane, o carro segue no meio da equipe: a câmera
   // espera ele andar.
@@ -909,6 +921,11 @@ function camerasNoBox(dt: number) {
   if (naCameraDoBox <= 0 || !equipeDoBox) return 0;
   const { grupo, quadro: q, lugar } = equipeDoBox;
   grupo.updateMatrixWorld(true);
+  // O carro já está longe (pulou a parada, ou mudou o plano): corta, sem viagem pela pista.
+  if (grupo.position.distanceTo(eu.raiz.position) > LONGE_DO_BOX) {
+    naCameraDoBox = 0;
+    return 0;
+  }
   LUZ_DO_BOX.onde.set(0.4, 5.6, 0).applyMatrix4(grupo.matrixWorld);
   const { onde, olha, fov, segue } = filmarParada(
     q,
@@ -1217,7 +1234,8 @@ function moverCarro(
       c.ondaDaZebra = (c.ondaDaZebra ?? 0) + Math.min(ds * 2.1, dt * Math.PI * 10);
       const batida = Math.sin(c.ondaDaZebra) * (0.6 + 0.4 * Math.sin(c.ondaDaZebra / 3));
       c.raiz.rotation.x += 0.012 * batida * c.zebra;
-      c.raiz.position.y += 0.012 * Math.abs(batida * c.zebra);
+      // Sobe na zebra e sacode de leve em cima dela.
+      c.raiz.position.y += Math.abs(c.zebra) * (0.02 + 0.014 * batida);
     }
   }
   if (dt > 0) rastroDoErro(c, kmh, dt);
@@ -1764,7 +1782,9 @@ function quadro(agora: number) {
       const parada = planos.get(c.k);
       const naFisica = fisica?.carroEm(c.k, relogio) ?? null;
       const limite = parada?.onde.limitador ? LANE.limite * 3.6 : 0;
-      if (parada && noPit.has(c.k)) {
+      // Já na pista outra vez: a partir da borda quem manda é a física, junto com os outros carros.
+      const voltou = naFisica && !naFisica.noPit && parada && parada.onde.x > 0;
+      if (parada && noPit.has(c.k) && !voltou) {
         const { onde, plano } = parada;
         c.p3 = (plano.volta - 1) * COMPRIMENTO + onde.x;
         moverCarro(c, 0, 0, onde.v * 3.6, dt, {

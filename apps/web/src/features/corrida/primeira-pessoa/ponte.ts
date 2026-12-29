@@ -10,7 +10,10 @@ import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
  * Pausa, 2×, 8× e "pular" valem para os dois.
  */
 export interface PonteDaPrimeiraPessoa {
-  corrida: Pick<CorridaAoVivoDTO, 'circuito' | 'carros' | 'voltas' | 'tempoDaVolta'>;
+  corrida: Pick<
+    CorridaAoVivoDTO,
+    'circuito' | 'carros' | 'voltas' | 'tempoDaVolta' | 'pitCompleto'
+  >;
   voce: number;
   voltas: () => readonly VoltaDaCorrida[];
   relogio: () => number;

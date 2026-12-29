@@ -142,3 +142,23 @@ export function suaPinturaDeTexto(texto: string | null | undefined): SuaPintura 
 export function pinturaGuardavel(texto: string | null) {
   return texto === null || /^[a-z0-9-]{1,60}$/.test(texto) || suaPinturaDeTexto(texto) !== null;
 }
+
+/** Até onde vai o nome que a pessoa dá para a pintura dela. */
+export const LETRAS_DO_NOME_DA_PINTURA = 24;
+
+/**
+ * O nome da pintura como ele é guardado: sem espaços sobrando nem caracteres
+ * invisíveis, e no tamanho certo. Null quando não sobra nada.
+ */
+export function nomeDaPinturaLimpo(texto: string | null | undefined): string | null {
+  const limpo = [
+    ...(texto ?? '')
+      .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  ]
+    .slice(0, LETRAS_DO_NOME_DA_PINTURA)
+    .join('')
+    .trim();
+  return limpo || null;
+}

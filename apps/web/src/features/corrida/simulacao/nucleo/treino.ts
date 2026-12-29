@@ -107,6 +107,7 @@ export class Treino {
       circuito: circuito.id,
       voltas,
       tempoDaVolta: circuito.tempoDaVolta,
+      pitCompleto: motor.pitCompleto,
       clima,
       carros: carros.map((item, indice) => pilotos[indice - 1]?.tela ?? carroNaTela(item, null)),
       voce: 0,

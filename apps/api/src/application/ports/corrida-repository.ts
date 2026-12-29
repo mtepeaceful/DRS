@@ -64,6 +64,7 @@ export interface NovaCorrida {
    * 26/27 = erros com lugar e duração (zebra, travada, saída larga, rodada, muro) e disputa em etapas.
    * 28/29 = defesa automática: passar depende só da velocidade; carro sem ordens cai para o fundo.
    * 30/31 = chuva que para: a equipe avisa antes, a chuva pode parar e a pista seca aos poucos.
+   * 32/33 = pit lane completo: a parada custa ~20 s e o furo vira uma volta lenta e uma parada.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
@@ -97,7 +98,9 @@ export interface NovaCorrida {
     | 28
     | 29
     | 30
-    | 31;
+    | 31
+    | 32
+    | 33;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

@@ -369,6 +369,9 @@ export const PERDA_NO_BOX: Record<string, number> = {
  */
 export const PARTE_DO_PIT_LANE = 0.65;
 
+/** Das versões 32 e 33 em diante: a parada inteira custa uns 20 s na média das pistas. */
+export const PARTE_DO_PIT_COMPLETO = 0.9;
+
 /** Parada parado: de 2,0 s (mecânicos 100) a 3,2 s (mecânicos 0). */
 export function tempoParado(mecanicos: number) {
   return 2 + ((100 - Math.min(100, Math.max(0, mecanicos))) / 100) * 1.2;
@@ -383,9 +386,9 @@ export function chanceDeErroNoBox(mecanicos: number) {
 export const ESPERA_DA_FILA = 1;
 
 /** A perda no box desta pista no jogo (sem a parada parado), com um fator (SC/VSC). */
-export function travessiaDoBox(circuito: string, fator = 1) {
+export function travessiaDoBox(circuito: string, fator = 1, completo = false) {
   const perda = PERDA_NO_BOX[circuito] ?? 21;
-  return (perda - 2.4) * PARTE_DO_PIT_LANE * fator;
+  return (perda - 2.4) * (completo ? PARTE_DO_PIT_COMPLETO : PARTE_DO_PIT_LANE) * fator;
 }
 
 /** Pneus: vida (parte da corrida até gastar tudo, na condição certa). */

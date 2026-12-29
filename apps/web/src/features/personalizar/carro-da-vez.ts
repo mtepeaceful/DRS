@@ -3,7 +3,9 @@ import {
   decalquesDeTexto,
   type DecalquesDTO,
   decalquesParaTexto,
+  ehSuaPintura,
   kitConferido,
+  nomeDaPinturaLimpo,
 } from '@drs/contracts';
 import { useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
@@ -63,7 +65,17 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
     const doEndereco = deParametros(pedidos, godMode);
 
     if (doEndereco) {
-      const { equipe, montagem, tinta, volante, ajustes, acerto, decalques, capacete } = doEndereco;
+      const {
+        equipe,
+        montagem,
+        tinta,
+        volante,
+        ajustes,
+        acerto,
+        decalques,
+        capacete,
+        nomeDaPintura,
+      } = doEndereco;
       const montar = (nome: string) =>
         carroDaMontagem(
           nome,
@@ -76,6 +88,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
           acerto,
           decalques,
           capacete,
+          nomeDaPintura,
         );
       const pedida = estado?.vaga ?? null;
       const igual = vagas.findIndex((carro) => carro && textoDo(carro) === textoDo(montar('')));
@@ -102,7 +115,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
 /** O carro com a aparência que está na tela, pronto para guardar. */
 export function comOVisual(
   carro: CarroMontadoDTO,
-  { pintura, decalques, kit, capacete }: Visual,
+  { pintura, nomeDaPintura, decalques, kit, capacete }: Visual,
   godMode: boolean,
 ): CarroMontadoDTO {
   // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
@@ -116,6 +129,10 @@ export function comOVisual(
   else delete novo.decalques;
   if (kit) novo.kit = kit;
   else delete novo.kit;
+  // O nome é da pintura da pessoa: as prontas já têm o delas.
+  const nome = ehSuaPintura(pintura) ? nomeDaPinturaLimpo(nomeDaPintura) : null;
+  if (nome) novo.nomeDaPintura = nome;
+  else delete novo.nomeDaPintura;
   if (capacete) novo.capacete = capacete;
   else delete novo.capacete;
   return novo;
@@ -135,6 +152,7 @@ interface Rascunho {
   /** O carro como estava guardado: se ele mudou, o rascunho não vale mais. */
   de: string;
   pintura: string | null;
+  nomeDaPintura?: string | null;
   adesivos: string | null;
   kit?: string | null;
   capacete?: string | null;
@@ -154,6 +172,7 @@ export function lerRascunho(carro: CarroMontadoDTO): Visual | null {
     };
     return {
       pintura,
+      nomeDaPintura: lido.nomeDaPintura ?? null,
       decalques,
       kit: kitConferido(veiculoDoCarro(carro), lido.kit),
       capacete: lido.capacete ?? null,
@@ -172,6 +191,7 @@ export function guardarRascunho(carro: CarroMontadoDTO, visual: Visual | null) {
     const rascunho: Rascunho = {
       de: textoDo(carro),
       pintura: visual.pintura,
+      nomeDaPintura: visual.nomeDaPintura,
       adesivos: decalquesParaTexto(visual.decalques),
       kit: visual.kit,
       capacete: visual.capacete,

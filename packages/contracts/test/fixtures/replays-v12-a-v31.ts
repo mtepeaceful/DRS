@@ -123,4 +123,17 @@ export const REPLAYS_V12_A_V31: Record<string, string> = {
   'v30-spa-auto': '3f635d33c40c6',
   'v30-spa-jogando': '11cfafb4211c33',
   'v30-spa-sala': 'a33a737a8352d',
+  // A 32 (e a 33, da sala) entrou depois: pit lane completo.
+  'v32-monza-auto': '30b8f7f84bc2c',
+  'v32-monza-jogando': 'a81ce88158ea8',
+  'v32-monza-sala': '14c009214e5267',
+  'v32-monaco-auto': 'f347d4e924309',
+  'v32-monaco-jogando': '5be008b14b7d4',
+  'v32-monaco-sala': '158fd9bfcccf9a',
+  'v32-interlagos-auto': 'a348b1957f1cb',
+  'v32-interlagos-jogando': '8a82255882969',
+  'v32-interlagos-sala': '16b01a1ab397f8',
+  'v32-spa-auto': '1e10e60eae66ab',
+  'v32-spa-jogando': '15f781c41e4ef9',
+  'v32-spa-sala': 'dd3114dc121cd',
 };

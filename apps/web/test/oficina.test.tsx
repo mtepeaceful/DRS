@@ -45,6 +45,15 @@ const SO_UMA_PECA: AberturaDTO = {
   ],
 };
 
+const CARRO = {
+  versao: 1,
+  nome: 'Rossa',
+  base: { ano: 2026, equipe: 'ferrari' },
+  pecas: {},
+  pintura: null,
+  volante: null,
+};
+
 function painel() {
   return painelDiario(carteira.inventario, {}, { usuario: 'u1', agora: AGORA });
 }
@@ -408,8 +417,69 @@ describe('peças e baús', () => {
     const compras = await screen.findAllByRole('button', { name: /CR: Peça nova/ });
     expect(compras).toHaveLength(4);
     await usuario.click(compras[0] as HTMLElement);
+    // Gasto alto pergunta antes: cancelar não gasta nada.
+    await usuario.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(pedidos).toEqual([]);
+    await usuario.click(compras[0] as HTMLElement);
+    await usuario.click(await screen.findByRole('button', { name: /^Gastar/ }));
 
     expect(pedidos).toEqual([{ caminho: 'oferta', corpo: { id: primeira?.id } }]);
+  });
+
+  it('a peça nova do baú vai para o carro num toque', async () => {
+    entrar();
+    vagas = [{ ...CARRO }, null];
+    servidor.use(
+      http.put('*/api/conta/garagem', async ({ request }) => {
+        const corpo = (await request.json()) as { vagas: unknown[] };
+        vagas = corpo.vagas;
+        return HttpResponse.json(corpo);
+      }),
+      http.post('*/api/conta/diario/bau', () => {
+        mudar({ pecas: { 'freios:ventilados': 1 } });
+        return HttpResponse.json({
+          abertura,
+          premio: null,
+          giro: null,
+          carteira,
+          diario: painel(),
+        });
+      }),
+    );
+    const { usuario } = renderizar('/oficina');
+
+    const [pegar] = await screen.findAllByRole('button', { name: 'Pegar' });
+    await usuario.click(pegar as HTMLElement);
+    await usuario.click(await screen.findByRole('button', { name: 'Equipar' }, { timeout: 4000 }));
+
+    expect(await screen.findByText('No carro!')).toBeInTheDocument();
+    expect(vagas[0]).toMatchObject({ pecas: { freios: 'ventilados' } });
+    expect(screen.getByRole('tab', { name: 'Freios', selected: true })).toBeVisible();
+  });
+
+  it('o erro do baú aparece no cartão dele', async () => {
+    entrar();
+    servidor.use(http.post('*/api/conta/diario/bau', () => HttpResponse.error()));
+    const { usuario } = renderizar('/oficina');
+
+    const [pegar] = await screen.findAllByRole('button', { name: 'Pegar' });
+    await usuario.click(pegar as HTMLElement);
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.closest('article')).toHaveTextContent('Pronto agora!');
+  });
+
+  it('as setas do teclado trocam de aba', async () => {
+    entrar();
+    const { usuario } = renderizar('/oficina');
+
+    const primeira = await screen.findByRole('tab', { selected: true });
+    await screen.findByRole('tab', { name: 'Loja do dia' });
+    primeira.focus();
+    await usuario.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'Loja do dia', selected: true })).toHaveFocus();
+    await usuario.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { selected: true })).toBe(primeira);
   });
 
   it('o último prêmio do evento da semana dá troféus para a roleta', async () => {

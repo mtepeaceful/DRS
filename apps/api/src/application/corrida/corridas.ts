@@ -303,6 +303,11 @@ interface SessaoGuardada {
   parte?: number | undefined;
 }
 
+/** A categoria de quem guiou este veículo; os F1 da garagem não estão na lista de carros. */
+function categoriaDoVeiculo(veiculo: string | undefined): Categoria {
+  return carroPorId(`carro:${veiculo}`)?.categoria ?? 'F1';
+}
+
 /** O dia antes de `dia` (AAAA-MM-DD). */
 function diaAnterior(dia: string) {
   return new Date(new Date(`${dia}T12:00:00.000Z`).getTime() - 24 * 60 * 60 * 1000)
@@ -685,9 +690,7 @@ export class Corridas {
       : await this.carroDaVaga(usuarioId, vaga, pedido.modo, {
           ...(carreira ? { divisao: carreira.divisao } : {}),
           // No link, o carro do amigo já está escolhido: o seu acompanha.
-          ...(rival
-            ? { categoria: carroPorId(`carro:${rival.carro.veiculo}`)?.categoria ?? 'F1' }
-            : {}),
+          ...(rival ? { categoria: categoriaDoVeiculo(rival.carro.veiculo) } : {}),
         });
     const categoria = carroDoMontado(carro)?.categoria ?? 'F1';
     if (pedido.modo === 'amigo') {
@@ -2655,6 +2658,7 @@ export class Corridas {
         criador: desafio.criador ?? '',
         circuito: desafio.circuito,
         carro: { nome: desafio.carro.nome, equipe: desafio.carro.equipe, nota: desafio.nota },
+        categoria: categoriaDoVeiculo(desafio.carro.veiculo),
         expiraEm: desafio.expiraEm.toISOString(),
       }
     );

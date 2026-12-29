@@ -42,7 +42,7 @@ interface Props {
   creditos: number;
   gratis: boolean;
   ocupado: boolean;
-  aoAgir: (acao: AcaoDiaria) => void;
+  aoAgir: (acao: AcaoDiaria, preco?: number) => void;
 }
 
 /** As ofertas que trocam todo dia: cartas avulsas e uma peça nova com desconto. */
@@ -73,7 +73,7 @@ export function LojaDoDia({ diario, modelo, creditos, gratis, ocupado, aoAgir }:
             className={styles.dourado}
             disabled={ocupado || creditos < precoDoDiamante}
             aria-label={`${textoDoDiamante}: ${NOMES_DOS_BAUS[idioma].diamante}`}
-            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'diamante' } })}
+            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'diamante' } }, precoDoDiamante)}
           >
             {textoDoDiamante}
           </button>
@@ -101,7 +101,7 @@ export function LojaDoDia({ diario, modelo, creditos, gratis, ocupado, aoAgir }:
                 className={styles.dourado}
                 disabled={ocupado || restam === 0 || creditos < valor}
                 aria-label={restam > 0 ? t.rotulo(texto, oferta, nome) : undefined}
-                onClick={() => aoAgir({ acao: 'oferta', id })}
+                onClick={() => aoAgir({ acao: 'oferta', id }, valor)}
               >
                 {restam === 0 ? t.acabou : texto}
               </button>

@@ -222,6 +222,7 @@ const TEXTOS = {
     sair: 'Sair',
     voltar: 'Voltar às configurações',
     voltaCurta: 'VOLTA',
+    naVolta: (volta: number) => `V${volta}`,
     descricaoDoMapa: (posicao: number, total: number) =>
       posicao > 0
         ? `Você está em ${posicao}º de ${total}. As posições estão na lista ao lado.`
@@ -232,6 +233,7 @@ const TEXTOS = {
     atalhos:
       'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
     drs: 'DRS',
+    espaco: 'Espaço',
     drsAntesDaVolta: (volta: number) => `O DRS libera na volta ${volta}.`,
     drsDesabilitado: 'DRS desabilitado agora (bandeira, chuva ou relargada).',
     drsLonge: 'Fique a menos de 1 s do carro da frente na detecção para liberar.',
@@ -377,6 +379,7 @@ const TEXTOS = {
     sair: 'Leave',
     voltar: 'Back to the settings',
     voltaCurta: 'LAP',
+    naVolta: (volta: number) => `L${volta}`,
     descricaoDoMapa: (posicao: number, total: number) =>
       posicao > 0
         ? `You are P${posicao} of ${total}. The positions are in the list beside.`
@@ -387,6 +390,7 @@ const TEXTOS = {
     atalhos:
       'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
     drs: 'DRS',
+    espaco: 'Space',
     drsAntesDaVolta: (volta: number) => `DRS is enabled from lap ${volta}.`,
     drsDesabilitado: 'DRS disabled now (flag, rain or restart).',
     drsLonge: 'Be within 1 s of the car ahead at detection to enable it.',
@@ -3164,6 +3168,21 @@ export function CorridaAoVivoTela({
           </p>
         )}
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
+        {/* Os avisos do seu carro ficam por cima da pista, iguais no PC e no celular. */}
+        {jogando && avisos.length > 0 && !largada && (
+          <ul
+            className={st.avisosNaPista}
+            data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
+            role="status"
+          >
+            {avisos.map((item) => (
+              <li key={item.bandeira}>
+                <BandeiraDaPista id={item.bandeira} largura={20} />
+                {item.texto}
+              </li>
+            ))}
+          </ul>
+        )}
         {dicaNaTela && (
           <div
             className={st.dicaDosAtalhos}
@@ -3323,16 +3342,6 @@ export function CorridaAoVivoTela({
               />
             </span>
             {meu.clipping && <p className={st.detalheDoDock}>{t.clipping}</p>}
-            {avisos.length > 0 && (
-              <ul className={st.avisosDoDock}>
-                {avisos.map((item) => (
-                  <li key={item.bandeira}>
-                    <BandeiraDaPista id={item.bandeira} largura={20} />
-                    {item.texto}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
 
           <fieldset className={`${st.cartaoDoDock} ${st.cartaoDoMotor}`}>
@@ -3493,7 +3502,7 @@ export function CorridaAoVivoTela({
                 disabled={!drsAceso}
                 onClick={() => void abrirDrs()}
               >
-                DRS <kbd>Espaço</kbd>
+                {t.drs} <kbd>{t.espaco}</kbd>
               </button>
               <p className={st.detalheDoDock} role="status">
                 {atacante !== null && !drsLiberado && usadoNaVolta === undefined
@@ -3599,7 +3608,8 @@ export function CorridaAoVivoTela({
             >
               <strong>{t.motor}</strong>
               <small>
-                {tc.motor[decisao.motor].nome} · {t.bateria} {meu.bateria}%
+                {tc.motor[decisao.motor].nome} · <span className="apenas-leitor">{t.bateria} </span>
+                {meu.bateria}%
               </small>
             </button>
             <button
@@ -3610,7 +3620,7 @@ export function CorridaAoVivoTela({
               <strong>{t.box}</strong>
               <small>
                 {boxMarcadoNaTela
-                  ? `V${boxMarcadoNaTela.volta} · ${tc.pneus[boxMarcadoNaTela.composto].nome}`
+                  ? `${t.naVolta(boxMarcadoNaTela.volta)} · ${tc.pneus[boxMarcadoNaTela.composto].nome}`
                   : `${tc.pneus[pneu.composto].nome} · ${t.desgaste(Math.min(100, pneu.desgaste))}`}
               </small>
             </button>

@@ -51,6 +51,7 @@ import { type FonteDaCorrida, largarNoNavegador, largarNoServidor } from './ao-v
 import { useProtegerCorrida } from './ao-vivo/protegerCorrida';
 import { CartaoDaCorridaPausada } from './CorridaPausada';
 import { resumoDaPausada, useCorridaPausada } from './pausada';
+import { setasNasAbas } from '../../shared/lib/setasNasAbas';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import { ChipDoProgresso } from './Recompensas';
 import { Dificuldade } from './Dificuldade';
@@ -128,6 +129,7 @@ const TEXTOS = {
     jornada: 'Sua jornada',
     retomada: 'Continuando de onde parou',
     carreira: 'Modo carreira',
+    carroDaTemporada: 'Seu carro na temporada',
     carreiraResumo: `Do Kart à F1: 6 GPs por temporada, pontos da F1, rival fixo e corrida de promoção. Créditos por GP: de ${PREMIOS.carreira.primeiro} (1º) a ${PREMIOS.carreira.ultimo} (último), mais o bônus do objetivo.`,
     correrGp: 'Largar o GP',
     novaPorCima: 'Largar uma corrida nova?',
@@ -204,6 +206,7 @@ const TEXTOS = {
     jornada: 'Your journey',
     retomada: 'Picking up where you left off',
     carreira: 'Career mode',
+    carroDaTemporada: 'Your car this season',
     carreiraResumo: `From karting to F1: 6 GPs a season, F1 points, a fixed rival and a promotion race. Credits per GP: from ${PREMIOS.carreira.primeiro} (P1) to ${PREMIOS.carreira.ultimo} (last), plus the objective bonus.`,
     correrGp: 'Start the GP',
     novaPorCima: 'Start a new race?',
@@ -445,6 +448,54 @@ export function CorridaPage() {
     ? nomesDosModos[MODO_DO_TIPO[naPista.fonte.tipo]]
     : null;
 
+  // Sem uma temporada em andamento, a tela é só o começo dela: a divisão, o carro e o botão.
+  const comecandoCarreira = modo === 'carreira' && !carreiraAtiva;
+  const painelDaCarreira = modo === 'carreira' && (
+    <>
+      <PainelDaCarreira
+        carreira={carreira}
+        campeoes={campeoes?.campeoes ?? []}
+        conectado={conectado}
+        podeComecar={Boolean(naLargada)}
+        comecando={criarCarreira.isPending}
+        liberada={jornada?.divisao ?? null}
+        todasAbertas={godMode.ligado}
+        escolhaDoCarro={
+          vagas.filter(Boolean).length > 1 && (
+            <div className={styles.grupo}>
+              <label htmlFor={`${id}-carro-da-carreira`} className={styles.legenda}>
+                {t.carroDaTemporada}
+              </label>
+              <select
+                id={`${id}-carro-da-carreira`}
+                className={styles.lista}
+                value={vagaEscolhida}
+                onChange={(evento) => setVaga(Number(evento.target.value))}
+              >
+                {vagas.map(
+                  (item, indice) =>
+                    item && (
+                      <option key={indice} value={indice}>
+                        {item.nome}
+                      </option>
+                    ),
+                )}
+              </select>
+            </div>
+          )
+        }
+        aoComecar={(recomecar, divisao) =>
+          criarCarreira.mutate({ vaga: vagaEscolhida, recomecar, divisao })
+        }
+      />
+      {criarCarreira.isError && (
+        <p className={styles.erro} role="alert">
+          {mensagem(criarCarreira.error)}
+        </p>
+      )}
+    </>
+  );
+
   // O botão do fim leva para a próxima: o próximo GP, a próxima tentativa, outra corrida.
   const seguir = ((): { modo: ModoDaPagina; largar: boolean; texto: string } => {
     const resultado = fim?.fim;
@@ -598,13 +649,19 @@ export function CorridaPage() {
 
       <section className={styles.cartao} aria-labelledby={`${id}-modo`}>
         <div className={styles.linhaDosModos}>
-          <div className={styles.modosNumaLinha} role="tablist" aria-label={t.modos}>
+          <div
+            className={styles.modosNumaLinha}
+            role="tablist"
+            aria-label={t.modos}
+            onKeyDown={setasNasAbas}
+          >
             {(['treino', 'valendo', 'amigo', 'semana', 'carreira'] as const).map((item) => (
               <button
                 key={item}
                 type="button"
                 role="tab"
                 aria-selected={modo === item}
+                tabIndex={modo === item ? 0 : -1}
                 className={modo === item ? styles.modoAtivo : styles.modo}
                 onClick={() => {
                   setNaPista(null);
@@ -665,39 +722,43 @@ export function CorridaPage() {
           )}
         </div>
 
-        <Preparacao
-          vagas={vagas}
-          naPista={carroDaCarreira ?? substituto}
-          carregando={carregandoCarros}
-          travado={Boolean(carroDaCarreira)}
-          vaga={vagaEscolhida}
-          aoEscolherVaga={modo === 'carreira' && carreiraAtiva ? undefined : setVaga}
-          circuito={circuitoNaTela}
-          aoEscolherCircuito={pistaDoModo ? undefined : setCircuito}
-          tamanho={tamanho}
-          aoEscolherTamanho={tamanhoFixo ? undefined : setTamanho}
-          largada={largada}
-          aoEscolherLargada={setLargada}
-          resumida={resumida}
-          semClima={modo === 'semana' || modo === 'carreira'}
-        >
-          {bloqueio && (
-            <p className={styles.erro} role="status">
-              {bloqueio}
-            </p>
-          )}
-          {substituto && (
-            <p className={styles.detalhe} role="status">
-              {t.ligaDeAgora(nomeDaCategoria(rank, idioma))}{' '}
-              {carro && rank !== 'F1' && carroDoMontado(carro)?.categoria === 'F1'
-                ? `${t.seuCarroEspera(carro.nome)}: ${t.faltamPontos(
-                    (pisoDaLiga('F1') - (carteira?.pontos ?? 0)).toLocaleString(locale),
-                  )}`
-                : t.kartDaEscola(substituto.nome)}
-            </p>
-          )}
-          {botaoDeLargar}
-        </Preparacao>
+        {comecandoCarreira ? (
+          painelDaCarreira
+        ) : (
+          <Preparacao
+            vagas={vagas}
+            naPista={carroDaCarreira ?? substituto}
+            carregando={carregandoCarros}
+            travado={Boolean(carroDaCarreira)}
+            vaga={vagaEscolhida}
+            aoEscolherVaga={modo === 'carreira' && carreiraAtiva ? undefined : setVaga}
+            circuito={circuitoNaTela}
+            aoEscolherCircuito={pistaDoModo ? undefined : setCircuito}
+            tamanho={tamanho}
+            aoEscolherTamanho={tamanhoFixo ? undefined : setTamanho}
+            largada={largada}
+            aoEscolherLargada={setLargada}
+            resumida={resumida}
+            semClima={modo === 'semana' || modo === 'carreira'}
+          >
+            {bloqueio && (
+              <p className={styles.erro} role="status">
+                {bloqueio}
+              </p>
+            )}
+            {substituto && (
+              <p className={styles.detalhe} role="status">
+                {t.ligaDeAgora(nomeDaCategoria(rank, idioma))}{' '}
+                {carro && rank !== 'F1' && carroDoMontado(carro)?.categoria === 'F1'
+                  ? `${t.seuCarroEspera(carro.nome)}: ${t.faltamPontos(
+                      (pisoDaLiga('F1') - (carteira?.pontos ?? 0)).toLocaleString(locale),
+                    )}`
+                  : t.kartDaEscola(substituto.nome)}
+              </p>
+            )}
+            {botaoDeLargar}
+          </Preparacao>
+        )}
       </section>
 
       <div className={styles.abaixoDaLargada}>
@@ -772,28 +833,10 @@ export function CorridaPage() {
           </section>
         )}
 
-        {(modo === 'semana' || modo === 'carreira') && (
+        {(modo === 'semana' || (modo === 'carreira' && carreiraAtiva)) && (
           <section className={styles.cartao} aria-label={nomeDoModo}>
             {modo === 'semana' && <PainelDaSemana semana={semana} conectado={conectado} />}
-            {modo === 'carreira' && (
-              <PainelDaCarreira
-                carreira={carreira}
-                campeoes={campeoes?.campeoes ?? []}
-                conectado={conectado}
-                podeComecar={Boolean(naLargada)}
-                comecando={criarCarreira.isPending}
-                liberada={jornada?.divisao ?? null}
-                todasAbertas={godMode.ligado}
-                aoComecar={(recomecar, divisao) =>
-                  criarCarreira.mutate({ vaga: vagaEscolhida, recomecar, divisao })
-                }
-              />
-            )}
-            {criarCarreira.isError && (
-              <p className={styles.erro} role="alert">
-                {mensagem(criarCarreira.error)}
-              </p>
-            )}
+            {painelDaCarreira}
           </section>
         )}
 

@@ -100,6 +100,13 @@ describe('perfil aberto', () => {
     );
     const { usuario } = renderizar('/perfil/@mello');
 
+    // O dono mexe no carro dele; montar igual e desafiar são de quem visita.
+    expect(await screen.findByRole('link', { name: 'Personalizar' })).toHaveAttribute(
+      'href',
+      '/personalizar',
+    );
+    expect(screen.getByRole('link', { name: 'Trocar carro' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Montar um igual' })).toBeNull();
     await usuario.click(await screen.findByText('Trocar título e borda'));
     const titulos = screen.getByRole('group', { name: 'Título' });
     expect(within(titulos).getByRole('button', { name: 'Promessa' })).toHaveAttribute(
@@ -113,6 +120,38 @@ describe('perfil aberto', () => {
     expect(
       await within(titulos).findByRole('button', { name: 'Novato', pressed: true }),
     ).toBeVisible();
+  });
+
+  it('carro da coleção não se monta: mostra como ganhar, e desafiar vem primeiro', async () => {
+    servidor.use(
+      http.get('*/perfis/:apelido', () =>
+        HttpResponse.json({
+          apelido: 'Mello',
+          desde: '2026-12-08T12:00:00.000Z',
+          carro: { ...carro('cadillac', 'Kart da escola'), carro: 'carro:kart-padrao' },
+          rival: {
+            temporada: '2026-12',
+            id: 'lando-norris',
+            tipo: 'piloto',
+            nome: 'Lando Norris',
+            equipe: 'mclaren',
+            vitorias: 2,
+            derrotas: 1,
+            duelos: [],
+            anteriores: [],
+          },
+        }),
+      ),
+    );
+    renderizar('/perfil/@mello');
+
+    const titulo = await screen.findByRole('heading', { level: 2, name: /Kart da escola/ });
+    expect(titulo).not.toHaveTextContent('Cadillac');
+    expect(screen.queryByRole('link', { name: 'Montar um igual' })).toBeNull();
+    const desafiar = screen.getByRole('link', { name: 'Desafiar para uma corrida' });
+    const ganhar = screen.getByRole('link', { name: 'Ver como ganhar' });
+    expect(desafiar.compareDocumentPosition(ganhar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('heading', { name: 'Rival do mês · Dezembro de 2026' })).toBeVisible();
   });
 
   it('avisa quando o perfil não tem carro exposto', async () => {

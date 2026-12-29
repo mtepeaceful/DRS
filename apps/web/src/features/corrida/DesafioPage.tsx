@@ -1,4 +1,10 @@
-import { circuitoDaCorrida, type FimDaCorridaDTO, type TamanhoDaCorrida } from '@drs/contracts';
+import {
+  circuitoDaCorrida,
+  type FimDaCorridaDTO,
+  quemCorre,
+  rankDosPontos,
+  type TamanhoDaCorrida,
+} from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -9,6 +15,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { equipePorId } from '../montagem/catalogo';
+import { useCarteira } from '../montagem/loja';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { caminhoDoPerfil } from '../perfil/caminho';
 import { desafio, useAtualizarCarteira } from './api';
@@ -29,6 +36,8 @@ const TEXTOS = {
     validoAte: (data: string) => `O link vale até ${data}.`,
     premio:
       'Não mexe no ranking: vale o placar entre vocês e 20 créditos para cada um nos 3 primeiros desafios do dia.',
+    emprestado: (carro: string) =>
+      `Você corre com o ${carro}: é grátis e da mesma categoria do carro do seu amigo.`,
     aceitar: 'Aceitar e largar',
     correndo: 'Preparando o grid…',
     deNovo: 'Tentar este desafio de novo',
@@ -52,6 +61,8 @@ const TEXTOS = {
     validoAte: (data: string) => `The link is valid until ${data}.`,
     premio:
       'It does not touch the ranking: it counts for the score between you two and 20 credits each for the first 3 challenges of the day.',
+    emprestado: (carro: string) =>
+      `You race the ${carro}: it is free and in the same category as your friend’s car.`,
     aceitar: 'Accept and start',
     correndo: 'Setting up the grid…',
     deNovo: 'Try this challenge again',
@@ -75,7 +86,8 @@ export function DesafioPage() {
   const { codigo = '' } = useParams();
   const consulta = useQuery(desafio(codigo));
   const usuario = useUsuario().data;
-  const { vagas } = useMeusCarros();
+  const carteira = useCarteira();
+  const { vagas, exposto, escalados, carregando } = useMeusCarros();
   const primeira = Math.max(0, vagas.findIndex(Boolean));
   const [vaga, setVaga] = useState<number | null>(null);
   const [tamanho, setTamanho] = useState<TamanhoDaCorrida>('normal');
@@ -130,7 +142,24 @@ export function DesafioPage() {
     );
   }
 
-  const { criador, circuito, carro, expiraEm } = consulta.data;
+  const { criador, circuito, carro, categoria, expiraEm } = consulta.data;
+  // A mesma conta do servidor: sem carro na vaga (ou com um de outra categoria), vai o da liga.
+  const escolha =
+    carteira && !carregando
+      ? quemCorre(
+          { vagas, exposto, escalados },
+          vagaEscolhida,
+          rankDosPontos(carteira.pontos),
+          'treino',
+          {
+            ...(categoria ? { categoria } : {}),
+            inventario: carteira.inventario,
+            livre: carteira.godMode,
+          },
+        )
+      : null;
+  const naLargada = escolha ? escolha.carro : null;
+  const substituto = naLargada && naLargada !== vagas[vagaEscolhida] ? naLargada : null;
   const pista = circuitoDaCorrida(circuito)?.nome ?? circuito;
   const equipe = equipePorId(carro.equipe)?.nome ?? carro.equipe;
   const meu = usuario?.username === criador.toLowerCase();
@@ -183,6 +212,8 @@ export function DesafioPage() {
               <Preparacao
                 vagas={vagas}
                 vaga={vagaEscolhida}
+                naPista={substituto}
+                carregando={carregando}
                 aoEscolherVaga={setVaga}
                 circuito={circuito}
                 tamanho={tamanho}
@@ -190,6 +221,8 @@ export function DesafioPage() {
                 largada={largada}
                 aoEscolherLargada={setLargada}
               />
+
+              {substituto && <p className={styles.detalhe}>{t.emprestado(substituto.nome)}</p>}
 
               {!usuario && (
                 <p className={styles.detalhe}>
@@ -206,7 +239,7 @@ export function DesafioPage() {
               <button
                 type="button"
                 className={botao.primario}
-                disabled={!usuario || !vagas[vagaEscolhida] || largando}
+                disabled={!naLargada || largando}
                 onClick={() => void largar()}
               >
                 {largando ? t.correndo : t.aceitar}

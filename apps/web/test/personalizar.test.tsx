@@ -115,6 +115,17 @@ describe('Pintura e adesivos', () => {
     await waitFor(() => expect(guardado()).not.toHaveProperty('kit'));
   });
 
+  it('carro novo só avisa de mudança não salva depois da primeira mudança', async () => {
+    const { usuario } = renderizar('/personalizar?equipe=ferrari');
+
+    expect(await screen.findByText('Pronto para pintar')).toBeVisible();
+    expect(screen.queryByText('Mudanças não salvas')).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: '#c4121c' }));
+    expect(screen.getByText('Mudanças não salvas')).toBeVisible();
+    await usuario.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(screen.getByText('Pronto para pintar')).toBeVisible();
+  });
+
   it('o F1 não tem a aba das peças', async () => {
     guardarNoNavegador(CARRO);
     renderizar('/personalizar');

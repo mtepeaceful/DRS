@@ -245,7 +245,9 @@ export function AcaoDaPeca({
   const aviso =
     naoPodeUsar ||
     (nivel === undefined && carteira && motivo) ||
-    (semSaldo && (nivel === undefined || temCartas) && (nivel === undefined || noCarro)
+    (semSaldo &&
+    (nivel === undefined || temCartas || pedido?.completaComFragmentos) &&
+    (nivel === undefined || noCarro)
       ? t.faltamCreditos(cr(custo - saldo))
       : pedido && !temCartas && noCarro
         ? t.onde

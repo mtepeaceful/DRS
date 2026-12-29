@@ -12,8 +12,8 @@ const TEXTOS = {
       medio: 'Média',
       maximo: 'Máxima',
     },
-    caiu: 'O 3D pesou demais neste aparelho da última vez. Mostrando a foto do carro.',
-    perdeu: 'A placa de vídeo não aguentou o 3D. Mostrando a foto do carro.',
+    caiu: 'O 3D pesou neste aparelho. Esta é a foto do carro.',
+    perdeu: 'A placa de vídeo não aguentou o 3D. Esta é a foto do carro.',
     verLeve: 'Ver em 3D leve',
   },
   en: {
@@ -24,15 +24,15 @@ const TEXTOS = {
       medio: 'Medium',
       maximo: 'Maximum',
     },
-    caiu: 'The 3D was too heavy for this device last time. Showing a photo of the car.',
-    perdeu: 'The graphics card could not handle the 3D. Showing a photo of the car.',
+    caiu: 'The 3D was heavy on this device. This is a photo of the car.',
+    perdeu: 'The graphics card could not handle the 3D. This is a photo of the car.',
     verLeve: 'View in light 3D',
   },
 };
 
 const ESCOLHAS: EscolhaDeQualidade[] = ['automatica', 'leve', 'medio', 'maximo'];
 
-/** O aviso por cima da foto, com o botão do 3D leve. */
+/** O aviso embaixo da foto, com o botão do 3D leve. */
 export function AvisoDaFoto({ protecao }: { protecao: ProtecaoDo3d }) {
   const t = useTextos(TEXTOS);
 

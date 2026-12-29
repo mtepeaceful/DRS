@@ -83,6 +83,7 @@ export function Garagem3D({ numero, modelo, asaAberta, girando, aoFicarParado }:
       ref={recipiente}
       className={styles.palco}
       data-foto-do-carro=""
+      data-so-foto={soFoto || undefined}
       style={soFoto ? fotoFixa(modelo) : foto}
       // Grupo, e não imagem: dentro dele fica a escolha da qualidade.
       role="group"

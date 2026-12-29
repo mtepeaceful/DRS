@@ -3,6 +3,7 @@ import {
   type Bau as TipoDoBau,
   carroPorId,
   type CartaAbertaDTO,
+  type CartaDePecaDTO,
   COSMETICO_DO_SENNA,
   type IdDaCategoria,
   indiceDaRaridade,
@@ -12,6 +13,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { useDemorou } from '../../shared/lib/useDemorou';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { modeloDoCarro, type ModeloDaEquipe } from '../garagem/modelos';
 import { preferePoucoMovimento } from '../garagem/suporte';
@@ -47,6 +49,12 @@ const TEXTOS = {
     continuar: 'Continuar',
     outro: (n: number) => `Abrir outro (${n})`,
     mostrar: 'Mostrar tudo',
+    verCarro: 'Ver meu carro',
+    equipar: 'Equipar',
+    demorou: 'Está demorando mais que o normal.',
+    demorouDica: 'Se o baú sair da lista, ele abriu: os prêmios já são seus.',
+    fechar: 'Fechar',
+    conferir: 'Ver de novo',
   },
   en: {
     nova: 'NEW PART!',
@@ -64,6 +72,12 @@ const TEXTOS = {
     continuar: 'Continue',
     outro: (n: number) => `Open another (${n})`,
     mostrar: 'Show all',
+    verCarro: 'See my car',
+    equipar: 'Equip',
+    demorou: 'This is taking longer than usual.',
+    demorouDica: 'If the crate leaves the list, it opened: the prizes are already yours.',
+    fechar: 'Close',
+    conferir: 'Check again',
   },
 };
 
@@ -80,10 +94,27 @@ interface Props {
   restantes: number;
   aoAbrirOutro: () => void;
   aoFechar: () => void;
+  /** O servidor demorou: lê a conta de novo, sem pedir outra abertura. */
+  aoConferir?: () => void;
+  /** Mostra o carro que saiu, na coleção (o id do cartão dele). */
+  aoVerCarro?: (id: string) => void;
+  podeEquipar?: (carta: CartaDePecaDTO) => boolean;
+  aoEquipar?: (carta: CartaDePecaDTO) => void;
 }
 
 /** O momento do baú: ele treme, abre e solta as cartas uma a uma, a melhor por último. */
-export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, aoFechar }: Props) {
+export function AberturaDoBau({
+  bau,
+  abertura,
+  modelo,
+  restantes,
+  aoAbrirOutro,
+  aoFechar,
+  aoConferir,
+  aoVerCarro,
+  podeEquipar,
+  aoEquipar,
+}: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const janela = useRef<HTMLDialogElement>(null);
@@ -98,6 +129,7 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
       ),
     [abertura],
   );
+  const demorou = useDemorou(abertura === null);
   const aberto = tremeu && abertura !== null;
   const visiveis = !aberto ? 0 : calmo ? cartas.length : viradas;
   const acabou = aberto && visiveis >= cartas.length;
@@ -140,7 +172,7 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
       }
       onCancel={(evento) => {
         evento.preventDefault();
-        if (acabou) aoFechar();
+        if (acabou || demorou) aoFechar();
       }}
       onClick={() => {
         // Tocar em qualquer lugar mostra o resto das cartas na hora.
@@ -156,10 +188,40 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
           <Bau tipo={bau} aberto={aberto} />
         </div>
         <h2 className={styles.titulo}>{NOMES_DOS_BAUS[idioma][bau]}</h2>
+        {demorou && (
+          <div className={styles.espera} role="alert">
+            <p>
+              <b>{t.demorou}</b> {t.demorouDica}
+            </p>
+            <div className={styles.botoes}>
+              {aoConferir && (
+                <button type="button" className={styles.outro} onClick={aoConferir}>
+                  {t.conferir}
+                </button>
+              )}
+              <button type="button" className={styles.continuar} onClick={aoFechar}>
+                {t.fechar}
+              </button>
+            </div>
+          </div>
+        )}
         {aberto && (
           <ul className={styles.cartas} data-quantas={cartas.length > 6 ? 'muitas' : undefined}>
             {cartas.slice(0, visiveis).map((carta, indice) => (
-              <CartaQueSaiu key={indice} carta={carta} modelo={modelo} />
+              <CartaQueSaiu
+                key={indice}
+                carta={carta}
+                modelo={modelo}
+                aoVerCarro={acabou ? aoVerCarro : undefined}
+                aoEquipar={
+                  acabou &&
+                  carta.tipo === 'peca' &&
+                  carta.vendida === undefined &&
+                  podeEquipar?.(carta)
+                    ? () => aoEquipar?.(carta)
+                    : undefined
+                }
+              />
             ))}
           </ul>
         )}
@@ -187,7 +249,18 @@ export function AberturaDoBau({ bau, abertura, modelo, restantes, aoAbrirOutro, 
 }
 
 /** Uma carta virada: a peça no carro da pessoa (ou o cosmético) e o que ela rendeu. */
-function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: ModeloDaEquipe }) {
+function CartaQueSaiu({
+  carta,
+  modelo,
+  aoVerCarro,
+  aoEquipar,
+}: {
+  carta: CartaAbertaDTO;
+  modelo: ModeloDaEquipe;
+  /** As ações só aparecem quando todas as cartas saíram. */
+  aoVerCarro: ((id: string) => void) | undefined;
+  aoEquipar: (() => void) | undefined;
+}) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const estilo = { '--r': CORES_DAS_RARIDADES[carta.raridade] } as CSSProperties;
@@ -231,6 +304,11 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
         <strong>{carro && nomeDoCarro(carro, idioma)}</strong>
         <span className={styles.onde}>{t.naGaragem}</span>
         <em data-novo>{t.carro}</em>
+        {aoVerCarro && (
+          <button type="button" className={styles.usar} onClick={() => aoVerCarro(carta.id)}>
+            {t.verCarro}
+          </button>
+        )}
       </li>
     );
   }
@@ -254,6 +332,11 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
                 : t.fragmentos(carta.fragmentos)}
       </em>
       {carta.guardada && <span className={styles.aviso}>{t.guardada(carta.guardada)}</span>}
+      {aoEquipar && (
+        <button type="button" className={styles.usar} onClick={aoEquipar}>
+          {t.equipar}
+        </button>
+      )}
     </li>
   );
 }

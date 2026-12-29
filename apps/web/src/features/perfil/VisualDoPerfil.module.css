@@ -62,6 +62,8 @@
 }
 
 .escolher summary {
+  min-height: 44px;
+  align-content: center;
   width: fit-content;
   font-weight: 700;
   cursor: pointer;

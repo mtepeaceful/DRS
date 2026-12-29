@@ -14,6 +14,7 @@ import {
 import { type CSSProperties, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { setasNasAbas } from '../../shared/lib/setasNasAbas';
 import { useGodMode, useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { modeloDoCarro } from '../garagem/modelos';
@@ -137,6 +138,8 @@ function Editor({
   const pecas = kitDoVeiculo(veiculo);
   const spec = veiculoDoModelo(modeloDoCarro({ equipe: equipe.id, veiculo }));
 
+  // Voltou com um rascunho ou com um item do baú: já há o que salvar.
+  const [comecouMexido] = useState(() => Boolean(usar) || lerRascunho(carro) !== null);
   const [edicao, despachar] = useReducer(editarVisual, null, () => {
     const comeco = comecarEdicao(
       lerRascunho(carro) ?? {
@@ -187,6 +190,8 @@ function Editor({
 
   const novo = comOVisual(carro, agora, godMode);
   const salvo = vaga !== null && igualAoGuardado(novo, meus.vagas[vaga]);
+  /** Carro novo em que ninguém mexeu ainda: não há mudança para perder. */
+  const intocado = vaga === null && !comecouMexido && edicao.passado.length === 0;
   const noPerfil = vaga !== null && meus.exposto === vaga;
   const faltam = godMode || carro.godMode ? [] : cosmeticosQueFaltam(agora, colecao);
   const livre = meus.vagas.indexOf(null);
@@ -203,8 +208,8 @@ function Editor({
   }, [usar, navegar, local.search, vaga]);
 
   useEffect(() => {
-    guardarRascunho(carro, salvo ? null : agora);
-  }, [carro, salvo, agora]);
+    guardarRascunho(carro, salvo || intocado ? null : agora);
+  }, [carro, salvo, intocado, agora]);
 
   useEffect(() => {
     function aoTeclar(evento: KeyboardEvent) {
@@ -316,8 +321,8 @@ function Editor({
         ) : (
           <h2>{carro.nome}</h2>
         )}
-        <p data-salvo={salvo || undefined}>
-          {!salvo ? t.naoSalvo : noPerfil ? t.noPerfil : t.naVaga(vaga + 1)}
+        <p data-salvo={salvo || intocado || undefined}>
+          {intocado ? t.novo : !salvo ? t.naoSalvo : noPerfil ? t.noPerfil : t.naVaga(vaga + 1)}
         </p>
         {salvo && !noPerfil && (
           <button type="button" className={styles.chip} onClick={() => meus.expor(vaga)}>
@@ -348,7 +353,7 @@ function Editor({
       />
 
       <div className={styles.barra}>
-        <div className={oficina.abas} role="tablist" aria-label={t.partes}>
+        <div className={oficina.abas} role="tablist" aria-label={t.partes} onKeyDown={setasNasAbas}>
           {(pecas.length ? (['pecas', ...ABAS] as const) : ABAS).map((id) => (
             <button
               key={id}
@@ -357,6 +362,7 @@ function Editor({
               id={`aba-${id}`}
               aria-selected={aba === id}
               aria-controls="painel-do-visual"
+              tabIndex={aba === id ? 0 : -1}
               onClick={() => setAba(id)}
             >
               {id === 'pecas' ? nomesDoKit.pecas : t[id]}
@@ -364,26 +370,6 @@ function Editor({
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className={styles.voltar}
-          disabled={edicao.passado.length === 0}
-          aria-label={t.desfazer}
-          title={t.desfazer}
-          onClick={() => despachar({ tipo: 'desfazer' })}
-        >
-          ↶
-        </button>
-        <button
-          type="button"
-          className={styles.voltar}
-          disabled={edicao.futuro.length === 0}
-          aria-label={t.refazer}
-          title={t.refazer}
-          onClick={() => despachar({ tipo: 'refazer' })}
-        >
-          ↷
-        </button>
       </div>
 
       <div
@@ -458,6 +444,29 @@ function Editor({
             ))}
           </FilaDeItens>
         )}
+      </div>
+
+      <div className={styles.historico}>
+        <button
+          type="button"
+          className={styles.voltar}
+          disabled={edicao.passado.length === 0}
+          aria-label={t.desfazer}
+          title={t.desfazer}
+          onClick={() => despachar({ tipo: 'desfazer' })}
+        >
+          ↶
+        </button>
+        <button
+          type="button"
+          className={styles.voltar}
+          disabled={edicao.futuro.length === 0}
+          aria-label={t.refazer}
+          title={t.refazer}
+          onClick={() => despachar({ tipo: 'refazer' })}
+        >
+          ↷
+        </button>
       </div>
 
       <div className={styles.acao}>

@@ -154,11 +154,26 @@ select {
 
 /* A foto de lado do carro fica no palco 3D até o carro ser desenhado por cima. */
 [data-foto-do-carro] {
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: min(92%, 760px) auto;
+  /* O `background` de cada palco zeraria estes três: a foto ficava cortada no celular. */
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-size: min(92%, 760px) auto !important;
+}
+
+/* Só a foto, sem o 3D: o carro inteiro cabe acima do aviso. */
+[data-foto-do-carro][data-so-foto] {
+  padding: 8px 4% 68px;
+  background-origin: content-box !important;
+  background-size: contain !important;
 }
 
 [data-foto-do-carro][data-carro-na-tela] {
   background-image: none !important;
+}
+
+/* No dedo, a barra de arrastar tem 44 px de toque; o desenho dela não muda. */
+@media (pointer: coarse) {
+  input[type='range'] {
+    min-height: 44px;
+  }
 }

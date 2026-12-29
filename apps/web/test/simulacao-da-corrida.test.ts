@@ -307,7 +307,8 @@ describe('o piloto na física', () => {
 
   it('quem freia melhor freia depois, e quem é da chuva perde menos aderência', () => {
     const { mapa } = preparar('monza');
-    const s = mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed)) * mapa.passo - 130;
+    const s =
+      mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed)) * mapa.passo - 130;
     const pode = (valor: number) =>
       velocidadeComFreada(mapa, s, 85, {
         ritmo: 1,

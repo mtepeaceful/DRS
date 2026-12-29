@@ -42,9 +42,40 @@ import {
 } from './schema.js';
 
 type VersaoDaCorrida = CorridaGuardada['versao'];
-const VERSOES: readonly VersaoDaCorrida[] = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
-];
+/** Todas as versões do motor (faltando uma aqui, o TypeScript reclama e o replay não se perde). */
+const VERSOES = {
+  1: true,
+  2: true,
+  3: true,
+  4: true,
+  5: true,
+  6: true,
+  7: true,
+  8: true,
+  9: true,
+  10: true,
+  11: true,
+  12: true,
+  13: true,
+  14: true,
+  15: true,
+  16: true,
+  17: true,
+  18: true,
+  19: true,
+  20: true,
+  21: true,
+  22: true,
+  23: true,
+  24: true,
+  25: true,
+  26: true,
+  27: true,
+  28: true,
+  29: true,
+  30: true,
+  31: true,
+} satisfies Record<VersaoDaCorrida, true>;
 
 const piloto = alias(usuarios, 'piloto');
 const adversario = alias(usuarios, 'adversario');
@@ -406,9 +437,7 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       semente: corrida.semente,
       pilotoId: corrida.pilotoId ?? '',
       adversarioId: corrida.adversarioId,
-      versao: VERSOES.includes(corrida.versao as VersaoDaCorrida)
-        ? (corrida.versao as VersaoDaCorrida)
-        : 1,
+      versao: corrida.versao in VERSOES ? (corrida.versao as VersaoDaCorrida) : 1,
       clima: (corrida.clima as EscolhaDeClima | null) ?? null,
       voltas: corrida.voltas,
       carros: corrida.carros as (CarroNaCorrida | CarroNaLargada)[],

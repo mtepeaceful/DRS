@@ -32,6 +32,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { IdDaBandeira } from '../../../shared/lib/bandeirasDaPista';
@@ -82,13 +83,25 @@ import { type Estouro, estouroDaVolta, tocarPlim } from './estouros';
 import { NOMES_DAS_CONQUISTAS } from '../textosDasRecompensas';
 import type { FonteDaCorrida } from './fonte';
 import { type ParadaPlanejada, paradaDoPlano, pneuDoPlano, proximaDoPlano } from './plano';
-import { quadroDaCorrida } from './quadro';
+import { type QuadroDaCorrida, quadroDaCorrida } from './quadro';
 import { Radio } from './Radio';
 import { useTextosDoRadio } from './textosDoRadio';
 import { mensagensDoRadio } from './radio';
+import { type Trecho, trechoDoAcontecimento } from '../primeira-pessoa/diretor';
+import { type Acontecimento, acontecimentosAte, bandeiraEm } from './acontecimentos';
+import { fimDeProva } from './causa';
+import { ControlesDoReplay } from './ControlesDoReplay';
+import { LeitorDoReplay, type OrigemDoReplay } from './leitorDoReplay';
+import { desenharMarca, type MarcaDeAcidente, marcasAte } from './marcas';
+import { momentosAte } from './momentos';
+import { MomentosDaCorrida } from './MomentosDaCorrida';
+import sm from './Momentos.module.css';
+import { TEXTOS_DOS_MOMENTOS } from './textosDosMomentos';
+import { useFimDeProva } from './useFimDeProva';
+import { type CarroParaSeguir, VoceBateu } from './VoceBateu';
 import { ChegadaNaPista } from './chegada';
 import { saldoDePosicoes } from './melhoresMomentos';
-import { PodioEMomentos } from './PodioEMomentos';
+import { PodioDaCorrida } from './PodioDaCorrida';
 import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
 import { PainelDoCarro } from './PainelDoCarro';
@@ -158,6 +171,10 @@ const BANDEIRA_NA_TELA: Record<BandeiraNaTela, { desenho: IdDaBandeira; termo: s
 
 type LadoDoDuelo = 'dentro' | 'fora';
 
+/** Quanto a faixa de um momento fica na tela, e quanto o cartão "Você bateu" espera (s de tela). */
+const TEMPO_DA_FAIXA = 5;
+const ATE_O_CARTAO = 2.5;
+
 /** Os momentos que ganham a faixa grande no meio da tela, do mais forte ao mais fraco. */
 const FAIXAS: readonly EventoAoVivo['tipo'][] = [
   'bandeira-vermelha',
@@ -170,6 +187,9 @@ const FAIXAS: readonly EventoAoVivo['tipo'][] = [
   'safety-car-sai',
   'vsc-fim',
   'relargada',
+  'pista-seca',
+  'chuva-para',
+  'chuva-vem',
   'drs-habilitado',
   'drs-desabilitado',
 ];
@@ -182,6 +202,9 @@ const COR_DA_FAIXA: Partial<Record<EventoAoVivo['tipo'], string>> = {
   'safety-car-sai': '#f5c400',
   'vsc-fim': '#f5c400',
   relargada: '#00a650',
+  'pista-seca': '#ffd60a',
+  'chuva-para': '#5ab8ff',
+  'chuva-vem': '#5ab8ff',
   'drs-habilitado': '#00d278',
   'drs-desabilitado': '#8a8a93',
 };
@@ -238,9 +261,6 @@ const TEXTOS = {
     posicoes: 'Posições',
     construtores: 'Construtores nesta corrida',
     pontos: (pontos: number) => `${pontos} pts`,
-    momentos: 'Registro da corrida',
-    seuCarroFora:
-      'Seu carro está fora da corrida (batida ou quebra), então os controles saíram. Acompanhe o resto ou pule para o fim.',
     seuCarro: 'Seu carro',
     posicao: (posicao: number, total: number) => `${posicao}º de ${total}`,
     pneu: 'Pneu',
@@ -320,12 +340,12 @@ const TEXTOS = {
       'Mostra esta corrida em 3D, no mesmo tempo: câmera livre 360° em volta do carro ou de dentro dele (beta).',
     voltarAo2d: 'Visão 2D',
     carregando3d: 'Carregando 3D…',
-    voltarAoResultado: 'Voltar ao resultado',
     primeiraPessoaRotulo: 'A corrida em 3D',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
     chuva: 'Chuva',
     chuvaForte: 'Chuva forte',
+    secando: 'Pista secando',
     velocidade: 'Velocidade',
     pilotoAutomatico: 'Sair da corrida (ela fica pausada e você volta depois)',
     bandeiras: {
@@ -397,9 +417,6 @@ const TEXTOS = {
     posicoes: 'Positions',
     construtores: 'Constructors in this race',
     pontos: (pontos: number) => `${pontos} pts`,
-    momentos: 'Race log',
-    seuCarroFora:
-      'Your car is out of the race (crash or failure), so the controls are gone. Watch the rest or skip to the end.',
     seuCarro: 'Your car',
     posicao: (posicao: number, total: number) => `P${posicao} of ${total}`,
     pneu: 'Tyre',
@@ -475,12 +492,12 @@ const TEXTOS = {
       'Shows this race in 3D, at the same time: free 360° camera around the car or from inside it (beta).',
     voltarAo2d: '2D view',
     carregando3d: 'Loading 3D…',
-    voltarAoResultado: 'Back to result',
     primeiraPessoaRotulo: 'The race in 3D',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
     chuva: 'Rain',
     chuvaForte: 'Heavy rain',
+    secando: 'Track drying',
     velocidade: 'Speed',
     pilotoAutomatico: 'Leave the race (it stays paused and you can come back)',
     bandeiras: {
@@ -569,6 +586,9 @@ interface Props {
   largada?: LargadaNaTela | undefined;
 }
 
+/** Depois que o painel das luzes sai, o Espaço não pausa por este tempo (ms). */
+const ESPACO_DEPOIS_DAS_LUZES = 3000;
+
 export interface LargadaNaTela {
   painel: ReactNode;
   arrancou: boolean;
@@ -592,6 +612,7 @@ export function CorridaAoVivoTela({
 }: Props) {
   const t = useTextos(TEXTOS);
   const tc = useTextos(TEXTOS_DA_CORRIDA);
+  const tm = useTextos(TEXTOS_DOS_MOMENTOS);
   // O seu carro aparece com o seu apelido (sem conta, "Você").
   const apelido = useApelido();
   const nomesDasConquistas = useTextos(NOMES_DAS_CONQUISTAS);
@@ -670,6 +691,15 @@ export function CorridaAoVivoTela({
   useEffect(() => {
     noGrid.current = { parado: esperandoAsLuzes, semReacao: esperandoAReacao };
   }, [esperandoAsLuzes, esperandoAReacao]);
+  // Logo depois das luzes, o Espaço ainda é de quem apertou tarde para largar (o Esc pausa).
+  const nasLuzes = Boolean(largada);
+  const espacoPausaDesde = useRef(0);
+  useEffect(() => {
+    if (!nasLuzes) return;
+    return () => {
+      espacoPausaDesde.current = performance.now() + ESPACO_DEPOIS_DAS_LUZES;
+    };
+  }, [nasLuzes]);
   const pedindo = useRef(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const caixa = useRef<HTMLDivElement | null>(null);
@@ -693,10 +723,19 @@ export function CorridaAoVivoTela({
     const tempo = window.setTimeout(() => setBandeirada(false), bandeiradaRapida ? 700 : 1300);
     return () => window.clearTimeout(tempo);
   }, [bandeirada, bandeiradaRapida]);
-  // O replay do 3D: no fim, os melhores momentos passam no lugar do resultado e ele volta depois.
-  const [replayNo3d, setReplayNo3d] = useState(false);
-  const [vendoMomentos, setVendoMomentos] = useState(false);
-  const pediuMomentos = useRef(false);
+  // O replay: o relógio dele é um só para o 2D e o 3D (leitorDoReplay.ts). Sozinho, a corrida
+  // espera; na sala, ela segue por trás.
+  const [leitor] = useState(() => new LeitorDoReplay());
+  useSyncExternalStore(leitor.ouvir, leitor.versao);
+  const trechoNaTela = leitor.trecho;
+  const vendoMomentos = trechoNaTela !== null && leitor.origem === 'resultado';
+  useEffect(() => () => leitor.sair(), [leitor]);
+  const marcas = useRef<readonly MarcaDeAcidente[]>([]);
+  /** No 2D, a câmera do replay: perto do carro ou a pista inteira. */
+  const replayDeLonge = useRef(false);
+  const cameraDoReplay = useRef({ corte: -1, segue: novaCameraQueSegue() });
+  const [verMomentos, setVerMomentos] = useState(false);
+  const [cartaoFechado, setCartaoFechado] = useState(false);
   const mostrandoResultado = terminou && !bandeirada && Boolean(resultado || !fonte);
   const [pulando, setPulando] = useState(false);
   const [explicando, setExplicando] = useState(false);
@@ -781,6 +820,24 @@ export function CorridaAoVivoTela({
     });
     return (melhor as { indice: number } | null)?.indice ?? null;
   };
+  const verAcontecimento = useRef<(id: string) => void>(() => undefined);
+  const marcaNoPonto = (px: number, py: number) => {
+    const elemento = canvas.current;
+    const cam = camera.current;
+    if (!elemento || !cam || !pista) return undefined;
+    const vista = vistaDaCamera(elemento.width, elemento.height, cam);
+    const densidade = elemento.width / Math.max(1, elemento.clientWidth);
+    return marcas.current.find(({ progresso }) => {
+      const [x, y] = pontoNaLinhaIdeal(pista, progresso);
+      return (
+        Math.hypot(
+          (x - vista.centroX) * vista.escala + elemento.width / 2 - px,
+          (y - vista.centroY) * vista.escala + elemento.height / 2 - py,
+        ) <=
+        24 * densidade
+      );
+    });
+  };
   const seguindoAgora = useRef(seguindo);
   useEffect(() => {
     seguindoAgora.current = seguindo;
@@ -799,7 +856,13 @@ export function CorridaAoVivoTela({
     aoTocar: (px, py) => {
       // Tocou num carro (sem arrastar): a câmera passa a segui-lo.
       const indice = carroNoPonto(px, py);
-      if (indice !== null) focar(indice);
+      if (indice !== null) {
+        focar(indice);
+        return;
+      }
+      // Tocou num X: mostra o que aconteceu ali.
+      const marca = marcaNoPonto(px, py);
+      if (marca) verAcontecimento.current(marca.id);
     },
   });
   // Z e o botão: seguindo → pista inteira → seguindo; solta → volta a seguir.
@@ -1108,10 +1171,9 @@ export function CorridaAoVivoTela({
       }
       return noBox;
     };
-    const paradaDe = (indice: number) =>
-      paradasAgora()?.paradas[indice]?.find(
-        (parada) => relogio.current >= parada.entrada && relogio.current <= parada.saida,
-      ) ?? null;
+    const paradaDe = (indice: number, t = relogio.current) =>
+      paradasAgora()?.paradas[indice]?.find((parada) => t >= parada.entrada && t <= parada.saida) ??
+      null;
     let quadroAnimado = 0;
     let anterior = performance.now();
     let ultimaLista = 0;
@@ -1119,8 +1181,9 @@ export function CorridaAoVivoTela({
     const ritmo = ritmoDaTela();
 
     const passo = (agora: number) => {
-      const segundos = Math.min(0.25, (agora - anterior) / 1000);
-      anterior = agora;
+      // O quadro pode ter começado antes de o laço recomeçar (pausa, velocidade): o relógio não volta.
+      const segundos = Math.min(0.25, Math.max(0, (agora - anterior) / 1000));
+      anterior = Math.max(anterior, agora);
       const todas = voltas.current.length - 1 >= total;
       const limite = todas ? fimDoRelogio(voltas.current) : limiteDoRelogio(voltas.current);
 
@@ -1140,7 +1203,12 @@ export function CorridaAoVivoTela({
         relogio.current >= comecoDaCena - 0.01 &&
         (fimDaCena === null || relogio.current < fimDaCena);
       const ritmoAgora = tempoReal ? ritmo : ritmo * velocidade;
-      if (!pausado && !erro && !noGrid.current.parado) {
+      // A sua parada vai começar: o replay sai da frente do box.
+      if (leitor.ativo && tempoReal) leitor.sair();
+      if (leitor.ativo) leitor.andar(segundos);
+      const parada =
+        pausado || Boolean(erro) || noGrid.current.parado || (leitor.ativo && !sincronizada);
+      if (!parada) {
         let proximo = relogio.current + segundos * ritmoAgora;
         // Acelerada, a corrida não pula a chegada no box: para no começo da cena.
         if (comecoDaCena !== null && relogio.current < comecoDaCena && proximo > comecoDaCena) {
@@ -1150,7 +1218,7 @@ export function CorridaAoVivoTela({
       }
       ultimoQuadro.current = {
         agora,
-        ritmo: pausado || erro || noGrid.current.parado ? 0 : ritmoAgora,
+        ritmo: parada ? 0 : ritmoAgora,
       };
 
       if (
@@ -1223,75 +1291,91 @@ export function CorridaAoVivoTela({
           agora,
         );
         const volta3d = pista.tracado ? pista.tracado.N * pista.tracado.PASSO : 0;
-        const simulados = corrida.carros.map((_, indice) =>
-          volta3d ? (fisica?.carroEm(indice, relogio.current) ?? null) : null,
+        // Os carros no relógio `t`: o da corrida ou, no replay, o do lance.
+        const cenaEm = (t: number, quadroEm: QuadroDaCorrida) => {
+          const { posicoes } = quadroEm;
+          const simulados = corrida.carros.map((_, indice) =>
+            volta3d ? (fisica?.carroEm(indice, t) ?? null) : null,
+          );
+          const kmhDe = (indice: number) =>
+            simulados[indice]?.speed ?? quadroEm.carros[indice]?.kmh ?? 0;
+          const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
+            ...fotosDosCarros[indice],
+            cor: cores[indice] ?? '#fff',
+            rotulo:
+              indice === voce
+                ? fonte
+                  ? meuNome.toUpperCase()
+                  : nome(indice)
+                : ehRival(indice)
+                  ? nome(indice)
+                  : null,
+            destaque: quadroEm.carros[indice]?.destaque ?? null,
+            boost: Boolean(quadroEm.carros[indice]?.boost),
+            // A asa aberta aparece só na reta do DRS, não na volta inteira.
+            drs: quadroEm.carros[indice]?.drs === 'aberto',
+            kmh: kmhDe(indice),
+            lider: quadroEm.ordem[0] === indice && Boolean(posicoes[indice]?.ativo),
+            curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
+            // Asa ativa (2026): abre sozinha na reta, rápido e sem frear.
+            asaAberta:
+              voltas.current[0]?.asaAtiva === true &&
+              kmhDe(indice) >= KMH_DA_ASA_ABERTA &&
+              !posicoes[indice]?.noBox,
+            corDoPneu: (() => {
+              const composto = quadroEm.carros[indice]?.composto;
+              return composto ? COR_DO_COMPOSTO[composto] : null;
+            })(),
+          }));
+          // Quem está no pit lane: entra, para no box da equipe e volta (só o desenho).
+          const noPit = new Map<number, CarroNoPit>();
+          let kmhNoPit: number | null = null;
+          const doPit = paradasAgora()?.corrida;
+          const posicoesNaTela = posicoes.map((posicao, indice) => {
+            const parada = posicao.ativo && doPit ? paradaDe(indice, t) : null;
+            const simulado = simulados[indice];
+            const naPista =
+              simulado && (parada || !posicao.noBox)
+                ? posicaoSimulada(posicao, simulado, volta3d)
+                : posicao;
+            if (!parada || !doPit) return naPista;
+            const { lane, comprimento } = doPit;
+            const onde = noPlano(lane, parada.plano, t);
+            const desenho = carrosNoDesenho[indice];
+            const naFaixa = dentroDoPit(lane, onde.x) > 0;
+            if (desenho && (naFaixa || !simulado)) desenho.kmh = onde.v * 3.6;
+            if (naFaixa) {
+              noPit.set(indice, {
+                ...pontoNoPit(
+                  pista,
+                  lane,
+                  comprimento,
+                  onde.x,
+                  parada.plano.box,
+                  parada.plano.fila,
+                ),
+                trabalho: onde.trabalho,
+                parado: onde.parado,
+                limitador: onde.limitador,
+                pneuNovo: COR_DO_PNEU[parada.novo],
+                lenta: parada.lenta,
+              });
+              if (indice === voce) kmhNoPit = Math.round(onde.v * 3.6);
+            } else if (simulado) {
+              return naPista;
+            }
+            return {
+              ...posicao,
+              noBox: false,
+              progresso: parada.plano.volta - 1 + onde.x / comprimento,
+            };
+          });
+          return { simulados, kmhDe, carrosNoDesenho, noPit, kmhNoPit, posicoesNaTela };
+        };
+        const { simulados, kmhDe, carrosNoDesenho, noPit, kmhNoPit, posicoesNaTela } = cenaEm(
+          relogio.current,
+          quadroAgora,
         );
-        const kmhDe = (indice: number) =>
-          simulados[indice]?.speed ?? quadroAgora.carros[indice]?.kmh ?? 0;
-        const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
-          ...fotosDosCarros[indice],
-          cor: cores[indice] ?? '#fff',
-          rotulo:
-            indice === voce
-              ? fonte
-                ? meuNome.toUpperCase()
-                : nome(indice)
-              : ehRival(indice)
-                ? nome(indice)
-                : null,
-          destaque: quadroAgora.carros[indice]?.destaque ?? null,
-          boost: Boolean(quadroAgora.carros[indice]?.boost),
-          // A asa aberta aparece só na reta do DRS, não na volta inteira.
-          drs: quadroAgora.carros[indice]?.drs === 'aberto',
-          kmh: kmhDe(indice),
-          lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
-          curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
-          // Asa ativa (2026): abre sozinha na reta, rápido e sem frear.
-          asaAberta:
-            voltas.current[0]?.asaAtiva === true &&
-            kmhDe(indice) >= KMH_DA_ASA_ABERTA &&
-            !posicoes[indice]?.noBox,
-          corDoPneu: (() => {
-            const composto = quadroAgora.carros[indice]?.composto;
-            return composto ? COR_DO_COMPOSTO[composto] : null;
-          })(),
-        }));
-        // Quem está no pit lane: entra, para no box da equipe e volta (só o desenho).
-        const noPit = new Map<number, CarroNoPit>();
-        let kmhNoPit: number | null = null;
-        const doPit = paradasAgora()?.corrida;
-        const posicoesNaTela = posicoes.map((posicao, indice) => {
-          const parada = posicao.ativo && doPit ? paradaDe(indice) : null;
-          const simulado = simulados[indice];
-          const naPista =
-            simulado && (parada || !posicao.noBox)
-              ? posicaoSimulada(posicao, simulado, volta3d)
-              : posicao;
-          if (!parada || !doPit) return naPista;
-          const { lane, comprimento } = doPit;
-          const onde = noPlano(lane, parada.plano, relogio.current);
-          const desenho = carrosNoDesenho[indice];
-          const naFaixa = dentroDoPit(lane, onde.x) > 0;
-          if (desenho && (naFaixa || !simulado)) desenho.kmh = onde.v * 3.6;
-          if (naFaixa) {
-            noPit.set(indice, {
-              ...pontoNoPit(pista, lane, comprimento, onde.x, parada.plano.box, parada.plano.fila),
-              trabalho: onde.trabalho,
-              parado: onde.parado,
-              limitador: onde.limitador,
-              pneuNovo: COR_DO_PNEU[parada.novo],
-              lenta: parada.lenta,
-            });
-            if (indice === voce) kmhNoPit = Math.round(onde.v * 3.6);
-          } else if (simulado) {
-            return naPista;
-          }
-          return {
-            ...posicao,
-            noBox: false,
-            progresso: parada.plano.volta - 1 + onde.x / comprimento,
-          };
-        });
         quadroDoPit.current = kmhNoPit;
         kmhNaTela.current = voce !== null && simulados[voce] ? Math.round(kmhDe(voce)) : null;
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
@@ -1352,8 +1436,74 @@ export function CorridaAoVivoTela({
         const cenario = circuitoReal
           ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)
           : undefined;
+        const quadroDoReplay = leitor.ativo
+          ? quadroDaCorrida(corrida, voltas.current, leitor.relogio, pista, mapa, { voce, rivais })
+          : null;
+        const marcar = (posicoesDoQuadro: readonly PosicaoNaTela[], cam: CameraDaCorrida) => {
+          const { escala } = vistaDaCamera(elemento.width, elemento.height, cam);
+          const densidade = elemento.width / Math.max(1, elemento.clientWidth);
+          for (const { carro, progresso } of marcas.current) {
+            // Enquanto o carro está lá parado, ele mesmo marca o lugar; no replay, ainda não bateu.
+            if (posicoesDoQuadro[carro]?.ativo) continue;
+            const [x, y] = pontoNaLinhaIdeal(pista, progresso);
+            desenharMarca(contexto, x, y, (7 * densidade) / escala);
+          }
+        };
         // Com a 1ª pessoa na tela, o 2D só conta o tempo (não desenha: alivia o PC lento).
-        if (!emPrimeiraPessoa.current)
+        if (quadroDoReplay && !emPrimeiraPessoa.current) {
+          const cena = cenaEm(leitor.relogio, quadroDoReplay);
+          const seu = cena.posicoesNaTela[leitor.carro];
+          const segue = cameraDoReplay.current;
+          if (segue.corte !== leitor.corte) {
+            segue.corte = leitor.corte;
+            segue.segue = novaCameraQueSegue();
+          }
+          const deLonge = replayDeLonge.current;
+          const [x, y] = centroQueSegue(
+            segue.segue,
+            seu && !deLonge
+              ? {
+                  carro: cena.noPit.has(leitor.carro)
+                    ? [cena.noPit.get(leitor.carro)?.x ?? 0, cena.noPit.get(leitor.carro)?.y ?? 0]
+                    : pontoNaLinhaIdeal(pista, seu.progresso),
+                  frente: pontoNaLinhaIdeal(pista, seu.progresso + 0.004),
+                  kmh: 0,
+                }
+              : null,
+            [mundo / 2, mundo / 2],
+            parado ? 0 : segundos,
+          );
+          const cam = {
+            x,
+            y,
+            zoom: deLonge ? 1 : zoomPreso(5.5 * escalaDoZoom(mundo), mundo),
+            mundo,
+          };
+          desenharCorrida(
+            contexto,
+            elemento.width,
+            elemento.height,
+            pista,
+            cena.carrosNoDesenho,
+            cena.posicoesNaTela,
+            quadroDoReplay.chuva,
+            {
+              bandeira: quadroDoReplay.bandeira,
+              trecho: quadroDoReplay.trecho,
+              lider: quadroDoReplay.lider,
+              safetyCar: quadroDoReplay.safetyCar?.fase,
+              pistaMolhada: (quadroDoReplay.molhada ?? 0) > 0.5,
+              agora: leitor.relogio * 1000,
+              relogio: leitor.relogio,
+              memoria: leitor,
+              parado,
+              camera: cam,
+              cenario,
+              pit: cena.noPit,
+            },
+          );
+          marcar(cena.posicoesNaTela, cam);
+        } else if (!emPrimeiraPessoa.current) {
           desenharCorrida(
             contexto,
             elemento.width,
@@ -1367,6 +1517,7 @@ export function CorridaAoVivoTela({
               trecho: quadroAgora.trecho,
               lider: quadroAgora.lider,
               safetyCar: quadroAgora.safetyCar?.fase,
+              pistaMolhada: (quadroAgora.molhada ?? 0) > 0.5,
               agora,
               relogio: relogio.current,
               efeitos: efeitos.current,
@@ -1382,6 +1533,8 @@ export function CorridaAoVivoTela({
                   : { ...pista.zonaDoDrs, ativa: quadroAgora.drsAtivo },
             },
           );
+          marcar(posicoesNaTela, camera.current);
+        }
 
         // Pit Pop: a sua parada de perto, em cima da pista.
         if (
@@ -1473,21 +1626,25 @@ export function CorridaAoVivoTela({
         // O mini-mapa: a pista inteira, os setores e os carros.
         const mini = miniMapa.current;
         const contextoDoMini = mini?.getContext?.('2d') ?? null;
-        if (mini && contextoDoMini && (seguindo || livre)) {
+        if (mini && contextoDoMini && (seguindo || livre || leitor.ativo)) {
           desenharMiniMapa(
             contextoDoMini,
             mini.width,
             mini.height,
             pistaBase ?? pista,
             cores,
-            posicoes,
+            quadroDoReplay?.posicoes ?? posicoes,
             voce,
             cenario?.setores,
+            marcas.current,
           );
         }
 
         // Replay da sua ultrapassagem: guarda os últimos 3 s e, quando você ganha posição, repassa.
-        if (!leve && !parado && voce !== null) {
+        if (leitor.ativo) {
+          gravacao.current = [];
+          replay.current = null;
+        } else if (!leve && !parado && voce !== null) {
           const lista = gravacao.current;
           lista.push({
             agora,
@@ -1531,10 +1688,10 @@ export function CorridaAoVivoTela({
             setReplayNaTela(false);
           } else {
             const momento = primeiro + Math.min(duracao, decorrido);
-            const quadroDoReplay =
+            const quadroGravado =
               emReplay.quadros.find((item) => item.agora >= momento) ?? emReplay.quadros.at(-1);
-            const meu = quadroDoReplay?.posicoes[voce ?? -1];
-            if (quadroDoReplay && meu) {
+            const meu = quadroGravado?.posicoes[voce ?? -1];
+            if (quadroGravado && meu) {
               const [rx, ry] = pista.pontoEm(meu.progresso);
               desenharCorrida(
                 contextoR,
@@ -1542,11 +1699,11 @@ export function CorridaAoVivoTela({
                 telaR.height,
                 pista,
                 carrosNoDesenho.map((carro) => ({ ...carro, rotulo: null })),
-                quadroDoReplay.posicoes,
+                quadroGravado.posicoes,
                 quadroAgora.chuva,
                 {
                   agora: momento,
-                  relogio: quadroDoReplay.relogio,
+                  relogio: quadroGravado.relogio,
                   memoria: emReplay,
                   parado,
                   cenario,
@@ -1563,6 +1720,10 @@ export function CorridaAoVivoTela({
       if (acabou ? !mostrouOFim : agora - ultimaLista > 300) {
         ultimaLista = agora;
         mostrouOFim = acabou;
+        marcas.current = marcasAte(
+          { voltas: voltas.current, tempoDaVolta: corrida.tempoDaVolta, mapa },
+          relogio.current,
+        );
         const ordem = acabou ? (voltas.current.at(-1)?.ordem ?? []) : ordemNaTela(posicoes);
         setQuadro({
           posicoes,
@@ -1615,6 +1776,8 @@ export function CorridaAoVivoTela({
     tp,
     emFila,
     aplicarRefeitas,
+    leitor,
+    sincronizada,
   ]);
 
   // O canvas acompanha o tamanho da caixa (e a densidade da tela).
@@ -1666,12 +1829,6 @@ export function CorridaAoVivoTela({
     }
   }, [terminou, fim, fonte, fechado, aoTerminar, voce]);
 
-  const saldoFinal = terminou ? saldoDePosicoes(conhecidas, voce) : null;
-  const minhaChegada = saldoFinal && {
-    ganhou: Math.max(0, saldoFinal.saldo),
-    bateu: nome(conhecidas.at(-1)?.ordem[saldoFinal.chegada]) || null,
-  };
-
   async function pularParaOFim() {
     setBandeiradaRapida(true);
     if (!fonte) {
@@ -1701,6 +1858,7 @@ export function CorridaAoVivoTela({
     comemorou.current = false;
     pitPopFeito.current = null;
     setTerminou(false);
+    setCartaoFechado(false);
     setPausado(false);
   }
 
@@ -1709,7 +1867,28 @@ export function CorridaAoVivoTela({
   // Quem ultrapassa desliza na torre (com um traço verde/vermelho), em vez de trocar de linha seco.
   const listaDaTorre = useRef<HTMLOListElement | null>(null);
   useDeslizarLinhas(listaDaTorre, quadro.ordem.join(','), { marcarQuemMudou: true });
-  const meu = voce !== null ? ultima?.carros[voce] : undefined;
+  // O motor já entregou a volta em que você bate, mas a tela só conta quando o carro chega lá.
+  const tempos = useMemo(
+    () => ({ voltas: conhecidas, tempoDaVolta: corrida.tempoDaVolta, mapa }),
+    [conhecidas, corrida, mapa],
+  );
+  const fimDoMeu = useMemo(
+    () => (voce !== null && fonte ? fimDeProva(tempos, voce) : null),
+    [tempos, voce, fonte],
+  );
+  const foraNaTela = fimDoMeu !== null && (terminou || quadro.relogio >= fimDoMeu.em);
+  const meuFim = useFimDeProva(foraNaTela ? fimDoMeu : null, nome);
+  const saldoFinal = terminou ? saldoDePosicoes(conhecidas, voce) : null;
+  const minhaChegada = saldoFinal && {
+    ganhou: Math.max(0, saldoFinal.saldo),
+    bateu: nome(conhecidas.at(-1)?.ordem[saldoFinal.chegada]) || null,
+    fim: meuFim,
+  };
+  const meu =
+    voce === null
+      ? undefined
+      : (foraNaTela ? ultima : conhecidas.findLast((volta) => volta.carros[voce]?.tempo !== null))
+          ?.carros[voce];
   const pneu = voce !== null ? pneuNaTela(conhecidas, voce, quadro.posicoes[voce]) : null;
   const indiceDoPainel = carroDoPainel ?? voce ?? lider;
   const estadoDoPainel = estadoNaTela(
@@ -1721,7 +1900,7 @@ export function CorridaAoVivoTela({
   const minhaPosicao = voce !== null ? quadro.ordem.indexOf(voce) + 1 : 0;
   const distancia = voce !== null ? distanciaAteAFrente(conhecidas, voce) : null;
   const cargas = meu?.boosts ?? CARGAS_DE_BOOST;
-  const ativoNaPista = Boolean(meu && meu.tempo !== null);
+  const ativoNaPista = Boolean(meu) && !foraNaTela;
   // A volta em que o seu carro está na tela: o boost vale nela, na hora.
   const andadas = conhecidas.length - 1;
   const voltaDoMeu =
@@ -2022,10 +2201,13 @@ export function CorridaAoVivoTela({
       : [];
   const voltaNaTela = conhecidas[Math.min(quadro.voltaDoLider, conhecidas.length - 1)];
   const chovendo = Boolean(voltaNaTela?.chuva);
-  const chuvaAgora = useRef(chovendo);
+  const secando = voltaNaTela?.molhada !== undefined;
+  // O tempo no 3D: o da volta na tela ou, no replay, o da volta do lance.
+  const voltaDoTempo = trechoNaTela ? conhecidas[trechoNaTela.volta] : voltaNaTela;
+  const tempoAgora = useRef(voltaDoTempo);
   useEffect(() => {
-    chuvaAgora.current = chovendo;
-  }, [chovendo]);
+    tempoAgora.current = voltaDoTempo;
+  }, [voltaDoTempo]);
   // A 1ª pessoa lê o relógio e as voltas daqui, a cada quadro (sincronia com o 2D).
   useEffect(() => {
     emPrimeiraPessoa.current = primeiraPessoa;
@@ -2048,7 +2230,8 @@ export function CorridaAoVivoTela({
       voce,
       voltas: () => voltas.current,
       relogio: () => relogio.current,
-      chuva: () => chuvaAgora.current,
+      chuva: () => Boolean(tempoAgora.current?.chuva),
+      molhada: () => tempoAgora.current?.molhada ?? null,
       simulacao: () => simulacao.current,
       visivel: () => emPrimeiraPessoa.current,
       pitPop: () => {
@@ -2061,42 +2244,73 @@ export function CorridaAoVivoTela({
       // O foco da câmera é um só para o 2D e o 3D.
       foco: () => focoAgora.current,
       focar: (indice) => focar(indice),
-      pedidoDeReplay: () => {
-        const pediu = pediuMomentos.current;
-        pediuMomentos.current = false;
-        return pediu;
-      },
-      aoMudarReplay: (ativo) => {
-        setReplayNo3d(ativo);
-        if (!ativo) setVendoMomentos(false);
-      },
+      leitor,
     });
-  }, [montar3d, corrida, voce, focar, apertarPorca]);
-  const verMomentosEm3d = () => {
-    pediuMomentos.current = true;
-    setVendoMomentos(true);
-    setMontar3d(true);
-    setPrimeiraPessoa(true);
+  }, [montar3d, corrida, voce, focar, apertarPorca, leitor]);
+
+  // Onde o replay passa: no 3D, se ele está pronto e o computador aguenta; senão, na pista de cima.
+  const vistaDoReplay = useRef({ antes: false, no3d: false });
+  function assistir(trechos: readonly Trecho[], origem: OrigemDoReplay = 'ao-vivo') {
+    if (!leitor.ativo)
+      vistaDoReplay.current = {
+        antes: primeiraPessoa,
+        no3d: pronto3d && nivelDaCorrida() !== 'leve',
+      };
+    replayDeLonge.current = false;
+    setVerMomentos(false);
+    leitor.abrir(trechos, origem);
+  }
+  const assistirAo = (momento: Acontecimento | undefined) => {
+    const trecho = momento && trechoDoAcontecimento(tempos, momento);
+    if (trecho) assistir([trecho]);
   };
-  const desistirDosMomentos = () => {
-    pediuMomentos.current = false;
-    setVendoMomentos(false);
-    setPrimeiraPessoa(false);
+  useEffect(() => {
+    verAcontecimento.current = (id) =>
+      assistirAo(acontecimentosAte(tempos, relogio.current).find((item) => item.id === id));
+  });
+  const viaReplay = useRef(false);
+  useEffect(() => {
+    const vista = vistaDoReplay.current;
+    if (trechoNaTela) {
+      // O replay pedido dentro do 3D (tecla R) fica no 3D.
+      if (!viaReplay.current && emPrimeiraPessoa.current && !vista.no3d && pronto3d)
+        vistaDoReplay.current = { antes: true, no3d: nivelDaCorrida() !== 'leve' };
+      viaReplay.current = true;
+      setPrimeiraPessoa(vistaDoReplay.current.no3d && leitor.naCena(trechoNaTela.carro));
+    } else if (viaReplay.current) {
+      viaReplay.current = false;
+      setPrimeiraPessoa(vista.antes);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando o trecho muda
+  }, [trechoNaTela]);
+  const trocarCameraDoReplay = () => {
+    if (primeiraPessoa) {
+      // O C do 3D passa para a câmera seguinte.
+      quadro3d.current?.contentWindow?.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+    } else {
+      replayDeLonge.current = !replayDeLonge.current;
+    }
   };
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
   const relargou = Boolean(voltaNaTela?.eventos.some((evento) => evento.tipo === 'relargada'));
+  const naPista = bandeiraEm(tempos, quadro.voltaDoLider, quadro.relogio).bandeira;
   const bandeiraNaTela: BandeiraNaTela | null = terminou
     ? 'quadriculada'
-    : voltaNaTela?.bandeira && voltaNaTela.bandeira !== 'verde'
-      ? voltaNaTela.bandeira
+    : naPista && naPista !== 'verde'
+      ? naPista
       : relargou
         ? 'verde'
         : null;
   const termoDaBandeira = bandeiraNaTela
     ? termosNoIdioma().find((termo) => termo.id === BANDEIRA_NA_TELA[bandeiraNaTela].termo)
     : undefined;
+
+  const momentosNaTela = useMemo(
+    () => momentosAte(tempos, quadro.relogio, { voce, rivais }),
+    [tempos, quadro.relogio, voce, rivais],
+  );
 
   // O que vale na próxima volta (a da sua decisão).
   const eventosDaUltima = ultima?.eventos ?? [];
@@ -2141,13 +2355,23 @@ export function CorridaAoVivoTela({
           }),
         )
       : null;
+  // Os avisos contam só o que a tela já mostrou: a volta seguinte vem pronta do motor antes disso.
+  const jaFoi = (tipo: EventoAoVivo['tipo'], carro?: number) =>
+    momentosNaTela.some(
+      ({ evento, volta }) =>
+        evento.tipo === tipo && volta >= andadas && (carro === undefined || evento.carro === carro),
+    );
+  const neutraNaTela =
+    proximaNeutra &&
+    (naPista === proximaNeutra || jaFoi(proximaNeutra === 'sc' ? 'safety-car' : 'vsc'));
   const avisos: { bandeira: IdDaBandeira; texto: string }[] = [];
-  if (meu?.dano) avisos.push({ bandeira: 'preta-laranja', texto: t.dano });
-  if (eventosDaUltima.some((evento) => evento.tipo === 'bandeira-azul' && evento.carro === voce)) {
+  if ((antes?.dano || (voce !== null && jaFoi('dano', voce))) && meu?.dano)
+    avisos.push({ bandeira: 'preta-laranja', texto: t.dano });
+  if (voce !== null && jaFoi('bandeira-azul', voce)) {
     avisos.push({ bandeira: 'azul', texto: t.azul });
   }
-  if (ultima?.bandeira === 'vermelha') avisos.push({ bandeira: 'vermelha', texto: t.vermelha });
-  else if (proximaNeutra) {
+  if (naPista === 'vermelha') avisos.push({ bandeira: 'vermelha', texto: t.vermelha });
+  else if (neutraNaTela && proximaNeutra) {
     avisos.push({
       bandeira: proximaNeutra,
       texto: t.boxBarato(Math.round(FATOR_DO_BOX_NEUTRALIZADO[proximaNeutra] * 100)),
@@ -2166,22 +2390,9 @@ export function CorridaAoVivoTela({
       rival: carreira?.rival,
       progresso: fonte && voce !== null ? quadro.posicoes[voce]?.progresso : undefined,
       narracao: true,
+      relogio: { t: quadro.relogio, tempoDaVolta: corrida.tempoDaVolta, mapa },
     },
   );
-  const todosOsMomentos = conhecidas
-    .slice(0, quadro.voltaDoLider + 1)
-    .flatMap((volta) => volta.eventos)
-    .filter((evento) => terminou || evento.tipo !== 'volta-mais-rapida')
-    // Tentativas e Overtake de todo mundo enchem o registro: ficam só os seus e os do rival.
-    .filter(
-      (evento) =>
-        (evento.tipo !== 'tentativa' && evento.tipo !== 'overtake') ||
-        evento.carro === voce ||
-        evento.alvo === voce ||
-        ehRival(evento.carro ?? -1) ||
-        ehRival(evento.alvo ?? -1),
-    )
-    .reverse();
   // Nas luzes não dá para pausar nem pular: a largada é na hora.
   const podePausar = !sincronizada && !terminou && !largada;
 
@@ -2237,12 +2448,68 @@ export function CorridaAoVivoTela({
     }
   }
 
-  // A faixa grande: o momento mais forte da volta do líder, na primeira metade dela.
-  const fracaoDoLider = (quadro.posicoes[lider]?.progresso ?? 0) % 1;
-  const faixa =
-    !terminou && voltaNaTela && fracaoDoLider < 0.5
-      ? FAIXAS.flatMap((tipo) => voltaNaTela.eventos.filter((evento) => evento.tipo === tipo))[0]
-      : undefined;
+  // A faixa grande: na hora em que acontece. A sua batida vem antes de qualquer outra; depois, a
+  // mais forte.
+  const seuFim = (evento: EventoAoVivo) =>
+    evento.carro === voce && ['batida', 'quebra', 'furo'].includes(evento.tipo);
+  const faixa = terminou
+    ? undefined
+    : momentosNaTela
+        .filter(
+          ({ evento, em }) =>
+            FAIXAS.includes(evento.tipo) && quadro.relogio < em + TEMPO_DA_FAIXA * velocidade,
+        )
+        .sort(
+          (a, b) =>
+            Number(seuFim(b.evento)) - Number(seuFim(a.evento)) ||
+            FAIXAS.indexOf(a.evento.tipo) - FAIXAS.indexOf(b.evento.tipo) ||
+            b.em - a.em,
+        )[0];
+  const trechoDaFaixa = faixa && trechoDoAcontecimento(tempos, faixa);
+
+  // O cartão de quando a sua corrida acaba antes, e quem dá para seguir dali em diante.
+  const comCartao =
+    foraNaTela &&
+    fimDoMeu !== null &&
+    !terminou &&
+    !cartaoFechado &&
+    !trechoNaTela &&
+    !verMomentos &&
+    !verGrid &&
+    quadro.relogio >= fimDoMeu.em + ATE_O_CARTAO * velocidade;
+  const paraSeguir: CarroParaSeguir[] = [];
+  if (foraNaTela && fimDoMeu && voce !== null) {
+    const ordemAntes = conhecidas[fimDoMeu.volta - 1]?.ordem ?? [];
+    const naFrente = ordemAntes
+      .slice(0, Math.max(0, ordemAntes.indexOf(voce)))
+      .findLast((indice) => quadro.posicoes[indice]?.ativo);
+    const juntar = (indice: number | undefined, por: CarroParaSeguir['por']) => {
+      if (indice === undefined || indice === voce || !quadro.posicoes[indice]?.ativo) return;
+      if (!paraSeguir.some((item) => item.indice === indice)) paraSeguir.push({ indice, por });
+    };
+    for (const rival of rivais) juntar(rival, 'rival');
+    juntar(lider, 'lider');
+    juntar(naFrente, 'aFrente');
+  }
+  const verASuaBatida = () => {
+    setCartaoFechado(false);
+    assistirAo(momentosNaTela.findLast(({ evento, em }) => seuFim(evento) && em === fimDoMeu?.em));
+  };
+  const irParaOResultado = () => {
+    setCartaoFechado(true);
+    void pularParaOFim();
+  };
+  const textoDoTrecho = (() => {
+    if (!trechoNaTela) return null;
+    const { tipo, carro, volta } = trechoNaTela;
+    const evento = conhecidas[volta]?.eventos.find(
+      (item) =>
+        item.tipo === tipo &&
+        (item.carro === carro || item.carro === undefined) &&
+        (tipo !== 'ultrapassagem' || item.alvo === trechoNaTela.alvo),
+    );
+    return evento ? tc.evento(evento, nome) : null;
+  })();
 
   // Os atalhos do teclado: Espaço (ou ↑ → ← D) abre o DRS aceso, B boost nas antigas, P box, 1 2 3 motor, Z câmera, Espaço e Esc pausam.
   // Junto com o desenho: a tecla já vale quando o botão acende.
@@ -2264,6 +2531,18 @@ export function CorridaAoVivoTela({
         setConfirmandoBox(null);
         return;
       }
+      // No replay, Esc sai e Espaço pausa o replay (a corrida não é mexida).
+      if (leitor.ativo && (tecla === 'escape' || tecla === ' ')) {
+        if (tecla === ' ' && alvo?.tagName === 'BUTTON') return;
+        evento.preventDefault();
+        if (tecla === ' ') leitor.pausar();
+        else leitor.sair();
+        return;
+      }
+      if (tecla === 'escape' && verMomentos) {
+        setVerMomentos(false);
+        return;
+      }
       // Espaço abre o DRS quando ele está aceso; fora disso, pausa.
       if (tecla === ' ' && jogando && drsAceso && alvo?.tagName !== 'BUTTON') {
         evento.preventDefault();
@@ -2274,6 +2553,9 @@ export function CorridaAoVivoTela({
         // Espaço num botão aperta o botão; fora dele, pausa.
         if (tecla === ' ' && alvo?.tagName === 'BUTTON') return;
         evento.preventDefault();
+        // Tecla segurada não pausa e despausa sem parar, e o Espaço de quem largou tarde não pausa.
+        if (evento.repeat) return;
+        if (tecla === ' ' && performance.now() < espacoPausaDesde.current) return;
         setPausado((valor) => !valor);
         return;
       }
@@ -2460,7 +2742,9 @@ export function CorridaAoVivoTela({
             )}
           </div>
         )}
-        {chovendo && <span className={st.chipDaChuva}>{climaNaTela}</span>}
+        {(chovendo || secando) && (
+          <span className={st.chipDaChuva}>{chovendo ? climaNaTela : t.secando}</span>
+        )}
         {carreira && (
           <span className={st.chipDaCarreira} title={textoDoObjetivo}>
             {t.gp(carreira.gp + 1, carreira.total)} · {t.objetivo}: {textoDoObjetivo}
@@ -2471,7 +2755,7 @@ export function CorridaAoVivoTela({
         </p>
         {fonte && voce !== null && meu && (
           <p className={st.posicaoNaBarra}>
-            {meu.tempo === null ? (
+            {foraNaTela ? (
               t.fora
             ) : (
               <>
@@ -2550,7 +2834,7 @@ export function CorridaAoVivoTela({
         />
       )}
 
-      <div ref={caixa} className={st.mapa} data-replay={replayNo3d ? 'sim' : 'nao'}>
+      <div ref={caixa} className={st.mapa} data-replay={trechoNaTela ? 'sim' : 'nao'}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
         {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
@@ -2585,11 +2869,6 @@ export function CorridaAoVivoTela({
         {primeiraPessoa && !pronto3d && (
           <p className={st.carregando3d} role="status">
             {t.carregando3d}
-            {vendoMomentos && (
-              <button type="button" className={st.botaoDaBarra} onClick={desistirDosMomentos}>
-                {t.voltarAoResultado}
-              </button>
-            )}
           </p>
         )}
         {!leve && (
@@ -2675,6 +2954,64 @@ export function CorridaAoVivoTela({
         >
           {t.grid} <kbd>G</kbd>
         </button>
+        <button
+          type="button"
+          hidden={Boolean(largada) || mostrandoResultado}
+          className={`${st.botaoDoGridNaCorrida} ${st.botaoDosMomentos}`}
+          aria-pressed={verMomentos}
+          onClick={() => setVerMomentos((valor) => !valor)}
+        >
+          {tm.momentos}
+        </button>
+        {verMomentos && !mostrandoResultado && (
+          <div className={sm.painel} role="dialog" aria-label={tm.momentosDaCorrida}>
+            <header>
+              <h2>{tm.momentosDaCorrida}</h2>
+              <button
+                type="button"
+                className={st.botaoDaBarra}
+                onClick={() => setVerMomentos(false)}
+              >
+                {tm.fechar}
+              </button>
+            </header>
+            <MomentosDaCorrida
+              corrida={tempos}
+              momentos={momentosNaTela}
+              duracao={corrida.tempoDaVolta * total}
+              agora={quadro.relogio}
+              voce={fonte ? voce : null}
+              nome={nome}
+              aoVer={assistir}
+            />
+          </div>
+        )}
+        {trechoNaTela && (
+          <ControlesDoReplay
+            leitor={leitor}
+            trecho={trechoNaTela}
+            nome={nome}
+            texto={textoDoTrecho}
+            segue={Boolean(sincronizada) && !terminou}
+            aoTrocarDeCamera={trocarCameraDoReplay}
+          />
+        )}
+        {comCartao && fimDoMeu && (
+          <VoceBateu
+            fim={fimDoMeu}
+            nome={nome}
+            cores={cores}
+            paraSeguir={paraSeguir}
+            pulando={pulando}
+            sala={sincronizada}
+            aoVer={verASuaBatida}
+            aoSeguir={(indice) => {
+              setCartaoFechado(true);
+              focar(indice);
+            }}
+            aoIrParaOResultado={irParaOResultado}
+          />
+        )}
         {verGrid && (
           <div className={st.gridNaCorrida} role="dialog" aria-label={t.grid}>
             <PreCorrida
@@ -2697,17 +3034,27 @@ export function CorridaAoVivoTela({
             {apelido && !sincronizada && <span className={st.xpDoEstouro}>+{estouro.xp} XP</span>}
           </div>
         )}
-        {faixa && (
+        {faixa && !comCartao && (
           <div
-            key={`${faixa.volta}-${faixa.tipo}`}
+            key={faixa.id}
             className={st.faixa}
-            style={{ borderColor: COR_DA_FAIXA[faixa.tipo] ?? 'var(--cor-corrida)' }}
+            style={{ borderColor: COR_DA_FAIXA[faixa.evento.tipo] ?? 'var(--cor-corrida)' }}
             role="status"
           >
-            <strong style={{ color: COR_DA_FAIXA[faixa.tipo] ?? 'var(--cor-corrida)' }}>
-              {tc.tituloDoMomento[faixa.tipo] ?? faixa.tipo}
+            <strong style={{ color: COR_DA_FAIXA[faixa.evento.tipo] ?? 'var(--cor-corrida)' }}>
+              {tc.tituloDoMomento[faixa.evento.tipo] ?? faixa.evento.tipo}
             </strong>
-            <span>{tc.evento(faixa, nome)}</span>
+            <span>{tc.evento(faixa.evento, nome)}</span>
+            {trechoDaFaixa && (
+              <button
+                type="button"
+                className={sm.ver}
+                aria-label={tm.verMomento(tc.evento(faixa.evento, nome))}
+                onClick={() => assistir([trechoDaFaixa])}
+              >
+                ▶ {tm.ver}
+              </button>
+            )}
           </div>
         )}
         {jogando && meuNaTela?.ativo && (
@@ -2853,14 +3200,27 @@ export function CorridaAoVivoTela({
           <div className={st.resultadoNaTela} data-vendo-momentos={vendoMomentos ? 'sim' : 'nao'}>
             <div className={st.fimDaCorrida}>
               <ChegadaNaPista value={minhaChegada}>{resultado}</ChegadaNaPista>
-              <PodioEMomentos
+              <PodioDaCorrida
                 voltas={conhecidas}
                 carros={corrida.carros}
                 cores={cores}
                 voce={fonte ? voce : null}
                 nome={nome}
-                aoVerReplay={voce !== null && pista ? verMomentosEm3d : undefined}
+                saiuNa={foraNaTela ? (fimDoMeu?.volta ?? null) : null}
               />
+              {pista && (
+                <section aria-label={tm.momentosDaCorrida}>
+                  <MomentosDaCorrida
+                    corrida={tempos}
+                    momentos={momentosNaTela}
+                    duracao={fimDoRelogio(conhecidas)}
+                    agora={null}
+                    voce={fonte ? voce : null}
+                    nome={nome}
+                    aoVer={(trechos) => assistir(trechos, 'resultado')}
+                  />
+                </section>
+              )}
             </div>
           </div>
         )}
@@ -3258,27 +3618,29 @@ export function CorridaAoVivoTela({
           </div>
         </section>
       ) : (
-        <section className={st.dockDosMomentos} aria-label={t.momentos}>
-          {Boolean(fonte) && !terminou && !ativoNaPista && (
-            <p className={st.avisoDeFora} role="status">
-              {t.seuCarroFora}
-            </p>
+        <section className={st.dockDosMomentos} aria-label={tm.momentosDaCorrida}>
+          {meuFim && fimDoMeu && !terminou && (
+            <div className={sm.fora}>
+              <p role="status">
+                <strong>{meuFim.titulo}</strong>
+                <span>{meuFim.causa}</span>
+              </p>
+              <button type="button" className={st.botaoDaBarra} onClick={verASuaBatida}>
+                ▶ {fimDoMeu.bateu ? tm.verABatida : tm.verOQueHouve}
+              </button>
+              <button
+                type="button"
+                className={st.botaoDaBarra}
+                disabled={pulando}
+                onClick={sincronizada ? () => setCartaoFechado(false) : irParaOResultado}
+              >
+                {tm.resultado}
+              </button>
+            </div>
           )}
-          <details className={st.registro}>
-            <summary>
-              {t.momentos} ({todosOsMomentos.length})
-            </summary>
-            <ol className={st.momentos}>
-              {todosOsMomentos.map((evento, indice) => (
-                <li key={`${evento.volta}-${evento.tipo}-${indice}`}>
-                  <span className={st.voltaDoMomento}>
-                    {evento.volta === 0 ? tc.largada : `V${evento.volta}`}
-                  </span>
-                  {tc.evento(evento, nome)}
-                </li>
-              ))}
-            </ol>
-          </details>
+          <button type="button" className={st.botaoDaBarra} onClick={() => setVerMomentos(true)}>
+            {tm.momentosDaCorrida} ({momentosNaTela.length})
+          </button>
         </section>
       )}
     </div>

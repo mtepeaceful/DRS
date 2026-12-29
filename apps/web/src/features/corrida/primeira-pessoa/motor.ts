@@ -131,7 +131,6 @@ import { trechoAoVivo, trechosDaCorrida } from './diretor';
 import { criarDrone } from './drone';
 import {
   REPLAY,
-  andarNoReplay,
   cameraDoQuadro,
   fonteDoReplay,
   sairDoReplay,
@@ -252,7 +251,7 @@ const todos: Carro3D[] = [];
 /** O carro em que a câmera está: o seu, ou outro que você escolheu (aqui ou na tela da corrida). */
 let focoK: number | null = null;
 function carroEmFoco(): Carro3D {
-  const k = REPLAY.trecho ? REPLAY.trecho.carro : DA_TELA?.foco ? DA_TELA.foco() : focoK;
+  const k = REPLAY.trecho ? REPLAY.carro : DA_TELA?.foco ? DA_TELA.foco() : focoK;
   if (k === null || k === undefined || !eu || k === eu.k) return eu;
   return outros.find((c) => c.k === k) ?? eu;
 }
@@ -1480,7 +1479,7 @@ const DO_QUADRO_ANTERIOR = [
   fonteDoReplay.aoVivo = () => (eu ? [trechoAoVivo(corrida(), carroEmFoco().k, relogio)] : []);
   fonteDoReplay.melhores = () =>
     eu ? trechosDaCorrida(corrida(), VOCE, (k) => todos.some((c) => c.k === k)) : [];
-  fonteDoReplay.aoMudar = (ativo) => DA_TELA?.aoMudarReplay?.(ativo);
+  REPLAY.naCena = (k) => todos.some((c) => c.k === k);
 }
 
 // ---------- drone, capacete e beira da pista ----------
@@ -1661,17 +1660,16 @@ function quadro(agora: number) {
   if (MEDIR) tempos.push(agora - ultimo);
   ultimo = agora;
   decorrido += dt;
-  // A sua parada vai começar: o replay sai da frente do minigame.
-  if (REPLAY.ativo && DA_TELA?.pitPop?.()) sairDoReplay();
-  if (DA_TELA?.pedidoDeReplay?.()) verMelhores();
   if (MODO_FOTO.ativo) {
     // Modo foto: a cena congela (a câmera ainda gira em volta do carro).
     dtCorrida = 0;
   } else if (REPLAY.ativo) {
     acompanharVoltas();
     aoVivo ??= relogio;
-    if (!DA_TELA) aoVivo = Math.min(aoVivo + dt, FIM_DAS_VOLTAS);
-    andarNoReplay(dt);
+    if (!DA_TELA) {
+      aoVivo = Math.min(aoVivo + dt, FIM_DAS_VOLTAS);
+      REPLAY.andar(dt);
+    }
     if (REPLAY.ativo) irPara(REPLAY.relogio);
   } else if (DA_TELA) {
     acompanharVoltas();

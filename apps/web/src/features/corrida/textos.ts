@@ -132,6 +132,12 @@ export const TEXTOS_DA_CORRIDA = {
           return evento.clima === 'forte'
             ? 'Chuva forte! Hora do pneu de chuva.'
             : 'Começa a chover. Hora do intermediário.';
+        case 'chuva-vem':
+          return `Chuva em ${evento.faltam ?? 2} ${evento.faltam === 1 ? 'volta' : 'voltas'}.`;
+        case 'chuva-para':
+          return 'A chuva parou. A pista começa a secar.';
+        case 'pista-seca':
+          return 'Pista secando: hora do pneu liso.';
         case 'volta-mais-rapida':
           return `Volta mais rápida: ${nome(evento.carro)}, ${tempoDaVolta(evento.tempo, 'pt')}.`;
         case 'boost':
@@ -194,6 +200,9 @@ export const TEXTOS_DA_CORRIDA = {
       'safety-car-sai': 'SAFETY CAR ENTRA NO BOX',
       'vsc-fim': 'FIM DO VSC',
       relargada: 'RELARGADA',
+      'pista-seca': 'PISTA SECANDO',
+      'chuva-para': 'A CHUVA PAROU',
+      'chuva-vem': 'CHUVA CHEGANDO',
       'drs-habilitado': 'DRS HABILITADO',
       'drs-desabilitado': 'DRS DESABILITADO',
     } as Partial<Record<EventoAoVivo['tipo'], string>>,
@@ -266,6 +275,12 @@ export const TEXTOS_DA_CORRIDA = {
           return evento.clima === 'forte'
             ? 'Heavy rain! Time for wet tyres.'
             : 'It starts to rain. Time for intermediates.';
+        case 'chuva-vem':
+          return `Rain in ${evento.faltam ?? 2} ${evento.faltam === 1 ? 'lap' : 'laps'}.`;
+        case 'chuva-para':
+          return 'The rain has stopped. The track starts to dry.';
+        case 'pista-seca':
+          return 'Track drying: time for slicks.';
         case 'volta-mais-rapida':
           return `Fastest lap: ${nome(evento.carro)}, ${tempoDaVolta(evento.tempo, 'en')}.`;
         case 'boost':
@@ -328,6 +343,9 @@ export const TEXTOS_DA_CORRIDA = {
       'safety-car-sai': 'SAFETY CAR IN THIS LAP',
       'vsc-fim': 'VSC ENDING',
       relargada: 'RESTART',
+      'pista-seca': 'TRACK DRYING',
+      'chuva-para': 'RAIN HAS STOPPED',
+      'chuva-vem': 'RAIN COMING',
       'drs-habilitado': 'DRS ENABLED',
       'drs-desabilitado': 'DRS DISABLED',
     } as Partial<Record<EventoAoVivo['tipo'], string>>,

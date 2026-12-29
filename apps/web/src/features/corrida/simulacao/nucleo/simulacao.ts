@@ -1,9 +1,12 @@
 import {
+  type BandeiraDaCorrida,
   circuitoDaCorrida,
   type Clima,
+  type EventoAoVivo,
   type ModoDoMotor,
   type VoltaDaCorrida,
 } from '@drs/contracts';
+import { type Acontecimento, acontecimentosAte } from '../../ao-vivo/acontecimentos';
 import { type DeslizeNaTela, encenar } from '../../ao-vivo/deslize';
 import {
   dentroDaProxima,
@@ -56,6 +59,16 @@ const ESCORREGA = { travada: 0.75, larga: 0.3, rodada: 0.85, zebra: 0.1, muro: 0
 /** Antes de aparecer depois de um pulo, a física roda isto (s) para se acomodar. */
 const ACOMODA = 1.5;
 
+/** A bandeira que cada evento põe na pista. */
+const BANDEIRA_DO_EVENTO: Partial<Record<EventoAoVivo['tipo'], BandeiraDaCorrida>> = {
+  erro: 'amarela',
+  dano: 'amarela',
+  vsc: 'vsc',
+  'safety-car': 'sc',
+  'bandeira-vermelha': 'vermelha',
+  relargada: 'verde',
+};
+
 interface Carro extends CarroNoEspaco {
   aceleracao: number;
   aceleracaoLateral: number;
@@ -102,6 +115,8 @@ export class SimulacaoDaCorrida {
   private readonly planosPedidos = new Map<string, PlanoDoPit>();
   private eventos: EventoDaSimulacao[] = [];
   private calado = false;
+  /** O que o motor já decidiu e ainda não chegou a hora de contar. */
+  private fatos: Acontecimento[] = [];
   private foco = 0;
   /** Conta os passos desde o último pulo: somar 1/60 milhares de vezes perderia o relógio. */
   private inicio = 0;
@@ -132,10 +147,21 @@ export class SimulacaoDaCorrida {
 
   receberVoltas(de: number, voltas: readonly VoltaDaCorrida[], total: number) {
     this.referencia.receber(de, voltas, total);
+    this.guardarFatos();
     const circuito = circuitoDaCorrida(this.prova.circuito);
     if (!circuito) return;
     this.pit = corridaNoPit(this.pista, circuito, this.referencia.todas);
     this.paradas = paradasDaCorrida(this.pit, this.prova.vagas, this.paradas);
+  }
+
+  private guardarFatos() {
+    const { tempoDaVolta } = this.prova;
+    const corrida = {
+      voltas: this.referencia.todas,
+      tempoDaVolta,
+      mapa: this.pista.distanciaNoTempo,
+    };
+    this.fatos = acontecimentosAte(corrida, Infinity).filter(({ em }) => em > this.relogio);
   }
 
   limitar(ate: number) {
@@ -178,6 +204,7 @@ export class SimulacaoDaCorrida {
     this.passos = 0;
     this.calado = false;
     this.eventos = [];
+    this.guardarFatos();
   }
 
   private distanciaDe(carro: number) {
@@ -307,6 +334,7 @@ export class SimulacaoDaCorrida {
       if (c.volante.velocidade * mudou < 0) c.volante.velocidade = 0;
     });
     this.verUltrapassagens(t);
+    this.contarFatos(t);
   }
 
   private lerEstado(c: Carro, r: Referencia, t: number) {
@@ -538,6 +566,31 @@ export class SimulacaoDaCorrida {
       ordem[i + 1] = a.carro;
       if (a.ativo && !a.noPit && !b.noPit)
         this.avisar({ tipo: 'OVERTAKE', ...this.base(b, t, 1), alvo: a.carro });
+    }
+  }
+
+  /** Batida, quebra, bandeira e chuva: saem na hora em que acontecem, e não no começo da volta. */
+  private contarFatos(t: number) {
+    for (let fato = this.fatos[0]; fato && fato.em <= t; fato = this.fatos[0]) {
+      this.fatos.shift();
+      const { evento } = fato;
+      const c = this.carros[evento.carro ?? this.ordem[0] ?? 0];
+      if (!c) continue;
+      const base = this.base(c, t, 1);
+      const bandeira = BANDEIRA_DO_EVENTO[evento.tipo];
+      if (evento.tipo === 'batida') {
+        const toque = this.referencia.todas[fato.volta]?.eventos.find(
+          (e) => e.tipo === 'toque' && (e.carro === c.carro || e.alvo === c.carro),
+        );
+        const alvo = toque ? ((toque.carro === c.carro ? toque.alvo : toque.carro) ?? null) : null;
+        this.avisar({ tipo: 'CRASH', ...base, intensidade: evento.forte ? 1 : 0.7, alvo });
+      } else if (evento.tipo === 'quebra' || (evento.tipo === 'furo' && evento.forte)) {
+        this.avisar({ tipo: 'BREAKDOWN', ...base, furo: evento.tipo === 'furo' });
+      } else if (evento.tipo === 'chuva' || evento.tipo === 'chuva-para') {
+        const clima = evento.tipo === 'chuva-para' ? 'seco' : (evento.clima ?? 'leve');
+        const intensidade = clima === 'forte' ? 1 : clima === 'leve' ? 0.5 : 0;
+        this.avisar({ tipo: 'RAIN', ...base, intensidade, clima });
+      } else if (bandeira) this.avisar({ tipo: 'FLAG', ...base, bandeira });
     }
   }
 

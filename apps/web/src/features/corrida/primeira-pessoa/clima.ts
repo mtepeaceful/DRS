@@ -44,8 +44,15 @@ export function animarClima(dt: number, decorrido: number) {
   CLIMA.nublado = ir(CLIMA.nublado, alvo ? 1 : 0, 1 / 12);
   CLIMA.chuva = ir(CLIMA.chuva, alvo && chegando === 0 ? 1 : 0, 1 / 8);
   // Molha em ~40 s de chuva; seca em ~3 min (a linha do carro em ~1 min).
+  // Na corrida em que a chuva para, seca junto com o motor: quando o pneu liso volta a valer.
   const m = CLIMA.molhado;
-  m.value = ir(m.value, CLIMA.chuva > 0.2 ? 1 : 0, CLIMA.chuva > 0.2 ? 1 / 40 : 1 / 180);
   const s = CLIMA.linhaSeca;
+  const doMotor = DA_TELA?.molhada?.() ?? null;
+  if (doMotor !== null) {
+    m.value = ir(m.value, doMotor, 1 / 20);
+    s.value = ir(s.value, 1 - doMotor, 1 / 20);
+    return;
+  }
+  m.value = ir(m.value, CLIMA.chuva > 0.2 ? 1 : 0, CLIMA.chuva > 0.2 ? 1 / 40 : 1 / 180);
   s.value = ir(s.value, CLIMA.chuva > 0.2 ? 0 : 1, CLIMA.chuva > 0.2 ? 1 / 20 : 1 / 60);
 }

@@ -108,8 +108,12 @@ describe('quadro único da corrida', () => {
         expect(quadro.posicoes).toEqual(antigo.posicoes);
         expect(quadro.ordem).toEqual(antigo.ordemAgora);
         expect(quadro.chuva).toBe(antigo.chuva);
-        expect(quadro.bandeira).toBe(antigo.bandeira);
-        expect(quadro.trecho).toBe(antigo.trecho);
+        // A bandeira é a mesma, mas só aparece na hora do incidente (ver acontecimentos.test).
+        if (quadro.bandeira !== antigo.bandeira)
+          expect([quadro.bandeira, antigo.bandeira]).toContain('verde');
+        // Entre duas amarelas seguidas, o trecho é o do incidente que já aconteceu.
+        else if (voltas[Math.floor(antigo.lider)]?.bandeira !== 'amarela')
+          expect(quadro.trecho).toBe(antigo.trecho);
         expect(quadro.lider).toBe(antigo.lider);
         expect(quadro.safetyCar?.fase).toBe(antigo.safetyCar);
         expect(quadro.drsAtivo).toBe(antigo.drs);

@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react';
 export interface Chegada {
   ganhou: number;
   bateu: string | null;
+  /** Se o seu carro não terminou: o que houve, por quê e a dica para a próxima. */
+  fim: { titulo: string; causa: string; dica: string } | null;
 }
 
 export const ChegadaNaPista = createContext<Chegada | null>(null);

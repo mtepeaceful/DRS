@@ -91,8 +91,9 @@ Como a garagem com peças se liga ao perfil do usuário e às corridas que ainda
 
 ## Coleção de carros e carreira
 
-- **Regras em um lugar só:** `packages/contracts/src/carros.ts` (carros, quem corre com o quê, projetos e carta bônus dos baús). O servidor e a tela usam a mesma função `quemCorre`.
+- **Regras em um lugar só:** `packages/contracts/src/carros.ts` (carros, quem corre com o quê e carta bônus dos baús). O servidor e a tela usam a mesma função `quemCorre`.
 - **Ganhou, expõe na hora; para pilotar, precisa do rank do carro.** Corrida valendo é só com carro da categoria da liga; treino e amigo seguem a categoria do carro.
+- **Carro sai inteiro do baú** (`CHANCES_DOS_CARROS`): cada baú é uma tentativa (o diamante vale 5) com chance fixa de 3% de um épico, 0,5% de um lendário e 0,001% do MP4/5, sem repetir. O MP4/5 também é a segunda mítica garantida (até 300 baús comuns ou 60 diamante). Nos dias do Senna, o baú grátis tem 10× a chance de lendário; cada projeto do sistema antigo dá essa mesma sorte a um baú.
 - **Um rank só:** os pontos e a divisão da carreira andam juntos (`Corridas.rankDe`) e valem sempre os mais altos. Subir de liga dá o carro dela e um baú de ouro na tela do resultado.
 - **Exposto não é escalado:** o exposto aparece no perfil; `escalados` (coluna de `garagens`) diz quem corre em cada liga.
 - **Carro novo:** uma linha em `CARROS`, a ficha em `veiculos.ts` e o modelo em `MODELOS_ESPECIAIS` (passo a passo em `docs/veiculos.md`). Enquanto o veículo não estiver `pronto`, ele não aparece nem sai nos baús, e a liga dele corre com os F1 de 2026.

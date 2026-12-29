@@ -20,7 +20,7 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     {
       name: 'celular',
-      testMatch: 'visitante.spec.ts',
+      testMatch: ['visitante.spec.ts', 'jogo.spec.ts'],
       use: { ...devices['Pixel 7'], channel: 'chrome' },
     },
   ],

@@ -134,6 +134,12 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
   );
 }
 
+/** No celular os prêmios rolam de lado, e o cartão que chega depois ficaria escondido à esquerda. */
+function irParaOComeco(cartao: HTMLElement | null) {
+  const fila = cartao?.parentElement;
+  if (fila) fila.scrollLeft = 0;
+}
+
 /** Só para quem pode ligar o god mode: a chave e os baús de teste, no topo da tela. */
 function BausDeTeste({ ocupado }: Pick<Props, 'ocupado'>) {
   const t = useTextos(TEXTOS);
@@ -144,7 +150,7 @@ function BausDeTeste({ ocupado }: Pick<Props, 'ocupado'>) {
   if (!pode) return null;
 
   return (
-    <article className={styles.premio}>
+    <article ref={irParaOComeco} className={styles.premio}>
       <Bau tipo="guardado" />
       <div>
         <h3>{t.godMode}</h3>

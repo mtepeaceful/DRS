@@ -1,10 +1,22 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
-  abrirBauGuardado,
+  abrirBauDaLiga,
+  cosmeticosQueFaltam,
   type AberturaDTO,
   atualizarTimers,
+  type Categoria,
+  carroPorId,
+  CARROS,
+  colecaoValida,
+  comCarrosDaLiga,
+  type DivisaoDaCarreira,
+  pontosComACarreira,
+  rankDosPontos,
+  tirarBauGuardado,
+  veiculoPronto,
   type BauDeCorrida,
   contarMelhoria,
+  contarNoEvento,
   type CarroMontadoDTO,
   type ErroDaOficina,
   ganharBaus,
@@ -142,6 +154,8 @@ interface OpcoesDaLoja {
   agora?: () => Date;
   /** O contrato de melhorar peça se cumpriu: hora de somar o XP dele. */
   aoCumprirContrato?: (usuarioId: string) => Promise<void>;
+  /** Quais veículos já têm modelo 3D (fixo nos testes). */
+  pronto?: (veiculo: string) => boolean;
 }
 
 /**
@@ -154,6 +168,10 @@ export class Loja {
     private readonly garagens: GaragemRepository,
     private readonly opcoes: OpcoesDaLoja = {},
   ) {}
+
+  get pronto() {
+    return this.opcoes.pronto ?? veiculoPronto;
+  }
 
   agora() {
     return (this.opcoes.agora?.() ?? new Date()).getTime();
@@ -179,7 +197,14 @@ export class Loja {
   }
 
   async carteira(usuarioId: string) {
-    return (await this.carteiras.buscar(usuarioId)) ?? this.inicial(usuarioId);
+    const carteira = (await this.carteiras.buscar(usuarioId)) ?? (await this.inicial(usuarioId));
+
+    return { ...carteira, inventario: this.comCarros(carteira) };
+  }
+
+  /** O inventário com os carros das ligas que a pessoa já alcançou. */
+  private comCarros({ inventario, pontos }: Carteira) {
+    return comCarrosDaLiga(inventario, rankDosPontos(pontos), this.pronto);
   }
 
   /** A carteira como a página mostra: saldo e inventário. */
@@ -201,7 +226,7 @@ export class Loja {
       (atual) =>
         mudar({
           ...atual,
-          inventario: atualizarTimers(atual.inventario, {
+          inventario: atualizarTimers(this.comCarros(atual), {
             usuario: usuarioId,
             agora: this.agora(),
           }),
@@ -222,6 +247,24 @@ export class Loja {
         inventario: { ...carteira.inventario, diario },
       },
     };
+  }
+
+  /** Soma uma corrida no evento da semana e paga os créditos dela. */
+  async somarCorrida(
+    usuarioId: string,
+    { creditos, contagem }: { creditos: number; contagem: Readonly<Record<string, number>> },
+  ) {
+    await this.alterar(usuarioId, (atual) => ({
+      carteira: {
+        ...atual,
+        creditos: atual.creditos + creditos,
+        inventario: {
+          ...atual.inventario,
+          diario: contarNoEvento(atual.inventario.diario, contagem, this.agora()),
+        },
+      },
+      resultado: null,
+    }));
   }
 
   async cumpriuContrato(usuarioId: string) {
@@ -353,9 +396,9 @@ export class Loja {
     const vagas = await this.vagas(usuarioId);
 
     return this.alterar(usuarioId, (atual) => {
-      const aberto = abrirBauGuardado(atual.inventario, sortear);
+      const semOBau = tirarBauGuardado(atual.inventario);
 
-      if (!aberto) {
+      if (!semOBau) {
         throw new ErroDaGaragem(
           409,
           'SEM_BAU',
@@ -363,6 +406,10 @@ export class Loja {
         );
       }
 
+      const aberto = abrirBauDaLiga(semOBau, 'guardado', sortear, {
+        liga: rankDosPontos(atual.pontos),
+        pronto: this.pronto,
+      });
       const { inventario, abertura } = segurarNoTeto(
         vagas,
         atual.inventario,
@@ -431,6 +478,7 @@ export class Loja {
         guardarNaVaga(diario.vagas, {
           id: randomUUID(),
           tipo: bau,
+          liga: rankDosPontos(atual.pontos),
           ganhoEm: this.agora(),
           abreEm: null,
         });
@@ -447,6 +495,41 @@ export class Loja {
           semVaga: bau !== null && !guardado,
           maestria: ganhos,
           vagas: vagas.filter(Boolean).length,
+        },
+      };
+    });
+  }
+
+  /** Os pontos acompanham a divisão da carreira (o rank é um só). Diz os pontos de agora. */
+  async acompanharACarreira(usuarioId: string, divisao: DivisaoDaCarreira) {
+    const { pontos } = await this.carteira(usuarioId);
+    const certos = pontosComACarreira(pontos, divisao);
+    if (certos === pontos) return pontos;
+
+    return this.alterar(usuarioId, (atual) => {
+      const carteira = { ...atual, pontos: pontosComACarreira(atual.pontos, divisao) };
+      return { carteira, resultado: carteira.pontos };
+    });
+  }
+
+  /** A festa da liga nova: o carro dela (se tem modelo) e um baú de ouro que abre na hora. */
+  async festejarLiga(usuarioId: string, liga: Categoria, sortear: () => number = sorteSegura) {
+    const vagas = await this.vagas(usuarioId);
+    const daLiga = CARROS.find(({ origem, categoria }) => origem === 'liga' && categoria === liga);
+
+    return this.alterar(usuarioId, (atual) => {
+      const aberto = abrirBauDaLiga(atual.inventario, 'ouro', sortear, {
+        liga,
+        pronto: this.pronto,
+      });
+      const seguro = segurarNoTeto(vagas, atual.inventario, aberto.inventario, aberto.abertura);
+
+      return {
+        carteira: { ...atual, inventario: seguro.inventario },
+        resultado: {
+          liga,
+          carro: daLiga && this.pronto(daLiga.veiculo) ? daLiga.id : null,
+          abertura: seguro.abertura,
         },
       };
     });
@@ -479,7 +562,8 @@ export class Loja {
 
   /**
    * Antes de guardar a garagem: cada carro novo precisa das peças compradas,
-   * da base liberada e, com as evoluções, caber no teto. Os carros que já
+   * da base liberada, da pintura e dos adesivos ganhos e, com as evoluções,
+   * caber no teto. Os carros que já
    * estavam guardados ficam como estão. As bases grátis ficam liberadas no uso.
    */
   async conferirGaragem(usuarioId: string, nova: GaragemDoUsuarioDTO) {
@@ -495,11 +579,20 @@ export class Loja {
       return;
     }
 
+    const inventado = novos.find((carro) => !colecaoValida(carro));
+    if (inventado) {
+      throw new ErroDaGaragem(
+        422,
+        'CARRO_FORA_DA_REGRA',
+        `O carro "${inventado.nome}" não existe na coleção.`,
+      );
+    }
+
     await this.alterar(usuarioId, (atual) => {
       const bases = [...atual.inventario.bases];
 
-      for (const { base } of novos) {
-        if (!bases.includes(base.equipe) && bases.length < BASES_GRATIS) {
+      for (const { base, carro } of novos) {
+        if (!carro && !bases.includes(base.equipe) && bases.length < BASES_GRATIS) {
           bases.push(base.equipe);
         }
       }
@@ -513,7 +606,9 @@ export class Loja {
           throw new ErroDaGaragem(
             422,
             'BASE_NAO_LIBERADA',
-            `O carro "${carro.nome}" usa uma base que você ainda não liberou.`,
+            carro.carro
+              ? `Você ainda não tem o ${carroPorId(carro.carro)?.nome ?? carro.nome}.`
+              : `O carro "${carro.nome}" usa uma base que você ainda não liberou.`,
           );
         }
         if (problema?.tipo === 'peca') {
@@ -528,6 +623,13 @@ export class Loja {
             422,
             'PASSA_DO_TETO',
             `Com as evoluções, o carro "${carro.nome}" passa do teto de gastos.`,
+          );
+        }
+        if (cosmeticosQueFaltam(carro, inventario.colecao).length > 0) {
+          throw new ErroDaGaragem(
+            422,
+            'VISUAL_NAO_GANHO',
+            `O carro "${carro.nome}" usa uma pintura, um adesivo ou um capacete que você ainda não ganhou.`,
           );
         }
       }

@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { LIMITE_DE_CARROS } from '@drs/contracts';
+import { act, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -161,7 +162,7 @@ describe('Catálogo da garagem', () => {
     expect(deParametros(new URLSearchParams('equipe=inexistente'))).toBeNull();
   });
 
-  it('o link guarda a pintura especial só quando ela é da equipe', () => {
+  it('o link guarda a pintura especial, que serve em qualquer equipe', () => {
     const audi = equipe('audi');
 
     expect(paraParametros(audi, montagemPadrao(), 'audi-sao-paulo-2026').toString()).toBe(
@@ -169,13 +170,13 @@ describe('Catálogo da garagem', () => {
     );
     expect(
       paraParametros(equipe('ferrari'), montagemPadrao(), 'audi-sao-paulo-2026').toString(),
-    ).toBe('equipe=ferrari');
+    ).toBe('equipe=ferrari&pintura=audi-sao-paulo-2026');
     expect(
       deParametros(new URLSearchParams('equipe=audi&pintura=audi-sao-paulo-2026'))?.tinta,
     ).toBe('audi-sao-paulo-2026');
     expect(
       deParametros(new URLSearchParams('equipe=mclaren&pintura=audi-sao-paulo-2026'))?.tinta,
-    ).toBeNull();
+    ).toBe('audi-sao-paulo-2026');
     expect(deParametros(new URLSearchParams('equipe=audi&pintura=inventada'))?.tinta).toBeNull();
   });
 
@@ -273,18 +274,30 @@ describe('Garagem com peças', () => {
     expect(router.state.location.search).toBe('?equipe=mclaren&pneus=duro');
   });
 
-  it('escolhe a pintura especial e a leva no endereço', async () => {
-    const { usuario, router } = renderizar('/garagem?equipe=audi&pneus=macio');
-
-    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
-    const pintura = screen.getByRole('group', { name: 'Pintura' });
-    await usuario.click(within(pintura).getByRole('radio', { name: /Piso Paulista/ }));
-    expect(router.state.location.search).toBe(
-      '?equipe=audi&pintura=audi-sao-paulo-2026&pneus=macio',
+  it('a aba Pintura leva o carro montado para a tela de pintura e adesivos', async () => {
+    const { usuario } = renderizar(
+      '/garagem?equipe=audi&pneus=macio&pintura=audi-sao-paulo-2026&adesivos=o*drs.0.450.680.0.0.100.600.0.100.x.x.1',
     );
 
-    await usuario.click(within(pintura).getByRole('radio', { name: /Oficial 2026/ }));
-    expect(router.state.location.search).toBe('?equipe=audi&pneus=macio');
+    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
+    const cartao = screen.getByRole('region', { name: 'Pintura e adesivos' });
+    expect(cartao).toHaveTextContent('Piso Paulista · 1 adesivo');
+
+    const link = within(cartao).getByRole('link', { name: 'Mudar pintura e adesivos' });
+    const { pathname, searchParams } = new URL((link as HTMLAnchorElement).href);
+    expect(pathname).toBe('/personalizar');
+    expect(searchParams.get('pneus')).toBe('macio');
+    expect(searchParams.get('pintura')).toBe('audi-sao-paulo-2026');
+    expect(searchParams.get('adesivos')).toContain('drs');
+  });
+
+  it('não guarda o carro com uma pintura que só sai em baú', async () => {
+    const { usuario } = renderizar('/garagem?equipe=audi&pintura=audi-sao-paulo-2026');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Guardar carro' }));
+    const janela = screen.getByRole('dialog', { name: 'Guardar este carro' });
+    expect(within(janela).getByRole('alert')).toHaveTextContent('Só em baú: Piso Paulista.');
+    expect(within(janela).getByRole('button', { name: /Guardar na vaga 1/ })).toBeDisabled();
   });
 
   it('põe o volante de outra equipe no carro e o leva no endereço', async () => {
@@ -307,17 +320,6 @@ describe('Garagem com peças', () => {
     expect(within(volante).getByRole('radio', { name: /Ferrari/ })).toBeChecked();
     await usuario.click(screen.getByRole('tab', { name: /Base/ }));
     expect(screen.getByRole('radio', { name: /Audi/, checked: true })).toBeInTheDocument();
-  });
-
-  it('equipe sem especial oferece a de outra equipe', async () => {
-    const { usuario, router } = renderizar('/garagem?equipe=red-bull-racing');
-
-    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
-    const pintura = screen.getByRole('group', { name: 'Pintura' });
-    await usuario.click(
-      within(pintura).getByRole('button', { name: 'Ver a Audi com a pintura Piso Paulista' }),
-    );
-    expect(router.state.location.search).toBe('?equipe=audi&pintura=audi-sao-paulo-2026');
   });
 
   it('abre a última montagem salva quando o endereço não traz uma', async () => {
@@ -386,7 +388,7 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
       pintura: null,
       volante: null,
     });
-    expect(salvos.vagas).toHaveLength(5);
+    expect(salvos.vagas).toHaveLength(LIMITE_DE_CARROS);
 
     await usuario.click(screen.getByRole('link', { name: /Ver meu carro exposto/ }));
     expect(await screen.findByRole('heading', { name: 'Rossa veloz' })).toBeVisible();
@@ -518,14 +520,12 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     expect(gravacoes[0]?.vagas.map((carro) => (carro as { nome: string } | null)?.nome)).toEqual([
       'Prata',
       'Do navegador',
-      undefined,
-      undefined,
-      undefined,
+      ...Array(LIMITE_DE_CARROS - 2).fill(undefined),
     ]);
     expect(await screen.findByText('Do navegador')).toBeVisible();
     await expect
       .poll(() => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').vagas)
-      .toEqual([null, null, null, null, null]);
+      .toEqual(Array(LIMITE_DE_CARROS).fill(null));
   });
 
   it('volta ao carro anterior e avisa quando o servidor recusa', async () => {
@@ -668,9 +668,15 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     let janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
     expect(within(janela).getByRole('radio', { name: /^Vaga 2 · livre/ })).toBeChecked();
     await usuario.click(within(janela).getByRole('button', { name: 'Guardar na vaga 2' }));
-    for (const vaga of [3, 4, 5]) {
-      await guardarCarro(usuario, vaga);
-    }
+    // O resto da garagem enche de uma vez, para o teste não montar dez carros.
+    const guardados = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
+    act(() => {
+      localStorage.setItem(
+        'drs:meus-carros',
+        JSON.stringify({ ...guardados, vagas: Array(LIMITE_DE_CARROS).fill(guardados.vagas[0]) }),
+      );
+      window.dispatchEvent(new Event('storage'));
+    });
 
     // Com as vagas cheias, nada vem marcado e trocar avisa o que se perde.
     await usuario.click(screen.getByRole('button', { name: 'Guardar carro' }));
@@ -687,11 +693,7 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
     expect(salvos.vagas.map((carro: { nome: string } | null) => carro?.nome)).toEqual([
-      'Ferrari',
-      'Ferrari',
-      'Ferrari',
-      'Ferrari',
-      'Ferrari',
+      ...Array(LIMITE_DE_CARROS).fill('Ferrari'),
     ]);
   });
 

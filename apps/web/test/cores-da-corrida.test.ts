@@ -6,7 +6,7 @@ const SUA = 'sua.2255ee.111114.f2f2f2.x.m.li.ffffff';
 
 describe('cor dos carros na corrida 2D', () => {
   it('a "sua pintura" pinta a bolinha com a cor principal dela', () => {
-    expect(corDaPintura(SUA, 'mclaren')).toBe('#2255ee');
+    expect(corDaPintura(SUA)).toBe('#2255ee');
     const [voce, oficial] = coresDosCarros([
       { equipe: 'mclaren', pintura: SUA },
       { equipe: 'mclaren' },
@@ -15,10 +15,16 @@ describe('cor dos carros na corrida 2D', () => {
     expect(oficial).toBe('#ff8000');
   });
 
-  it('a pintura especial usa a 1ª cor da amostra, só na equipe dela', () => {
+  it('a pintura especial usa a 1ª cor da amostra, em qualquer equipe', () => {
     const especial = tintaPorId('mclaren-silverstone-2026');
-    expect(corDaPintura('mclaren-silverstone-2026', 'mclaren')).toBe(especial?.amostra[0]);
-    expect(corDaPintura('mclaren-silverstone-2026', 'ferrari')).toBeNull();
+    expect(corDaPintura('mclaren-silverstone-2026')).toBe(especial?.amostra[0]);
+    const [naFerrari] = coresDosCarros([
+      { equipe: 'ferrari', pintura: 'mclaren-silverstone-2026' },
+    ]);
+    const [naMcLaren] = coresDosCarros([
+      { equipe: 'mclaren', pintura: 'mclaren-silverstone-2026' },
+    ]);
+    expect(naFerrari).toBe(naMcLaren);
   });
 
   it('sem pintura (ou pintura desconhecida), a cor da equipe de sempre', () => {

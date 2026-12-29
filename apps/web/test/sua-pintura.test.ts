@@ -39,9 +39,9 @@ describe('Sua pintura no carro', () => {
     }
   });
 
-  it('código quebrado não pinta nada e especial de outro carro também não', () => {
+  it('código quebrado não pinta nada, e a especial serve em outro carro', () => {
     expect(tintaDoCarro('sua.quebrada', 'r26')).toBeUndefined();
-    expect(tintaDoCarro('audi-sao-paulo-2026', 'mcl40')).toBeUndefined();
+    expect(tintaDoCarro('audi-sao-paulo-2026', 'mcl40')?.lisa).toBe('#173a2c');
     expect(tintaDoCarro('audi-sao-paulo-2026', 'r26')?.id).toBe('audi-sao-paulo-2026');
   });
 
@@ -50,6 +50,19 @@ describe('Sua pintura no carro', () => {
     if (!equipe) throw new Error('sem equipe');
     const lido = deParametros(paraParametros(equipe, montagemPadrao(), CODIGO));
     expect(lido?.tinta).toBe(CODIGO);
+    const comCapacete = paraParametros(
+      equipe,
+      montagemPadrao(),
+      null,
+      null,
+      {},
+      null,
+      null,
+      'galaxia',
+    );
+    expect(deParametros(comCapacete)?.capacete).toBe('galaxia');
+    comCapacete.set('capacete', 'nao-existe');
+    expect(deParametros(comCapacete)?.capacete).toBeNull();
     expect(
       deParametros(new URLSearchParams({ equipe: equipe.id, pintura: 'sua.quebrada' }))?.tinta,
     ).toBeNull();

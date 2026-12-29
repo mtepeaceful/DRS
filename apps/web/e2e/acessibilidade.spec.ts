@@ -67,6 +67,18 @@ test.describe('acessibilidade da garagem', () => {
   });
 });
 
+test.describe('acessibilidade da pintura e dos adesivos', () => {
+  for (const aba of ['Pintura', 'Adesivos', 'Coleção']) {
+    test(`a aba ${aba} não tem violações do WCAG AA`, async ({ page }) => {
+      await page.goto('/personalizar?equipe=ferrari');
+      await page.getByRole('tab', { name: aba }).click();
+      await expect(page.getByRole('tabpanel', { name: aba })).toBeVisible();
+
+      expect(await violacoes(page)).toEqual([]);
+    });
+  }
+});
+
 test.describe('acessibilidade das informações da F1', () => {
   for (const pagina of [
     '/historia/recordes',

@@ -9,10 +9,10 @@ import {
   RARIDADES,
   type Raridade,
 } from '@drs/contracts';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { formatarCreditos } from '../montagem/loja';
 import type { PecaNaTela } from './carro-da-garagem';
 import {
@@ -88,7 +88,7 @@ function forcaDaPeca({ peca, raridade, nivel }: PecaNaTela) {
 interface PropsDaFila {
   pecas: readonly PecaNaTela[];
   escolhida: PecaNaTela | undefined;
-  modelo: ModeloDoSite;
+  modelo: ModeloDaEquipe;
   aoEscolher: (chave: string) => void;
 }
 
@@ -149,6 +149,8 @@ interface PropsDaAcao {
   ganhos: readonly { id: Parameters<typeof nomeDoAtributo>[0]; valor: number }[];
   carteira: CarteiraDTO | null;
   ocupado: boolean;
+  /** O bônus de equipe da peça. */
+  equipe: ReactNode;
   aoComprar: () => void;
   aoMelhorar: (comFragmentos: boolean) => void;
   aoUsar: (noCarro: boolean) => void;
@@ -161,6 +163,7 @@ export function AcaoDaPeca({
   ganhos,
   carteira,
   ocupado,
+  equipe,
   aoComprar,
   aoMelhorar,
   aoUsar,
@@ -273,6 +276,7 @@ export function AcaoDaPeca({
             </span>
           ))}
         </p>
+        {equipe}
       </div>
       {pedido && (
         <div

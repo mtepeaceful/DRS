@@ -15,6 +15,8 @@ describe('dados guardados no navegador', () => {
     const antes = new QueryClient();
     const parar = guardarDados(antes);
     await antes.fetchQuery({ queryKey: ['calendario'], queryFn: () => ['Bahrein'] });
+    // Os carros da conta sempre vêm do servidor: o velho esconderia o que acabou de chegar.
+    await antes.fetchQuery({ queryKey: ['conta', 'garagem'], queryFn: () => [] });
     await antes
       .fetchQuery({
         queryKey: ['painel'],
@@ -29,6 +31,7 @@ describe('dados guardados no navegador', () => {
     restaurarDados(depois);
 
     expect(depois.getQueryData(['calendario'])).toEqual(['Bahrein']);
+    expect(depois.getQueryData(['conta', 'garagem'])).toBeUndefined();
     expect(depois.getQueryData(['painel'])).toBeUndefined();
   });
 

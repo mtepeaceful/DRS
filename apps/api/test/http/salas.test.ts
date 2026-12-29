@@ -193,7 +193,7 @@ describe('sala ao vivo', () => {
       conectado: true,
       vaga: 0,
       problema: null,
-      carro: { nome: 'Carro de Mello' },
+      carro: { nome: 'Kart da escola' },
       perfil: { pontos: expect.any(Number), corridas: 0 },
     });
     expect(lobby.sala.jogadores[1]).toMatchObject({ apelido: 'Gabi', anfitriao: false });
@@ -221,8 +221,8 @@ describe('sala ao vivo', () => {
     const largadaDela = await amiga.esperar('largada');
     expect(largadaDele.corrida).toMatchObject({ circuito: 'monza', voce: 0, jogadores: [0, 1] });
     expect(largadaDela.corrida).toMatchObject({ voce: 1, rival: 0 });
-    // Os dois carros + os 22 oficiais, a mesma largada para os dois e nada de semente.
-    expect(largadaDele.corrida.carros).toHaveLength(24);
+    // Os dois carros + os 20 do grid do kart, a mesma largada para os dois e nada de semente.
+    expect(largadaDele.corrida.carros).toHaveLength(22);
     expect(largadaDele.corrida.carros[1]).toMatchObject({ dono: 'Gabi' });
     expect(largadaDele.corrida.voltasDaCorrida).toEqual(largadaDela.corrida.voltasDaCorrida);
     expect(JSON.stringify(largadaDele)).not.toContain('semente');
@@ -242,7 +242,7 @@ describe('sala ao vivo', () => {
     const q1 = await amiga.esperar('sessao', (m) => m.sessao.sessao === 'Q1');
     expect(q1.sessao.tempos.find((t) => t.carro === 0)?.escolhida).toBe(true);
     expect(q1.sessao.tempos.find((t) => t.carro === 1)?.escolhida).toBe(false);
-    expect(q1.sessao.eliminados).toHaveLength(7);
+    expect(q1.sessao.eliminados).toHaveLength(5);
 
     // Q2 e Q3 sem ninguém escolher: a equipe decide quando o prazo acaba.
     const q3 = await anfitriao.esperar('sessao', (m) => m.sessao.sessao === 'Q3');
@@ -289,7 +289,7 @@ describe('sala ao vivo', () => {
     // Depois da espera, cada um recebe o seu resultado.
     const fimDele = (await anfitriao.esperar('fim')).fim;
     const fimDela = (await amiga.esperar('fim')).fim;
-    expect(fimDele).toMatchObject({ tipo: 'desafio', total: 24, adversario: 'Gabi' });
+    expect(fimDele).toMatchObject({ tipo: 'desafio', total: 22, adversario: 'Gabi' });
     expect(fimDela).toMatchObject({ tipo: 'desafio', adversario: 'Mello' });
     expect(fimDele?.venceu).toBe(!fimDela?.venceu);
     expect(fimDele?.sala?.map((linha) => linha.apelido).sort()).toEqual(['Gabi', 'Mello']);

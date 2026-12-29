@@ -174,6 +174,8 @@ export const garagens = pgTable(
       .references(() => usuarios.id, { onDelete: 'cascade' }),
     vagas: jsonb().notNull(),
     exposto: smallint(),
+    /** A vaga que corre em cada liga: {"KART": 0, "F1": 2}. */
+    escalados: jsonb(),
     atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [
@@ -200,6 +202,44 @@ export const carteiras = pgTable(
     atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
   },
   (tabela) => [check('carteiras_creditos_positivos', sql`${tabela.creditos} >= 0`)],
+);
+
+/**
+ * A cópia do inventário que veio com defeito, como estava antes do conserto,
+ * para dar para devolver o que se perdeu.
+ */
+export const inventariosComDefeito = pgTable('inventarios_com_defeito', {
+  id: uuid().primaryKey().defaultRandom(),
+  usuarioId: text('usuario_id')
+    .notNull()
+    .references(() => usuarios.id, { onDelete: 'cascade' }),
+  inventario: jsonb().notNull(),
+  /** O caminho de cada pedaço estragado. */
+  defeitos: jsonb().notNull(),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Os convites de troca de cartas entre amigos (`feitaEm` nulo: sem resposta). */
+export const trocasDeCartas = pgTable(
+  'trocas_de_cartas',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    deId: text('de_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    paraId: text('para_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    /** A peça (`categoria:peça`) de quem convida e a que ela pede. */
+    da: varchar({ length: 60 }).notNull(),
+    quer: varchar({ length: 60 }).notNull(),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+    feitaEm: timestamp('feita_em', { withTimezone: true }),
+  },
+  (tabela) => [
+    index('trocas_de_cartas_de').on(tabela.deId),
+    index('trocas_de_cartas_para').on(tabela.paraId),
+  ],
 );
 
 /**

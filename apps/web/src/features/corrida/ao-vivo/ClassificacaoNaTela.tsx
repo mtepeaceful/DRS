@@ -26,6 +26,7 @@ import {
   ondeOCarroAparece,
 } from './desenhar';
 import { fotoDoCarro, fotosDoSolDoCarro } from './pitPopNaTela';
+import { veiculoDaCorrida } from './veiculo2d';
 import { quadroDaVoltaRapida } from './quadro';
 import type { PreparacaoDaCorrida } from './fonte';
 import { Radio } from './Radio';
@@ -553,9 +554,13 @@ export function ClassificacaoNaTela({
   const fotos = useMemo(
     () =>
       corrida.carros.map((carro) => ({
+        ...veiculoDaCorrida(carro),
         // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
-        foto: fotoDoCarro(carro.equipe, carro.pintura),
-        sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+        foto: fotoDoCarro(carro),
+        sol:
+          carro.pintura || carro.adesivos
+            ? null
+            : fotosDoSolDoCarro(carro, horaDaPista(corrida.circuito)),
       })),
     [corrida.carros, corrida.circuito],
   );
@@ -612,13 +617,12 @@ export function ClassificacaoNaTela({
       }
       if (elemento && contexto && pista) {
         const carros: CarroNoDesenho[] = naPista.map((carro) => ({
+          ...fotos[carro],
           cor: cores[carro] ?? '#fff',
           rotulo: carro === voce ? meuNome.toUpperCase() : null,
           destaque: carro === voce ? 'voce' : null,
           boost: false,
           curto: corrida.carros[carro]?.piloto?.sigla ?? null,
-          foto: fotos[carro]?.foto ?? null,
-          sol: fotos[carro]?.sol ?? null,
           kmh: pista.velocidadeEm(progresso.get(carro) ?? 0),
           ...(alfas.has(carro) ? { alfa: alfas.get(carro) ?? 1 } : {}),
         }));

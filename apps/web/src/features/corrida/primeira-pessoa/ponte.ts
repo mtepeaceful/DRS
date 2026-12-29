@@ -1,5 +1,6 @@
 import type { CorridaAoVivoDTO, VoltaDaCorrida } from '@drs/contracts';
 import type { CenaDoPitPop } from '../ao-vivo/pitPop';
+import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 
 /**
  * A ponte entre a tela da corrida (2D) e a 1ª pessoa (3D, num iframe da mesma
@@ -12,6 +13,8 @@ export interface PonteDaPrimeiraPessoa {
   voltas: () => readonly VoltaDaCorrida[];
   relogio: () => number;
   chuva: () => boolean;
+  /** Os carros, a telemetria e os eventos: os mesmos do 2D (null enquanto não abriu). */
+  simulacao?: () => SimulacaoDaTela | null;
   /** O 3D está na tela? Escondido, ele fica carregado e não desenha. */
   visivel?: () => boolean;
   /**
@@ -21,13 +24,25 @@ export interface PonteDaPrimeiraPessoa {
   pitPop?: () => { cena: CenaDoPitPop; trabalho: number; volta: number } | null;
   /** O aperto da porca (Espaço, clique ou toque dentro do 3D). */
   apertarPorca?: () => boolean;
+  /** Uma tecla da corrida (motor, box, pausa...) apertada com o foco dentro do 3D. */
+  tecla?: (evento: KeyboardEvent) => void;
   /** O 3D avisa quando os carros carregaram. */
   aoFicarPronto?: () => void;
   /** O carro em que a câmera está (null = o seu); o mesmo do 2D. */
   foco?: () => number | null;
   /** O 3D pede para focar outro carro (setas da barra de câmeras). */
   focar?: (indice: number | null) => void;
+  /** A tela pediu os melhores momentos em replay? Responde uma vez só por pedido. */
+  pedidoDeReplay?: () => boolean;
+  /** O replay do 3D começou ou acabou: a tela tira da frente o que é da corrida ao vivo. */
+  aoMudarReplay?: (ativo: boolean) => void;
 }
+
+/** As teclas das câmeras: as outras são da corrida. Cada lado repassa as que são do outro. */
+const TECLAS_DO_3D = new Set(['c', 'h', 'v', 'r', 'f', '+', '=', '-', '_', '[', ']']);
+
+export const ehTeclaDo3D = ({ key }: Pick<KeyboardEvent, 'key'>) =>
+  TECLAS_DO_3D.has(key.toLowerCase());
 
 export const PONTE_DA_PRIMEIRA_PESSOA = 'drsPrimeiraPessoa';
 

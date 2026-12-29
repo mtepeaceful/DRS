@@ -49,9 +49,22 @@ export function CarroDaLargada({
   const [com3d] = useState(temWebgl);
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const lido = useMemo(() => montagemDoCarro(carro), [carro]);
-  const ficha = fichaComInventario(carro, useCarteira()?.inventario ?? null);
+  const inventario = useCarteira()?.inventario ?? null;
+  const ficha = fichaComInventario(carro, inventario);
   const equipe = equipePorId(carro.base.equipe);
-  const pintura = lido && pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante);
+  // Um carro da coleção não é da equipe que empresta as regras a ele.
+  const daColecao = carro.carro !== undefined;
+  const pintura =
+    lido &&
+    pinturaDe(
+      lido.equipe,
+      lido.montagem,
+      lido.tinta,
+      lido.volante,
+      lido.decalques,
+      carro.carro,
+      carro.kit,
+    );
   const acerto = carro.acerto;
 
   return (
@@ -61,7 +74,7 @@ export function CarroDaLargada({
           <Montagem3D
             pintura={pintura}
             girando={girando}
-            descricao={t.descricao(carro.nome, equipe?.nome ?? '')}
+            descricao={daColecao ? carro.nome : t.descricao(carro.nome, equipe?.nome ?? '')}
             aoFicarParado={() => setGirando(false)}
             className={styles.palcoDaLargada}
           />
@@ -75,8 +88,7 @@ export function CarroDaLargada({
         <div>
           <p className={styles.nomeDoCarro}>{carro.nome}</p>
           <p className={styles.detalhe}>
-            {equipe?.nome}
-            {' · '}
+            {!daColecao && `${equipe?.nome ?? ''} · `}
             {t.acerto}:{' '}
             {acerto ? t.meu(acerto.asa, acerto.altura, acerto.suspensao) : t.dosEngenheiros}
             {travado ? (
@@ -88,7 +100,7 @@ export function CarroDaLargada({
               <>
                 {' · '}
                 <Link
-                  to={`/garagem?${parametrosDoCarro(carro).toString()}`}
+                  to={daColecao ? '/oficina' : `/garagem?${parametrosDoCarro(carro).toString()}`}
                   state={{ vaga, aba: 'acerto' }}
                   className={styles.link}
                 >

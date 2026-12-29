@@ -5,7 +5,6 @@ import {
   type CorridaNoHistoricoDTO,
   type EscolhaDeClima,
   garagemDoUsuarioSchema,
-  inventarioSchema,
   type RivalDTO,
 } from '@drs/contracts';
 import { and, between, desc, eq, gt, gte, isNotNull, ne, or, sql } from 'drizzle-orm';
@@ -26,6 +25,7 @@ import type {
   LargadaGuardada,
   TipoDeCorridaGuardada,
 } from '../../application/ports/corrida-repository.js';
+import { lerInventario } from '../../application/garagem/reparar-inventario.js';
 import type { Database } from './client.js';
 import {
   carreiras,
@@ -59,24 +59,27 @@ interface LinhaDeCandidato {
   username: string | null;
   vagas: unknown;
   exposto: number | null;
+  escalados: unknown;
   pontos: number;
   inventario: unknown;
 }
 
 function paraCandidato(linha: LinhaDeCandidato): Candidato[] {
-  const garagem = garagemDoUsuarioSchema.safeParse({ vagas: linha.vagas, exposto: linha.exposto });
-  const carro = garagem.success ? garagem.data.vagas[garagem.data.exposto ?? -1] : undefined;
+  const garagem = garagemDoUsuarioSchema.safeParse({
+    vagas: linha.vagas,
+    exposto: linha.exposto,
+    escalados: linha.escalados ?? undefined,
+  });
   const apelido = apelidoDe(linha);
-  const inventario = inventarioSchema.safeParse(linha.inventario);
 
-  return carro && apelido
+  return garagem.success && apelido
     ? [
         {
           usuarioId: linha.usuarioId,
           apelido,
           pontos: Number(linha.pontos),
-          carro,
-          inventario: inventario.success ? inventario.data : null,
+          garagem: garagem.data,
+          inventario: linha.inventario ? lerInventario(linha.inventario).inventario : null,
         },
       ]
     : [];
@@ -90,6 +93,7 @@ const colunasDeCandidato = {
   username: usuarios.username,
   vagas: garagens.vagas,
   exposto: garagens.exposto,
+  escalados: garagens.escalados,
   pontos: pontosDaCarteira,
   inventario: carteiras.inventario,
 };
@@ -119,6 +123,9 @@ function paraCarreira(linha: LinhaDaCarreira): CarreiraGuardada {
     terminadaEm: linha.terminadaEm,
   };
 }
+
+/** O maior número que cabe numa coluna `integer` (a faixa "qualquer pontuação" passa dele). */
+const MAIOR_INTEIRO = 2_147_483_647;
 
 export class CorridaRepositoryDrizzle implements CorridaRepository {
   constructor(private readonly db: Database) {}
@@ -259,6 +266,15 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
       .innerJoin(usuarios, eq(jornadaDoPiloto.usuarioId, usuarios.id))
       .where(and(eq(usuarios.emailVerified, true), eq(usuarios.username, apelido.toLowerCase())));
     return (linha?.rival as RivalDTO | null | undefined) ?? null;
+  }
+
+  async xpDoApelido(apelido: string) {
+    const [linha] = await this.db
+      .select({ xp: progressoDosJogadores.xp })
+      .from(progressoDosJogadores)
+      .innerJoin(usuarios, eq(progressoDosJogadores.usuarioId, usuarios.id))
+      .where(and(eq(usuarios.emailVerified, true), eq(usuarios.username, apelido.toLowerCase())));
+    return linha?.xp ?? 0;
   }
 
   async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {
@@ -417,7 +433,7 @@ export class CorridaRepositoryDrizzle implements CorridaRepository {
           eq(usuarios.emailVerified, true),
           ne(usuarios.id, excluir),
           isNotNull(garagens.exposto),
-          between(pontosDaCarteira, pontosMinimos, pontosMaximos),
+          between(pontosDaCarteira, pontosMinimos, Math.min(pontosMaximos, MAIOR_INTEIRO)),
         ),
       )
       .orderBy(sql`random()`)

@@ -9,6 +9,7 @@ import { cena } from './cena';
 import { QUALIDADE } from './qualidade';
 import type { Carro } from './carros';
 import { CLIMA } from './clima';
+import { PNEU } from './rodas';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
 type Composto = keyof typeof COR_DO_COMPOSTO;
@@ -96,7 +97,6 @@ function discoDeFreio(
   giro.add(d);
 }
 
-const PNEU = /sidewall|tire|tyre|tread/i;
 /**
  * Troca a cor da faixa pintada no pneu do modelo pela cor do composto: onde a textura do
  * pneu tem cor (a faixa e o nome), vira a cor da faixa; o preto e o código de barras
@@ -179,25 +179,8 @@ export function vestirCarro(c: Carro) {
     depthWrite: false,
   });
   for (const giro of c.rodas) {
-    // A largura do pneu: a malha da roda medida no eixo dela (z do giro).
-    giro.updateMatrixWorld(true);
-    const giroInv = new THREE.Matrix4().copy(giro.matrixWorld).invert();
-    let zMin = Infinity;
-    let zMax = -Infinity;
-    giro.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const b =
-        o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox!);
-      const m = new THREE.Matrix4().multiplyMatrices(giroInv, o.matrixWorld);
-      for (let i = 0; i < 8; i += 1) {
-        canto
-          .set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)
-          .applyMatrix4(m);
-        zMin = Math.min(zMin, canto.z);
-        zMax = Math.max(zMax, canto.z);
-      }
-    });
-    if (!Number.isFinite(zMin)) continue;
+    // As faces do pneu, medidas no eixo da roda (rodas.ts).
+    const [zMin, zMax] = giro.userData.faces as [number, number];
     const r = c.raioRoda;
     // A faixa do composto: o pneu do modelo já vem com a faixa e o nome pintados (vermelho
     // ou amarelo, fixos). Pinta essa mesma faixa com a cor do composto em uso, no próprio
@@ -354,7 +337,15 @@ function soltar(x: number, y: number, z: number, vx: number, vz: number) {
  * Depois de pôr o carro no lugar: brasa nos discos (freada forte), luz de chuva e
  * faíscas (alta velocidade, mais quando o carro afunda na freada ou numa ondulação).
  */
-export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, compressao: number) {
+export function animarCarro(
+  c: Carro,
+  gLong: number,
+  kmh: number,
+  dt: number,
+  compressao: number,
+  /** Quase sem bateria (de 0 a 1): a luz de trás pisca devagar. */
+  bateria = 1,
+) {
   const r = roupas.get(c);
   if (!r) return;
   // O borrão aparece de ~90 km/h e fica firme acima de ~220 km/h (todos os níveis).
@@ -366,9 +357,13 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, co
   r.brasa += (alvo - r.brasa) * Math.min(1, dt * (alvo > r.brasa ? 5 : 0.8));
   const b = r.brasa;
   r.disco.color.setRGB(3.2 * b, 0.8 * b * b, 0.1 * b * b);
-  // Luz de chuva: pisca sempre na chuva; no seco, pisca recarregando na freada.
+  // Luz de chuva: pisca sempre na chuva; no seco, pisca recarregando na freada (mais rápido
+  // na freada forte) e, devagar, com a bateria no fim.
   const recarga = gLong < -1.2 && kmh > 60;
-  const acesa = (CLIMA.chuva > 0.3 || recarga) && Math.floor(r.relogio * 4) % 2 === 0;
+  const vazia = bateria < 0.1 && kmh > 60;
+  const batidas = gLong < -3 && recarga ? 6 : recarga || CLIMA.chuva > 0.3 ? 4 : 2;
+  const acesa =
+    (CLIMA.chuva > 0.3 || recarga || vazia) && Math.floor(r.relogio * batidas) % 2 === 0;
   // Mais clara que o branco da tela: é o que o brilho da noite pega.
   if (acesa) r.luz.color.setRGB(7, 0.35, 0.2);
   else r.luz.color.setRGB(0.023, 0.002, 0.002);
@@ -384,10 +379,10 @@ export function animarCarro(c: Carro, gLong: number, kmh: number, dt: number, co
     );
   // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e
   // ele bate no fundo das compressões (descida que vira subida, ondulação) ou mergulha
-  // numa freada muito forte. Em reta lisa, nada.
+  // numa freada forte no fim da reta. Em reta lisa, nada.
   if (!c.raiz.visible || kmh < 180) return;
   const noFundo = Math.max(0, (compressao - 0.05) / 0.15);
-  const mergulho = gLong < -3.5 && kmh > 250 ? 0.25 : 0;
+  const mergulho = kmh > 250 ? 0.4 * Math.min(1, Math.max(0, (-gLong - 1.5) / 2.5)) : 0;
   const chance = dt * 12 * Math.min(1, noFundo + mergulho) * (kmh / 300);
   if (chance <= 0) return;
   if (Math.random() > chance) return;

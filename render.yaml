@@ -79,6 +79,7 @@ services:
         value: >-
           default-src 'self';
           script-src 'self' 'wasm-unsafe-eval';
+          worker-src 'self' blob:;
           style-src 'self';
           style-src-attr 'unsafe-inline';
           font-src 'self';

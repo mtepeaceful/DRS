@@ -250,10 +250,10 @@ canvas {
 body:has(#torre:not([hidden])) #topo {
   display: none;
 }
-body:has(#relogio-da-volta:not([hidden])) #cams {
+body:not(.na-tela):has(#relogio-da-volta:not([hidden])) #cams {
   top: calc(3vh + 90px);
 }
-body:has(#relogio-da-volta:not([hidden])) #cam {
+body:not(.na-tela):has(#relogio-da-volta:not([hidden])) #cam {
   display: none;
 }
 /* Botões de câmera somem depois de uns segundos sem mexer (tela limpa, como na TV). */
@@ -439,4 +439,124 @@ body[data-camera='livre']:not([data-mexeu='sim']) #dica-livre {
   #dica-livre {
     display: none;
   }
+}
+
+/* A câmera do capacete: a abertura da viseira por cima da imagem. */
+body[data-camera='capacete']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 74% 82% at 50% 46%,
+    transparent 74%,
+    #050506b0 88%,
+    #050506 100%
+  );
+}
+
+/* Replay: tela limpa, só o selo com o lance e a saída. */
+body[data-replay='sim'] #hud > :not(#selo-replay) {
+  display: none !important;
+}
+#selo-replay {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 4vh;
+  width: max-content;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  background: #0b0d12d9;
+  text-shadow: none;
+  pointer-events: auto;
+}
+#selo-replay b {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #e10600;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+#selo-replay span {
+  font-size: 15px;
+  font-weight: 700;
+}
+#selo-replay button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #ffffff40;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#selo-replay button:last-child {
+  background: #fff;
+  color: #0b0d12;
+}
+#selo-replay button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+/* No celular, o título fica em cima e os botões nos cantos de baixo: o carro no meio, livre. */
+@media (max-width: 520px) {
+  #selo-replay:not([hidden]) {
+    inset: 10px;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template: auto 1fr auto / auto 1fr auto;
+    background: none;
+    text-shadow: 0 1px 3px #000c;
+    pointer-events: none;
+  }
+  #selo-replay span {
+    grid-column: 2 / -1;
+    justify-self: start;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #0b0d12d9;
+  }
+  #selo-replay button {
+    grid-row: 3;
+    grid-column: 1 / 3;
+    justify-self: start;
+    background: #0b0d12d9;
+    text-shadow: none;
+    pointer-events: auto;
+  }
+  #selo-replay button:last-child {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+}
+#faixa-do-replay {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  transform: translateX(-130%);
+  background: linear-gradient(
+    100deg,
+    transparent 4%,
+    #0b0d12 4% 90%,
+    #e10600 90% 96%,
+    transparent 96%
+  );
 }

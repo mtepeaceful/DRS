@@ -148,6 +148,34 @@
       "when": 1797594061958,
       "tag": "0020_guarda_a_jornada_e_as_divisoes",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798430400000,
+      "tag": "0021_pinturas_viram_premio",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798449524577,
+      "tag": "0022_guarda_os_escalados",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798464502575,
+      "tag": "0023_guarda_a_copia_do_inventario",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798465134036,
+      "tag": "0024_guarda_as_trocas",
+      "breakpoints": true
     }
   ]
 }

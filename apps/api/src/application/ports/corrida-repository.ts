@@ -7,6 +7,7 @@ import type {
   DecisaoDaVolta,
   CorridaNoHistoricoDTO,
   EscolhaDeClima,
+  GaragemDoUsuarioDTO,
   InventarioDTO,
   PilotoNoRankingDTO,
   ContratoDTO,
@@ -53,6 +54,7 @@ export interface NovaCorrida {
    * 22/23 = Overtake pela distância na pista na linha (retardatário também conta).
    * 24/25 = motor em tempo real: passos de 0,1 s, ultrapassagem na hora em que abre, defesa.
    * 26/27 = erros com lugar e duração (zebra, travada, saída larga, rodada, muro) e disputa em etapas.
+   * 28/29 = defesa automática: passar depende só da velocidade; carro sem ordens cai para o fundo.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
@@ -82,7 +84,9 @@ export interface NovaCorrida {
     | 24
     | 25
     | 26
-    | 27;
+    | 27
+    | 28
+    | 29;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;
@@ -111,12 +115,12 @@ export interface CorridaGuardada extends NovaCorrida {
   adversario: string | null;
 }
 
-/** Um carro exposto que pode ser o adversário de uma corrida valendo. */
+/** Alguém com carro guardado, que pode ser o adversário. O carro sai da escalação dele. */
 export interface Candidato {
   usuarioId: string;
   apelido: string;
   pontos: number;
-  carro: CarroMontadoDTO;
+  garagem: GaragemDoUsuarioDTO;
   inventario: InventarioDTO | null;
 }
 
@@ -259,17 +263,19 @@ export interface CorridaRepository {
   /** Apaga a corrida em andamento, se ainda for a `id`. */
   apagarEmAndamento(usuarioId: string, id: string): Promise<void>;
   progresso(usuarioId: string): Promise<ProgressoGuardado | null>;
+  /** O XP de um perfil com email confirmado (0 para quem ainda não correu). */
+  xpDoApelido(apelido: string): Promise<number>;
   guardarProgresso(usuarioId: string, progresso: ProgressoGuardado): Promise<void>;
 
   guardar(corrida: NovaCorrida): Promise<{ id: string; criadaEm: Date }>;
   buscar(id: string): Promise<CorridaGuardada | null>;
-  /** Carros expostos de quem confirmou o email, com pontos na faixa. */
+  /** Quem confirmou o email e tem carro, com pontos na faixa. */
   candidatos(filtro: FiltroDeCandidatos): Promise<Candidato[]>;
   /** Quem mais tem pontos, entre quem já correu valendo. */
   ranking(limite: number): Promise<PilotoNoRankingDTO[]>;
   /** Pontos e últimas corridas de um perfil (null se o apelido não existe). */
   perfil(apelido: string, limite: number): Promise<CorridasDoPerfil | null>;
-  /** O carro exposto de um perfil com email confirmado (null se não há). */
+  /** A garagem de um perfil com email confirmado (null se não há carro). */
   candidatoDoPerfil(apelido: string): Promise<Candidato | null>;
   /** Desafios entre `a` e `b`: vitórias de cada um e quantos desde `desde`. */
   dupla(a: string, b: string, desde: Date): Promise<DuplaDoDesafio>;

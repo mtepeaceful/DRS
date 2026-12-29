@@ -104,7 +104,9 @@ const fotoEmCache = comCachePorChave(
   undefined,
   DURAVEL,
 );
-const { repositorios, bancoDaConta, fechar } = criarRepositorios(env);
+const { repositorios, bancoDaConta, fechar } = criarRepositorios(env, (reparo) =>
+  app.log.error(reparo, 'Inventário com defeito: consertado, com cópia do original guardada'),
+);
 const brevo =
   env.BREVO_CHAVE && env.EMAIL_REMETENTE
     ? new Brevo({

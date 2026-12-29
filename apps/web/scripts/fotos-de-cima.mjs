@@ -6,7 +6,8 @@
  * fica cada roda. Grava public/pit-pop/cima-<carro>.<hash>.webp e
  * src/features/corrida/ao-vivo/pit-pop-fotos.json.
  *
- * Rodar de apps/web: node scripts/fotos-de-cima.mjs
+ * Rodar de apps/web: node scripts/fotos-de-cima.mjs [carro...]
+ * (sem nomes, refaz todos; com nomes, só aqueles)
  * (o Chromium do Playwright; outro: CHROMIUM=/caminho/do/chrome).
  */
 import { createHash } from 'node:crypto';
@@ -15,6 +16,7 @@ import {
     existsSync,
     mkdirSync,
     readdirSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -65,7 +67,11 @@ const sol = new THREE.DirectionalLight('#fff3df', 3.2); s.add(sol); s.add(sol.ta
 const hemi = new THREE.HemisphereLight('#cfdbe6', '#55604f', 0.55); s.add(hemi);
 window.foto = async (url) => {
   const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-  const o = gl.scene; s.add(o); o.updateMatrixWorld(true);
+  const o = gl.scene; s.add(o);
+  // Das peças do kit (kart), só as de fábrica.
+  const trocas = []; o.traverse((n) => { if (n.userData.opcao && !n.userData.fabrica) trocas.push(n); });
+  trocas.forEach((n) => n.removeFromParent());
+  o.updateMatrixWorld(true);
   const rodas = ['rodaFE', 'rodaFD', 'rodaTE', 'rodaTD'].map((n) => o.getObjectByName(n));
   const caixas = rodas.map((n) => n ? new THREE.Box3().setFromObject(n) : null);
   rodas.forEach((n) => { if (n) n.visible = false; });
@@ -129,11 +135,17 @@ await pagina.goto(`http://localhost:${porta}/`);
 await pagina.waitForFunction(() => window.pronto === true);
 
 const pasta = join(raiz, 'public/pit-pop');
-if (existsSync(pasta)) for (const f of readdirSync(pasta)) rmSync(join(pasta, f));
 mkdirSync(pasta, { recursive: true });
-const saida = {};
+const pedidos = process.argv.slice(2);
+const carros = pedidos.length ? pedidos : Object.keys(lista);
+for (const f of readdirSync(pasta))
+    if (!pedidos.length || carros.some((carro) => f.startsWith(`cima-${carro}.`)))
+        rmSync(join(pasta, f));
+const JSON_DAS_FOTOS = join(raiz, 'src/features/corrida/ao-vivo/pit-pop-fotos.json');
+const saida = pedidos.length ? JSON.parse(readFileSync(JSON_DAS_FOTOS, 'utf8')) : {};
 const sharp = (await import('sharp').catch(() => null))?.default;
-for (const [carro, arquivos] of Object.entries(lista)) {
+for (const carro of carros) {
+    const arquivos = lista[carro];
     const foto = await pagina.evaluate(
         (url) => window.foto(url),
         `/modelos/${carro}/${arquivos.completo}`,
@@ -157,9 +169,6 @@ for (const [carro, arquivos] of Object.entries(lista)) {
     };
     console.log(carro, nome, largura, bytes.length);
 }
-writeFileSync(
-    join(raiz, 'src/features/corrida/ao-vivo/pit-pop-fotos.json'),
-    `${JSON.stringify(saida, null, 2)}\n`,
-);
+writeFileSync(JSON_DAS_FOTOS, `${JSON.stringify(saida, null, 2)}\n`);
 await navegador.close();
 servidor.close();

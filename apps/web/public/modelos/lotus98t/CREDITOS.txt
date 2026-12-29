@@ -1,0 +1,4 @@
+"Lotus 98T" por Tiaan.Pretorius (https://sketchfab.com/Tiaan.Pretorius)
+https://sketchfab.com/3d-models/lotus-98t-f46eed62ec6f4027b358330ed8edb798
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: medidas acertadas pelo carro real, rodas e volante separados, malha simplificada, marcas de cigarro removidas da pintura e texturas convertidas para WebP.

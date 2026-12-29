@@ -98,6 +98,8 @@ if (q.get('fisica') !== 'antiga' && !pista.tracado) {
 }
 // Cada circuito com a largura dele (circuitos3d.ts); sem dados, 13 m na volta toda.
 export const REAL = CIRCUITOS_3D[ID] ?? null;
+/** O visual novo desta pista (null: a pista ainda usa o de antes). */
+export const NOVO = REAL?.visual ?? null;
 export const MEIA_EM = larguraPorAmostra(REAL, N);
 /** Meia largura do asfalto (m) na amostra i. */
 export const meia = (i: number) => em(MEIA_EM, i);

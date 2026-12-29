@@ -4,33 +4,38 @@ import type { ModeloDoSite } from './modelos';
 import { temWebgl } from './suporte';
 
 /**
- * O endereço da foto de lado do carro. Com pintura especial, começa pela foto
+ * O endereço da foto de lado do carro. Com pintura ou adesivos, começa pela foto
  * pronta da equipe e troca pela foto tirada no navegador com a pintura (o
  * three.js só desce quando há pintura para fotografar).
  */
-export function useFotoDoLado(modelo: ModeloDoSite, tinta: string | null) {
+export function useFotoDoLado(
+  modelo: ModeloDoSite,
+  tinta: string | null,
+  adesivos: string | null = null,
+  kit: string | null = null,
+) {
   const pronta = enderecoDoLado(modelo);
   const [pintada, setPintada] = useState<{ chave: string; foto: string } | null>(null);
-  const chave = `${modelo}:${tinta ?? ''}`;
+  const chave = `${modelo}:${tinta ?? ''}:${adesivos ?? ''}:${kit ?? ''}`;
 
   useEffect(() => {
-    if (!tinta || !temWebgl()) {
+    if (!(tinta || adesivos || kit) || !temWebgl()) {
       return;
     }
 
     let cancelado = false;
     void import('./fotografo')
-      .then(({ fotoComTinta }) => fotoComTinta(modelo, tinta))
+      .then(({ fotoComTinta }) => fotoComTinta(modelo, tinta, adesivos, kit))
       .then((foto) => {
         if (!cancelado && foto) {
-          setPintada({ chave: `${modelo}:${tinta}`, foto });
+          setPintada({ chave, foto });
         }
       });
 
     return () => {
       cancelado = true;
     };
-  }, [modelo, tinta]);
+  }, [modelo, tinta, adesivos, kit, chave]);
 
   return pintada?.chave === chave ? pintada.foto : pronta;
 }

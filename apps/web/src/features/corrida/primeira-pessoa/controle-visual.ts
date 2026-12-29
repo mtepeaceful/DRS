@@ -56,6 +56,7 @@ const quadro: QuadroVisual = {
   noTunel: false,
   exposicao: 1,
   borrao: 0,
+  arrasto: new THREE.Vector2(),
 };
 
 // ---------- as partes de hoje, na ordem do quadro ----------
@@ -97,6 +98,7 @@ AMBIENTE.registrar({
   animar(v) {
     const u = lente.uniforms as Record<'velocidade' | 'tempo', THREE.IUniform<number>>;
     u.velocidade.value = v.borrao;
+    (lente.uniforms.arrasto as THREE.IUniform<THREE.Vector2>).value.copy(v.arrasto);
     carroNitido(v.foco);
     u.tempo.value = v.decorrido;
   },

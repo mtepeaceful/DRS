@@ -23,20 +23,24 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
 
   async buscar(usuarioId: string) {
     const [linha] = await this.db
-      .select({ vagas: garagens.vagas, exposto: garagens.exposto })
+      .select({
+        vagas: garagens.vagas,
+        exposto: garagens.exposto,
+        escalados: garagens.escalados,
+      })
       .from(garagens)
       .where(eq(garagens.usuarioId, usuarioId));
 
-    return lerGaragem(linha);
+    return linha ? lerGaragem({ ...linha, escalados: linha.escalados ?? undefined }) : null;
   }
 
-  async guardar(usuarioId: string, { vagas, exposto }: GaragemDoUsuarioDTO) {
+  async guardar(usuarioId: string, { vagas, exposto, escalados }: GaragemDoUsuarioDTO) {
     await this.db
       .insert(garagens)
-      .values({ usuarioId, vagas, exposto })
+      .values({ usuarioId, vagas, exposto, escalados: escalados ?? null })
       .onConflictDoUpdate({
         target: garagens.usuarioId,
-        set: { vagas, exposto, atualizadaEm: sql`now()` },
+        set: { vagas, exposto, escalados: escalados ?? null, atualizadaEm: sql`now()` },
       });
   }
 

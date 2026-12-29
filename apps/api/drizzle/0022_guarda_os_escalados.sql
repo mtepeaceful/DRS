@@ -1,0 +1,1 @@
+ALTER TABLE "garagens" ADD COLUMN "escalados" jsonb;

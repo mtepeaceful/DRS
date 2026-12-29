@@ -10,8 +10,10 @@ import {
   type Composto,
   type ConfiguracaoDaSalaDTO,
   CorridaAoVivo,
+  carroDoMontado,
   carroNaTela,
-  carrosOficiais,
+  divisaoDaCategoria,
+  nomeDaCategoria,
   circuitoDaCorrida,
   climasDaCorrida,
   type DecisaoDaClassificacao,
@@ -318,7 +320,7 @@ export class Salas {
         this.corridas.perfilDaSala(novo.apelido),
       ]);
       novo.perfil = perfil;
-      if (vaga !== null) await this.trocarCarro(novo, vaga);
+      if (vaga !== null) await this.trocarCarro(sala, novo, vaga);
       await this.carregarPlacares(sala);
     }
 
@@ -392,7 +394,7 @@ export class Salas {
         jogador.motor = mensagem.motor;
         if (mensagem.vaga !== jogador.vaga) {
           jogador.pronto = false;
-          await this.trocarCarro(jogador, mensagem.vaga);
+          await this.trocarCarro(sala, jogador, mensagem.vaga);
         }
         break;
       }
@@ -443,14 +445,35 @@ export class Salas {
     this.avisarTodos(sala);
   }
 
-  private async trocarCarro(jogador: Jogador, vaga: number) {
+  /** A categoria do carro do jogador (sem carro ainda, nenhuma). */
+  private categoriaDe(jogador?: Jogador) {
+    return jogador?.carro ? (carroDoMontado(jogador.carro)?.categoria ?? 'F1') : undefined;
+  }
+
+  /** Troca o carro. A sala corre com a categoria de quem criou: os outros acompanham. */
+  private async trocarCarro(sala: Sala, jogador: Jogador, vaga: number) {
     jogador.vaga = vaga;
-    const escolhido = await this.corridas.carroDaSala(jogador.usuarioId, vaga);
+    const anfitriao = sala.jogadores.find((item) => item.usuarioId === sala.anfitriaoId);
+    const ehAnfitriao = anfitriao === jogador;
+    const antes = this.categoriaDe(anfitriao);
+    const escolhido = await this.corridas.carroDaSala(
+      jogador.usuarioId,
+      vaga,
+      ehAnfitriao ? undefined : antes,
+    );
     if (jogador.vaga !== vaga) return;
     jogador.carro = escolhido.carro;
     jogador.nota = escolhido.nota;
     jogador.problema = escolhido.problema;
     jogador.largada = escolhido.largada;
+
+    if (ehAnfitriao && this.categoriaDe(jogador) !== antes) {
+      for (const outro of sala.jogadores) {
+        if (outro === jogador || outro.vaga === null) continue;
+        outro.pronto = false;
+        await this.trocarCarro(sala, outro, outro.vaga);
+      }
+    }
   }
 
   private chaveDoPlacar(a: string, b: string) {
@@ -557,6 +580,19 @@ export class Salas {
       }
     }
 
+    // Um kart não divide a pista com um F1: todos com a categoria de quem criou.
+    const anfitriao = sala.jogadores.find((item) => item.usuarioId === sala.anfitriaoId);
+    const categoria = this.categoriaDe(anfitriao) ?? 'F1';
+    const deOutra = sala.jogadores.find((item) => this.categoriaDe(item) !== categoria);
+    if (deOutra) {
+      throw new ErroDaSala(
+        409,
+        'OUTRA_CATEGORIA',
+        `@${deOutra.apelido} está com um carro de outra categoria. A sala corre de ${nomeDaCategoria(categoria)}.`,
+        deOutra.apelido,
+      );
+    }
+
     const circuito = this.circuito(sala.configuracao.circuito);
     const semente = novaSemente(this.relogio.sortear);
     const voltas = voltasDaCorrida(sala.configuracao.circuito, sala.configuracao.tamanho);
@@ -574,19 +610,20 @@ export class Salas {
       carros.push(carro);
       tela.push(carroNaTela(carro, jogador.apelido));
     }
-    for (const oficial of carrosOficiais(
-      this.corridas.gridAtual(),
+    for (const oficial of this.corridas.oficiaisDaPista(
+      divisaoDaCategoria(categoria),
       circuito,
       semente,
       climaDaLargada,
       carros.length,
     )) {
-      carros.push(oficial);
-      tela.push(carroNaTela(oficial, null));
+      carros.push(oficial.carro);
+      tela.push(oficial.tela);
     }
 
     const largada: LargadaGuardada = { grid: null, reacoes: {} };
-    const pedido = { semente, circuito, voltas, carros, clima };
+    const jogadores = [...indices.values()];
+    const pedido = { semente, circuito, voltas, carros, clima, jogadores };
     const motor = new CorridaAoVivo(pedido);
     motor.largada();
     const corrida: CorridaDaSala = {
@@ -641,6 +678,7 @@ export class Salas {
       clima: corrida.clima,
       ...(largada.grid ? { grid: largada.grid } : {}),
       luzes: { reacoes: largada.reacoes },
+      jogadores: [...corrida.indices.values()],
     };
   }
 
@@ -980,7 +1018,7 @@ export class Salas {
     void Promise.all(
       sala.jogadores.map(async (jogador) => {
         jogador.perfil = await this.corridas.perfilDaSala(jogador.apelido);
-        if (jogador.vaga !== null) await this.trocarCarro(jogador, jogador.vaga);
+        if (jogador.vaga !== null) await this.trocarCarro(sala, jogador, jogador.vaga);
       }),
     )
       .then(() => this.carregarPlacares(sala, true))

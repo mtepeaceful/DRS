@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { EquipeRepository } from '../../application/ports/equipe-repository.js';
 import type { CampeoesRepository } from '../../application/ports/campeoes-repository.js';
 import type { Carteira, CarteiraRepository } from '../../application/ports/carteira-repository.js';
+import type { NovaTroca, TrocaRepository } from '../../application/ports/troca-repository.js';
 import type {
   Candidato,
   CarreiraGuardada,
@@ -295,6 +296,88 @@ export class CarteiraRepositoryEmMemoria implements CarteiraRepository {
   }
 }
 
+export class TrocaRepositoryEmMemoria implements TrocaRepository {
+  readonly trocas: (NovaTroca & { id: string; feitaEm: Date | null })[] = [];
+
+  constructor(
+    private readonly usuarios: () => UsuarioEmMemoria[],
+    private readonly carteiras: CarteiraRepositoryEmMemoria,
+  ) {}
+
+  private apelido(id: string) {
+    const usuario = this.usuarios().find((item) => item.id === id);
+    return usuario?.displayUsername ?? usuario?.username ?? '';
+  }
+
+  private aberta(id: string) {
+    return this.trocas.find((troca) => troca.id === id && troca.feitaEm === null);
+  }
+
+  async pessoa(apelido: string) {
+    const usuario = this.usuarios().find(
+      (item) => item.emailVerified && item.username === apelido.toLowerCase(),
+    );
+    return usuario ? { id: usuario.id, apelido: this.apelido(usuario.id) } : null;
+  }
+
+  async abertas(usuarioId: string) {
+    return this.trocas
+      .filter(
+        ({ deId, paraId, feitaEm }) =>
+          feitaEm === null && (deId === usuarioId || paraId === usuarioId),
+      )
+      .map(({ id, deId, paraId, da, quer }) => ({
+        id,
+        deId,
+        paraId,
+        da,
+        quer,
+        de: this.apelido(deId),
+        para: this.apelido(paraId),
+      }))
+      .reverse();
+  }
+
+  private contarFeitas(usuarioId: string, desde: Date) {
+    return this.trocas.filter(
+      ({ deId, paraId, feitaEm }) =>
+        feitaEm !== null && feitaEm >= desde && (deId === usuarioId || paraId === usuarioId),
+    ).length;
+  }
+
+  async feitas(usuarioId: string, desde: Date) {
+    return this.contarFeitas(usuarioId, desde);
+  }
+
+  async criar(troca: NovaTroca) {
+    this.trocas.push({ ...troca, id: randomUUID(), feitaEm: null });
+  }
+
+  async apagar(id: string) {
+    const aberta = this.aberta(id);
+    if (aberta) this.trocas.splice(this.trocas.indexOf(aberta), 1);
+  }
+
+  async fechar(id: string, desde: Date, mudar: Parameters<TrocaRepository['fechar']>[2]) {
+    const troca = this.aberta(id);
+    const de = troca && this.carteiras.carteiras.get(troca.deId);
+    const para = troca && this.carteiras.carteiras.get(troca.paraId);
+    if (!troca || !de || !para) return null;
+
+    const nova = mudar(troca, {
+      de: structuredClone(de),
+      para: structuredClone(para),
+      feitasDe: this.contarFeitas(troca.deId, desde),
+      feitasPara: this.contarFeitas(troca.paraId, desde),
+    });
+    this.carteiras.carteiras.set(troca.deId, structuredClone(nova.de));
+    this.carteiras.carteiras.set(troca.paraId, structuredClone(nova.para));
+    troca.feitaEm = new Date();
+
+    return structuredClone(nova.para);
+  }
+}
+
 export class CorridaRepositoryEmMemoria implements CorridaRepository {
   readonly corridas: (NovaCorrida & { id: string; criadaEm: Date })[] = [];
   readonly desafios = new Map<string, NovoDesafio & { criadoEm: Date }>();
@@ -339,18 +422,21 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
       .filter((usuario) => usuario.emailVerified && usuario.id !== excluir)
       .flatMap((usuario): Candidato[] => {
         const garagem = this.garagens.garagens.get(usuario.id)?.garagem;
-        const carro = garagem && garagem.exposto !== null ? garagem.vagas[garagem.exposto] : null;
         const carteira = this.carteiras.carteiras.get(usuario.id);
         const pontos = carteira?.pontos ?? 0;
         const apelido = usuario.displayUsername ?? usuario.username;
 
-        return carro && apelido && pontos >= pontosMinimos && pontos <= pontosMaximos
+        return garagem &&
+          garagem.exposto !== null &&
+          apelido &&
+          pontos >= pontosMinimos &&
+          pontos <= pontosMaximos
           ? [
               {
                 usuarioId: usuario.id,
                 apelido,
                 pontos,
-                carro: structuredClone(carro),
+                garagem: structuredClone(garagem),
                 inventario: structuredClone(carteira?.inventario ?? null),
               },
             ]
@@ -537,6 +623,13 @@ export class CorridaRepositoryEmMemoria implements CorridaRepository {
       (usuario) => usuario.emailVerified && usuario.username === apelido.toLowerCase(),
     );
     return (dono && structuredClone(this.jornadas.get(dono.id)?.rival)) ?? null;
+  }
+
+  async xpDoApelido(apelido: string) {
+    const dono = this.usuarios().find(
+      (usuario) => usuario.emailVerified && usuario.username === apelido.toLowerCase(),
+    );
+    return (dono && (await this.progresso(dono.id))?.xp) ?? 0;
   }
 
   async guardarEmAndamento(usuarioId: string, id: string, dados: unknown) {

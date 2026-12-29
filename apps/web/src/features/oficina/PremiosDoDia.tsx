@@ -4,6 +4,7 @@ import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
 import type { AcaoDiaria, DiarioNaTela } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
+import { EventoDaSemana } from './EventoDaSemana';
 import styles from './Oficina.module.css';
 import { contagem, useAgora, useVirarODia } from './relogio';
 
@@ -23,7 +24,7 @@ const TEXTOS = {
       `Dia ${dia}: ${premio}${estado}`,
     resgatado: ', já é seu',
     deHoje: ', hoje',
-    contratos: 'Contratos',
+    contratos: 'Missões',
     de: (feitos: number) => `${feitos} de 3`,
     faltam: (n: number) => (n === 1 ? 'Falta 1 para o baú' : `Faltam ${n} para o baú`),
     patrocinador: 'Baú do Patrocinador',
@@ -44,7 +45,7 @@ const TEXTOS = {
       `Day ${dia}: ${premio}${estado}`,
     resgatado: ', already yours',
     deHoje: ', today',
-    contratos: 'Contracts',
+    contratos: 'Missions',
     de: (feitos: number) => `${feitos} of 3`,
     faltam: (n: number) => `${n} to go for the crate`,
     patrocinador: 'Sponsor crate',
@@ -115,6 +116,7 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
       </article>
       <CheckIn checkIn={diario.checkIn} ocupado={ocupado} aoAgir={aoAgir} />
       <Contratos contratos={diario.contratos} ocupado={ocupado} aoAgir={aoAgir} />
+      <EventoDaSemana diario={diario} ocupado={ocupado} aoAgir={aoAgir} />
     </section>
   );
 }

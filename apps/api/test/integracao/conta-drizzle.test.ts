@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -6,6 +7,7 @@ import { conectar } from '../../src/infra/database/client.js';
 import { CarteiraRepositoryDrizzle } from '../../src/infra/database/carteira-repository-drizzle.js';
 import { CorridaRepositoryDrizzle } from '../../src/infra/database/corrida-repository-drizzle.js';
 import { GaragemRepositoryDrizzle } from '../../src/infra/database/garagem-repository-drizzle.js';
+import { TrocaRepositoryDrizzle } from '../../src/infra/database/troca-repository-drizzle.js';
 import * as schema from '../../src/infra/database/schema.js';
 
 const SITE = 'http://localhost:5173';
@@ -30,7 +32,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, inventarios_com_defeito, trocas_de_cartas, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
   );
 });
 
@@ -127,10 +129,63 @@ describe('GaragemRepositoryDrizzle', () => {
     await garagens.guardar(user.id, { vagas: [carro, null], exposto: 0 });
     await garagens.guardar(user.id, { vagas: [carro, carro], exposto: 1 });
 
-    expect(await garagens.buscar(user.id)).toEqual({
-      vagas: [carro, carro, null, null, null],
-      exposto: 1,
+    const vagas = [carro, carro, ...Array(10).fill(null)];
+    expect(await garagens.buscar(user.id)).toEqual({ vagas, exposto: 1 });
+
+    await garagens.guardar(user.id, { vagas, exposto: 1, escalados: { KART: 0 } });
+    expect(await garagens.buscar(user.id)).toEqual({ vagas, exposto: 1, escalados: { KART: 0 } });
+  });
+
+  it('devolve à pintura oficial os carros guardados com o que virou prêmio', async () => {
+    const cadastro = await pedir('/sign-up/email', {
+      name: 'Mello',
+      username: 'mello',
+      email: 'mello@exemplo.com',
+      password: 'uma-senha-bem-comprida',
     });
+    const { user } = (await cadastro.json()) as { user: { id: string } };
+    const garagens = new GaragemRepositoryDrizzle(db);
+    const carro = (pintura: string | null, godMode = false) => ({
+      versao: 1 as const,
+      nome: 'Carro',
+      base: { ano: 2026 as const, equipe: 'audi' },
+      pecas: {},
+      pintura,
+      volante: null,
+      ...(godMode ? { godMode: true as const } : {}),
+    });
+    await db.insert(schema.carteiras).values({
+      usuarioId: user.id,
+      creditos: 0,
+      inventario: { pecas: {}, bases: [], colecao: { 'pintura:audi-monaco-2026': 1 } },
+    });
+    await garagens.guardar(user.id, {
+      vagas: [
+        carro('audi-sao-paulo-2026'),
+        carro('audi-monaco-2026'),
+        carro('sua.ff8000.111114.f2f2f2.x.c.li.ffffff'),
+        carro('sua.ff8000.111114.f2f2f2.x.f.x.ffffff'),
+        carro('tributo-senna', true),
+      ],
+      exposto: 0,
+    });
+
+    const migracao = new URL('../../drizzle/0021_pinturas_viram_premio.sql', import.meta.url);
+    await db.transaction(async (tx) => {
+      for (const passo of readFileSync(migracao, 'utf8').split('--> statement-breakpoint')) {
+        await tx.execute(sql.raw(passo));
+      }
+    });
+
+    expect(
+      (await garagens.buscar(user.id))?.vagas.slice(0, 5).map((vaga) => vaga?.pintura),
+    ).toEqual([
+      null,
+      'audi-monaco-2026',
+      'sua.ff8000.111114.f2f2f2.x.p.li.ffffff',
+      'sua.ff8000.111114.f2f2f2.x.f.x.ffffff',
+      'tributo-senna',
+    ]);
   });
 
   it('mostra perfil e vitrine só de quem confirmou o email, filtrando pela equipe exposta', async () => {
@@ -212,6 +267,42 @@ describe('corridas no PostgreSQL', () => {
     return id;
   }
 
+  it('conserta o inventário com defeito e guarda a cópia do original uma vez só', async () => {
+    const avisos: unknown[] = [];
+    const carteiras = new CarteiraRepositoryDrizzle(db, (reparo) => avisos.push(reparo));
+    const usuarioId = await cadastrarConfirmado('Mello');
+    const original = { pecas: { 'motor:a': 3, 'freios:b': 'x' }, bases: ['audi'], oficina: 7 };
+    const mexer = (erro?: Error) =>
+      carteiras.alterar(
+        usuarioId,
+        async () => {
+          throw new Error('A carteira já existe');
+        },
+        (atual) => {
+          if (erro) throw erro;
+          return { carteira: { ...atual, creditos: atual.creditos + 10 }, resultado: null };
+        },
+      );
+
+    await db.insert(schema.carteiras).values({ usuarioId, creditos: 0, inventario: original });
+
+    const inteiro = { pecas: { 'motor:a': 3, 'freios:b': 1 }, bases: ['audi'] };
+    expect((await carteiras.buscar(usuarioId))?.inventario).toEqual(inteiro);
+
+    // Compra recusada: nada muda, nem a cópia.
+    await expect(mexer(new Error('sem saldo'))).rejects.toThrow('sem saldo');
+    expect(await db.select().from(schema.inventariosComDefeito)).toEqual([]);
+
+    await mexer();
+    await mexer();
+
+    expect(await carteiras.buscar(usuarioId)).toMatchObject({ creditos: 20, inventario: inteiro });
+    expect(await db.select().from(schema.inventariosComDefeito)).toMatchObject([
+      { usuarioId, inventario: original },
+    ]);
+    expect(avisos).toHaveLength(1);
+  });
+
   it('guarda carteira, corridas, ranking, placar da dupla e link de desafio', async () => {
     const garagens = new GaragemRepositoryDrizzle(db);
     const carteiras = new CarteiraRepositoryDrizzle(db);
@@ -248,6 +339,15 @@ describe('corridas no PostgreSQL', () => {
         })
       ).map((c) => c.apelido),
     ).toEqual(['Gabi']);
+    // A última faixa do sorteio aceita qualquer pontuação.
+    expect(
+      await corridas.candidatos({
+        excluir: mello,
+        pontosMinimos: 0,
+        pontosMaximos: Number.MAX_SAFE_INTEGER,
+        limite: 5,
+      }),
+    ).toHaveLength(1);
     expect(
       await corridas.candidatos({
         excluir: mello,
@@ -256,7 +356,9 @@ describe('corridas no PostgreSQL', () => {
         limite: 5,
       }),
     ).toEqual([]);
-    expect((await corridas.candidatoDoPerfil('GABI'))?.carro.nome).toBe('mercedes');
+    expect((await corridas.candidatoDoPerfil('GABI'))?.garagem.vagas.find(Boolean)?.nome).toBe(
+      'mercedes',
+    );
     expect(await corridas.candidatoDoPerfil('mello')).toBeNull();
 
     await carteiras.alterar(
@@ -467,5 +569,82 @@ describe('corridas no PostgreSQL', () => {
     await corridas.guardarProgresso(mello, progresso);
     await corridas.guardarProgresso(mello, { ...progresso, xp: 200 });
     expect(await corridas.progresso(mello)).toEqual({ ...progresso, xp: 200 });
+  });
+});
+
+describe('trocas no PostgreSQL', () => {
+  const carteiras = new CarteiraRepositoryDrizzle(db);
+  const trocas = new TrocaRepositoryDrizzle(db);
+  const DESDE = new Date(0);
+
+  async function pessoa(id: string) {
+    await db.insert(schema.usuarios).values({
+      id,
+      name: id,
+      email: `${id}@exemplo.com`,
+      emailVerified: true,
+      username: id,
+      displayUsername: id.toUpperCase(),
+    });
+    const carteira = {
+      creditos: 100,
+      inventario: { pecas: {}, bases: [] },
+      dia: null,
+      corridasHoje: 0,
+      pontos: 0,
+      vitorias: 0,
+      corridasValendo: 0,
+    };
+    await carteiras.alterar(
+      id,
+      async () => carteira,
+      (atual) => ({ carteira: atual, resultado: null }),
+    );
+  }
+
+  it('fecha trocas cruzadas ao mesmo tempo sem travar, cada uma uma vez', async () => {
+    await pessoa('ana');
+    await pessoa('beto');
+    await trocas.criar({ deId: 'ana', paraId: 'beto', da: 'a:1', quer: 'b:1' });
+    await trocas.criar({ deId: 'beto', paraId: 'ana', da: 'b:1', quer: 'a:1' });
+    const abertas = await trocas.abertas('ana');
+    expect(abertas).toHaveLength(2);
+    expect(abertas.find(({ deId }) => deId === 'ana')).toMatchObject({ de: 'ANA', para: 'BETO' });
+
+    const feitasNaHora: number[] = [];
+    const fechadas = await Promise.all(
+      [...abertas, ...abertas].map(({ id }) =>
+        trocas.fechar(id, DESDE, (_, { de, para, feitasDe }) => {
+          feitasNaHora.push(feitasDe);
+          return {
+            de: { ...de, creditos: de.creditos + 1 },
+            para: { ...para, creditos: para.creditos + 1 },
+          };
+        }),
+      ),
+    );
+
+    expect(fechadas.filter(Boolean)).toHaveLength(2);
+    expect(feitasNaHora).toEqual([0, 1]);
+    expect((await carteiras.buscar('ana'))?.creditos).toBe(102);
+    expect((await carteiras.buscar('beto'))?.creditos).toBe(102);
+    expect(await trocas.feitas('ana', DESDE)).toBe(2);
+    expect(await trocas.abertas('beto')).toEqual([]);
+  });
+
+  it('um erro no meio não grava nada e o convite continua aberto', async () => {
+    await pessoa('ana');
+    await pessoa('beto');
+    await trocas.criar({ deId: 'ana', paraId: 'beto', da: 'a:1', quer: 'b:1' });
+    const [aberta] = await trocas.abertas('beto');
+
+    await expect(
+      trocas.fechar(aberta?.id ?? '', DESDE, () => {
+        throw new Error('não serve');
+      }),
+    ).rejects.toThrow('não serve');
+    expect(await trocas.abertas('beto')).toHaveLength(1);
+    await trocas.apagar(aberta?.id ?? '');
+    expect(await trocas.abertas('ana')).toEqual([]);
   });
 });

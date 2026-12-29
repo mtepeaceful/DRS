@@ -1,23 +1,39 @@
 import {
   type AberturaDTO,
-  abrirBau,
+  abrirBauDaLiga,
+  type Bau,
   type BauDaHora,
+  type Categoria,
   chaveDaPeca,
   contratosDoDia,
   diaDaCorrida,
   estadoDaVaga,
+  type EstadoDoPilotoDTO,
+  girarRoleta,
+  type GiroDTO,
   type IdDaCategoria,
   type InventarioDTO,
   NIVEL_MAXIMO_DA_PECA,
+  nivelDoXp,
   oficinaDe,
   painelDiario,
   type PainelDiarioDTO,
   type PedidoDeBauDTO,
+  pegarPremioDoEvento,
+  pilotoDe,
+  PRECO_DO_DIAMANTE,
   precoParaAbrir,
   type PremioDoCheckIn,
+  type PremioDoEvento,
+  podeUsarVisual,
+  projetosDoEvento,
   proximoBauGratis,
+  rankDosPontos,
   reivindicarRecompensaDiaria,
   TEMPO_DO_BAU,
+  TROFEUS_DO_DIAMANTE,
+  type VisualDoPerfilDTO,
+  visualDoPerfil,
 } from '@drs/contracts';
 import type { Carteira } from '../ports/carteira-repository.js';
 import type { CorridaRepository } from '../ports/corrida-repository.js';
@@ -28,7 +44,8 @@ import { type CarteiraNaHora, type Loja, segurarNoTeto, semCreditos, sorteSegura
 export interface Resultado {
   carteira: Carteira;
   abertura: AberturaDTO | null;
-  premio: PremioDoCheckIn | null;
+  premio: PremioDoCheckIn | PremioDoEvento | null;
+  giro: GiroDTO | null;
 }
 
 interface Opcoes {
@@ -37,6 +54,19 @@ interface Opcoes {
 
 function erro(codigo: string, mensagem: string) {
   return new ErroDaGaragem(409, codigo, mensagem);
+}
+
+function comTrofeus(inventario: InventarioDTO, quantos: number): InventarioDTO {
+  const piloto = pilotoDe(inventario);
+  return { ...inventario, piloto: { ...piloto, trofeus: piloto.trofeus + quantos } };
+}
+
+function comFragmentos(inventario: InventarioDTO, quantos: number): InventarioDTO {
+  const oficina = oficinaDe(inventario);
+  return {
+    ...inventario,
+    oficina: { ...oficina, fragmentos: oficina.fragmentos + quantos },
+  };
 }
 
 /**
@@ -74,12 +104,34 @@ export class ProgressaoDiaria {
     const vagas = await this.loja.vagas(usuarioId);
 
     return this.loja.alterar<Resultado>(usuarioId, (atual) => {
-      const { carteira, abertura = null, premio = null } = mudar(atual, this.loja.agora());
-      if (!abertura) return { carteira, resultado: { carteira, abertura, premio } };
+      const {
+        carteira,
+        abertura = null,
+        premio = null,
+        giro = null,
+      } = mudar(atual, this.loja.agora());
+      if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
 
       const seguro = segurarNoTeto(vagas, atual.inventario, carteira.inventario, abertura);
       const nova = { ...carteira, inventario: seguro.inventario };
-      return { carteira: nova, resultado: { carteira: nova, abertura: seguro.abertura, premio } };
+      return {
+        carteira: nova,
+        resultado: { carteira: nova, abertura: seguro.abertura, premio, giro },
+      };
+    });
+  }
+
+  /** Abre o baú com a carta bônus da liga em que ele foi ganho (ou da liga de agora). */
+  private abrir(
+    { pontos }: Carteira,
+    inventario: InventarioDTO,
+    bau: Bau,
+    { liga, deEvento = 0 }: { liga?: Categoria | undefined; deEvento?: number } = {},
+  ) {
+    return abrirBauDaLiga(inventario, bau, this.sortear, {
+      liga: liga ?? rankDosPontos(pontos),
+      deEvento,
+      pronto: this.loja.pronto,
     });
   }
 
@@ -94,7 +146,7 @@ export class ProgressaoDiaria {
       const inventario = { ...atual.inventario, diario: { ...diario, checkIn: resgate.checkIn } };
 
       if (premio.tipo === 'bau') {
-        const aberto = abrirBau(inventario, premio.bau, this.sortear);
+        const aberto = this.abrir(atual, inventario, premio.bau);
         return {
           carteira: { ...atual, inventario: aberto.inventario },
           abertura: aberto.abertura,
@@ -102,13 +154,8 @@ export class ProgressaoDiaria {
         };
       }
       if (premio.tipo === 'fragmentos') {
-        const oficina = oficinaDe(inventario);
-        const fragmentos = oficina.fragmentos + premio.quantos;
         return {
-          carteira: {
-            ...atual,
-            inventario: { ...inventario, oficina: { ...oficina, fragmentos } },
-          },
+          carteira: { ...atual, inventario: comFragmentos(inventario, premio.quantos) },
           premio,
         };
       }
@@ -123,17 +170,20 @@ export class ProgressaoDiaria {
   async abrirBau(usuarioId: string, pedido: PedidoDeBauDTO, opcoes: Opcoes): Promise<Resultado> {
     if (pedido.tipo === 'vaga') return this.abrirVaga(usuarioId, pedido, opcoes);
     if (pedido.tipo === 'guardado') {
-      return { ...(await this.loja.abrirBau(usuarioId, this.sortear)), premio: null };
+      return { ...(await this.loja.abrirBau(usuarioId, this.sortear)), premio: null, giro: null };
     }
+    if (pedido.tipo === 'diamante') return this.abrirDiamante(usuarioId, opcoes);
 
     const { tipo } = pedido;
     const naPista = await this.naPista(usuarioId);
 
     return this.agir(usuarioId, (atual, agora) => {
-      const aberto = abrirBau(
+      const aberto = this.abrir(
+        atual,
         this.usarBauDaHora(tipo, atual.inventario, naPista, agora),
         tipo,
-        this.sortear,
+        // Nos dias do Senna, o baú grátis traz projetos a mais.
+        { deEvento: tipo === 'diario' ? projetosDoEvento(diaDaCorrida(new Date(agora))) : 0 },
       );
       return { carteira: { ...atual, inventario: aberto.inventario }, abertura: aberto.abertura };
     });
@@ -141,7 +191,7 @@ export class ProgressaoDiaria {
 
   /** Confere se o baú está liberado e marca que foi usado. */
   private usarBauDaHora(
-    tipo: Exclude<BauDaHora, 'guardado'>,
+    tipo: Exclude<BauDaHora, 'guardado' | 'diamante'>,
     inventario: CarteiraNaHora['inventario'],
     naPista: Record<string, number>,
     agora: number,
@@ -168,6 +218,107 @@ export class ProgressaoDiaria {
     };
   }
 
+  /** Compra e abre o baú diamante, que também traz um troféu. */
+  private abrirDiamante(usuarioId: string, { godMode }: Opcoes) {
+    return this.agir(usuarioId, (atual) => {
+      const preco = godMode ? 0 : PRECO_DO_DIAMANTE;
+      if (atual.creditos < preco) throw semCreditos();
+
+      const { inventario, abertura } = this.abrir(atual, atual.inventario, 'diamante');
+      return {
+        carteira: {
+          ...atual,
+          creditos: atual.creditos - preco,
+          inventario: comTrofeus(inventario, TROFEUS_DO_DIAMANTE),
+        },
+        abertura,
+      };
+    });
+  }
+
+  /** Pega o próximo prêmio do evento da semana. */
+  pegarEvento(usuarioId: string) {
+    return this.agir(usuarioId, (atual, agora) => {
+      const pego = pegarPremioDoEvento(atual.inventario.diario, agora);
+      if (!pego) throw erro('EVENTO_AINDA_NAO', 'Falta correr mais para pegar este prêmio.');
+
+      const { premio } = pego;
+      const inventario = { ...atual.inventario, diario: pego.diario };
+
+      if (premio.tipo === 'bau') {
+        const aberto = this.abrir(atual, inventario, premio.bau);
+        return {
+          carteira: { ...atual, inventario: aberto.inventario },
+          abertura: aberto.abertura,
+          premio,
+        };
+      }
+      return {
+        carteira: {
+          ...atual,
+          inventario:
+            premio.tipo === 'trofeus'
+              ? comTrofeus(inventario, premio.quantos)
+              : comFragmentos(inventario, premio.quantos),
+        },
+        premio,
+      };
+    });
+  }
+
+  /** Gira a roleta dos pilotos com um troféu. */
+  girar(usuarioId: string) {
+    return this.agir(usuarioId, (atual) => {
+      const girou = girarRoleta(pilotoDe(atual.inventario), this.sortear);
+      if (!girou) throw erro('SEM_TROFEU', 'Você não tem troféu. Eles saem no evento da semana.');
+
+      const { piloto, giro } = girou;
+      return {
+        carteira: {
+          ...atual,
+          inventario: comFragmentos({ ...atual.inventario, piloto }, giro.fragmentos),
+        },
+        giro,
+      };
+    });
+  }
+
+  /** Escolhe o token que corre (null: nenhum). */
+  usarToken(usuarioId: string, token: string | null) {
+    return this.agir(usuarioId, (atual) => {
+      const piloto: EstadoDoPilotoDTO = { ...pilotoDe(atual.inventario) };
+      if (token !== null && !Object.hasOwn(piloto.tokens, token)) {
+        throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
+      }
+
+      if (token === null) delete piloto.emUso;
+      else piloto.emUso = token;
+      return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
+    });
+  }
+
+  /** Escolhe o título e a borda do perfil. */
+  async usarVisual(usuarioId: string, visual: VisualDoPerfilDTO) {
+    const xp = (await this.corridas?.progresso(usuarioId))?.xp ?? 0;
+
+    return this.agir(usuarioId, (atual) => {
+      if (!podeUsarVisual(visual, nivelDoXp(xp).nivel, atual.inventario)) {
+        throw erro('VISUAL_NAO_GANHO', 'Você ainda não liberou esse título ou essa borda.');
+      }
+      return { carteira: { ...atual, inventario: { ...atual.inventario, visual } } };
+    });
+  }
+
+  /** O título e a borda que o perfil desta pessoa mostra. */
+  async visual(usuarioId: string): Promise<VisualDoPerfilDTO> {
+    const [{ inventario }, progresso] = await Promise.all([
+      this.loja.carteira(usuarioId),
+      this.corridas?.progresso(usuarioId),
+    ]);
+
+    return visualDoPerfil(inventario, nivelDoXp(progresso?.xp ?? 0).nivel);
+  }
+
   private abrirVaga(usuarioId: string, { id, pagar = false }: PedidoDeBauDTO, { godMode }: Opcoes) {
     return this.agir(usuarioId, (atual, agora) => {
       const { diario } = atual.inventario;
@@ -180,10 +331,11 @@ export class ProgressaoDiaria {
       if (atual.creditos < preco) throw semCreditos();
 
       const vagas = diario.vagas.map((item) => (item?.id === id ? null : item));
-      const aberto = abrirBau(
+      const aberto = this.abrir(
+        atual,
         { ...atual.inventario, diario: { ...diario, vagas } },
         vaga.tipo,
-        this.sortear,
+        { liga: vaga.liga },
       );
 
       return {

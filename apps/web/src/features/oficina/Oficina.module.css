@@ -53,6 +53,8 @@
   position: absolute;
   z-index: 0;
   inset: 0 calc(50% - 50vw) 250px;
+  /* Um painel comprido (as trocas) não empurra o carro para cima das abas. */
+  max-height: max(620px, calc(100svh - var(--altura-do-cabecalho) - 160px));
   background:
     linear-gradient(transparent 62%, #0a0a0b 99%),
     linear-gradient(
@@ -73,11 +75,16 @@
   margin: 0 auto;
 }
 
-.cena {
+/* Vale também no celular, onde o palco da garagem de peças gruda no alto e tem fundo próprio. */
+.palco > .cena {
+  position: relative;
+  top: auto;
+  z-index: 0;
   height: 100%;
   border: 0;
   border-radius: 0;
-  background-color: transparent;
+  background: none;
+  box-shadow: none;
 }
 
 /* A escolha da qualidade do 3D sobe: embaixo ficam as peças. */
@@ -483,6 +490,147 @@
   background: var(--verde);
 }
 
+.evento {
+  padding: 12px 14px;
+  border: 1px solid rgb(111 227 255 / 0.35);
+  border-radius: var(--raio);
+  background: linear-gradient(120deg, rgb(18 52 66 / 0.9), rgb(19 19 21 / 0.9) 70%);
+}
+
+.evento[data-pronto] {
+  border-color: #6fe3ff;
+}
+
+.evento h3 {
+  display: flex;
+  justify-content: space-between;
+}
+
+.evento h3 em {
+  color: #9beaff;
+  font-size: 0.92rem;
+  font-style: normal;
+}
+
+.evento > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.evento progress {
+  flex: 1;
+  min-width: 40px;
+}
+
+.evento b {
+  font-size: 0.88rem;
+}
+
+.evento ol {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evento li {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.45);
+  color: var(--verde);
+  font-weight: 900;
+}
+
+.evento li[data-estado='vez'] {
+  box-shadow: 0 0 0 1.5px #6fe3ff;
+}
+
+.evento li .bau {
+  width: 23px;
+}
+
+/* A taça da roleta dos pilotos. */
+.trofeu {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(#ffe7a6, #e09a16);
+  clip-path: polygon(
+    18% 0,
+    82% 0,
+    82% 10%,
+    100% 10%,
+    96% 42%,
+    74% 54%,
+    58% 66%,
+    58% 82%,
+    76% 86%,
+    76% 100%,
+    24% 100%,
+    24% 86%,
+    42% 82%,
+    42% 66%,
+    26% 54%,
+    4% 42%,
+    0 10%,
+    18% 10%
+  );
+}
+
+/* O bônus de quem junta peças da mesma equipe. */
+.equipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 9px;
+  margin-top: 7px;
+  padding-left: 9px;
+  border-left: 3px solid var(--equipe);
+  color: #c9c9ce;
+  font-size: 0.86rem;
+}
+
+.equipe strong {
+  color: var(--equipe);
+}
+
+.equipe b {
+  color: var(--verde);
+}
+
+.diamante {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px;
+  border: 1.5px solid var(--bau);
+  border-radius: 13px;
+  background: linear-gradient(120deg, #123442, #111113 72%);
+}
+
+.diamante .bau {
+  grid-row: span 3;
+  width: 84px;
+}
+
+.diamante h4 {
+  margin: 0;
+  font-family: var(--fonte-display);
+  font-size: 1.15rem;
+}
+
+.diamante p {
+  color: #c9c9ce;
+  font-size: 0.88rem;
+}
+
 .patrocinador {
   display: flex;
   align-items: center;
@@ -586,12 +734,15 @@
   box-shadow: 0 0 10px var(--verde);
 }
 
-.abas .abaDaLoja {
+.abas button:not(.abaDoJogo) + .abaDoJogo {
   margin-left: auto;
+}
+
+.abas .abaDoJogo {
   color: var(--dourado);
 }
 
-.abas .abaDaLoja[aria-selected='true'] {
+.abas .abaDoJogo[aria-selected='true'] {
   border-color: var(--dourado);
   background: linear-gradient(transparent, rgb(255 192 77 / 0.26));
   color: #ffe2ab;
@@ -873,7 +1024,7 @@
 
 .ofertas {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
   padding: 0 0 10px;
@@ -1173,9 +1324,106 @@
   font-size: 0.84rem;
 }
 
+.itens li {
+  position: relative;
+}
+
+.itens li:hover {
+  border-color: var(--r);
+}
+
+.itens img {
+  width: 100%;
+  height: 78px;
+  margin-bottom: 6px;
+  object-fit: contain;
+}
+
+.itens li:not([data-tem]) img {
+  filter: grayscale(0.5) brightness(0.6);
+}
+
+.itens a {
+  color: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* O cartão inteiro abre o item no carro. */
+.itens a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
 .itens li[data-tem] {
   background: color-mix(in srgb, var(--r) 20%, transparent);
   color: var(--cor-texto);
+}
+
+.colecao .carros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.carros li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: var(--raio);
+  background: #131315;
+}
+
+.carros li[data-tem] {
+  border-color: color-mix(in srgb, var(--r) 60%, transparent);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--r) 26%, #131315), #131315 70%);
+}
+
+.carros img {
+  width: 100%;
+  height: auto;
+}
+
+.carros li:not([data-tem]) img {
+  filter: brightness(0) invert(0.35);
+}
+
+.carros strong {
+  font-family: var(--fonte-display);
+  font-size: 1.15rem;
+}
+
+.carros small {
+  color: color-mix(in srgb, var(--r) 65%, #fff);
+  font-weight: 700;
+}
+
+.carros p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.88rem;
+}
+
+.carros b {
+  color: var(--cor-texto);
+}
+
+.carros em {
+  color: var(--cor-sucesso);
+  font-style: normal;
+  font-weight: 800;
+}
+
+.carros progress {
+  width: 100%;
+}
+
+.carros :is(button, a) {
+  justify-self: start;
+  margin-top: 6px;
 }
 
 .colecao > .discreto {
@@ -1218,13 +1466,18 @@
 }
 
 @media (min-width: 1000px) and (max-width: 1360px) {
+  .abas button {
+    padding: 0 13px;
+    font-size: 1rem;
+  }
+
   .vaga > button {
     justify-self: start;
     margin: 0;
   }
 
   .ofertas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1328,18 +1581,23 @@
     flex-basis: 100%;
   }
 
+  /* Todas à vista, sem rolar: três por linha. */
   .abas {
-    margin: 0 -16px;
-    padding: 0 8px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0 -8px;
   }
 
   .abas button {
-    padding: 0 18px;
-    font-size: 1rem;
+    padding: 0 4px;
+    font-size: 0.96rem;
   }
 
-  .abas .abaDaLoja {
+  .abas .abaDoJogo {
     order: -1;
+  }
+
+  .abas button:not(.abaDoJogo) + .abaDoJogo {
     margin: 0;
   }
 

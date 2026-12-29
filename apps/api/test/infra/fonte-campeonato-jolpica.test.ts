@@ -45,7 +45,8 @@ const respostas: Record<string, unknown> = {
                 points: '25',
                 wins: '1',
                 Driver: { givenName: 'Lando', familyName: 'Norris' },
-                Constructors: [{ name: 'McLaren' }],
+                // Duas equipes no ano: vale a da última corrida.
+                Constructors: [{ name: 'McLaren' }, { name: 'Equipe antiga' }],
               },
               {
                 points: '0',
@@ -80,11 +81,18 @@ const respostas: Record<string, unknown> = {
             round: '1',
             raceName: 'GP passado',
             date: '2026-03-01',
-            Results: [1, 2, 3].map((posicao) => ({
-              position: String(posicao),
-              Driver: { givenName: 'Piloto', familyName: String(posicao) },
-              Constructor: { name: 'Equipe' },
-            })),
+            Results: [
+              ...[1, 2, 3].map((posicao) => ({
+                position: String(posicao),
+                Driver: { givenName: 'Piloto', familyName: String(posicao) },
+                Constructor: { name: 'Equipe' },
+              })),
+              {
+                position: '4',
+                Driver: { givenName: 'Lando', familyName: 'Norris' },
+                Constructor: { name: 'McLaren' },
+              },
+            ],
           },
         ],
       },

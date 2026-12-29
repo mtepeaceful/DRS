@@ -40,9 +40,9 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
   const idioma = useIdioma();
   const [modo] = useState(() => (temWebgl() ? ('3d' as const) : ('sem-3d' as const)));
   const [girando, setGirando] = useState(() => !preferePoucoMovimento());
-  const { equipe, montagem, tinta, volante, ajustes } = lido;
+  const { equipe, montagem, tinta, volante, ajustes, decalques } = lido;
   const valores = atributos(equipe, montagem, carro.godMode === true, ajustes);
-  const pintura = pinturaDe(equipe, montagem, tinta, volante);
+  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques, carro.carro, carro.kit);
 
   return (
     <div className={styles.perfil}>
@@ -51,7 +51,7 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
           <Montagem3D
             pintura={pintura}
             girando={girando}
-            descricao={t.descricao(carro.nome, equipe.nome)}
+            descricao={carro.carro ? carro.nome : t.descricao(carro.nome, equipe.nome)}
             aoFicarParado={() => setGirando(false)}
           />
         ) : (

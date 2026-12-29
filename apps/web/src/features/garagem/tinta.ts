@@ -1,19 +1,26 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   type Material,
+  Matrix3,
+  Matrix4,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   type Object3D,
   SRGBColorSpace,
   type Texture,
+  Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { ANISOTROPIA } from './materiais';
+import { type Adesivos, CABECALHO_DOS_ADESIVOS } from './decalques';
 import { desenharCamadas, sementeDe } from './desenhos';
 import type { ModeloDoSite } from './modelos';
-import type { Acabamento, Tinta } from './tintas';
+import { type Papel, papelDo } from './papeis';
+import { ACABAMENTOS, type Tinta } from './tintas';
 
 /**
  * Pinta o carro baixado com uma pintura especial (tintas.ts) sem baixar nada:
@@ -26,25 +33,10 @@ import type { Acabamento, Tinta } from './tintas';
  * nova só à frente de um ponto que anda com `revelar`.
  */
 
-type Papel = 'corpo' | 'logos' | 'numero' | 'rodas';
-
-function papelDo(material: Material): Papel | null {
-  const nome = material.name;
-  // Carros do Sketchfab: <equipe>_paint. Carros feitos a partir do FW48
-  // (Williams, Alpine, Racing Bulls e Haas): chasis e chassis2.
-  if (/_paints?\b|_paints?\.|^chasis(\.|$)|^chassis2(\.|$)/.test(nome)) {
-    return 'corpo';
-  }
-  if (/_decals?\d*(\.|$)|^decal(\.|$)/.test(nome) && !/(^|_)sw_/.test(nome)) {
-    return 'logos';
-  }
-  if (/_number|^numbers/.test(nome)) {
-    return 'numero';
-  }
-  if (/_wheel_hub/.test(nome)) {
-    return 'rodas';
-  }
-  return null;
+/** Dá para colar um adesivo nesta parte: carroceria, asas e assoalho. */
+export function recebeAdesivo(material: Material) {
+  const papel = papelDo(material);
+  return papel !== null && papel !== 'rodas';
 }
 
 /** De onde até onde a pintura nova escorre (o comprimento do carro, em metros). */
@@ -107,10 +99,7 @@ function lembrarDaSuaPintura(id: string) {
     desenho?.cima.dispose();
     desenhos.delete(antiga);
     revelados.delete(antiga);
-    for (const porTinta of todosOsPintados) {
-      porTinta.get(antiga)?.dispose();
-      porTinta.delete(antiga);
-    }
+    esquecer((chave) => chave === antiga || chave.startsWith(`${antiga}${SEPARA}`));
   }
 }
 
@@ -159,7 +148,7 @@ const MOLDES: Partial<
     sobrenome: [40, 132, 472, 180],
     numero: [86, 214, 426, 445],
     corDoSobrenome: '#181818',
-    corDoNumero: '#e74501',
+    corDoNumero: '#ec1d1f',
   },
 };
 
@@ -238,24 +227,18 @@ function numeroDoPiloto(tinta: Tinta, original: Texture | null): Texture | null 
 
 const MAXIMO_DE_CORES = 6;
 
-const ACABAMENTOS: Record<Acabamento, { metal: number; aspereza: number }> = {
-  metalico: { metal: 0.55, aspereza: 0.28 },
-  acetinado: { metal: 0.25, aspereza: 0.5 },
-  fosco: { metal: 0, aspereza: 0.85 },
-  cromado: { metal: 1, aspereza: 0.1 },
-  iridescente: { metal: 0.6, aspereza: 0.22 },
-};
-
 const VERTICE = /* glsl */ `
-varying vec3 vTintaMundo;
+attribute vec3 noCarro;
+attribute vec3 normalNoCarro;
+varying vec3 vTintaCarro;
 varying vec3 vTintaNormal;`;
 
 const POSICAO = /* glsl */ `
-vTintaMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vTintaNormal = normalize(mat3(modelMatrix) * objectNormal);`;
+vTintaCarro = noCarro;
+vTintaNormal = normalNoCarro;`;
 
 const CABECALHO = /* glsl */ `
-varying vec3 vTintaMundo;
+varying vec3 vTintaCarro;
 varying vec3 vTintaNormal;
 uniform float uRevelado;
 uniform vec3 uDe[${MAXIMO_DE_CORES}];
@@ -271,6 +254,9 @@ uniform sampler2D uCima;
 uniform float uTemAcabamento;
 uniform float uMetal;
 uniform float uAspereza;
+uniform float uVerniz;
+uniform float uLiso;
+uniform vec3 uCorLisa;
 uniform float uAlvo;
 uniform float uTemCinzas;
 uniform vec3 uCinzaEscuro;
@@ -279,7 +265,7 @@ float tintaMascara = 0.0;
 
 float tintaRevelada() {
   float ponto = ${FRENTE.toFixed(2)} - uRevelado * ${(FRENTE - TRAS).toFixed(2)};
-  return smoothstep(ponto - 0.06, ponto + 0.06, vTintaMundo.x);
+  return smoothstep(ponto - 0.06, ponto + 0.06, vTintaCarro.x);
 }`;
 
 const CORPO = /* glsl */ `
@@ -316,15 +302,20 @@ const CORPO = /* glsl */ `
     nova = mix(nova, mix(uCinzaEscuro, uCinzaClaro, luz), cinza);
     trocado = max(trocado, cinza);
   }
+  // Carro liso: uma cor só, sem o que veio desenhado na textura.
+  if (uLiso > 0.5) {
+    nova = uCorLisa;
+    trocado = 1.0;
+  }
   float asa = uTemAsas * max(
-    step(1.62, vTintaMundo.x) * step(0.24, abs(vTintaMundo.z)),
-    step(vTintaMundo.x, -2.0)
+    step(1.62, vTintaCarro.x) * step(0.24, abs(vTintaCarro.z)),
+    step(vTintaCarro.x, -2.0)
   );
   if (uTemDesenho > 0.5) {
     vec3 n = abs(normalize(vTintaNormal));
-    vec2 uvLado = vec2((vTintaMundo.x + 2.8) / 5.6, vTintaMundo.y / 1.4);
-    vec4 deLado = vTintaMundo.z >= 0.0 ? texture2D(uLado, uvLado) : texture2D(uLadoOutro, uvLado);
-    vec4 deCima = texture2D(uCima, vec2((vTintaMundo.x + 2.8) / 5.6, (vTintaMundo.z + 1.1) / 2.2));
+    vec2 uvLado = vec2((vTintaCarro.x + 2.8) / 5.6, vTintaCarro.y / 1.4);
+    vec4 deLado = vTintaCarro.z >= 0.0 ? texture2D(uLado, uvLado) : texture2D(uLadoOutro, uvLado);
+    vec4 deCima = texture2D(uCima, vec2((vTintaCarro.x + 2.8) / 5.6, (vTintaCarro.z + 1.1) / 2.2));
     float pesoLado = pow(n.z, 3.0);
     float pesoCima = pow(n.y, 3.0);
     float total = pesoLado + pesoCima + 1e-4;
@@ -340,6 +331,24 @@ const CORPO = /* glsl */ `
 const ACABAMENTO = /* glsl */ `
 metalnessFactor = mix(metalnessFactor, uMetal, tintaMascara * uTemAcabamento);
 roughnessFactor = mix(roughnessFactor, uAspereza, tintaMascara * uTemAcabamento);`;
+
+/** O verniz entra depois: sem isto, o fosco continuaria com o brilho dele. */
+const VERNIZ = /* glsl */ `
+#ifdef USE_CLEARCOAT
+  material.clearcoat = mix(material.clearcoat, uVerniz, tintaMascara * uTemAcabamento);
+#endif`;
+
+const ADESIVOS = /* glsl */ `
+diffuseColor.rgb = colarAdesivos(diffuseColor.rgb);`;
+
+const ACABAMENTO_DOS_ADESIVOS = /* glsl */ `
+metalnessFactor = mix(metalnessFactor, adesivoAcabamento.x, adesivoAcabamento.w);
+roughnessFactor = mix(roughnessFactor, adesivoAcabamento.y, adesivoAcabamento.w);`;
+
+const VERNIZ_DOS_ADESIVOS = /* glsl */ `
+#ifdef USE_CLEARCOAT
+  material.clearcoat = mix(material.clearcoat, adesivoAcabamento.z, adesivoAcabamento.w);
+#endif`;
 
 const IRIDESCENCIA = /* glsl */ `
 #ifdef USE_IRIDESCENCE
@@ -385,7 +394,7 @@ function fisico(material: Material) {
   return copia;
 }
 
-function preparar(material: Material, tinta: Tinta, papel: Papel) {
+function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Adesivos) {
   if (papel === 'rodas') {
     const copia = material.clone();
     if (copia instanceof MeshStandardMaterial && tinta.rodas) {
@@ -407,7 +416,12 @@ function preparar(material: Material, tinta: Tinta, papel: Papel) {
     papel === 'logos' ? tinta.logos : papel === 'numero' ? tinta.numero : undefined;
 
   // O número redesenhado já sai nas cores certas; ele só escorre junto.
-  let trecho = papel === 'corpo' ? CORPO : papel === 'logos' ? LOGOS : NUMERO;
+  let trecho = {
+    corpo: CORPO,
+    logos: tinta.logos ? LOGOS : '',
+    numero: tinta.numero ? NUMERO : '',
+    carbono: '',
+  }[papel];
   if (papel === 'numero' && copia instanceof MeshStandardMaterial) {
     const redesenhado = numeroDoPiloto(tinta, copia.map);
     if (redesenhado) {
@@ -435,6 +449,16 @@ function preparar(material: Material, tinta: Tinta, papel: Papel) {
     shader.uniforms.uTemAcabamento = { value: acabamento ? 1 : 0 };
     shader.uniforms.uMetal = { value: acabamento?.metal ?? 0 };
     shader.uniforms.uAspereza = { value: acabamento?.aspereza ?? 1 };
+    // Só a "sua pintura" fica lisa a pedido: as especiais são o desenho delas.
+    shader.uniforms.uLiso =
+      adesivos && tinta.id.startsWith('sua.')
+        ? adesivos.uniformes.uAdesivosNoCarroLiso
+        : { value: tinta.lisa ? 1 : 0 };
+    shader.uniforms.uCorLisa = { value: cor(tinta.lisa ?? tinta.amostra[0] ?? '#ffffff') };
+    shader.uniforms.uVerniz = { value: acabamento?.verniz ?? 1 };
+    if (adesivos) {
+      Object.assign(shader.uniforms, adesivos.uniformes);
+    }
     shader.uniforms.uTemCinzas = { value: tinta.cinzas ? 1 : 0 };
     shader.uniforms.uCinzaEscuro = { value: cor(tinta.cinzas?.[0] ?? '#000000') };
     shader.uniforms.uCinzaClaro = { value: cor(tinta.cinzas?.[1] ?? '#ffffff') };
@@ -446,8 +470,14 @@ function preparar(material: Material, tinta: Tinta, papel: Papel) {
       .replace('#include <common>', `#include <common>${VERTICE}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>${POSICAO}`);
     let fragmento = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${CABECALHO}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>${trecho}`);
+      .replace(
+        '#include <common>',
+        `#include <common>${CABECALHO}${adesivos ? CABECALHO_DOS_ADESIVOS : ''}`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>${trecho}${adesivos ? ADESIVOS : ''}`,
+      );
     if (papel === 'corpo') {
       fragmento = fragmento
         .replace(
@@ -456,27 +486,67 @@ function preparar(material: Material, tinta: Tinta, papel: Papel) {
         )
         .replace(
           '#include <lights_physical_fragment>',
-          `#include <lights_physical_fragment>${IRIDESCENCIA}`,
+          `#include <lights_physical_fragment>${VERNIZ}${IRIDESCENCIA}`,
+        );
+    }
+    if (adesivos) {
+      fragmento = fragmento
+        .replace(
+          '#include <lights_physical_fragment>',
+          `#include <lights_physical_fragment>${VERNIZ_DOS_ADESIVOS}`,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `${ACABAMENTO_DOS_ADESIVOS}
+#include <emissivemap_fragment>`,
         );
     }
     shader.fragmentShader = fragmento;
   };
-  copia.customProgramCacheKey = () => `drs-tinta-${papel}${trecho ? '' : '-pronto'}`;
+  copia.customProgramCacheKey = () =>
+    `drs-tinta-${papel}${trecho ? '' : '-pronto'}${adesivos ? '-adesivos' : ''}`;
   copia.userData.tinta = tinta.id;
   return copia;
+}
+
+const SEPARA = '|';
+
+/** Libera os materiais guardados cuja chave passa no teste. */
+function esquecer(teste: (chave: string) => boolean) {
+  for (const porTinta of todosOsPintados) {
+    for (const [chave, material] of porTinta) {
+      if (teste(chave)) {
+        material.dispose();
+        porTinta.delete(chave);
+      }
+    }
+  }
+}
+
+/** Solta os materiais e a textura de adesivos que não vão mais ser usados. */
+export function liberarAdesivos(adesivos: Adesivos) {
+  esquecer((chave) => chave.endsWith(`${SEPARA}${adesivos.id}`));
+  adesivos.liberar();
 }
 
 const pintados = new WeakMap<Material, Map<string, Material>>();
 /** Os mesmos mapas, para esquecer as "suas pinturas" antigas. */
 const todosOsPintados = new Set<Map<string, Material>>();
 
-function pintado(material: Material, tinta: Tinta): Material {
+function pintado(material: Material, tinta: Tinta, adesivos?: Adesivos): Material {
   const papel = papelDo(material);
+  if (!papel) {
+    return material;
+  }
+  // O adesivo passa por cima de tudo que é carroceria; sem ele, o material só
+  // muda quando a pintura mexe naquela parte.
+  const recebe = papel !== 'rodas' ? adesivos : undefined;
   if (
-    !papel ||
-    (papel === 'logos' && !tinta.logos) ||
-    (papel === 'numero' && !tinta.numero && !tinta.piloto) ||
-    (papel === 'rodas' && !tinta.rodas)
+    !recebe &&
+    (papel === 'carbono' ||
+      (papel === 'logos' && !tinta.logos) ||
+      (papel === 'numero' && !tinta.numero && !tinta.piloto) ||
+      (papel === 'rodas' && !tinta.rodas))
   ) {
     return material;
   }
@@ -489,24 +559,116 @@ function pintado(material: Material, tinta: Tinta): Material {
   }
   lembrarDaSuaPintura(tinta.id);
 
-  let pronto = porTinta.get(tinta.id);
+  const chave = recebe ? `${tinta.id}${SEPARA}${recebe.id}` : tinta.id;
+  let pronto = porTinta.get(chave);
   if (!pronto) {
-    pronto = preparar(material, tinta, papel);
-    porTinta.set(tinta.id, pronto);
+    pronto = preparar(material, tinta, papel, recebe);
+    porTinta.set(chave, pronto);
   }
   return pronto;
 }
+
+// ---------- o lugar de cada ponto no carro ----------
+
+const comLugar = new WeakMap<BufferGeometry, { noCarro: string; geometria: BufferGeometry }[]>();
+
+/**
+ * A malha com a posição e a direção de cada ponto nas medidas do carro
+ * montado. O desenho usa esse lugar, e não o lugar no mundo: a pintura vai
+ * junto com o carro na pista e com a asa quando ela abre. Os outros dados da
+ * malha são os mesmos do modelo, sem cópia.
+ */
+function malhaComLugar(malha: Mesh, raiz: Object3D): BufferGeometry {
+  const { geometry } = malha;
+  if (geometry.hasAttribute('noCarro')) {
+    return geometry;
+  }
+  // modelo.ts anota o lugar da peça com o carro montado e parado.
+  const anotado = malha.userData.noCarro as number[] | undefined;
+  const matriz = new Matrix4();
+  if (anotado) {
+    matriz.fromArray(anotado);
+  } else {
+    malha.updateWorldMatrix(true, false);
+    matriz.copy(raiz.matrixWorld).invert().multiply(malha.matrixWorld);
+  }
+
+  const chave = matriz.elements.map((valor) => valor.toFixed(4)).join();
+  const prontas = comLugar.get(geometry) ?? [];
+  const pronta = prontas.find((item) => item.noCarro === chave);
+  if (pronta) {
+    return pronta.geometria;
+  }
+
+  const posicao = geometry.getAttribute('position');
+  const direcao = geometry.getAttribute('normal');
+  const deDirecao = new Matrix3().getNormalMatrix(matriz);
+  const pontos = new Float32Array(posicao.count * 3);
+  // Quatro bytes por ponto, e não três: a placa de vídeo lê de quatro em quatro.
+  const direcoes = new Int8Array(posicao.count * 4);
+  const v = new Vector3();
+  for (let i = 0; i < posicao.count; i += 1) {
+    v.fromBufferAttribute(posicao, i)
+      .applyMatrix4(matriz)
+      .toArray(pontos, i * 3);
+    v.fromBufferAttribute(direcao, i).applyMatrix3(deDirecao).normalize();
+    direcoes.set([v.x * 127, v.y * 127, v.z * 127], i * 4);
+  }
+
+  const geometria = new BufferGeometry();
+  for (const [nome, atributo] of Object.entries(geometry.attributes)) {
+    geometria.setAttribute(nome, atributo);
+  }
+  geometria.setIndex(geometry.index);
+  for (const { start, count, materialIndex } of geometry.groups) {
+    geometria.addGroup(start, count, materialIndex);
+  }
+  geometria.setAttribute('noCarro', new BufferAttribute(pontos, 3));
+  geometria.setAttribute('normalNoCarro', new BufferAttribute(direcoes, 4, true));
+  comLugar.set(geometry, [...prontas, { noCarro: chave, geometria }]);
+  return geometria;
+}
+
+/** A pintura da equipe, para quando o carro só ganha adesivos. */
+const SEM_TINTA: Tinta = {
+  id: 'oficial',
+  equipe: '*',
+  modelo: 'fw48',
+  nome: { pt: 'Oficial', en: 'Official' },
+  corrida: { pt: '', en: '' },
+  data: '2026-01-01',
+  historia: { pt: '', en: '' },
+  cores: [],
+  acento: '#ffffff',
+  amostra: [],
+};
 
 /**
  * Troca os materiais de uma cópia do carro pelos pintados. As cópias são de
  * modelo.ts: a malha é compartilhada, e só o material da cópia muda.
  */
-export function aplicarTinta(raiz: Object3D, tinta: Tinta) {
+export function aplicarTinta(raiz: Object3D, tinta?: Tinta | null, adesivos?: Adesivos | null) {
+  const qual = tinta ?? SEM_TINTA;
   raiz.traverse((objeto) => {
-    if (objeto instanceof Mesh) {
-      objeto.material = Array.isArray(objeto.material)
-        ? objeto.material.map((material: Material) => pintado(material, tinta))
-        : pintado(objeto.material as Material, tinta);
+    if (!(objeto instanceof Mesh)) {
+      return;
+    }
+    const antes = objeto.material as Material | Material[];
+    const materiais = Array.isArray(antes) ? antes : [antes];
+    if (
+      (adesivos?.semOriginais || qual.lisa) &&
+      materiais.every((material) => ['logos', 'numero'].includes(papelDo(material) ?? ''))
+    ) {
+      objeto.visible = false;
+      return;
+    }
+    const depois = materiais.map((material) => pintado(material, qual, adesivos ?? undefined));
+    if (depois.every((material, i) => material === materiais[i])) {
+      return;
+    }
+    objeto.material = Array.isArray(antes) ? depois : (depois[0] ?? antes);
+    if (!materiais.every((material) => papelDo(material) === 'rodas')) {
+      objeto.geometry = malhaComLugar(objeto, raiz);
     }
   });
 }

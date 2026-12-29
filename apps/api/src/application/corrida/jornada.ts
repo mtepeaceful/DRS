@@ -124,15 +124,19 @@ export function conferirContratos(
 /**
  * Vira o mês do rival: o placar do mês que acabou vai para os anteriores (e
  * paga o prêmio se você venceu com duelos suficientes). Amigo continua o
- * mesmo; piloto do grid é sorteado de novo (null aqui).
+ * mesmo; piloto do grid é sorteado de novo (null aqui). `fechar`: antes da hora.
  */
-export function virarMesDoRival(rival: RivalDTO | null, temporada: string) {
-  if (!rival || rival.temporada === temporada) {
+export function virarMesDoRival(rival: RivalDTO | null, temporada: string, fechar = false) {
+  if (!rival || (rival.temporada === temporada && !fechar)) {
     return { rival, premio: 0, anteriores: rival?.anteriores ?? [] };
   }
   const duelos = rival.vitorias + rival.derrotas;
   const premio =
     duelos >= MINIMO_DE_DUELOS && rival.vitorias > rival.derrotas ? PREMIO_DO_RIVAL : 0;
+  // Trocado antes da hora sem nenhum duelo: não há o que guardar.
+  if (duelos === 0 && rival.temporada === temporada) {
+    return { rival: null, premio, anteriores: rival.anteriores };
+  }
   const anteriores = [
     {
       temporada: rival.temporada,

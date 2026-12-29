@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../i18n/idioma';
-import { anosQueFaria, dataDoSenna, liberarTributo } from '../lib/senna';
+import { anosQueFaria, dataDoSenna } from '../lib/senna';
 import styles from './SegredosDoSenna.module.css';
 
 const TEXTOS = {
   pt: {
-    digitou: 'Modo Senna ligado. A pintura secreta "Tributo" apareceu na garagem da McLaren.',
+    digitou: 'Modo Senna ligado. O carro do Senna é o prêmio máximo dos baús.',
     titulos: 'Três cliques, três títulos: 1988, 1990 e 1991.',
     aniversario: (anos: number) => `Hoje o Ayrton Senna faria ${anos} anos.`,
     saudade: '1º de maio. Saudade do Ayrton Senna (1960–1994).',
     pagina: 'Conheça a história →',
-    garagem: 'Ver a pintura →',
+    garagem: 'Ver o carro →',
     fechar: 'Fechar',
   },
   en: {
-    digitou: 'Senna mode on. The secret "Tribute" livery is now in the McLaren garage.',
+    digitou: 'Senna mode on. The Senna car is the top prize in the chests.',
     titulos: 'Three clicks, three titles: 1988, 1990 and 1991.',
     aniversario: (anos: number) => `Ayrton Senna would have turned ${anos} today.`,
     saudade: 'May 1st. Remembering Ayrton Senna (1960–1994).',
     pagina: 'Read his story →',
-    garagem: 'See the livery →',
+    garagem: 'See the car →',
     fechar: 'Close',
   },
 };
@@ -54,7 +54,6 @@ export function useSegredosDoSenna() {
       digitado = (digitado + evento.key.toLowerCase()).slice(-PALAVRA.length);
       if (digitado === PALAVRA) {
         digitado = '';
-        liberarTributo();
         mostrar({
           texto: t.digitou,
           link: { para: '/garagem?pintura=senna', texto: t.garagem },
@@ -97,7 +96,6 @@ export function useSegredosDoSenna() {
     cliques.current = [...cliques.current.filter((quando) => agora - quando < 1500), agora];
     if (cliques.current.length >= 3) {
       cliques.current = [];
-      liberarTributo();
       mostrar({ texto: t.titulos, link: { para: '/senna', texto: t.pagina } });
     }
   }, [mostrar, t]);

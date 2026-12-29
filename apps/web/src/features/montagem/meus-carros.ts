@@ -4,7 +4,14 @@ import {
   carroMontadoSchema,
   type CarroMontadoDTO,
   completarVagas,
+  type EscaladosDTO,
+  escaladosSchema,
+  type Categoria,
+  decalquesDeTexto,
+  type DecalquesDTO,
+  decalquesParaTexto,
   LIMITE_DE_CARROS,
+  soComOQueTem,
 } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,6 +39,8 @@ const CHAVE = 'drs:meus-carros';
 export interface MeusCarros {
   vagas: (CarroMontadoDTO | null)[];
   exposto: number | null;
+  /** A vaga que corre em cada liga (sem: o jogo escolhe). */
+  escalados?: EscaladosDTO | undefined;
 }
 
 function vazia(): MeusCarros {
@@ -46,15 +55,23 @@ function lerMeusCarros(): MeusCarros {
       return vazia();
     }
 
-    const { vagas, exposto } = salvo as Partial<MeusCarros>;
+    const { vagas, exposto, escalados } = salvo as Partial<MeusCarros>;
     const lidas = vazia().vagas.map((_, indice) => {
       const lido = carroMontadoSchema.safeParse(Array.isArray(vagas) ? vagas[indice] : null);
-      return lido.success ? lido.data : null;
+      if (!lido.success) return null;
+      // Sem conta não há baú: o que é prêmio não fica no carro.
+      return lido.data.godMode ? lido.data : soComOQueTem(lido.data, null);
     });
     const primeiro = lidas.findIndex(Boolean);
     const valido = typeof exposto === 'number' && lidas[exposto] ? exposto : null;
 
-    return { vagas: lidas, exposto: valido ?? (primeiro === -1 ? null : primeiro) };
+    const escala = escaladosSchema.safeParse(escalados);
+
+    return completarVagas({
+      vagas: lidas,
+      exposto: valido ?? (primeiro === -1 ? null : primeiro),
+      ...(escala.success ? { escalados: escala.data } : {}),
+    });
   } catch {
     return vazia();
   }
@@ -79,9 +96,13 @@ export function carroDaMontagem(
   godMode = false,
   ajustes: Ajustes = {},
   acerto: AcertoDoCarro | null = null,
+  decalques: DecalquesDTO | null = null,
+  capacete: string | null = null,
 ): CarroMontadoDTO {
   // Os ajustes (ajuste-reta=100) vão junto com as peças; só valem no god mode.
   const parametros = paraParametros(equipe, montagem, tinta, volante, godMode ? ajustes : {});
+  // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
+  const adesivos = decalquesDeTexto(decalquesParaTexto(decalques));
   const pecas: Record<string, string> = {};
 
   for (const [chave, valor] of parametros) {
@@ -99,6 +120,8 @@ export function carroDaMontagem(
     volante: parametros.get('volante'),
     ...(godMode ? { godMode: true as const } : {}),
     ...(acerto ? { acerto } : {}),
+    ...(adesivos ? { decalques: adesivos } : {}),
+    ...(capacete ? { capacete } : {}),
   };
 }
 
@@ -108,6 +131,9 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
 
   if (carro.pintura) parametros.set('pintura', carro.pintura);
   if (carro.volante) parametros.set('volante', carro.volante);
+  const adesivos = decalquesParaTexto(carro.decalques);
+  if (adesivos) parametros.set('adesivos', adesivos);
+  if (carro.capacete) parametros.set('capacete', carro.capacete);
   if (carro.acerto) parametros.set('acerto', textoDoAcerto(carro.acerto));
 
   return parametros;
@@ -131,7 +157,7 @@ function comCarro(
   const vagas = [...atual.vagas];
   vagas[vaga] = carro;
 
-  return { vagas, exposto: expor ? vaga : (atual.exposto ?? vaga) };
+  return { ...atual, vagas, exposto: expor ? vaga : (atual.exposto ?? vaga) };
 }
 
 function comExposto(atual: MeusCarros, vaga: number): MeusCarros {
@@ -143,7 +169,18 @@ function semCarro(atual: MeusCarros, vaga: number): MeusCarros {
   vagas[vaga] = null;
   const exposto = atual.exposto === vaga ? vagas.findIndex(Boolean) : atual.exposto;
 
-  return { vagas, exposto: exposto === -1 ? null : exposto };
+  // completarVagas tira da escala o carro que saiu.
+  return completarVagas({ ...atual, vagas, exposto: exposto === -1 ? null : exposto });
+}
+
+/** Põe o carro na primeira vaga livre e no perfil. Sem vaga, nada muda. */
+function comNovoExposto(atual: MeusCarros, carro: CarroMontadoDTO): MeusCarros {
+  const ja = atual.vagas.findIndex(
+    (item) => item?.carro !== undefined && item.carro === carro.carro,
+  );
+  const vaga = ja === -1 ? atual.vagas.indexOf(null) : ja;
+  if (vaga === -1) return atual;
+  return ja === -1 ? comCarro(atual, vaga, carro, true) : comExposto(atual, vaga);
 }
 
 /** Os carros deste navegador entram nas vagas livres da conta. */
@@ -160,7 +197,7 @@ function juntarNaConta(conta: MeusCarros, navegador: MeusCarros): MeusCarros {
 
   const primeiro = vagas.findIndex(Boolean);
 
-  return { vagas, exposto: conta.exposto ?? (primeiro === -1 ? null : primeiro) };
+  return { ...conta, vagas, exposto: conta.exposto ?? (primeiro === -1 ? null : primeiro) };
 }
 
 function useCarrosDoNavegador() {
@@ -259,6 +296,38 @@ export function useMeusCarros() {
       (vaga: number) => void mudar((atual) => semCarro(atual, vaga)).catch(() => undefined),
       [mudar],
     ),
+    /** O carro desta vaga passa a correr por você na liga. */
+    escalar: useCallback(
+      (vaga: number, liga: Categoria) =>
+        void mudar((atual) => ({
+          ...atual,
+          escalados: { ...atual.escalados, [liga]: vaga },
+        })).catch(() => undefined),
+      [mudar],
+    ),
+    /** Um carro da coleção vai para uma vaga livre e para o perfil, num toque. */
+    exporDaColecao: useCallback(
+      (carro: CarroMontadoDTO) => mudar((atual) => comNovoExposto(atual, carro)),
+      [mudar],
+    ),
+    /**
+     * Um carro da coleção passa a correr pela pessoa na liga dele, sem sair do perfil quem
+     * está lá. Devolve a vaga do carro (-1: a garagem está cheia).
+     */
+    correrCom: useCallback(
+      async (carro: CarroMontadoDTO, liga: Categoria) => {
+        let vaga = -1;
+        await mudar((atual) => {
+          const ja = atual.vagas.findIndex((item) => item?.carro === carro.carro);
+          vaga = ja === -1 ? atual.vagas.indexOf(null) : ja;
+          if (vaga === -1) return atual;
+          const nova = ja === -1 ? comCarro(atual, vaga, carro) : atual;
+          return { ...nova, escalados: { ...nova.escalados, [liga]: vaga } };
+        });
+        return vaga;
+      },
+      [mudar],
+    ),
     /** Desfaz uma exclusão: o carro volta para a vaga, e para o perfil se estava exposto. */
     restaurar: useCallback(
       (vaga: number, carro: CarroMontadoDTO, estavaExposto: boolean) =>
@@ -268,7 +337,7 @@ export function useMeusCarros() {
           if (destino === -1) return atual;
           const vagas = [...atual.vagas];
           vagas[destino] = carro;
-          return { vagas, exposto: estavaExposto ? destino : (atual.exposto ?? destino) };
+          return { ...atual, vagas, exposto: estavaExposto ? destino : (atual.exposto ?? destino) };
         }).catch(() => undefined),
       [mudar],
     ),

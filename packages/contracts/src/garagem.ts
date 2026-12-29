@@ -1,3 +1,6 @@
+import { decalquesSchema } from './decalques.js';
+import { textoDoCapaceteSchema } from './capacete.js';
+import { textoDoKitSchema } from './kit.js';
 import { pinturaGuardavel } from './sua-pintura.js';
 import { z } from 'zod';
 
@@ -83,7 +86,7 @@ export const TETO_DE_GASTOS = 15;
 export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 68, 2: 70, 3: 73 };
 
 /** Quantos carros cada pessoa pode guardar na garagem dela. */
-export const LIMITE_DE_CARROS = 5;
+export const LIMITE_DE_CARROS = 12;
 
 export const REGRAS_DAS_EQUIPES: readonly RegraDaEquipe[] = [
   { id: 'mclaren', tecnologia: 3, motor: { proprio: false, fabricante: 'Mercedes' } },
@@ -664,12 +667,20 @@ export const carroMontadoSchema = z.object({
     ano: z.literal(ANOS_DE_BASE),
     equipe: z.string().min(1).max(40),
   }),
+  /** O carro da coleção (`carro:…`, em carros.ts). Sem ele, é o F1 de 2026 da equipe da base. */
+  carro: z.string().max(60).optional(),
   pecas: z
     .record(z.string().max(40), z.string().max(40))
     .refine((pecas) => Object.keys(pecas).length <= 40, { error: 'Peças demais.' }),
   /** Uma pintura especial (id) ou "sua pintura" (código; veja sua-pintura.ts). */
   pintura: z.string().max(60).nullable().refine(pinturaGuardavel, { error: 'Pintura inválida.' }),
   volante: z.string().max(40).nullable(),
+  /** Os adesivos colados no carro (sem: só as marcas de fábrica). */
+  decalques: decalquesSchema.optional(),
+  /** As peças trocadas do veículo da coleção (veja kit.ts); só visual. */
+  kit: textoDoKitSchema.optional(),
+  /** O capacete ganho nos baús (sem ele: o do piloto do carro); só visual. */
+  capacete: textoDoCapaceteSchema.optional(),
   /** Montado no god mode: qualquer peça, sem teto nem nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),
   /** O acerto para a corrida (asa, altura e suspensão), feito na aba Acerto da garagem. */
@@ -716,7 +727,23 @@ export function carroDentroDaRegra(carro: CarroMontadoDTO) {
   );
 }
 
-/** As vagas da pessoa e qual carro fica exposto no perfil. */
+/**
+ * O carro que corre por você em cada liga (a vaga da garagem). É separado do
+ * exposto: quem está no Kart e expõe um carro lendário continua sendo sorteado
+ * com o carro de corrida. As ligas são as CATEGORIAS de categorias.ts.
+ */
+export const escaladosSchema = z.partialRecord(
+  z.enum(['KART', 'F4', 'F3', 'F2', 'F1']),
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(LIMITE_DE_CARROS - 1),
+);
+
+export type EscaladosDTO = z.infer<typeof escaladosSchema>;
+
+/** As vagas da pessoa, qual carro fica exposto no perfil e qual corre em cada liga. */
 export const garagemDoUsuarioSchema = z
   .object({
     // Aceita menos vagas: garagens guardadas quando o limite era 2 continuam
@@ -728,6 +755,7 @@ export const garagemDoUsuarioSchema = z
       .min(0)
       .max(LIMITE_DE_CARROS - 1)
       .nullable(),
+    escalados: escaladosSchema.optional(),
   })
   .refine(({ vagas, exposto }) => exposto === null || (vagas[exposto] ?? null) !== null, {
     error: 'O carro exposto precisa estar numa vaga.',
@@ -740,10 +768,21 @@ export function garagemVazia(): GaragemDoUsuarioDTO {
   return { vagas: Array.from({ length: LIMITE_DE_CARROS }, () => null), exposto: null };
 }
 
-/** A garagem com todas as vagas: as que faltam (garagem antiga, de 2) entram livres. */
+/**
+ * A garagem com todas as vagas: as que faltam (garagem antiga, de 2) entram
+ * livres. Quem estava escalado numa vaga que ficou livre sai da escalação.
+ */
 export function completarVagas(garagem: GaragemDoUsuarioDTO): GaragemDoUsuarioDTO {
+  const { escalados, ...resto } = garagem;
+  const vagas = Array.from(
+    { length: LIMITE_DE_CARROS },
+    (_, indice) => garagem.vagas[indice] ?? null,
+  );
+  const validos = Object.entries(escalados ?? {}).filter(([, vaga]) => vagas[vaga]);
+
   return {
-    ...garagem,
-    vagas: Array.from({ length: LIMITE_DE_CARROS }, (_, indice) => garagem.vagas[indice] ?? null),
+    ...resto,
+    vagas,
+    ...(validos.length > 0 ? { escalados: Object.fromEntries(validos) as EscaladosDTO } : {}),
   };
 }

@@ -28,7 +28,9 @@ beforeEach(() => {
         return HttpResponse.json({
           apelido: 'Mello',
           desde: '2026-12-08T12:00:00.000Z',
+          nivel: 7,
           carro: carro('ferrari', 'Rossa', { pneus: 'macio' }),
+          visual: { titulo: 'rei-da-chuva', borda: 'ouro' },
         });
       }
 
@@ -60,15 +62,57 @@ describe('perfil aberto', () => {
   it('mostra o apelido, o carro exposto, a nota e o link para montar um igual', async () => {
     renderizar('/perfil/@mello');
 
-    expect(await screen.findByRole('heading', { level: 1, name: '@Mello' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: '@Mello Nível 7' })).toBeVisible();
+    expect(screen.getByText('Nível 7')).toBeVisible();
     expect(screen.getByText('Na garagem desde dezembro de 2026')).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: /Rossa/ })).toHaveTextContent('Ferrari');
+    expect(screen.getByText('Rei da chuva')).toBeVisible();
+    expect(screen.queryByText('Trocar título e borda')).toBeNull();
     expect(screen.getByText('Nota geral')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Montar um igual' })).toHaveAttribute(
       'href',
       '/garagem?equipe=ferrari&pneus=macio',
     );
     expect(screen.getByRole('button', { name: 'Compartilhar o link' })).toBeVisible();
+  });
+
+  it('no próprio perfil, troca o título que já ganhou e vê como ganhar os outros', async () => {
+    localStorage.setItem('drs:conectado', '1');
+    let inventario: Record<string, unknown> = { pecas: {}, bases: [] };
+    const pedidos: unknown[] = [];
+    const carteira = () => ({ creditos: 0, pontos: 0, godMode: false, inventario });
+    servidor.use(
+      http.get('*/api/conta/get-session', () =>
+        HttpResponse.json({
+          user: { id: 'u1', username: 'mello', emailVerified: true },
+          session: {},
+        }),
+      ),
+      http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: false, ligado: false })),
+      http.get('*/api/conta/carteira', () => HttpResponse.json(carteira())),
+      http.get('*/api/conta/progresso', () => HttpResponse.json({ nivel: 6 })),
+      http.post('*/api/conta/diario/visual', async ({ request }) => {
+        const visual = (await request.json()) as object;
+        pedidos.push(visual);
+        inventario = { ...inventario, visual };
+        return HttpResponse.json({ carteira: carteira(), diario: null });
+      }),
+    );
+    const { usuario } = renderizar('/perfil/@mello');
+
+    await usuario.click(await screen.findByText('Trocar título e borda'));
+    const titulos = screen.getByRole('group', { name: 'Título' });
+    expect(within(titulos).getByRole('button', { name: 'Promessa' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(titulos).getByRole('button', { name: /^Titular.*Nível 10/ })).toBeDisabled();
+    await usuario.click(within(titulos).getByRole('button', { name: 'Novato' }));
+
+    expect(pedidos).toEqual([{ titulo: 'novato', borda: 'bronze' }]);
+    expect(
+      await within(titulos).findByRole('button', { name: 'Novato', pressed: true }),
+    ).toBeVisible();
   });
 
   it('avisa quando o perfil não tem carro exposto', async () => {

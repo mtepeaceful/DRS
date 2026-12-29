@@ -2,6 +2,7 @@ import {
   type AberturaDTO,
   atualizarTimers,
   type CarteiraDTO,
+  COSMETICO_DO_SENNA,
   HORA,
   type InventarioDTO,
   oficinaVazia,
@@ -19,10 +20,12 @@ const AGORA = Date.UTC(2030, 5, 10, 18);
 const CHAVE = 'asa-dianteira:carga';
 
 let carteira: CarteiraDTO;
+let abertura: AberturaDTO;
 let vagas: unknown[];
+let convites: unknown[];
 let pedidos: { caminho: string; corpo: unknown }[];
 
-const abertura: AberturaDTO = {
+const SO_UMA_PECA: AberturaDTO = {
   bau: 'diario',
   garantida: null,
   cartas: [
@@ -74,7 +77,7 @@ function entrar() {
       const acao = String(params.acao);
       pedidos.push({ caminho: acao, corpo: await request.json() });
       const { diario } = atualizarTimers(carteira.inventario, { usuario: 'u1', agora: AGORA });
-      const resposta = { abertura: null, premio: null } as Partial<RespostaDiariaDTO>;
+      const resposta = { abertura: null, premio: null, giro: null } as Partial<RespostaDiariaDTO>;
       if (acao === 'check-in') {
         carteira = { ...carteira, creditos: carteira.creditos + 60 };
         const checkIn = { dia: 1, ultimo: '2030-06-10', sequencia: 1 };
@@ -83,8 +86,29 @@ function entrar() {
       } else if (acao === 'bau') {
         mudar({ diario: { ...diario, bauGratis: AGORA } });
         resposta.abertura = abertura;
+      } else if (acao === 'evento') {
+        const evento = { semana: '2030-06-10', feito: 10, pegos: 3 };
+        mudar({ diario: { ...diario, evento } });
+        resposta.premio = { tipo: 'trofeus', quantos: 2 };
+      } else if (acao === 'girar') {
+        const garantia = { lendaria: 0, mitica: 1 };
+        mudar({ piloto: { trofeus: 0, tokens: { verstappen: 1 }, emUso: 'verstappen', garantia } });
+        resposta.giro = { token: 'verstappen', nivel: 1, resultado: 'novo', fragmentos: 0 };
       }
       return HttpResponse.json({ ...resposta, carteira, diario: painel() });
+    }),
+    http.get('*/api/conta/trocas', () => HttpResponse.json({ restamHoje: 3, abertas: convites })),
+    http.get('*/api/conta/trocas/amigo/:apelido', () =>
+      HttpResponse.json({ apelido: 'Ana', pecas: ['freios:ventilados'] }),
+    ),
+    http.post('*/api/conta/trocas', async ({ request }) => {
+      pedidos.push({ caminho: 'trocas', corpo: await request.json() });
+      return HttpResponse.json({ restamHoje: 3, abertas: convites });
+    }),
+    http.post('*/api/conta/trocas/:id/:resposta', ({ params }) => {
+      pedidos.push({ caminho: `${String(params.id)}/${String(params.resposta)}`, corpo: {} });
+      convites = [];
+      return HttpResponse.json(carteira);
     }),
     http.post('*/api/conta/loja/evoluir', async ({ request }) => {
       pedidos.push({ caminho: 'evoluir', corpo: await request.json() });
@@ -101,7 +125,9 @@ function entrar() {
 beforeEach(() => {
   localStorage.clear();
   pedidos = [];
+  abertura = SO_UMA_PECA;
   vagas = [null, null];
+  convites = [];
   carteira = {
     creditos: 800,
     pontos: 0,
@@ -157,6 +183,52 @@ describe('peças e baús', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(cartao).getByText(/^(24:00:00|23:59:\d\d)$/)).toBeVisible();
     expect(pedidos).toEqual([{ caminho: 'bau', corpo: { tipo: 'diario' } }]);
+  });
+
+  it('o item do baú vem com "Usar agora", e o carro do Senna ganha a tela dele', async () => {
+    entrar();
+    abertura = {
+      bau: 'diario',
+      garantida: 'mitica',
+      cartas: [
+        {
+          tipo: 'cosmetico',
+          id: 'decalque:raio',
+          raridade: 'comum',
+          repetida: false,
+          fragmentos: 0,
+        },
+        {
+          tipo: 'cosmetico',
+          id: COSMETICO_DO_SENNA,
+          raridade: 'mitica',
+          repetida: false,
+          fragmentos: 0,
+        },
+      ],
+    };
+    const { usuario } = renderizar('/oficina');
+
+    const cartao = (await screen.findByRole('heading', { name: 'Baú grátis' })).closest(
+      'article',
+    ) as HTMLElement;
+    await usuario.click(within(cartao).getByRole('button', { name: 'Pegar' }));
+
+    const revelacao = await screen.findByRole(
+      'region',
+      { name: 'Pintura do Senna' },
+      { timeout: 4000 },
+    );
+    expect(within(revelacao).getByRole('link', { name: 'Usar agora' })).toHaveAttribute(
+      'href',
+      '/personalizar',
+    );
+    await usuario.click(within(revelacao).getByRole('button', { name: 'Ver as outras cartas' }));
+
+    const janela = screen.getByRole('dialog', { name: 'Baú grátis' });
+    expect(within(janela).queryByRole('region', { name: 'Pintura do Senna' })).toBeNull();
+    expect(within(janela).getByText('Raio')).toBeVisible();
+    expect(within(janela).getAllByRole('link', { name: /^Usar agora/ })).toHaveLength(2);
   });
 
   it('melhora a peça com as cartas cheias', async () => {
@@ -222,5 +294,69 @@ describe('peças e baús', () => {
     await usuario.click(compras[0] as HTMLElement);
 
     expect(pedidos).toEqual([{ caminho: 'oferta', corpo: { id: primeira?.id } }]);
+  });
+
+  it('o último prêmio do evento da semana dá troféus para a roleta', async () => {
+    entrar();
+    const { diario } = atualizarTimers(carteira.inventario, { usuario: 'u1', agora: AGORA });
+    mudar({ diario: { ...diario, evento: { semana: '2030-06-10', feito: 999, pegos: 2 } } });
+    const { usuario } = renderizar('/oficina');
+
+    const evento = await screen.findByRole('article', { name: 'Evento da semana' });
+    await usuario.click(within(evento).getByRole('button', { name: 'Pegar' }));
+
+    expect(await screen.findByText('+2 troféus!')).toBeInTheDocument();
+    expect(within(evento).getByText('Tudo seu! Segunda tem outro.')).toBeVisible();
+    expect(pedidos).toEqual([{ caminho: 'evento', corpo: {} }]);
+  });
+
+  it('gira a roleta, ganha o piloto e ele já fica no carro', async () => {
+    entrar();
+    const { usuario } = renderizar('/oficina');
+
+    await usuario.click(await screen.findByRole('tab', { name: /^Pilotos/ }));
+    await usuario.click(screen.getByRole('button', { name: /^Girar/ }));
+
+    const janela = await screen.findByRole('dialog', { name: 'Roleta dos pilotos' });
+    expect(await within(janela).findByText('PILOTO NOVO!', {}, { timeout: 4000 })).toBeVisible();
+    expect(within(janela).getByText('+5 Velocidade')).toBeVisible();
+    await usuario.click(within(janela).getByRole('button', { name: 'Continuar' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /No carro: Max Verstappen/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Girar/ })).toBeDisabled();
+  });
+
+  it('convida um amigo para trocar cartas e aceita o convite dele', async () => {
+    entrar();
+    mudar({ oficina: { ...oficinaVazia(), cartas: { [CHAVE]: 7 } } });
+    convites = [{ id: 'c1', minha: false, amigo: 'Bia', da: CHAVE, recebe: 'freios:ventilados' }];
+    const { usuario } = renderizar('/oficina');
+
+    await usuario.click(await screen.findByRole('tab', { name: /^Trocas/ }));
+    await usuario.type(screen.getByRole('textbox', { name: 'Apelido do amigo' }), '@ana');
+    await usuario.click(screen.getByRole('button', { name: 'Ver cartas' }));
+    const recebe = await screen.findByRole('group', { name: 'Você recebe' });
+    await usuario.click(within(screen.getByRole('group', { name: 'Você dá' })).getByRole('button'));
+    await usuario.click(within(recebe).getByRole('button'));
+    await usuario.click(screen.getByRole('button', { name: 'Mandar convite' }));
+    expect(await screen.findByText('Convite enviado!')).toBeInTheDocument();
+
+    expect(screen.getByText('@Bia quer trocar!')).toBeVisible();
+    await usuario.click(screen.getByRole('button', { name: 'Trocar' }));
+    expect(await screen.findByText('Nenhum convite ainda.')).toBeVisible();
+    expect(pedidos).toEqual([
+      { caminho: 'trocas', corpo: { apelido: 'Ana', da: CHAVE, quer: 'freios:ventilados' } },
+      { caminho: 'c1/aceitar', corpo: {} },
+    ]);
+  });
+
+  it('a loja vende o baú diamante só para quem tem créditos', async () => {
+    entrar();
+    const { usuario } = renderizar('/oficina');
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Loja do dia' }));
+    expect(screen.getByText('15 cartas, 1 lendária e 1 troféu')).toBeVisible();
+    expect(screen.getByRole('button', { name: /CR: Baú diamante/ })).toBeDisabled();
   });
 });

@@ -5,7 +5,6 @@ import {
   type JornadaDTO,
   type PedidoDeCarreiraDTO,
   type PedidoDeSalaDTO,
-  type ProgressoDTO,
   type SalaCriadaDTO,
   type DesafioDTO,
   desafioSchema,
@@ -21,6 +20,7 @@ import { useCallback } from 'react';
 import { buscar } from '../../shared/api/http';
 import { pedir } from '../conta/api';
 import { CHAVE_DA_CARTEIRA, CHAVE_DO_DIARIO } from '../montagem/loja';
+import { CHAVE_DO_PROGRESSO } from './progresso';
 
 /** Quando a corrida no servidor termina, o saldo que veio no resultado já vale para a carteira. */
 export function useAtualizarCarteira() {
@@ -111,19 +111,6 @@ export function useCarreira(conectado: boolean) {
     queryKey: CHAVE_DA_CARREIRA,
     queryFn: async () =>
       (await pedir<{ carreira: CarreiraDoJogoDTO | null }>('/carreira')).carreira,
-    enabled: conectado,
-    staleTime: 15_000,
-    retry: false,
-  });
-}
-
-const CHAVE_DO_PROGRESSO = ['conta', 'progresso'] as const;
-
-/** O nível, a sequência de dias e as missões do dia (só com conta). */
-export function useProgresso(conectado: boolean) {
-  return useQuery({
-    queryKey: CHAVE_DO_PROGRESSO,
-    queryFn: () => pedir<ProgressoDTO>('/progresso'),
     enabled: conectado,
     staleTime: 15_000,
     retry: false,

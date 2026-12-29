@@ -15,8 +15,10 @@ import {
   regraDaPeca,
   semRetornoDecrescente,
 } from './garagem.js';
+import { conjuntosDaMontagem } from './conjuntos.js';
 import { diarioSchema } from './diario.js';
 import { bonusDaRaridade, DADOS_DA_RARIDADE, oficinaSchema, raridadeEmUso } from './raridade.js';
+import { estadoDoPilotoSchema } from './tokens.js';
 
 /**
  * A economia da garagem: Créditos DRS (CR), fictícios e nunca vendidos por
@@ -102,6 +104,10 @@ export const inventarioSchema = z.object({
   diario: diarioSchema.optional(),
   /** Pinturas, acabamentos e decalques que saíram dos baús: o id e quantos. */
   colecao: z.record(z.string().max(60), z.number().int().min(1)).optional(),
+  /** Os troféus e os tokens de piloto (sem ele: os de quem chega). */
+  piloto: estadoDoPilotoSchema.optional(),
+  /** O título e a borda escolhidos para o perfil (titulos.ts confere). */
+  visual: z.object({ titulo: z.string().max(30), borda: z.string().max(30) }).optional(),
 });
 
 export type InventarioDTO = z.infer<typeof inventarioSchema>;
@@ -224,6 +230,13 @@ export function atributosComEvolucoes(
     }
   }
 
+  // Peças da mesma equipe juntas somam no atributo forte dela.
+  for (const { atributo, bonus } of conjuntosDaMontagem(montagem)) {
+    if (bonus > 0) {
+      valores[atributo] = comRetornoDecrescente(semRetornoDecrescente(valores[atributo]) + bonus);
+    }
+  }
+
   for (const atributo of ATRIBUTOS_DO_CARRO) {
     valores[atributo] = Math.min(100, Math.max(0, valores[atributo]));
   }
@@ -264,7 +277,11 @@ export function problemaNoInventario(
     return null;
   }
 
-  if (!baseLiberada(inventario, carro.base.equipe)) {
+  // O carro da coleção não usa a base da equipe: precisa estar na coleção.
+  const temOCarro = carro.carro
+    ? (inventario.colecao?.[carro.carro] ?? 0) > 0
+    : baseLiberada(inventario, carro.base.equipe);
+  if (!temOCarro) {
     return { tipo: 'base', equipe: carro.base.equipe };
   }
 
@@ -296,7 +313,7 @@ export function inventarioDosCarros(carros: readonly (CarroMontadoDTO | null)[])
       continue;
     }
 
-    if (!inventario.bases.includes(carro.base.equipe)) {
+    if (!carro.carro && !inventario.bases.includes(carro.base.equipe)) {
       inventario.bases.push(carro.base.equipe);
     }
 

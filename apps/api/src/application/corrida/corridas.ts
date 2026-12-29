@@ -21,6 +21,7 @@ import {
   carroParaCorrida,
   carrosOficiais,
   climasDaCorrida,
+  bonusDoToken,
   circuitoDaCorrida,
   type DecisaoDaVolta,
   DESAFIOS_PREMIADOS_POR_DUPLA,
@@ -42,7 +43,22 @@ import {
   PLANOS_DE_PNEUS,
   paraLargada,
   pneuDoClima,
-  pontosDaCorrida,
+  pontosDepoisDaCorrida,
+  avisoDoCarro,
+  type Categoria,
+  garagemVazia,
+  pilotosDaLiga,
+  quemCorre,
+  sementeDoGridDoMes,
+  categoriaNaPista,
+  carroDoMontado,
+  carroEscalado,
+  carroPorId,
+  divisaoDaCategoria,
+  divisaoDosPontos,
+  type ModoDaCorrida,
+  type Rank,
+  rankDosPontos,
   parteDoTamanho,
   premioDaCorrida,
   problemaNoInventario,
@@ -145,6 +161,17 @@ const RELOGIO_DE_VERDADE: Relogio = { agora: () => new Date(), sortear: Math.ran
 
 /** Sem pedir volta por este tempo, a corrida termina sozinha no piloto automático. */
 export const MINUTOS_PARADA = 10;
+
+/** O carro com os pontos do token de piloto em uso (o do Senna só vale com chuva na corrida). */
+function comOToken<C extends Pick<CarroNaCorrida, 'atributos'>>(
+  carro: C,
+  inventario: InventarioDTO | null,
+  chove: boolean,
+): C {
+  const bonus = bonusDoToken(inventario?.piloto, chove);
+  if (Object.keys(bonus).length === 0) return carro;
+  return { ...carro, atributos: comMaestria(carro.atributos, bonus) as C['atributos'] };
+}
 
 /** Confere o carro antes da largada: peças compradas, base liberada e teto. */
 export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: InventarioDTO) {
@@ -322,6 +349,7 @@ export class Corridas {
       clima: sessao.clima,
       grid: sessao.largada.grid ?? undefined,
       luzes: { reacoes: sessao.largada.reacoes },
+      jogadores: [0],
     };
   }
 
@@ -335,16 +363,49 @@ export class Corridas {
     return circuito;
   }
 
-  /** O carro da vaga, conferido e pronto para correr, com o inventário do dono. */
-  protected async carroDaVaga(usuarioId: string, vaga: number) {
-    const garagem = await this.garagens.buscar(usuarioId);
-    const carro = garagem?.vagas[vaga] ?? null;
-
-    if (!carro) {
-      throw new ErroDaGaragem(422, 'VAGA_VAZIA', 'Guarde um carro nessa vaga antes de correr.');
+  /**
+   * O rank da pessoa. É um só: quem subiu pela carreira ganha os pontos da liga,
+   * e quem chegou nos pontos abre a divisão da carreira.
+   */
+  private async rankDe(usuarioId: string): Promise<Rank> {
+    const jornada = await this.guardadas?.jornada(usuarioId);
+    const pontos = jornada
+      ? await this.loja.acompanharACarreira(usuarioId, jornada.divisao)
+      : (await this.loja.carteira(usuarioId)).pontos;
+    const { id: divisao } = divisaoDosPontos(pontos);
+    if (this.guardadas && divisao !== DIVISOES_DA_CARREIRA[0]) {
+      await this.liberarDivisao(usuarioId, divisao);
     }
+    return rankDosPontos(pontos);
+  }
 
-    const { inventario } = await this.loja.carteira(usuarioId);
+  /**
+   * O carro da vaga, conferido e pronto para correr, com o inventário do dono.
+   * Carro de rank mais alto não corre. Numa corrida de outra liga (ou contra um
+   * carro de outra `categoria`), quem corre é o escalado dela.
+   */
+  protected async carroDaVaga(
+    usuarioId: string,
+    vaga: number,
+    modo: ModoDaCorrida = 'treino',
+    { divisao, categoria }: { divisao?: DivisaoDaCarreira; categoria?: Categoria } = {},
+  ) {
+    // Sem carro guardado, corre o da liga (quemCorre).
+    const garagem = (await this.garagens.buscar(usuarioId)) ?? garagemVazia();
+
+    const { inventario, pontos } = await this.loja.carteira(usuarioId);
+    const rank = rankDosPontos(pontos);
+    const { pronto } = this.loja;
+    const escolha = quemCorre(garagem, vaga, rank, modo, {
+      ...(divisao ? { divisao } : {}),
+      ...(categoria ? { categoria } : {}),
+      inventario,
+      pronto,
+    });
+    if (!escolha.carro) {
+      throw new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao));
+    }
+    const { carro } = escolha;
     conferirCarroParaCorrer(carro, inventario);
 
     return { carro, inventario };
@@ -367,16 +428,49 @@ export class Corridas {
     return this.guardadas;
   }
 
-  /** Um carro de outra pessoa que pode correr: base existe e cabe nas regras do dono. */
-  private podeCorrer({ carro, inventario }: Candidato) {
-    return carro.godMode || !inventario || !problemaNoInventario(carro, inventario);
+  /**
+   * O carro com que outra pessoa corre nesta categoria: o escalado dela, nunca o
+   * exposto por ser exposto. Null se ela não tem um que caiba nas regras.
+   */
+  private carroDoOutro({ garagem, pontos, inventario }: Candidato, categoria: Categoria) {
+    const carro = carroEscalado(garagem, rankDosPontos(pontos), {
+      liga: categoria,
+      pronto: this.loja.pronto,
+    });
+    if (!carro) return null;
+    // O carro da liga vem de graça: ele pode ainda não estar na coleção guardada.
+    const gratis = carroDoMontado(carro)?.origem === 'liga';
+    return carro.godMode || gratis || !inventario || !problemaNoInventario(carro, inventario)
+      ? carro
+      : null;
+  }
+
+  /** Os pilotos do grid na categoria: os da F1 de verdade ou os da liga de base. */
+  oficiaisDaPista(
+    divisao: DivisaoDaCarreira,
+    circuito: CircuitoDaCorrida,
+    semente: number,
+    clima: Parameters<typeof carrosOficiais>[3],
+    jaNaPista: number,
+    sementeDoGrid = this.gridDoMes(),
+  ): { carro: CarroNaLargada; tela: CarroNaTela }[] {
+    return pilotosDaLiga(
+      { divisao, grid: this.grid.atual(), sementeDoGrid },
+      { circuito, semente, clima, jaNaPista },
+      this.loja.pronto,
+    );
   }
 
   /**
    * Sorteia o adversário entre quem tem pontos e nota parecidos. Se não houver,
-   * abre a faixa aos poucos, até qualquer carro exposto.
+   * abre a faixa aos poucos. Só entra quem corre com a mesma categoria.
    */
-  private async sortearAdversario(usuarioId: string, pontos: number, nota: number) {
+  private async sortearAdversario(
+    usuarioId: string,
+    pontos: number,
+    nota: number,
+    categoria: Categoria,
+  ) {
     const repositorio = this.repositorio();
     const faixas = [
       { pontos: FAIXA_DE_PONTOS, nota: FAIXA_DE_NOTA },
@@ -391,9 +485,11 @@ export class Corridas {
         pontosMaximos: pontos + faixa.pontos,
         limite: 50,
       });
-      const parecidos = candidatos.filter((candidato) => {
-        const ficha = fichaComInventario(candidato.carro, candidato.inventario);
-        return ficha && this.podeCorrer(candidato) && Math.abs(ficha.nota - nota) <= faixa.nota;
+      const parecidos = candidatos.flatMap((candidato) => {
+        const naPista = categoriaNaPista(rankDosPontos(candidato.pontos), this.loja.pronto);
+        const carro = naPista === categoria ? this.carroDoOutro(candidato, categoria) : null;
+        const ficha = carro && fichaComInventario(carro, candidato.inventario);
+        return ficha && Math.abs(ficha.nota - nota) <= faixa.nota ? [{ ...candidato, carro }] : [];
       });
 
       if (parecidos.length > 0) {
@@ -404,8 +500,12 @@ export class Corridas {
     return null;
   }
 
-  /** O carro exposto no perfil do amigo, pronto para correr. */
-  private async carroDoAmigo(usuarioId: string, apelido: string | undefined) {
+  /** O carro com que o amigo corre nesta categoria. */
+  private async carroDoAmigo(
+    usuarioId: string,
+    apelido: string | undefined,
+    categoria: Categoria = 'F1',
+  ) {
     const amigo = apelido
       ? await this.repositorio().candidatoDoPerfil(apelido.replace(/^@/, ''))
       : null;
@@ -418,16 +518,15 @@ export class Corridas {
       );
     }
 
+    const montado = amigo && this.carroDoOutro(amigo, categoria);
     const carro =
-      amigo && this.podeCorrer(amigo)
-        ? carroParaCorrida(amigo.usuarioId, amigo.carro, amigo.inventario, ESTRATEGIA_PADRAO)
-        : null;
+      montado && carroParaCorrida(amigo.usuarioId, montado, amigo.inventario, ESTRATEGIA_PADRAO);
 
     if (!amigo || !carro) {
       throw new ErroDaGaragem(
         404,
         'SEM_CARRO_EXPOSTO',
-        'Esse perfil não tem carro exposto para correr.',
+        'Esse perfil ainda não tem um carro para correr contra o seu.',
       );
     }
 
@@ -462,6 +561,7 @@ export class Corridas {
   /** Larga uma corrida ao vivo: o seu carro, os 22 pilotos oficiais e, se houver, outro usuário. */
   async largar(usuarioId: string, pedido: PedidoDeLargadaDTO): Promise<LargadaDTO> {
     await this.varrer();
+    if (pedido.modo !== 'treino') await this.rankDe(usuarioId);
 
     // Uma corrida por vez: a anterior (na memória ou guardada) termina no piloto automático.
     await this.restaurar(usuarioId);
@@ -504,6 +604,7 @@ export class Corridas {
       vaga = carreira.vaga;
     }
     let rival: { usuarioId: string; apelido: string | null; carro: CarroNaLargada } | null = null;
+    let inventarioDoRival: InventarioDTO | null = null;
 
     if (pedido.modo === 'link') {
       const desafio = await this.desafioValido(pedido.codigo ?? '');
@@ -530,30 +631,36 @@ export class Corridas {
       };
     }
 
-    if (pedido.modo === 'amigo') {
-      const amigo = await this.carroDoAmigo(usuarioId, pedido.apelido);
-      rival = { ...amigo, carro: paraLargada(amigo.carro, 'medio', 'normal') };
-    }
-
     // Na carreira corre sempre o carro travado quando ela começou.
     const { carro, inventario } = carreira?.carroGuardado
       ? {
           carro: carreira.carroGuardado,
           inventario: (await this.loja.carteira(usuarioId)).inventario,
         }
-      : await this.carroDaVaga(usuarioId, vaga);
+      : await this.carroDaVaga(usuarioId, vaga, pedido.modo, {
+          ...(carreira ? { divisao: carreira.divisao } : {}),
+          // No link, o carro do amigo já está escolhido: o seu acompanha.
+          ...(rival
+            ? { categoria: carroPorId(`carro:${rival.carro.veiculo}`)?.categoria ?? 'F1' }
+            : {}),
+        });
+    const categoria = carroDoMontado(carro)?.categoria ?? 'F1';
+    if (pedido.modo === 'amigo') {
+      const amigo = await this.carroDoAmigo(usuarioId, pedido.apelido, categoria);
+      rival = { ...amigo, carro: paraLargada(amigo.carro, 'medio', 'normal') };
+    }
     await this.conferirLimite(usuarioId);
     const semMaestria = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
     if (!semMaestria) {
       throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
     }
     // A maestria das peças soma no atributo forte de cada uma (o dobro na pista que combina).
-    const meu = this.comAMaestria(semMaestria, inventario, circuito);
+    const semToken = this.comAMaestria(semMaestria, inventario, circuito);
 
     if (pedido.modo === 'valendo') {
       const { pontos } = await this.loja.carteira(usuarioId);
       const nota = fichaComInventario(carro, inventario)?.nota ?? 0;
-      const sorteado = await this.sortearAdversario(usuarioId, pontos, nota);
+      const sorteado = await this.sortearAdversario(usuarioId, pontos, nota, categoria);
       const doSorteado =
         sorteado &&
         carroParaCorrida(
@@ -564,25 +671,25 @@ export class Corridas {
         );
       const carroDele =
         sorteado && doSorteado && this.comAMaestria(doSorteado, sorteado.inventario, circuito);
-      if (!sorteado || !carroDele) {
-        throw new ErroDaGaragem(
-          404,
-          'SEM_ADVERSARIO',
-          'Ainda não há outro carro exposto para correr. Chame um amigo!',
-        );
+      // Sem ninguém na liga, o adversário sai do grid (mais abaixo).
+      if (sorteado && carroDele) {
+        inventarioDoRival = sorteado.inventario;
+        rival = {
+          usuarioId: sorteado.usuarioId,
+          apelido: sorteado.apelido,
+          carro: paraLargada(carroDele, 'medio', 'normal'),
+        };
       }
-      rival = {
-        usuarioId: sorteado.usuarioId,
-        apelido: sorteado.apelido,
-        carro: paraLargada(carroDele, 'medio', 'normal'),
-      };
     }
 
     const semente = semana?.semente ?? novaSemente(this.relogio.sortear);
     const voltas =
       semana?.voltas ?? voltasDaCorrida(circuito.id, carreira ? 'normal' : pedido.tamanho);
     const clima = semana?.clima ?? (carreira ? 'pista' : (pedido.clima ?? 'pista'));
-    const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
+    const climas = climasDaCorrida(semente, circuito, voltas, clima);
+    const climaDaLargada = climas[0] ?? 'seco';
+    const chove = climas.some((daVolta) => daVolta !== 'seco');
+    const meu = comOToken(semToken, inventario, chove);
 
     const carros: CarroNaLargada[] = [
       {
@@ -596,29 +703,28 @@ export class Corridas {
       // O adversário larga com o pneu certo para o clima da largada.
       const certo = pneuDoClima(climaDaLargada);
       if (certo) rival.carro = { ...rival.carro, pneu: certo };
+      rival.carro = comOToken(rival.carro, inventarioDoRival, chove);
       carros.push(rival.carro);
       tela.push(carroNaTela(rival.carro, rival.apelido));
     }
 
-    // Na carreira abaixo da F1, o grid é o da divisão (o carro na pista é o da F1 parecida).
-    const daDivisao =
-      carreira && carreira.divisao !== 'f1'
-        ? gridDaDivisao(carreira.divisao, carreira.semente)
-        : null;
-    for (const oficial of carrosOficiais(
-      daDivisao?.grid ?? this.grid.atual(),
+    // Na carreira, o grid é o da divisão; nas outras corridas, ele acompanha o carro.
+    for (const oficial of this.oficiaisDaPista(
+      carreira?.divisao ?? divisaoDaCategoria(categoria),
       circuito,
       semente,
       climaDaLargada,
       carros.length,
+      carreira?.semente,
     )) {
-      const nomeDaEquipe = daDivisao?.nomesDasEquipes[oficial.equipe];
-      const carro = daDivisao
-        ? { ...oficial, equipe: daDivisao.pinturas[oficial.equipe] ?? oficial.equipe }
-        : oficial;
-      carros.push(carro);
-      tela.push({ ...carroNaTela(carro, null), ...(nomeDaEquipe ? { nomeDaEquipe } : {}) });
+      carros.push(oficial.carro);
+      tela.push(oficial.tela);
     }
+    const adversario = rival
+      ? 1
+      : pedido.modo === 'valendo'
+        ? this.maisParecido(carros, semente, circuito)
+        : null;
 
     const gp = carreira
       ? {
@@ -648,7 +754,7 @@ export class Corridas {
       luzes: { pedidas: false, apagouEm: null, feita: false },
       tela,
       corrida: null as unknown as CorridaAoVivo,
-      rival: rival ? 1 : null,
+      rival: adversario,
       rivalId: rival?.usuarioId ?? null,
       rivalApelido: rival?.apelido ?? null,
       decisoes: [],
@@ -670,7 +776,7 @@ export class Corridas {
       clima,
       carros: tela,
       voce: 0,
-      rival: rival ? 1 : null,
+      rival: adversario,
       voltasDaCorrida: [largada],
       preparacao: { classificacao: classificar, luzes: true },
       ...(gp ? { carreira: gp satisfies GpNaTelaDTO } : {}),
@@ -691,6 +797,18 @@ export class Corridas {
       ...carro,
       atributos: comMaestria(carro.atributos, bonus) as CarroNaCorrida['atributos'],
     };
+  }
+
+  /** O carro do grid com o ritmo mais perto do seu (o de índice 0). */
+  private maisParecido(carros: CarroNaLargada[], semente: number, circuito: CircuitoDaCorrida) {
+    const motor = new CorridaAoVivo({ semente, circuito, voltas: 12, carros });
+    const meu = motor.ritmoNaLargada(0);
+    return (
+      carros
+        .map((_, indice) => ({ indice, distancia: Math.abs(motor.ritmoNaLargada(indice) - meu) }))
+        .filter(({ indice }) => indice > 0)
+        .sort((a, b) => a.distancia - b.distancia)[0]?.indice ?? null
+    );
   }
 
   /**
@@ -1071,6 +1189,7 @@ export class Corridas {
       tipo === 'desafio' && rivalId
         ? await this.repositorio().dupla(usuarioId, rivalId, this.comecoDoDia())
         : null;
+    const rankAntes = await this.rankDe(usuarioId);
     const premiada = !dupla || dupla.recentes < DESAFIOS_PREMIADOS_POR_DUPLA;
     const gp = sessao.carreira ? await this.fecharGp(sessao) : null;
     const extra = gp?.bonus ?? 0;
@@ -1081,7 +1200,11 @@ export class Corridas {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
       const ganho =
         (premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje, parte) : 0) + extra;
-      const pontosGanhos = tipo === 'ranking' ? pontosDaCorrida(atual.pontos, venceu) : null;
+      const pontosGanhos =
+        tipo === 'ranking'
+          ? // Contra um piloto do computador, a corrida vale metade.
+            pontosDepoisDaCorrida(atual.pontos, venceu, rivalId === null) - atual.pontos
+          : null;
       const carteira = {
         ...atual,
         creditos: atual.creditos + ganho,
@@ -1113,7 +1236,7 @@ export class Corridas {
     if ((tipo === 'ranking' || tipo === 'desafio') && rival !== null) {
       ({ id } = await this.repositorio().guardar({
         tipo,
-        versao: 26,
+        versao: 28,
         clima: sessao.clima,
         circuito: sessao.circuito.id,
         semente: sessao.semente,
@@ -1133,6 +1256,15 @@ export class Corridas {
     const recompensas = await this.recompensar(usuarioId, corrida.historico, posicao);
     const oficina = await this.oficinaDaCorrida(sessao, posicao, gp?.fim.cumpriu ?? false);
     const jornada = await this.fecharJornada(sessao).catch(() => null);
+    const rank = await this.rankDe(usuarioId);
+    const subiuDeLiga =
+      rank === rankAntes
+        ? null
+        : await this.loja.festejarLiga(usuarioId, rank, this.relogio.sortear);
+    const piloto =
+      tipo === 'ranking' && rivalId === null && rival !== null
+        ? sessao.carros[rival]?.piloto?.nome
+        : undefined;
 
     return {
       id,
@@ -1153,6 +1285,8 @@ export class Corridas {
       ...(jornada ? { jornada } : {}),
       pontosGanhos: premio.pontosGanhos,
       adversario: sessao.rivalApelido,
+      ...(piloto ? { piloto } : {}),
+      ...(subiuDeLiga ? { subiuDeLiga } : {}),
       placar: dupla
         ? {
             voce: dupla.vitoriasDeA + (venceu ? 1 : 0),
@@ -1276,12 +1410,7 @@ export class Corridas {
       creditosDoDia: creditosDoDia + creditosDasConquistas,
     };
     await repositorio.guardarProgresso(usuarioId, novo);
-    if (creditos > 0) {
-      await this.loja.alterar(usuarioId, (atual) => ({
-        carteira: { ...atual, creditos: atual.creditos + creditos },
-        resultado: null,
-      }));
-    }
+    await this.loja.somarCorrida(usuarioId, { creditos, contagem });
 
     const porTipo = new Map<TipoDeConquista, { quantas: number; xp: number; creditos: number }>();
     for (const conquista of conquistas) {
@@ -1473,7 +1602,9 @@ export class Corridas {
             : (carreira.nomes[id]?.nome ?? (id === carreira.rival.id ? carreira.rival.nome : id)),
         equipe:
           id === 'voce'
-            ? (carreira.carroGuardado?.base.equipe ?? '')
+            ? ((carreira.carroGuardado?.carro
+                ? carreira.carroGuardado.nome
+                : carreira.carroGuardado?.base.equipe) ?? '')
             : (carreira.nomes[id]?.equipe ??
               (id === carreira.rival.id ? carreira.rival.equipe : '')),
         pontos: carreira.pontos[id] ?? 0,
@@ -1533,6 +1664,7 @@ export class Corridas {
   ) {
     const repositorio = this.repositorio();
     const ativa = await repositorio.carreiraAtiva(usuarioId);
+    await this.rankDe(usuarioId);
     const liberada = (await this.jornadaGuardada(usuarioId)).divisao;
     const divisao = pedido.divisao ?? liberada;
     if (
@@ -1552,7 +1684,9 @@ export class Corridas {
         'Você já tem uma carreira em andamento. Termine ou recomece.',
       );
     }
-    const { carro, inventario } = await this.carroDaVaga(usuarioId, pedido.vaga);
+    const { carro, inventario } = await this.carroDaVaga(usuarioId, pedido.vaga, 'carreira', {
+      divisao,
+    });
     const meu = carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
     if (!meu) {
       throw new ErroDaGaragem(422, 'BASE_NAO_LIBERADA', 'A base desse carro não existe.');
@@ -1621,18 +1755,19 @@ export class Corridas {
   }
 
   /**
-   * O piloto da F1 com o ritmo mais parecido com o do carro (o rival do mês
+   * O piloto da sua liga com o ritmo mais parecido com o do carro (o rival do mês
    * quando você não escolheu um amigo). Null sem carro ou sem grid.
    */
   private rivalDoGrid(
     carro: CarroNaLargada,
+    divisao: DivisaoDaCarreira,
     temporada: string,
     anteriores: RivalDTO['anteriores'],
   ) {
     const circuito = this.circuito('interlagos');
     const semente = 1 + (Number(temporada.replace('-', '')) % 1000);
-    const oficiais = carrosOficiais(this.grid.atual(), circuito, semente, 'seco', 1);
-    const carros = [carro, ...oficiais];
+    const oficiais = this.oficiaisDaPista(divisao, circuito, semente, 'seco', 1);
+    const carros = [carro, ...oficiais.map((oficial) => oficial.carro)];
     const motor = new CorridaAoVivo({ semente, circuito, voltas: 12, carros });
     const minha = motor.ritmoNaLargada(0);
     const perto = oficiais
@@ -1641,12 +1776,36 @@ export class Corridas {
         distancia: Math.abs(motor.ritmoNaLargada(indice + 1) - minha),
       }))
       .sort((a, b) => a.distancia - b.distancia)[0]?.oficial;
-    if (!perto?.piloto) return null;
+    const piloto = perto?.carro.piloto;
+    if (!piloto) return null;
     return rivalNovo(
-      { id: perto.piloto.id, nome: perto.piloto.nome, equipe: perto.equipe, tipo: 'piloto' },
+      {
+        id: piloto.id,
+        nome: piloto.nome,
+        equipe: perto.tela.nomeDaEquipe ?? perto.carro.equipe,
+        tipo: 'piloto',
+      },
       temporada,
       anteriores,
     );
+  }
+
+  /** O grid em que a pessoa corre fora da carreira: o da liga dela ou o da F1. */
+  private async divisaoNaPista(usuarioId: string) {
+    const { pontos } = await this.loja.carteira(usuarioId);
+    return divisaoDaCategoria(categoriaNaPista(rankDosPontos(pontos), this.loja.pronto));
+  }
+
+  /** Se o piloto corre no grid dessa divisão neste mês. */
+  private estaNoGrid(piloto: string, divisao: DivisaoDaCarreira) {
+    const grid =
+      divisao === 'f1' ? this.grid.atual() : gridDaDivisao(divisao, this.gridDoMes()).grid;
+    return grid.pilotos.some(({ id }) => id === piloto);
+  }
+
+  /** Os pilotos das ligas de base mudam uma vez por mês, junto com o rival. */
+  private gridDoMes() {
+    return sementeDoGridDoMes(this.relogio.agora());
   }
 
   /** O carro da primeira vaga, pronto para a pista (null sem carro). */
@@ -1670,12 +1829,15 @@ export class Corridas {
     const repositorio = this.repositorio();
     const temporada = temporadaDoRival(this.relogio.agora());
     const antes = await this.jornadaGuardada(usuarioId);
-    const virada = virarMesDoRival(antes.rival, temporada);
+    const divisao = await this.divisaoNaPista(usuarioId);
+    // Subiu de liga: o piloto antigo ficou para trás e o placar dele fecha agora.
+    const ficou = antes.rival?.tipo === 'piloto' && !this.estaNoGrid(antes.rival.id, divisao);
+    const virada = virarMesDoRival(antes.rival, temporada, ficou);
     let rival = virada.rival;
     if (!rival) {
       const primeiro = carro ? null : await this.carroDaPrimeiraVaga(usuarioId);
       const meu = carro ?? (primeiro ? paraLargada(primeiro.carro, 'medio', 'normal') : null);
-      rival = meu ? this.rivalDoGrid(meu, temporada, virada.anteriores) : null;
+      rival = meu ? this.rivalDoGrid(meu, divisao, temporada, virada.anteriores) : null;
     }
     const jornada = { ...antes, rival };
     if (virada.premio > 0) {
@@ -1761,6 +1923,7 @@ export class Corridas {
    * contratos e o rival do mês.
    */
   async jornada(usuarioId: string): Promise<JornadaDTO> {
+    await this.rankDe(usuarioId);
     const primeiro = await this.carroDaPrimeiraVaga(usuarioId);
     const { jornada } = await this.jornadaEmDia(
       usuarioId,
@@ -1848,7 +2011,12 @@ export class Corridas {
     } else {
       const primeiro = await this.carroDaPrimeiraVaga(usuarioId);
       rival = primeiro
-        ? this.rivalDoGrid(paraLargada(primeiro.carro, 'medio', 'normal'), temporada, anteriores)
+        ? this.rivalDoGrid(
+            paraLargada(primeiro.carro, 'medio', 'normal'),
+            await this.divisaoNaPista(usuarioId),
+            temporada,
+            anteriores,
+          )
         : null;
     }
     await this.repositorio().guardarJornada(usuarioId, { ...jornada, rival });
@@ -1950,7 +2118,8 @@ export class Corridas {
       guardada.versao === 21 ||
       guardada.versao === 23 ||
       guardada.versao === 25 ||
-      guardada.versao === 27
+      guardada.versao === 27 ||
+      guardada.versao === 29
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -1973,7 +2142,8 @@ export class Corridas {
       guardada.versao === 20 ||
       guardada.versao === 22 ||
       guardada.versao === 24 ||
-      guardada.versao === 26
+      guardada.versao === 26 ||
+      guardada.versao === 28
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -2003,6 +2173,9 @@ export class Corridas {
                 overtakeNaPista: guardada.versao >= 22,
                 tempoReal: guardada.versao >= 24,
                 errosNaPista: guardada.versao >= 26,
+                defesaAutomatica: guardada.versao >= 28,
+                overtakeDaquiParaFrente: guardada.versao >= 28,
+                ...(guardada.versao >= 28 ? { jogadores: [0] } : {}),
                 ...largadaDoReplay(guardada.largada),
               },
               0,
@@ -2037,11 +2210,6 @@ export class Corridas {
     };
   }
 
-  /** O grid oficial de agora (para a sala largar com os mesmos pilotos). */
-  gridAtual() {
-    return this.grid.atual();
-  }
-
   /** Para a sala: dá erro se o usuário já correu demais hoje. */
   async conferirLimiteDoDia(usuarioId: string) {
     await this.conferirLimite(usuarioId);
@@ -2051,15 +2219,20 @@ export class Corridas {
    * O carro de uma vaga para o lobby da sala: o carro, a nota e, se não pode
    * correr, o motivo (sem dar erro, para aparecer no cartão).
    */
-  async carroDaSala(usuarioId: string, vaga: number) {
-    const garagem = await this.garagens.buscar(usuarioId);
-    const carro = garagem?.vagas[vaga] ?? null;
-    if (!carro) {
-      return { carro: null, nota: null, problema: 'VAGA_VAZIA', largada: null };
-    }
-
-    const { inventario } = await this.loja.carteira(usuarioId);
-    const problema = problemaNoInventario(carro, inventario);
+  async carroDaSala(usuarioId: string, vaga: number, categoria?: Categoria) {
+    const garagem = (await this.garagens.buscar(usuarioId)) ?? garagemVazia();
+    const daVaga = garagem.vagas[vaga] ?? null;
+    const { inventario, pontos } = await this.loja.carteira(usuarioId);
+    const escolha = quemCorre(garagem, vaga, rankDosPontos(pontos), 'amigo', {
+      ...(categoria ? { categoria } : {}),
+      inventario,
+      pronto: this.loja.pronto,
+    });
+    const carro = escolha.carro ?? daVaga;
+    if (!carro) return { carro: null, nota: null, problema: 'VAGA_VAZIA', largada: null };
+    const problema = escolha.carro
+      ? (problemaNoInventario(carro, inventario)?.tipo ?? null)
+      : 'RANK_BAIXO';
     const largada = problema
       ? null
       : carroParaCorrida(usuarioId, carro, inventario, ESTRATEGIA_PADRAO);
@@ -2067,16 +2240,21 @@ export class Corridas {
     return {
       carro,
       nota: fichaComInventario(carro, inventario)?.nota ?? null,
-      problema: problema ? problema.tipo : largada ? null : 'BASE_NAO_LIBERADA',
+      problema: problema ?? (largada ? null : 'BASE_NAO_LIBERADA'),
       largada,
     };
   }
 
-  /** A primeira vaga com carro na garagem (para o lobby já começar com um). */
+  /** A vaga do carro que corre pela pessoa (para o lobby já começar com um). */
   async primeiraVaga(usuarioId: string) {
-    const garagem = await this.garagens.buscar(usuarioId);
-    const vaga = garagem?.vagas.findIndex(Boolean) ?? -1;
-    return vaga >= 0 ? vaga : null;
+    const garagem = (await this.garagens.buscar(usuarioId)) ?? garagemVazia();
+    const { pontos } = await this.loja.carteira(usuarioId);
+    const escalado = carroEscalado(garagem, rankDosPontos(pontos), { pronto: this.loja.pronto });
+    const vaga = garagem.vagas.findIndex((carro) => carro !== null && carro === escalado);
+    const primeira = garagem.vagas.findIndex(Boolean);
+    if (vaga >= 0) return vaga;
+    // Garagem vazia: a primeira vaga já corre com o carro da liga.
+    return Math.max(0, primeira);
   }
 
   /** Os números do perfil para o cartão do lobby (null sem corridas guardadas). */
@@ -2134,7 +2312,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 27,
+            versao: 29,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -2216,6 +2394,7 @@ export class Corridas {
     const carros = guardada.carros as CarroNaLargada[];
     const sala = guardada.decisoes as DecisoesDaSala;
     const clima = guardada.clima ?? 'pista';
+    const jogadores = sala.donos.flatMap((dono, indice) => (dono === null ? [] : [indice]));
     const corrida = refazerCorridaDaSala(
       {
         semente: guardada.semente,
@@ -2234,12 +2413,13 @@ export class Corridas {
         overtakeNaPista: guardada.versao >= 23,
         tempoReal: guardada.versao >= 25,
         errosNaPista: guardada.versao >= 27,
+        defesaAutomatica: guardada.versao >= 29,
+        overtakeDaquiParaFrente: guardada.versao >= 29,
+        ...(guardada.versao >= 29 ? { jogadores } : {}),
         ...largadaDoReplay(guardada.largada),
       },
       sala.porCarro,
     );
-    const jogadores = sala.donos.flatMap((dono, indice) => (dono === null ? [] : [indice]));
-
     return {
       circuito: circuito.id,
       voltas: corrida.voltas,

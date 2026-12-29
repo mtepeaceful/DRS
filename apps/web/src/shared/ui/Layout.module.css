@@ -181,7 +181,7 @@
  * Sem espaço para os três grupos, o menu de cima vai para o botão de menu, e
  * o cabeçalho fica numa linha só (logo, busca, idioma e menu).
  */
-@media (max-width: 900px) {
+@media (max-width: 1140px) {
   .nav {
     display: none;
   }
@@ -192,6 +192,14 @@
 
   .menuDoCelular {
     display: block;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Duas classes: o botão tem o próprio display, que viria depois. */
+  .barra .acao,
+  .barra .sessao {
+    display: none;
   }
 }
 
@@ -210,11 +218,6 @@
   .marca > svg {
     width: 60px;
     height: 36px;
-  }
-
-  .acao,
-  .sessao {
-    display: none;
   }
 
   .menuDoCelular {

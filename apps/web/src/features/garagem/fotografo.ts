@@ -1,3 +1,4 @@
+import { decalquesDeTexto } from '@drs/contracts';
 import {
   Box3,
   Color,
@@ -12,10 +13,14 @@ import {
   WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { criarAdesivos } from './decalques';
 import { carregarModelo } from './modelo';
+import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
-import { aplicarTinta } from './tinta';
+import { paletaDaPintura } from './paleta';
+import { pintarVeiculo } from './pintura-do-veiculo';
 import { tintaDoCarro } from './sua-pintura';
+import { veiculoDoModelo } from './veiculos-do-site';
 
 /** O tamanho da foto de lado (o mesmo das fotos em /modelos). */
 const LARGURA = 1200;
@@ -66,17 +71,41 @@ function oEstudio(): Estudio {
   return estudio;
 }
 
-async function fotografar(modelo: ModeloDoSite, idDaTinta: string): Promise<string | null> {
+/**
+ * Uma cópia do carro com a pintura, os adesivos e as peças da garagem, para uma foto.
+ * null quando não há nada para mudar no carro da equipe.
+ */
+async function carroPintado(
+  modelo: ModeloDoSite,
+  idDaTinta: string | null,
+  texto: string | null,
+  kit: string | null,
+) {
   const tinta = tintaDoCarro(idDaTinta, modelo);
-
-  if (!tinta) {
-    return null;
-  }
+  const decalques = decalquesDeTexto(texto);
+  if (!tinta && !decalques && !kit) return null;
 
   const baixado = await carregarModelo(modelo, 'leve');
-  const { renderizador, cena, camera } = oEstudio();
+  const adesivos = decalques && criarAdesivos();
+  // A foto é uma só: espera todos os desenhos chegarem.
+  if (decalques) await adesivos?.atualizar(decalques);
   const carro = baixado.clone(true);
-  aplicarTinta(carro, tinta);
+  montarKit(carro, veiculoDoModelo(modelo).id, kit);
+  pintarVeiculo(carro, { tinta, paleta: paletaDaPintura(idDaTinta), adesivos });
+  return { carro, liberar: () => adesivos?.liberar() };
+}
+
+async function fotografar(
+  modelo: ModeloDoSite,
+  idDaTinta: string | null,
+  texto: string | null,
+  kit: string | null,
+): Promise<string | null> {
+  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
+  if (!pintado) return null;
+
+  const { carro, liberar } = pintado;
+  const { renderizador, cena, camera } = oEstudio();
   cena.add(carro);
 
   // De lado, com o bico para a direita: a câmera fica no +z olhando o carro,
@@ -100,6 +129,7 @@ async function fotografar(modelo: ModeloDoSite, idDaTinta: string): Promise<stri
   // data: e não blob: — a CSP do site no ar só aceita imagens de data:.
   const foto = renderizador.domElement.toDataURL('image/webp', 0.86);
   cena.remove(carro);
+  liberar();
   return foto;
 }
 
@@ -107,17 +137,22 @@ const fotos = new Map<string, Promise<string | null>>();
 let fila: Promise<unknown> = Promise.resolve();
 
 /**
- * A foto de lado do carro com uma pintura especial, tirada no navegador (as
+ * A foto de lado do carro com a pintura e os adesivos da garagem, tirada no navegador (as
  * fotos prontas em /modelos só têm a pintura da equipe). Uma foto de cada vez,
  * no mesmo renderizador; a mesma pintura não é fotografada duas vezes.
  * Devolve null quando a pintura não serve para o modelo ou o 3D falha.
  */
-export function fotoComTinta(modelo: ModeloDoSite, tinta: string): Promise<string | null> {
-  const chave = `${modelo}:${tinta}`;
+export function fotoComTinta(
+  modelo: ModeloDoSite,
+  tinta: string | null,
+  adesivos: string | null = null,
+  kit: string | null = null,
+): Promise<string | null> {
+  const chave = `${modelo}:${tinta}:${adesivos}:${kit}`;
   let foto = fotos.get(chave);
 
   if (!foto) {
-    foto = fila.then(() => fotografar(modelo, tinta)).catch(() => null);
+    foto = fila.then(() => fotografar(modelo, tinta, adesivos, kit)).catch(() => null);
     fila = foto;
     fotos.set(chave, foto);
   }
@@ -128,13 +163,16 @@ export function fotoComTinta(modelo: ModeloDoSite, tinta: string): Promise<strin
 /** Lado maior da foto de cima (as fotos prontas do Pit Pop têm 600 px). */
 const CIMA = 600;
 
-async function fotografarDeCima(modelo: ModeloDoSite, idDaTinta: string): Promise<string | null> {
-  const tinta = tintaDoCarro(idDaTinta, modelo);
-  if (!tinta) return null;
-  const baixado = await carregarModelo(modelo, 'leve');
+async function fotografarDeCima(
+  modelo: ModeloDoSite,
+  idDaTinta: string | null,
+  texto: string | null,
+  kit: string | null,
+): Promise<string | null> {
+  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
+  if (!pintado) return null;
+  const { carro, liberar } = pintado;
   const { renderizador, cena } = oEstudio();
-  const carro = baixado.clone(true);
-  aplicarTinta(carro, tinta);
   cena.add(carro);
   carro.updateMatrixWorld(true);
   // Igual a scripts/fotos-de-cima.mjs: sem as rodas (o Pit Pop desenha os pneus girando),
@@ -164,6 +202,7 @@ async function fotografarDeCima(modelo: ModeloDoSite, idDaTinta: string): Promis
   const foto = renderizador.domElement.toDataURL('image/webp', 0.86);
   renderizador.setSize(LARGURA, ALTURA, false);
   cena.remove(carro);
+  liberar();
   return foto;
 }
 
@@ -172,11 +211,16 @@ async function fotografarDeCima(modelo: ModeloDoSite, idDaTinta: string): Promis
  * prontas só têm a pintura da equipe). Mesmo enquadramento das prontas: as
  * rodas ficam no mesmo lugar.
  */
-export function fotoDeCimaComTinta(modelo: ModeloDoSite, tinta: string): Promise<string | null> {
-  const chave = `cima:${modelo}:${tinta}`;
+export function fotoDeCimaComTinta(
+  modelo: ModeloDoSite,
+  tinta: string | null,
+  adesivos: string | null = null,
+  kit: string | null = null,
+): Promise<string | null> {
+  const chave = `cima:${modelo}:${tinta}:${adesivos}:${kit}`;
   let foto = fotos.get(chave);
   if (!foto) {
-    foto = fila.then(() => fotografarDeCima(modelo, tinta)).catch(() => null);
+    foto = fila.then(() => fotografarDeCima(modelo, tinta, adesivos, kit)).catch(() => null);
     fila = foto;
     fotos.set(chave, foto);
   }

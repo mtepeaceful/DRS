@@ -1,4 +1,8 @@
 import {
+  BONUS_DO_BAU,
+  CARRO_DO_SENNA,
+  carroPorId,
+  carrosDaColecao,
   CARTAS_DO_ALBUM,
   CARTAS_DO_BAU,
   type CarteiraDTO,
@@ -10,10 +14,15 @@ import {
   oficinaDe,
   RARIDADES,
   type Raridade,
+  nomeDaCategoria as nomeDaLiga,
+  nomeDoCarro,
+  rankDosPontos,
   REGRAS_DOS_BAUS,
 } from '@drs/contracts';
 import type { CSSProperties } from 'react';
+import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import type { useMeusCarros } from '../montagem/meus-carros';
 import { useOficina } from './api';
 import { Bau } from './Bau';
 import {
@@ -23,6 +32,8 @@ import {
   NOMES_DAS_RARIDADES,
   NOMES_DOS_BAUS,
 } from './cartas';
+import { CarrosDaColecao } from './CarrosDaColecao';
+import { ArteDoItem } from '../personalizar/ArteDoItem';
 import { cosmeticoNaTela } from './cosmeticos';
 import styles from './Oficina.module.css';
 
@@ -36,11 +47,16 @@ const TEXTOS = {
     cartas: 'Cartas',
     minimo: '1 épica ou melhor, sempre',
     nota: 'A mítica só vem pela garantia. Baús não são vendidos por dinheiro de verdade.',
+    bonus: (liga: string, visual: string, projeto: string) =>
+      `Carta bônus na sua liga (${liga}): ${visual} de sair um visual e ${projeto} de sair um projeto de carro. Quanto maior a liga, maior a chance.`,
+    bonusSemCarro: (liga: string, visual: string) =>
+      `Carta bônus na sua liga (${liga}): ${visual} de sair um visual. Quanto maior a liga, maior a chance.`,
     pecas: 'Álbum de peças',
     itens: 'Pinturas e adesivos',
     de: (tem: number, total: number) => `${tem} de ${total}`,
     tem: 'você tem',
     falta: 'ainda não tem',
+    ver: (nome: string) => `Ver ${nome} no carro`,
     godMode: 'God mode: ganhar 10 baús de teste',
   },
   en: {
@@ -52,11 +68,16 @@ const TEXTOS = {
     cartas: 'Cards',
     minimo: '1 epic or better, always',
     nota: 'The mythic only comes from the guarantee. Crates are never sold for real money.',
+    bonus: (liga: string, visual: string, projeto: string) =>
+      `Bonus card in your league (${liga}): ${visual} chance of a look and ${projeto} of a car blueprint. The higher the league, the better the odds.`,
+    bonusSemCarro: (liga: string, visual: string) =>
+      `Bonus card in your league (${liga}): ${visual} chance of a look. The higher the league, the better the odds.`,
     pecas: 'Parts album',
     itens: 'Liveries and stickers',
     de: (tem: number, total: number) => `${tem} of ${total}`,
     tem: 'you have it',
     falta: 'not yet',
+    ver: (nome: string) => `See ${nome} on the car`,
     godMode: 'God mode: get 10 test crates',
   },
 };
@@ -69,7 +90,13 @@ function corDa(raridade: Raridade) {
 }
 
 /** Embaixo da garagem: quanto falta para cada garantia, as chances e o que já foi ganho. */
-export function Colecao({ carteira }: { carteira: CarteiraDTO }) {
+export function Colecao({
+  carteira,
+  meus,
+}: {
+  carteira: CarteiraDTO;
+  meus: ReturnType<typeof useMeusCarros>;
+}) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
@@ -79,12 +106,24 @@ export function Colecao({ carteira }: { carteira: CarteiraDTO }) {
   const falta = faltaParaAGarantia(oficina);
   const nomes = NOMES_DAS_RARIDADES[idioma];
   const temOSenna = Object.keys(colecao).includes('pintura:tributo-senna');
+  // Depois da pintura do Senna, a próxima mítica é o carro dele (se já existe no jogo).
+  const carroDoSenna = carroPorId(CARRO_DO_SENNA);
+  const temLendario = carrosDaColecao().some((carro) => carro.projetos !== undefined);
+  const premioMaximo = !temOSenna
+    ? t.senna
+    : carroDoSenna && !colecao[CARRO_DO_SENNA] && carrosDaColecao().includes(carroDoSenna)
+      ? nomeDoCarro(carroDoSenna, idioma)
+      : nomes.mitica;
+  const liga = rankDosPontos(carteira.pontos);
+  const porCento = (chance: number) =>
+    chance.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 });
   const doAlbum = new Set(oficina.album);
   const ganhos = ITENS.filter((item) => colecao[item.id]).length;
   const categorias = [...new Set(CARTAS_DO_BAU.map((carta) => carta.categoria))];
 
   return (
     <div className={styles.colecao}>
+      <CarrosDaColecao carteira={carteira} meus={meus} />
       <section aria-labelledby="garantias">
         <h2 id="garantias">{t.garantia}</h2>
         <ul className={styles.garantias}>
@@ -93,7 +132,7 @@ export function Colecao({ carteira }: { carteira: CarteiraDTO }) {
             const feito = total - falta[raridade];
             return (
               <li key={raridade} style={corDa(raridade)}>
-                <strong>{raridade === 'mitica' && !temOSenna ? t.senna : nomes[raridade]}</strong>
+                <strong>{raridade === 'mitica' ? premioMaximo : nomes[raridade]}</strong>
                 <span>{t.faltam(falta[raridade])}</span>
                 <progress max={total} value={feito} aria-label={nomes[raridade]} />
               </li>
@@ -138,6 +177,15 @@ export function Colecao({ carteira }: { carteira: CarteiraDTO }) {
             </tbody>
           </table>
         </div>
+        <p>
+          {temLendario
+            ? t.bonus(
+                nomeDaLiga(liga, idioma),
+                porCento(BONUS_DO_BAU[liga].cosmetico),
+                porCento(BONUS_DO_BAU[liga].projeto),
+              )
+            : t.bonusSemCarro(nomeDaLiga(liga, idioma), porCento(BONUS_DO_BAU[liga].cosmetico))}
+        </p>
         <p>{t.nota}</p>
       </details>
 
@@ -183,7 +231,10 @@ export function Colecao({ carteira }: { carteira: CarteiraDTO }) {
             const tem = Boolean(colecao[id]);
             return (
               <li key={id} style={corDa(raridade)} data-tem={tem || undefined}>
-                <strong>{nome}</strong>
+                <ArteDoItem id={id} />
+                <Link to="/personalizar" state={{ usar: id }} aria-label={t.ver(nome)}>
+                  {nome}
+                </Link>
                 <span>
                   {classe} · {nomes[raridade]}
                 </span>

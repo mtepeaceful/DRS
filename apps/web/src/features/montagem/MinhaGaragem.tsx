@@ -1,7 +1,15 @@
-import { fichaComInventario, LIMITE_DE_CARROS } from '@drs/contracts';
+import {
+  carroDoMontado,
+  carroEscalado,
+  fichaComInventario,
+  LIMITE_DE_CARROS,
+  nomeDaCategoria,
+  rankDosPontos,
+  situacaoNaPista,
+} from '@drs/contracts';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
-import { useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -23,7 +31,11 @@ const TEXTOS = {
     entrar: 'Entre para guardar na conta',
     carregando: 'Carregando seus carros…',
     vaga: (numero: number) => `Vaga ${numero}`,
-    livre: 'Livre',
+    livres: (n: number) => (n === 1 ? '1 vaga livre' : `${n} vagas livres`),
+    corre: (liga: string) => `Corre por você · ${liga}`,
+    escalar: 'Correr com este',
+    escalado: (nome: string, liga: string) => `${nome} agora corre por você (${liga}).`,
+    pecas: 'Mudar peças',
     nota: (nota: number) => `nota ${nota}`,
     exposto: 'No perfil',
     aberto: 'Aberto agora',
@@ -53,7 +65,11 @@ const TEXTOS = {
     entrar: 'Sign in to keep them in your account',
     carregando: 'Loading your cars…',
     vaga: (numero: number) => `Slot ${numero}`,
-    livre: 'Empty',
+    livres: (n: number) => (n === 1 ? '1 empty slot' : `${n} empty slots`),
+    corre: (liga: string) => `Races for you · ${liga}`,
+    escalar: 'Race this one',
+    escalado: (nome: string, liga: string) => `${nome} now races for you (${liga}).`,
+    pecas: 'Change parts',
     nota: (nota: number) => `rating ${nota}`,
     exposto: 'On profile',
     aberto: 'Open now',
@@ -98,11 +114,18 @@ interface Desfazer {
  */
 export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) {
   const t = useTextos(TEXTOS);
-  const inventario = useCarteira()?.inventario ?? null;
+  const idioma = useIdioma();
+  const carteira = useCarteira();
+  const inventario = carteira?.inventario ?? null;
   const id = useId();
   const [aviso, setAviso] = useState('');
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
-  const { vagas, exposto, naConta, carregando, erro, expor, tirar, restaurar } = meus;
+  const { vagas, exposto, escalados, naConta, carregando, erro, expor, tirar, restaurar } = meus;
+  // Quem corre pela pessoa na liga dela: só faz diferença na conta, onde há corrida valendo.
+  const liga = carteira ? rankDosPontos(carteira.pontos) : null;
+  const nomeDaLiga = liga && nomeDaCategoria(liga, idioma);
+  const escalado = liga && carroEscalado({ vagas, exposto, escalados }, liga);
+  const livres = vagas.filter((carro) => carro === null).length;
   const mensagem = useMensagemDaConta();
   const [janela, confirmar] = useConfirmar();
 
@@ -180,30 +203,33 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
       )}
       <ul className={styles.vagas}>
         {vagas.map((carro, indice) => {
-          const ficha = carro ? fichaComInventario(carro, inventario) : null;
-          const dona = carro ? equipePorId(carro.base.equipe) : null;
+          if (!carro) return null;
+          const ficha = fichaComInventario(carro, inventario);
+          const dona = equipePorId(carro.base.equipe);
+          const doJogo = carroDoMontado(carro);
+          const podeCorrer =
+            liga !== null &&
+            (carro.godMode === true ||
+              (doJogo !== null && situacaoNaPista(doJogo, liga, 'valendo').podeCorrer));
           return (
             <li key={indice} className={styles.vaga}>
               <span className={styles.nomeDaVaga}>
                 <span className={styles.numeroDaVaga}>{t.vaga(indice + 1)}</span>
-                {carro ? (
-                  <>
-                    <span
-                      className={styles.amostra}
-                      aria-hidden="true"
-                      style={{ background: dona?.cor }}
-                    />
-                    {carro.nome}
-                    {ficha && <span className={styles.preco}> · {t.nota(ficha.nota)}</span>}
-                    {exposto === indice && <span className={styles.selo}>{t.exposto}</span>}
-                    {vagaAberta === indice && <span className={styles.seloSuave}>{t.aberto}</span>}
-                  </>
-                ) : (
-                  <span className={styles.preco}>{t.livre}</span>
+                <span
+                  className={styles.amostra}
+                  aria-hidden="true"
+                  style={{ background: dona?.cor }}
+                />
+                {carro.nome}
+                {ficha && <span className={styles.preco}> · {t.nota(ficha.nota)}</span>}
+                {exposto === indice && <span className={styles.selo}>{t.exposto}</span>}
+                {nomeDaLiga && carro === escalado && (
+                  <span className={styles.seloSuave}>🏁 {t.corre(nomeDaLiga)}</span>
                 )}
+                {vagaAberta === indice && <span className={styles.seloSuave}>{t.aberto}</span>}
               </span>
-              {carro && (
-                <span className={styles.acoesDaVaga}>
+              <span className={styles.acoesDaVaga}>
+                {carro.carro === undefined ? (
                   <Link
                     to={`/garagem?${parametrosDoCarro(carro).toString()}`}
                     state={{ vaga: indice }}
@@ -212,31 +238,57 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
                   >
                     {t.abrir}
                   </Link>
-                  {exposto !== indice && (
-                    <button
-                      type="button"
-                      className={botao.secundario}
-                      aria-label={`${t.expor}: ${carro.nome}`}
-                      aria-haspopup={exposto === null ? undefined : 'dialog'}
-                      onClick={() => void mostrarNoPerfil(indice)}
-                    >
-                      {t.expor}
-                    </button>
-                  )}
+                ) : (
+                  // A bancada monta F1 de 2026; as peças da coleção mudam em Peças e baús.
+                  exposto === indice && (
+                    <Link to="/oficina" className={botao.secundario}>
+                      {t.pecas}
+                    </Link>
+                  )
+                )}
+                {liga && nomeDaLiga && podeCorrer && carro !== escalado && (
                   <button
                     type="button"
-                    className={botao.perigo}
-                    aria-label={`${t.excluir} ${carro.nome}`}
-                    aria-haspopup="dialog"
-                    onClick={() => void excluir(indice)}
+                    className={botao.secundario}
+                    aria-label={`${t.escalar}: ${carro.nome}`}
+                    onClick={() => {
+                      meus.escalar(indice, liga);
+                      setDesfazer(null);
+                      setAviso(t.escalado(carro.nome, nomeDaLiga));
+                    }}
                   >
-                    {t.excluir}
+                    {t.escalar}
                   </button>
-                </span>
-              )}
+                )}
+                {exposto !== indice && (
+                  <button
+                    type="button"
+                    className={botao.secundario}
+                    aria-label={`${t.expor}: ${carro.nome}`}
+                    aria-haspopup={exposto === null ? undefined : 'dialog'}
+                    onClick={() => void mostrarNoPerfil(indice)}
+                  >
+                    {t.expor}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={botao.perigo}
+                  aria-label={`${t.excluir} ${carro.nome}`}
+                  aria-haspopup="dialog"
+                  onClick={() => void excluir(indice)}
+                >
+                  {t.excluir}
+                </button>
+              </span>
             </li>
           );
         })}
+        {livres > 0 && (
+          <li className={styles.vaga}>
+            <span className={styles.preco}>{t.livres(livres)}</span>
+          </li>
+        )}
       </ul>
       <div className={styles.avisoDaGaragem}>
         <p className={styles.dica} role="status">

@@ -14,6 +14,7 @@ import {
   type VoltaDaCorrida,
   voltasDaCorrida,
 } from '@drs/contracts';
+import { modeloDoCarro } from '../../garagem/modelos';
 import { boxDaEquipe, equipesNaOrdem } from '../ao-vivo/box';
 import {
   corridaNoPit,
@@ -90,6 +91,8 @@ export const DTO = FOTO
 export let FIM_DAS_VOLTAS = FOTO
   ? (tempoEm(VOLTAS, VOCE, VOLTAS.length - 1) ?? Infinity)
   : Infinity;
+/** O modelo 3D do seu carro (`?carro=` troca, para testes). */
+export const MEU_MODELO = q.get('carro') ?? modeloDoCarro(DTO.carros[VOCE] ?? { equipe: EQUIPE });
 export const EQUIPES = equipesNaOrdem(DTO.carros);
 export const CORES = coresDosCarros(DTO.carros);
 export const mapa = (f: number) => pista.distanciaNoTempo(f);

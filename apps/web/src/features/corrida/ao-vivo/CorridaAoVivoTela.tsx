@@ -24,7 +24,15 @@ import {
   type VoltaDaCorrida,
   tempoDoConserto,
 } from '@drs/contracts';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { IdDaBandeira } from '../../../shared/lib/bandeirasDaPista';
 import { BandeiraDaPista } from '../../../shared/ui/BandeiraDaPista';
@@ -56,6 +64,7 @@ import {
   fotosDoSolDoCarro,
   TEXTOS_DO_PIT_POP,
 } from './pitPopNaTela';
+import { aproximacaoDaProva, veiculoDaCorrida } from './veiculo2d';
 import { desenharMiniMapa } from './miniMapa';
 import { COR_DO_PNEU, objetivoNoTexto, TEXTOS_DA_CORRIDA, tempoDaVolta } from '../textos';
 import styles from '../Corrida.module.css';
@@ -77,6 +86,8 @@ import { quadroDaCorrida } from './quadro';
 import { Radio } from './Radio';
 import { useTextosDoRadio } from './textosDoRadio';
 import { mensagensDoRadio } from './radio';
+import { ChegadaNaPista } from './chegada';
+import { saldoDePosicoes } from './melhoresMomentos';
 import { PodioEMomentos } from './PodioEMomentos';
 import { PreCorrida } from './PreCorrida';
 import st from './TelaDaCorrida.module.css';
@@ -87,10 +98,9 @@ import {
   bandeiraSemOvertake,
   distanciaNaLinha,
   overtakeNoRelogio,
-  ameacaAtras,
   segundosNaVolta,
   temOvertakeNaHora,
-  temTempoReal,
+  usouNaVolta,
 } from './overtake';
 import {
   ARRANQUE,
@@ -105,7 +115,9 @@ import {
   ritmoDaTela,
 } from './relogio';
 import { useApelido } from '../../conta/api';
-import { abrirPonte } from '../primeira-pessoa/ponte';
+import { abrirPonte, ehTeclaDo3D } from '../primeira-pessoa/ponte';
+import { abrirSimulacao, posicaoSimulada } from '../simulacao/cliente/na-tela';
+import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
 import { nivelDaCorrida } from '../primeira-pessoa/nivel-da-corrida';
 import {
@@ -126,6 +138,8 @@ import { pontoNaLinhaIdeal } from './linhaIdeal';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
+/** Quanto a dica da primeira corrida fica na tela (ms). */
+const TEMPO_DA_DICA = 10_000;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
 const COMPRIMENTO_MEDIO = 5.3;
@@ -188,11 +202,6 @@ const TEXTOS = {
     chegouEm: (posicao: number, total: number) => `P${posicao} de ${total}`,
     atalhos:
       'Atalhos: Espaço abre o DRS quando ele acende · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
-    atalhosDaAsaAtiva:
-      'Atalhos: O liga o Overtake · P box · 1 2 3 motor · Z câmera · T linha ideal · G grid · Esc pausa.',
-    asaAtiva: 'Asa ativa',
-    asaAtivaDica:
-      'Regra de 2026: a asa abre sozinha nas retas e fecha nas curvas, para todos. Não tem mais DRS: para passar, use o Overtake.',
     drs: 'DRS',
     drsAntesDaVolta: (volta: number) => `O DRS libera na volta ${volta}.`,
     drsDesabilitado: 'DRS desabilitado agora (bandeira, chuva ou relargada).',
@@ -247,6 +256,18 @@ const TEXTOS = {
     boostPronto: 'Pronto',
     overtake: 'Overtake Mode',
     usarOvertake: 'Ligar Overtake',
+    ultrapassar: 'Ultrapassar',
+    ultrapassarLonge: 'Chegue perto',
+    ultrapassarUsado: 'Volta que vem',
+    ultrapassarPronto: 'Pronto!',
+    ultrapassarLigado: 'Ligado!',
+    primeiraCorrida: 'Você manda no carro',
+    primeiraDica: [
+      'Mude o motor',
+      'Ligue o Overtake para ultrapassar',
+      'Pare no box para trocar o pneu',
+    ],
+    semOrdens: 'Seu piloto espera ordens e perde ritmo. Mude o motor ou ultrapasse!',
     overtakeAgora: 'Overtake ligado nesta volta',
     overtakeLonge: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente, com bateria, para ligar.`,
     overtakeNaoPegou:
@@ -256,16 +277,8 @@ const TEXTOS = {
     overtake11Dica:
       'O motor elétrico anda a 50%. O Overtake sobe para 100% na hora, por 11 s: acelera e ajuda a passar, mas gasta bateria.',
     overtakeLigado: 'Overtake ligado ·',
-    defender: 'Defender',
-    defenderDica:
-      'Feche a porta: escolha o lado em que o carro de trás vai atacar. Do lado certo ele quase não passa; do lado errado a porta fica aberta.',
-    porDentro: 'Por dentro',
-    porFora: 'Por fora',
-    defendendo: (lado: string) => `Defendendo ${lado.toLowerCase()} nesta volta.`,
-    ameaca: (quem: string, segundos: string) => `${quem} a ${segundos} s atrás: defenda!`,
-    semAmeaca: 'Ninguém colado atrás.',
     overtakeUsado: 'Um Overtake por volta: ele volta na próxima.',
-    overtakeLonge11: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente (vale a passagem pela linha, retardatário também), com bateria: aí liga em qualquer ponto da volta.`,
+    overtakeLonge11: 'Cole no carro da frente para ligar.',
     recarregando: (voltas: number) =>
       `Recarregando: pronto em ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}.`,
     box: 'Box',
@@ -307,6 +320,7 @@ const TEXTOS = {
       'Mostra esta corrida em 3D, no mesmo tempo: câmera livre 360° em volta do carro ou de dentro dele (beta).',
     voltarAo2d: 'Visão 2D',
     carregando3d: 'Carregando 3D…',
+    voltarAoResultado: 'Voltar ao resultado',
     primeiraPessoaRotulo: 'A corrida em 3D',
     juntos: 'Ao vivo: todo mundo da sala vê a mesma volta ao mesmo tempo.',
     tentar: 'Tentar de novo',
@@ -346,11 +360,6 @@ const TEXTOS = {
     chegouEm: (posicao: number, total: number) => `P${posicao} of ${total}`,
     atalhos:
       'Shortcuts: Space opens the DRS when it lights up · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
-    atalhosDaAsaAtiva:
-      'Shortcuts: O turns on Overtake · P pit · 1 2 3 engine · Z camera · T racing line · G grid · Esc pause.',
-    asaAtiva: 'Active aero',
-    asaAtivaDica:
-      '2026 rule: the wing opens by itself on the straights and closes in the corners, for everyone. No more DRS: to pass, use Overtake.',
     drs: 'DRS',
     drsAntesDaVolta: (volta: number) => `DRS is enabled from lap ${volta}.`,
     drsDesabilitado: 'DRS disabled now (flag, rain or restart).',
@@ -406,6 +415,14 @@ const TEXTOS = {
     boostPronto: 'Ready',
     overtake: 'Overtake Mode',
     usarOvertake: 'Turn on Overtake',
+    ultrapassar: 'Overtake',
+    ultrapassarLonge: 'Get closer',
+    ultrapassarUsado: 'Next lap',
+    ultrapassarPronto: 'Ready!',
+    ultrapassarLigado: 'On!',
+    primeiraCorrida: 'You run the car',
+    primeiraDica: ['Change the engine', 'Turn on Overtake to pass', 'Pit for new tyres'],
+    semOrdens: 'Your driver is waiting for orders and losing pace. Change the engine or overtake!',
     overtakeAgora: 'Overtake on for this lap',
     overtakeLonge: `Get within ${OVERTAKE_MODE.janela} s of the car ahead, with battery, to use it.`,
     overtakeNaoPegou:
@@ -415,16 +432,8 @@ const TEXTOS = {
     overtake11Dica:
       'The electric motor runs at 50%. Overtake takes it to 100% right away, for 11 s: faster and easier to pass, but it drains the battery.',
     overtakeLigado: 'Overtake on ·',
-    defender: 'Defend',
-    defenderDica:
-      'Close the door: pick the side the car behind will attack. On the right side it can hardly pass; on the wrong side the door is open.',
-    porDentro: 'Inside',
-    porFora: 'Outside',
-    defendendo: (lado: string) => `Defending ${lado.toLowerCase()} this lap.`,
-    ameaca: (quem: string, segundos: string) => `${quem} ${segundos} s behind: defend!`,
-    semAmeaca: 'Nobody right behind.',
     overtakeUsado: 'One Overtake per lap: it is back next lap.',
-    overtakeLonge11: `Get within ${OVERTAKE_MODE.janela} s of the car ahead (as you cross the line, lapped cars count too), with battery: then it works anywhere on that lap.`,
+    overtakeLonge11: 'Get right behind the car ahead to use it.',
     recarregando: (voltas: number) =>
       `Recharging: ready in ${voltas} ${voltas === 1 ? 'lap' : 'laps'}.`,
     box: 'Pit',
@@ -466,6 +475,7 @@ const TEXTOS = {
       'Shows this race in 3D, at the same time: free 360° camera around the car or from inside it (beta).',
     voltarAo2d: '2D view',
     carregando3d: 'Loading 3D…',
+    voltarAoResultado: 'Back to result',
     primeiraPessoaRotulo: 'The race in 3D',
     juntos: 'Live: everyone in the room sees the same lap at the same time.',
     tentar: 'Try again',
@@ -526,7 +536,6 @@ interface Quadro {
   /** A sua velocidade na pista: a do quadro (quadro.ts), a mesma que o 3D mostra. */
   kmh?: number | null;
   /** Motor em tempo real: quem está a menos de 1 s atrás de você. */
-  ameaca?: { carro: number; distancia: number } | null;
 }
 
 interface Props {
@@ -599,13 +608,17 @@ export function CorridaAoVivoTela({
     1.15,
     Math.max(0.88, Math.sqrt((circuitoReal?.comprimento ?? COMPRIMENTO_MEDIO) / COMPRIMENTO_MEDIO)),
   );
-  // As fotos de cima dos carros (uma por modelo; começam a baixar agora).
+  // O que cada carro mostra: a ficha, as cores e a foto de cima (começa a baixar agora).
   const fotosDosCarros = useMemo(
     () =>
       corrida.carros.map((carro) => ({
+        ...veiculoDaCorrida(carro),
         // A sua pintura (e a dos outros jogadores) entra na foto; sem ela, as fotos do sol da equipe.
-        foto: fotoDoCarro(carro.equipe, carro.pintura),
-        sol: carro.pintura ? null : fotosDoSolDoCarro(carro.equipe, horaDaPista(corrida.circuito)),
+        foto: fotoDoCarro(carro),
+        sol:
+          carro.pintura || carro.adesivos
+            ? null
+            : fotosDoSolDoCarro(carro, horaDaPista(corrida.circuito)),
         // As asas e o sidepod aparecem no desenho (proposta 4).
         pecas: carro.aparencia
           ? pecasVisiveis(carro.aparencia, {
@@ -617,6 +630,7 @@ export function CorridaAoVivoTela({
       })),
     [corrida],
   );
+  const aproximacao = aproximacaoDaProva(fotosDosCarros);
   const { voce } = corrida;
   const carreira = fonte?.carreira;
   // O destaque de adversário: o rival (o da carreira também), ou todos os outros jogadores da sala.
@@ -679,6 +693,10 @@ export function CorridaAoVivoTela({
     const tempo = window.setTimeout(() => setBandeirada(false), bandeiradaRapida ? 700 : 1300);
     return () => window.clearTimeout(tempo);
   }, [bandeirada, bandeiradaRapida]);
+  // O replay do 3D: no fim, os melhores momentos passam no lugar do resultado e ele volta depois.
+  const [replayNo3d, setReplayNo3d] = useState(false);
+  const [vendoMomentos, setVendoMomentos] = useState(false);
+  const pediuMomentos = useRef(false);
   const mostrandoResultado = terminou && !bandeirada && Boolean(resultado || !fonte);
   const [pulando, setPulando] = useState(false);
   const [explicando, setExplicando] = useState(false);
@@ -695,10 +713,10 @@ export function CorridaAoVivoTela({
   // Integridade das peças: consertar na parada (padrão: sim) e o carro do painel.
   const [consertar, setConsertar] = useState(true);
   const [carroDoPainel, setCarroDoPainel] = useState<number | null>(null);
-  const [painelAberto, setPainelAberto] = useState(true);
+  const [painelAberto, setPainelAberto] = useState(false);
+  /** No celular, a barra de baixo abre um cartão por vez. */
+  const [abaDoCelular, setAbaDoCelular] = useState<'motor' | 'box' | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  /** A defesa escolhida em cada volta (motor em tempo real). */
-  const [defesas, setDefesas] = useState<Record<number, LadoDoDuelo>>({});
   // O Duelo de DRS: a qualidade de cada volta em que você abriu a asa.
   const [drsUsado, setDrsUsado] = useState<Record<number, number>>({});
   const barraDoDrs = useRef<HTMLSpanElement | null>(null);
@@ -841,6 +859,7 @@ export function CorridaAoVivoTela({
   const pronto3d = pistaNo3d === corrida.circuito;
   const pitPopVisivel = useRef(false);
   const quadroDoPit = useRef<number | null>(null);
+  const kmhNaTela = useRef<number | null>(null);
   const pitPop = useRef<{
     volta: number;
     trabalho: number;
@@ -859,11 +878,17 @@ export function CorridaAoVivoTela({
   // O relógio e o ritmo do último quadro: o aperto mede o tempo entre um quadro e outro.
   const ultimoQuadro = useRef({ agora: 0, ritmo: 0 });
   const equipes = useMemo(() => equipesNaOrdem(corrida.carros), [corrida]);
+  // A física de todos os carros, fora desta thread (simulacao/): abre no primeiro quadro desenhado.
+  const simulacao = useRef<SimulacaoDaTela | null>(null);
+  useEffect(
+    () => () => {
+      simulacao.current?.fechar();
+      simulacao.current = null;
+    },
+    [corrida],
+  );
   const fotoDoMeu = useMemo(
-    () =>
-      voce !== null && corrida.carros[voce]
-        ? fotoDoCarro(corrida.carros[voce].equipe, corrida.carros[voce].pintura)
-        : null,
+    () => (voce !== null && corrida.carros[voce] ? fotoDoCarro(corrida.carros[voce]) : null),
     [corrida, voce],
   );
   // PC fraco (a qualidade "leve" escolhida, ou poucos núcleos): pista sem cenário pesado.
@@ -901,6 +926,7 @@ export function CorridaAoVivoTela({
   const efeitos = useRef(new EfeitosDaCorrida());
   const comemorou = useRef(false);
   const textosDoRadio = useTextosDoRadio();
+  const quadro3d = useRef<HTMLIFrameElement | null>(null);
   const atalhos = useRef<(evento: KeyboardEvent) => void>(() => undefined);
   const primeiroPneu = useRef<HTMLButtonElement | null>(null);
   const pararNoBox = useRef<HTMLButtonElement | null>(null);
@@ -922,7 +948,17 @@ export function CorridaAoVivoTela({
   }, []);
 
   useEffect(() => {
-    const ouvir = (evento: KeyboardEvent) => atalhos.current(evento);
+    const ouvir = (evento: KeyboardEvent) => {
+      atalhos.current(evento);
+      // No 3D, as teclas de câmera valem mesmo com o foco fora dele.
+      const alvo = evento.target as HTMLElement | null;
+      if (!emPrimeiraPessoa.current || !ehTeclaDo3D(evento) || evento.ctrlKey || evento.metaKey)
+        return;
+      if (alvo?.closest?.('dialog, input, textarea, select')) return;
+      quadro3d.current?.contentWindow?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: evento.key }),
+      );
+    };
     window.addEventListener('keydown', ouvir);
     return () => window.removeEventListener('keydown', ouvir);
   }, []);
@@ -1017,6 +1053,7 @@ export function CorridaAoVivoTela({
         ? {
             ...decisaoAtual.current,
             box: pneuDoPlano(doPlano.composto, voltas.current.at(-1)?.clima),
+            doPlano: true,
           }
         : decisaoAtual.current),
     };
@@ -1078,6 +1115,7 @@ export function CorridaAoVivoTela({
     let quadroAnimado = 0;
     let anterior = performance.now();
     let ultimaLista = 0;
+    let mostrouOFim = false;
     const ritmo = ritmoDaTela();
 
     const passo = (agora: number) => {
@@ -1162,7 +1200,36 @@ export function CorridaAoVivoTela({
       const elemento = canvas.current;
       const contexto = elemento?.getContext?.('2d', { alpha: false }) ?? null;
       if (elemento && contexto && pista && quadroAgora) {
+        // O lugar, a velocidade e o lado de cada carro vêm da física; o 3D lê a mesma.
+        const fisica = (simulacao.current ??= abrirSimulacao({
+          circuito: corrida.circuito,
+          tempoDaVolta: corrida.tempoDaVolta,
+          equipes,
+          carros: corrida.carros.map(({ equipe }, indice) => ({
+            equipe,
+            veiculo: fotosDosCarros[indice]?.veiculo,
+          })),
+        }));
+        const { ritmo: andando } = ultimoQuadro.current;
+        fisica?.receberVoltas(voltas.current);
+        fisica?.sincronizar(
+          {
+            t: relogio.current,
+            limite,
+            velocidade: ritmoAgora,
+            pausado: andando === 0,
+          },
+          focoAgora.current ?? voce ?? ordemAgora[0] ?? 0,
+          agora,
+        );
+        const volta3d = pista.tracado ? pista.tracado.N * pista.tracado.PASSO : 0;
+        const simulados = corrida.carros.map((_, indice) =>
+          volta3d ? (fisica?.carroEm(indice, relogio.current) ?? null) : null,
+        );
+        const kmhDe = (indice: number) =>
+          simulados[indice]?.speed ?? quadroAgora.carros[indice]?.kmh ?? 0;
         const carrosNoDesenho: CarroNoDesenho[] = corrida.carros.map((carro, indice) => ({
+          ...fotosDosCarros[indice],
           cor: cores[indice] ?? '#fff',
           rotulo:
             indice === voce
@@ -1176,16 +1243,13 @@ export function CorridaAoVivoTela({
           boost: Boolean(quadroAgora.carros[indice]?.boost),
           // A asa aberta aparece só na reta do DRS, não na volta inteira.
           drs: quadroAgora.carros[indice]?.drs === 'aberto',
-          kmh: quadroAgora.carros[indice]?.kmh ?? 0,
+          kmh: kmhDe(indice),
           lider: ordemAgora[0] === indice && Boolean(posicoes[indice]?.ativo),
           curto: carro.piloto?.sigla ?? nome(indice).replace('@', '').slice(0, 3).toUpperCase(),
-          foto: fotosDosCarros[indice]?.foto ?? null,
-          sol: fotosDosCarros[indice]?.sol ?? null,
-          pecas: fotosDosCarros[indice]?.pecas ?? null,
           // Asa ativa (2026): abre sozinha na reta, rápido e sem frear.
           asaAberta:
             voltas.current[0]?.asaAtiva === true &&
-            (quadroAgora.carros[indice]?.kmh ?? 0) >= KMH_DA_ASA_ABERTA &&
+            kmhDe(indice) >= KMH_DA_ASA_ABERTA &&
             !posicoes[indice]?.noBox,
           corDoPneu: (() => {
             const composto = quadroAgora.carros[indice]?.composto;
@@ -1198,12 +1262,18 @@ export function CorridaAoVivoTela({
         const doPit = paradasAgora()?.corrida;
         const posicoesNaTela = posicoes.map((posicao, indice) => {
           const parada = posicao.ativo && doPit ? paradaDe(indice) : null;
-          if (!parada || !doPit) return posicao;
+          const simulado = simulados[indice];
+          const naPista =
+            simulado && (parada || !posicao.noBox)
+              ? posicaoSimulada(posicao, simulado, volta3d)
+              : posicao;
+          if (!parada || !doPit) return naPista;
           const { lane, comprimento } = doPit;
           const onde = noPlano(lane, parada.plano, relogio.current);
           const desenho = carrosNoDesenho[indice];
-          if (desenho) desenho.kmh = onde.v * 3.6;
-          if (dentroDoPit(lane, onde.x) > 0) {
+          const naFaixa = dentroDoPit(lane, onde.x) > 0;
+          if (desenho && (naFaixa || !simulado)) desenho.kmh = onde.v * 3.6;
+          if (naFaixa) {
             noPit.set(indice, {
               ...pontoNoPit(pista, lane, comprimento, onde.x, parada.plano.box, parada.plano.fila),
               trabalho: onde.trabalho,
@@ -1213,6 +1283,8 @@ export function CorridaAoVivoTela({
               lenta: parada.lenta,
             });
             if (indice === voce) kmhNoPit = Math.round(onde.v * 3.6);
+          } else if (simulado) {
+            return naPista;
           }
           return {
             ...posicao,
@@ -1221,6 +1293,7 @@ export function CorridaAoVivoTela({
           };
         });
         quadroDoPit.current = kmhNoPit;
+        kmhNaTela.current = voce !== null && simulados[voce] ? Math.round(kmhDe(voce)) : null;
         // A câmera vai atrás do seu carro, suave; sem seguir, mostra a pista inteira.
         ultimasPosicoes.current = posicoesNaTela;
         // O carro em foco: o seu, ou outro que você escolheu na torre ou tocando nele.
@@ -1254,7 +1327,9 @@ export function CorridaAoVivoTela({
           zoomQueSegue.current ?? undefined,
         );
         const fatorDoZoom = escalaDoZoom(mundo);
-        const zoomAlvo = seguir ? zoomPelaVelocidade(kmhAgora, zoomDaPista) * fatorDoZoom : 1;
+        const zoomAlvo = seguir
+          ? zoomPelaVelocidade(kmhAgora, zoomDaPista * aproximacao) * fatorDoZoom
+          : 1;
         // O zoom da câmera calma anda sozinho; o seu (roda, pinça, botões) multiplica por cima.
         const zoomAntes = zoomQueSegue.current ?? camera.current?.zoom ?? zoomAlvo;
         zoomQueSegue.current = passoDoZoom(zoomAntes, zoomAlvo, segundos, fatorDoZoom);
@@ -1417,7 +1492,10 @@ export function CorridaAoVivoTela({
           lista.push({
             agora,
             relogio: relogio.current,
-            posicoes: posicoes.map((posicao) => ({ ...posicao })),
+            posicoes: posicoes.map((posicao, indice) => {
+              const naTela = posicoesNaTela[indice];
+              return { ...(naTela?.naSimulacao ? naTela : posicao) };
+            }),
           });
           while (lista.length > 0 && agora - (lista[0]?.agora ?? agora) > 3000) lista.shift();
           const minha = ordemAgora.indexOf(voce);
@@ -1481,8 +1559,10 @@ export function CorridaAoVivoTela({
       }
 
       const acabou = todas && relogio.current >= limite;
-      if (agora - ultimaLista > 300 || acabou) {
+      // Depois da bandeirada, uma vez só: redesenhar a cada quadro seguraria a troca de página.
+      if (acabou ? !mostrouOFim : agora - ultimaLista > 300) {
         ultimaLista = agora;
+        mostrouOFim = acabou;
         const ordem = acabou ? (voltas.current.at(-1)?.ordem ?? []) : ordemNaTela(posicoes);
         setQuadro({
           posicoes,
@@ -1494,11 +1574,8 @@ export function CorridaAoVivoTela({
           esperando: !todas && limite - relogio.current < 0.01 && !pausado,
           relogio: relogio.current,
           kmhNoPit: quadroDoPit.current,
-          kmh: voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null,
-          ameaca:
-            voce !== null && quadroAgora && temTempoReal(voltas.current)
-              ? ameacaAtras(quadroAgora.carros, voce)
-              : null,
+          kmh:
+            kmhNaTela.current ?? (voce !== null ? (quadroAgora?.carros[voce]?.kmh ?? null) : null),
         });
       }
       if (acabou) setTerminou(true);
@@ -1529,6 +1606,7 @@ export function CorridaAoVivoTela({
     linhaIdeal,
     mapa,
     zoomDaPista,
+    aproximacao,
     fotosDosCarros,
     circuitoReal,
     leve,
@@ -1587,6 +1665,12 @@ export function CorridaAoVivoTela({
       aoTerminar?.(fim, chegada?.tempo === null);
     }
   }, [terminou, fim, fonte, fechado, aoTerminar, voce]);
+
+  const saldoFinal = terminou ? saldoDePosicoes(conhecidas, voce) : null;
+  const minhaChegada = saldoFinal && {
+    ganhou: Math.max(0, saldoFinal.saldo),
+    bateu: nome(conhecidas.at(-1)?.ordem[saldoFinal.chegada]) || null,
+  };
 
   async function pularParaOFim() {
     setBandeiradaRapida(true);
@@ -1647,10 +1731,10 @@ export function CorridaAoVivoTela({
   const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
   const boostPendente = voltaDoMeu > andadas && decisao.boost;
   const overtake11 = temOvertakeNaHora(conhecidas);
-  // Motor em tempo real: o botão Defender aparece com alguém a menos de 1 s atrás.
-  const tempoReal = temTempoReal(conhecidas);
-  const defesaNaVolta = defesas[voltaDoMeu];
-  const ameaca = tempoReal ? (quadro.ameaca ?? null) : null;
+  const semOrdens = Boolean(
+    voce !== null &&
+    (conhecidas[voltaDoMeu] ?? conhecidas[voltaDoMeu - 1])?.carros[voce]?.semOrdens,
+  );
   // Overtake de 11 s: ligado só enquanto dura, não na volta inteira.
   const boostLigado = overtake11
     ? apertando ||
@@ -1729,7 +1813,9 @@ export function CorridaAoVivoTela({
       ? distanciaNaLinha(conhecidas, voce, voltaDoMeu, corrida.tempoDaVolta)
       : distanciaNaVolta;
   // Overtake de 11 s: um por volta (o motor só guarda uma hora de aperto por volta).
-  const usadoNaVoltaDoOvertake = overtake11 && boostNaVolta;
+  // O que sobrou do da volta passada não conta: quando ele acaba, dá para ligar outro.
+  const usadoNaVoltaDoOvertake =
+    overtake11 && voce !== null && usouNaVolta(conhecidas, voce, voltaDoMeu);
   // Na volta em que o carro entra no box, o Overtake não liga.
   const noBoxNaVolta = (conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.box ?? null) !== null;
   const bandeiraBloqueia = overtake11
@@ -1869,6 +1955,8 @@ export function CorridaAoVivoTela({
   async function usarBoost() {
     setAviso(null);
     const volta = voltaDoMeu;
+    if (voce !== null && volta <= voltas.current.length - 1)
+      simulacao.current?.comandar({ tipo: 'TOGGLE_OVERTAKE', carro: voce, ligado: true });
     if (volta > voltas.current.length - 1) {
       setDecisao((atual) => ({ ...atual, boost: true, ...(overtake11 ? { overtakeEm: 0 } : {}) }));
       return;
@@ -1884,25 +1972,12 @@ export function CorridaAoVivoTela({
       ...(overtakeEm === undefined ? {} : { overtakeEm }),
     });
     setApertando(false);
-    if (refeitas && voce !== null && !refeitas[0]?.carros[voce]?.boost) {
+    const pegou = overtake11
+      ? voce !== null && usouNaVolta(voltas.current, voce, volta)
+      : refeitas?.[0]?.carros[voce ?? -1]?.boost;
+    if (refeitas && voce !== null && !pegou) {
       setAviso(realista ? t.overtakeNaoPegou : t.boostNaoPegou);
     }
-  }
-
-  /** Defender: vai o lado e a hora do aperto; vale dali até o fim da volta. */
-  async function defender(lado: LadoDoDuelo) {
-    if (voce === null || !tempoReal) return;
-    const volta = voltaDoMeu;
-    if (defesas[volta] === lado) return;
-    setDefesas((atual) => ({ ...atual, [volta]: lado }));
-    if (volta > voltas.current.length - 1) {
-      setDecisao((atual) => ({ ...atual, defesa: lado, defesaEm: 0 }));
-      return;
-    }
-    await mudarVolta(volta, {
-      defesa: lado,
-      defesaEm: segundosNaVolta(voltas.current, voce, volta, relogio.current),
-    });
   }
 
   async function confirmarBox(composto: Composto) {
@@ -1911,6 +1986,8 @@ export function CorridaAoVivoTela({
     const alvo = volta + 1;
     setBoxAgendado({ volta, composto });
     ultimaParada.current = volta;
+    if (voce !== null)
+      simulacao.current?.comandar({ tipo: 'REQUEST_PIT', carro: voce, volta: alvo });
     const conserto = meu?.pecas ? { conserto: consertar } : {};
     if (alvo <= voltas.current.length - 1) await mudarVolta(alvo, { box: composto, ...conserto });
     else setDecisao((atual) => ({ ...atual, box: composto, ...conserto }));
@@ -1927,6 +2004,7 @@ export function CorridaAoVivoTela({
 
   async function mudarMotor(modo: DecisaoDaVolta['motor']) {
     setDecisao((atual) => ({ ...atual, motor: modo }));
+    if (voce !== null) simulacao.current?.comandar({ tipo: 'SET_ENGINE_MODE', carro: voce, modo });
     const entregues = voltas.current.length - 1;
     for (let volta = Math.max(voltaDoMeu + 1, entregues - 1); volta <= entregues; volta += 1) {
       await mudarVolta(volta, { motor: modo });
@@ -1971,18 +2049,40 @@ export function CorridaAoVivoTela({
       voltas: () => voltas.current,
       relogio: () => relogio.current,
       chuva: () => chuvaAgora.current,
+      simulacao: () => simulacao.current,
       visivel: () => emPrimeiraPessoa.current,
       pitPop: () => {
         const atual = pitPop.current;
         return atual ? { cena: atual.cena, trabalho: atual.trabalho, volta: atual.volta } : null;
       },
       apertarPorca: () => apertarPorca(),
+      tecla: (evento) => atalhos.current(evento),
       aoFicarPronto: () => setPistaNo3d(corrida.circuito),
       // O foco da câmera é um só para o 2D e o 3D.
       foco: () => focoAgora.current,
       focar: (indice) => focar(indice),
+      pedidoDeReplay: () => {
+        const pediu = pediuMomentos.current;
+        pediuMomentos.current = false;
+        return pediu;
+      },
+      aoMudarReplay: (ativo) => {
+        setReplayNo3d(ativo);
+        if (!ativo) setVendoMomentos(false);
+      },
     });
   }, [montar3d, corrida, voce, focar, apertarPorca]);
+  const verMomentosEm3d = () => {
+    pediuMomentos.current = true;
+    setVendoMomentos(true);
+    setMontar3d(true);
+    setPrimeiraPessoa(true);
+  };
+  const desistirDosMomentos = () => {
+    pediuMomentos.current = false;
+    setVendoMomentos(false);
+    setPrimeiraPessoa(false);
+  };
   const climaNaTela = voltaNaTela?.clima === 'forte' ? t.chuvaForte : t.chuva;
 
   // A bandeira da volta do líder: some na verde, menos na relargada; quadriculada no fim.
@@ -2145,7 +2245,8 @@ export function CorridaAoVivoTela({
       : undefined;
 
   // Os atalhos do teclado: Espaço (ou ↑ → ← D) abre o DRS aceso, B boost nas antigas, P box, 1 2 3 motor, Z câmera, Espaço e Esc pausam.
-  useEffect(() => {
+  // Junto com o desenho: a tecla já vale quando o botão acende.
+  useLayoutEffect(() => {
     atalhos.current = (evento: KeyboardEvent) => {
       const alvo = evento.target as HTMLElement | null;
       if (
@@ -2200,9 +2301,6 @@ export function CorridaAoVivoTela({
         void usarBoost();
       } else if (realista && tecla === 'o' && podeOvertake && !boostLigado) {
         void usarBoost();
-      } else if (tempoReal && (tecla === 'arrowleft' || tecla === 'arrowright')) {
-        evento.preventDefault();
-        void defender(tecla === 'arrowleft' ? 'dentro' : 'fora');
       } else if (tecla === 'p' && !ultimaVolta && !confirmandoBox) {
         primeiroPneu.current?.focus();
       } else if (['1', '2', '3'].includes(tecla)) {
@@ -2211,6 +2309,14 @@ export function CorridaAoVivoTela({
       }
     };
   });
+
+  // A dica da primeira corrida sai sozinha: quem não toca em "Entendi" não fica com ela na tela.
+  const dicaNaTela = dica && !faixa && Boolean(fonte) && !terminou && !largada;
+  useEffect(() => {
+    if (!dicaNaTela) return;
+    const espera = window.setTimeout(fecharDica, TEMPO_DA_DICA);
+    return () => window.clearTimeout(espera);
+  }, [dicaNaTela, fecharDica]);
 
   const posicoes = (
     <ol ref={listaDaTorre} className={st.linhasDaTorre} aria-label={t.posicoes}>
@@ -2444,7 +2550,7 @@ export function CorridaAoVivoTela({
         />
       )}
 
-      <div ref={caixa} className={st.mapa}>
+      <div ref={caixa} className={st.mapa} data-replay={replayNo3d ? 'sim' : 'nao'}>
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
         {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
@@ -2463,6 +2569,7 @@ export function CorridaAoVivoTela({
         )}
         {montar3d && voce !== null && (
           <iframe
+            ref={quadro3d}
             // Uma página = uma pista: outro circuito desmonta o 3D (e solta a placa de vídeo).
             key={corrida.circuito}
             className={st.primeiraPessoa}
@@ -2478,6 +2585,11 @@ export function CorridaAoVivoTela({
         {primeiraPessoa && !pronto3d && (
           <p className={st.carregando3d} role="status">
             {t.carregando3d}
+            {vendoMomentos && (
+              <button type="button" className={st.botaoDaBarra} onClick={desistirDosMomentos}>
+                {t.voltarAoResultado}
+              </button>
+            )}
           </p>
         )}
         {!leve && (
@@ -2682,13 +2794,39 @@ export function CorridaAoVivoTela({
           </p>
         )}
         {sincronizada && !terminou && <p className={st.juntos}>{t.juntos}</p>}
-        {dica && fonte && !terminou && !largada && (
-          <div className={st.dicaDosAtalhos} role="note">
-            <p>{asaAtiva ? t.atalhosDaAsaAtiva : t.atalhos}</p>
+        {dicaNaTela && (
+          <div
+            className={st.dicaDosAtalhos}
+            data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
+            role="note"
+          >
+            {asaAtiva ? (
+              <>
+                <strong>{t.primeiraCorrida}</strong>
+                <ul>
+                  {(['1 2 3', 'O', 'P'] as const).map((tecla, indice) => (
+                    <li key={tecla}>
+                      <kbd>{tecla}</kbd> {t.primeiraDica[indice]}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>{t.atalhos}</p>
+            )}
             <button type="button" className={styles.botaoLink} onClick={fecharDica}>
               {t.entendi}
             </button>
           </div>
+        )}
+        {jogando && semOrdens && !pausado && !dicaNaTela && (
+          <p
+            className={st.semOrdens}
+            data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
+            role="status"
+          >
+            {t.semOrdens}
+          </p>
         )}
         {erro !== null && (
           <p className={st.erro} role="alert">
@@ -2712,16 +2850,17 @@ export function CorridaAoVivoTela({
           </button>
         )}
         {mostrandoResultado && (
-          <div className={st.resultadoNaTela}>
+          <div className={st.resultadoNaTela} data-vendo-momentos={vendoMomentos ? 'sim' : 'nao'}>
             <div className={st.fimDaCorrida}>
+              <ChegadaNaPista value={minhaChegada}>{resultado}</ChegadaNaPista>
               <PodioEMomentos
                 voltas={conhecidas}
                 carros={corrida.carros}
                 cores={cores}
                 voce={fonte ? voce : null}
                 nome={nome}
+                aoVerReplay={voce !== null && pista ? verMomentosEm3d : undefined}
               />
-              {resultado}
             </div>
           </div>
         )}
@@ -2766,7 +2905,7 @@ export function CorridaAoVivoTela({
       </aside>
 
       {jogando && meu && pneu ? (
-        <section className={st.dock} aria-label={t.seuCarro}>
+        <section className={st.dock} aria-label={t.seuCarro} data-aba={abaDoCelular ?? undefined}>
           <div className={st.cartaoDoDock}>
             <span className={st.rotulo}>{t.pneu}</span>
             <span className={st.valorDoDock}>
@@ -2824,7 +2963,10 @@ export function CorridaAoVivoTela({
                   type="button"
                   aria-pressed={decisao.motor === modo}
                   className={decisao.motor === modo ? st.segmentoAtivo : st.segmento}
-                  onClick={() => void mudarMotor(modo)}
+                  onClick={() => {
+                    setAbaDoCelular(null);
+                    void mudarMotor(modo);
+                  }}
                 >
                   {tc.motor[modo].nome}
                 </button>
@@ -2842,7 +2984,7 @@ export function CorridaAoVivoTela({
             )}
           </fieldset>
 
-          <fieldset className={st.cartaoDoDock}>
+          <fieldset className={`${st.cartaoDoDock} ${st.cartaoDoBox}`}>
             <legend className={st.rotulo}>
               {t.box} <kbd>P</kbd>
             </legend>
@@ -2873,7 +3015,10 @@ export function CorridaAoVivoTela({
                     ref={pararNoBox}
                     type="button"
                     className={st.segmentoAtivo}
-                    onClick={() => void confirmarBox(confirmandoBox)}
+                    onClick={() => {
+                      setAbaDoCelular(null);
+                      void confirmarBox(confirmandoBox);
+                    }}
                   >
                     {t.pararNoBox}
                   </button>
@@ -2993,9 +3138,7 @@ export function CorridaAoVivoTela({
               )}
             </div>
           ) : asaAtiva ? (
-            <div className={st.cartaoDoBoost}>
-              <span className={st.rotulo}>{t.asaAtiva}</span>
-              <p className={st.detalheDoDock}>{t.asaAtivaDica}</p>
+            <div className={`${st.cartaoDoBoost} ${st.cartaoDoOvertake}`}>
               <span className={st.rotulo} title={overtake11 ? t.overtake11Dica : t.overtakeDica}>
                 {t.overtake}
               </span>
@@ -3024,35 +3167,6 @@ export function CorridaAoVivoTela({
                         : t.overtakeLonge
                     : '')}
               </p>
-              {tempoReal && (
-                <>
-                  <span className={st.rotulo} title={t.defenderDica}>
-                    {t.defender}
-                  </span>
-                  <span className={st.botoesDaDefesa}>
-                    {(['dentro', 'fora'] as const).map((lado) => (
-                      <button
-                        key={lado}
-                        type="button"
-                        aria-pressed={defesaNaVolta === lado}
-                        className={defesaNaVolta === lado ? st.botaoDoBoostLigado : st.botaoDoBoost}
-                        disabled={!ameaca && defesaNaVolta === undefined}
-                        onClick={() => void defender(lado)}
-                      >
-                        {lado === 'dentro' ? t.porDentro : t.porFora}{' '}
-                        <kbd>{lado === 'dentro' ? '←' : '→'}</kbd>
-                      </button>
-                    ))}
-                  </span>
-                  <p className={st.detalheDoDock} role="status">
-                    {defesaNaVolta
-                      ? t.defendendo(defesaNaVolta === 'dentro' ? t.porDentro : t.porFora)
-                      : ameaca
-                        ? t.ameaca(nome(ameaca.carro), ameaca.distancia.toFixed(1))
-                        : t.semAmeaca}
-                  </p>
-                </>
-              )}
             </div>
           ) : (
             <div className={st.cartaoDoBoost}>
@@ -3093,6 +3207,55 @@ export function CorridaAoVivoTela({
               </p>
             </div>
           )}
+
+          <div className={st.barraDoCelular}>
+            <button
+              type="button"
+              aria-expanded={abaDoCelular === 'motor'}
+              onClick={() => setAbaDoCelular((aba) => (aba === 'motor' ? null : 'motor'))}
+            >
+              <strong>{t.motor}</strong>
+              <small>
+                {tc.motor[decisao.motor].nome} · {t.bateria} {meu.bateria}%
+              </small>
+            </button>
+            <button
+              type="button"
+              aria-expanded={abaDoCelular === 'box'}
+              onClick={() => setAbaDoCelular((aba) => (aba === 'box' ? null : 'box'))}
+            >
+              <strong>{t.box}</strong>
+              <small>
+                {boxMarcadoNaTela
+                  ? `V${boxMarcadoNaTela.volta} · ${tc.pneus[boxMarcadoNaTela.composto].nome}`
+                  : `${tc.pneus[pneu.composto].nome} · ${t.desgaste(Math.min(100, pneu.desgaste))}`}
+              </small>
+            </button>
+            {asaAtiva && (
+              <button
+                type="button"
+                className={st.ultrapassar}
+                data-ligado={boostLigado ? 'sim' : 'nao'}
+                aria-pressed={boostLigado}
+                disabled={boostLigado || !podeOvertake}
+                onClick={() => {
+                  setAbaDoCelular(null);
+                  void usarBoost();
+                }}
+              >
+                <strong>{t.ultrapassar}</strong>
+                <small>
+                  {boostLigado
+                    ? t.ultrapassarLigado
+                    : podeOvertake
+                      ? t.ultrapassarPronto
+                      : usadoNaVoltaDoOvertake
+                        ? t.ultrapassarUsado
+                        : t.ultrapassarLonge}
+                </small>
+              </button>
+            )}
+          </div>
         </section>
       ) : (
         <section className={st.dockDosMomentos} aria-label={t.momentos}>

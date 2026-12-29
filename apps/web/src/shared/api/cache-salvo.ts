@@ -5,7 +5,8 @@ import { dehydrate, hydrate, type QueryClient } from '@tanstack/react-query';
  * visita a página abre na hora com eles e atualiza em segundo plano: ninguém
  * espera a API acordar nem a Jolpica responder para ver o calendário.
  *
- * Só entram consultas que deram certo e que são públicas (nada de sessão).
+ * Só entram consultas que deram certo e que são públicas (nada de sessão nem da
+ * conta: carros e créditos velhos fariam a corrida abrir sem o carro novo).
  * Cada versão do site tem a sua chave, para dados num formato antigo nunca
  * chegarem a uma página nova.
  */
@@ -71,6 +72,7 @@ export function guardarDados(cliente: QueryClient) {
     const estado = dehydrate(cliente, {
       shouldDehydrateQuery: (consulta) =>
         consulta.state.status === 'success' &&
+        consulta.queryKey[0] !== 'conta' &&
         !consulta.queryKey.some((parte) => String(parte).includes('sessao')) &&
         JSON.stringify(consulta.state.data ?? null).length < TAMANHO_MAXIMO,
     });

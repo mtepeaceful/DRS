@@ -4,7 +4,7 @@ import {
   type SuaPintura,
   suaPinturaDeTexto,
 } from '@drs/contracts';
-import type { ModeloDoSite } from './modelos';
+import type { ModeloDaEquipe, ModeloDoSite } from './modelos';
 import { type Camada, type Tinta, tintaPorId } from './tintas';
 
 /**
@@ -27,10 +27,12 @@ interface PartesDoModelo {
 // Cores medidas nas texturas de pintura de cada carro (as mesmas usadas nas
 // pinturas especiais). Haas e Cadillac têm a pintura desenhada em preto e
 // branco fino: lá a troca é pelos cinzas, como nas especiais delas.
-const PARTES: Record<ModeloDoSite, PartesDoModelo> = {
+// Os carros de coleção têm dezenas de tons na textura e ficam fora da tabela.
+const PARTES: Record<ModeloDaEquipe, PartesDoModelo> &
+  Partial<Record<ModeloDoSite, PartesDoModelo>> = {
   r26: {
-    principal: { cores: ['#95969c'] },
-    secundaria: { cores: ['#e74501'] },
+    principal: { cores: ['#c4c6ca'] },
+    secundaria: { cores: ['#ec1d1f'] },
     detalhes: { cores: ['#181818'] },
   },
   w17: {
@@ -82,11 +84,63 @@ const PARTES: Record<ModeloDoSite, PartesDoModelo> = {
     principal: { cinza: 'escuro' },
     secundaria: { cinza: 'claro' },
   },
+  kart: {
+    principal: { cores: ['#e6e8eb'] },
+    secundaria: { cores: ['#3a3f47'] },
+  },
+  lotus98t: {
+    principal: { cores: ['#101010', '#232622'] },
+    secundaria: { cores: ['#ae9048'] },
+  },
+  mp45: {
+    principal: { cores: ['#e1e1e1'] },
+    secundaria: { cores: ['#e42709'] },
+    detalhes: { cores: ['#0d0d0d'] },
+  },
+  fw16: {
+    principal: { cores: ['#001992'] },
+    secundaria: { cores: ['#ffffff'] },
+    detalhes: { cores: ['#9c8843'] },
+  },
 };
 
-/** Quais partes cada carro deixa trocar (Cadillac não tem a dos detalhes). */
+/** Quais partes cada carro deixa trocar (Cadillac, kart e Lotus não têm a dos detalhes). */
 export function partesDoModelo(modelo: ModeloDoSite) {
-  return { detalhes: Boolean(PARTES[modelo].detalhes) };
+  return { detalhes: Boolean(PARTES[modelo]?.detalhes) };
+}
+
+/** A cor principal e a segunda dos carros de coleção: o desenho deles no 2D. */
+const CORES_DA_COLECAO: Partial<Record<ModeloDoSite, readonly [string, string]>> = {
+  mp44: ['#e9e9e9', '#d3202f'],
+  a523: ['#2440d8', '#ea5fae'],
+  amr23: ['#00594f', '#0b0f10'],
+  rb19: ['#1b2145', '#d8233a'],
+  mcl39: ['#ff8000', '#121212'],
+  mcl35m: ['#ff8000', '#2f5fc4'],
+  sf90: ['#dc1414', '#151515'],
+  rb9: ['#1d1c48', '#c81f35'],
+  f138: ['#cc1420', '#f4f4f4'],
+  w04: ['#9da1a4', '#00a19b'],
+  'mp4-28': ['#a4a7ab', '#e3202a'],
+  e21: ['#141414', '#b8955a'],
+  fw35: ['#1a2142', '#f2f2f2'],
+  vjm06: ['#f3f3f3', '#f0682a'],
+  c32: ['#3b3b3f', '#d9302c'],
+  str8: ['#1a2038', '#c9232d'],
+  ct03: ['#0d4a27', '#f0c62c'],
+  mr02: ['#e2262e', '#151515'],
+};
+
+/** As cores de fábrica do modelo, para o desenho do 2D (null se a pintura é por cinzas). */
+export function coresDeFabrica(modelo: ModeloDoSite) {
+  const daColecao = CORES_DA_COLECAO[modelo];
+  if (daColecao) return { primaria: daColecao[0], secundaria: daColecao[1] };
+  const partes = PARTES[modelo];
+  if (!partes) return null;
+  const { principal, secundaria } = partes;
+  const [primaria] = 'cores' in principal ? principal.cores : [];
+  const [segunda] = 'cores' in secundaria ? secundaria.cores : [];
+  return primaria && segunda ? { primaria, secundaria: segunda } : null;
 }
 
 /** O desenho escolhido, espalhado pelo carro todo na cor pedida. */
@@ -161,11 +215,13 @@ export function tintaDaSuaPintura(
     return undefined;
   }
 
+  // Sem as cores da textura na tabela, a principal vai no carro todo, como numa
+  // pintura especial fora do carro dela.
   const partes = PARTES[modelo];
   const escolhidas: [Fonte | undefined, string][] = [
-    [partes.principal, pintura.principal],
-    [partes.secundaria, pintura.secundaria],
-    [partes.detalhes, pintura.detalhes],
+    [partes?.principal, pintura.principal],
+    [partes?.secundaria, pintura.secundaria],
+    [partes?.detalhes, pintura.detalhes],
   ];
   const cores: [string, string][] = [];
   let claro: string | undefined;
@@ -196,6 +252,7 @@ export function tintaDaSuaPintura(
       en: 'Livery built in the garage editor.',
     },
     cores,
+    ...(partes ? {} : { lisa: pintura.principal }),
     ...(claro || escuro ? { cinzas: [escuro ?? '#050505', claro ?? '#f6f6f6'] as const } : {}),
     ...(pintura.logos ? { logos: pintura.logos } : {}),
     ...(pintura.acabamento === 'padrao' ? {} : { acabamento: pintura.acabamento }),
@@ -205,13 +262,40 @@ export function tintaDaSuaPintura(
   };
 }
 
-/** A pintura que vai num carro: especial deste modelo ou "sua pintura". */
+/**
+ * A mesma pintura num carro que não é o dela: a cor principal no carro todo,
+ * com o desenho, as asas, as rodas e o brilho da original. Não depende da
+ * textura do modelo, então o prêmio serve em qualquer carro.
+ */
+function tintaEmOutroCarro(tinta: Tinta, modelo: ModeloDoSite): Tinta {
+  const { id, equipe, nome, corrida, data, historia, acento, amostra } = tinta;
+  const lisa = tinta.lisa ?? amostra[0] ?? acento;
+  return {
+    id: `${id}@${modelo}`,
+    equipe,
+    modelo,
+    nome,
+    corrida,
+    data,
+    historia,
+    cores: [],
+    lisa,
+    ...(tinta.asas ? { asas: tinta.asas } : {}),
+    ...(tinta.rodas ? { rodas: tinta.rodas } : {}),
+    ...(tinta.acabamento ? { acabamento: tinta.acabamento } : {}),
+    ...(tinta.desenho ? { desenho: tinta.desenho } : {}),
+    acento,
+    amostra,
+  };
+}
+
+/** A pintura que vai num carro: especial (deste carro ou não) ou "sua pintura". */
 export function tintaDoCarro(id: string | null | undefined, modelo: ModeloDoSite) {
   if (ehSuaPintura(id)) {
     return tintaDaSuaPintura(id, modelo);
   }
   const tinta = tintaPorId(id);
-  return tinta?.modelo === modelo ? tinta : undefined;
+  return tinta && tinta.modelo !== modelo ? tintaEmOutroCarro(tinta, modelo) : tinta;
 }
 
 /** O ponto de partida do editor: as cores da equipe, sem desenho. */

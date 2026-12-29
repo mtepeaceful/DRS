@@ -103,6 +103,13 @@ export const rotas: RouteObject[] = [
               import('../features/oficina/OficinaPage').then((m) => ({ Component: m.OficinaPage })),
           },
           {
+            path: 'personalizar',
+            lazy: () =>
+              import('../features/personalizar/PersonalizarPage').then((m) => ({
+                Component: m.PersonalizarPage,
+              })),
+          },
+          {
             path: 'pinturas',
             lazy: () =>
               import('../features/pinturas/TemporadaDasPinturasPage').then((m) => ({
@@ -171,6 +178,13 @@ export const rotas: RouteObject[] = [
             path: 'entrar',
             lazy: () =>
               import('../features/conta/EntrarPage').then((m) => ({ Component: m.EntrarPage })),
+          },
+          {
+            path: 'boas-vindas',
+            lazy: () =>
+              import('../features/boas-vindas/BoasVindasPage').then((m) => ({
+                Component: m.BoasVindasPage,
+              })),
           },
           {
             path: 'criar-conta',

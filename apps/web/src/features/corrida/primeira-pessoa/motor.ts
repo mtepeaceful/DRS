@@ -2,6 +2,7 @@
 // As partes da cena ficam em módulos próprios (contexto, céu, pista, cenário, carros, câmeras,
 // efeitos); aqui fica a corrida: carros na pista, relógio, painel, Pit Pop e o laço.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import { decalquesDeTexto } from '@drs/contracts';
 import * as THREE from 'three';
 import type { ModeloDoSite } from '../../garagem/modelos';
 import './estilo.css';
@@ -14,6 +15,7 @@ import './tracado3d';
 import './chao';
 import './muros';
 import './arquibancadas';
+import './predio-dos-boxes';
 import './marcos';
 import './paisagem';
 import './sinalizacao';
@@ -51,8 +53,11 @@ import { EQUIPE_ENTRA, EQUIPE_SUMIU } from './pit/tempo';
 import type { ColegaNoBox } from './pit/tipos';
 import { lugarNoMundo } from './pit/lugar';
 import { fotoDoCarro, TEXTOS_DO_PIT_POP } from '../ao-vivo/pitPopNaTela';
-import { carroDaEquipe } from '../../garagem/modelos';
-import { aplicarTinta } from '../../garagem/tinta';
+import { type Adesivos, criarAdesivos } from '../../garagem/decalques';
+import { modeloDoCarro } from '../../garagem/modelos';
+import { veiculoDoModelo } from '../../garagem/veiculos-do-site';
+import { paletaDaPintura } from '../../garagem/paleta';
+import { pintarVeiculo } from '../../garagem/pintura-do-veiculo';
 import { tintaDoCarro } from '../../garagem/sua-pintura';
 import {
   CHUVA,
@@ -91,6 +96,7 @@ import {
 import { cena, leve, renderer } from './cena';
 import { FPS_ALVO, QUALIDADE } from './qualidade';
 import { MODO_FOTO, salvarSePedido } from './modo-foto';
+import { ehTeclaDo3D } from './ponte';
 import { atualizarTeloes, empolgar } from './ambientacao';
 import {
   LANE,
@@ -110,8 +116,28 @@ import {
 import { noTunel } from './marcos';
 import { noCaminho, LXs, LZs } from './caminho';
 import { baixar, montarCarro, type Carro } from './carros';
+import { contraEsterco, girarVolante, moverMaos } from './maos';
+import { rolar } from './rodas';
+import { inclinar, inclinarCarroceria } from './carroceria';
+import { type Sensacao, sentir, tremida } from './sensacao';
+import { abrirSimulacao } from '../simulacao/cliente/na-tela';
+import type { CarroNaSimulacao } from '../simulacao/contrato/snapshot';
+import { veiculoDaCorrida } from '../ao-vivo/veiculo2d';
 import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
-import { CAMERA, POSES, camera, focoDaCamera, orbita } from './cameras';
+import { POSES, camera, focoDaCamera, orbita } from './cameras';
+import { espacoDoDrone, lenteDaBeira, lugarNaBeira } from './beira-da-pista';
+import { mexerCabeca, novaCabeca } from './capacete';
+import { trechoAoVivo, trechosDaCorrida } from './diretor';
+import { criarDrone } from './drone';
+import {
+  REPLAY,
+  andarNoReplay,
+  cameraDoQuadro,
+  fonteDoReplay,
+  sairDoReplay,
+  verDeNovo,
+  verMelhores,
+} from './replay';
 import {
   ajustarQualidade,
   compilarTudo,
@@ -128,6 +154,7 @@ import {
   DTO,
   EQUIPE,
   EQUIPES,
+  MEU_MODELO,
   FIM_DAS_VOLTAS,
   GRAVAR,
   MODO,
@@ -213,6 +240,10 @@ interface Carro3D extends Carro {
   /** Quanto a hitbox ainda pode empurrar neste quadro (m). */
   folga?: number;
   folgaDeLado?: number;
+  /** Em que ponto da onda da zebra o carro está (rad). */
+  ondaDaZebra?: number;
+  /** O quanto a zebra (ou a grama) sacode o carro, e de que lado: 0 = nada. */
+  zebra?: number;
 }
 let eu: Carro3D;
 const outros: Carro3D[] = [];
@@ -221,7 +252,7 @@ const todos: Carro3D[] = [];
 /** O carro em que a câmera está: o seu, ou outro que você escolheu (aqui ou na tela da corrida). */
 let focoK: number | null = null;
 function carroEmFoco(): Carro3D {
-  const k = DA_TELA?.foco ? DA_TELA.foco() : focoK;
+  const k = REPLAY.trecho ? REPLAY.trecho.carro : DA_TELA?.foco ? DA_TELA.foco() : focoK;
   if (k === null || k === undefined || !eu || k === eu.k) return eu;
   return outros.find((c) => c.k === k) ?? eu;
 }
@@ -248,11 +279,9 @@ function curvaturaEm(s: number, lado: number, meia = 3) {
   while (d < -Math.PI) d += Math.PI * 2;
   return d / (meia * 2);
 }
-const MOLAS_DO_CHASSI = ['deriva', 'inclinaChassi', 'arfaChassi', 'rumoAnterior'] as const;
+const MOLAS_DO_CHASSI = ['deriva', 'rumoAnterior'] as const;
 const MOLAS_DO_CAMINHO = ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const;
 const EIXOS = 3.6; // entre-eixos de um F1 (m)
-const Z0 = new THREE.Vector3(0, 0, 1);
-const qGiro = new THREE.Quaternion();
 
 /**
  * Põe o carro no ponto do caminho: pneu no asfalto, subida e descida, rodas e volante.
@@ -270,6 +299,7 @@ function colocar(
   dt: number,
   kmh = 0,
   emCurva = 0,
+  sim: CarroNaSimulacao | null = null,
 ) {
   const y = alturaEm(sPista);
   const inclina = Math.atan2(alturaEm(sPista + 2) - alturaEm(sPista - 2), 4);
@@ -295,28 +325,32 @@ function colocar(
   else delete c.rumoF;
   const v = kmh / 3.6;
   // Força lateral (g) e longitudinal (g) do que o carro está fazendo agora.
-  const gLat = (v * v * emCurva) / 9.81;
-  const gLong = c.kmhAntes === undefined || dt <= 0 ? 0 : (kmh - c.kmhAntes) / 3.6 / dt / 9.81;
+  const gLat = (sim ? sim.aceleracaoLateral : v * v * emCurva) / 9.81;
+  const gLong = sim
+    ? sim.aceleracao / 9.81
+    : c.kmhAntes === undefined || dt <= 0
+      ? 0
+      : (kmh - c.kmhAntes) / 3.6 / dt / 9.81;
   c.kmhAntes = kmh;
   if (dt > 0) c.gLong = (c.gLong ?? 0) + (gLong - (c.gLong ?? 0)) * Math.min(1, dt * 8);
   const k = Math.min(1, dt * 6);
   // Deriva: o bico aponta um pouco para dentro da curva (mais na chuva).
   const derivaAlvo = Math.max(-0.07, Math.min(0.07, gLat * (CHUVA ? 0.014 : 0.0065)));
   c.deriva = (c.deriva ?? 0) + (derivaAlvo - (c.deriva ?? 0)) * k;
-  c.inclinaChassi =
-    (c.inclinaChassi ?? 0) +
-    (Math.max(-0.045, Math.min(0.045, gLat * 0.0065)) - (c.inclinaChassi ?? 0)) * k;
-  c.arfaChassi =
-    (c.arfaChassi ?? 0) +
-    (Math.max(-0.025, Math.min(0.015, Math.max(-6, Math.min(3, gLong)) * 0.0035)) -
-      (c.arfaChassi ?? 0)) *
-      Math.min(1, dt * 4);
+  c.inclinacao = inclinar(
+    c.inclinacao ?? { arfa: 0, rola: 0 },
+    c.noPit ? 0 : (c.gLong ?? 0),
+    c.noPit ? 0 : gLat,
+    dt,
+    dt > 0 ? dtCorrida / dt : 1,
+  );
   for (const chave of MOLAS_DO_CHASSI) if (!Number.isFinite(c[chave] ?? 0)) c[chave] = 0;
   if (!Number.isFinite(rumo)) rumo = c.rumoAnterior ?? 0;
   c.raiz.rotation.order = 'YZX';
   // Na rodada o carro gira em volta de si, sem mudar para onde anda.
-  const rodando = c.erro ? c.erro.cena.giro * c.erro.fora : 0;
-  c.raiz.rotation.set(c.inclinaChassi, rumo + c.deriva + rodando, inclina + c.arfaChassi);
+  const rodando = sim ? sim.giro : c.erro ? c.erro.cena.giro * c.erro.fora : 0;
+  c.raiz.rotation.set(0, rumo + c.deriva + rodando, inclina);
+  inclinarCarroceria(c, c.inclinacao);
   // Roda da frente: só a geometria da curva (a curvatura já vem média de um trecho). Sem o
   // contra-esterço da deriva, que fazia a roda ir e voltar; reta = roda reta.
   const geometria = Math.atan(EIXOS * emCurva);
@@ -324,8 +358,7 @@ function colocar(
   const suave = c.esterco + (alvo - c.esterco) * Math.min(1, dt * 4);
   const passo = 1.2 * dt; // velocidade máxima de giro da roda (rad/s), como uma caixa de direção
   c.esterco += Math.max(-passo, Math.min(passo, suave - c.esterco));
-  // Giro das rodas no eixo delas. Roda de malha torta demais (o meio anda > 4 cm) fica
-  // parada: girando ela "bambeia" como empenada.
+  // Rolamento: só um ângulo, guardado no carro; a pose de cada roda sai inteira dele (rodas.ts).
   const real = Math.abs(ds) / c.raioRoda;
   // O giro de verdade do pneu (distância ÷ raio) até ~0,9 rad por quadro (~70 km/h a 60
   // quadros). Acima disso a tela não consegue mostrar o giro real (a roda pareceria voltar,
@@ -334,13 +367,11 @@ function colocar(
   // roda passava a girar MAIS devagar e ficava em ~1 volta por segundo a 300 km/h.
   const giraRoda = real <= 0.9 ? real : 0.9 + 0.5 * (1 - Math.exp(-(real - 0.9) / 1.5));
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
-  for (const r of c.rodas) {
-    if (!r.userData.redonda) continue;
-    qGiro.setFromAxisAngle(Z0, c.angRoda);
-    r.quaternion.copy(r.userData.base as THREE.Quaternion).multiply(qGiro);
-  }
-  for (const r of c.dianteiras) r.rotation.y = c.esterco;
-  if (c.volante) c.volante.rotation.x = -Math.max(-1.6, Math.min(1.6, c.esterco * 6));
+  for (const r of c.rodas) rolar(r, c.angRoda);
+  // Só quando a traseira escapa de verdade (erro na pista) o piloto vira para o outro lado.
+  c.contra = (c.contra ?? 0) + (contraEsterco(rodando) - (c.contra ?? 0)) * Math.min(1, dt * 9);
+  for (const r of c.dianteiras) r.rotation.y = c.esterco + c.contra;
+  girarVolante(c, { dt, kmh, gLat, gLong: c.gLong ?? 0, zebra: c.zebra ?? 0, calmo });
   c.sombra.position.set(x, y + 0.035, z);
   c.sombra.rotation.order = 'YZX';
   c.sombra.rotation.set(0, rumo + c.deriva + rodando, inclina);
@@ -369,6 +400,49 @@ function relogioInicial() {
     return a;
   }
   return inicio + Number(q.get('t') ?? '0') * circuito.tempoDaVolta;
+}
+
+// ---------- a simulação ----------
+// Na tela da corrida é a mesma do 2D; na página própria, uma daqui. Gravando quadro a quadro o
+// relógio não é o de verdade: aí vale o caminho sem ela.
+const propria =
+  DA_TELA || GRAVAR || MODO !== 'corrida'
+    ? null
+    : abrirSimulacao({
+        circuito: DTO.circuito,
+        tempoDaVolta: DTO.tempoDaVolta,
+        equipes: EQUIPES,
+        carros: DTO.carros.map((carro) => ({
+          equipe: carro.equipe,
+          veiculo: veiculoDaCorrida(carro).veiculo,
+        })),
+      });
+const simulacaoAgora = () => (DA_TELA ? (DA_TELA.simulacao?.() ?? null) : propria);
+/**
+ * O replay de um lance recente passa pela mesma física que ele teve ao vivo. O que já saiu da
+ * memória (os melhores momentos) sai inteiro do motor da corrida: sem trocar no meio do trecho.
+ */
+let trechoVisto: (typeof REPLAY)['trecho'] = null;
+let trechoNaFisica = false;
+function replayNaFisica() {
+  if (!REPLAY.ativo || !REPLAY.trecho) return true;
+  if (REPLAY.trecho !== trechoVisto) {
+    trechoVisto = REPLAY.trecho;
+    trechoNaFisica = Boolean(simulacaoAgora()?.carroEm(VOCE, trechoVisto.de));
+  }
+  return trechoNaFisica;
+}
+let sensacao: Sensacao = { fov: 0, freada: 0 };
+let overtakeNoFoco = false;
+/** Os planos de parada que o minigame mudou, já contados à simulação. */
+const planosAvisados = new Map<string, string>();
+function avisarPlano(k: number, parada: ParadaNoPit, plano: ReturnType<typeof planoDe>) {
+  const qual = `${k}/${parada.volta}`;
+  const antes = planosAvisados.get(qual);
+  const agora = `${plano.largou}/${plano.saida}`;
+  if (antes === agora || (antes === undefined && plano === parada.plano)) return;
+  planosAvisados.set(qual, agora);
+  simulacaoAgora()?.mudarParada(k, parada.volta, plano);
 }
 
 // ---------- painel ----------
@@ -408,6 +482,9 @@ const NOME_DA_CAMERA = {
   halo: 'CÂMERA: ACIMA DO HALO',
   tcam: 'CÂMERA: T-CAM',
   chase: 'CÂMERA: ATRÁS',
+  drone: 'CÂMERA: DRONE',
+  capacete: 'CÂMERA: CAPACETE',
+  beira: 'CÂMERA: BEIRA DA PISTA',
 };
 const INFO_DO_CARRO: InfoDoCarro = {
   sigla: (k) =>
@@ -442,6 +519,14 @@ function cambio(kmh: number, dt: number) {
     marcha -= 1;
     trocando = 0.08;
   }
+}
+/** A marcha é a da simulação; daqui sai só o tranco da troca. */
+function acompanharCambio(nova: number, dt: number) {
+  trocando = Math.max(0, trocando - dt);
+  if (nova === marcha) return;
+  if (nova > marcha) tranco = 1;
+  trocando = nova > marcha ? 0.05 : 0.08;
+  marcha = nova;
 }
 function pintarTela(c: Carro, kmh: number, limitador: boolean) {
   if (!c.tela) return;
@@ -556,6 +641,17 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   apertarPorca();
 });
+// Com o foco dentro do 3D (depois de tocar numa câmera), as teclas da corrida continuam valendo.
+// Na captura: o Esc que fecha o replay não pausa a corrida junto.
+addEventListener(
+  'keydown',
+  (e) => {
+    if (e.repeat || ehTeclaDo3D(e) || MODO_FOTO.ativo) return;
+    if ((e.key === ' ' && popNaTela()) || (e.key === 'Escape' && REPLAY.ativo)) return;
+    DA_TELA?.tecla?.(e);
+  },
+  { capture: true },
+);
 telaPop.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   apertarPorca();
@@ -595,6 +691,11 @@ function popNaTela() {
   return u >= -ANTES_DO_PIT_POP && !acabou ? { ...pop, u } : null;
 }
 function acharPitPop(p: ParadaNoPit | undefined) {
+  if (REPLAY.ativo) {
+    // No replay a parada só passa: sem minigame.
+    pop = null;
+    return;
+  }
   if (DA_TELA) {
     // Na tela da corrida o minigame é o do 2D (que manda a jogada ao servidor).
     pop = DA_TELA.pitPop?.() ?? null;
@@ -610,7 +711,15 @@ function acharPitPop(p: ParadaNoPit | undefined) {
       volta: p.volta,
       trabalho,
       cena: new CenaDoPitPop({
-        foto: fotoDoCarro(EQUIPE, DTO.carros[VOCE]?.pintura ?? q.get('pintura')),
+        foto: fotoDoCarro({
+          equipe: EQUIPE,
+          veiculo: veiculoDoModelo(MEU_MODELO).id,
+          pintura: DTO.carros[VOCE]?.pintura ?? q.get('pintura'),
+          adesivos: DTO.carros[VOCE]?.adesivos ?? q.get('adesivos'),
+          kit: DTO.carros[VOCE]?.kit ?? q.get('kit'),
+          capacete: DTO.carros[VOCE]?.capacete ?? q.get('capacete'),
+          piloto: DTO.carros[VOCE]?.piloto,
+        }),
         cor: CORES[VOCE] ?? '#ff8000',
         cor2: '#17171b',
         base: p.parado,
@@ -862,7 +971,7 @@ const giroDaCamera = new THREE.Quaternion();
 const baseDaCamera = new THREE.Vector3();
 const balanco = new THREE.Vector3();
 const olhar = new THREE.Vector3();
-const camDeTras = { rumo: 0, vel: 0, y: 0, k: -1 };
+const camDeTras = { rumo: 0, vel: 0, y: 0, k: -1, corte: 0 };
 let kmhAnterior = 0;
 let ultimoQuadro: QuadroDaCorrida | null = null;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
@@ -949,6 +1058,16 @@ function rastroDoErro(c: Carro3D, kmh: number, dt: number) {
   }
 }
 
+/** Onde o carro da simulação fica na cena: os muros são só daqui, e ele não entra neles. */
+function ladoNaCena(c: Carro3D, s: number, lateralOffset: number) {
+  if (c.erro?.cena.noMuro) return ladoNoErro(c, s, lateralOffset);
+  const l = (Math.sign(lateralOffset) || 1) as 1 | -1;
+  const i = idx(s);
+  const corpo = 1 + 1.8 * Math.abs(Math.sin(c.erro?.cena.giro ?? 0));
+  const livre = Math.max(0, (TEM_MURO[l][i] ? muroEm(l, i) : ATE[l][i]!) - corpo);
+  return l * Math.min(Math.abs(lateralOffset), livre);
+}
+
 function moverCarro(
   c: Carro3D,
   sAlvo: number,
@@ -957,6 +1076,8 @@ function moverCarro(
   dt: number,
   /** No pit lane: metros a partir da linha, o box, quanto entra na garagem e onde espera a vaga. */
   pit: { x: number; box: number; fundo?: number; fila?: number } | null,
+  /** O carro na simulação: velocidade, lado e forças já vêm prontos. */
+  sim: CarroNaSimulacao | null = null,
 ) {
   let x: number, z: number, sPista: number, rumo: number | null;
   // Rede de segurança: número inválido nunca entra na cena (um NaN fica grudado nas molas e
@@ -970,7 +1091,11 @@ function moverCarro(
   // O tempo que passou na corrida (a 8× o carro anda 8 vezes mais por quadro, também de lado).
   const tempo = dt > 0 ? dtCorrida : 0;
   // Lado: mola amortecida, sem tranco e sem pulo.
-  if (c.sAnterior === undefined) {
+  if (sim) {
+    c.lado = lado;
+    c.vl = sim.velocidadeLateral;
+    c.atraso = c.atrasoAlvo = c.va = 0;
+  } else if (c.sAnterior === undefined) {
     c.lado = lado;
     c.vl = 0;
   } else if (tempo > 0) {
@@ -989,6 +1114,25 @@ function moverCarro(
     z = a.z;
     sPista = a.s;
     rumo = Math.hypot(b.x - a.x, b.z - a.z) > 1e-4 ? -Math.atan2(b.z - a.z, b.x - a.x) : null;
+  } else if (sim) {
+    c.naPista = linhaEm(sAlvo) + lado;
+    // O lado já vem dentro da pista (ou do erro): o caminho não corta de novo.
+    const p = noCaminho(sAlvo, lado, true);
+    x = p.x;
+    z = p.z;
+    sPista = sAlvo;
+    c.desvio = lado;
+    delete c.sAlvoAntes;
+    // Aponta para onde anda: a frente pelo caminho e o que ele se afasta da linha ideal.
+    const frente = Math.max(1, sim.velocidade);
+    const linhaAbre = ((linhaEm(sAlvo + 2) - linhaEm(sAlvo - 2)) / 4) * sim.velocidade;
+    const deLado = Math.max(-14, Math.min(14, sim.velocidadeLateral - linhaAbre));
+    c.vlRumo = deLado;
+    const i = idx(sAlvo);
+    rumo = -Math.atan2(
+      -frente * Math.sin(p.rumo) + deLado * NZ(i),
+      frente * Math.cos(p.rumo) + deLado * NX(i),
+    );
   } else {
     const linha = linhaEm(sAlvo);
     const limite = limiteDoLado(idx(sAlvo));
@@ -1033,29 +1177,34 @@ function moverCarro(
   // de pista: um ponto só tinha ruído e a roda tremia.
   const olhar = Math.max(4, Math.min(20, v * 0.15));
   const emCurva = pit ? 0 : curvaturaEm(sAlvo + olhar, c.lado, 8);
-  colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva);
+  c.noPit = Boolean(pit);
+  colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva, sim);
   // Compressão: o carro no fundo de uma descida/ondulação (a pista sobe dos dois lados).
   const compressao = pit ? 0 : alturaEm(sPista - 12) + alturaEm(sPista + 12) - 2 * alturaEm(sPista);
-  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao);
-  // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica rápido, uns
-  // 2 a 3 quadros por batida, como nos vídeos onboard).
-  if (!pit && kmh > 25 && !calmo) {
+  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao, sim?.bateria);
+  // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica,
+  // como nos vídeos onboard).
+  if (!calmo) {
     const naPista = c.naPista ?? 0;
     const l = (Math.sign(naPista) || 1) as 1 | -1;
     const borda = Math.abs(naPista) - meiaEm(sPista);
     // Fora da zebra (grama, brita) o carro pula mais e sem ritmo.
     const naZebra = ZEBRA[l][idx(sPista)] === 1 && borda > -1.35 && borda < 1.2;
-    if (naZebra || borda > 0.4) {
-      // Ondas de ~3 m: a 30 quadros/s não vira chiado (dente curto demais pisca).
-      const batida = Math.sin(sPista * 2.1) * (0.6 + 0.4 * Math.sin(sPista * 0.7));
-      const quanto = naZebra ? 1 : 1.7 * Math.min(1, kmh / 90);
-      c.raiz.rotation.x += l * 0.012 * batida * quanto;
-      c.raiz.position.y += 0.012 * Math.abs(batida) * quanto;
+    const pula = !pit && kmh > 25 && (naZebra || borda > 0.4);
+    const alvo = pula ? l * (naZebra ? 1 : 1.7 * Math.min(1, kmh / 90)) : 0;
+    // Entra e sai da zebra em ~0,1 s: de uma vez, o carro dava um tranco num quadro só.
+    c.zebra = (c.zebra ?? 0) + (alvo - (c.zebra ?? 0)) * Math.min(1, dt * 10);
+    if (Math.abs(c.zebra) > 0.01) {
+      // Ondas de ~3 m, no máximo 5 batidas por segundo: rápido, o carro cruzava uma onda em
+      // menos de 3 quadros e ele inteiro, com as rodas, tremia de um quadro para o outro.
+      c.ondaDaZebra = (c.ondaDaZebra ?? 0) + Math.min(ds * 2.1, dt * Math.PI * 10);
+      const batida = Math.sin(c.ondaDaZebra) * (0.6 + 0.4 * Math.sin(c.ondaDaZebra / 3));
+      c.raiz.rotation.x += 0.012 * batida * c.zebra;
+      c.raiz.position.y += 0.012 * Math.abs(batida * c.zebra);
     }
   }
   if (dt > 0) rastroDoErro(c, kmh, dt);
   c.kmh = kmh;
-  c.noPit = Boolean(pit);
   soltarSpray(c.raiz, kmh);
 }
 
@@ -1268,6 +1417,187 @@ let posDoFocoAntes = 0;
 let posDoFocoK = -1;
 // Alto e ultra: o rival que chega perto da câmera troca, uma vez, para o modelo completo
 // (o mesmo do seu carro). Um de cada vez, sem travar o quadro.
+/** Os adesivos de cada carro: o modelo leve e o completo usam os mesmos. */
+const adesivosProntos = new Map<string, Adesivos>();
+/** A pintura e os adesivos da garagem (de quem tiver), por cima do carro da equipe. */
+function pintarComoNaGaragem(
+  raiz: THREE.Object3D,
+  modelo: string,
+  {
+    pintura,
+    adesivos,
+  }: { pintura?: string | null | undefined; adesivos?: string | null | undefined },
+) {
+  const decalques = decalquesDeTexto(adesivos);
+  if (!pintura && !decalques) return;
+  let colados: Adesivos | undefined;
+  if (adesivos && decalques) {
+    colados = adesivosProntos.get(adesivos) ?? criarAdesivos(decalques);
+    adesivosProntos.set(adesivos, colados);
+  }
+  pintarVeiculo(raiz, {
+    tinta: pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null,
+    paleta: paletaDaPintura(pintura),
+    adesivos: colados,
+  });
+}
+// ---------- replay ----------
+/** O relógio da corrida de verdade enquanto o replay está na tela (null: sem replay). */
+let aoVivo: number | null = null;
+/** Leva a cena para outra hora. Num pulo, cada carro nasce de novo no lugar, sem mola esticada. */
+function irPara(t: number) {
+  const andou = t - relogio;
+  relogio = t;
+  if (andou >= 0 && andou < 0.5) {
+    dtCorrida = andou;
+    return;
+  }
+  dtCorrida = 0;
+  for (const c of todos) {
+    riscar(c, SEM_RODAS, false);
+    for (const chave of DO_QUADRO_ANTERIOR) Reflect.deleteProperty(c, chave);
+  }
+}
+const DO_QUADRO_ANTERIOR = [
+  'sAnterior',
+  'sAlvoAntes',
+  'vNoCaminho',
+  'vlRumo',
+  'rumoAnterior',
+  'rumoF',
+  'giroF',
+  'p3',
+  'atraso',
+  'atrasoAlvo',
+  'va',
+  'desvio',
+  'kmhAntes',
+  'gLong',
+  'zebra',
+] as const;
+{
+  const corrida = () => ({ voltas: VOLTAS, tempoDaVolta: circuito.tempoDaVolta, mapa });
+  fonteDoReplay.aoVivo = () => (eu ? [trechoAoVivo(corrida(), carroEmFoco().k, relogio)] : []);
+  fonteDoReplay.melhores = () =>
+    eu ? trechosDaCorrida(corrida(), VOCE, (k) => todos.some((c) => c.k === k)) : [];
+  fonteDoReplay.aoMudar = (ativo) => DA_TELA?.aoMudarReplay?.(ativo);
+}
+
+// ---------- drone, capacete e beira da pista ----------
+const drone = criarDrone(
+  veiculoDoModelo(MEU_MODELO).camera.corrida.livre.distancia /
+    veiculoDoModelo('mcl40').camera.corrida.livre.distancia,
+);
+const cabecaDoPiloto = novaCabeca();
+/** O plano que a câmera está filmando: mudou, ela começa do zero. */
+let planoDaCamera = '';
+let tripe = new THREE.Vector3();
+const vizinhos: THREE.Vector3[] = [];
+/** Põe a câmera no lugar e devolve a lente; null: não é uma destas. */
+function camerasDeTransmissao(cam: ReturnType<typeof cameraDoQuadro>, foco: Carro3D, dt: number) {
+  const chave = `${cam}|${foco.k}|${REPLAY.corte}`;
+  const cortou = chave !== planoDaCamera;
+  planoDaCamera = chave;
+  const v = foco.kmh / 3.6;
+  const forcas = {
+    gLado: (v * v * Math.tan(foco.esterco)) / EIXOS / 9.81,
+    gReta: foco.gLong ?? 0,
+  };
+  const { position: p } = foco.raiz;
+  if (cam === 'drone') {
+    if (cortou) drone.decolar(comecoDoVoo());
+    vizinhos.length = 0;
+    for (const c of todos) if (c !== foco && c.raiz.visible) vizinhos.push(c.raiz.position);
+    const vista = drone.voar(
+      {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        rumo: foco.rumoF ?? foco.raiz.rotation.y,
+        kmh: foco.kmh,
+        ...forcas,
+      },
+      espacoDoDrone(foco.sAnterior ?? 0, foco.noPit, vizinhos),
+      dt,
+      calmo,
+    );
+    camera.position.copy(vista.posicao);
+    camera.up.copy(vista.cima);
+    camera.lookAt(vista.olha);
+    return vista.fov;
+  }
+  if (cam === 'beira') {
+    if (cortou) {
+      // Fincada onde o lance acontece (ou no meio do que o plano mostra).
+      const { trecho, plano } = REPLAY;
+      const quando = trecho?.instante ?? ((plano?.de ?? relogio) + (plano?.ate ?? relogio)) / 2;
+      const la = posicaoNoRelogio(VOLTAS, foco.k, quando, circuito.tempoDaVolta, mapa);
+      tripe = lugarNaBeira(la.progresso * COMPRIMENTO);
+    }
+    camera.position.copy(tripe);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(olhar.copy(p).setY(p.y + 0.3));
+    return lenteDaBeira(tripe.distanceTo(p), camera.aspect);
+  }
+  if (cam === 'capacete') {
+    if (cortou) Object.assign(cabecaDoPiloto, novaCabeca());
+    const c = mexerCabeca(
+      cabecaDoPiloto,
+      {
+        ...forcas,
+        esterco: foco.esterco,
+        zebra: (foco.zebra ?? 0) * Math.sin(foco.ondaDaZebra ?? 0),
+      },
+      dt,
+      calmo,
+    );
+    const { pos, olha, fov } = POSES.capacete;
+    const { matrixWorld } = foco.raiz;
+    camera.position
+      .copy(pos)
+      .add(balanco.set(c.frente, c.cima, 0))
+      .applyMatrix4(matrixWorld);
+    camera.up.set(0, 1, 0).applyAxisAngle(PARA_A_FRENTE, -c.deita).transformDirection(matrixWorld);
+    olhar.copy(olha).sub(pos).applyAxisAngle(PARA_CIMA, c.vira);
+    olhar.y -= c.abaixa * olhar.length();
+    camera.lookAt(olhar.add(pos).applyMatrix4(matrixWorld));
+    return fov;
+  }
+  return null;
+}
+/** No replay cada voo começa num ponto da volta em torno do carro; no lance, do alto: os dois cabem. */
+function comecoDoVoo() {
+  const { trecho, plano } = REPLAY;
+  if (!plano) return 0;
+  const lance = trecho?.instante;
+  return lance !== undefined && lance > plano.de && lance < plano.ate ? 2.6 : REPLAY.corte % 5;
+}
+const daqui = new THREE.Vector3();
+const dali = new THREE.Vector3();
+/** A lente fica aberta isto (s): o fundo corre este tanto atrás do carro. */
+const OBTURADOR = 1 / 100;
+/** Drone e beira seguem o carro: quanto o fundo anda na tela com a lente aberta. */
+function arrastoDoFundo(foco: Carro3D, arrasto: THREE.Vector2) {
+  const anda = (foco.kmh / 3.6) * OBTURADOR;
+  const rumo = foco.rumoF ?? foco.raiz.rotation.y;
+  camera.updateMatrixWorld(true);
+  daqui.copy(foco.raiz.position);
+  dali.set(Math.cos(rumo) * anda, 0, -Math.sin(rumo) * anda).add(daqui);
+  daqui.project(camera);
+  dali.project(camera);
+  if (daqui.z > 1 || dali.z > 1) arrasto.set(0, 0);
+  else arrasto.set((dali.x - daqui.x) / 2, (dali.y - daqui.y) / 2).clampLength(0, 0.07);
+}
+/** Quem está no carro k: o capacete e o macacão saem daqui. */
+function quemPilota(k: number) {
+  const carro = DTO.carros[k];
+  const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
+  return {
+    capacete: carro?.capacete ?? noLink('capacete'),
+    piloto: carro?.piloto?.id,
+    pintura: carro?.pintura ?? noLink('pintura'),
+  };
+}
 let trocandoModelo = false;
 async function completarPerto() {
   if (trocandoModelo) return;
@@ -1279,16 +1609,24 @@ async function completarPerto() {
   trocandoModelo = true;
   alvo.completo = true;
   try {
-    const novo = await montarCarro(alvo.modelo, 0, 1, false, 'completo');
+    const novo = await montarCarro(
+      alvo.modelo,
+      0,
+      1,
+      false,
+      'completo',
+      DTO.carros[alvo.k]?.kit,
+      quemPilota(alvo.k),
+    );
     cena.remove(novo.sombra);
-    const pintura = DTO.carros[alvo.k]?.pintura;
-    const tinta = pintura ? tintaDoCarro(pintura, alvo.modelo as ModeloDoSite) : null;
-    if (tinta) aplicarTinta(novo.raiz, tinta);
+    pintarComoNaGaragem(novo.raiz, alvo.modelo, DTO.carros[alvo.k] ?? {});
     const velho = alvo.raiz;
     Object.assign(alvo, {
       raiz: novo.raiz,
       rodas: novo.rodas,
       dianteiras: novo.dianteiras,
+      volante: novo.volante,
+      maos: novo.maos,
       raioRoda: novo.raioRoda,
       altura: novo.altura,
     });
@@ -1313,6 +1651,7 @@ function quadro(agora: number) {
   // Escondido na tela da corrida (vista de cima): fica vivo, sem desenhar.
   if (!GRAVAR && DA_TELA?.visivel && !DA_TELA.visivel()) {
     ultimo = agora;
+    simulacaoAgora()?.barramento.porCamera(null);
     requestAnimationFrame(quadro);
     return;
   }
@@ -1322,20 +1661,43 @@ function quadro(agora: number) {
   if (MEDIR) tempos.push(agora - ultimo);
   ultimo = agora;
   decorrido += dt;
+  // A sua parada vai começar: o replay sai da frente do minigame.
+  if (REPLAY.ativo && DA_TELA?.pitPop?.()) sairDoReplay();
+  if (DA_TELA?.pedidoDeReplay?.()) verMelhores();
   if (MODO_FOTO.ativo) {
     // Modo foto: a cena congela (a câmera ainda gira em volta do carro).
     dtCorrida = 0;
+  } else if (REPLAY.ativo) {
+    acompanharVoltas();
+    aoVivo ??= relogio;
+    if (!DA_TELA) aoVivo = Math.min(aoVivo + dt, FIM_DAS_VOLTAS);
+    andarNoReplay(dt);
+    if (REPLAY.ativo) irPara(REPLAY.relogio);
   } else if (DA_TELA) {
     acompanharVoltas();
+    if (aoVivo !== null) {
+      aoVivo = null;
+      irPara(DA_TELA.relogio());
+    }
     const antes = relogio;
     relogio = DA_TELA.relogio();
     // Quanto a corrida andou neste quadro (0 em pausa, 8× no 8×).
     dtCorrida = Math.max(0, Math.min(2, relogio - antes));
   } else {
+    if (aoVivo !== null) irPara(aoVivo);
+    aoVivo = null;
     const antes = relogio;
     relogio = Math.min(relogio + dt, FIM_DAS_VOLTAS);
     dtCorrida = relogio - antes;
+    propria?.receberVoltas(VOLTAS);
+    propria?.sincronizar(
+      { t: relogio, limite: FIM_DAS_VOLTAS, velocidade: 1, pausado: dtCorrida === 0 },
+      carroEmFoco().k,
+      agora,
+    );
   }
+  const fisica = MODO === 'corrida' && replayNaFisica() ? simulacaoAgora() : null;
+  let meuNaFisica: CarroNaSimulacao | null = null;
   pontosDoMini.length = 0;
 
   let kmh = 0;
@@ -1364,6 +1726,7 @@ function quadro(agora: number) {
         if (relogio > parada.saida + 40) continue;
         // A sua saída do box é a da equipe (o minigame): o carro fica até ela liberar.
         const plano = planoAgora(k, parada, minhaParada);
+        avisarPlano(k, parada, plano);
         if (relogio > plano.saida && plano.largou !== Infinity) {
           naRampaDoPit(k, parada.volta, plano, planos, noPit);
           continue;
@@ -1381,6 +1744,7 @@ function quadro(agora: number) {
       const qc = Q.carros[c.k]!;
       pneusDoCarro(c, qc.composto, qc.desgaste);
       const parada = planos.get(c.k);
+      const naFisica = fisica?.carroEm(c.k, relogio) ?? null;
       const limite = parada?.onde.limitador ? LANE.limite * 3.6 : 0;
       if (parada && noPit.has(c.k)) {
         const { onde, plano } = parada;
@@ -1394,6 +1758,21 @@ function quadro(agora: number) {
           kmh = onde.v * 3.6;
           limitador = limite;
           parado = onde.parado;
+        }
+      } else if (naFisica) {
+        // A física manda: o mesmo lugar, lado e velocidade do 2D.
+        c.p3 = naFisica.distancia;
+        c.v3 = naFisica.velocidade;
+        const erro = Q.posicoes[c.k]?.deslize;
+        c.erro = erro
+          ? { cena: encenar(erro), fora: foraNoDeslize({ N, curvaLisa }, erro) }
+          : undefined;
+        const lado = ladoNaCena(c, c.p3, naFisica.lateralOffset) - linhaEm(c.p3);
+        moverCarro(c, c.p3, lado, naFisica.speed, dt, null, naFisica);
+        if (c === eu) {
+          kmh = naFisica.speed;
+          asaAberta = qc.drs === 'aberto';
+          meuNaFisica = naFisica;
         }
       } else if (parada) {
         // A caminho do pit lane, ou já fora dele alcançando a corrida: na pista, como os outros.
@@ -1505,7 +1884,9 @@ function quadro(agora: number) {
     textoPos = `P${Q.carros[VOCE]!.posicao}`;
     textoVolta = `VOLTA ${Math.min(TOTAL, Q.volta)}/${TOTAL}`;
     atualizarTorre(Q, focado.k, TOTAL, circuito.tempoDaVolta, INFO_DO_CARRO, decorrido);
-    bateria = Q.carros[focado.k]!.bateria;
+    const focoNaFisica = fisica?.carroEm(focado.k, relogio);
+    bateria = focoNaFisica ? focoNaFisica.bateria * 100 : Q.carros[focado.k]!.bateria;
+    overtakeNoFoco = focoNaFisica?.ersAtivo ?? false;
     // Telões (a cada segundo) e o público: pula na largada e quando o carro em foco ganha posição.
     if (decorrido - ultimoTelao > 1) {
       ultimoTelao = decorrido;
@@ -1632,7 +2013,8 @@ function quadro(agora: number) {
     }
   }
   VISUAL.particulas(dt);
-  if (!parado) cambio(kmh, dt);
+  if (meuNaFisica) acompanharCambio(meuNaFisica.gear, dt);
+  else if (!parado) cambio(kmh, dt);
   else marcha = 1;
 
   // A câmera (e a luz e a sombra) vão no carro em foco.
@@ -1648,7 +2030,8 @@ function quadro(agora: number) {
   avisoDoClima(CLIMA.aviso, INGLES);
 
   // Câmera: presa no carro (com a subida e a descida), balanço só pelo que o carro faz.
-  const pose = POSES[CAMERA];
+  const cam = cameraDoQuadro();
+  const pose = POSES[cam === 'beira' ? 'chase' : cam];
   const aceleracao = (kmh - kmhAnterior) / 3.6 / Math.max(dt, 1e-3);
   kmhAnterior = kmh;
   const lateral = (eu.esterco / 3.5) * (kmh / 3.6) ** 2;
@@ -1668,25 +2051,36 @@ function quadro(agora: number) {
   giro += dt * (20 + 45 * rpmAgora);
   // Vibração do motor: cresce com o giro (não só com a velocidade).
   const tremor =
-    calmo || CAMERA === 'chase' || CAMERA === 'livre' || foco !== eu
+    calmo || (cam !== 'cockpit' && cam !== 'halo' && cam !== 'tcam') || foco !== eu
       ? 0
       : (0.0012 + 0.004 * rpmAgora * rpmAgora) * Math.sin(giro) * Math.sin(giro * 1.7);
   foco.raiz.updateMatrixWorld(true);
   // O balanço da cabeça é do seu carro (a física dele); nos outros, a câmera vai firme.
   const doOutro = foco !== eu;
-  if (CAMERA === 'livre') {
+  const lente = camerasDeTransmissao(cam, foco, dt);
+  // Nos olhos do piloto, o capacete dele não pode aparecer por dentro.
+  const nosOlhos = cam === 'cockpit' || cam === 'capacete';
+  for (const c of todos) if (c.maos) c.maos.cabeca.visible = !(nosOlhos && c === foco);
+  if (lente !== null) {
+    // Drone, capacete e beira da pista: já estão no lugar.
+  } else if (cam === 'livre') {
     const { posicao, centro } = orbita.pose(foco.raiz, dt);
     camera.position.copy(posicao);
     camera.up.set(0, 1, 0);
     camera.lookAt(centro);
-  } else if (CAMERA === 'chase') {
+  } else if (cam === 'chase') {
     const r = foco.raiz;
     let alvo = r.rotation.y;
-    if (camDeTras.k !== foco.k || !Number.isFinite(camDeTras.rumo)) {
+    if (
+      camDeTras.k !== foco.k ||
+      camDeTras.corte !== REPLAY.corte ||
+      !Number.isFinite(camDeTras.rumo)
+    ) {
       camDeTras.rumo = alvo;
       camDeTras.vel = 0;
       camDeTras.y = r.position.y;
       camDeTras.k = foco.k;
+      camDeTras.corte = REPLAY.corte;
     }
     while (alvo - camDeTras.rumo > Math.PI) alvo -= Math.PI * 2;
     while (alvo - camDeTras.rumo < -Math.PI) alvo += Math.PI * 2;
@@ -1705,7 +2099,7 @@ function quadro(agora: number) {
     camera.position.copy(pose.pos).applyQuaternion(giroDaCamera).add(baseDaCamera);
     camera.up.set(0, 1, 0);
     camera.lookAt(olhar.copy(pose.olha).applyQuaternion(giroDaCamera).add(baseDaCamera));
-  } else if (CAMERA === 'tcam' || CAMERA === 'halo') {
+  } else if (cam === 'tcam' || cam === 'halo') {
     // Câmeras presas no carro (no santantônio e em cima do halo): firmes nele. Quem inclina e
     // balança é o mundo, como na transmissão.
     camera.position.copy(pose.pos).applyMatrix4(foco.raiz.matrixWorld);
@@ -1732,8 +2126,24 @@ function quadro(agora: number) {
   const noBox = MODO === 'corrida' && foco === eu ? camerasNoBox(dt) : 0;
   if (!noBox) LUZ_DO_BOX.acesa = 0;
   // Campo de visão abre com a velocidade e mais um pouco enquanto acelera forte.
+  if (MODO === 'corrida' && !calmo) {
+    const { kmh: kmhDoFoco = kmh, gLong: gDoFoco = 0 } = foco;
+    const carro = { kmh: kmhDoFoco, gLong: gDoFoco, overtake: overtakeNoFoco };
+    sensacao = sentir(sensacao, carro, dt, dt > 0 ? dtCorrida / dt : 1);
+    // Quase não se vê: milímetros e centésimos de grau, só enquanto freia forte.
+    const treme = noBox || cam === 'livre' || dtCorrida <= 0 ? 0 : sensacao.freada;
+    if (treme > 0.01) {
+      const [tx, ty] = tremida(decorrido);
+      camera.position.y += 0.004 * treme * ty;
+      camera.rotateX(0.0011 * treme * ty);
+      camera.rotateZ(0.0009 * treme * tx);
+    }
+  }
   const fovDoCarro =
-    pose.fov + (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);
+    lente ??
+    pose.fov +
+      (cam === 'livre' ? 0 : sensacao.fov) +
+      (calmo ? 0 : (kmh / 340) * 4 + Math.max(0, gLong) * 2.2 - Math.max(0, -gLong) * 0.4);
   const fov = fovDoCarro + (cameraDoBox.fov - fovDoCarro) * noBox;
   if (Math.abs(camera.fov - fov) > 0.05) {
     camera.fov = fov;
@@ -1742,10 +2152,15 @@ function quadro(agora: number) {
   // Livre 360°: sem borrão de velocidade (é a câmera de olhar o carro).
   visual.borrao = MODO_FOTO.ativo
     ? MODO_FOTO.borrao
-    : calmo || CAMERA === 'livre'
+    : calmo || cam === 'livre' || cam === 'drone' || cam === 'beira'
       ? 0
       : Math.max(0, (kmh - 120) / 220) + Math.max(0, gLong) * 0.08;
+  if (calmo || MODO_FOTO.ativo || dtCorrida <= 0 || (cam !== 'drone' && cam !== 'beira'))
+    visual.arrasto.set(0, 0);
+  else arrastoDoFundo(foco, visual.arrasto);
   VISUAL.seguirCamera();
+  // Por último: o volante já está onde a corrida (ou a parada no box) o deixou.
+  for (const c of todos) moverMaos(c, camera.position, dt, c === eu ? marcha : undefined);
 
   const rpm = rpmDe(kmh, marcha);
   escrever('kmh', String(Math.round(kmh)));
@@ -1756,7 +2171,7 @@ function quadro(agora: number) {
   escrever('marcha', limitador ? 'L' : kmh < 1 ? 'N' : String(marcha));
   medida('leds', '--rpm', Math.max(0, Math.min(1, (rpm - 9000) / (RPM_MAX - 9000))));
   el('asa').classList.toggle('aberta', asaAberta);
-  esconder('asa', MODO !== 'corrida');
+  esconder('asa', MODO !== 'corrida' || veiculoDoModelo(MEU_MODELO).categoria === 'KART');
   esconder('lim', !limitador);
   escrever('lim', `LIMITADOR ${Math.round(limitador)}`);
   escrever('volta', textoVolta);
@@ -1768,14 +2183,19 @@ function quadro(agora: number) {
     etiquetaDoFoco.textContent = nomeDoFoco;
     etiquetaDoFoco.hidden = !nomeDoFoco;
   }
-  escrever('cam', NOME_DA_CAMERA[CAMERA]);
-  if (document.body.dataset.camera !== CAMERA) document.body.dataset.camera = CAMERA;
+  escrever('cam', NOME_DA_CAMERA[cam]);
+  if (document.body.dataset.camera !== cam) document.body.dataset.camera = cam;
   pintarTela(eu, kmh, Boolean(limitador));
   desenharMini(pontosDoMini);
 
   desenharPitPop(noBox);
   if (!GRAVAR) ajustarQualidade(agora);
   camaraValida();
+  if (fisica) {
+    const { x, y, z } = camera.position;
+    // O barramento mede no chão da pista: a altura é a partir de onde o carro está.
+    fisica.barramento.porCamera({ x, y: y - alturaEm(foco.sAnterior ?? 0), z });
+  }
   VISUAL.preparar();
   if (MODO === 'corrida') atualizarEtiquetas(camera, outros, foco.k, INFO_DO_CARRO);
   VISUAL.desenhar(dt);
@@ -1835,14 +2255,24 @@ function medir() {
 (async () => {
   relogio = MODO === 'corrida' ? relogioInicial() : INICIO_Q;
   const montar = async (k: number) => {
-    const modelo =
-      k === VOCE ? (q.get('carro') ?? carroDaEquipe(EQUIPE)) : carroDaEquipe(DTO.carros[k]!.equipe);
-    const c = (await montarCarro(modelo, 0, 1, k === VOCE)) as Carro3D;
+    const modelo = k === VOCE ? MEU_MODELO : modeloDoCarro(DTO.carros[k]!);
+    const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
+    const kit = DTO.carros[k]?.kit ?? noLink('kit');
+    const c = (await montarCarro(
+      modelo,
+      0,
+      1,
+      k === VOCE,
+      undefined,
+      kit,
+      quemPilota(k),
+    )) as Carro3D;
     Object.assign(c, { k, modelo, alvoLado: 0, noPit: false, kmh: 0, v3: 0 });
     // A pintura da garagem (a sua e a de quem mais tiver uma), como na garagem.
-    const pintura = DTO.carros[k]?.pintura ?? (k === VOCE ? q.get('pintura') : null);
-    const tinta = pintura ? tintaDoCarro(pintura, modelo as ModeloDoSite) : null;
-    if (tinta) aplicarTinta(c.raiz, tinta);
+    pintarComoNaGaragem(c.raiz, modelo, {
+      pintura: DTO.carros[k]?.pintura ?? noLink('pintura'),
+      adesivos: DTO.carros[k]?.adesivos ?? noLink('adesivos'),
+    });
     vestirCarro(c);
     return c;
   };
@@ -1856,7 +2286,7 @@ function medir() {
   // O seu carro primeiro; os modelos dos rivais já baixam junto, em paralelo (cada modelo uma vez).
   const meu = montar(meuK);
   const rivais = Promise.all(perto.map((k) => meu.then(() => montar(k))));
-  for (const k of perto) void baixar(carroDaEquipe(DTO.carros[k]!.equipe), 'leve').catch(() => {});
+  for (const k of perto) void baixar(modeloDoCarro(DTO.carros[k]!), 'leve').catch(() => {});
   eu = await meu;
   outros.push(...(await rivais));
   todos.push(eu, ...outros);
@@ -1894,6 +2324,11 @@ function medir() {
   },
   outros,
   focar: (k: number | null) => (focoK = k),
+  poses: POSES,
+  replay: REPLAY,
+  verDeNovo,
+  verMelhores,
+  sairDoReplay,
   X,
   Z,
   N,

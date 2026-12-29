@@ -1,7 +1,5 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import { liberarTributo } from '../../shared/lib/senna';
 import { CapaceteDoSenna } from './CapaceteDoSenna';
 import {
   CORRIDAS_ETERNAS,
@@ -48,8 +46,8 @@ const TEXTOS = {
       'Depois de Ímola, a F1 mudou: cockpits mais altos e protegidos, barreiras e áreas de escape refeitas, testes de batida mais duros e a associação dos pilotos voltou com força.',
       'Fora das pistas, o Instituto Ayrton Senna, criado pela família em 1994, trabalha pela educação pública no Brasil.',
     ],
-    tributo: 'Achou a pintura secreta: o Tributo está liberado na garagem.',
-    abrirTributo: 'Ver a pintura Tributo →',
+    tributo: 'O carro do Senna é o prêmio máximo dos baús.',
+    abrirTributo: 'Ver o carro →',
     foto: 'Foto',
     creditos:
       'Fotos: Wikimedia Commons. Capacete em 3D desenhado pelo DRS nas cores do Brasil, sem logos.',
@@ -81,8 +79,8 @@ const TEXTOS = {
       'After Imola, F1 changed: higher, safer cockpits, rebuilt barriers and run-off areas, tougher crash tests and a revived drivers’ association.',
       'Away from the track, the Ayrton Senna Institute, set up by his family in 1994, works for public education in Brazil.',
     ],
-    tributo: 'You found the secret livery: Tributo is now unlocked in the garage.',
-    abrirTributo: 'See the Tributo livery →',
+    tributo: 'The Senna car is the top prize in the chests.',
+    abrirTributo: 'See the car →',
     foto: 'Photo',
     creditos:
       'Photos: Wikimedia Commons. 3D helmet drawn by DRS in the colours of Brazil, with no logos.',
@@ -133,11 +131,6 @@ export function SennaPage() {
   const t = useTextos(TEXTOS);
   const numero = new Intl.NumberFormat(idioma === 'en' ? 'en-GB' : 'pt-BR');
 
-  // Quem chega até aqui ganha a pintura secreta.
-  useEffect(() => {
-    liberarTributo();
-  }, []);
-
   return (
     <>
       <title>{`${t.titulo} · DRS`}</title>
@@ -147,7 +140,7 @@ export function SennaPage() {
           <p className={styles.sobretitulo}>{t.sobretitulo}</p>
           <h1 className={styles.titulo}>{t.titulo}</h1>
           <p className={styles.resumo}>{t.resumo}</p>
-          <p className={styles.tributo} role="status">
+          <p className={styles.tributo}>
             {t.tributo} <Link to="/garagem?pintura=senna">{t.abrirTributo}</Link>
           </p>
         </div>

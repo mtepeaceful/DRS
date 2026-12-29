@@ -6,10 +6,11 @@
  *   meshopt. A forma e as texturas não mudam: só o arquivo fica menor;
  * - a versão leve (um .glb de ~100–200 KB), com a malha simplificada e as
  *   texturas em 256 px. É ela que aparece primeiro, enquanto a completa chega;
- * - a foto de lado (lado.webp), para quem não tem 3D;
+ * - a foto de lado (lado.webp, de fotos-de-lado.mjs), para quem não tem 3D;
  * - o volante sozinho (volante.glb), para a página do volante e a montagem.
  *   No carro, o volante vira um nó próprio (volante, dentro da carroceria),
  *   que a montagem esconde para pôr o volante de outra equipe no lugar.
+ *   Um carro sem volante separado no arquivo fica sem esse .glb.
  *
  * As texturas 4K (4k-*.webp), feitas por preparar-texturas-4k.mjs a partir
  * dos arquivos originais, são mantidas de uma rodada para a outra.
@@ -51,6 +52,21 @@ const LISTA = join(RAIZ, 'src/features/garagem/arquivos-dos-modelos.json');
 
 // A versão leve fica com cerca de 8 mil triângulos (a completa tem ~170 mil).
 const TRIANGULOS_DA_LEVE = 8000;
+// Pneus e aros dos carros com materiais MAT_* não ficam com menos que isto:
+// com poucos lados, a roda bamboleia ao rolar (rodas-da-corrida.test.ts).
+// Pelo mesmo motivo, a borda do pneu quase não pode sair do lugar.
+const MINIMO_NA_RODA = { MAT_TIRE: 600, MAT_RIM: 200 };
+// Os carros de 2026 têm nomes próprios nos materiais (sidewall, tyre_sides, tread_medium...).
+// O pneu inteiro (lateral e banda) e o aro ficam com cerca disto por roda, e o pneu só pode
+// sair do lugar 0,3% do tamanho dele: com ~250 triângulos ele rolava facetado.
+const PNEU_2026 = /^(?!MAT_).*(sidewall|tire|tyre|tread)/i;
+const ARO_2026 = /wheel(_hub)?$/i;
+const TRIANGULOS_DO_PNEU = 1000;
+const TRIANGULOS_DO_ARO = 600;
+const ERRO_DO_PNEU = 0.003;
+// Pneus bem largos: com menos triângulos, a borda fica quadrada e a roda parece bambear.
+// O kart traz as opções do kit no mesmo arquivo, e só uma de cada aparece.
+const TRIANGULOS_POR_CARRO = { lotus98t: 13000, mp45: 13000, kart: 16000 };
 const TEXTURA_DA_LEVE = 256;
 
 const antes = existsSync(LISTA) ? JSON.parse(readFileSync(LISTA, 'utf8')) : {};
@@ -122,7 +138,11 @@ function separarVolante(documento, carro) {
             }
         }
     }
-    if (minimo[0] === Infinity) throw new Error(`Não achei o volante de ${carro}.`);
+    if (minimo[0] === Infinity) {
+        // Os carros de coleção vêm com o volante preso ao cockpit: ficam sem volante.glb.
+        console.log(`${carro}: sem volante separado`);
+        return false;
+    }
 
     const malha = documento.createMesh('volante');
     for (const parte of partes) {
@@ -291,6 +311,7 @@ async function volante(documento, arquivos) {
         .getRoot()
         .listNodes()
         .find((candidato) => candidato.getName() === 'volante');
+    if (!no) return null;
 
     clearNodeParent(no);
     for (const filho of cena.listChildren()) {
@@ -361,7 +382,8 @@ const malhas = new Map();
 async function completa(carro, arquivos) {
     const { documento, preparado } = lidos.get(carro);
     const separado = separarVolante(documento, carro);
-    const degraus = alisarCrista(documento);
+    // Uma vez só: de novo, a crista que já é rampa mudaria a cada rodada.
+    const degraus = preparado ? 0 : alisarCrista(documento);
     const relevos = ligarRelevo(documento);
     if (degraus || relevos) {
         console.log(
@@ -407,6 +429,27 @@ async function completa(carro, arquivos) {
     return { nome, fonte, volante: await volante(documento, arquivos) };
 }
 
+/** O nome do material sem o número que o Blender põe no fim (tyre_sides.008). */
+const nomeDoMaterial = (parte) => (parte.getMaterial()?.getName() ?? '').replace(/\.\d+$/, '');
+
+/** O mínimo de triângulos de cada parte da roda de 2026, dividido pelo tamanho de cada uma. */
+function minimosDaRoda(malha) {
+    const minimos = new Map();
+    const partes = malha.listPrimitives().filter((parte) => parte.getIndices());
+    if (!partes.some((parte) => PNEU_2026.test(nomeDoMaterial(parte)))) return minimos;
+    for (const [quais, total] of [
+        [PNEU_2026, TRIANGULOS_DO_PNEU],
+        [ARO_2026, TRIANGULOS_DO_ARO],
+    ]) {
+        const grupo = partes.filter((parte) => quais.test(nomeDoMaterial(parte)));
+        const soma = grupo.reduce((n, parte) => n + parte.getIndices().getCount(), 0);
+        for (const parte of grupo) {
+            minimos.set(parte, (total * parte.getIndices().getCount()) / soma);
+        }
+    }
+    return minimos;
+}
+
 /**
  * Simplifica cada parte da malha até a fração pedida de triângulos. O modo
  * "Permissive" deixa juntar vértices nas costuras da textura: sem ele, as
@@ -415,6 +458,7 @@ async function completa(carro, arquivos) {
 function simplificar(fracao) {
     return (documento) => {
         for (const malha of documento.getRoot().listMeshes()) {
+            const roda = minimosDaRoda(malha);
             for (const parte of malha.listPrimitives()) {
                 const indices = parte.getIndices();
                 const posicao = parte.getAttribute('POSITION');
@@ -428,13 +472,22 @@ function simplificar(fracao) {
                     pontos.set(ponto, i * 3);
                 }
 
-                const alvo = Math.max(3, Math.floor((indices.getCount() * fracao) / 3) * 3);
+                const material = nomeDoMaterial(parte);
+                const minimo = Math.ceil(MINIMO_NA_RODA[material] ?? roda.get(parte) ?? 1) * 3;
+                const alvo = Math.min(
+                    indices.getCount(),
+                    Math.max(minimo, Math.floor((indices.getCount() * fracao) / 3) * 3),
+                );
                 const [novos] = MeshoptSimplifier.simplify(
                     new Uint32Array(indices.getArray()),
                     pontos,
                     3,
                     alvo,
-                    0.05,
+                    material === 'MAT_TIRE'
+                        ? 0.0015
+                        : PNEU_2026.test(material)
+                          ? ERRO_DO_PNEU
+                          : 0.05,
                     ['Permissive'],
                 );
                 if (novos.length === 0) continue;
@@ -451,7 +504,7 @@ async function leve(carro, fonte, arquivos) {
     const total = triangulos(documento);
     await documento.transform(
         weld(),
-        simplificar(Math.min(1, TRIANGULOS_DA_LEVE / total)),
+        simplificar(Math.min(1, (TRIANGULOS_POR_CARRO[carro] ?? TRIANGULOS_DA_LEVE) / total)),
         textureCompress({
             encoder: sharp,
             targetFormat: 'webp',
@@ -510,13 +563,13 @@ for (const carro of carros) {
         completo: nomeCompleta,
         leve: nomeLeve,
         lado: nomeLado,
-        volante: nomeVolante,
+        ...(nomeVolante ? { volante: nomeVolante } : {}),
         ...(em4k ? { em4k } : {}),
     };
     const kb = (nome) => Math.round(arquivos.get(nome).length / 1024);
     const binario = [...arquivos.keys()].find((nome) => nome.endsWith('.bin'));
     console.log(
-        `${carro}: malha ${binario ? `${kb(binario)} KB` : 'compartilhada'}; leve ${kb(nomeLeve)} KB (${tri} de ${de} triângulos); volante ${kb(nomeVolante)} KB`,
+        `${carro}: malha ${binario ? `${kb(binario)} KB` : 'compartilhada'}; leve ${kb(nomeLeve)} KB (${tri} de ${de} triângulos)${nomeVolante ? `; volante ${kb(nomeVolante)} KB` : ''}`,
     );
 }
 

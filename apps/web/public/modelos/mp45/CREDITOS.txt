@@ -1,0 +1,4 @@
+"McLaren MP4/5 || Formula 1" por dark_igorek (https://sketchfab.com/dark_igorek)
+https://sketchfab.com/3d-models/mclaren-mp45-formula-1-3059d4532ecd48ca8da41e1cac971f22
+Licença: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Alterações: medidas acertadas pelo carro real, rodas e volante separados, malha simplificada, marcas de cigarro removidas da pintura e texturas convertidas para WebP.

@@ -14,7 +14,8 @@ const ARQUIVOS: Record<
     completo: string;
     leve: string;
     lado: string;
-    volante: string;
+    /** Só os carros que trazem o volante separado do cockpit. */
+    volante?: string;
     /** Nome do material → textura 4K dele (só pintura e logos, quando há original). */
     em4k?: Record<string, string>;
   }
@@ -31,9 +32,13 @@ export function enderecoDoLado(modelo: ModeloDoSite) {
   return `/modelos/${modelo}/${ARQUIVOS[modelo].lado}`;
 }
 
-/** O volante do carro sozinho (um .glb de ~0,5–0,9 MB), centrado na origem. */
+/**
+ * O volante do carro sozinho (um .glb de ~0,5–0,9 MB), centrado na origem. Um
+ * carro de coleção sem volante separado não tem.
+ */
 export function enderecoDoVolante(modelo: ModeloDoSite) {
-  return `/modelos/${modelo}/${ARQUIVOS[modelo].volante}`;
+  const { volante } = ARQUIVOS[modelo];
+  return volante ? `/modelos/${modelo}/${volante}` : null;
 }
 
 /** As texturas 4K do carro, por nome de material (vazio quando não há). */

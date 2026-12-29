@@ -118,7 +118,12 @@
 
 /* O palco 3D da garagem, mais baixo para caber tudo sem rolar. */
 .palcoDaLargada.palcoDaLargada {
+  /* Na garagem do celular o palco gruda no alto; aqui ele cobriria o nome e a nota. */
+  position: relative;
+  top: 0;
   height: clamp(220px, 36vh, 400px);
+  border: 0;
+  box-shadow: none;
   border-radius: 0;
 }
 
@@ -344,9 +349,26 @@
   background: var(--cor-superficie);
 }
 
-.largadaFixa > button {
+.largadaFixa > button:not(.personalizar) {
   min-height: 48px;
   font-size: 1.05rem;
+}
+
+.personalizar {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--cor-texto-suave);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.personalizar:hover {
+  color: var(--cor-texto);
 }
 
 .grupo {
@@ -805,6 +827,17 @@
   font-weight: 800;
 }
 
+.convite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.convite p {
+  flex: 1 1 14rem;
+}
+
 .premio {
   display: flex;
   flex-wrap: wrap;
@@ -1189,4 +1222,41 @@
 .modo:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+/* A festa da liga nova, no cartão do resultado. */
+.subiuDeLiga {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid #ffd36b;
+  border-radius: var(--raio);
+  background: linear-gradient(140deg, rgb(224 154 22 / 0.35), rgb(0 0 0 / 0.35) 75%);
+  text-align: center;
+}
+
+.subiuDeLiga > strong {
+  color: #ffd36b;
+  font-family: var(--fonte-display);
+  font-size: 1.6rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.subiuDeLiga img {
+  width: min(100%, 360px);
+  height: auto;
+}
+
+.subiuDeLiga button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bauDaLiga {
+  display: inline-block;
+  width: 40px;
 }

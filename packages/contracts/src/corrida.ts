@@ -1,5 +1,9 @@
 import { z } from 'zod';
+import { textoDosDecalquesSchema } from './decalques.js';
+import { textoDoCapaceteSchema } from './capacete.js';
+import { textoDoKitSchema } from './kit.js';
 import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
+import type { VeiculoId } from './veiculos.js';
 import { pinturaGuardavel } from './sua-pintura.js';
 
 /**
@@ -379,6 +383,14 @@ export interface CarroNaCorrida {
    * muda a simulação. Sem ela, o carro sai com a cor da equipe.
    */
   pintura?: string | undefined;
+  /** O carro da coleção, só para a tela. Sem ele, é o F1 de 2026 da equipe. */
+  veiculo?: VeiculoId | undefined;
+  /** Os adesivos da garagem (texto de decalquesParaTexto), também só para a tela. */
+  adesivos?: string | undefined;
+  /** As peças trocadas do veículo (texto de kitParaTexto), também só para a tela. */
+  kit?: string | undefined;
+  /** O capacete do piloto (veja capacete.ts), também só para a tela. */
+  capacete?: string | undefined;
 }
 
 export type TipoDeEvento =
@@ -679,6 +691,9 @@ export const carroDaCorridaSchema = z.object({
   montagem: z.record(z.string(), z.string()).optional(),
   estrategia: estrategiaSchema,
   pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
+  adesivos: textoDosDecalquesSchema.optional(),
+  kit: textoDoKitSchema.optional(),
+  capacete: textoDoCapaceteSchema.optional(),
 });
 
 export const eventoDaCorridaSchema = z.object({

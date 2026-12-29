@@ -1,5 +1,5 @@
 import { idiomaAtual } from '../../shared/i18n/idioma';
-import type { ModeloDoSite } from '../garagem/modelos';
+import type { ModeloDaEquipe } from '../garagem/modelos';
 import { ANCORAS } from './ancoras';
 import type { PontoDoVolante } from './cena';
 
@@ -393,7 +393,7 @@ const EM_INGLES: Record<string, Pick<PontoExplicado, 'nome' | 'texto'>> = {
  * Os pontos no idioma do site. Com um modelo, só os botões que o volante
  * dele tem (os opcionais entram quando estão medidos em ancoras.ts).
  */
-export function pontosNoIdioma(modelo?: ModeloDoSite): readonly PontoExplicado[] {
+export function pontosNoIdioma(modelo?: ModeloDaEquipe): readonly PontoExplicado[] {
   const doVolante = modelo
     ? PONTOS.filter((ponto) => !ponto.opcional || ANCORAS[modelo][ponto.id])
     : PONTOS;

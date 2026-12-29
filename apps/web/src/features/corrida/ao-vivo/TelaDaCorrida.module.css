@@ -439,6 +439,7 @@ kbd {
   top: 0.75rem;
   left: 0.75rem;
   right: 0.75rem;
+  z-index: 3;
   max-width: 340px;
   padding: 0.75rem 1rem;
   border: 1px solid var(--cor-linha-forte);
@@ -447,8 +448,46 @@ kbd {
   font-size: 0.85rem;
 }
 
+/* No 3D o alto é das câmeras: a dica vai para cima do velocímetro. */
+.dicaDosAtalhos[data-visao='3d'] {
+  top: auto;
+  bottom: 6.5rem;
+}
+
 .dicaDosAtalhos p {
   margin: 0 0 0.4rem;
+}
+
+.dicaDosAtalhos ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* O piloto está há voltas sem ordens. */
+.semOrdens {
+  position: absolute;
+  bottom: 4.25rem;
+  left: 50%;
+  z-index: 2;
+  width: max-content;
+  max-width: min(460px, calc(100% - 1.5rem));
+  margin: 0;
+  padding: 0.55rem 0.95rem;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: #ffd60a;
+  color: #1a1500;
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+/* No 3D, acima do velocímetro. */
+.semOrdens[data-visao='3d'] {
+  bottom: 7.25rem;
 }
 
 .erro {
@@ -477,6 +516,16 @@ kbd {
   overflow: auto;
   background: rgb(5 5 6 / 0.62);
   animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
+}
+
+/* Os melhores momentos passam em 3D: o resultado espera por trás e volta igual. */
+.resultadoNaTela[data-vendo-momentos='sim'] {
+  visibility: hidden;
+}
+
+/* Replay do 3D: velocidade, faixas e painel são da corrida ao vivo, então saem da frente. */
+.mapa[data-replay='sim'] > :not(canvas, .primeiraPessoa, .resultadoNaTela, .pitPop) {
+  visibility: hidden;
 }
 
 .resultadoNaTela > * {
@@ -587,7 +636,8 @@ kbd {
   }
 }
 
-.fimDaCorrida > section:last-child {
+.fimDaCorrida > section:first-child {
+  margin-bottom: 1.25rem;
   border-color: var(--cor-linha);
 }
 
@@ -721,6 +771,11 @@ kbd {
   grid-template-columns: 190px 170px minmax(240px, 290px) minmax(0, 1fr) 320px;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
+}
+
+/* A barra de baixo do celular: no computador os cartões ficam todos à vista. */
+.barraDoCelular {
+  display: none;
 }
 
 .cartaoDoDock,
@@ -898,6 +953,20 @@ kbd {
 .botaoDoBoostLigado {
   background: #fff;
   box-shadow: 0 0 24px rgb(0 210 255 / 0.6);
+}
+
+/* O Overtake é o botão principal: no meio do cartão e maior que os outros. */
+.cartaoDoOvertake {
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+
+.cartaoDoOvertake .botaoDoBoost,
+.cartaoDoOvertake .botaoDoBoostLigado {
+  min-height: 72px;
+  font-size: 1.2rem;
 }
 
 /* Overtake de 11 s: a barra esvazia enquanto ele está ligado. */
@@ -1404,33 +1473,82 @@ kbd {
     display: none;
   }
 
+  /* A barra com Motor, Box e Ultrapassar fica sempre à mão; o cartão abre por cima dela. */
   .dock {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
     gap: 0.5rem;
     padding: 0.5rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom));
   }
 
-  .cartaoDoDock,
-  .cartaoDoBoost {
-    padding: 0.5rem;
+  .dock > .cartaoDoDock,
+  .dock > .cartaoDoBoost {
+    display: none;
+    padding: 0.6rem;
   }
 
-  .cartaoDoBoost {
-    grid-column: 1 / -1;
-    order: -1;
+  .dock[data-aba='motor'] > .cartaoDoMotor,
+  .dock[data-aba='box'] > .cartaoDoBox {
+    display: flex;
   }
 
-  .cartaoDoMotor {
-    grid-column: 1 / -1;
+  .barraDoCelular {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.2fr;
+    gap: 0.5rem;
+  }
+
+  .barraDoCelular > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 58px;
+    padding: 0.35rem 0.3rem;
+    border: 1px solid var(--cor-linha-forte);
+    border-radius: 12px;
+    background: var(--cor-superficie-alta);
+    color: var(--cor-texto);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .barraDoCelular > button[aria-expanded='true'] {
+    border-color: var(--cor-texto);
+  }
+
+  .barraDoCelular strong {
+    font-size: 0.95rem;
+  }
+
+  .barraDoCelular small {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.7rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .barraDoCelular > .ultrapassar:not(:disabled),
+  .barraDoCelular > .ultrapassar[data-ligado='sim'] {
+    border-color: transparent;
+    background: #00d2ff;
+    color: #001a22;
+  }
+
+  .barraDoCelular > .ultrapassar:disabled:not([data-ligado='sim']) {
+    color: var(--cor-texto-suave);
   }
 
   .dock kbd,
   .barra kbd,
+  .dicaDosAtalhos kbd,
   .botaoDaCamera kbd {
-    display: none;
-  }
-
-  .dicaDosAtalhos {
     display: none;
   }
 
@@ -2230,25 +2348,6 @@ kbd {
   margin: 0 0 0.3rem;
   color: var(--cor-texto-suave);
   font-size: 0.85rem;
-}
-
-/* Defender (motor em tempo real): os dois lados lado a lado. */
-.botoesDaDefesa {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-}
-
-.botoesDaDefesa button {
-  min-height: 48px;
-  font-size: 0.85rem;
-  white-space: nowrap;
-}
-
-/* Lado escolhido em branco; o outro apaga para não parecer o escolhido. */
-.botoesDaDefesa:has([aria-pressed='true']) .botaoDoBoost:not(:disabled) {
-  background: var(--cor-superficie-alta);
-  color: var(--cor-texto);
 }
 
 @media (prefers-reduced-motion: reduce) {

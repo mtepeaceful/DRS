@@ -1,6 +1,7 @@
 import { barraDaMaestria, type IdDaCategoria, type OficinaDaCorridaDTO } from '@drs/contracts';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import botao from '../../shared/ui/botao.module.css';
 import { Bau } from './Bau';
 import { nomeDaPeca, NOMES_DOS_BAUS } from './cartas';
 import styles from './OficinaNoFim.module.css';
@@ -9,7 +10,7 @@ const TEXTOS = {
   pt: {
     ganhou: 'Você ganhou!',
     semVaga: 'Suas 4 vagas estão cheias. Abra um baú para caber outro!',
-    abrir: 'Ver meus baús →',
+    abrir: 'Abrir baú',
     rodagem: 'Rodagem das peças',
     combinou: '×2 pista certa',
     subiu: (nivel: number) => `Rodagem ${nivel}!`,
@@ -19,7 +20,7 @@ const TEXTOS = {
   en: {
     ganhou: 'You won it!',
     semVaga: 'Your 4 slots are full. Open a crate to fit another!',
-    abrir: 'See my crates →',
+    abrir: 'Open crate',
     rodagem: 'Part mileage',
     combinou: '×2 right track',
     subiu: (nivel: number) => `Mileage ${nivel}!`,
@@ -28,8 +29,34 @@ const TEXTOS = {
   },
 };
 
-/** No fim da corrida: o baú ganho e a rodagem das peças que correram. */
-export function OficinaNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
+/** O baú que a corrida deu, logo no topo do resultado, com o botão que leva a ele. */
+export function BauDaCorrida({ oficina }: { oficina: OficinaDaCorridaDTO }) {
+  const t = useTextos(TEXTOS);
+  const idioma = useIdioma();
+  if (!oficina.bau && !oficina.semVaga) return null;
+
+  return (
+    <div className={`${styles.bloco} ${styles.ganho}`}>
+      {oficina.bau && <Bau tipo={oficina.bau} />}
+      <p>
+        {oficina.bau ? (
+          <>
+            <strong>{NOMES_DOS_BAUS[idioma][oficina.bau]}</strong>
+            {t.ganhou}
+          </>
+        ) : (
+          t.semVaga
+        )}
+      </p>
+      <Link to="/oficina#baus" className={botao.dourado}>
+        {t.abrir}
+      </Link>
+    </div>
+  );
+}
+
+/** A rodagem das peças que correram. */
+export function RodagemNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
 
@@ -42,30 +69,10 @@ export function OficinaNoFim({ oficina }: { oficina: OficinaDaCorridaDTO }) {
   const linhas = ordenadas.slice(0, 3);
   const resto = ordenadas.length - linhas.length;
 
-  if (!oficina.bau && !oficina.semVaga && oficina.maestria.length === 0) return null;
+  if (oficina.maestria.length === 0) return null;
 
   return (
     <div className={styles.bloco}>
-      {oficina.bau && (
-        <div className={styles.ganho}>
-          <Bau tipo={oficina.bau} />
-          <p>
-            <strong>{NOMES_DOS_BAUS[idioma][oficina.bau]}</strong>
-            {t.ganhou}
-          </p>
-          <Link to="/oficina" className={styles.abrir}>
-            {t.abrir}
-          </Link>
-        </div>
-      )}
-      {oficina.semVaga && (
-        <div className={styles.ganho}>
-          <p>{t.semVaga}</p>
-          <Link to="/oficina" className={styles.abrir}>
-            {t.abrir}
-          </Link>
-        </div>
-      )}
       {oficina.maestria.length > 0 && (
         <ul className={styles.maestria} aria-label={t.rodagem}>
           {linhas.map((ganho) => {

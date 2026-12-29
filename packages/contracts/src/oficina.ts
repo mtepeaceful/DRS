@@ -37,6 +37,7 @@ import {
   type Raridade,
   REGRAS_DOS_BAUS,
   type TipoDeBau,
+  valeNaGarantia,
   VOLTAS_DA_MAESTRIA,
 } from './raridade.js';
 
@@ -108,10 +109,11 @@ export function sortearCartas(
     raridadeDaTabela(indice === 0 ? (regra.primeira ?? regra.chances) : regra.chances, sortear()),
   );
   const maior = () => Math.max(...raridades.map(indiceDaRaridade));
+  const vale = valeNaGarantia(bau);
   const contar = {
-    epica: garantia.epica + 1,
-    lendaria: garantia.lendaria + 1,
-    mitica: garantia.mitica + 1,
+    epica: garantia.epica + vale,
+    lendaria: garantia.lendaria + vale,
+    mitica: garantia.mitica + vale,
   };
 
   let garantida: Raridade | null = null;
@@ -127,6 +129,7 @@ export function sortearCartas(
     raridades,
     garantida,
     garantia: {
+      ...garantia,
       epica: maior() >= indiceDaRaridade('epica') ? 0 : contar.epica,
       lendaria: maior() >= indiceDaRaridade('lendaria') ? 0 : contar.lendaria,
       mitica: maior() >= indiceDaRaridade('mitica') ? 0 : contar.mitica,
@@ -164,11 +167,36 @@ const cartaDeCosmeticoSchema = z.object({
   raridade: z.enum(RARIDADES),
   repetida: z.boolean(),
   fragmentos: z.number().int(),
+  /** Saiu como carta bônus, além das cartas do baú. */
+  bonus: z.boolean().optional(),
+});
+
+/** Projetos de um carro lendário: juntando `de`, eles viram o carro. */
+const cartaDeProjetoSchema = z.object({
+  tipo: z.literal('projeto'),
+  id: z.string(),
+  raridade: z.enum(RARIDADES),
+  /** O carro que os projetos montam. */
+  carro: z.string(),
+  quantos: z.number().int(),
+  tem: z.number().int(),
+  de: z.number().int(),
+  /** Com estes projetos, o carro ficou pronto. */
+  montou: z.boolean(),
+});
+
+/** O carro lendário inteiro. */
+const cartaDeCarroSchema = z.object({
+  tipo: z.literal('carro'),
+  id: z.string(),
+  raridade: z.enum(RARIDADES),
 });
 
 export const cartaAbertaSchema = z.discriminatedUnion('tipo', [
   cartaDePecaSchema,
   cartaDeCosmeticoSchema,
+  cartaDeProjetoSchema,
+  cartaDeCarroSchema,
 ]);
 
 export type CartaAbertaDTO = z.infer<typeof cartaAbertaSchema>;
@@ -276,8 +304,8 @@ function receberCosmetico(
 }
 
 /**
- * Uma carta do baú. A primeira mítica é sempre o tributo ao Senna; as outras
- * são peças, com uma parte de cosméticos. `soPeca`: a carta que o baú promete
+ * Uma carta do baú. A primeira mítica é sempre o tributo ao Senna, e a segunda,
+ * o `carroMitico` (o prêmio máximo, quando o modelo dele existe); as outras são peças, com uma parte de cosméticos. `soPeca`: a carta que o baú promete
  * como peça.
  */
 function receberSorteada(
@@ -285,10 +313,17 @@ function receberSorteada(
   raridade: Raridade,
   valor: number,
   soPeca: boolean,
-) {
+  carroMitico: string | null,
+): { inventario: InventarioDTO; carta: CartaAbertaDTO } {
   if (raridade === 'mitica' && !temCosmetico(inventario.colecao, COSMETICO_DO_SENNA)) {
     const senna = receberCosmetico(inventario, raridade, valor);
     if (senna) return senna;
+  }
+  if (raridade === 'mitica' && carroMitico && !inventario.colecao?.[carroMitico]) {
+    return {
+      inventario: { ...inventario, colecao: { ...inventario.colecao, [carroMitico]: 1 } },
+      carta: { tipo: 'carro', id: carroMitico, raridade },
+    };
   }
   if (!soPeca && raridade !== 'mitica' && valor < CHANCE_DE_COSMETICO) {
     const cosmetico = receberCosmetico(inventario, raridade, valor / CHANCE_DE_COSMETICO);
@@ -307,12 +342,13 @@ function receberSorteada(
 /**
  * Abre um baú: sorteia as raridades pela tabela dele (com as garantias) e uma
  * peça ou um cosmético para cada carta. `sortear` devolve números de 0 a 1; na conta, eles
- * saem do servidor.
+ * saem do servidor. A carta bônus entra por `abrirBauDaLiga` (carros.ts).
  */
 export function abrirBau(
   inventario: InventarioDTO,
   bau: Bau,
   sortear: () => number,
+  carroMitico: string | null = null,
 ): { inventario: InventarioDTO; abertura: AberturaDTO } {
   const oficina = oficinaDe(inventario);
   const { raridades, garantida, garantia } = sortearCartas(oficina.garantia, bau, sortear);
@@ -324,7 +360,7 @@ export function abrirBau(
 
   for (const [indice, raridade] of raridades.entries()) {
     const soPeca = indice === 0 && REGRAS_DOS_BAUS[bau].primeira !== undefined;
-    const recebida = receberSorteada(novo, raridade, sortear(), soPeca);
+    const recebida = receberSorteada(novo, raridade, sortear(), soPeca, carroMitico);
     novo = recebida.inventario;
     cartas.push(recebida.carta);
   }
@@ -332,14 +368,18 @@ export function abrirBau(
   return { inventario: novo, abertura: { bau, cartas, garantida } };
 }
 
-/** Abre o baú guardado mais antigo (os que abrem na hora). Null sem baú. */
-export function abrirBauGuardado(inventario: InventarioDTO, sortear: () => number) {
+/** Tira o baú guardado mais antigo (os que abrem na hora). Null sem baú. */
+export function tirarBauGuardado(inventario: InventarioDTO): InventarioDTO | null {
   const oficina = oficinaDe(inventario);
   const [primeiro, ...baus] = oficina.baus;
 
-  return primeiro
-    ? abrirBau({ ...inventario, oficina: { ...oficina, baus } }, 'guardado', sortear)
-    : null;
+  return primeiro ? { ...inventario, oficina: { ...oficina, baus } } : null;
+}
+
+/** Abre o baú guardado mais antigo. Null sem baú. */
+export function abrirBauGuardado(inventario: InventarioDTO, sortear: () => number) {
+  const semEle = tirarBauGuardado(inventario);
+  return semEle && abrirBau(semEle, 'guardado', sortear);
 }
 
 /** Guarda baús novos (os que passam do máximo se perdem). */

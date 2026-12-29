@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { type Colecao, cosmeticoPorId, temCosmetico } from './cosmeticos.js';
-import { ACABAMENTOS_DA_SUA_PINTURA, suaPinturaDeTexto } from './sua-pintura.js';
+import {
+  type AcabamentoDaSuaPintura,
+  ACABAMENTOS_DA_SUA_PINTURA,
+  suaPinturaDeTexto,
+  suaPinturaParaTexto,
+} from './sua-pintura.js';
 
 /**
  * Os adesivos de um carro guardado, de baixo para cima. O lugar é um ponto da
@@ -57,10 +62,11 @@ export function semDecalques(): DecalquesDTO {
   return { semOriginais: false, camadas: [] };
 }
 
-/** Os cosméticos que um carro usa, sem repetir: pintura, acabamentos e adesivos. */
+/** Os cosméticos que um carro usa, sem repetir: pintura, acabamentos, adesivos e capacete. */
 export function cosmeticosDoCarro(carro: {
   pintura: string | null;
   decalques?: DecalquesDTO | undefined;
+  capacete?: string | null | undefined;
 }) {
   const sua = suaPinturaDeTexto(carro.pintura);
   const usados = [
@@ -69,6 +75,7 @@ export function cosmeticosDoCarro(carro: {
       `decalque:${arte}`,
       acabamento && `acabamento:${acabamento}`,
     ]),
+    carro.capacete && `capacete:${carro.capacete}`,
   ];
 
   return [...new Set(usados.filter((id): id is string => Boolean(id)))];
@@ -81,3 +88,121 @@ export function cosmeticosQueFaltam(
 ) {
   return cosmeticosDoCarro(carro).filter((id) => !temCosmetico(colecao, id));
 }
+
+/**
+ * O carro só com o que a pessoa tem: a pintura que falta volta para a oficial,
+ * o acabamento que falta volta para o original (as cores ficam) e o adesivo que
+ * falta sai, e o capacete que falta também. Devolve o mesmo carro quando não falta nada.
+ */
+export function soComOQueTem<
+  T extends {
+    pintura: string | null;
+    decalques?: DecalquesDTO | undefined;
+    capacete?: string | undefined;
+  },
+>(carro: T, colecao: Colecao | null | undefined): T {
+  if (cosmeticosQueFaltam(carro, colecao).length === 0) return carro;
+
+  const temAcabamento = (nome: AcabamentoDaSuaPintura) =>
+    temCosmetico(colecao, `acabamento:${nome}`);
+  const sua = suaPinturaDeTexto(carro.pintura);
+  const pintura = sua
+    ? suaPinturaParaTexto(temAcabamento(sua.acabamento) ? sua : { ...sua, acabamento: 'padrao' })
+    : temCosmetico(colecao, `pintura:${carro.pintura}`)
+      ? carro.pintura
+      : null;
+  const decalques = carro.decalques && {
+    ...carro.decalques,
+    camadas: carro.decalques.camadas
+      .filter(({ arte }) => temCosmetico(colecao, `decalque:${arte}`))
+      .map((camada) =>
+        camada.acabamento && !temAcabamento(camada.acabamento)
+          ? { ...camada, acabamento: null }
+          : camada,
+      ),
+  };
+
+  const { capacete, ...resto } = carro;
+  return {
+    ...(resto as T),
+    pintura,
+    ...(decalques ? { decalques } : {}),
+    ...(capacete && temCosmetico(colecao, `capacete:${capacete}`) ? { capacete } : {}),
+  };
+}
+
+/**
+ * Os adesivos num texto curto, para o link da garagem (?adesivos=) e para a
+ * corrida. Formato: `o` (com as marcas de fábrica) ou `l` (carro limpo), e
+ * depois uma camada por `*`, com os campos separados por ponto: arte, lugar em
+ * milímetros (3), direção em centésimos (3), tamanho em milímetros, giro em
+ * graus, opacidade em centésimos, cor ou `x`, acabamento ou `x`, e 1 se repete
+ * do outro lado.
+ */
+export const TAMANHO_DO_TEXTO_DOS_DECALQUES = 900;
+
+const CAMPOS = 13;
+
+function numeros(partes: readonly string[]) {
+  return partes.map((parte) => (/^-?\d{1,5}$/.test(parte) ? Number(parte) : Number.NaN));
+}
+
+/** `null` quando o carro não tem adesivo e continua com as marcas de fábrica. */
+export function decalquesParaTexto(decalques: DecalquesDTO | null | undefined): string | null {
+  if (!decalques || (decalques.camadas.length === 0 && !decalques.semOriginais)) return null;
+
+  return [
+    decalques.semOriginais ? 'l' : 'o',
+    ...decalques.camadas.map((camada) =>
+      [
+        camada.arte,
+        ...camada.ponto.map((n) => Math.round(n * 1000)),
+        ...camada.normal.map((n) => Math.round(n * 100)),
+        Math.round(camada.tamanho * 1000),
+        Math.round(camada.giro),
+        Math.round(camada.opacidade * 100),
+        camada.cor?.slice(1) ?? 'x',
+        camada.acabamento ?? 'x',
+        camada.espelhado ? 1 : 0,
+      ]
+        // O arredondamento pode deixar um -0.
+        .map((campo) => (campo === 0 ? 0 : campo))
+        .join('.'),
+    ),
+  ].join('*');
+}
+
+/** Os adesivos de um texto, ou null se ele não for válido. */
+export function decalquesDeTexto(texto: string | null | undefined): DecalquesDTO | null {
+  if (!texto || texto.length > TAMANHO_DO_TEXTO_DOS_DECALQUES) return null;
+  const [marcas, ...camadas] = texto.split('*');
+  if (marcas !== 'o' && marcas !== 'l') return null;
+
+  const lidas = camadas.map((camada) => {
+    const partes = camada.split('.');
+    if (partes.length !== CAMPOS) return null;
+    const [x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0, tamanho = 0, giro = 0, opacidade = 0] =
+      numeros(partes.slice(1, 10));
+    const [cor, acabamento, espelhado] = partes.slice(10);
+    return {
+      arte: partes[0],
+      ponto: [x / 1000, y / 1000, z / 1000],
+      normal: [nx / 100, ny / 100, nz / 100],
+      tamanho: tamanho / 1000,
+      giro,
+      opacidade: opacidade / 100,
+      cor: cor === 'x' ? null : `#${cor}`,
+      acabamento: acabamento === 'x' ? null : acabamento,
+      espelhado: espelhado === '1',
+    };
+  });
+  const lido = decalquesSchema.safeParse({ semOriginais: marcas === 'l', camadas: lidas });
+
+  return lido.success ? lido.data : null;
+}
+
+/** O texto dos adesivos num contrato (na corrida). */
+export const textoDosDecalquesSchema = z
+  .string()
+  .max(TAMANHO_DO_TEXTO_DOS_DECALQUES)
+  .refine((texto) => decalquesDeTexto(texto) !== null, { error: 'Adesivos inválidos.' });

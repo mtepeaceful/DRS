@@ -2,10 +2,13 @@ import { Box3, Group, Mesh, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { baixarLeve, type Detalhe, enderecoDoModelo, enderecoDoVolante } from './arquivos';
+import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
 import { materialRealista } from './materiais';
 import { desenhoPorSoftware } from './suporte';
 import { type CompostoDoPneu, materialDoPneu } from './pneu';
+import { padronizar } from './veiculo3d';
+import { receitaDo } from './veiculos-do-site';
 
 /**
  * Os carros 2026 baixados do Sketchfab (série de Dave Love, licença CC BY 4.0;
@@ -57,6 +60,8 @@ function preparar(raiz: Group) {
       objeto.castShadow = true;
       objeto.receiveShadow = true;
       objeto.userData.compartilhado = true;
+      // Onde a peça está no carro montado: a pintura e os adesivos usam (tinta.ts).
+      objeto.userData.noCarro = objeto.matrixWorld.toArray();
       // Verniz, carbono, borracha e metal (materiais.ts). Sem placa de vídeo
       // o carro fica com os materiais simples, que pesam menos.
       if (!desenhoPorSoftware()) {
@@ -98,7 +103,7 @@ export function carregarModelo(modelo: ModeloDoSite, detalhe: Detalhe): Promise<
         : oCarregador().loadAsync(endereco);
 
     pedido = gltf.then(({ scene }) => {
-      const raiz = preparar(scene);
+      const raiz = preparar(padronizar(scene, receitaDo(modelo)));
       raiz.userData.detalhe = detalhe;
       prontos.set(chave, raiz);
       performance.mark(`drs:carro:${detalhe}:${modelo}`);
@@ -128,8 +133,12 @@ export function carregarVolante(modelo: ModeloDoSite): Promise<Group> {
   let pedido = volantes.get(modelo);
 
   if (!pedido) {
+    const endereco = enderecoDoVolante(modelo);
+    if (!endereco) {
+      return Promise.reject(new Error(`O ${modelo} não tem volante separado.`));
+    }
     pedido = oCarregador()
-      .loadAsync(enderecoDoVolante(modelo))
+      .loadAsync(endereco)
       .then(({ scene }) => {
         scene.traverse((objeto) => {
           objeto.userData.compartilhado = true;
@@ -184,6 +193,8 @@ export interface PecasDoModelo {
   composto: CompostoDoPneu | null;
   /** O volante de outro carro, já baixado, no lugar do original. */
   volante?: Group | null;
+  /** As peças trocadas do veículo: a ficha dele e o texto do kit. */
+  kit?: { veiculo: string; texto: string | null | undefined };
 }
 
 /**
@@ -198,6 +209,7 @@ export function carroDoModelo(
   const conjunto = new Group();
   const copia = modelo.clone(true);
   conjunto.add(copia);
+  if (pecas.kit) montarKit(copia, pecas.kit.veiculo, pecas.kit.texto);
 
   // Asas: mais carga deixa a asa dianteira mais alta e o flap traseiro mais
   // inclinado; menos arrasto, o contrário. A peça do modelo é a mesma.

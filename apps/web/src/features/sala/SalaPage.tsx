@@ -61,6 +61,7 @@ const TEXTOS = {
       PECA_NAO_COMPRADA: 'Usa peça que não comprou',
       BASE_NAO_LIBERADA: 'Base não liberada',
       PASSA_DO_TETO: 'Passa do teto de gastos',
+      RANK_BAIXO: 'Este carro pede um rank mais alto',
     } as Record<string, string>,
     configuracao: 'A corrida',
     configuracaoAnfitriao: 'Você escolhe a pista, o clima e a duração. Todo mundo vê na hora.',
@@ -131,6 +132,7 @@ const TEXTOS = {
       PECA_NAO_COMPRADA: 'Uses a part not bought',
       BASE_NAO_LIBERADA: 'Base not unlocked',
       PASSA_DO_TETO: 'Over the cost cap',
+      RANK_BAIXO: 'This car needs a higher rank',
     } as Record<string, string>,
     configuracao: 'The race',
     configuracaoAnfitriao: 'You pick the track, weather and length. Everyone sees it right away.',
@@ -565,7 +567,17 @@ function CartaoDoJogador({
 }) {
   const t = useTextos(TEXTOS);
   const lido = jogador.carro ? montagemDoCarro(jogador.carro) : null;
-  const pintura = lido ? pinturaDe(lido.equipe, lido.montagem, lido.tinta, lido.volante) : null;
+  const pintura = lido
+    ? pinturaDe(
+        lido.equipe,
+        lido.montagem,
+        lido.tinta,
+        lido.volante,
+        lido.decalques,
+        jogador.carro?.carro,
+        jogador.carro?.kit,
+      )
+    : null;
   const equipe = jogador.carro ? equipePorId(jogador.carro.base.equipe) : null;
   const divisao = jogador.perfil ? divisaoDosPontos(jogador.perfil.pontos) : null;
 

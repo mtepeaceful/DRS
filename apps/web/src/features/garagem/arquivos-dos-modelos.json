@@ -1,30 +1,83 @@
 {
+  "a523": {
+    "completo": "a523.cadebd91.gltf",
+    "leve": "a523-leve.bfc326e7.glb",
+    "lado": "lado.faddcde2.webp"
+  },
   "a526": {
     "completo": "a526.cd3511ac.gltf",
-    "leve": "a526-leve.1825272e.glb",
-    "lado": "lado.34fdcbbe.webp",
+    "leve": "a526-leve.f3cfff68.glb",
+    "lado": "lado.8d6bcaef.webp",
     "volante": "volante.d86c6e2e.glb"
+  },
+  "amr23": {
+    "completo": "amr23.44ac7c12.gltf",
+    "leve": "amr23-leve.0becc293.glb",
+    "lado": "lado.941a9132.webp"
   },
   "amr26": {
     "completo": "amr26.9026d8ca.gltf",
-    "leve": "amr26-leve.00fe0972.glb",
-    "lado": "lado.e0aa1ee7.webp",
+    "leve": "amr26-leve.3a627e46.glb",
+    "lado": "lado.eb6cab7d.webp",
     "volante": "volante.5d54fc53.glb",
     "em4k": {
       "force_india_number_14": "4k-textura-7.9fe04dc9.webp",
       "force_india_decals": "4k-textura-12.0759958c.webp"
     }
   },
+  "c32": {
+    "completo": "c32.b7bfa835.gltf",
+    "leve": "c32-leve.6a3fe3b0.glb",
+    "lado": "lado.8391d82a.webp"
+  },
+  "ct03": {
+    "completo": "ct03.a6562c20.gltf",
+    "leve": "ct03-leve.8087a572.glb",
+    "lado": "lado.27a192bf.webp"
+  },
+  "e21": {
+    "completo": "e21.b7cba67c.gltf",
+    "leve": "e21-leve.59e31b22.glb",
+    "lado": "lado.63ff3e80.webp"
+  },
+  "f138": {
+    "completo": "f138.ca4ff555.gltf",
+    "leve": "f138-leve.e2e69518.glb",
+    "lado": "lado.f77ea596.webp"
+  },
+  "fw16": {
+    "completo": "fw16.aeaa2208.gltf",
+    "leve": "fw16-leve.c1428d29.glb",
+    "lado": "lado.a0a7101e.webp",
+    "volante": "volante.118e1ec4.glb"
+  },
+  "fw35": {
+    "completo": "fw35.b69ca338.gltf",
+    "leve": "fw35-leve.593c2bf8.glb",
+    "lado": "lado.bd122d39.webp"
+  },
   "fw48": {
     "completo": "fw48.443f08b4.gltf",
-    "leve": "fw48-leve.05d1582f.glb",
-    "lado": "lado.a7ff7d89.webp",
+    "leve": "fw48-leve.982342ef.glb",
+    "lado": "lado.4d05fe72.webp",
     "volante": "../a526/volante.d86c6e2e.glb"
+  },
+  "kart": {
+    "completo": "kart.57175dc0.gltf",
+    "leve": "kart-leve.2ce1b441.glb",
+    "lado": "lado.59a3fed2.webp",
+    "volante": "volante.55f150e5.glb"
+  },
+  "lotus98t": {
+    "completo": "lotus98t.1a7883a2.gltf",
+    "leve": "lotus98t-leve.d2ef9120.glb",
+    "lado": "lado.98d435db.webp",
+    "volante": "volante.baedd839.glb"
   },
   "mac26": {
     "completo": "mac26.917eaa6a.gltf",
-    "leve": "mac26-leve.23a69a36.glb",
-    "lado": "lado.8adb33d1.webp",
+    "leve": "mac26-leve.daf362fb.glb",
+    "lado": "lado.80f04ee9.webp",
     "volante": "volante.e306ed40.glb",
     "em4k": {
       "gm_cadillac_paint": "4k-textura-4.c2001cc5.webp",
@@ -32,30 +85,67 @@
       "gm_cadillac_number_11": "4k-textura-9.3b0258d1.webp"
     }
   },
+  "mcl35m": {
+    "completo": "mcl35m.9c883cc0.gltf",
+    "leve": "mcl35m-leve.f9e5b643.glb",
+    "lado": "lado.776303d8.webp",
+    "volante": "volante.6fc66d63.glb"
+  },
+  "mcl39": {
+    "completo": "mcl39.5ac13acb.gltf",
+    "leve": "mcl39-leve.52135b26.glb",
+    "lado": "lado.d32c9051.webp"
+  },
   "mcl40": {
     "completo": "mcl40.82bbfe26.gltf",
-    "leve": "mcl40-leve.348ba14f.glb",
-    "lado": "lado.36a6d784.webp",
+    "leve": "mcl40-leve.5db043de.glb",
+    "lado": "lado.6b31a540.webp",
     "volante": "volante.a9042434.glb",
     "em4k": {
       "mclaren_decals": "4k-textura-5.d97d6b87.webp",
       "mclaren_number_1": "4k-textura-16.1654eff5.webp"
     }
   },
+  "mp4-28": {
+    "completo": "mp4-28.d6b020cd.gltf",
+    "leve": "mp4-28-leve.129f1982.glb",
+    "lado": "lado.1771a426.webp"
+  },
+  "mp44": {
+    "completo": "mp44.eddf47b3.gltf",
+    "leve": "mp44-leve.f7c08deb.glb",
+    "lado": "lado.65045cad.webp"
+  },
+  "mp45": {
+    "completo": "mp45.8267b28e.gltf",
+    "leve": "mp45-leve.7e621492.glb",
+    "lado": "lado.320ec019.webp",
+    "volante": "volante.5d6a8507.glb"
+  },
+  "mr02": {
+    "completo": "mr02.f837f286.gltf",
+    "leve": "mr02-leve.f9dd7ca7.glb",
+    "lado": "lado.622ea488.webp"
+  },
   "r26": {
-    "completo": "r26.8f42ac2b.gltf",
-    "leve": "r26-leve.ee7f07e4.glb",
-    "lado": "lado.5c147b41.webp",
-    "volante": "volante.0caa3615.glb",
+    "completo": "r26.b69f70a5.gltf",
+    "leve": "r26-leve.5c0eea91.glb",
+    "lado": "lado.c441cc72.webp",
+    "volante": "volante.a570ced1.glb",
     "em4k": {
-      "sauber_number_27.005": "4k-textura-6.bf0b17e8.webp",
-      "sauber_decals.005": "4k-textura-16.11fc099d.webp"
+      "sauber_number_27.005": "4k-textura-6.33142ff5.webp",
+      "sauber_decals.005": "4k-textura-16.f83f31d8.webp"
     }
+  },
+  "rb19": {
+    "completo": "rb19.8e783690.gltf",
+    "leve": "rb19-leve.fc127552.glb",
+    "lado": "lado.90854dab.webp"
   },
   "rb22": {
     "completo": "rb22.5fa3994c.gltf",
-    "leve": "rb22-leve.ec21dd6a.glb",
-    "lado": "lado.747397f3.webp",
+    "leve": "rb22-leve.d3c1b49b.glb",
+    "lado": "lado.343829a0.webp",
     "volante": "volante.d4bebadf.glb",
     "em4k": {
       "redbull_paint.007": "4k-textura-7.81c25e11.webp",
@@ -63,10 +153,15 @@
       "redbull_decals.005": "4k-textura-11.72a2a269.webp"
     }
   },
+  "rb9": {
+    "completo": "rb9.b0996b53.gltf",
+    "leve": "rb9-leve.1a8cd103.glb",
+    "lado": "lado.0604d3be.webp"
+  },
   "sf26": {
     "completo": "sf26.af713841.gltf",
-    "leve": "sf26-leve.fd1d76a5.glb",
-    "lado": "lado.56e994a7.webp",
+    "leve": "sf26-leve.3ec9f8ad.glb",
+    "lado": "lado.f283e1e2.webp",
     "volante": "volante.882fcb1d.glb",
     "em4k": {
       "sf25_decals2": "4k-textura-2.46415c6d.webp",
@@ -75,25 +170,45 @@
       "sf25_decals": "4k-textura-16.0165eea6.webp"
     }
   },
+  "sf90": {
+    "completo": "sf90.b15c0327.gltf",
+    "leve": "sf90-leve.32522cde.glb",
+    "lado": "lado.9ef335a7.webp"
+  },
+  "str8": {
+    "completo": "str8.f454a845.gltf",
+    "leve": "str8-leve.23fa53b3.glb",
+    "lado": "lado.55cb16fd.webp"
+  },
   "vcarb03": {
     "completo": "vcarb03.c6681a56.gltf",
-    "leve": "vcarb03-leve.90233c6e.glb",
-    "lado": "lado.dcf0494d.webp",
+    "leve": "vcarb03-leve.c84e850f.glb",
+    "lado": "lado.4a182198.webp",
     "volante": "../a526/volante.d86c6e2e.glb"
   },
   "vf26": {
     "completo": "vf26.6bacf641.gltf",
-    "leve": "vf26-leve.0f05ee34.glb",
-    "lado": "lado.80b914e1.webp",
+    "leve": "vf26-leve.06179cd6.glb",
+    "lado": "lado.e96df2fe.webp",
     "volante": "volante.ecbeb578.glb",
     "em4k": {
       "decal": "4k-textura-39.d03bcc81.webp"
     }
   },
+  "vjm06": {
+    "completo": "vjm06.0770dc43.gltf",
+    "leve": "vjm06-leve.3ee63347.glb",
+    "lado": "lado.58b0b222.webp"
+  },
+  "w04": {
+    "completo": "w04.e658f3ec.gltf",
+    "leve": "w04-leve.8208656d.glb",
+    "lado": "lado.8683354a.webp"
+  },
   "w17": {
     "completo": "w17.4c2b95c9.gltf",
-    "leve": "w17-leve.746b720c.glb",
-    "lado": "lado.35027c80.webp",
+    "leve": "w17-leve.647184c4.glb",
+    "lado": "lado.3029c97f.webp",
     "volante": "volante.a928f320.glb",
     "em4k": {
       "mercedes_decals.005": "4k-textura-1.88c61673.webp",

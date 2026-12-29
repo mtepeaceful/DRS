@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { sorteador } from './corrida.js';
-import { diaDaCorrida } from './corrida-da-garagem.js';
 import {
   type BauDeCorrida,
   type BauNaVagaDTO,
@@ -23,6 +22,13 @@ import {
   precoDaPeca,
 } from './economia.js';
 import { type Atributo, type IdDaCategoria, type RegraDaPeca } from './garagem.js';
+import {
+  eventoDaSemana,
+  eventoDeAgora,
+  EVENTOS,
+  type IdDoEvento,
+  PREMIOS_DO_EVENTO,
+} from './evento-da-semana.js';
 import { aberturaSchema, CARTAS_DO_BAU, pedidoDaMaestria } from './oficina.js';
 import type { Bau } from './raridade.js';
 import {
@@ -32,7 +38,8 @@ import {
   missaoSchema,
   missoesDoDia,
 } from './recompensas.js';
-import { numeroDoTexto } from './temporada.js';
+import { diaDaCorrida, fimDaSemana, numeroDoTexto } from './dias-da-corrida.js';
+import { giroSchema } from './tokens.js';
 
 /**
  * A progressão diária: o baú grátis de 24 h, o check-in de 7 dias, os
@@ -202,6 +209,12 @@ export const premioDoCheckInSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('bau'), bau: z.enum(BAUS_DE_CORRIDA) }),
 ]);
 
+export const premioDoEventoSchema = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('fragmentos'), quantos: z.number().int() }),
+  z.object({ tipo: z.literal('bau'), bau: z.enum(BAUS_DE_CORRIDA) }),
+  z.object({ tipo: z.literal('trofeus'), quantos: z.number().int() }),
+]);
+
 export type PremioDoCheckIn = z.infer<typeof premioDoCheckInSchema>;
 
 /** Os 7 dias do calendário. Os baús daqui abrem na hora. */
@@ -335,6 +348,16 @@ export const painelDiarioSchema = z.object({
       .nullable(),
   ),
   ofertas: z.array(ofertaDiariaSchema),
+  /** O evento da semana: o próximo prêmio fica pronto quando `feito` chega à meta dele. */
+  evento: z.object({
+    id: z.enum(EVENTOS.map(({ id }) => id) as [IdDoEvento, ...IdDoEvento[]]),
+    metas: z.array(z.number().int()),
+    premios: z.array(premioDoEventoSchema),
+    feito: z.number().int(),
+    pegos: z.number().int(),
+    pronto: z.boolean(),
+    terminaEm: z.number().int(),
+  }),
 });
 
 export type PainelDiarioDTO = z.infer<typeof painelDiarioSchema>;
@@ -351,6 +374,8 @@ export function painelDiario(
   const lista = contratosDoDia(hoje, naPista, diario);
   const resgatadoHoje = diario.checkIn.ultimo === hoje;
   const prontoEm = proximoBauGratis(diario);
+  const { semana, feito, pegos } = eventoDeAgora(diario, agora);
+  const { id, metas } = eventoDaSemana(semana);
 
   return {
     agora,
@@ -380,6 +405,15 @@ export function painelDiario(
           };
     }),
     ofertas: diario.loja?.ofertas ?? [],
+    evento: {
+      id,
+      metas: [...metas],
+      premios: [...PREMIOS_DO_EVENTO],
+      feito,
+      pegos,
+      pronto: feito >= (metas[pegos] ?? Infinity),
+      terminaEm: fimDaSemana(semana).getTime(),
+    },
   };
 }
 
@@ -389,6 +423,7 @@ export function prontosParaPegar(painel: PainelDiarioDTO) {
     Number(painel.bauGratis.pronto) +
     Number(!painel.checkIn.resgatado) +
     Number(painel.contratos.pronto) +
+    Number(painel.evento.pronto) +
     painel.vagas.filter((vaga) => vaga?.estado === 'pronto').length
   );
 }
@@ -399,7 +434,9 @@ export const respostaDiariaSchema = z.object({
   diario: painelDiarioSchema,
   abertura: aberturaSchema.nullable(),
   /** O prêmio do check-in resgatado agora. */
-  premio: premioDoCheckInSchema.nullable(),
+  premio: z.union([premioDoCheckInSchema, premioDoEventoSchema]).nullable(),
+  /** O token que a roleta deu agora. */
+  giro: giroSchema.nullable(),
 });
 
 export type RespostaDiariaDTO = z.infer<typeof respostaDiariaSchema>;
@@ -408,13 +445,14 @@ export type RespostaDiariaDTO = z.infer<typeof respostaDiariaSchema>;
 export const BAUS_DA_HORA = [
   'diario',
   'patrocinador',
+  'diamante',
   'guardado',
 ] as const satisfies readonly Bau[];
 
 export type BauDaHora = (typeof BAUS_DA_HORA)[number];
 
 export const pedidoDeBauSchema = z.object({
-  /** diario (o grátis), patrocinador, guardado ou vaga (o baú pronto de uma vaga). */
+  /** diario (o grátis), patrocinador, diamante (comprado), guardado ou vaga (o baú pronto de uma vaga). */
   tipo: z.enum([...BAUS_DA_HORA, 'vaga']),
   /** O id do baú, quando é de uma vaga. */
   id: z.string().max(40).optional(),

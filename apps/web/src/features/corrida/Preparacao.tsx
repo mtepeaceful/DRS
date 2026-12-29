@@ -30,6 +30,7 @@ const TEXTOS = {
     carregando: 'Buscando seus carros…',
     montar: 'Monte e guarde um na garagem',
     pista: 'Pista',
+    pistaDoDia: 'Pista do dia',
     conta: (atributos: string) => `Aqui conta mais: ${atributos}.`,
     chuva: (chance: number) => `Chance de chuva: ${chance}%.`,
     tamanho: 'Duração',
@@ -45,6 +46,7 @@ const TEXTOS = {
     carregando: 'Loading your cars…',
     montar: 'Build and keep one in the garage',
     pista: 'Track',
+    pistaDoDia: 'Track of the day',
     conta: (atributos: string) => `What matters most here: ${atributos}.`,
     chuva: (chance: number) => `Chance of rain: ${chance}%.`,
     tamanho: 'Length',
@@ -92,8 +94,12 @@ interface Props {
   semClima?: boolean | undefined;
   /** O que vem no fim da coluna das escolhas: o botão de largar fica sempre à vista. */
   children?: ReactNode;
+  /** O carro que corre no lugar do da vaga (o travado da carreira ou o escalado da liga). */
+  naPista?: CarroMontadoDTO | null;
   /** O carro travado da carreira (não muda na garagem). */
   travado?: boolean;
+  /** Corrida rápida: só o carro e a pista do dia, sem as escolhas. */
+  resumida?: boolean;
   /** Os carros da conta ainda estão chegando: sem o aviso de "nenhum carro". */
   carregando?: boolean;
 }
@@ -136,7 +142,9 @@ export function Preparacao({
   semClima = false,
   children,
   travado = false,
+  naPista = null,
   carregando = false,
+  resumida = false,
 }: Props) {
   const t = useTextos(TEXTOS);
   const inventario = useCarteira()?.inventario ?? null;
@@ -145,7 +153,7 @@ export function Preparacao({
   const id = useId();
   const pista = CIRCUITOS_DA_CORRIDA.find((item) => item.id === circuito);
   const tracado = pistaDoCircuito(circuito);
-  const carro = vagas[vaga] ?? null;
+  const carro = naPista ?? vagas[vaga] ?? null;
   const pneus = compostosDoClima(largada.clima);
 
   return (
@@ -207,7 +215,7 @@ export function Preparacao({
             </svg>
           )}
           <div className={styles.grupo}>
-            {aoEscolherCircuito ? (
+            {aoEscolherCircuito && !resumida ? (
               <>
                 <label htmlFor={`${id}-pista`} className={styles.legenda}>
                   {t.pista}
@@ -227,11 +235,14 @@ export function Preparacao({
               </>
             ) : (
               <>
-                <p className={styles.legenda}>{t.pista}</p>
+                <p className={styles.legenda}>{resumida ? t.pistaDoDia : t.pista}</p>
                 <p className={styles.nomeDaPista}>{pista?.nome}</p>
+                {resumida && (
+                  <p className={styles.detalhe}>{t.voltas(voltasDaCorrida(circuito, tamanho))}</p>
+                )}
               </>
             )}
-            {pista && (
+            {pista && !resumida && (
               <p className={styles.detalhe}>
                 {t.conta(maisImportantes(pista.pesos, idioma))}{' '}
                 {t.chuva(Math.round(pista.chanceDeChuva * 100))}{' '}
@@ -243,7 +254,7 @@ export function Preparacao({
           </div>
         </div>
 
-        {(!semClima || (aoEscolherTamanho && !soLeitura)) && (
+        {!resumida && (!semClima || (aoEscolherTamanho && !soLeitura)) && (
           <div className={styles.linhaDeEscolhas}>
             {semClima ? null : soLeitura ? (
               <div className={styles.grupo}>
@@ -315,30 +326,32 @@ export function Preparacao({
           </div>
         )}
 
-        <fieldset className={styles.grupo}>
-          <legend className={styles.legenda}>{t.pneus}</legend>
-          <div className={styles.pneus}>
-            {pneus.map((composto) => (
-              <label
-                key={composto}
-                className={composto === largada.pneu ? styles.pneuAtivo : styles.pneu}
-                title={tc.pneus[composto].descricao}
-              >
-                <input
-                  type="radio"
-                  name={`${id}-pneus`}
-                  checked={composto === largada.pneu}
-                  onChange={() => aoEscolherLargada({ ...largada, pneu: composto })}
-                />
-                <PneuDesenhado composto={composto} />
-                <span className={styles.nomeDoPneu}>{tc.pneus[composto].nome}</span>
-              </label>
-            ))}
-          </div>
-          <p className={styles.detalhe}>
-            {tc.pneus[largada.pneu].descricao} {t.pneusDica}
-          </p>
-        </fieldset>
+        {!resumida && (
+          <fieldset className={styles.grupo}>
+            <legend className={styles.legenda}>{t.pneus}</legend>
+            <div className={styles.pneus}>
+              {pneus.map((composto) => (
+                <label
+                  key={composto}
+                  className={composto === largada.pneu ? styles.pneuAtivo : styles.pneu}
+                  title={tc.pneus[composto].descricao}
+                >
+                  <input
+                    type="radio"
+                    name={`${id}-pneus`}
+                    checked={composto === largada.pneu}
+                    onChange={() => aoEscolherLargada({ ...largada, pneu: composto })}
+                  />
+                  <PneuDesenhado composto={composto} />
+                  <span className={styles.nomeDoPneu}>{tc.pneus[composto].nome}</span>
+                </label>
+              ))}
+            </div>
+            <p className={styles.detalhe}>
+              {tc.pneus[largada.pneu].descricao} {t.pneusDica}
+            </p>
+          </fieldset>
+        )}
 
         {children && <div className={styles.largadaFixa}>{children}</div>}
       </div>

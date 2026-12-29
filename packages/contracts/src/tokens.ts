@@ -194,9 +194,10 @@ export function slotsDoPiloto(piloto: EstadoDoPilotoDTO | undefined): (string | 
 }
 
 function comSlots(piloto: EstadoDoPilotoDTO, slots: (string | null)[]): EstadoDoPilotoDTO {
-  const { emUso: _, ...resto } = piloto;
+  const novo = { ...piloto, slots };
+  delete novo.emUso;
   const primeiro = slots.find((id) => id !== null);
-  return { ...resto, slots, ...(primeiro ? { emUso: primeiro } : {}) };
+  return primeiro ? { ...novo, emUso: primeiro } : novo;
 }
 
 /**

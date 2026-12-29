@@ -174,6 +174,8 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByRole('radio', { name: 'Curta · 12 voltas' }));
     await usuario.click(screen.getByRole('radio', { name: 'Padrão · 35 voltas' }));
     await usuario.click(screen.getByRole('radio', { name: 'Macio' }));
+    await usuario.click(screen.getByRole('radio', { name: 'Iniciante' }));
+    await usuario.click(screen.getByRole('radio', { name: 'Lenda' }));
     await usuario.click(await screen.findByRole('button', { name: 'Largar' }));
 
     expect(corrida.pedidos.largada).toEqual({
@@ -185,6 +187,7 @@ describe('corrida de treino', () => {
       motor: 'normal',
       clima: 'pista',
       classificacao: false,
+      dificuldade: 'lenda',
     });
     await chegarNaCorrida(usuario, { classificacao: false });
     expect(corrida.pedidos.reacao).toEqual({ reacao: null, queimou: false });

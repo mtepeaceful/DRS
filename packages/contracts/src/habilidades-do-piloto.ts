@@ -75,21 +75,22 @@ export const EFEITOS_DAS_HABILIDADES: Readonly<Record<IdDaHabilidade, EfeitoDaHa
   },
   'late-braker': {
     stats: { braking: 12, overtaking: 12 },
-    soma: { ataque: 0.08 },
+    soma: { ataque: 0.25, ritmo: 0.7 },
     tira: { freada: -0.02, foraNaDisputa: 0.4 },
   },
   'tyre-whisperer': {
     stats: { tyreManagement: 10 },
-    tira: { desgaste: 0.08, penhasco: 0.4, aquecimento: 0.1 },
+    soma: { ritmo: 0.4 },
+    tira: { desgaste: 0.2, penhasco: 0.4, aquecimento: 0.1 },
   },
   'quali-ace': {
     stats: { pace: 4 },
-    soma: { pico: 1.2 },
+    soma: { pico: 0.9 },
     tira: { desvioNoPico: 0.35 },
   },
   'iron-defense': {
-    stats: { overtaking: 6 },
-    soma: { defesa: 0.16 },
+    stats: { overtaking: 10 },
+    soma: { defesa: 0.55, ritmo: 0.6 },
   },
 };
 

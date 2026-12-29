@@ -38,8 +38,10 @@ export const CAMPO = {
   sinais: 16,
   /** km/h, como no velocímetro. */
   speed: 17,
+  /** Da frente do carro para onde ele anda, na escorregada da saída (rad, + = bico à esquerda). */
+  slipAngle: 18,
 } as const;
-export const CAMPOS_POR_CARRO = 18;
+export const CAMPOS_POR_CARRO = 19;
 
 /** Os sinais ligados do carro (um bit cada). */
 export const SINAL = {
@@ -88,6 +90,7 @@ export interface CarroNaSimulacao {
   gear: number;
   rpm: number;
   slipRatio: number;
+  slipAngle: number;
   bateria: number;
   desgaste: number;
   temperatura: number;

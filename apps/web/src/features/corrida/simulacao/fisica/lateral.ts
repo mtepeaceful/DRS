@@ -1,4 +1,5 @@
 import { type Encenacao } from '../../ao-vivo/deslize';
+import { MAX_LATERAL_ACCEL, MAX_LATERAL_SPEED } from './curva-fechada';
 import { type MapaDaPista, trechoDe, valorEm } from './mapa-da-pista';
 
 /** De lado o carro anda no máximo isto (m/s): uma faixa em pouco mais de 1 s. */
@@ -13,11 +14,16 @@ export interface EstadoLateral {
   velocidade: number;
 }
 
-/** Leva o carro ao desvio pedido, com amortecimento (sem balançar e sem pulo). */
-export function estercar(estado: EstadoLateral, alvo: number, dt: number) {
+/**
+ * Leva o carro ao desvio pedido, com amortecimento (sem balançar e sem pulo). Na curva
+ * fechada (0 a 1) ele troca de lado mais devagar: rápido ali virava uma virada seca.
+ */
+export function estercar(estado: EstadoLateral, alvo: number, dt: number, fechada = 0) {
+  const puxao = PUXAO + (MAX_LATERAL_ACCEL - PUXAO) * fechada;
+  const maximo = LADO_POR_SEGUNDO + (MAX_LATERAL_SPEED - LADO_POR_SEGUNDO) * fechada;
   const a = VOLANTE * VOLANTE * (alvo - estado.desvio) - 2 * VOLANTE * estado.velocidade;
-  const v = estado.velocidade + Math.max(-PUXAO, Math.min(PUXAO, a)) * dt;
-  estado.velocidade = Math.max(-LADO_POR_SEGUNDO, Math.min(LADO_POR_SEGUNDO, v));
+  const v = estado.velocidade + Math.max(-puxao, Math.min(puxao, a)) * dt;
+  estado.velocidade = Math.max(-maximo, Math.min(maximo, v));
   estado.desvio += estado.velocidade * dt;
 }
 

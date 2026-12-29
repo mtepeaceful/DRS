@@ -125,7 +125,7 @@ export class Treino {
 
   /** A sua reação às luzes (segundos; −1 = queimou; null = a equipe largou por você). */
   reagir(reacao: number | null) {
-    this.recomecar({ luzes: { reacoes: { 0: reacao } } });
+    this.recomecar({ luzes: { reacoes: { 0: reacao }, facil: true } });
   }
 
   proximaVolta(decisao: DecisaoDaVolta): { volta: VoltaDaCorrida; fim: null } {

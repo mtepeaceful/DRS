@@ -35,6 +35,8 @@ export interface LargadaGuardada {
   grid: number[] | null;
   /** A reação às luzes de cada jogador, pelo índice do carro (null = não apertou). */
   reacoes: Record<string, number | null>;
+  /** Largou com até 0,6 s para acertar (sem isto, a regra de antes de 29/12). */
+  facil?: boolean;
 }
 
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */

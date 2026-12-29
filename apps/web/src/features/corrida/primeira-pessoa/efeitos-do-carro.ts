@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { COR_DO_COMPOSTO } from '../ao-vivo/pitPop';
 import { camera } from './cameras';
-import { cena } from './cena';
 import { QUALIDADE } from './qualidade';
 import type { Carro } from './carros';
 import { CLIMA } from './clima';
+import { rasparAssoalho } from './faiscas-do-assoalho';
 import { PNEU } from './rodas';
 import { PERFIL_VISUAL } from './perfil-da-pista';
 
@@ -253,7 +253,7 @@ export function vestirCarro(c: Carro) {
     halo,
     espelho,
     borrao,
-    assoalho: { x0: caixa.min.x + 1.2, x1: caixa.min.x + 2.6, y: chao + 0.02 },
+    assoalho: { x0: caixa.min.x + 0.7, x1: caixa.min.x + 2.2, y: chao + 0.02 },
     composto: '',
     desgaste: -1,
     brasa: 0,
@@ -276,66 +276,9 @@ export function pneusDoCarro(c: Carro, composto: Composto | null, desgaste: numb
   r.faixa.roughness = 0.45 + (gasto / 100) * 0.5;
 }
 
-// ---------- faíscas do assoalho ----------
-const MAX = LIGADO ? 600 : 0;
-const pos = new Float32Array(MAX * 3).fill(-1e4);
-const vel = new Float32Array(MAX * 3);
-const vida = new Float32Array(MAX);
-const piso = new Float32Array(MAX);
-const cores = new Float32Array(MAX * 3);
-const geo = new THREE.BufferGeometry();
-geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
-const faiscas = new THREE.Points(
-  geo,
-  new THREE.PointsMaterial({
-    size: 0.06,
-    map: (() => {
-      // Faísca redonda, quente no meio.
-      const c = document.createElement('canvas');
-      c.width = c.height = 32;
-      const g = c.getContext('2d')!;
-      const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-      gr.addColorStop(0, 'rgba(255,255,255,1)');
-      gr.addColorStop(0.4, 'rgba(255,255,255,0.6)');
-      gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, 32, 32);
-      return new THREE.CanvasTexture(c);
-    })(),
-    vertexColors: true,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-  }),
-);
-faiscas.frustumCulled = false;
-if (MAX) cena.add(faiscas);
-let proxima = 0;
-const ponto = new THREE.Vector3();
-const direcao = new THREE.Vector3();
-/** Uma faísca solta neste ponto do mundo (raspada no muro). */
-export const faiscaEm = (x: number, y: number, z: number, vx: number, vz: number) => {
-  if (MAX) soltar(x, y, z, vx, vz);
-};
-function soltar(x: number, y: number, z: number, vx: number, vz: number) {
-  acesas = true;
-  const i = proxima;
-  proxima = (proxima + 1) % MAX;
-  pos[i * 3] = x;
-  pos[i * 3 + 1] = y;
-  pos[i * 3 + 2] = z;
-  piso[i] = y;
-  vel[i * 3] = vx * 0.75 + (Math.random() - 0.5) * 4;
-  vel[i * 3 + 1] = 0.6 + Math.random() * 1.8;
-  vel[i * 3 + 2] = vz * 0.75 + (Math.random() - 0.5) * 4;
-  vida[i] = 0.25 + Math.random() * 0.25;
-}
-
 /**
  * Depois de pôr o carro no lugar: brasa nos discos (freada forte), luz de chuva e
- * faíscas (alta velocidade, mais quando o carro afunda na freada ou numa ondulação).
+ * faíscas do assoalho (faiscas-do-assoalho.ts).
  */
 export function animarCarro(
   c: Carro,
@@ -343,6 +286,9 @@ export function animarCarro(
   kmh: number,
   dt: number,
   compressao: number,
+  /** Onde ele está na volta (m) e se o assoalho dele raspa no chão (o do kart não). */
+  s: number,
+  raspa: boolean,
   /** Quase sem bateria (de 0 a 1): a luz de trás pisca devagar. */
   bateria = 1,
 ) {
@@ -377,60 +323,6 @@ export function animarCarro(
         ? CLIMA.molhado.value * PERFIL_VISUAL.efeitos.reflexoDasLuzes * 0.8
         : 0,
     );
-  // Faíscas só quando o assoalho raspa de verdade: o efeito solo cola o carro no chão e
-  // ele bate no fundo das compressões (descida que vira subida, ondulação) ou mergulha
-  // numa freada forte no fim da reta. Em reta lisa, nada.
-  if (!c.raiz.visible || kmh < 180) return;
-  const noFundo = Math.max(0, (compressao - 0.05) / 0.15);
-  const mergulho = kmh > 250 ? 0.4 * Math.min(1, Math.max(0, (-gLong - 1.5) / 2.5)) : 0;
-  const chance = dt * 12 * Math.min(1, noFundo + mergulho) * (kmh / 300);
-  if (chance <= 0) return;
-  if (Math.random() > chance) return;
-  const n = 2 + Math.floor(Math.random() * 6);
-  direcao.set(kmh / 3.6, 0, 0).applyQuaternion(c.raiz.quaternion);
-  for (let k = 0; k < n; k += 1) {
-    ponto
-      .set(
-        r.assoalho.x0 + Math.random() * (r.assoalho.x1 - r.assoalho.x0),
-        r.assoalho.y,
-        (Math.random() - 0.5) * 0.7,
-      )
-      .applyMatrix4(c.raiz.matrixWorld);
-    soltar(ponto.x, ponto.y, ponto.z, direcao.x, direcao.z);
-  }
-}
-
-/** Alguma faísca ainda acesa: sem nenhuma, não há conta nem envio para a placa. */
-let acesas = false;
-/** As faíscas andam, caem e apagam (uma vez por quadro). */
-export function animarFaiscas(dt: number) {
-  if (!acesas) return;
-  acesas = false;
-  for (let i = 0; i < MAX; i += 1) {
-    if (vida[i]! <= 0) {
-      // Apagada: some de vez (bem embaixo do chão), nem a oclusão a enxerga.
-      cores[i * 3] = cores[i * 3 + 1] = cores[i * 3 + 2] = 0;
-      pos[i * 3 + 1] = -1e4;
-      continue;
-    }
-    acesas = true;
-    vida[i] = vida[i]! - dt;
-    vel[i * 3 + 1] = vel[i * 3 + 1]! - 9.8 * dt;
-    vel[i * 3] = vel[i * 3]! * (1 - dt * 2);
-    vel[i * 3 + 2] = vel[i * 3 + 2]! * (1 - dt * 2);
-    pos[i * 3] = pos[i * 3]! + vel[i * 3]! * dt;
-    pos[i * 3 + 1] = pos[i * 3 + 1]! + vel[i * 3 + 1]! * dt;
-    if (pos[i * 3 + 1]! < piso[i]!) {
-      // Bate no asfalto e quica baixo.
-      pos[i * 3 + 1] = piso[i]!;
-      vel[i * 3 + 1] = Math.abs(vel[i * 3 + 1]!) * 0.3;
-    }
-    pos[i * 3 + 2] = pos[i * 3 + 2]! + vel[i * 3 + 2]! * dt;
-    const f = Math.min(1, vida[i]! * 4);
-    cores[i * 3] = 1.0 * f;
-    cores[i * 3 + 1] = (0.55 + f * 0.3) * f;
-    cores[i * 3 + 2] = 0.18 * f;
-  }
-  geo.attributes.position!.needsUpdate = true;
-  geo.attributes.color!.needsUpdate = true;
+  if (!raspa) return;
+  rasparAssoalho({ raiz: c.raiz, assoalho: r.assoalho, s, kmh, gLong, compressao, dt });
 }

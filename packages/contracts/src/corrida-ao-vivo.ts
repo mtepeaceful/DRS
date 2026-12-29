@@ -1,37 +1,110 @@
-import { z } from 'zod';
 import {
-  type CarroNaCorrida,
-  type CircuitoDaCorrida,
-  MODOS_DO_MOTOR,
-  type ModoDoMotor,
-  type ResultadoDaCorrida,
-  sorteador,
-} from './corrida.js';
+  CHUVA_QUE_PARA,
+  type Clima,
+  climasDaCorrida,
+  tempoDaCorrida,
+  type TempoDaCorrida,
+} from './corrida-clima.js';
+import type {
+  CarroNaLargada,
+  DecisaoDaVolta,
+  EstadoDoCarro,
+  EventoAoVivo,
+  PedidoDaCorridaAoVivo,
+  VoltaDaCorrida,
+} from './corrida-formatos.js';
 import {
-  type AcertoDoCarro,
-  acertoDoCarroSchema,
-  type Atributo,
-  ATRIBUTOS_DO_CARRO,
-  type Montagem,
-  REGRAS_DAS_CATEGORIAS,
-} from './garagem.js';
-import { TAMANHO_DO_TEXTO_DOS_DECALQUES, textoDosDecalquesSchema } from './decalques.js';
-import { textoDoCapaceteSchema } from './capacete.js';
-import { textoDoKitSchema } from './kit.js';
-import { pinturaGuardavel } from './sua-pintura.js';
-import { type VeiculoId, VEICULOS, VEICULOS_IDS } from './veiculos.js';
+  AJUDA_DO_DRS,
+  AVISO_DO_ERRO,
+  BATERIA_RECUPERADA,
+  capacidadeDaBateria,
+  CHUVA_NOS_PESOS,
+  COLADO,
+  DEFESA_CERTA,
+  DEFESA_ERRADA,
+  DESGASTE_NO_CLIMA,
+  DURACAO,
+  GANHO_DO_DRS,
+  LENTIDAO,
+  limitarAcerto,
+  misturar,
+  type Neutralizacao,
+  PESO_DO_SETOR,
+  RITMO_POR_PONTO_DO_PILOTO,
+  ruido,
+  SEM_DEFESA,
+  sobreposicao,
+  VOLTAS_DE_CORRIDA_LONGA,
+  VULNERAVEL_NO_CLIPPING,
+} from './corrida-interno.js';
+import { efeitoDaReacao, pneuDaLargada, PUNICAO_DA_LARGADA } from './corrida-largada.js';
 import {
-  dentroDaZona,
-  freandoNoMapa,
-  type MapaDaVolta,
-  mapaDaVolta,
-  ritmoNoMapa,
-  type ZonaDeAtaque,
-} from './volta-real.js';
+  acertoIdeal,
+  ASA_ATIVA,
+  type BandeiraDaCorrida,
+  capacidadeRealista,
+  CARGAS_DE_BOOST,
+  CARGAS_DE_BOOST_SEM_RECARGA,
+  CHANCE_DE_INCIDENTE,
+  chanceDeErroNoBox,
+  chanceDeFuro,
+  type Composto,
+  confiabilidadeDasPecas,
+  DEFESA_AUTOMATICA,
+  DESGASTE_DO_FURO,
+  DIFICULDADE_DA_PISTA,
+  DISPUTA,
+  efeitoDoAcerto,
+  eficienciaDaRecarga,
+  ESPERA_DA_FILA,
+  FATOR_DO_BOX_NEUTRALIZADO,
+  type FatoresDeRisco,
+  fragilidadeDaQuebra,
+  ganhoDoAcerto,
+  GASTO_DO_BOOST,
+  gastoDaBateria,
+  JANELA_DO_BOOST,
+  JANELA_DO_DRS,
+  type LadoDoDuelo,
+  LADOS_DA_VOLTA,
+  MARCOS_DA_VOLTA,
+  MOTOR,
+  MOTOR_REALISTA,
+  multiplicadorDeRisco,
+  OVERTAKE_MODE,
+  OVERTAKE_NA_HORA,
+  PARTE_ELETRICA,
+  PECAS_COM_CUSTO,
+  PERDA_SEM_BATERIA,
+  perdaDoClipping,
+  perdaDoDesgaste,
+  pesosDeRitmo,
+  PILOTAGEM_REAL,
+  pneuDoClima,
+  PNEUS,
+  recargaDaBateria,
+  retaComAsaAtiva,
+  RITMO_DO_PNEU,
+  ritmoDoCarro,
+  saldoRealista,
+  SEGUNDOS_POR_PONTO,
+  SEM_ORDENS,
+  type SituacaoDoIncidente,
+  TEMPO_REAL,
+  tempoParado,
+  tracaoDoOvertake,
+  travessiaDoBox,
+  velocidadeMedia,
+  VOLTA_COM_FURO,
+  VOLTA_DO_DRS,
+  VOLTAS_PARA_RECARREGAR_O_BOOST,
+  VOLTAS_SEM_DRS_NA_RELARGADA,
+  ZONAS_DE_ATAQUE,
+} from './corrida-regras.js';
+import { type ModoDoMotor, sorteador } from './corrida.js';
 import {
   CHANCE_DE_DESLIZE,
   type Deslize,
-  deslizeSchema,
   DESLIZES_PEQUENOS,
   type ErroMarcado,
   ERROS_GRANDES,
@@ -40,7 +113,9 @@ import {
   RITMO_NO_ERRO,
   type TipoDeDeslize,
 } from './erros-na-pista.js';
-import { paradaJogadaSchema, tempoDaParadaJogada } from './pit-pop.js';
+import type { AcertoDoCarro } from './garagem.js';
+import { NOTAS_NEUTRAS, type NotasDoPiloto } from './grid-oficial.js';
+import { type ModificadoresDoPiloto, noPico, ritmoDoMomento } from './modificadores.js';
 import {
   chanceDeQuebrarAPeca,
   DESGASTE_DAS_PECAS,
@@ -48,30 +123,25 @@ import {
   fatorDoModo,
   fragilidadeDasPecas,
   type IntegridadeDasPecas,
-  integridadeDasPecasSchema,
+  type PecaDoCarro,
+  pecaDoDefeito,
   PECAS_CONSERTAVEIS,
   PECAS_CRITICAS,
   PECAS_DO_CARRO,
-  type PecaDoCarro,
-  pecaDoDefeito,
   pecasNovas,
   perdaDasPecas,
   piorConsertavel,
   tempoDoConserto,
 } from './pecas-na-corrida.js';
+import { tempoDaParadaJogada } from './pit-pop.js';
 import {
-  type ModificadoresDoPiloto,
-  modificadoresSchema,
-  noPico,
-  ritmoDoMomento,
-} from './modificadores.js';
-import {
-  ATRIBUTOS_DE_RITMO,
-  NOTAS_NEUTRAS,
-  type NotasDoPiloto,
-  type PilotoNaCorrida,
-  pilotoNaCorridaSchema,
-} from './grid-oficial.js';
+  dentroDaZona,
+  freandoNoMapa,
+  type MapaDaVolta,
+  mapaDaVolta,
+  ritmoNoMapa,
+  type ZonaDeAtaque,
+} from './volta-real.js';
 
 /**
  * A corrida ao vivo (motor da versão 3): o grid com os pilotos de verdade, 2
@@ -81,6 +151,10 @@ import {
  * refaz assim). O servidor guarda a semente em segredo enquanto a corrida
  * acontece. O motor da versão 2 (1 carro por equipe) está congelado em
  * corrida-ao-vivo-v2.ts, só para os replays antigos.
+ *
+ * Aqui fica só o motor. Os números estão em corrida-regras.ts, os formatos em
+ * corrida-formatos.ts, a chuva em corrida-clima.ts, a largada em
+ * corrida-largada.ts e o que refaz corridas guardadas em corrida-resultado.ts.
  *
  * Canais de sorte: 1 clima, 2 grid, 3 decisão automática, 4 volta, 5
  * ultrapassagem, 6 incidente do piloto, 7 toque na ultrapassagem, 8
@@ -102,1207 +176,6 @@ import {
  * - Box: pit lane da pista + parada (mecânicos), com erro raro e fila quando
  *   os dois carros da equipe param na mesma volta.
  */
-
-export const COMPOSTOS_DA_CORRIDA = ['macio', 'medio', 'duro', 'intermediario', 'chuva'] as const;
-
-export type Composto = (typeof COMPOSTOS_DA_CORRIDA)[number];
-
-/** Os pneus lisos (slick), para pista seca. */
-export const COMPOSTOS_DE_PISTA_SECA = ['macio', 'medio', 'duro'] as const;
-
-/** O tempo na pista em cada volta. */
-export const CLIMAS = ['seco', 'leve', 'forte'] as const;
-
-export type Clima = (typeof CLIMAS)[number];
-
-/** O que se escolhe na largada: um clima fixo ou o da pista (sorteado pela chance real). */
-export const ESCOLHAS_DE_CLIMA = ['pista', 'seco', 'leve', 'forte'] as const;
-
-export type EscolhaDeClima = (typeof ESCOLHAS_DE_CLIMA)[number];
-
-/**
- * Os tamanhos da corrida: a curta (um terço) e a padrão, de 30 a 50 voltas
- * conforme a pista. "longa" é das corridas e links antigos e vale como a padrão.
- */
-export const TAMANHOS_DA_CORRIDA = { curta: 1 / 3, normal: 1, longa: 1 } as const;
-
-export type TamanhoDaCorrida = keyof typeof TAMANHOS_DA_CORRIDA;
-
-/** Os tamanhos que aparecem para escolher. */
-export const TAMANHOS_PARA_ESCOLHER = [
-  'curta',
-  'normal',
-] as const satisfies readonly TamanhoDaCorrida[];
-
-/** A partir daqui a neutralização dura mais e cabem mais safety cars. */
-const VOLTAS_DE_CORRIDA_LONGA = 24;
-
-/** As voltas da corrida de verdade em cada pista (cerca de 305 km). */
-const VOLTAS_DE_VERDADE: Record<string, number> = {
-  albert_park: 58,
-  shanghai: 56,
-  suzuka: 53,
-  bahrain: 57,
-  jeddah: 50,
-  miami: 57,
-  villeneuve: 70,
-  monaco: 78,
-  catalunya: 66,
-  red_bull_ring: 71,
-  silverstone: 52,
-  spa: 44,
-  hungaroring: 70,
-  zandvoort: 72,
-  monza: 53,
-  madring: 57,
-  baku: 51,
-  marina_bay: 62,
-  americas: 56,
-  rodriguez: 71,
-  interlagos: 71,
-  vegas: 50,
-  losail: 57,
-  yas_marina: 58,
-};
-
-/**
- * As voltas da corrida: na padrão, de 30 (pista longa, como Spa) a 50 (pista
- * curta, como Mônaco), na proporção da corrida de verdade; a curta tem um terço.
- */
-export function voltasDaCorrida(circuito: string, tamanho: TamanhoDaCorrida = 'normal') {
-  const deVerdade = VOLTAS_DE_VERDADE[circuito] ?? 57;
-  const padrao = Math.round(30 + ((Math.min(78, Math.max(44, deVerdade)) - 44) * 20) / 34);
-  return Math.max(10, Math.round(padrao * TAMANHOS_DA_CORRIDA[tamanho]));
-}
-
-/**
- * Boost de ultrapassagem: uma carga, que recarrega em algumas voltas depois de
- * usada; janela até o carro da frente e gasto. As corridas guardadas antes da
- * recarga (versões 3, 4 e 5) tinham 3 cargas, sem recarga.
- */
-export const CARGAS_DE_BOOST = 1;
-export const CARGAS_DE_BOOST_SEM_RECARGA = 3;
-export const VOLTAS_PARA_RECARREGAR_O_BOOST = 4;
-export const JANELA_DO_BOOST = 1;
-export const GASTO_DO_BOOST = 5;
-
-/**
- * Regras da temporada (versões 10 e 11): o Duelo de DRS no lugar do boost, a
- * bateria que recarrega nas frenagens e gasta nas retas, o pneu que fura
- * depois de 100% e o acerto do carro (asa, altura e suspensão) para a pista.
- *
- * Duelo de DRS: a asa abre para quem cruza a detecção a menos de 1 s do carro
- * da frente, a partir da 3ª volta, fora de bandeiras e da chuva e só 2 voltas
- * depois de uma relargada. Na F1 de 2026 o DRS saiu (asa ativa e Overtake
- * Mode); o jogo mantém o nome.
- */
-export const JANELA_DO_DRS = 1;
-/** A 1ª volta com DRS (e quantas voltas depois de uma relargada ele volta). */
-export const VOLTA_DO_DRS = 3;
-export const VOLTAS_SEM_DRS_NA_RELARGADA = 2;
-/** O tempo que o DRS perfeito ganha na volta e quanto diminui o que precisa para passar. */
-const GANHO_DO_DRS = 0.25;
-const AJUDA_DO_DRS = 0.65;
-/** Defesa do mesmo lado do ataque: segura melhor. Do lado errado: abre a porta. */
-const DEFESA_CERTA = 0.3;
-const DEFESA_ERRADA = 0.1;
-const SEM_DEFESA = 0.05;
-
-export const LADOS_DO_DUELO = ['dentro', 'fora'] as const;
-
-export type LadoDoDuelo = (typeof LADOS_DO_DUELO)[number];
-
-/**
- * A qualidade do apertar do DRS: 1 no começo da zona (até 2% da volta),
- * caindo até 0,3 no fim da janela (10% da volta); antes da zona, nada.
- * `ponto` é onde na volta o jogador apertou, de 0 (linha da detecção já
- * passada, começo da zona) a 0,1; negativo é antes da zona.
- */
-export const ZONA_DO_DRS = { deteccao: 0.93, perfeita: 0.02, fim: 0.1 } as const;
-
-export function qualidadeDoDrs(ponto: number) {
-  if (ponto < 0) return 0;
-  if (ponto <= ZONA_DO_DRS.perfeita) return 1;
-  if (ponto >= ZONA_DO_DRS.fim) return 0.3;
-  const parte = (ponto - ZONA_DO_DRS.perfeita) / (ZONA_DO_DRS.fim - ZONA_DO_DRS.perfeita);
-  return Math.round((1 - parte * 0.7) * 100) / 100;
-}
-
-/** Desgaste a partir do qual o pneu pode furar (%). */
-export const DESGASTE_DO_FURO = 100;
-/** A volta lenta até o box com o pneu furado (s). */
-export const VOLTA_COM_FURO = 14;
-
-/** A chance de furar numa volta que começa com este desgaste. */
-export function chanceDeFuro(desgaste: number) {
-  if (desgaste <= DESGASTE_DO_FURO) return 0;
-  return Math.min(0.5, 0.06 + (desgaste - DESGASTE_DO_FURO) * 0.025);
-}
-
-/**
- * A bateria por volta (unidades; a bateria tem 80 a 110): recarrega nas
- * frenagens e gasta nas retas. Pistas de reta (Monza, Baku) esvaziam; pistas
- * travadas (Mônaco, Singapura) sobram. Econômico sobra, normal empata na pista
- * média, ataque gasta.
- */
-export function recargaDaBateria(circuito: CircuitoDaCorrida) {
-  return 2 + 40 * circuito.pesos.frenagem;
-}
-
-export function gastoDaBateria(circuito: CircuitoDaCorrida, motor: ModoDoMotor) {
-  const base = 40 * circuito.pesos.reta;
-  return motor === 'economico' ? base * 0.6 : motor === 'ataque' ? base * 1.6 + 3 : base;
-}
-
-/** Sem bateria (clipping): perde até 0,8 s por volta, até recarregar. */
-export const PERDA_SEM_BATERIA = 0.8;
-/**
- * Motor realista (versões 12 a 15). A bateria é um orçamento por volta, como
- * na F1 de 2026: 100 ≈ 4 MJ. Recarrega nas frenagens (com a eficiência do
- * atributo energia) e gasta nas retas. Econômico recarrega (lift and coast,
- * super clipping) e perde ~0,3 s; normal empata na pista média, esvazia nas
- * de reta e enche nas travadas; ataque gasta ~15 a mais e ganha ~0,5 s. Sem
- * carga, o carro corta o motor elétrico (clipping) e perde de 1 a 2 s.
- */
-export const MOTOR_REALISTA: Record<ModoDoMotor, { ritmo: number }> = {
-  economico: { ritmo: -0.3 },
-  normal: { ritmo: 0 },
-  ataque: { ritmo: 0.5 },
-};
-
-const energiaLimitada = (energia: number) => Math.min(100, Math.max(0, energia));
-
-/** Capacidade da bateria no motor realista: 85 a 115 (100 ≈ 4 MJ), pelo atributo energia. */
-export function capacidadeRealista(energia: number) {
-  return 85 + energiaLimitada(energia) * 0.3;
-}
-
-/** Eficiência da recarga: 0,7 a 1,3 pelo atributo energia (1 no 50). */
-export function eficienciaDaRecarga(energia: number) {
-  return 0.7 + (energiaLimitada(energia) * 0.6) / 100;
-}
-
-/** Quanto da velocidade de reta vem do motor elétrico (atributo energia) no motor realista. */
-export const PARTE_ELETRICA = 0.45;
-
-/** O saldo da bateria numa volta (unidades de 100): recarga × eficiência − gasto do modo. */
-export function saldoRealista(
-  circuito: CircuitoDaCorrida,
-  motor: ModoDoMotor,
-  energia: number,
-  cuidado = 1,
-) {
-  const { reta, frenagem } = circuito.pesos;
-  const recarga = 6 + 40 * frenagem;
-  const normal = 2.2 + 20 * frenagem + 40 * reta;
-  const gasto = motor === 'economico' ? normal - 10 : motor === 'ataque' ? normal + 15 : normal;
-  return recarga * eficienciaDaRecarga(energia) - gasto * cuidado;
-}
-
-/** Clipping: perde de 1 a 2 s na volta, pelo tanto que faltou de carga. */
-export function perdaDoClipping(falta: number) {
-  return 1 + Math.min(1, falta / 15);
-}
-
-/**
- * Overtake Mode (motor realista, no lugar do boost antigo): a menos de 1 s do
- * carro da frente, mais potência elétrica por 1 volta. Gasta bateria, ganha
- * tempo na reta e diminui o que precisa para passar.
- */
-export const OVERTAKE_MODE = { janela: 1, gasto: 8, ganho: 0.35, ajuda: 0.3 } as const;
-
-/**
- * Overtake de 11 s (versões 20 e 21): o motor elétrico anda a 50% e o
- * Overtake sobe para 100% por 11 s, a partir da hora em que você aperta (não
- * mais a volta inteira). Vale a menos de 1 s do carro da frente no começo do
- * setor em que apertou; cada segundo ligado ganha `ganhoPorSegundo` e, a
- * partir de `ajudaCheia` segundos ligados num setor, ajuda tudo a passar ali.
- * O que sobra no fim da volta continua na seguinte.
- */
-export const OVERTAKE_NA_HORA = { duracao: 11, ganhoPorSegundo: 0.07, ajudaCheia: 4 } as const;
-/** O erro que o Overtake provoca aparece no mínimo tanto tempo (s) depois do aperto. */
-const AVISO_DO_ERRO = 2.5;
-
-/**
- * Com o motor elétrico em 100%, a tração conta: o Overtake ganha de 0,7 a 1,3
- * vezes (1 na tração 50).
- */
-export function tracaoDoOvertake(carro: { atributos: { tracao: number } }) {
-  return 0.7 + (Math.min(100, Math.max(0, carro.atributos.tracao)) * 0.6) / 100;
-}
-
-/** Quantos segundos de [inicio, fim] caem dentro de [de, ate]. */
-function sobreposicao(inicio: number, fim: number, de: number, ate: number) {
-  return Math.max(0, Math.min(fim, ate) - Math.max(inicio, de));
-}
-
-/** O comprimento da pista em km (sem o dado: uma pista média). */
-/**
- * Asa ativa de 2026 (versões 14 e 15): na reta as asas abrem sozinhas e o
- * arrasto cai, então quem tem asa de muita carga perde menos ali. A reta do
- * carro recupera esta parte do que falta para 100. Sem DRS, o Overtake Mode
- * ajuda mais a passar e os bots usam mais (mesmo assim, uns 20% menos ultrapassagens que com DRS).
- */
-export const ASA_ATIVA = { recupera: 0.08, ajudaDoOvertake: 0.75, usoDosBots: 0.8 } as const;
-
-/**
- * Peças com custo (versões 16 e 17). Peça que tira confiabilidade deixa o
- * carro frágil de verdade: cada ponto que as peças tiram multiplica a chance
- * de quebra (−4 ≈ +55%), até 3 vezes. Peça que dá confiabilidade faz o
- * contrário. E o Overtake Mode ajuda mais a passar e os bots usam mais.
- */
-export const PECAS_COM_CUSTO = {
-  passoDaQuebra: 9,
-  quebraMaxima: 3,
-  ajudaDoOvertake: 0.95,
-  usoDosBots: 0.9,
-  /** O que o carro de trás precisa ganhar para passar (era 0,9): o vácuo sem DRS ajuda. */
-  precisaParaPassar: 0.78,
-} as const;
-
-/** Quanto as peças da montagem somam (ou tiram) de confiabilidade. */
-export function confiabilidadeDasPecas(montagem: Partial<Montagem> | undefined) {
-  if (!montagem) return 0;
-  let soma = 0;
-  for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
-    soma += pecas.find((peca) => peca.id === montagem[id])?.efeito.confiabilidade ?? 0;
-  }
-  return soma;
-}
-
-/** O peso da quebra por volta (versões até 15: só a curva da confiabilidade). */
-export function fragilidadeDaQuebra(carro: CarroNaLargada, comCusto: boolean) {
-  const base = Math.max(0, 100 - carro.atributos.confiabilidade) / 40;
-  if (!comCusto) return base * base;
-  const pecas = confiabilidadeDasPecas(carro.montagem);
-  const c = PECAS_COM_CUSTO;
-  return base * base * Math.min(c.quebraMaxima, Math.exp(-pecas / c.passoDaQuebra));
-}
-
-/** A nota de reta com a asa ativa (sem ela, igual). */
-export function retaComAsaAtiva(reta: number, asaAtiva: boolean) {
-  return asaAtiva ? reta + (100 - reta) * ASA_ATIVA.recupera : reta;
-}
-
-export function comprimentoDaPista(circuito: CircuitoDaCorrida) {
-  return circuito.comprimento ?? 5.3;
-}
-
-/** A velocidade média de uma volta (km/h) pelo comprimento real e pelo tempo. */
-export function velocidadeMedia(circuito: CircuitoDaCorrida, tempo: number) {
-  return tempo > 0 ? Math.round((comprimentoDaPista(circuito) * 3600) / tempo) : 0;
-}
-
-/**
- * Ultrapassagem por setores (motor realista): a volta tem 3 setores de mesmo
- * tempo. O 1º é a reta principal (DRS e Overtake Mode); o 2º e o 3º, as
- * freadas. Em cada setor o carro de trás colado tenta e passa ou desiste.
- * Quanto do "precisa" da volta vale em cada setor.
- */
-const PESO_DO_SETOR = [0.45, 0.35, 0.35] as const;
-/** O defensor em clipping fica vulnerável na reta (setor 1). */
-const VULNERAVEL_NO_CLIPPING = 0.15;
-
-/** Acima disto (% da bateria) o aviso de bateria vazia volta a valer. */
-const BATERIA_RECUPERADA = 25;
-
-const limitarAcerto = (valor: number) => Math.min(5, Math.max(1, valor));
-
-/** O acerto ideal de cada pista (sem arredondar), pelo peso das retas, curvas e tração. */
-export function acertoIdeal(circuito: CircuitoDaCorrida) {
-  const { reta, curva, tracao, frenagem } = circuito.pesos;
-  const soma = reta + curva + tracao + frenagem || 1;
-  return {
-    asa: limitarAcerto(3 + ((curva - reta) / soma) * 8),
-    altura: circuito.acerto.altura === 'baixa' ? 1.5 : circuito.acerto.altura === 'media' ? 3 : 4.5,
-    suspensao: limitarAcerto(3 - (tracao / soma - 0.2) * 10),
-  };
-}
-
-/**
- * O que o acerto faz nesta pista: segundos ganhos na volta (até 0,5, até
- * −0,6 com tudo errado), km/h na reta e segundos nas curvas (para mostrar), o
- * fator de desgaste do pneu e o fator do DRS (asa alta ganha mais ao abrir).
- */
-export function efeitoDoAcerto(acerto: AcertoDoCarro, circuito: CircuitoDaCorrida) {
-  const ideal = acertoIdeal(circuito);
-  const perda =
-    0.06 * (acerto.asa - ideal.asa) ** 2 +
-    0.05 * (acerto.altura - ideal.altura) ** 2 +
-    0.04 * (acerto.suspensao - ideal.suspensao) ** 2;
-  const arredondar = (valor: number, casas = 100) => Math.round(valor * casas) / casas;
-  return {
-    ganho: arredondar(Math.min(0.5, Math.max(-0.6, 0.5 - perda))),
-    /** km/h a mais na reta (asa baixa). */
-    reta: (3 - acerto.asa) * 4,
-    /** Segundos a mais nas curvas (negativo = mais rápido): asa alta, altura e suspensão certas. */
-    curvas: arredondar(
-      -(acerto.asa - 3) * 0.1 +
-        Math.abs(acerto.altura - ideal.altura) * 0.05 +
-        Math.abs(acerto.suspensao - ideal.suspensao) * 0.04,
-    ),
-    desgaste: 1 + (acerto.suspensao - 3) * 0.03,
-    drs: 1 + (acerto.asa - 3) * 0.08,
-  };
-}
-
-/**
- * Tempo perdido no pit lane em cada pista, numa corrida de verdade (s,
- * aproximado: entrar, andar a 80 km/h e sair, com a parada). Madring é pista
- * nova: valor estimado.
- */
-export const PERDA_NO_BOX: Record<string, number> = {
-  albert_park: 19.5,
-  shanghai: 22.5,
-  suzuka: 22.5,
-  bahrain: 23,
-  jeddah: 20,
-  miami: 19.5,
-  villeneuve: 18.5,
-  monaco: 19.5,
-  catalunya: 21.5,
-  red_bull_ring: 20.5,
-  silverstone: 20.5,
-  spa: 19.5,
-  hungaroring: 21,
-  zandvoort: 21,
-  monza: 24,
-  madring: 21,
-  baku: 20.5,
-  marina_bay: 28.5,
-  americas: 20.5,
-  rodriguez: 22,
-  interlagos: 21,
-  vegas: 20.5,
-  losail: 25,
-  yas_marina: 21.5,
-};
-
-/**
- * A corrida do jogo é curta (12 ou 24 voltas, com o pneu gastando na mesma
- * proporção de uma corrida inteira), então o pit lane conta só uma parte,
- * para a parada continuar valendo a pena como numa corrida de verdade.
- */
-export const PARTE_DO_PIT_LANE = 0.65;
-
-/** Parada parado: de 2,0 s (mecânicos 100) a 3,2 s (mecânicos 0). */
-export function tempoParado(mecanicos: number) {
-  return 2 + ((100 - Math.min(100, Math.max(0, mecanicos))) / 100) * 1.2;
-}
-
-/** Chance de a parada dar errado (pneu preso): de 2% a 5%. */
-export function chanceDeErroNoBox(mecanicos: number) {
-  return 0.02 + ((100 - Math.min(100, Math.max(0, mecanicos))) / 100) * 0.03;
-}
-
-/** Espera do 2º carro da equipe quando os dois param na mesma volta (além da parada do 1º). */
-export const ESPERA_DA_FILA = 1;
-
-/** A perda no box desta pista no jogo (sem a parada parado), com um fator (SC/VSC). */
-export function travessiaDoBox(circuito: string, fator = 1) {
-  const perda = PERDA_NO_BOX[circuito] ?? 21;
-  return (perda - 2.4) * PARTE_DO_PIT_LANE * fator;
-}
-
-/** Pneus: vida (parte da corrida até gastar tudo, na condição certa). */
-export const PNEUS: Record<Composto, { vida: number; molhado: boolean }> = {
-  macio: { vida: 0.38, molhado: false },
-  medio: { vida: 0.6, molhado: false },
-  duro: { vida: 0.85, molhado: false },
-  intermediario: { vida: 0.7, molhado: true },
-  chuva: { vida: 0.8, molhado: true },
-};
-
-/**
- * Segundos a mais por volta de cada pneu em cada clima (negativo = mais
- * rápido). Slick na chuva é muito lento; pneu de chuva no seco, também.
- */
-export const RITMO_DO_PNEU: Record<Clima, Record<Composto, number>> = {
-  seco: { macio: -0.9, medio: -0.45, duro: 0, intermediario: 3.5, chuva: 6.5 },
-  leve: { macio: 6.5, medio: 6.8, duro: 7.1, intermediario: 2.5, chuva: 3.8 },
-  forte: { macio: 13, medio: 13.3, duro: 13.6, intermediario: 7.5, chuva: 5.5 },
-};
-
-/** Quanto mais rápido o pneu gasta em cada clima (pneu de chuva no seco derrete). */
-const DESGASTE_NO_CLIMA: Record<Clima, Record<Composto, number>> = {
-  seco: { macio: 1, medio: 1, duro: 1, intermediario: 2.2, chuva: 3 },
-  leve: { macio: 0.8, medio: 0.8, duro: 0.8, intermediario: 1, chuva: 1.6 },
-  forte: { macio: 0.7, medio: 0.7, duro: 0.7, intermediario: 1.2, chuva: 1 },
-};
-
-/** O pneu certo para o clima (o slick depende de quantas voltas faltam). */
-export function pneuDoClima(clima: Clima): Composto | null {
-  return clima === 'leve' ? 'intermediario' : clima === 'forte' ? 'chuva' : null;
-}
-
-/**
- * Quanto o pneu aumenta o risco de erro (para os incidentes): slick na chuva
- * escorrega muito, intermediário na chuva forte um pouco.
- */
-export function riscoDoPneu(composto: Composto, clima: Clima) {
-  if (clima === 'seco') return 1;
-  if (!PNEUS[composto].molhado) return clima === 'forte' ? 6 : 3;
-  return composto === 'intermediario' && clima === 'forte' ? 2 : 1;
-}
-
-/** Modos do motor: ritmo, bateria gasta por volta (numa corrida de 12) e risco de quebra. */
-export const MOTOR: Record<ModoDoMotor, { ritmo: number; gasto: number; risco: number }> = {
-  economico: { ritmo: -0.3, gasto: 4, risco: 0.5 },
-  normal: { ritmo: 0, gasto: 7, risco: 1 },
-  ataque: { ritmo: 0.4, gasto: 11, risco: 1.8 },
-};
-
-type PesosDeRitmo = Record<(typeof ATRIBUTOS_DE_RITMO)[number], number>;
-
-export const SEGUNDOS_POR_PONTO = 0.09;
-/** Pontos de ritmo por ponto da nota do piloto acima de 50 (±3 pontos ≈ ±0,27 s). */
-const RITMO_POR_PONTO_DO_PILOTO = 0.06;
-const PESOS_NA_CHUVA: PesosDeRitmo = { reta: 0.05, curva: 0.25, tracao: 0.5, frenagem: 0.2 };
-const CHUVA_NOS_PESOS: Record<Clima, number> = { seco: 0, leve: 0.5, forte: 0.8 };
-
-/** Distância mínima que o carro de trás fica do da frente quando não consegue passar (s). */
-const COLADO = 0.3;
-
-/**
- * Motor em tempo real (versões 24 e 25): o passo da simulação (s), a que
- * distância (s) o carro de trás está colado e tenta, quanto o vácuo leva o
- * atacante mais rápido que o defensor, quando a ultrapassagem acaba (s de
- * vantagem), os lados de ataque e defesa (−1 a 1 na pista), a velocidade de
- * lado e a chance de o bot defender.
- */
-export const TEMPO_REAL = {
-  passo: 0.1,
-  colado: 0.6,
-  vacuo: 0.06,
-  abriu: 0.15,
-  ladoDoAtaque: 0.6,
-  ladoDaDefesa: 0.35,
-  ladoPorSegundo: 0.8,
-  chanceDeDefender: 0.75,
-  /**
-   * Segundos em que quem acabou de ser passado não ataca de volta o mesmo
-   * carro (só para não trocar duas vezes na mesma curva). Em 2026 o troco vem
-   * na reta seguinte, com vácuo e Overtake (o "yo-yo").
-   */
-  arSujo: 2,
-} as const;
-
-/**
- * A corrida pela volta real de cada pista (telemetria): o que muda ao andar
- * colado (a menos de `janela` s do carro da frente) e numa disputa.
- * - vácuo: ritmo a mais no fim das retas (cresce com o quadrado da velocidade);
- * - arSujo: ritmo a menos nas curvas rápidas (de 45% a 80% da máxima);
- * - overtake: o Overtake rende no fim das retas (peso 0 a 200 km/h, cheio na máxima);
- * - defesa: quem fecha a porta sai pior da curva (ritmo a menos por `saidaRuim` s)
- *   e gasta bateria para segurar na reta;
- * - porFora: s a mais que o atacante precisa para passar por fora;
- * - cruzamento: s a menos na próxima zona para quem ficou lado a lado e não passou
- *   (cruza na saída), por `ateCruzar` s.
- */
-export const PILOTAGEM_REAL = {
-  janela: 1,
-  vacuo: 0.03,
-  arSujo: 0.015,
-  overtake: 1.6,
-  custoDaDefesa: 0.04,
-  saidaRuim: 1.5,
-  bateriaDaDefesa: 2,
-  porFora: 0.2,
-  quasePassou: 0.25,
-  cruzamento: 0.15,
-  ateCruzar: 12,
-} as const;
-
-/**
- * Quanto custa passar em cada pista no motor em tempo real (soma no que o
- * carro de trás precisa ganhar, em s). Calibrado com 3 corridas por pista
- * para as ultrapassagens de verdade de 2026 (OpenF1 overtakes, sem as trocas
- * de box e da largada), proporcional às voltas simuladas: Monza ~260 na
- * corrida real, Las Vegas ~280, Mônaco ~55, Madri ~67. Bahrein e Jidá (sem
- * GP em 2026) usam 2025 × 1,56, o aumento da temporada. Pista sem valor: 0,5.
- */
-export const DIFICULDADE_DA_PISTA: Readonly<Record<string, number>> = {
-  albert_park: 0.56,
-  shanghai: 0.28,
-  suzuka: 0.29,
-  bahrain: 0.63,
-  jeddah: 0.57,
-  miami: 0.31,
-  villeneuve: 0.45,
-  monaco: 1.9,
-  catalunya: 0.54,
-  red_bull_ring: 0.6,
-  silverstone: 0.2,
-  spa: 0.32,
-  hungaroring: 0.85,
-  zandvoort: 0.41,
-  monza: -0.32,
-  madring: 0.79,
-  baku: 0.2,
-  marina_bay: 1.03,
-  americas: 0.55,
-  rodriguez: 0.25,
-  interlagos: 0.4,
-  vegas: -0.42,
-  losail: 0.36,
-  yas_marina: 0.39,
-};
-/**
- * A disputa em etapas (versões 26 e 27): o piloto ousado freia mais tarde e às
- * vezes abre demais (e leva o troco na saída); o cauteloso, depois de duas
- * tentativas sem passar, desiste por um tempo e deixa o pneu esfriar.
- */
-export const DISPUTA = {
-  /** Quanto falta (s) para a freada tardia ainda valer a pena, com ousadia máxima. */
-  freadaTardia: 0.045,
-  /** A chance de tentar (sem ousadia e com toda) e a de abrir demais depois. */
-  chanceDeTentar: [0.15, 0.65],
-  abreDemais: 0.45,
-  perdeAoAbrir: [0.4, 1.1],
-  /** O lado na chegada: põe o carro de lado antes de frear. */
-  mostraOCarro: 0.4,
-  ladoPorSegundo: 0.5,
-  /** Tentativas sem passar até desistir, por quanto tempo e a que distância (s). */
-  desisteDepoisDe: 2,
-  desistePor: 12,
-  distanciaDeQuemDesiste: 0.75,
-  /** Os erros já dão posições de graça: a disputa limpa pede um pouco mais (s). */
-  maisDificil: 0.14,
-} as const;
-
-/**
- * A disputa sem botão de defesa (versões 28 e 29): o carro da frente fecha a
- * linha de dentro sozinho, e passar depende só da diferença de velocidade
- * (motor, desgaste do pneu, bateria e Overtake). Não há sorte nem nota de piloto.
- */
-export const DEFESA_AUTOMATICA = {
-  /** Onde é difícil passar (Mônaco), a linha interna vale mais. */
-  pistaDificil: 1.3,
-  /** O que a linha de dentro fechada pede a mais de quem ataca (s). */
-  segura: 0.12,
-} as const;
-
-/**
- * Carro de jogador sem ordens (versões 28 e 29): depois de `folga` voltas sem
- * mudar o motor, usar o Overtake ou chamar o box, o piloto só leva o carro e
- * perde posições. Até onde cai depende do carro: o que não é melhor que os
- * outros vai para o fundo; quanto mais perto da nota 100, mais na frente fica.
- */
-export const SEM_ORDENS = {
-  folga: 2,
-  /** Em quantas voltas o ritmo cai. */
-  queda: 2,
-  /** O ritmo do fundo: o do carro nesta posição, de trás para a frente. */
-  carroDoFundo: 3,
-  /** O lugar em que a queda para: do carro comum e do carro nota 100. */
-  lugar: [20, 8],
-  /** Acima desse lugar, anda ainda mais devagar: estes pontos de ritmo a menos. */
-  caindo: 50,
-} as const;
-/** Pontos do lado na pista em cada volta (versões 26 e 27): um a cada ~0,9 s. */
-export const LADOS_DA_VOLTA = 96;
-/** Marcos de cada volta no motor em tempo real (a tela liga os carros por eles). */
-export const MARCOS_DA_VOLTA = 24;
-/**
- * As zonas de ataque, em fração da volta: a reta principal (depois da linha)
- * e as freadas do fim do 2º e do 3º setor.
- */
-export const ZONAS_DE_ATAQUE: readonly (readonly [number, number])[] = [
-  [0.02, 0.16],
-  [0.38, 0.47],
-  [0.71, 0.8],
-];
-
-/** A bandeira de cada volta (a mais grave que valeu nela). */
-export const BANDEIRAS_DA_CORRIDA = ['verde', 'amarela', 'vsc', 'sc', 'vermelha'] as const;
-
-export type BandeiraDaCorrida = (typeof BANDEIRAS_DA_CORRIDA)[number];
-
-type Neutralizacao = 'vsc' | 'sc';
-
-/**
- * Como ficou o carro do incidente, para a direção de prova decidir a bandeira
- * (Regulamento Esportivo da F1, art. 55 e 56: o safety car entra quando há
- * perigo imediato na pista, como um carro parado em lugar perigoso ou destroços;
- * o VSC neutraliza quando os comissários precisam trabalhar sem perigo imediato).
- * - rodada: errou e seguiu (amarela no trecho);
- * - asa: perdeu a asa e seguiu (amarela);
- * - destrocos: deixou destroços na pista;
- * - box: quebrou e levou o carro até a garagem (sem bandeira);
- * - escape: parou numa área de escape, fora da pista;
- * - pista: parou na pista, num lugar perigoso;
- * - barreira: bateu forte na barreira (pode precisar de conserto).
- */
-export const SITUACOES_DO_INCIDENTE = [
-  'rodada',
-  'asa',
-  'destrocos',
-  'box',
-  'escape',
-  'pista',
-  'barreira',
-] as const;
-
-export type SituacaoDoIncidente = (typeof SITUACOES_DO_INCIDENTE)[number];
-
-/** Voltas de cada neutralização, na corrida normal (12) e na longa (24). */
-const DURACAO: Record<Neutralizacao, { normal: number; longa: number }> = {
-  vsc: { normal: 1, longa: 2 },
-  sc: { normal: 2, longa: 3 },
-};
-
-/** Quanto do pit lane conta com a pista neutralizada (o pelotão anda devagar). */
-export const FATOR_DO_BOX_NEUTRALIZADO: Record<Neutralizacao, number> = { vsc: 0.65, sc: 0.5 };
-
-/** O tempo da volta neutralizada, em vezes o tempo normal da pista. */
-const LENTIDAO: Record<Neutralizacao, number> = { vsc: 1.35, sc: 1.4 };
-
-/** Chance de incidente por carro e volta, numa corrida de 12, com tudo neutro. */
-export const CHANCE_DE_INCIDENTE = 0.0045;
-
-/** O que pesa na chance de um carro errar ou bater numa volta. */
-export interface FatoresDeRisco {
-  consistencia: number;
-  clima: Clima;
-  composto: Composto;
-  desgaste: number;
-  /** Distância até o carro da frente no começo da volta (null: líder). */
-  distancia: number | null;
-  /** Carros a menos de 1 s, na frente ou atrás. */
-  perto: number;
-  motor: ModoDoMotor;
-  boost: boolean;
-  /** Largada (e relargada parada), relargada lançada, pista neutralizada ou normal. */
-  momento: 'largada' | 'relargada' | 'neutralizada' | 'normal';
-  tracao: number;
-  dano: boolean;
-}
-
-/** Quantas vezes a chance de incidente do carro está acima da de um carro neutro. */
-export function multiplicadorDeRisco(f: FatoresDeRisco) {
-  const nota = Math.min(100, Math.max(0, f.consistencia));
-  const consistencia = 1.6 - (1.2 * nota) / 100;
-  const chuva = f.clima === 'seco' ? 1 : f.clima === 'leve' ? 2 : 3;
-  const briga =
-    (f.distancia !== null && f.distancia < 0.5 ? 1.6 : 1) * Math.min(2, 1 + 0.15 * f.perto);
-  const momento =
-    f.momento === 'largada'
-      ? 2
-      : f.momento === 'relargada'
-        ? 1.5
-        : f.momento === 'neutralizada'
-          ? 0.2
-          : 1;
-  const tracao =
-    f.clima === 'seco' ? 1 : 1 + (Math.max(0, 50 - Math.min(100, f.tracao)) / 50) * 0.3;
-  return (
-    (f.clima === 'seco' ? consistencia : consistencia * consistencia) *
-    chuva *
-    riscoDoPneu(f.composto, f.clima) *
-    (1 + Math.max(0, f.desgaste - 75) / 25) *
-    briga *
-    (f.motor === 'ataque' ? 1.3 : f.motor === 'economico' ? 0.85 : 1) *
-    (f.boost ? 1.2 : 1) *
-    momento *
-    tracao *
-    (f.dano ? 1.3 : 1)
-  );
-}
-
-/** O risco para mostrar ao jogador: baixo, médio ou alto. */
-export function nivelDeRisco(multiplicador: number): 'baixo' | 'medio' | 'alto' {
-  return multiplicador < 1.6 ? 'baixo' : multiplicador < 3.5 ? 'medio' : 'alto';
-}
-
-export const decisaoDaVoltaSchema = z.object({
-  /** Parar no box no começo da volta e pôr este composto. */
-  box: z.enum(COMPOSTOS_DA_CORRIDA).nullable(),
-  motor: z.enum(MODOS_DO_MOTOR),
-  boost: z.boolean(),
-  /**
-   * Duelo de DRS (regras da temporada): a qualidade do apertar na zona, de 0
-   * a 1 (null ou sem: não abriu), o lado do ataque e o lado da defesa.
-   */
-  drs: z.number().min(0).max(1).nullable().optional(),
-  ataque: z.enum(LADOS_DO_DUELO).optional(),
-  defesa: z.enum(LADOS_DO_DUELO).optional(),
-  /**
-   * Pit Pop: o erro de cada aperto de porca na parada desta volta (sem: a
-   * equipe fez sozinha). O tempo parado sai das notas, não da sorte.
-   */
-  parada: paradaJogadaSchema.optional(),
-  /**
-   * Integridade das peças (versões 18 e 19): consertar as peças no box nesta
-   * parada (sem: a equipe conserta o que estiver abaixo de 70%).
-   */
-  conserto: z.boolean().optional(),
-  /**
-   * Overtake de 11 s (versões 20 e 21): a hora em que apertou, em segundos
-   * desde o começo da volta do carro (sem o box). Sem: no começo da volta.
-   */
-  overtakeEm: z.number().min(0).max(600).optional(),
-  /**
-   * Motor em tempo real (versões 24 e 25): a hora em que apertou Defender, em
-   * segundos desde o começo da volta do carro (sem o box). O lado é `defesa`.
-   */
-  defesaEm: z.number().min(0).max(600).optional(),
-  /** O box veio do plano da equipe, e não de um toque de quem joga (versões 28 e 29). */
-  doPlano: z.boolean().optional(),
-});
-
-export type DecisaoDaVolta = z.infer<typeof decisaoDaVoltaSchema>;
-
-/** Um carro na largada da corrida ao vivo. */
-export interface CarroNaLargada {
-  id: string;
-  nome: string;
-  equipe: string;
-  atributos: Record<Atributo, number>;
-  montagem?: Montagem | undefined;
-  pneu: Composto;
-  motor: ModoDoMotor;
-  /** O piloto (carros oficiais). Sem piloto, conta um piloto médio (50). */
-  piloto?: PilotoNaCorrida | undefined;
-  /** Nota dos mecânicos da equipe (50 se não vier). */
-  mecanicos?: number | undefined;
-  /** O acerto escolhido antes da corrida (regras da temporada; sem: vale a montagem). */
-  acerto?: AcertoDoCarro | undefined;
-  /** A pintura da garagem (só para a tela; não muda a simulação). */
-  pintura?: string | undefined;
-  /** Os adesivos da garagem (texto de decalquesParaTexto), também só para a tela. */
-  adesivos?: string | undefined;
-  /** As peças trocadas do veículo (texto de kitParaTexto), também só para a tela. */
-  kit?: string | undefined;
-  /** O capacete do piloto (veja capacete.ts), também só para a tela. */
-  capacete?: string | undefined;
-  /** O veículo especial (kart, carro histórico). Sem ele: o F1 de 2026 da equipe. Só para a tela. */
-  veiculo?: VeiculoId | undefined;
-  /**
-   * O piloto resolvido (atributos, tokens e o nível da IA). Sem ele (corridas
-   * antigas), valem só as notas do piloto, como antes.
-   */
-  modificadores?: ModificadoresDoPiloto | undefined;
-}
-
-export const carroNaLargadaSchema = z.object({
-  id: z.string().max(60),
-  nome: z.string().max(40),
-  equipe: z.string().max(40),
-  atributos: z.record(z.enum(ATRIBUTOS_DO_CARRO), z.number()),
-  montagem: z.record(z.string(), z.string()).optional(),
-  pneu: z.enum(COMPOSTOS_DA_CORRIDA),
-  motor: z.enum(MODOS_DO_MOTOR),
-  piloto: pilotoNaCorridaSchema.optional(),
-  mecanicos: z.number().int().min(0).max(100).optional(),
-  acerto: acertoDoCarroSchema.optional(),
-  pintura: z.string().max(60).refine(pinturaGuardavel, { error: 'Pintura inválida.' }).optional(),
-  adesivos: textoDosDecalquesSchema.optional(),
-  kit: textoDoKitSchema.optional(),
-  capacete: textoDoCapaceteSchema.optional(),
-  modificadores: modificadoresSchema.optional(),
-});
-
-/** Como cada carro termina uma volta. */
-export const estadoDoCarroSchema = z.object({
-  /** Tempo de corrida acumulado (null depois de quebrar). */
-  tempo: z.number().nullable(),
-  composto: z.enum(COMPOSTOS_DA_CORRIDA),
-  /** Desgaste do pneu, em % (passa de 100 se ninguém parar). */
-  desgaste: z.number().int(),
-  /** Bateria, em %. */
-  bateria: z.number().int(),
-  boosts: z.number().int(),
-  /** Quanto o boost já recarregou, em % (100 = pronto). Só nas corridas com recarga. */
-  recargaDoBoost: z.number().int().min(0).max(100).optional(),
-  motor: z.enum(MODOS_DO_MOTOR),
-  /** Segundos perdidos no box nesta volta (null se não parou). */
-  box: z.number().nullable(),
-  boost: z.boolean(),
-  /** Asa danificada (bandeira preta e laranja) até parar no box. */
-  dano: z.boolean().optional(),
-  /** Carro de jogador há voltas sem ordens: perde ritmo até a próxima (versões 28 e 29). */
-  semOrdens: z.boolean().optional(),
-  /** Regras da temporada: o DRS está liberado para este carro na próxima volta. */
-  drs: z.boolean().optional(),
-  /** Regras da temporada: a asa abriu nesta volta, com esta qualidade (0 a 1). */
-  asaAberta: z.number().optional(),
-  /** Regras da temporada: bateria sem carga nesta volta (clipping). */
-  clipping: z.boolean().optional(),
-  /** Motor realista: tempo de corrida ao fim do 1º e do 2º setor. */
-  parciais: z.array(z.number()).length(2).optional(),
-  /** Motor realista: velocidade média da volta (km/h), do comprimento real da pista. */
-  kmh: z.number().int().optional(),
-  /** Integridade das peças, em % (versões 18 e 19). */
-  pecas: integridadeDasPecasSchema.optional(),
-  /** Overtake de 11 s: quando liga e desliga, no tempo de corrida (versões 20 e 21). */
-  overtake: z.tuple([z.number(), z.number()]).optional(),
-  /**
-   * Motor em tempo real (versões 24 e 25): o tempo de corrida em cada marco
-   * da volta (de 1/24 a 23/24) e o lado na pista (−1 a 1) em cada marco, da
-   * linha de saída à de chegada (25 valores).
-   */
-  marcos: z.array(z.number()).optional(),
-  lados: z.array(z.number()).optional(),
-  /** Os erros de pilotagem da volta, com lugar e hora (versões 26 e 27). */
-  deslizes: z.array(deslizeSchema).optional(),
-});
-
-export type EstadoDoCarro = z.infer<typeof estadoDoCarroSchema>;
-
-export const TIPOS_DE_EVENTO_AO_VIVO = [
-  'largada',
-  'ultrapassagem',
-  'parada',
-  'bateria',
-  'quebra',
-  'chuva',
-  'chuva-vem',
-  'chuva-para',
-  'pista-seca',
-  'volta-mais-rapida',
-  'boost',
-  'erro',
-  'toque',
-  'dano',
-  'batida',
-  'vsc',
-  'vsc-fim',
-  'safety-car',
-  'safety-car-sai',
-  'relargada',
-  'bandeira-vermelha',
-  'bandeira-azul',
-  'largada-queimada',
-  'punicao',
-  'drs',
-  'drs-habilitado',
-  'drs-desabilitado',
-  'furo',
-  'tentativa',
-  'overtake',
-  'peca',
-] as const;
-
-export const eventoAoVivoSchema = z.object({
-  volta: z.number().int(),
-  tipo: z.enum(TIPOS_DE_EVENTO_AO_VIVO),
-  carro: z.number().int().optional(),
-  alvo: z.number().int().optional(),
-  composto: z.enum(COMPOSTOS_DA_CORRIDA).optional(),
-  tempo: z.number().optional(),
-  /** Na parada: segundos parado, se deu errado e quanto esperou o colega. */
-  parado: z.number().optional(),
-  lenta: z.boolean().optional(),
-  espera: z.number().optional(),
-  /** Pit Pop: foi você que apertou as porcas. */
-  jogada: z.boolean().optional(),
-  /** Na chuva: a intensidade. */
-  clima: z.enum(CLIMAS).optional(),
-  /** No aviso da chuva: em quantas voltas ela chega. */
-  faltam: z.number().int().optional(),
-  /** Na batida: forte (pode parar a corrida). */
-  forte: z.boolean().optional(),
-  /**
-   * No incidente e na bandeira que ele chamou: como ficou o carro e onde, de 0
-   * a 1 na volta (corridas antigas não têm). Na bandeira, `carro` é a causa.
-   */
-  situacao: z.enum(SITUACOES_DO_INCIDENTE).optional(),
-  onde: z.number().optional(),
-  /** No duelo de DRS: a qualidade da abertura e os lados de ataque e defesa. */
-  qualidade: z.number().optional(),
-  ataque: z.enum(LADOS_DO_DUELO).optional(),
-  defesa: z.enum(LADOS_DO_DUELO).optional(),
-  /** Motor realista: o setor da tentativa e da ultrapassagem (1 = reta principal). */
-  setor: z.number().int().min(1).max(3).optional(),
-  /** Tempo real com a volta de 2026: a disputa foi na freada (aí `setor` é o setor da volta). */
-  freada: z.boolean().optional(),
-  /**
-   * Integridade das peças: a peça do aviso (ou da quebra), como ficou, se foi
-   * um defeito de repente; na parada, se consertou as peças.
-   */
-  peca: z.enum(PECAS_DO_CARRO).optional(),
-  integridade: z.number().int().optional(),
-  defeito: z.boolean().optional(),
-  conserto: z.boolean().optional(),
-});
-
-export type EventoAoVivo = z.infer<typeof eventoAoVivoSchema>;
-
-export const voltaDaCorridaSchema = z.object({
-  volta: z.number().int(),
-  chuva: z.boolean(),
-  /**
-   * O clima da volta (corridas antigas não têm: seco, ou leve se `chuva`).
-   * Com a pista secando, é o da pista: 'leve' até a metade, depois 'seco'.
-   */
-  clima: z.enum(CLIMAS).optional(),
-  /** Parou de chover e a pista está secando: o quanto ainda está molhada (versões 30 e 31). */
-  molhada: z.number().min(0).max(1).optional(),
-  /** A bandeira da volta (corridas antigas não têm: verde). */
-  bandeira: z.enum(BANDEIRAS_DA_CORRIDA).optional(),
-  /** Onde foi o incidente da amarela, de 0 a 1 na volta. */
-  trecho: z.number().optional(),
-  /** Só na largada (volta 0): corrida com a asa ativa de 2026, sem DRS (versões 14 e 15). */
-  asaAtiva: z.literal(true).optional(),
-  /** Só na largada (volta 0): o Overtake liga na hora e dura 11 s (versões 20 e 21). */
-  overtakeNaHora: z.literal(true).optional(),
-  carros: z.array(estadoDoCarroSchema),
-  /** Índices dos carros na ordem ao fim da volta. */
-  ordem: z.array(z.number().int()),
-  eventos: z.array(eventoAoVivoSchema),
-});
-
-export type VoltaDaCorrida = z.infer<typeof voltaDaCorridaSchema>;
-
-export const carroNaTelaSchema = z.object({
-  id: z.string(),
-  nome: z.string(),
-  equipe: z.string(),
-  /** Nas divisões de base da carreira: o nome de verdade da equipe (`equipe` dá o carro). */
-  nomeDaEquipe: z.string().max(60).optional(),
-  /** Apelido do dono, quando é o carro de um usuário. */
-  dono: z.string().nullable(),
-  /** O piloto de verdade, nos carros oficiais. */
-  piloto: z
-    .object({ id: z.string(), nome: z.string(), sigla: z.string(), numero: z.number().int() })
-    .nullable()
-    .optional(),
-  /** A pintura da garagem do dono (sem: a cor da equipe). */
-  pintura: z.string().max(60).optional(),
-  /** Os adesivos da garagem do dono (texto de decalquesParaTexto). */
-  adesivos: z.string().max(TAMANHO_DO_TEXTO_DOS_DECALQUES).optional(),
-  /** As peças trocadas do veículo (texto de kitParaTexto). */
-  kit: textoDoKitSchema.optional(),
-  capacete: textoDoCapaceteSchema.optional(),
-  /** O veículo especial (sem: o F1 de 2026 da equipe). */
-  veiculo: z.enum(VEICULOS_IDS).optional(),
-  /** A nota dos mecânicos (o ritmo do Pit Pop). */
-  mecanicos: z.number().int().min(0).max(100).optional(),
-  /** A ficha resumida do carro (0 a 100), para o painel da corrida. */
-  ficha: z
-    .object({
-      reta: z.number().int(),
-      curva: z.number().int(),
-      tracao: z.number().int(),
-      energia: z.number().int(),
-      confiabilidade: z.number().int(),
-    })
-    .optional(),
-  /**
-   * As peças que aparecem no desenho do carro (proposta 4): asas, laterais e a
-   * asa do acerto (1 a 5). Corridas antigas não têm: o carro sai padrão.
-   */
-  aparencia: z
-    .object({
-      'asa-traseira': z.string().max(40),
-      'asa-dianteira': z.string().max(40),
-      laterais: z.string().max(40),
-      asa: z.number().int().min(1).max(5).optional(),
-    })
-    .optional(),
-  /** O piloto resolvido, que a física do Worker usa. Corridas antigas não têm. */
-  modificadores: modificadoresSchema.optional(),
-});
-
-export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
-
-/** Tudo para ver uma corrida ao vivo do começo ao fim (e o replay). */
-export const corridaAoVivoSchema = z.object({
-  circuito: z.string(),
-  voltas: z.number().int(),
-  tempoDaVolta: z.number(),
-  /** O clima escolhido na largada (corridas antigas não têm). */
-  clima: z.enum(ESCOLHAS_DE_CLIMA).optional(),
-  carros: z.array(carroNaTelaSchema),
-  /** O seu carro e o do adversário (usuário ou amigo), pelo índice. */
-  voce: z.number().int().nullable(),
-  rival: z.number().int().nullable(),
-  /** Na sala ao vivo: os carros de todos os jogadores, pelo índice. */
-  jogadores: z.array(z.number().int()).optional(),
-  /** Volta 0 (largada) em diante. */
-  voltasDaCorrida: z.array(voltaDaCorridaSchema),
-  /** O que vem antes da 1ª volta: a classificação (o grid muda depois) e as luzes. */
-  preparacao: z
-    .object({
-      classificacao: z.boolean(),
-      luzes: z.boolean(),
-      /** O passo da classificação da vez (0 = Q1), para quem volta para a sala no meio. */
-      passo: z.number().int().optional(),
-    })
-    .optional(),
-});
-
-export type CorridaAoVivoDTO = z.infer<typeof corridaAoVivoSchema>;
-
-/** O que aparece na tela de um carro da largada. */
-export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNaTela {
-  return {
-    id: carro.id,
-    nome: carro.nome,
-    equipe: carro.equipe,
-    dono,
-    // O carro da coleção não é da equipe que empresta as regras a ele.
-    ...(carro.veiculo && !carro.piloto ? { nomeDaEquipe: VEICULOS[carro.veiculo].nome.pt } : {}),
-    piloto: carro.piloto
-      ? {
-          id: carro.piloto.id,
-          nome: carro.piloto.nome,
-          sigla: carro.piloto.sigla,
-          numero: carro.piloto.numero,
-        }
-      : null,
-    ...(carro.pintura ? { pintura: carro.pintura } : {}),
-    ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
-    ...(carro.kit ? { kit: carro.kit } : {}),
-    ...(carro.capacete ? { capacete: carro.capacete } : {}),
-    ...(carro.veiculo ? { veiculo: carro.veiculo } : {}),
-    ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
-    ficha: {
-      reta: Math.round(carro.atributos.reta ?? 0),
-      curva: Math.round(carro.atributos.curva ?? 0),
-      tracao: Math.round(carro.atributos.tracao ?? 0),
-      energia: Math.round(carro.atributos.energia ?? 0),
-      confiabilidade: Math.round(carro.atributos.confiabilidade ?? 0),
-    },
-    ...(carro.montagem
-      ? {
-          aparencia: {
-            'asa-traseira': carro.montagem['asa-traseira'] ?? 'padrao',
-            'asa-dianteira': carro.montagem['asa-dianteira'] ?? 'padrao',
-            laterais: carro.montagem.laterais ?? 'padrao',
-            ...(carro.acerto ? { asa: carro.acerto.asa } : {}),
-          },
-        }
-      : {}),
-    ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
-  };
-}
-
-/** Mistura números numa semente (para a sorte de cada volta e carro). */
-function misturar(...partes: number[]) {
-  let estado = 0x9e3779b9;
-  for (const parte of partes) {
-    estado = Math.imul(estado ^ (parte >>> 0), 0x85ebca6b);
-    estado = (estado ^ (estado >>> 13)) >>> 0;
-    estado = Math.imul(estado, 0xc2b2ae35) >>> 0;
-  }
-  return (estado ^ (estado >>> 16)) >>> 0;
-}
-
-/** Uma variação com média 0 e desvio de mais ou menos 1. */
-function ruido(sortear: () => number) {
-  return (sortear() + sortear() + sortear() - 1.5) * 2;
-}
-
-/** Os pesos de ritmo da pista (só reta, curva, tração e frenagem, somando 1). */
-export function pesosDeRitmo(circuito: CircuitoDaCorrida, clima: Clima = 'seco'): PesosDeRitmo {
-  const soma = ATRIBUTOS_DE_RITMO.reduce((total, id) => total + circuito.pesos[id], 0) || 1;
-  const parte = CHUVA_NOS_PESOS[clima];
-  return Object.fromEntries(
-    ATRIBUTOS_DE_RITMO.map((id) => [
-      id,
-      (circuito.pesos[id] / soma) * (1 - parte) + PESOS_NA_CHUVA[id] * parte,
-    ]),
-  ) as PesosDeRitmo;
-}
-
-/** O ritmo do carro (0 a 100) numa pista: atributos de ritmo × pesos. */
-export function ritmoDoCarro(atributos: Record<Atributo, number>, pesos: PesosDeRitmo) {
-  return ATRIBUTOS_DE_RITMO.reduce((soma, id) => soma + (atributos[id] ?? 0) * pesos[id], 0);
-}
-
-/** Quanto o acerto do carro combina com a pista (segundos ganhos por volta, até 0,5 s). */
-export function ganhoDoAcerto(montagem: Montagem | undefined, circuito: CircuitoDaCorrida) {
-  if (!montagem) return 0;
-  const altura = montagem.altura === circuito.acerto.altura ? 0.2 : 0;
-  const asa = montagem['asa-traseira'];
-  const asas =
-    (circuito.acerto.asas === 'carga' && (asa === 'carga' || asa === 'evolucao')) ||
-    (circuito.acerto.asas === 'arrasto' && asa === 'arrasto') ||
-    (circuito.acerto.asas === 'equilibrio' && (asa === 'padrao' || asa === 'evolucao'))
-      ? 0.3
-      : 0;
-  return altura + asas;
-}
-
-/** Segundos perdidos por volta com o pneu gasto: pouco até 75%, muito depois. */
-export function perdaDoDesgaste(desgaste: number, penhasco = 1) {
-  return desgaste * 0.012 + Math.max(0, desgaste - 75) * 0.09 * penhasco;
-}
-
-/** A capacidade da bateria, que cresce com o atributo energia. */
-function capacidadeDaBateria(energia: number) {
-  return 80 + Math.min(100, Math.max(0, energia)) * 0.3;
-}
-
-/** O clima de cada volta (índice 0 = largada). */
-export function climasDaCorrida(
-  semente: number,
-  circuito: CircuitoDaCorrida,
-  voltas: number,
-  escolha: EscolhaDeClima,
-): Clima[] {
-  if (escolha !== 'pista') return Array.from({ length: voltas + 1 }, () => escolha);
-  const sorte = sorteador(misturar(semente, 0, 0, 1));
-  const comeco =
-    sorte() < circuito.chanceDeChuva ? 2 + Math.floor(sorte() * Math.max(1, voltas - 4)) : null;
-  const forte = sorteador(misturar(semente, 0, 0, 9))() < 0.35;
-  return Array.from({ length: voltas + 1 }, (_, volta) =>
-    comeco !== null && volta >= comeco ? (forte ? 'forte' : 'leve') : 'seco',
-  );
-}
-
-/**
- * Chuva que para (versões 30 e 31): a chance de parar, quanto dura (parte da
- * corrida), em quantas voltas a pista seca numa corrida de 40 e com quantas
- * voltas de aviso a equipe vê a chuva chegando.
- */
-export const CHUVA_QUE_PARA = {
-  chance: 0.7,
-  dura: [0.15, 0.4],
-  secaEm: 6,
-  secaEmForte: 8,
-  aviso: 2,
-} as const;
-
-/** O tempo da corrida inteira, volta a volta (índice 0 = largada). */
-export interface TempoDaCorrida {
-  climas: Clima[];
-  /** Só nas voltas em que parou de chover e a pista ainda não secou: de 1 a 0. */
-  molhada: (number | null)[];
-  /** A volta em que começa a chover e a em que para (null: não acontece). */
-  comeca: number | null;
-  para: number | null;
-}
-
-/** O clima com a chuva que pode parar: a pista seca aos poucos depois dela. */
-export function tempoDaCorrida(
-  semente: number,
-  circuito: CircuitoDaCorrida,
-  voltas: number,
-  escolha: EscolhaDeClima,
-): TempoDaCorrida {
-  const climas = climasDaCorrida(semente, circuito, voltas, escolha);
-  const molhada: (number | null)[] = climas.map(() => null);
-  const comeca = escolha === 'pista' ? climas.findIndex((clima) => clima !== 'seco') : -1;
-  if (comeca < 0) return { climas, molhada, comeca: null, para: null };
-  const sorte = sorteador(misturar(semente, 0, 0, 42));
-  const { chance, dura, secaEm, secaEmForte } = CHUVA_QUE_PARA;
-  const vaiParar = sorte() < chance;
-  const para = comeca + Math.max(2, Math.round((dura[0] + sorte() * (dura[1] - dura[0])) * voltas));
-  // Perto do fim não dá tempo de aproveitar a pista seca: chove até a bandeirada.
-  if (!vaiParar || para > voltas - 2) return { climas, molhada, comeca, para: null };
-  const seca = Math.max(
-    2,
-    Math.round(((climas[comeca] === 'forte' ? secaEmForte : secaEm) * voltas) / 40),
-  );
-  for (let volta = para; volta <= voltas; volta += 1) {
-    const agua = 1 - (volta - para + 1) / (seca + 1);
-    climas[volta] = agua >= 0.5 ? 'leve' : 'seco';
-    molhada[volta] = agua > 0.001 ? Math.round(agua * 1000) / 1000 : null;
-  }
-  return { climas, molhada, comeca, para };
-}
 
 /** As notas que o motor usa: as dos atributos resolvidos, quando o carro tem. */
 function notasNaCorrida({ piloto, modificadores }: CarroNaLargada): NotasDoPiloto {
@@ -1367,160 +240,6 @@ interface Incidente {
   carro: number;
   tipo: 'erro' | 'dano' | 'batida' | 'quebra';
   forte?: boolean;
-}
-
-export interface PedidoDaCorridaAoVivo {
-  semente: number;
-  circuito: CircuitoDaCorrida;
-  voltas: number;
-  carros: readonly CarroNaLargada[];
-  /** O clima escolhido (padrão: o da pista). */
-  clima?: EscolhaDeClima | undefined;
-  /** Erros, batidas, safety car e bandeiras (padrão: ligados; a versão 3 não tem). */
-  incidentes?: boolean | undefined;
-  /** Boost de uma carga que recarrega (padrão: sim; as versões 3 a 5 tinham 3 cargas). */
-  boostQueRecarrega?: boolean | undefined;
-  /**
-   * Bandeiras pela gravidade e pelo lugar do incidente, como no regulamento
-   * (padrão: sim; as versões 3 a 7 sorteavam só pelo tipo do incidente).
-   */
-  bandeirasPeloRegulamento?: boolean | undefined;
-  /**
-   * Regras da temporada: Duelo de DRS no lugar do boost, bateria por volta,
-   * pneu que fura e acerto do carro (padrão: sim; as versões 3 a 9 não têm).
-   */
-  regras2026?: boolean | undefined;
-  /**
-   * Motor realista (com as regras da temporada): bateria como orçamento por
-   * volta, Overtake Mode, velocidade pelo tamanho real da pista e
-   * ultrapassagem por setores (padrão: sim; as versões até 11 não têm).
-   */
-  realista?: boolean | undefined;
-  /**
-   * Asa ativa de 2026 (com o motor realista): sem DRS. Todo carro abre a asa
-   * sozinho nas retas e fecha nas curvas; para passar, só o Overtake Mode
-   * (padrão: sim; as versões 12 e 13 ainda têm o DRS).
-   */
-  asaAtiva?: boolean | undefined;
-  /**
-   * Peças com custo (com a asa ativa): a quebra pesa mais com pouca
-   * confiabilidade e o Overtake ajuda mais (padrão: sim; as versões até 15 não têm).
-   */
-  pecasComCusto?: boolean | undefined;
-  /**
-   * Integridade das peças (com as peças com custo): 7 peças que se gastam,
-   * têm defeito, se machucam em incidentes e se consertam no box; a quebra
-   * vem delas (padrão: sim; as versões até 17 não têm).
-   */
-  desgasteDasPecas?: boolean | undefined;
-  /**
-   * Overtake de 11 s (com a integridade das peças): liga na hora em que aperta
-   * e dura 11 s, com o motor elétrico em 100% (padrão: sim; as versões até 19
-   * ligam a volta inteira).
-   */
-  overtakeNaHora?: boolean | undefined;
-  /**
-   * Overtake pela distância na pista (como na F1 de 2026): libera a menos de
-   * 1 s de QUALQUER carro à frente na linha, retardatário incluído (padrão:
-   * sim; as versões até 21 olham só o carro da frente na classificação).
-   */
-  overtakeNaPista?: boolean | undefined;
-  /**
-   * Motor em tempo real (com o Overtake pela distância na pista): a volta anda
-   * em passos de 0,1 s, a ultrapassagem acontece na hora em que há abertura e
-   * o da frente pode defender (padrão: sim; as versões até 23 decidem por setor).
-   */
-  tempoReal?: boolean | undefined;
-  /**
-   * Erros com lugar e disputa em etapas (com o motor em tempo real): zebra,
-   * travada, saída larga, rodada e muro acontecem num ponto da volta, e quem
-   * vem atrás aproveita (padrão: sim; as versões até 25 só somam o tempo).
-   */
-  errosNaPista?: boolean | undefined;
-  /**
-   * Overtake sem mexer no que já passou (com os erros na pista): o erro que ele
-   * provoca só acontece depois do aperto, e quem ainda gastava o da volta passada
-   * pode ligar outro quando ele acaba (padrão: sim; as versões até 27, não).
-   */
-  overtakeDaquiParaFrente?: boolean | undefined;
-  /**
-   * Defesa automática (com os erros na pista): sai o botão Defender, e a
-   * ultrapassagem depende só da diferença de velocidade (padrão: sim; as
-   * versões até 27 têm a defesa manual).
-   */
-  defesaAutomatica?: boolean | undefined;
-  /**
-   * Chuva que para (com a defesa automática): avisa antes de chegar, pode parar
-   * no meio da corrida e a pista seca aos poucos (padrão: sim; nas versões até
-   * 29, quando chove, chove até o fim).
-   */
-  chuvaQuePara?: boolean | undefined;
-  /**
-   * Os carros de quem joga, pelo índice: sem ordens por algumas voltas, eles
-   * caem para o fundo (sem isto, como nas versões até 27, ninguém cai).
-   */
-  jogadores?: readonly number[] | undefined;
-  /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
-  grid?: readonly number[] | undefined;
-  /**
-   * Os jogos de pneu novo que sobraram da classificação, pelo índice do carro:
-   * sem nenhum, larga com pneu gasto; com dois ou mais, o primeiro pneu dura
-   * mais. Sem isto (corridas antigas ou sem classificação), todos iguais.
-   */
-  jogosGuardados?: readonly number[] | undefined;
-  /**
-   * As luzes da largada: o tempo de reação de quem joga, pelo índice do carro
-   * (null = não apertou, conta como largada média; negativo = queimou). Os
-   * outros carros reagem pela sorte. Sem isto (corridas antigas), não conta.
-   * `facil`: quem joga tem até 0,6 s para acertar (sem isto, a regra antiga).
-   */
-  luzes?:
-    { reacoes: Readonly<Record<string, number | null>>; facil?: boolean | undefined } | undefined;
-}
-
-/** O pneu da largada pelos jogos que sobraram: o desgaste inicial (%) e o quanto gasta por volta. */
-export function pneuDaLargada(jogos: number | undefined): { desgaste: number; gasto: number } {
-  if (jogos === undefined || jogos === 1) return { desgaste: 0, gasto: 1 };
-  if (jogos <= 0) return { desgaste: 15, gasto: 1 };
-  return { desgaste: 0, gasto: jogos === 2 ? 0.88 : 0.8 };
-}
-
-/** Reação abaixo disto é antecipação: largada queimada. */
-export const REACAO_MINIMA = 0.1;
-/** A punição da largada queimada, somada ao tempo no fim da corrida. */
-export const PUNICAO_DA_LARGADA = 5;
-
-/** Até aqui (s) depois de apagarem as luzes, quem joga acertou a largada. */
-export const JANELA_DA_LARGADA = 0.6;
-/** O que a largada certa ganha na 1ª volta (s). */
-export const GANHO_DA_LARGADA = 0.3;
-
-/**
- * O efeito da reação às luzes: até 0,6 s ganha 0,3 s; mais devagar perde aos
- * poucos, até 0,5 s; antes de 0,1 s, queimou. Os outros pilotos e as corridas
- * antigas (`facil` falso) seguem a regra de antes: até 0,3 s ganhos abaixo de
- * 0,2 s, nada entre 0,2 e 0,35 s, até 0,5 s perdidos depois disso.
- */
-export function efeitoDaReacao(
-  reacao: number | null,
-  facil = true,
-): { ganho: number; queimou: boolean } {
-  if (reacao === null) return { ganho: 0, queimou: false };
-  if (reacao < REACAO_MINIMA) return { ganho: 0, queimou: true };
-  if (facil) {
-    if (reacao <= JANELA_DA_LARGADA) return { ganho: GANHO_DA_LARGADA, queimou: false };
-    const perdeu = Math.round((reacao - JANELA_DA_LARGADA) * 1000) / 1000;
-    return { ganho: -Math.min(0.5, perdeu), queimou: false };
-  }
-  if (reacao < 0.2)
-    return { ganho: Math.round(((0.2 - reacao) / 0.1) * 0.3 * 1000) / 1000, queimou: false };
-  if (reacao <= 0.35) return { ganho: 0, queimou: false };
-  return { ganho: -Math.min(0.5, Math.round((reacao - 0.35) * 1000) / 1000), queimou: false };
-}
-
-/** A sorte da classificação e das luzes (mesma semente da corrida, outros canais). */
-export function sorteDaSemente(semente: number, ...partes: number[]) {
-  return sorteador(misturar(semente, ...partes));
 }
 
 /**
@@ -4495,158 +3214,4 @@ export class CorridaAoVivo {
   get chegada() {
     return [...this.ordem];
   }
-}
-
-/** Um carro de corrida (da garagem ou oficial) pronto para a largada ao vivo. */
-export function paraLargada(
-  carro: CarroNaCorrida,
-  pneu: Composto,
-  motor: ModoDoMotor,
-  extras: { piloto?: PilotoNaCorrida | undefined; mecanicos?: number | undefined } = {},
-): CarroNaLargada {
-  return {
-    id: carro.id,
-    nome: carro.nome,
-    equipe: carro.equipe,
-    atributos: carro.atributos,
-    ...(carro.montagem ? { montagem: carro.montagem } : {}),
-    pneu,
-    motor,
-    ...(carro.acerto ? { acerto: carro.acerto } : {}),
-    ...(extras.piloto ? { piloto: extras.piloto } : {}),
-    ...(extras.mecanicos === undefined ? {} : { mecanicos: extras.mecanicos }),
-    ...(carro.pintura ? { pintura: carro.pintura } : {}),
-    ...(carro.veiculo ? { veiculo: carro.veiculo } : {}),
-    ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
-    ...(carro.kit ? { kit: carro.kit } : {}),
-    ...(carro.capacete ? { capacete: carro.capacete } : {}),
-    ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
-  };
-}
-
-/** O pneu de largada de um carro automático: no seco, quase sempre médio; na chuva, o certo. */
-export function pneuDeLargada(semente: number, indice: number, clima: Clima = 'seco'): Composto {
-  const certo = pneuDoClima(clima);
-  if (certo) return certo;
-  const sorte = sorteador(misturar(semente, indice, 7))();
-  return sorte < 0.25 ? 'macio' : sorte < 0.85 ? 'medio' : 'duro';
-}
-
-/**
- * Refaz uma corrida ao vivo do começo ao fim (ou até a volta `ate`): a
- * semente, os carros e as decisões de quem jogou (uma por volta, a partir da
- * volta 1). Também serve para mudar a decisão de uma volta que já andou (o
- * boost na hora): refaz com a decisão nova e a corrida segue dali.
- */
-export function refazerCorridaAoVivo(
-  pedido: PedidoDaCorridaAoVivo,
-  jogador: number | null,
-  decisoes: readonly (DecisaoDaVolta | null)[],
-  ate = pedido.voltas,
-) {
-  const corrida = new CorridaAoVivo(pedido);
-  corrida.largada();
-  for (let volta = 1; volta <= ate; volta += 1) {
-    const decisao = decisoes[volta - 1];
-    corrida.proximaVolta(jogador !== null && decisao ? new Map([[jogador, decisao]]) : new Map());
-  }
-  return corrida;
-}
-
-/**
- * Refaz uma corrida da sala ao vivo (até a volta `ate`): as decisões de todos
- * os jogadores, pelo índice do carro, uma por volta a partir da volta 1.
- */
-export function refazerCorridaDaSala(
-  pedido: PedidoDaCorridaAoVivo,
-  porCarro: readonly (readonly (DecisaoDaVolta | null)[])[],
-  ate = pedido.voltas,
-) {
-  const corrida = new CorridaAoVivo(pedido);
-  corrida.largada();
-  for (let volta = 1; volta <= ate; volta += 1) {
-    const decisoes = new Map<number, DecisaoDaVolta>();
-    porCarro.forEach((doCarro, indice) => {
-      const decisao = doCarro[volta - 1];
-      if (decisao) decisoes.set(indice, decisao);
-    });
-    corrida.proximaVolta(decisoes);
-  }
-  return corrida;
-}
-
-/** Pontos da corrida de verdade, do 1º ao 10º. */
-export const PONTOS_POR_POSICAO = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1] as const;
-
-export interface LinhaDosConstrutores {
-  /** O id da equipe (oficiais) ou do carro (usuário). */
-  chave: string;
-  equipe: string;
-  /** Os carros da equipe, pelo índice. */
-  carros: number[];
-  pontos: number;
-}
-
-/**
- * A classificação de construtores da corrida: os pontos dos dois pilotos de
- * cada equipe somados. O carro de um usuário conta como equipe própria.
- */
-export function construtoresDaCorrida(
-  carros: readonly Pick<CarroNaTela, 'id' | 'equipe' | 'nomeDaEquipe'>[],
-  chegada: readonly number[],
-  abandonos: ReadonlySet<number> = new Set(),
-): LinhaDosConstrutores[] {
-  const linhas = new Map<string, LinhaDosConstrutores>();
-  // Nas divisões de base vale o nome de verdade da equipe, não o da pintura.
-  const nomeDa = (carro: (typeof carros)[number]) => carro.nomeDaEquipe ?? carro.equipe;
-  const chaveDe = (carro: (typeof carros)[number]) =>
-    carro.id.startsWith('oficial:') ? `equipe:${nomeDa(carro)}` : `carro:${carro.id}`;
-  for (const [indice, carro] of carros.entries()) {
-    const chave = chaveDe(carro);
-    const linha = linhas.get(chave) ?? { chave, equipe: nomeDa(carro), carros: [], pontos: 0 };
-    linha.carros.push(indice);
-    linhas.set(chave, linha);
-  }
-  for (const [posicao, indice] of chegada.entries()) {
-    if (abandonos.has(indice)) continue;
-    const carro = carros[indice];
-    if (!carro) continue;
-    const chave = chaveDe(carro);
-    const linha = linhas.get(chave);
-    if (linha) linha.pontos += PONTOS_POR_POSICAO[posicao] ?? 0;
-  }
-  return [...linhas.values()].sort(
-    (a, b) =>
-      b.pontos - a.pontos ||
-      Math.min(...a.carros.map((i) => chegada.indexOf(i))) -
-        Math.min(...b.carros.map((i) => chegada.indexOf(i))),
-  );
-}
-
-/** Converte uma corrida antiga (simulação de uma vez) para a tela nova. */
-export function voltasDaCorridaAntiga(resultado: ResultadoDaCorrida): VoltaDaCorrida[] {
-  return Array.from({ length: resultado.voltas + 1 }, (_, volta) => {
-    const ordem = resultado.tempos
-      .map((linha, indice) => ({ indice, tempo: linha[volta] ?? null }))
-      .sort((a, b) => (a.tempo === null ? 1 : b.tempo === null ? -1 : a.tempo - b.tempo))
-      .map(({ indice }) => indice);
-    return {
-      volta,
-      chuva: resultado.chuva !== null && volta >= resultado.chuva,
-      carros: resultado.tempos.map((linha) => ({
-        tempo: linha[volta] ?? null,
-        composto: 'medio' as const,
-        desgaste: 0,
-        bateria: 100,
-        boosts: 0,
-        motor: 'normal' as const,
-        box: null,
-        boost: false,
-      })),
-      ordem,
-      eventos: resultado.eventos
-        .filter((evento) => evento.volta === volta)
-        .map((evento) => ({ ...evento })) as EventoAoVivo[],
-    };
-  });
 }

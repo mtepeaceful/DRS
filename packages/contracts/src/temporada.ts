@@ -3,12 +3,9 @@ import { carroMontadoSchema } from './garagem.js';
 import { DIVISOES_DA_CARREIRA } from './divisoes.js';
 import { CIRCUITOS_DA_CORRIDA, sorteador } from './corrida.js';
 import { numeroDoTexto } from './dias-da-corrida.js';
-import {
-  ESCOLHAS_DE_CLIMA,
-  type EscolhaDeClima,
-  PONTOS_POR_POSICAO,
-  voltasDaCorrida,
-} from './corrida-ao-vivo.js';
+import { ESCOLHAS_DE_CLIMA, type EscolhaDeClima } from './corrida-clima.js';
+import { voltasDaCorrida } from './corrida-regras.js';
+import { PONTOS_POR_POSICAO } from './corrida-resultado.js';
 
 /**
  * A temporada: o desafio da semana (a mesma pista, o mesmo clima e a mesma

@@ -5,7 +5,7 @@ import type {
   EstadoDoCarro,
   EventoAoVivo,
   VoltaDaCorrida,
-} from './corrida-ao-vivo.js';
+} from './corrida-formatos.js';
 import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
 
 /**

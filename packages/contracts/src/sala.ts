@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { MODOS_DO_MOTOR } from './corrida.js';
+import { ESCOLHAS_DE_CLIMA } from './corrida-clima.js';
 import {
-  COMPOSTOS_DA_CORRIDA,
   corridaAoVivoSchema,
   decisaoDaVoltaSchema,
-  ESCOLHAS_DE_CLIMA,
+  voltaDaCorridaSchema,
+} from './corrida-formatos.js';
+import {
+  COMPOSTOS_DA_CORRIDA,
   TAMANHOS_DA_CORRIDA,
   type TamanhoDaCorrida,
-  voltaDaCorridaSchema,
-} from './corrida-ao-vivo.js';
+} from './corrida-regras.js';
 import {
   acaoNaVoltaSchema,
   decisaoDaClassificacaoSchema,

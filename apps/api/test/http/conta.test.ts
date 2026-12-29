@@ -1859,7 +1859,7 @@ describe('corridas ao vivo', () => {
     // A tela mede a reação; o servidor só confere que não se afasta do que viu passar.
     expect(reacao.queimou).toBe(false);
     expect(reacao.reacao).toBeCloseTo(0.12, 2);
-    expect(reacao.ganho).toBeCloseTo(0.24, 2);
+    expect(reacao.ganho).toBeCloseTo(0.3, 2);
 
     // A segunda reação não muda nada.
     const outra = (

@@ -1347,8 +1347,10 @@ export interface PedidoDaCorridaAoVivo {
    * As luzes da largada: o tempo de reação de quem joga, pelo índice do carro
    * (null = não apertou, conta como largada média; negativo = queimou). Os
    * outros carros reagem pela sorte. Sem isto (corridas antigas), não conta.
+   * `facil`: quem joga tem até 0,6 s para acertar (sem isto, a regra antiga).
    */
-  luzes?: { reacoes: Readonly<Record<string, number | null>> } | undefined;
+  luzes?:
+    { reacoes: Readonly<Record<string, number | null>>; facil?: boolean | undefined } | undefined;
 }
 
 /** Reação abaixo disto é antecipação: largada queimada. */
@@ -1356,13 +1358,28 @@ export const REACAO_MINIMA = 0.1;
 /** A punição da largada queimada, somada ao tempo no fim da corrida. */
 export const PUNICAO_DA_LARGADA = 5;
 
+/** Até aqui (s) depois de apagarem as luzes, quem joga acertou a largada. */
+export const JANELA_DA_LARGADA = 0.6;
+/** O que a largada certa ganha na 1ª volta (s). */
+export const GANHO_DA_LARGADA = 0.3;
+
 /**
- * O efeito da reação às luzes: até 0,3 s ganhos abaixo de 0,2 s, nada entre
- * 0,2 e 0,35 s, até 0,5 s perdidos depois disso; antes de 0,1 s, queimou.
+ * O efeito da reação às luzes: até 0,6 s ganha 0,3 s; mais devagar perde aos
+ * poucos, até 0,5 s; antes de 0,1 s, queimou. Os outros pilotos e as corridas
+ * antigas (`facil` falso) seguem a regra de antes: até 0,3 s ganhos abaixo de
+ * 0,2 s, nada entre 0,2 e 0,35 s, até 0,5 s perdidos depois disso.
  */
-export function efeitoDaReacao(reacao: number | null): { ganho: number; queimou: boolean } {
+export function efeitoDaReacao(
+  reacao: number | null,
+  facil = true,
+): { ganho: number; queimou: boolean } {
   if (reacao === null) return { ganho: 0, queimou: false };
   if (reacao < REACAO_MINIMA) return { ganho: 0, queimou: true };
+  if (facil) {
+    if (reacao <= JANELA_DA_LARGADA) return { ganho: GANHO_DA_LARGADA, queimou: false };
+    const perdeu = Math.round((reacao - JANELA_DA_LARGADA) * 1000) / 1000;
+    return { ganho: -Math.min(0.5, perdeu), queimou: false };
+  }
   if (reacao < 0.2)
     return { ganho: Math.round(((0.2 - reacao) / 0.1) * 0.3 * 1000) / 1000, queimou: false };
   if (reacao <= 0.35) return { ganho: 0, queimou: false };
@@ -1879,6 +1896,13 @@ export class CorridaAoVivo {
     return (
       Math.round((0.16 + this.sorte(0, indice, 12)() * 0.2 - (nota - 50) * 0.001) * 1000) / 1000
     );
+  }
+
+  /** O que a reação fez com a largada: a janela maior é só de quem joga. */
+  private efeitoDaLargada(indice: number) {
+    const { luzes } = this.pedido;
+    const facil = Boolean(luzes?.facil) && String(indice) in (luzes?.reacoes ?? {});
+    return efeitoDaReacao(this.reacao(indice), facil);
   }
 
   /** O ritmo do carro com o piloto, numa volta com este clima. */
@@ -2549,7 +2573,7 @@ export class CorridaAoVivo {
           (boosts[indice] ? (this.realista ? OVERTAKE_MODE.ganho : 0.5) : 0) -
           GANHO_DO_DRS * (asas[indice] ?? 0) -
           (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) -
-          (volta === 1 ? efeitoDaReacao(this.reacao(indice)).ganho : 0) +
+          (volta === 1 ? this.efeitoDaLargada(indice).ganho : 0) +
           (piloto.dano && !this.desgasteDasPecas ? 0.6 : 0) +
           (this.desgasteDasPecas ? perdaDasPecas(piloto.pecas, pesosDeRitmo(circuito, clima)) : 0) +
           ruido(sorte) * 0.25;
@@ -2819,7 +2843,7 @@ export class CorridaAoVivo {
     // Largada queimada: a punição entra no tempo no fim da corrida.
     if (volta === 1 || volta === this.voltas) {
       for (const [indice, piloto] of this.pilotos.entries()) {
-        if (!efeitoDaReacao(this.reacao(indice)).queimou) continue;
+        if (!this.efeitoDaLargada(indice).queimou) continue;
         if (volta === 1) eventos.push({ volta, tipo: 'largada-queimada', carro: indice });
         if (volta === this.voltas && piloto.tempo !== null) {
           piloto.tempo += PUNICAO_DA_LARGADA;

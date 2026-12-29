@@ -205,7 +205,7 @@ export function largadaDoLink(carro: CarroNaCorrida | CarroNaLargada): CarroNaLa
 function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
   return {
     ...(largada?.grid ? { grid: largada.grid } : {}),
-    ...(largada ? { luzes: { reacoes: largada.reacoes } } : {}),
+    ...(largada ? { luzes: { reacoes: largada.reacoes, facil: largada.facil } } : {}),
   };
 }
 
@@ -348,7 +348,7 @@ export class Corridas {
       carros: sessao.carros,
       clima: sessao.clima,
       grid: sessao.largada.grid ?? undefined,
-      luzes: { reacoes: sessao.largada.reacoes },
+      luzes: { reacoes: sessao.largada.reacoes, facil: sessao.largada.facil },
       jogadores: [0],
     };
   }
@@ -750,7 +750,7 @@ export class Corridas {
       classificacao: null,
       decisoesDaClassificacao: [],
       // Quem joga começa sem reação (largada média); os outros reagem pela sorte.
-      largada: { grid: null, reacoes: { 0: null } },
+      largada: { grid: null, reacoes: { 0: null }, facil: true },
       luzes: { pedidas: false, apagouEm: null, feita: false },
       tela,
       corrida: null as unknown as CorridaAoVivo,
@@ -944,7 +944,7 @@ export class Corridas {
     }
 
     const reacao = sessao.largada.reacoes[0] ?? null;
-    const efeito = efeitoDaReacao(reacao);
+    const efeito = efeitoDaReacao(reacao, sessao.largada.facil ?? false);
     return { reacao: reacao !== null && reacao < 0 ? null : reacao, ...efeito };
   }
 

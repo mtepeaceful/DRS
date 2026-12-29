@@ -1,4 +1,4 @@
-import { PUNICAO_DA_LARGADA, type RespostaDaReacaoDTO } from '@drs/contracts';
+import { JANELA_DA_LARGADA, PUNICAO_DA_LARGADA, type RespostaDaReacaoDTO } from '@drs/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
 import type { PreparacaoDaCorrida } from './fonte';
@@ -17,7 +17,7 @@ const TEXTOS = {
     automaticaDica: 'A equipe larga por você, como uma largada média.',
     regras: [
       ['Antes de apagar', `Largada queimada: +${PUNICAO_DA_LARGADA} s no tempo final.`],
-      ['Até 0,2 s', 'Largada perfeita: até 0,3 s mais rápida.'],
+      ['Até 0,6 s', 'Largada boa: 0,3 s mais rápida.'],
       ['Mais devagar', 'Perde até 0,5 s. Sem apertar, conta como média.'],
     ],
     luzesAcesas: (n: number) => `${n} de 5 luzes acesas`,
@@ -25,7 +25,7 @@ const TEXTOS = {
     queimou: 'Largada queimada!',
     queimouDica: `+${PUNICAO_DA_LARGADA} s no tempo final. Ataque para compensar.`,
     reacao: (valor: string) => `Reação: ${valor} s`,
-    ganhou: (valor: string) => `Largada perfeita: ${valor} s mais rápido na 1ª volta.`,
+    ganhou: (valor: string) => `Largada boa: ${valor} s mais rápido na 1ª volta.`,
     perdeu: (valor: string) => `Largada lenta: ${valor} s perdidos na 1ª volta.`,
     normal: 'Largada normal.',
     media: 'Largada média: a equipe largou por você.',
@@ -42,7 +42,7 @@ const TEXTOS = {
     automaticaDica: 'The team starts for you, like an average start.',
     regras: [
       ['Before lights out', `Jump start: +${PUNICAO_DA_LARGADA} s on the final time.`],
-      ['Up to 0.2 s', 'Perfect start: up to 0.3 s faster.'],
+      ['Up to 0.6 s', 'Good start: 0.3 s faster.'],
       ['Slower', 'Loses up to 0.5 s. Not pressing counts as average.'],
     ],
     luzesAcesas: (n: number) => `${n} of 5 lights on`,
@@ -50,7 +50,7 @@ const TEXTOS = {
     queimou: 'Jump start!',
     queimouDica: `+${PUNICAO_DA_LARGADA} s on the final time. Push to make it up.`,
     reacao: (valor: string) => `Reaction: ${valor} s`,
-    ganhou: (valor: string) => `Perfect start: ${valor} s faster on lap 1.`,
+    ganhou: (valor: string) => `Good start: ${valor} s faster on lap 1.`,
     perdeu: (valor: string) => `Slow start: ${valor} s lost on lap 1.`,
     normal: 'Normal start.',
     media: 'Average start: the team started for you.',
@@ -62,9 +62,9 @@ const CHAVE_AUTOMATICA = 'drs:largada-automatica';
 const ESPERA_DA_REACAO = 1500;
 /**
  * Os carros arrancam quando a sua reação chega ou, no máximo, este tempo
- * depois de apagar (a reação de um piloto): ninguém fica parado esperando.
+ * depois de apagar: quem acerta a largada nunca vê o grid sair antes.
  */
-const ARRANCADA = 350;
+const ARRANCADA = JANELA_DA_LARGADA * 1000;
 
 function automaticaSalva() {
   try {

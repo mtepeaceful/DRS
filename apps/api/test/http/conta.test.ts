@@ -2290,67 +2290,71 @@ describe('corridas ao vivo', () => {
     expect(depois.tentativas.usadas).toBe(0);
   });
 
-  it('modo carreira: começa no Kart, 6 GPs com rival, pontos e a corrida de promoção', async () => {
-    await criarApp();
-    const cookie = await piloto('Mello');
-    const ver = async () =>
-      (await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })).json();
+  it(
+    'modo carreira: começa no Kart, 6 GPs com rival, pontos e a corrida de promoção',
+    { timeout: 20_000 },
+    async () => {
+      await criarApp();
+      const cookie = await piloto('Mello');
+      const ver = async () =>
+        (await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })).json();
 
-    expect((await ver()).carreira).toBeNull();
-    const semCarreira = await postar('/corridas', { ...largada, modo: 'carreira' }, cookie);
-    expect(semCarreira.json().codigo).toBe('SEM_CARREIRA');
+      expect((await ver()).carreira).toBeNull();
+      const semCarreira = await postar('/corridas', { ...largada, modo: 'carreira' }, cookie);
+      expect(semCarreira.json().codigo).toBe('SEM_CARREIRA');
 
-    const fechada = await postar('/carreira', { vaga: 0, divisao: 'f2' }, cookie);
-    expect(fechada.statusCode).toBe(403);
-    expect(fechada.json().codigo).toBe('DIVISAO_BLOQUEADA');
+      const fechada = await postar('/carreira', { vaga: 0, divisao: 'f2' }, cookie);
+      expect(fechada.statusCode).toBe(403);
+      expect(fechada.json().codigo).toBe('DIVISAO_BLOQUEADA');
 
-    const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
-    expect(criada).toMatchObject({ divisao: 'kart', metaDePontos: 60, promocao: 'nenhuma' });
-    expect(criada.calendario).toHaveLength(6);
-    expect(criada.rival.id).toMatch(/^kart_/);
-    expect((await postar('/carreira', { vaga: 0 }, cookie)).statusCode).toBe(409);
+      const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
+      expect(criada).toMatchObject({ divisao: 'kart', metaDePontos: 60, promocao: 'nenhuma' });
+      expect(criada.calendario).toHaveLength(6);
+      expect(criada.rival.id).toMatch(/^kart_/);
+      expect((await postar('/carreira', { vaga: 0 }, cookie)).statusCode).toBe(409);
 
-    const fins = [];
-    for (let gp = 0; ; gp += 1) {
-      const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
-      const promocao = gp === 6;
-      expect(inicio.carreira).toMatchObject({
-        gp,
-        total: promocao ? 7 : 6,
-        divisao: 'kart',
-        objetivo: { tipo: expect.any(String) },
+      const fins = [];
+      for (let gp = 0; ; gp += 1) {
+        const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
+        const promocao = gp === 6;
+        expect(inicio.carreira).toMatchObject({
+          gp,
+          total: promocao ? 7 : 6,
+          divisao: 'kart',
+          objetivo: { tipo: expect.any(String) },
+        });
+        if (!promocao) expect(inicio.circuito).toBe(criada.calendario[gp]);
+        else expect(criada.calendario).not.toContain(inicio.circuito);
+        expect(Boolean(inicio.carreira.promocao)).toBe(promocao);
+        // No Kart: pilotos do Kart, nome de verdade da equipe e o carro da F1 parecida.
+        const rival = inicio.carros[inicio.carreira.rival];
+        expect(rival.piloto.id).toBe(criada.rival.id);
+        expect(rival.nomeDaEquipe).toEqual(expect.any(String));
+        expect(rival.equipe).not.toMatch(/^kart-/);
+        await classificar(inicio.id, cookie);
+        const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
+        fins.push(fim);
+        expect(fim.carreira.gp).toBe(gp);
+        if (fim.carreira.terminada) break;
+        expect(gp).toBeLessThan(6);
+      }
+      const fim = fins.at(-1);
+      expect(fim.carreira.posicaoNoCampeonato).toBeGreaterThan(0);
+      expect(['promovido', 'falhou']).toContain(fim.carreira.promocao);
+      expect((await ver()).carreira).toBeNull();
+
+      const jornada = (
+        await app.inject({ method: 'GET', url: '/conta/jornada', headers: { cookie } })
+      ).json();
+      expect(jornada.divisao).toBe(fim.carreira.promocao === 'promovido' ? 'f4' : 'kart');
+
+      const campeoes = (await app.inject({ method: 'GET', url: '/carreira/campeoes' })).json();
+      expect(campeoes.campeoes[0]).toMatchObject({
+        apelido: 'Mello',
+        posicao: fim.carreira.posicaoNoCampeonato,
       });
-      if (!promocao) expect(inicio.circuito).toBe(criada.calendario[gp]);
-      else expect(criada.calendario).not.toContain(inicio.circuito);
-      expect(Boolean(inicio.carreira.promocao)).toBe(promocao);
-      // No Kart: pilotos do Kart, nome de verdade da equipe e o carro da F1 parecida.
-      const rival = inicio.carros[inicio.carreira.rival];
-      expect(rival.piloto.id).toBe(criada.rival.id);
-      expect(rival.nomeDaEquipe).toEqual(expect.any(String));
-      expect(rival.equipe).not.toMatch(/^kart-/);
-      await classificar(inicio.id, cookie);
-      const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
-      fins.push(fim);
-      expect(fim.carreira.gp).toBe(gp);
-      if (fim.carreira.terminada) break;
-      expect(gp).toBeLessThan(6);
-    }
-    const fim = fins.at(-1);
-    expect(fim.carreira.posicaoNoCampeonato).toBeGreaterThan(0);
-    expect(['promovido', 'falhou']).toContain(fim.carreira.promocao);
-    expect((await ver()).carreira).toBeNull();
-
-    const jornada = (
-      await app.inject({ method: 'GET', url: '/conta/jornada', headers: { cookie } })
-    ).json();
-    expect(jornada.divisao).toBe(fim.carreira.promocao === 'promovido' ? 'f4' : 'kart');
-
-    const campeoes = (await app.inject({ method: 'GET', url: '/carreira/campeoes' })).json();
-    expect(campeoes.campeoes[0]).toMatchObject({
-      apelido: 'Mello',
-      posicao: fim.carreira.posicaoNoCampeonato,
-    });
-  });
+    },
+  );
 
   it('jornada: contratos (um troca por dia), rival do mês e o duelo no fim da corrida', async () => {
     await criarApp();

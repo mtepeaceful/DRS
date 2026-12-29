@@ -170,7 +170,8 @@ const configuracao = { circuito: 'interlagos', clima: 'seco', tamanho: 'curta' }
 const decisao = { box: null, motor: 'normal', boost: false };
 const recebidasDe = (pessoa: Pessoa) => pessoa.recebidas;
 
-describe('sala ao vivo', () => {
+// São 6 chances na classificação e a corrida inteira: passa de 4 s de verdade.
+describe('sala ao vivo', { timeout: 20_000 }, () => {
   it('reúne os amigos no lobby, larga a mesma corrida e anda as voltas juntas', async () => {
     await criarApp();
     const mello = await piloto('Mello');

@@ -164,11 +164,14 @@ export function pontosDaVolta(circuito: string): PontosDaVolta {
       comeco = -1;
     }
   }
-  // A freada mais forte, longe do começo e do fim da volta (dá tempo de se preparar).
+  // A freada mais forte, longe do começo e do fim da volta (dá tempo de se preparar), e
+  // longe da maior reta: o botão é um só, e o aviso da freada taparia a hora da bateria.
+  const tapaABateria = (ponto: number) =>
+    ponto >= melhor[0] && ponto < melhor[1] + PONTOS_DO_MAPA * 0.11;
   let freada = 0.5;
   let maior = 0;
   for (let i = Math.round(PONTOS_DO_MAPA * 0.12); i < PONTOS_DO_MAPA * 0.88; i += 1) {
-    if (!freio[i] || freio[i - 1]) continue;
+    if (!freio[i] || freio[i - 1] || tapaABateria(i)) continue;
     let fim = i;
     while (fim < i + 24 && (ritmo[fim + 1] ?? 1) <= (ritmo[fim] ?? 0)) fim += 1;
     const queda = (ritmo[i] ?? 0) - (ritmo[fim] ?? 0);

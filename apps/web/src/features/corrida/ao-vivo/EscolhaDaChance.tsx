@@ -79,6 +79,9 @@ const TEXTOS = {
   },
 };
 
+/** Nas pistas de curva o vácuo não rende nada: nem aparece (s). */
+const VACUO_QUE_VALE = 0.05;
+
 interface Props {
   previa: PreviaDaChance;
   escolha: DecisaoDaClassificacao;
@@ -192,7 +195,7 @@ export function EscolhaDaChance({
             </span>
           </p>
         </fieldset>
-        {completa && escolha.sair && vacuo.carros.length > 0 && (
+        {completa && escolha.sair && vacuo.ganho >= VACUO_QUE_VALE && vacuo.carros.length > 0 && (
           <fieldset className={styles.grupoDaEscolha}>
             <legend>{t.vacuo}</legend>
             <div className={styles.segmentado}>

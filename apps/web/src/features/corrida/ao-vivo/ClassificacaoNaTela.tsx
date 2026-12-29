@@ -233,6 +233,8 @@ const VELOCIDADES = [1, 2, 4, 8] as const;
 const CARRO_NA_TELA = 28;
 /** Com o seu carro fora da pista, a sessão anda nesta velocidade (sozinho). */
 const VELOCIDADE_DOS_OUTROS = 8;
+/** Com o botão da sua volta na mão, mais rápido que isto não dá para jogar. */
+const MAXIMO_JOGANDO = 4;
 /** O aviso do que a sua ação rendeu fica isto na tela (ms de verdade). */
 const TEMPO_DO_RETORNO = 2200;
 /** O vácuo e o rival do dia aparecem depois destas classificações: uma novidade por vez. */
@@ -816,7 +818,9 @@ export function ClassificacaoNaTela({
         ? (vez?.ritmo ?? 1)
         : vez && !estouNela && !olhandoOsOutros.current
           ? Math.max(VELOCIDADE_DOS_OUTROS, velocidadeEscolhida.current)
-          : velocidadeEscolhida.current;
+          : vez && jogada.current
+            ? Math.min(MAXIMO_JOGANDO, velocidadeEscolhida.current)
+            : velocidadeEscolhida.current;
       relogio.current +=
         (antes ? Math.min(0.25, (agora - antes) / 1000) : 0) * velocidadeAtual.current;
       antes = agora;
@@ -1364,15 +1368,17 @@ export function ClassificacaoNaTela({
               ? t.voceFora(posicaoFinal + 1)
               : fase === 'esperando' && preparacao.sincronizada
                 ? t.esperandoOutros
-                : fase === 'correndo'
-                  ? minhaVez
-                    ? automatica
-                      ? t.suaVoltaAutomatica
-                      : t.suaVolta
-                    : t.outros
-                  : segundaChance
-                    ? t.segundaChance(nomeDaSessao)
-                    : t.inicio[numero]?.(cortados)}
+                : estragoNaTela === 'vermelha'
+                  ? t.vermelhaNarrada(nomeDaSessao)
+                  : fase === 'correndo'
+                    ? minhaVez
+                      ? automatica
+                        ? t.suaVoltaAutomatica
+                        : t.suaVolta
+                      : t.outros
+                    : segundaChance
+                      ? t.segundaChance(nomeDaSessao)
+                      : t.inicio[numero]?.(cortados)}
           </p>
         )}
       </section>

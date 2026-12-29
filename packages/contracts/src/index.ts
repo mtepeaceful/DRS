@@ -14,6 +14,8 @@ export * from './como-foi.js';
 export * from './conta.js';
 export * from './corrida.js';
 export * from './corrida-da-garagem.js';
+export * from './dias-da-corrida.js';
+export * from './ranking.js';
 export * from './corrida-ao-vivo.js';
 export * from './corrida-ao-vivo-v2.js';
 export * from './grid-oficial.js';

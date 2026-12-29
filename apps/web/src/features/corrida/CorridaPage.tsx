@@ -37,8 +37,8 @@ import {
   useCriarSala,
   useDesafioDaSemana,
   useJornada,
-  useProgresso,
 } from './api';
+import { useProgresso } from './progresso';
 import { PainelDaJornada } from '../jornada/PainelDaJornada';
 import { PainelDaCarreira, PainelDaSemana } from './PainelDaTemporada';
 import { Compartilhar } from '../perfil/Compartilhar';

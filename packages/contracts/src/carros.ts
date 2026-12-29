@@ -6,13 +6,8 @@ import {
   divisaoDaCategoria,
   nomeDaCategoria,
 } from './categorias.js';
-import {
-  DIVISOES,
-  divisaoDosPontos,
-  type ModoDaCorrida,
-  PONTOS_DA_DERROTA,
-  PONTOS_DA_VITORIA,
-} from './corrida-da-garagem.js';
+import type { ModoDaCorrida } from './corrida-da-garagem.js';
+import { DIVISOES, divisaoDosPontos, PONTOS_DA_DERROTA, PONTOS_DA_VITORIA } from './ranking.js';
 import { type Colecao, sortearCosmetico } from './cosmeticos.js';
 import type { DivisaoDaCarreira } from './divisoes.js';
 import { type InventarioDTO, problemaNoInventario } from './economia.js';

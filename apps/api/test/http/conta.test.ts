@@ -773,7 +773,8 @@ describe('loja da garagem', () => {
   });
 
   it('compra, evolui e vende uma peça, cobrando e devolvendo os créditos', async () => {
-    await criarApp();
+    // Num dia sem a missão "melhorar uma peça": o prêmio dela mudaria o saldo.
+    await criarApp({ agora: () => new Date('2026-12-28T12:00:00.000Z') });
     const cookie = cookieDe(await cadastrar());
 
     const comprada = await postar(

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { VoltaDaCorrida } from './corrida-ao-vivo.js';
 import { sorteador } from './corrida.js';
-import { numeroDoTexto } from './temporada.js';
+import { numeroDoTexto } from './dias-da-corrida.js';
 
 /**
  * As recompensas pequenas da corrida: cada acerto (ultrapassar, abrir o DRS

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { sorteador } from './corrida.js';
-import { diaDaCorrida } from './corrida-da-garagem.js';
 import {
   type BauDeCorrida,
   type BauNaVagaDTO,
@@ -39,7 +38,7 @@ import {
   missaoSchema,
   missoesDoDia,
 } from './recompensas.js';
-import { fimDaSemana, numeroDoTexto } from './temporada.js';
+import { diaDaCorrida, fimDaSemana, numeroDoTexto } from './dias-da-corrida.js';
 import { giroSchema } from './tokens.js';
 
 /**

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { carroMontadoSchema } from './garagem.js';
 import { DIVISOES_DA_CARREIRA } from './divisoes.js';
 import { CIRCUITOS_DA_CORRIDA, sorteador } from './corrida.js';
+import { numeroDoTexto } from './dias-da-corrida.js';
 import {
   ESCOLHAS_DE_CLIMA,
   type EscolhaDeClima,
@@ -15,49 +16,6 @@ import {
  * (6 GPs com classificação, pontos da F1, um rival fixo e objetivos do chefe
  * de equipe).
  */
-
-/** Um número de um texto (para a semente da semana sair do segredo do servidor). */
-export function numeroDoTexto(texto: string) {
-  let estado = 0x811c9dc5;
-  for (const letra of texto) {
-    estado = Math.imul(estado ^ (letra.codePointAt(0) ?? 0), 0x01000193) >>> 0;
-  }
-  return estado >>> 0;
-}
-
-const UM_DIA = 24 * 60 * 60 * 1000;
-
-/** A segunda-feira (meia-noite em Brasília) da semana de `agora`, em UTC. */
-function segundaDaSemana(agora: Date) {
-  const brasilia = new Date(agora.getTime() - 3 * 60 * 60 * 1000);
-  const diaDaSemana = (brasilia.getUTCDay() + 6) % 7;
-  const segunda = Date.UTC(
-    brasilia.getUTCFullYear(),
-    brasilia.getUTCMonth(),
-    brasilia.getUTCDate() - diaDaSemana,
-  );
-  return new Date(segunda + 3 * 60 * 60 * 1000);
-}
-
-/**
- * A semana do desafio (AAAA-MM-DD da segunda-feira, em Brasília). Começa toda
- * segunda à meia-noite.
- */
-export function semanaDoDesafio(agora: Date) {
-  return new Date(segundaDaSemana(agora).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
-/** Quando a semana termina (a segunda seguinte, meia-noite em Brasília). */
-export function fimDaSemana(semana: string) {
-  return new Date(new Date(`${semana}T03:00:00.000Z`).getTime() + 7 * UM_DIA);
-}
-
-/** A semana anterior. */
-export function semanaAnterior(semana: string) {
-  return new Date(new Date(`${semana}T12:00:00.000Z`).getTime() - 7 * UM_DIA)
-    .toISOString()
-    .slice(0, 10);
-}
 
 export const TENTATIVAS_DA_SEMANA = 3;
 /** Créditos extras para os 3 melhores da semana, pagos quando ela termina. */

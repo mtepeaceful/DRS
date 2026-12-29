@@ -1,5 +1,5 @@
 import { type InventarioDTO, visualDoPerfil, type VisualDoPerfilDTO } from '@drs/contracts';
-import { useProgresso } from '../corrida/api';
+import { useProgresso } from '../corrida/progresso';
 import { useCarteira } from '../montagem/loja';
 
 export interface MeuVisual {

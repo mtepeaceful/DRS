@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CIRCUITOS_DA_CORRIDA, sorteador } from './corrida.js';
-import { numeroDoTexto } from './temporada.js';
+import { numeroDoTexto } from './dias-da-corrida.js';
 
 /**
  * Contratos: 3 objetivos curtos ao mesmo tempo ("ganhe 3 posições em Spa",

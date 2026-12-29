@@ -96,11 +96,6 @@ export function premioDaCorrida(
   return corridasHoje < CORRIDAS_PREMIADAS_POR_DIA ? cheio : Math.ceil(cheio / 10);
 }
 
-/** O dia da conta de corridas, no fuso de Brasília (AAAA-MM-DD). */
-export function diaDaCorrida(agora: Date) {
-  return new Date(agora.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 /** O carro guardado pronto para correr, com as evoluções do inventário do dono. */
 export function carroParaCorrida(
   id: string,
@@ -379,34 +374,9 @@ export const respostaDoFimSchema = z.object({
 
 export type RespostaDoFimDTO = z.infer<typeof respostaDoFimSchema>;
 
-/** Pontos de quem corre valendo (a conta inteira fica em carros.ts: nunca cai de liga). */
-export const PONTOS_DA_VITORIA = 30;
-export const PONTOS_DA_DERROTA = 20;
-
 /** O adversário é sorteado entre quem tem pontos e nota parecidos. */
 export const FAIXA_DE_PONTOS = 150;
 export const FAIXA_DE_NOTA = 8;
-
-export const DIVISOES = [
-  { id: 'kart', nome: 'Kart', minimo: 0 },
-  { id: 'f4', nome: 'F4', minimo: 300 },
-  { id: 'f3', nome: 'F3', minimo: 600 },
-  { id: 'f2', nome: 'F2', minimo: 1000 },
-  { id: 'f1', nome: 'F1', minimo: 1500 },
-] as const;
-
-export type Divisao = (typeof DIVISOES)[number];
-
-export function divisaoDosPontos(pontos: number): Divisao {
-  return [...DIVISOES].reverse().find((divisao) => pontos >= divisao.minimo) ?? DIVISOES[0];
-}
-
-/** Quanto falta para a próxima divisão (null na F1). */
-export function proximaDivisao(pontos: number) {
-  const proxima = DIVISOES.find((divisao) => divisao.minimo > pontos);
-
-  return proxima ? { divisao: proxima, faltam: proxima.minimo - pontos } : null;
-}
 
 /** Uma corrida guardada, aberta para qualquer um ver o replay. */
 export const corridaGuardadaSchema = z.object({

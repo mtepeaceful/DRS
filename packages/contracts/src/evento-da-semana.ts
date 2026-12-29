@@ -1,5 +1,5 @@
 import type { BauDeCorrida, DiarioDTO, EventoGuardadoDTO } from './diario.js';
-import { semanaDoDesafio } from './temporada.js';
+import { semanaDoDesafio } from './dias-da-corrida.js';
 
 /**
  * O evento da semana: um tema por semana, igual para todo mundo, que soma nas

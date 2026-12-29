@@ -72,7 +72,9 @@
 .carro img {
   display: block;
   width: 100%;
+  max-width: 760px;
   height: auto;
+  margin: 24px auto;
 }
 
 @media (max-width: 760px) {

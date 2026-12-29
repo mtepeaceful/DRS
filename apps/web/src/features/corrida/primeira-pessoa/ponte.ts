@@ -1,6 +1,7 @@
 import type { CorridaAoVivoDTO, VoltaDaCorrida } from '@drs/contracts';
 import type { LeitorDoReplay } from '../ao-vivo/leitorDoReplay';
 import type { CenaDoPitPop } from '../ao-vivo/pitPop';
+import type { QuadroDaSessao } from '../ao-vivo/sessao-na-pista';
 import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 
 /**
@@ -16,6 +17,8 @@ export interface PonteDaPrimeiraPessoa {
   chuva: () => boolean;
   /** Parou de chover: quanto a pista ainda está molhada, de 1 a 0 (null: a chuva manda). */
   molhada?: () => number | null;
+  /** Só na classificação: onde cada carro está na sessão agora (sem isto, é a corrida). */
+  classificacao?: () => QuadroDaSessao;
   /** Os carros, a telemetria e os eventos: os mesmos do 2D (null enquanto não abriu). */
   simulacao?: () => SimulacaoDaTela | null;
   /** O 3D está na tela? Escondido, ele fica carregado e não desenha. */
@@ -29,8 +32,8 @@ export interface PonteDaPrimeiraPessoa {
   apertarPorca?: () => boolean;
   /** Uma tecla da corrida (motor, box, pausa...) apertada com o foco dentro do 3D. */
   tecla?: (evento: KeyboardEvent) => void;
-  /** O 3D avisa quando os carros carregaram. */
-  aoFicarPronto?: () => void;
+  /** O 3D avisa quando os carros carregaram, e quais: no nível leve nem todo rival tem modelo. */
+  aoFicarPronto?: (comModelo: readonly number[]) => void;
   /** O carro em que a câmera está (null = o seu); o mesmo do 2D. */
   foco?: () => number | null;
   /** O 3D pede para focar outro carro (setas da barra de câmeras). */

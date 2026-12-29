@@ -9,6 +9,19 @@ import { nomeDoAtributo } from './cartas';
 
 /** O número de cada piloto, que vira a arte do token. */
 export const NUMEROS_DOS_PILOTOS: Record<string, number> = {
+  novato: 0,
+  stroll: 18,
+  ocon: 31,
+  colapinto: 43,
+  perez: 11,
+  bottas: 77,
+  lawson: 30,
+  lindblad: 41,
+  hadjar: 6,
+  hulkenberg: 27,
+  bortoleto: 5,
+  antonelli: 12,
+  alonso: 14,
   gasly: 10,
   albon: 23,
   sainz: 55,

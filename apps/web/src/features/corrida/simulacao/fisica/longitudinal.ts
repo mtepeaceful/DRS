@@ -16,6 +16,9 @@ const PEDAL = 0.35;
 /** Na largada o motor da corrida sai quase lançado: a arrancada é mais forte para não ficar longe. */
 const LARGADA = 1.7;
 
+/** Por mais corajoso que seja o piloto, ele conta com menos que o freio inteiro. */
+const FREIO_CONTADO = 0.98;
+
 /** O arrasto do ar (m/s²): no fim da reta come quase toda a potência. */
 export const arrasto = (mapa: MapaDaPista, v: number) =>
   (POTENCIA / (MASSA * mapa.topo)) * 0.85 * (v / mapa.topo) ** 2;
@@ -35,14 +38,29 @@ export interface Condicao {
   /** Metros longe do traçado ideal. */
   foraDaLinha: number;
   ousadia: number;
+  /** O que o piloto muda (1 = nada). */
+  piloto?: {
+    curva: number;
+    saida: number;
+    freada: number;
+    /** Quanto ele perde fora do traçado. */
+    foraDaLinha: number;
+  };
 }
 
 /** A velocidade que a curva aguenta para este carro, neste estado (m/s). */
 export function velocidadeDaCurva(mapa: MapaDaPista, i: number, c: Condicao) {
   const base = mapa.cornerTargetSpeed[i] ?? Infinity;
   if (base === Infinity) return Infinity;
-  const fora = PERDE_FORA_DA_LINHA * Math.min(1, c.foraDaLinha / 3.5);
-  return base * c.ritmo * (1 + PESO_DO_PNEU * (Math.sqrt(c.aderencia) - 1)) * (1 - fora);
+  const fora =
+    PERDE_FORA_DA_LINHA * Math.min(1, c.foraDaLinha / 3.5) * (c.piloto?.foraDaLinha ?? 1);
+  return (
+    base *
+    (c.piloto?.curva ?? 1) *
+    c.ritmo *
+    (1 + PESO_DO_PNEU * (Math.sqrt(c.aderencia) - 1)) *
+    (1 - fora)
+  );
 }
 
 /**
@@ -51,7 +69,9 @@ export function velocidadeDaCurva(mapa: MapaDaPista, i: number, c: Condicao) {
  * freada vem antes; no ataque o piloto conta com um pouco mais de freio.
  */
 export function velocidadeComFreada(mapa: MapaDaPista, s: number, v: number, c: Condicao) {
-  const freio = freadaMaxima(v, c.aderencia) * c.ousadia * 0.92;
+  const freio =
+    freadaMaxima(v, c.aderencia) *
+    Math.min(FREIO_CONTADO, c.ousadia * 0.92 * (c.piloto?.freada ?? 1));
   const olhar = (v * v) / (2 * Math.max(15, freio)) + 12;
   const trechos = Math.ceil(olhar / mapa.passo);
   const inicio = trechoDe(mapa, s);
@@ -113,6 +133,7 @@ export function acelerar(
   );
   const ar = arrasto(mapa, v);
   const freio = freadaMaxima(v, condicao.aderencia);
+  const saida = condicao.piloto?.saida ?? 1;
   const forca =
     aceleracaoMaxima(v, condicao.aderencia, p.potenciaExtra + 0.35 * pressa) *
     (p.largando ? LARGADA : 1);
@@ -120,7 +141,7 @@ export function acelerar(
   // Pé progressivo: o acelerador não vai do zero ao fundo de uma vez.
   const cheio = forca + ar;
   let throttle = Math.max(0, Math.min(1, (a + ar) / cheio));
-  throttle = Math.min(throttle, pedais.throttle + dt / PEDAL);
+  throttle = Math.min(throttle, pedais.throttle + (dt / PEDAL) * saida);
   a = a > -ar ? throttle * cheio - ar : a;
   pedais.throttle = throttle;
   pedais.brake = a < -ar ? Math.min(1, (-a - ar) / Math.max(1, freio - ar)) : 0;

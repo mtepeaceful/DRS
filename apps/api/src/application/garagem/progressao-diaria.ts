@@ -8,7 +8,10 @@ import {
   contratosDoDia,
   diaDaCorrida,
   estadoDaVaga,
-  type EstadoDoPilotoDTO,
+  type AtributoDoPiloto,
+  equiparToken,
+  subirAtributo,
+  tirarToken,
   girarRoleta,
   type GiroDTO,
   type IdDaCategoria,
@@ -38,7 +41,14 @@ import {
 import type { Carteira } from '../ports/carteira-repository.js';
 import type { CorridaRepository } from '../ports/corrida-repository.js';
 import { ErroDaGaragem } from './erro-da-garagem.js';
-import { type CarteiraNaHora, type Loja, segurarNoTeto, semCreditos, sorteSegura } from './loja.js';
+import {
+  comTrofeus,
+  type CarteiraNaHora,
+  type Loja,
+  segurarNoTeto,
+  semCreditos,
+  sorteSegura,
+} from './loja.js';
 
 /** O que uma ação muda: a carteira nova e, se for o caso, o baú aberto e o prêmio. */
 export interface Resultado {
@@ -54,11 +64,6 @@ interface Opcoes {
 
 function erro(codigo: string, mensagem: string) {
   return new ErroDaGaragem(409, codigo, mensagem);
-}
-
-function comTrofeus(inventario: InventarioDTO, quantos: number): InventarioDTO {
-  const piloto = pilotoDe(inventario);
-  return { ...inventario, piloto: { ...piloto, trofeus: piloto.trofeus + quantos } };
 }
 
 function comFragmentos(inventario: InventarioDTO, quantos: number): InventarioDTO {
@@ -283,16 +288,36 @@ export class ProgressaoDiaria {
     });
   }
 
-  /** Escolhe o token que corre (null: nenhum). */
-  usarToken(usuarioId: string, token: string | null) {
+  private async nivel(usuarioId: string) {
+    return nivelDoXp((await this.corridas?.progresso(usuarioId))?.xp ?? 0).nivel;
+  }
+
+  /** Põe um token num slot ou tira o que está nele (token null). */
+  async usarToken(usuarioId: string, token: string | null, slot?: number) {
+    const nivel = await this.nivel(usuarioId);
+
     return this.agir(usuarioId, (atual) => {
-      const piloto: EstadoDoPilotoDTO = { ...pilotoDe(atual.inventario) };
-      if (token !== null && !Object.hasOwn(piloto.tokens, token)) {
+      const antes = pilotoDe(atual.inventario);
+      if (token !== null && !Object.hasOwn(antes.tokens, token)) {
         throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
       }
 
-      if (token === null) delete piloto.emUso;
-      else piloto.emUso = token;
+      const piloto =
+        token === null ? tirarToken(antes, slot) : equiparToken(antes, nivel, token, slot);
+      if (!piloto) throw erro('SLOT_FECHADO', 'Esse lugar abre num nível mais alto.');
+      return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
+    });
+  }
+
+  /** Gasta pontos para subir 1 num atributo do piloto (null: devolve todos os pontos). */
+  async subirAtributo(usuarioId: string, atributo: AtributoDoPiloto | null) {
+    const nivel = await this.nivel(usuarioId);
+
+    return this.agir(usuarioId, (atual) => {
+      const antes = pilotoDe(atual.inventario);
+      const pontos = atributo === null ? {} : subirAtributo(nivel, antes.pontos ?? {}, atributo);
+      if (!pontos) throw erro('FALTAM_PONTOS', 'Faltam pontos. Suba de nível para ganhar mais.');
+      const piloto = { ...antes, pontos };
       return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
     });
   }

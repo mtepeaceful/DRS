@@ -37,8 +37,9 @@ import { LANE, PIT_L, pitDistEm } from './tracado3d';
 // (CorridaAoVivo e Classificacao), o mesmo relógio, o mesmo quadroDaCorrida,
 // a mesma parada no box (box.ts) e o mesmo Pit Pop.
 
-export const MODO = (FOTO ? 'corrida' : (q.get('modo') ?? 'corrida')) as
-  'corrida' | 'classificacao';
+export const MODO = (
+  DA_TELA?.classificacao ? 'classificacao' : FOTO ? 'corrida' : (q.get('modo') ?? 'corrida')
+) as 'corrida' | 'classificacao';
 export const EQUIPE = FOTO?.corrida.carros[VOCE]?.equipe ?? q.get('equipe') ?? 'mclaren';
 export const SEMENTE = Number(q.get('semente') ?? '7');
 export const SESSAO = Math.max(0, Math.min(2, Number(q.get('sessao') ?? '3') - 1));

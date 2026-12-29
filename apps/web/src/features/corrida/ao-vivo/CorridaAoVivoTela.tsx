@@ -1273,9 +1273,10 @@ export function CorridaAoVivoTela({
           circuito: corrida.circuito,
           tempoDaVolta: corrida.tempoDaVolta,
           equipes,
-          carros: corrida.carros.map(({ equipe }, indice) => ({
+          carros: corrida.carros.map(({ equipe, modificadores }, indice) => ({
             equipe,
             veiculo: fotosDosCarros[indice]?.veiculo,
+            modificadores,
           })),
         }));
         const { ritmo: andando } = ultimoQuadro.current;

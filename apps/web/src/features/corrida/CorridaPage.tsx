@@ -6,6 +6,8 @@ import {
   nomeDaCategoria,
   carroDoMontado,
   diaDaCorrida,
+  type Dificuldade as NivelDosRivais,
+  divisaoDaCategoria,
   pisoDaLiga,
   pistaDoDia,
   quemCorre,
@@ -51,6 +53,8 @@ import { CartaoDaCorridaPausada } from './CorridaPausada';
 import { resumoDaPausada, useCorridaPausada } from './pausada';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import { ChipDoProgresso } from './Recompensas';
+import { Dificuldade } from './Dificuldade';
+import { PilotoDaLargada } from './PilotoDaLargada';
 import { type Largada, Preparacao } from './Preparacao';
 import { ResultadoFinal } from './ResultadoFinal';
 import styles from './Corrida.module.css';
@@ -252,6 +256,7 @@ export function CorridaPage() {
   });
   const [naPista, setNaPista] = useState<NaPista | null>(null);
   const [semClassificacao, setSemClassificacao] = useState(true);
+  const [dificuldade, setDificuldade] = useState<NivelDosRivais>('liga');
   const [fim, setFim] = useState<{ fim: FimDaCorridaDTO; abandonou: boolean } | null>(null);
   const [largando, setLargando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
@@ -385,7 +390,7 @@ export function CorridaPage() {
             ...largada,
             ...(modoDaVez === 'carreira' ? { clima: 'pista' as const } : {}),
             ...(modoDaVez === 'amigo' ? { apelido: apelidoDaVez } : {}),
-            ...(modoDaVez === 'treino' ? { classificacao: !semClassificacao } : {}),
+            ...(modoDaVez === 'treino' ? { classificacao: !semClassificacao, dificuldade } : {}),
           })
         : // Sem conta, o treino roda aqui mesmo, com as mesmas regras e sem créditos.
           naLargada &&
@@ -396,6 +401,7 @@ export function CorridaPage() {
               tamanho,
               ...largada,
               classificacao: !semClassificacao,
+              dificuldade,
             },
             await queryClient.fetchQuery(gridDaCorrida),
           ));
@@ -481,6 +487,20 @@ export function CorridaPage() {
           />
         </div>
       )}
+
+      {modo === 'treino' && (
+        <Dificuldade
+          escolhida={dificuldade}
+          aoEscolher={setDificuldade}
+          divisao={
+            conectado && naLargada
+              ? divisaoDaCategoria(carroDoMontado(naLargada)?.categoria ?? 'F1')
+              : null
+          }
+        />
+      )}
+
+      {conectado && carteira && <PilotoDaLargada carteira={carteira} />}
 
       {modo === 'treino' && personalizando && (
         <label className={styles.opcaoDeLinha}>

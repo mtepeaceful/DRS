@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { InventarioDTO } from './economia.js';
-import { pilotoDe } from './tokens.js';
+import { pilotoDe, TOKEN_INICIAL } from './tokens.js';
 import { VEICULOS, type VeiculoId } from './veiculos.js';
 
 /**
@@ -26,5 +26,7 @@ export function capaceteDoCarro(
   if (carro.capacete) return carro.capacete;
   const veiculo = carro.carro?.replace(/^carro:/, '');
   const deEpoca = veiculo && VEICULOS[veiculo as VeiculoId]?.categoria === 'F1';
-  return deEpoca ? null : (pilotoDe(inventario).emUso ?? null);
+  const { emUso } = pilotoDe(inventario);
+  // O Novato não tem capacete próprio.
+  return deEpoca || !emUso || emUso === TOKEN_INICIAL ? null : emUso;
 }

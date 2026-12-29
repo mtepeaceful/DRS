@@ -6,6 +6,7 @@ import {
   pedidoDeEvolucaoSchema,
   painelDiarioSchema,
   pedidoDaRaridadeSchema,
+  pedidoDoAtributoSchema,
   pedidoDoTokenSchema,
   respostaDiariaSchema,
   visualDoPerfilSchema,
@@ -209,7 +210,12 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
 
   acaoDiaria('evento', semCorpo, (id) => progressao.pegarEvento(id));
   acaoDiaria('girar', semCorpo, (id) => progressao.girar(id));
-  acaoDiaria('token', pedidoDoTokenSchema, (id, { token }) => progressao.usarToken(id, token));
+  acaoDiaria('token', pedidoDoTokenSchema, (id, { token, slot }) =>
+    progressao.usarToken(id, token, slot),
+  );
+  acaoDiaria('atributo', pedidoDoAtributoSchema, (id, { atributo }) =>
+    progressao.subirAtributo(id, atributo),
+  );
   acaoDiaria('visual', visualDoPerfilSchema, (id, visual) => progressao.usarVisual(id, visual));
 
   app.post(

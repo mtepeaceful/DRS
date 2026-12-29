@@ -29,13 +29,15 @@ export interface EstadoDoPneu {
  * Quanto do pneu o carro tem agora (1 = médio novo na temperatura certa). O tempo da
  * volta já vem do motor da corrida com o desgaste dentro: isto muda ONDE o carro perde
  * (freia antes, passa mais devagar no meio da curva), e não quanto perde na volta.
+ * `perdaNaChuva` é do piloto: quanto da falta de aderência no molhado ele sente (1 = toda).
  */
-export function aderencia(pneu: EstadoDoPneu, clima: Clima) {
+export function aderencia(pneu: EstadoDoPneu, clima: Clima, perdaNaChuva = 1) {
+  const daPista = FORA_DA_PISTA_DELE[clima](pneu.composto);
   const gasto = Math.min(1.2, Math.max(0, pneu.desgaste));
   const longe = (pneu.temperatura - TEMPERATURA.ideal) / 40;
   return (
     ADERENCIA[pneu.composto] *
-    FORA_DA_PISTA_DELE[clima](pneu.composto) *
+    (clima === 'seco' ? daPista : 1 - (1 - daPista) * perdaNaChuva) *
     (1 - 0.1 * gasto * gasto) *
     (1 - 0.04 * Math.min(1.5, longe * longe))
   );
@@ -49,12 +51,15 @@ export function esquentar(
   temperatura: number,
   carga: { gLateral: number; gLongitudinal: number; foraDaLinha: number; escorrega: number },
   dt: number,
+  /** Quanto este piloto esquenta o pneu (1 = normal). */
+  aquecimento = 1,
 ) {
   const trabalho =
-    Math.min(5, Math.abs(carga.gLateral)) * 9 +
-    Math.min(5, Math.abs(carga.gLongitudinal)) * 4 +
-    carga.foraDaLinha * 8 +
-    carga.escorrega * 90;
+    (Math.min(5, Math.abs(carga.gLateral)) * 9 +
+      Math.min(5, Math.abs(carga.gLongitudinal)) * 4 +
+      carga.foraDaLinha * 8 +
+      carga.escorrega * 90) *
+    aquecimento;
   const alvo = Math.min(TEMPERATURA.maxima, TEMPERATURA.ar + trabalho);
   // Esquenta mais rápido do que esfria.
   const ritmo = alvo > temperatura ? 0.12 : 0.05;

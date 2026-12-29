@@ -1,4 +1,4 @@
-import type { ModoDoMotor, VoltaDaCorrida } from '@drs/contracts';
+import type { ModificadoresDoPiloto, ModoDoMotor, VoltaDaCorrida } from '@drs/contracts';
 import type { PlanoDoPit } from '../../ao-vivo/pit-lane';
 import type { EventoDaSimulacao } from './eventos';
 
@@ -18,6 +18,8 @@ export interface ProvaDaSimulacao {
   vagas: readonly number[];
   /** O espaço que o carro ocupa (m). */
   porte: { comprimento: number; largura: number };
+  /** O piloto de cada carro, já resolvido (atributos, pontos e tokens); null = sem piloto. */
+  pilotos?: readonly (ModificadoresDoPiloto | null)[];
 }
 
 /** As mensagens internas, entre o cliente e o worker. */

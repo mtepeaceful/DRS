@@ -415,6 +415,7 @@ const propria =
         carros: DTO.carros.map((carro) => ({
           equipe: carro.equipe,
           veiculo: veiculoDaCorrida(carro).veiculo,
+          modificadores: carro.modificadores,
         })),
       });
 const simulacaoAgora = () => (DA_TELA ? (DA_TELA.simulacao?.() ?? null) : propria);

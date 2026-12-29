@@ -1,3 +1,4 @@
+import { dificuldadeSchema } from './dificuldade.js';
 import { recompensasDaCorridaSchema } from './recompensas.js';
 import { CATEGORIAS } from './categorias.js';
 import { aberturaSchema, oficinaDaCorridaSchema } from './oficina.js';
@@ -245,6 +246,8 @@ export const pedidoDeLargadaSchema = z.object({
   classificacao: z.boolean().optional(),
   /** O acerto do carro (asa, altura e suspensão); sem ele, a equipe acerta. */
   acerto: acertoDoCarroSchema.optional(),
+  /** Só no treino: a força dos rivais (sem: a da categoria do carro). */
+  dificuldade: dificuldadeSchema.optional(),
 });
 
 export type PedidoDeLargadaDTO = z.infer<typeof pedidoDeLargadaSchema>;

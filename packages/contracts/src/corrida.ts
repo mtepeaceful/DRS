@@ -1,3 +1,4 @@
+import type { ModificadoresDoPiloto } from './modificadores.js';
 import { z } from 'zod';
 import { textoDosDecalquesSchema } from './decalques.js';
 import { textoDoCapaceteSchema } from './capacete.js';
@@ -391,6 +392,8 @@ export interface CarroNaCorrida {
   kit?: string | undefined;
   /** O capacete do piloto (veja capacete.ts), também só para a tela. */
   capacete?: string | undefined;
+  /** O piloto resolvido: atributos, pontos e tokens (modificadores.ts). */
+  modificadores?: ModificadoresDoPiloto | undefined;
 }
 
 export type TipoDeEvento =

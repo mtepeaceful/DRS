@@ -1676,7 +1676,7 @@ function quadro(agora: number) {
   }
   const dt = GRAVAR
     ? Number(q.get('acelera') ?? '1') / 30
-    : Math.min(0.05, (agora - ultimo) / 1000);
+    : Math.min(0.05, Math.max(0, agora - ultimo) / 1000);
   if (MEDIR) tempos.push(agora - ultimo);
   ultimo = agora;
   decorrido += dt;

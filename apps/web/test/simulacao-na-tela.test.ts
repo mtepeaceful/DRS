@@ -216,7 +216,9 @@ describe('o treino sem conta', () => {
     const corrida = await treino('largar', carroDeTeste, pedido, gridDeReserva());
     expect(corrida?.carros).toHaveLength(23);
     let largada = null;
-    for (let k = 0; k < 3; k += 1) ({ largada } = await treino('classificar', null));
+    for (let k = 0; k < 6; k += 1) ({ largada } = await treino('classificar', null));
+    // A ação na última volta ainda muda o grid.
+    expect((await treino('agir', { bateria: null, freada: 0 })).largada).not.toBeNull();
     expect(largada).not.toBeNull();
     await expect(treino('classificar', null)).rejects.toThrow('já acabou');
     await treino('reagir', 0.2);

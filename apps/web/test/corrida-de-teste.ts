@@ -218,7 +218,7 @@ export function servidorDeCorrida(
       const reacao = (await request.json()) as { reacao: number | null; queimou: boolean };
       pedidos.reacao = reacao;
       const valeu = reacao.queimou ? -1 : reacao.reacao;
-      atual.pedido = { ...atual.pedido, luzes: { reacoes: { 0: valeu } } };
+      atual.pedido = { ...atual.pedido, luzes: { reacoes: { 0: valeu }, facil: true } };
       recomecar();
       return HttpResponse.json({
         reacao: valeu !== null && valeu < 0 ? null : valeu,

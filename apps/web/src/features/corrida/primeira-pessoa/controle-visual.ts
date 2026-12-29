@@ -16,7 +16,7 @@ import { animarFloresta } from './floresta';
 import { animarAmbiente } from './ambientacao';
 import { animarChuva, spray } from './chuva';
 import { animarRastros } from './rastros';
-import { animarFaiscas } from './efeitos-do-carro';
+import { animarFaiscas } from './faiscas-do-assoalho';
 import {
   acertoPeloClima,
   carroNitido,

@@ -55,6 +55,11 @@ export interface PosicaoNaTela {
  * arrancam das vagas neste tempo e cruzam a linha no tempo da volta 0.
  */
 export const ARRANQUE = 1.2;
+/**
+ * Só com a largada na mão (a 1ª volta ainda não chegou), os carros seguem no
+ * ritmo normal da pista por até este tempo (s): ninguém para no meio da arrancada.
+ */
+export const FOLGA_DA_LARGADA = 8;
 /** Vagas à frente da linha em que o carro já está no traçado (sai do lado da vaga). */
 const FUSAO_DO_GRID = 5;
 /** Mas nunca menos que isto da volta (~1,5%): sai da vaga e entra no traçado sem tranco. */
@@ -157,6 +162,10 @@ export function posicaoNoRelogio(
     const progresso = -vaga.atras * (1 - s * s);
     const lado = ladoNoGrid(vaga, progresso, grid?.vaga ?? 0);
     return { progresso, noBox: false, ativo: true, ...(lado ? { noGrid: lado } : {}) };
+  }
+  // A 1ª volta ainda não chegou (esperando a reação ou a rede): segue como ela seria em média.
+  if (voltas.length === 1) {
+    return naPista(0, Math.min(1, (t - largada) / tempoDaVolta), { noBox: false, ativo: true });
   }
 
   for (let volta = 1; volta < voltas.length; volta += 1) {
@@ -579,7 +588,8 @@ export function limiteDoRelogio(voltas: readonly VoltaDaCorrida[]) {
   const tempos = ultima.carros
     .map((carro) => carro.tempo)
     .filter((tempo): tempo is number => tempo !== null);
-  return tempos.length > 0 ? Math.min(...tempos) : 0;
+  const limite = tempos.length > 0 ? Math.min(...tempos) : 0;
+  return voltas.length === 1 ? limite + FOLGA_DA_LARGADA : limite;
 }
 
 /** O fim da corrida: quando o último carro na pista cruza a linha. */

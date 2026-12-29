@@ -4,6 +4,7 @@ import {
   TETO_DE_CREDITOS_DAS_CONQUISTAS,
 } from '@drs/contracts';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import { NOMES_DAS_CONQUISTAS, NOMES_DAS_MISSOES } from './textosDasRecompensas';
 import styles from './Recompensas.module.css';
@@ -13,6 +14,12 @@ const TEXTOS = {
     titulo: 'Recompensas',
     combo: (combo: number) => `Combo máximo ×${combo}`,
     xp: (xp: number) => `+${xp} XP`,
+    chegada: 'Resultado da corrida',
+    limpas: (n: number) => (n === 1 ? '1 volta sem erro' : `${n} voltas sem erro`),
+    pontos: (n: number) => `+${n} pontos de piloto`,
+    slot: 'Novo slot de token aberto!',
+    trofeus: (n: number) => (n === 1 ? '+1 troféu para a roleta' : `+${n} troféus para a roleta`),
+    usar: 'Usar agora',
     missaoFeita: 'Missão do dia',
     sequencia: (dias: number) => `${dias} ${dias === 1 ? 'dia seguido' : 'dias seguidos'}!`,
     nivel: (nivel: number) => `Nível ${nivel}`,
@@ -23,6 +30,12 @@ const TEXTOS = {
     titulo: 'Rewards',
     combo: (combo: number) => `Best combo ×${combo}`,
     xp: (xp: number) => `+${xp} XP`,
+    chegada: 'Race result',
+    limpas: (n: number) => (n === 1 ? '1 clean lap' : `${n} clean laps`),
+    pontos: (n: number) => `+${n} driver points`,
+    slot: 'New token slot open!',
+    trofeus: (n: number) => (n === 1 ? '+1 trophy for the wheel' : `+${n} trophies for the wheel`),
+    usar: 'Use now',
     missaoFeita: 'Daily mission',
     sequencia: (dias: number) => `${dias}-day streak!`,
     nivel: (nivel: number) => `Level ${nivel}`,
@@ -36,7 +49,7 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
   const t = useTextos(TEXTOS);
   const conquistas = useTextos(NOMES_DAS_CONQUISTAS);
   const missoes = useTextos(NOMES_DAS_MISSOES);
-  const { progresso, nivelAntes } = recompensas;
+  const { progresso, nivelAntes, resultado, limpas, piloto } = recompensas;
   const subiu = progresso.nivel > nivelAntes;
   const porcentagem = Math.round((progresso.noNivel / progresso.paraOProximo) * 100);
   // A barra enche depois de aparecer (de zero, se subiu de nível).
@@ -57,8 +70,20 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
           <strong>{t.xp(recompensas.xp)}</strong>
         </span>
       </p>
-      {recompensas.conquistas.length > 0 && (
+      {(recompensas.conquistas.length > 0 || resultado || limpas) && (
         <ul className={styles.conquistas}>
+          {resultado && (
+            <li>
+              <span>{t.chegada}</span>
+              <span className={styles.valor}>{t.xp(resultado.xp)}</span>
+            </li>
+          )}
+          {limpas && limpas.voltas > 0 && (
+            <li>
+              <span>{t.limpas(limpas.voltas)}</span>
+              <span className={styles.valor}>{t.xp(limpas.xp)}</span>
+            </li>
+          )}
           {recompensas.conquistas.map((item) => (
             <li key={item.tipo}>
               <span>
@@ -98,6 +123,16 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
           {progresso.noNivel}/{progresso.paraOProximo} XP
         </span>
       </div>
+      {piloto && (piloto.pontos > 0 || piloto.slots > 0 || piloto.trofeus > 0) && (
+        <div className={styles.doPiloto}>
+          <ul>
+            {piloto.pontos > 0 && <li>{t.pontos(piloto.pontos)}</li>}
+            {piloto.slots > 0 && <li>{t.slot}</li>}
+            {piloto.trofeus > 0 && <li>{t.trofeus(piloto.trofeus)}</li>}
+          </ul>
+          <Link to="/oficina?aba=pilotos">{t.usar} →</Link>
+        </div>
+      )}
       {semCreditos && <p className={styles.teto}>{t.teto}</p>}
     </div>
   );

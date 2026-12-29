@@ -262,7 +262,7 @@ describe('sala ao vivo', () => {
     const reacoes = await anfitriao.esperar('reacoes');
     expect(reacoes.reacoes).toEqual([
       { carro: 0, reacao: null, queimou: true, ganho: 0 },
-      { carro: 1, reacao: 0.25, queimou: false, ganho: 0 },
+      { carro: 1, reacao: 0.25, queimou: false, ganho: 0.3 },
     ]);
     expect(recebidasDe(anfitriao).some((m) => m.tipo === 'volta')).toBe(false);
 

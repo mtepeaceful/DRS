@@ -569,6 +569,9 @@ interface Props {
   largada?: LargadaNaTela | undefined;
 }
 
+/** Depois que o painel das luzes sai, o Espaço não pausa por este tempo (ms). */
+const ESPACO_DEPOIS_DAS_LUZES = 3000;
+
 export interface LargadaNaTela {
   painel: ReactNode;
   arrancou: boolean;
@@ -670,6 +673,15 @@ export function CorridaAoVivoTela({
   useEffect(() => {
     noGrid.current = { parado: esperandoAsLuzes, semReacao: esperandoAReacao };
   }, [esperandoAsLuzes, esperandoAReacao]);
+  // Logo depois das luzes, o Espaço ainda é de quem apertou tarde para largar (o Esc pausa).
+  const nasLuzes = Boolean(largada);
+  const espacoPausaDesde = useRef(0);
+  useEffect(() => {
+    if (!nasLuzes) return;
+    return () => {
+      espacoPausaDesde.current = performance.now() + ESPACO_DEPOIS_DAS_LUZES;
+    };
+  }, [nasLuzes]);
   const pedindo = useRef(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const caixa = useRef<HTMLDivElement | null>(null);
@@ -1119,8 +1131,9 @@ export function CorridaAoVivoTela({
     const ritmo = ritmoDaTela();
 
     const passo = (agora: number) => {
-      const segundos = Math.min(0.25, (agora - anterior) / 1000);
-      anterior = agora;
+      // O quadro pode ter começado antes de o laço recomeçar (pausa, velocidade): o relógio não volta.
+      const segundos = Math.min(0.25, Math.max(0, (agora - anterior) / 1000));
+      anterior = Math.max(anterior, agora);
       const todas = voltas.current.length - 1 >= total;
       const limite = todas ? fimDoRelogio(voltas.current) : limiteDoRelogio(voltas.current);
 
@@ -1205,9 +1218,10 @@ export function CorridaAoVivoTela({
           circuito: corrida.circuito,
           tempoDaVolta: corrida.tempoDaVolta,
           equipes,
-          carros: corrida.carros.map(({ equipe }, indice) => ({
+          carros: corrida.carros.map(({ equipe, modificadores }, indice) => ({
             equipe,
             veiculo: fotosDosCarros[indice]?.veiculo,
+            modificadores,
           })),
         }));
         const { ritmo: andando } = ultimoQuadro.current;
@@ -2274,6 +2288,9 @@ export function CorridaAoVivoTela({
         // Espaço num botão aperta o botão; fora dele, pausa.
         if (tecla === ' ' && alvo?.tagName === 'BUTTON') return;
         evento.preventDefault();
+        // Tecla segurada não pausa e despausa sem parar, e o Espaço de quem largou tarde não pausa.
+        if (evento.repeat) return;
+        if (tecla === ' ' && performance.now() < espacoPausaDesde.current) return;
         setPausado((valor) => !valor);
         return;
       }

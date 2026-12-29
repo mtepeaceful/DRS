@@ -28,6 +28,7 @@ import {
   type EstadoDaSalaDTO,
   type FaseDaSala,
   type FimDaCorridaDTO,
+  type InventarioDTO,
   JANELA_DA_REACAO,
   juntarDecisao,
   semAParada,
@@ -47,7 +48,7 @@ import {
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { LargadaGuardada } from '../ports/corrida-repository.js';
-import type { Corridas, Relogio } from './corridas.js';
+import { comOPiloto, type Corridas, type Relogio } from './corridas.js';
 
 /** Os tempos da classificação e das luzes na sala, em ms (menores nos testes). */
 export interface TemposDaSala {
@@ -569,7 +570,9 @@ export class Salas {
         naoPronto.apelido,
       );
     }
+    const inventarios = new Map<string, InventarioDTO>();
     for (const jogador of sala.jogadores) {
+      inventarios.set(jogador.usuarioId, await this.corridas.inventarioDe(jogador.usuarioId));
       try {
         await this.corridas.conferirLimiteDoDia(jogador.usuarioId);
       } catch {
@@ -599,14 +602,24 @@ export class Salas {
     const semente = novaSemente(this.relogio.sortear);
     const voltas = voltasDaCorrida(sala.configuracao.circuito, sala.configuracao.tamanho);
     const clima = sala.configuracao.clima;
-    const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
+    const climas = climasDaCorrida(semente, circuito, voltas, clima);
+    const climaDaLargada = climas[0] ?? 'seco';
+    const chove = climas.some((daVolta) => daVolta !== 'seco');
 
     const carros: CarroNaLargada[] = [];
     const tela: CarroNaTela[] = [];
     const indices = new Map<string, number>();
     const apelidos = new Map<string, string>();
     for (const jogador of sala.jogadores) {
-      const carro = paraLargada(jogador.largada as CarroNaCorrida, jogador.pneu, jogador.motor);
+      const carro = paraLargada(
+        comOPiloto(
+          jogador.largada as CarroNaCorrida,
+          inventarios.get(jogador.usuarioId) ?? null,
+          chove,
+        ),
+        jogador.pneu,
+        jogador.motor,
+      );
       indices.set(jogador.usuarioId, carros.length);
       apelidos.set(jogador.usuarioId, jogador.apelido);
       carros.push(carro);
@@ -623,7 +636,7 @@ export class Salas {
       tela.push(oficial.tela);
     }
 
-    const largada: LargadaGuardada = { grid: null, reacoes: {} };
+    const largada: LargadaGuardada = { grid: null, reacoes: {}, facil: true };
     const jogadores = [...indices.values()];
     const pedido = { semente, circuito, voltas, carros, clima, jogadores };
     const motor = new CorridaAoVivo(pedido);
@@ -680,7 +693,7 @@ export class Salas {
       clima: corrida.clima,
       ...(largada.grid ? { grid: largada.grid } : {}),
       ...(largada.jogos ? { jogosGuardados: largada.jogos } : {}),
-      luzes: { reacoes: largada.reacoes },
+      luzes: { reacoes: largada.reacoes, facil: largada.facil },
       jogadores: [...corrida.indices.values()],
     };
   }
@@ -863,7 +876,7 @@ export class Salas {
       return {
         carro,
         reacao: reacao !== null && reacao < 0 ? null : reacao,
-        ...efeitoDaReacao(reacao),
+        ...efeitoDaReacao(reacao, preparo.largada.facil ?? false),
       };
     });
     this.paraTodos(sala, { tipo: 'reacoes', reacoes, largada });
@@ -1038,6 +1051,7 @@ export class Salas {
         jogadores,
         porCarro: corrida.porCarro,
         chegada: corrida.motor.chegada,
+        historico: corrida.motor.historico,
         largada: corrida.preparo.largada,
       })
       .catch(() => new Map<string, FimDaCorridaDTO>());

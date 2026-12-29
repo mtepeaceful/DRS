@@ -41,6 +41,8 @@ export interface LargadaGuardada {
   rivalDoDia?: number;
   /** Os créditos desse bônus, combinados na largada. */
   bonusDoRival?: number;
+  /** Largou com até 0,6 s para acertar (sem isto, a regra de antes de 29/12). */
+  facil?: boolean;
 }
 
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */

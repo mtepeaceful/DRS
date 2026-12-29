@@ -201,11 +201,25 @@ describe('luzes da largada', () => {
     expect(efeitoDaReacao(null)).toEqual({ ganho: 0, queimou: false });
     expect(efeitoDaReacao(0.05).queimou).toBe(true);
     expect(efeitoDaReacao(-1).queimou).toBe(true);
-    expect(efeitoDaReacao(0.1).ganho).toBeCloseTo(0.3, 5);
-    expect(efeitoDaReacao(0.15).ganho).toBeCloseTo(0.15, 5);
-    expect(efeitoDaReacao(0.3).ganho).toBe(0);
-    expect(efeitoDaReacao(0.55).ganho).toBeCloseTo(-0.2, 5);
+    for (const reacao of [0.1, 0.35, 0.6]) expect(efeitoDaReacao(reacao).ganho).toBe(0.3);
+    expect(efeitoDaReacao(0.8).ganho).toBeCloseTo(-0.2, 5);
     expect(efeitoDaReacao(2).ganho).toBeCloseTo(-0.5, 5);
+  });
+
+  it('a regra de antes continua nas corridas antigas e nos outros pilotos', () => {
+    expect(efeitoDaReacao(0.1, false).ganho).toBeCloseTo(0.3, 5);
+    expect(efeitoDaReacao(0.15, false).ganho).toBeCloseTo(0.15, 5);
+    expect(efeitoDaReacao(0.3, false).ganho).toBe(0);
+    expect(efeitoDaReacao(0.55, false).ganho).toBeCloseTo(-0.2, 5);
+
+    const tempos = (facil?: boolean) => {
+      const corrida = new CorridaAoVivo({ ...pedido, luzes: { reacoes: { 0: 0.55 }, facil } });
+      corrida.largada();
+      return corrida.proximaVolta(new Map()).carros.map(({ tempo }) => tempo ?? 0);
+    };
+    const antiga = tempos();
+    const nova = tempos(true);
+    expect(nova[0]).toBeLessThan(antiga[0] ?? 0);
   });
 
   it('largada queimada: aviso na 1ª volta e 5 s no fim', () => {

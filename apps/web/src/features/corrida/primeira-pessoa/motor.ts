@@ -123,7 +123,9 @@ import { type Sensacao, sentir, tremida } from './sensacao';
 import { abrirSimulacao } from '../simulacao/cliente/na-tela';
 import type { CarroNaSimulacao } from '../simulacao/contrato/snapshot';
 import { veiculoDaCorrida } from '../ao-vivo/veiculo2d';
-import { animarCarro, faiscaEm, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
+import { animarCarro, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
+import { faiscaEm } from './faiscas-do-assoalho';
+import { compressaoEm } from './raspadas';
 import { POSES, camera, focoDaCamera, orbita } from './cameras';
 import { espacoDoDrone, lenteDaBeira, lugarNaBeira } from './beira-da-pista';
 import { mexerCabeca, novaCabeca } from './capacete';
@@ -416,6 +418,7 @@ const propria =
         carros: DTO.carros.map((carro) => ({
           equipe: carro.equipe,
           veiculo: veiculoDaCorrida(carro).veiculo,
+          modificadores: carro.modificadores,
         })),
       });
 const simulacaoAgora = () => (DA_TELA ? (DA_TELA.simulacao?.() ?? null) : propria);
@@ -1055,7 +1058,7 @@ function rastroDoErro(c: Carro3D, kmh: number, dt: number) {
   if (e.faisca) {
     const l = Math.sign(c.naPista ?? 1) || 1;
     const p = roda(0.4, -l * 1);
-    for (let k = 0; k < 6; k += 1) faiscaEm(p.x, p.y + 0.35, p.z, vx, vz);
+    for (let k = 0; k < 14; k += 1) faiscaEm(p.x, p.y + 0.35, p.z, vx, vz);
   }
 }
 
@@ -1181,8 +1184,9 @@ function moverCarro(
   c.noPit = Boolean(pit);
   colocar(c, x, z, sPista, rumo, ds, dt, kmh, emCurva, sim);
   // Compressão: o carro no fundo de uma descida/ondulação (a pista sobe dos dois lados).
-  const compressao = pit ? 0 : alturaEm(sPista - 12) + alturaEm(sPista + 12) - 2 * alturaEm(sPista);
-  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao, sim?.bateria);
+  const compressao = pit ? 0 : compressaoEm(alturaEm, sPista);
+  const raspa = !pit && veiculoDoModelo(c.modelo).categoria !== 'KART';
+  animarCarro(c, c.gLong ?? 0, kmh, dt, compressao, sPista, raspa, sim?.bateria);
   // Zebra: a roda de um lado sobe e desce nos dentes (a carroceria rola e quica,
   // como nos vídeos onboard).
   if (!calmo) {

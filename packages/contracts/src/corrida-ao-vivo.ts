@@ -59,6 +59,7 @@ import {
   piorConsertavel,
   tempoDoConserto,
 } from './pecas-na-corrida.js';
+import { type ModificadoresDoPiloto, modificadoresSchema, noPico } from './modificadores.js';
 import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
@@ -865,6 +866,11 @@ export interface CarroNaLargada {
   capacete?: string | undefined;
   /** O veículo especial (kart, carro histórico). Sem ele: o F1 de 2026 da equipe. Só para a tela. */
   veiculo?: VeiculoId | undefined;
+  /**
+   * O piloto resolvido (atributos, tokens e o nível da IA). Sem ele (corridas
+   * antigas), valem só as notas do piloto, como antes.
+   */
+  modificadores?: ModificadoresDoPiloto | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -882,6 +888,7 @@ export const carroNaLargadaSchema = z.object({
   adesivos: textoDosDecalquesSchema.optional(),
   kit: textoDoKitSchema.optional(),
   capacete: textoDoCapaceteSchema.optional(),
+  modificadores: modificadoresSchema.optional(),
 });
 
 /** Como cada carro termina uma volta. */
@@ -1072,6 +1079,8 @@ export const carroNaTelaSchema = z.object({
       asa: z.number().int().min(1).max(5).optional(),
     })
     .optional(),
+  /** O piloto resolvido, que a física do Worker usa. Corridas antigas não têm. */
+  modificadores: modificadoresSchema.optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -1144,6 +1153,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
           },
         }
       : {}),
+    ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
   };
 }
 
@@ -1195,8 +1205,8 @@ export function ganhoDoAcerto(montagem: Montagem | undefined, circuito: Circuito
 }
 
 /** Segundos perdidos por volta com o pneu gasto: pouco até 75%, muito depois. */
-export function perdaDoDesgaste(desgaste: number) {
-  return desgaste * 0.012 + Math.max(0, desgaste - 75) * 0.09;
+export function perdaDoDesgaste(desgaste: number, penhasco = 1) {
+  return desgaste * 0.012 + Math.max(0, desgaste - 75) * 0.09 * penhasco;
 }
 
 /** A capacidade da bateria, que cresce com o atributo energia. */
@@ -1221,9 +1231,25 @@ export function climasDaCorrida(
   );
 }
 
+/** As notas que o motor usa: as dos atributos resolvidos, quando o carro tem. */
+function notasNaCorrida({ piloto, modificadores }: CarroNaLargada): NotasDoPiloto {
+  const notas = piloto?.notas ?? NOTAS_NEUTRAS;
+  if (!modificadores) return notas;
+  const { pace, overtaking, control, tyreManagement } = modificadores.stats;
+  return {
+    ritmo: pace,
+    ataque: overtaking,
+    consistencia: control,
+    largada: notas.largada,
+    pneus: tyreManagement,
+  };
+}
+
 interface Piloto {
   carro: CarroNaLargada;
   notas: NotasDoPiloto;
+  /** O piloto resolvido (null nas corridas antigas). */
+  mods: ModificadoresDoPiloto | null;
   /** Quem divide o box: a equipe nos oficiais, o próprio carro nos de usuário. */
   box: string;
   tempo: number | null;
@@ -1249,6 +1275,18 @@ interface Piloto {
   acerto: ReturnType<typeof efeitoDoAcerto> | null;
   /** Overtake de 11 s ligado: de quando até quando, no tempo de corrida. */
   overtake: readonly [number, number] | null;
+}
+
+function errosNaChuva({ mods }: Piloto, clima: Clima) {
+  return clima === 'seco' ? 1 : (mods?.vezes.errosNaChuva ?? 1);
+}
+
+/** O peso de cada erro pequeno para este piloto (travada, saída larga, zebra). */
+function pesosDosDeslizes(mods: ModificadoresDoPiloto | null) {
+  if (!mods) return { lista: DESLIZES_PEQUENOS.map(({ peso }) => peso), soma: 1, total: 1 };
+  const lista = DESLIZES_PEQUENOS.map(({ tipo, peso }) => peso * mods.vezes[tipo]);
+  const soma = lista.reduce((a, b) => a + b, 0);
+  return { lista, soma, total: soma * mods.vezes.erros };
 }
 
 /** Um incidente da volta, para decidir a bandeira. */
@@ -1355,8 +1393,10 @@ export interface PedidoDaCorridaAoVivo {
    * As luzes da largada: o tempo de reação de quem joga, pelo índice do carro
    * (null = não apertou, conta como largada média; negativo = queimou). Os
    * outros carros reagem pela sorte. Sem isto (corridas antigas), não conta.
+   * `facil`: quem joga tem até 0,6 s para acertar (sem isto, a regra antiga).
    */
-  luzes?: { reacoes: Readonly<Record<string, number | null>> } | undefined;
+  luzes?:
+    { reacoes: Readonly<Record<string, number | null>>; facil?: boolean | undefined } | undefined;
 }
 
 /** O pneu da largada pelos jogos que sobraram: o desgaste inicial (%) e o quanto gasta por volta. */
@@ -1371,13 +1411,28 @@ export const REACAO_MINIMA = 0.1;
 /** A punição da largada queimada, somada ao tempo no fim da corrida. */
 export const PUNICAO_DA_LARGADA = 5;
 
+/** Até aqui (s) depois de apagarem as luzes, quem joga acertou a largada. */
+export const JANELA_DA_LARGADA = 0.6;
+/** O que a largada certa ganha na 1ª volta (s). */
+export const GANHO_DA_LARGADA = 0.3;
+
 /**
- * O efeito da reação às luzes: até 0,3 s ganhos abaixo de 0,2 s, nada entre
- * 0,2 e 0,35 s, até 0,5 s perdidos depois disso; antes de 0,1 s, queimou.
+ * O efeito da reação às luzes: até 0,6 s ganha 0,3 s; mais devagar perde aos
+ * poucos, até 0,5 s; antes de 0,1 s, queimou. Os outros pilotos e as corridas
+ * antigas (`facil` falso) seguem a regra de antes: até 0,3 s ganhos abaixo de
+ * 0,2 s, nada entre 0,2 e 0,35 s, até 0,5 s perdidos depois disso.
  */
-export function efeitoDaReacao(reacao: number | null): { ganho: number; queimou: boolean } {
+export function efeitoDaReacao(
+  reacao: number | null,
+  facil = true,
+): { ganho: number; queimou: boolean } {
   if (reacao === null) return { ganho: 0, queimou: false };
   if (reacao < REACAO_MINIMA) return { ganho: 0, queimou: true };
+  if (facil) {
+    if (reacao <= JANELA_DA_LARGADA) return { ganho: GANHO_DA_LARGADA, queimou: false };
+    const perdeu = Math.round((reacao - JANELA_DA_LARGADA) * 1000) / 1000;
+    return { ganho: -Math.min(0.5, perdeu), queimou: false };
+  }
   if (reacao < 0.2)
     return { ganho: Math.round(((0.2 - reacao) / 0.1) * 0.3 * 1000) / 1000, queimou: false };
   if (reacao <= 0.35) return { ganho: 0, queimou: false };
@@ -1489,7 +1544,8 @@ export class CorridaAoVivo {
       const jogo = pneuDaLargada(pedido.jogosGuardados?.[indiceDoCarro]);
       return {
         carro,
-        notas: carro.piloto?.notas ?? NOTAS_NEUTRAS,
+        notas: notasNaCorrida(carro),
+        mods: carro.modificadores ?? null,
         box: carro.id.startsWith('oficial:') ? `equipe:${carro.equipe}` : `carro:${carro.id}`,
         tempo: 0,
         composto: carro.pneu,
@@ -1754,9 +1810,10 @@ export class CorridaAoVivo {
     if (!piloto || piloto.tempo === null) return null;
     const volta = this.volta + 1;
     const pneu = this.pneuDoCarro(indice);
-    return multiplicadorDeRisco({
+    const clima = this.climaDaVolta(volta);
+    const risco = multiplicadorDeRisco({
       consistencia: piloto.notas.consistencia,
-      clima: this.climaDaVolta(volta),
+      clima,
       composto: pneu?.composto ?? piloto.composto,
       desgaste: pneu?.desgaste ?? 0,
       distancia: this.distanciaAteAFrente(indice),
@@ -1767,6 +1824,7 @@ export class CorridaAoVivo {
       tracao: piloto.carro.atributos.tracao,
       dano: piloto.dano,
     });
+    return risco * errosNaChuva(piloto, clima);
   }
 
   private momento(volta: number): FatoresDeRisco['momento'] {
@@ -1898,6 +1956,13 @@ export class CorridaAoVivo {
     );
   }
 
+  /** O que a reação fez com a largada: a janela maior é só de quem joga. */
+  private efeitoDaLargada(indice: number) {
+    const { luzes } = this.pedido;
+    const facil = Boolean(luzes?.facil) && String(indice) in (luzes?.reacoes ?? {});
+    return efeitoDaReacao(this.reacao(indice), facil);
+  }
+
   /** O ritmo do carro com o piloto, numa volta com este clima. */
   private ritmo(piloto: Piloto, clima: Clima) {
     const { atributos } = piloto.carro;
@@ -1912,6 +1977,17 @@ export class CorridaAoVivo {
         }
       : atributos;
     const carro = ritmoDoCarro(naReta, pesosDeRitmo(this.pedido.circuito, clima));
+    const { mods } = piloto;
+    if (mods) {
+      const { ritmo, chuva, pico } = mods.soma;
+      const bateria = piloto.bateria / piloto.capacidade;
+      return (
+        carro +
+        ritmo +
+        chuva * CHUVA_NOS_PESOS[clima] +
+        (pico && noPico(piloto.desgaste / 100, bateria) ? pico : 0)
+      );
+    }
     const doPiloto = (piloto.notas.ritmo - 50) * RITMO_POR_PONTO_DO_PILOTO;
     // Na chuva, errar pouco vale ritmo.
     const naChuva = (piloto.notas.consistencia - 50) * 0.03 * CHUVA_NOS_PESOS[clima];
@@ -2099,7 +2175,10 @@ export class CorridaAoVivo {
 
   /** O desgaste por volta de um pneu, neste clima, com este piloto. */
   private desgastePorVolta(piloto: Piloto, composto: Composto, clima: Clima) {
-    const cuidado = 1 - (piloto.notas.pneus - 50) / 500;
+    const { mods } = piloto;
+    const cuidado = mods
+      ? mods.vezes.desgaste * (piloto.motor === 'ataque' ? mods.vezes.desgasteNoAtaque : 1)
+      : 1 - (piloto.notas.pneus - 50) / 500;
     return (
       (100 / (PNEUS[composto].vida * this.voltas)) *
       DESGASTE_NO_CLIMA[clima][composto] *
@@ -2183,7 +2262,8 @@ export class CorridaAoVivo {
             ? PECAS_COM_CUSTO.usoDosBots
             : this.asaAtiva
               ? ASA_ATIVA.usoDosBots
-              : 0.5)
+              : 0.5) *
+            (piloto.mods?.vezes.overtake ?? 1)
       : this.podeUsarBoost(indice) && sorte() < 0.45;
     const duelo = this.temporada ? this.dueloAutomatico(indice, proxima) : {};
     if (!this.incidentes) return { box, motor, boost, ...duelo, ...comConserto };
@@ -2240,7 +2320,10 @@ export class CorridaAoVivo {
     const saldo = (motor: ModoDoMotor) => saldoRealista(this.pedido.circuito, motor, energia);
     const carga = piloto.bateria / piloto.capacidade;
     // Quanto cada equipe arrisca (fixo na corrida): 0 = conservadora, 1 = gananciosa.
-    const ousadia = this.sorte(0, indice, 16)();
+    const ousadia = Math.min(
+      1,
+      this.sorte(0, indice, 16)() * (2 - (piloto.mods?.vezes.gestao ?? 1)),
+    );
     const sorte = this.sorte(this.volta + 1, indice, 17)();
     const reserva = 0.2 - ousadia * 0.22;
     if (carga < reserva) return 'economico';
@@ -2567,11 +2650,11 @@ export class CorridaAoVivo {
           (piloto.acerto ? piloto.acerto.ganho : ganhoDoAcerto(piloto.carro.montagem, circuito)) -
           (this.realista ? MOTOR_REALISTA[piloto.motor].ritmo : motor.ritmo) +
           RITMO_DO_PNEU[clima][piloto.composto] +
-          perdaDoDesgaste(piloto.desgaste) -
+          perdaDoDesgaste(piloto.desgaste, piloto.mods?.vezes.penhasco) -
           (boosts[indice] ? (this.realista ? OVERTAKE_MODE.ganho : 0.5) : 0) -
           GANHO_DO_DRS * (asas[indice] ?? 0) -
           (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) -
-          (volta === 1 ? efeitoDaReacao(this.reacao(indice)).ganho : 0) +
+          (volta === 1 ? this.efeitoDaLargada(indice).ganho : 0) +
           (piloto.dano && !this.desgasteDasPecas ? 0.6 : 0) +
           (this.desgasteDasPecas ? perdaDasPecas(piloto.pecas, pesosDeRitmo(circuito, clima)) : 0) +
           ruido(sorte) * 0.25;
@@ -2661,7 +2744,9 @@ export class CorridaAoVivo {
           tracao: piloto.carro.atributos.tracao,
           dano: piloto.dano,
         };
-        const vezesORisco = multiplicadorDeRisco(fatores);
+        const riscoCom = (f: FatoresDeRisco) =>
+          multiplicadorDeRisco(f) * errosNaChuva(piloto, clima);
+        const vezesORisco = riscoCom(fatores);
         const risco = CHANCE_DE_INCIDENTE * fator * vezesORisco;
         const sorteDoIncidente = this.sorte(volta, indice, 6);
         const grandes = this.errosNaPista ? ERROS_GRANDES : null;
@@ -2706,7 +2791,9 @@ export class CorridaAoVivo {
         } else if (this.errosNaPista && neutra === null) {
           // Os erros pequenos: poucos décimos, sem bandeira nem rádio, mas dá para ver.
           const sorteDoErro = this.sorte(volta, indice, 90);
-          const chance = (risco: number) => CHANCE_DE_DESLIZE * fator * Math.min(4, risco);
+          const pesos = pesosDosDeslizes(piloto.mods);
+          const chance = (risco: number) =>
+            CHANCE_DE_DESLIZE * fator * Math.min(4, risco) * pesos.total;
           const saiu = sorteDoErro();
           const erraria = saiu < chance(vezesORisco);
           // O erro que só o Overtake provoca vem depois do aperto: o que já passou não muda.
@@ -2714,11 +2801,12 @@ export class CorridaAoVivo {
             !erraria &&
             this.overtakeDaquiParaFrente &&
             pedido !== null &&
-            saiu < chance(multiplicadorDeRisco({ ...fatores, boost: true }));
+            saiu < chance(riscoCom({ ...fatores, boost: true }));
           if (erraria || peloOvertake) {
-            let qual = sorteDoErro();
+            let qual = sorteDoErro() * pesos.soma;
             const erro =
-              DESLIZES_PEQUENOS.find((item) => (qual -= item.peso) < 0) ?? DESLIZES_PEQUENOS[0];
+              DESLIZES_PEQUENOS.find((_, k) => (qual -= pesos.lista[k] ?? 0) < 0) ??
+              DESLIZES_PEQUENOS[0];
             const [menor, maior] = erro.perde;
             tempo += this.errou(
               volta,
@@ -2842,7 +2930,7 @@ export class CorridaAoVivo {
     // Largada queimada: a punição entra no tempo no fim da corrida.
     if (volta === 1 || volta === this.voltas) {
       for (const [indice, piloto] of this.pilotos.entries()) {
-        if (!efeitoDaReacao(this.reacao(indice)).queimou) continue;
+        if (!this.efeitoDaLargada(indice).queimou) continue;
         if (volta === 1) eventos.push({ volta, tipo: 'largada-queimada', carro: indice });
         if (volta === this.voltas && piloto.tempo !== null) {
           piloto.tempo += PUNICAO_DA_LARGADA;
@@ -3938,7 +4026,11 @@ export class CorridaAoVivo {
         const semBateria = (mapa || naReta) && clipping[frente.indice] ? VULNERAVEL_NO_CLIPPING : 0;
         const precisa =
           ((this.defesaAutomatica
-            ? this.precisaParaPassar - ajuda + DEFESA_AUTOMATICA.segura
+            ? this.precisaParaPassar -
+              ajuda +
+              DEFESA_AUTOMATICA.segura +
+              (defensor.mods?.soma.defesa ?? 0) -
+              (atacante.mods?.soma.ataque ?? 0)
             : (this.precisaParaPassar - drs - ajuda) * habilidade +
               lado -
               cruzando +
@@ -4290,6 +4382,7 @@ export function paraLargada(
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
     ...(carro.kit ? { kit: carro.kit } : {}),
     ...(carro.capacete ? { capacete: carro.capacete } : {}),
+    ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
   };
 }
 

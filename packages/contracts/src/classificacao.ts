@@ -422,7 +422,7 @@ export class Classificacao {
       circuito.tempoDaVolta * 0.985 + (70 - this.motor.ritmoNaLargada(indice)) * 0.09 + variacao;
     if (passo % CHANCES_POR_SESSAO === 1) tempo += EFEITOS_DA_CLASSIFICACAO.borracha;
     if (decisao.pneu === 'usado') tempo += EFEITOS_DA_CLASSIFICACAO.usado;
-    let anulada = false;
+    let anulada: boolean;
     if (jogando) {
       const freada = efeitoDaFreada(acao?.freada ?? null);
       tempo += efeitoDaBateria(circuito.id, acao?.bateria ?? null) + freada.tempo;
@@ -431,7 +431,10 @@ export class Classificacao {
       // Os outros pilotos: bateria e freada pela sorte; quem erra mais perde mais voltas.
       const { consistencia } = this.motor.notasDoPiloto(indice);
       tempo -= 0.04 + this.sorte(passo, indice, 14)() * 0.16;
-      anulada = this.sorte(passo, indice, 11)() < 0.07 * (1.6 - (1.2 * consistencia) / 100);
+      // O Quali Ace foge menos do traçado na volta rápida.
+      const precisao = this.pedido.carros[indice]?.modificadores?.vezes.desvioNoPico ?? 1;
+      const chance = 0.07 * (1.6 - (1.2 * consistencia) / 100) * precisao;
+      anulada = this.sorte(passo, indice, 11)() < chance;
     }
     return { tempo, anulada };
   }

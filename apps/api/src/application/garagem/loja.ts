@@ -46,6 +46,7 @@ import {
   regraDaPecaPorId,
   valorDeVenda,
   type DiarioDTO,
+  pilotoDe,
 } from '@drs/contracts';
 import type { Carteira, CarteiraRepository } from '../ports/carteira-repository.js';
 import type { GaragemRepository } from '../ports/garagem-repository.js';
@@ -54,6 +55,12 @@ import { ErroDaGaragem } from './erro-da-garagem.js';
 /** Com o god mode ligado, a loja não cobra: os créditos ficam infinitos. */
 interface Opcoes {
   godMode: boolean;
+}
+
+/** Soma troféus, a moeda da roleta de pilotos. */
+export function comTrofeus(inventario: InventarioDTO, quantos: number): InventarioDTO {
+  const piloto = pilotoDe(inventario);
+  return { ...inventario, piloto: { ...piloto, trofeus: piloto.trofeus + quantos } };
 }
 
 /** Um número de 0 a 1 que ninguém adivinha (a sorte do baú sai do servidor). */
@@ -252,14 +259,18 @@ export class Loja {
   /** Soma uma corrida no evento da semana e paga os créditos dela. */
   async somarCorrida(
     usuarioId: string,
-    { creditos, contagem }: { creditos: number; contagem: Readonly<Record<string, number>> },
+    {
+      creditos,
+      contagem,
+      trofeus = 0,
+    }: { creditos: number; contagem: Readonly<Record<string, number>>; trofeus?: number },
   ) {
     await this.alterar(usuarioId, (atual) => ({
       carteira: {
         ...atual,
         creditos: atual.creditos + creditos,
         inventario: {
-          ...atual.inventario,
+          ...(trofeus > 0 ? comTrofeus(atual.inventario, trofeus) : atual.inventario),
           diario: contarNoEvento(atual.inventario.diario, contagem, this.agora()),
         },
       },

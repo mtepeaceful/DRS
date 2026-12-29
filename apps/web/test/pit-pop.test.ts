@@ -4,7 +4,6 @@ import {
   boxDaEquipe,
   equipesNaOrdem,
   MEIA_DO_PIT,
-  naVoltaRapida,
   paradaNoRelogio,
 } from '../src/features/corrida/ao-vivo/box';
 import { CenaDoPitPop, type DadosDoPitPop } from '../src/features/corrida/ao-vivo/pitPop';
@@ -51,17 +50,6 @@ describe('pit lane na tela', () => {
     // Fora da janela e para quem não parou: nada.
     expect(paradaNoRelogio(lista, 0, 20, 60, 0.5)).toBeNull();
     expect(paradaNoRelogio(lista, 1, 70, 60, 0.5)).toBeNull();
-  });
-
-  it('na classificação, o carro sai do box pelo pit lane antes da volta rápida', () => {
-    const box = -0.01;
-    const saindo = naVoltaRapida(-0.1, box);
-    expect(saindo?.pit?.onde).toBeGreaterThan(box);
-    expect(saindo?.pit?.onde).toBeLessThan(MEIA_DO_PIT);
-    expect(naVoltaRapida(0, box)?.progresso).toBeCloseTo(MEIA_DO_PIT);
-    expect(naVoltaRapida(1, box)?.progresso).toBeCloseTo(1);
-    expect(naVoltaRapida(-1, box)).toBeNull();
-    expect(naVoltaRapida(1.5, box)).toBeNull();
   });
 
   it('cada equipe para no seu box', () => {

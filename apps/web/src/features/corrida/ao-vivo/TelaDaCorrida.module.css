@@ -348,6 +348,31 @@ kbd {
   max-width: calc(100% - 1.5rem);
 }
 
+/* Classificação: de quem é a volta que a câmera acompanha e o tempo dela, correndo. */
+.cronometro {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: rgb(10 10 11 / 0.72);
+  pointer-events: none;
+}
+
+.cronometro[hidden] {
+  display: none;
+}
+
+.cronometro strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .controlesDaCamera .botaoDaCamera {
   background: rgb(10 10 11 / 0.6);
 }
@@ -1559,13 +1584,40 @@ kbd {
 
   .classificacao {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(160px, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(240px, 46vh) auto auto;
+    /* As escolhas têm 8 s: ficam no alto, sem precisar rolar. Depois o espaço é do mapa. */
     grid-template-areas:
       'faixa'
-      'radio'
+      'dock'
       'mapa'
       'torre'
-      'dock';
+      'radio';
+  }
+
+  .camada > .barra {
+    flex: none;
+  }
+
+  .camada > .classificacao {
+    flex: none;
+    height: auto;
+    min-height: 0;
+  }
+
+  .faixaDaSessao {
+    gap: 0.4rem 0.6rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .faixaDaSessao .detalheDaSessao {
+    order: 1;
+    width: 100%;
+    font-size: 0.85rem;
+  }
+
+  .dockDaClassificacao {
+    min-height: 0;
+    padding: 0.5rem 0.6rem;
   }
 
   .dockDaClassificacao {

@@ -9,6 +9,7 @@ import { SimulacaoDaTela } from './simulacao-da-tela';
 export interface CorridaDaSimulacao {
   circuito: string;
   tempoDaVolta: number;
+  pitCompleto?: boolean | undefined;
   /** As equipes na ordem dos boxes. */
   equipes: readonly string[];
   carros: readonly {
@@ -19,13 +20,20 @@ export interface CorridaDaSimulacao {
 }
 
 /** Abre a simulação desta corrida; null se a pista não tem traçado. */
-export function abrirSimulacao({ circuito, tempoDaVolta, equipes, carros }: CorridaDaSimulacao) {
+export function abrirSimulacao({
+  circuito,
+  tempoDaVolta,
+  pitCompleto,
+  equipes,
+  carros,
+}: CorridaDaSimulacao) {
   // O porte vem nas unidades do desenho.
   const { comprimento, largura } = porteDaProva(carros);
   try {
     return new SimulacaoDaTela({
       circuito,
       tempoDaVolta,
+      pitCompleto,
       vagas: carros.map(({ equipe }) => boxDaEquipe(equipes, equipe)),
       porte: {
         comprimento: comprimento * METROS_POR_UNIDADE,

@@ -163,7 +163,7 @@ export function Preparacao({
         aria-label={idioma === 'en' ? 'Your car' : 'Seu carro'}
       >
         {carro ? (
-          <CarroDaLargada carro={carro} vaga={vaga} travado={travado} />
+          <CarroDaLargada carro={carro} vaga={vaga} travado={travado} pneu={largada.pneu} />
         ) : carregando ? (
           <p className={styles.semCarro} aria-busy="true">
             {t.carregando}

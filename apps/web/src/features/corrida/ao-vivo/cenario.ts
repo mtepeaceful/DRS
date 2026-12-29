@@ -1,4 +1,4 @@
-import { circuitoDaCorrida } from '@drs/contracts';
+import { circuitoDaProva } from '@drs/contracts';
 import type { Pista } from '../pista';
 import { pontoNaLinhaIdeal } from './linhaIdeal';
 import { dentroDoPit, ladoDoPitNo2D, lugarDoBox, PIT_NO_2D, pitDaPista } from './pit-lane';
@@ -638,6 +638,7 @@ export function montarCenario(
   id: string,
   comprimento: number,
   leve: boolean,
+  pitCompleto = false,
 ): CenarioDesenhavel {
   const dados = CENARIOS[id] ?? { hora: 'dia', marca: 'campo', curvas: [] };
   K = (pista.mundo ?? 1000) / 1000;
@@ -869,7 +870,7 @@ export function montarCenario(
       }
     }
   };
-  const doCircuito = circuitoDaCorrida(id);
+  const doCircuito = circuitoDaProva({ circuito: id, pitCompleto });
   const lane = doCircuito && pista.tracado ? pitDaPista(pista, doCircuito) : null;
   const ladoDosBoxes = ladoDoPitNo2D(pista);
   arquibancada(0, -ladoDosBoxes, 40 * M);
@@ -1168,16 +1169,22 @@ export function pintarGrupos(
 const GUARDADOS = new WeakMap<Pista, Map<string, CenarioDesenhavel>>();
 
 /** O cenário guardado da pista (monta na primeira vez). */
-export function cenarioDaPista(pista: Pista, id: string, comprimento: number, leve: boolean) {
+export function cenarioDaPista(
+  pista: Pista,
+  id: string,
+  comprimento: number,
+  leve: boolean,
+  pitCompleto = false,
+) {
   let daPista = GUARDADOS.get(pista);
   if (!daPista) {
     daPista = new Map();
     GUARDADOS.set(pista, daPista);
   }
-  const chave = `${id}:${leve ? 'leve' : 'cheio'}`;
+  const chave = `${id}:${leve ? 'leve' : 'cheio'}:${pitCompleto ? 'pit' : ''}`;
   let cenario = daPista.get(chave);
   if (!cenario) {
-    cenario = montarCenario(pista, id, comprimento, leve);
+    cenario = montarCenario(pista, id, comprimento, leve, pitCompleto);
     daPista.set(chave, cenario);
   }
   return cenario;

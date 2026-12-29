@@ -781,9 +781,9 @@ export function ClassificacaoNaTela({
     if (typeof Path2D === 'undefined') return undefined;
     const real = circuitoDaCorrida(corrida.circuito);
     return pista && real
-      ? cenarioDaPista(pista, corrida.circuito, real.comprimento ?? 5, leve)
+      ? cenarioDaPista(pista, corrida.circuito, real.comprimento ?? 5, leve, corrida.pitCompleto)
       : undefined;
-  }, [pista, corrida.circuito, leve]);
+  }, [pista, corrida.circuito, corrida.pitCompleto, leve]);
 
   const fotos = useMemo(
     () =>

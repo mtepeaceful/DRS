@@ -141,6 +141,7 @@ function Editor({
     const comeco = comecarEdicao(
       lerRascunho(carro) ?? {
         pintura: lido.tinta,
+        nomeDaPintura: carro.nomeDaPintura,
         decalques: lido.decalques,
         kit: kitConferido(veiculo, carro.kit),
         capacete: lido.capacete,
@@ -405,6 +406,7 @@ function Editor({
             equipe={equipe}
             modelo={pintura.modelo}
             pintura={agora.pintura}
+            nome={agora.nomeDaPintura}
             brilhos={itens.brilhos}
             pinturas={itens.pinturas}
             despachar={despachar}

@@ -14,6 +14,8 @@ export type ComandoDaTela =
 export interface ProvaDaSimulacao {
   circuito: string;
   tempoDaVolta: number;
+  /** O pit lane com o tempo inteiro (corridas da versão 32 em diante). */
+  pitCompleto?: boolean | undefined;
   /** A vaga de cada carro no pit lane (0 a 1). */
   vagas: readonly number[];
   /** O espaço que o carro ocupa (m). */

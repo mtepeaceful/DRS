@@ -25,6 +25,7 @@ import {
   ATRIBUTOS_DO_CARRO,
   PREFIXO_DO_AJUSTE,
   suaPinturaDeTexto,
+  nomeDaPinturaLimpo,
 } from '@drs/contracts';
 import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import type { Idioma } from '../../shared/i18n/idioma';
@@ -524,6 +525,7 @@ export function paraParametros(
   acerto: AcertoDoCarro | null = null,
   decalques: DecalquesDTO | null = null,
   capacete: string | null = null,
+  nomeDaPintura: string | null = null,
 ) {
   const padrao = montagemPadrao();
   const parametros = new URLSearchParams({ equipe: equipe.id });
@@ -538,6 +540,7 @@ export function paraParametros(
 
   if (tintaQueExiste(tinta)) {
     parametros.set('pintura', tinta ?? '');
+    if (nomeDaPintura && ehSuaPintura(tinta)) parametros.set('nome-da-pintura', nomeDaPintura);
   }
 
   const adesivos = decalquesParaTexto(decalques);
@@ -593,6 +596,10 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
     equipe,
     montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida), livre),
     tinta: tintaQueExiste(tinta) ? tinta : null,
+    /** O nome que a pessoa deu para a "sua pintura" (null: ainda sem nome). */
+    nomeDaPintura: ehSuaPintura(tinta)
+      ? nomeDaPinturaLimpo(parametros.get('nome-da-pintura'))
+      : null,
     volante: volanteDaEquipe(equipe, parametros.get('volante')),
     ajustes: livre ? ajustesDe(Object.fromEntries(parametros)) : {},
     acerto: acertoDeTexto(parametros.get('acerto')),

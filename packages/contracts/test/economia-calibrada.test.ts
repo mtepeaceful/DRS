@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parteDoTamanho, premioDaCorrida } from '../src/corrida-da-garagem.js';
-import { voltasDaCorrida } from '../src/corrida-ao-vivo.js';
+import { voltasDaCorrida } from '../src/corrida-regras.js';
 import { JOGADOR_DE_TODO_DIA, projecaoDaEconomia } from '../src/economia-projetada.js';
 
 describe('economia recalibrada (T10)', () => {

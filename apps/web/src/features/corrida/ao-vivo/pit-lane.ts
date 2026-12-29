@@ -58,7 +58,7 @@ const DISTANCIA = 10;
 /** Atrás de quem vai parar na fila, a distância é maior (m): ele freia ainda perto da faixa. */
 const DISTANCIA_DA_FILA = 24;
 
-const LANES = new WeakMap<Pista, PitLane>();
+const LANES = { completo: new WeakMap<Pista, PitLane>(), antigo: new WeakMap<Pista, PitLane>() };
 const alisa = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
@@ -67,9 +67,10 @@ const alisa = (x: number) => {
 /** O pit lane desta pista: do tamanho que o limitador anda no tempo que o motor cobra. */
 export function pitDaPista(
   pista: Pista,
-  circuito: Pick<CircuitoDaCorrida, 'id' | 'comprimento' | 'tempoDaVolta'>,
+  circuito: Pick<CircuitoDaCorrida, 'id' | 'comprimento' | 'tempoDaVolta' | 'pitCompleto'>,
 ): PitLane {
-  let lane = LANES.get(pista);
+  const guardados = circuito.pitCompleto ? LANES.completo : LANES.antigo;
+  let lane = guardados.get(pista);
   if (lane) return lane;
   const L = (circuito.comprimento ?? 5) * 1000;
   const T = circuito.tempoDaVolta;
@@ -85,7 +86,8 @@ export function pitDaPista(
     (depois - limite) ** 2 / (2 * ACELERA * depois) +
     limite / (2 * PARA) +
     limite / (2 * SAI);
-  const cabe = (travessiaDoBox(circuito.id) - perde) / (1 / limite - 1 / v);
+  const cabe =
+    (travessiaDoBox(circuito.id, 1, circuito.pitCompleto) - perde) / (1 / limite - 1 / v);
   const comprido = Math.min(520, Math.max(150, cabe * 0.95 - 25));
   // (Um pouco menos: quem chega adiantado espera no box, quem se atrasa custa a alcançar.)
   // O lugar mais perto da linha em que o pit lane não dobra por dentro de uma curva.
@@ -104,7 +106,7 @@ export function pitDaPista(
     desvio: Math.min(24, 2 * (entreBoxes - COMPRIDO)),
     fila: Math.min(9, entreBoxes * 0.66),
   };
-  LANES.set(pista, lane);
+  guardados.set(pista, lane);
   return lane;
 }
 
@@ -132,6 +134,19 @@ function lugarDoPit(pista: Pista, L: number, comprido: number, lado: 1 | -1) {
   return melhor;
 }
 
+/** Entre a linha ideal e a borda da pista, antes e depois da rampa, o carro leva isto (m). */
+export const ATE_A_BORDA = 80;
+/** Do meio da pista até a borda por onde ele entra e sai da rampa: a meia largura menos isto (m). */
+export const NA_BORDA = 3;
+
+/** Quanto o carro já foi da linha ideal para a borda do pit lane (0 a 1), a `x` metros da linha. */
+export function naBordaDoPit(lane: PitLane, x: number) {
+  return Math.min(
+    alisa((x - (lane.liga - lane.rampa - ATE_A_BORDA)) / ATE_A_BORDA),
+    alisa((lane.desliga + lane.rampa + ATE_A_BORDA - x) / ATE_A_BORDA),
+  );
+}
+
 /** Quanto o carro já saiu da pista para o pit lane (0 a 1), a `x` metros da linha. */
 export function dentroDoPit(lane: PitLane, x: number) {
   return Math.min(
@@ -151,7 +166,10 @@ export function dentroDaVaga(lane: PitLane, x: number, box: number, fila = 0) {
 }
 
 /** De que lado o 2D desenha o pit lane (a normal dele aponta para a direita de quem dirige). */
-export const ladoDoPitNo2D = (pista: Pista) => (LANES.get(pista)?.lado === 1 ? -1 : 1);
+export const ladoDoPitNo2D = (pista: Pista) => {
+  const lane = LANES.completo.get(pista) ?? LANES.antigo.get(pista);
+  return lane?.lado === 1 ? -1 : 1;
+};
 
 /** No 2D: o meio do pit lane e o box (mais perto das garagens), a partir do meio da pista. */
 export const PIT_NO_2D = { faixa: 40, box: 49, garagem: 59 } as const;
@@ -173,7 +191,10 @@ export function pontoNoPit(
     const [fx, fy] = pista.pontoEm(fracao + 0.0005);
     const angulo = Math.atan2(fy - py, fx - px);
     const perto = dentroDaVaga(lane, m, box, fila);
-    const ideal = ladoNaLinhaIdeal(pista, fracao);
+    // Na rampa ele já vai pela borda, a mesma por onde a física o recebe de volta na pista.
+    const linha = ladoNaLinhaIdeal(pista, fracao);
+    const borda = sinal * (pista.largura / 2) * 0.55;
+    const ideal = linha + (borda - linha) * naBordaDoPit(lane, m);
     const faixa = sinal * (PIT_NO_2D.faixa + mais + (PIT_NO_2D.box - PIT_NO_2D.faixa) * perto);
     const lado = ideal + (faixa - ideal) * dentroDoPit(lane, m);
     return [px - Math.sin(angulo) * lado, py + Math.cos(angulo) * lado, angulo] as const;
@@ -232,7 +253,7 @@ export interface CorridaNoPit {
 /** O que a conta precisa saber, montado a partir da pista e do circuito. */
 export function corridaNoPit(
   pista: Pista,
-  circuito: Pick<CircuitoDaCorrida, 'id' | 'comprimento' | 'tempoDaVolta'>,
+  circuito: Pick<CircuitoDaCorrida, 'id' | 'comprimento' | 'tempoDaVolta' | 'pitCompleto'>,
   voltas: readonly VoltaDaCorrida[],
 ): CorridaNoPit {
   const comprimento = (circuito.comprimento ?? 5) * 1000;
@@ -248,6 +269,8 @@ export function corridaNoPit(
 }
 
 const PASSO = 0.05;
+/** Fora do limitador ninguém anda abaixo desta parte da velocidade da pista. */
+const RITMO_NA_SAIDA = 0.72;
 
 const naCorrida = (c: CorridaNoPit, carro: number, t: number) =>
   posicaoNoRelogio(c.voltas, carro, t, c.tempoDaVolta, c.mapa).progresso * c.comprimento;
@@ -346,7 +369,8 @@ export function planejar(
       const quer = Math.min(
         livre,
         Math.max(teto, lane.limite),
-        Math.max(lane.limite, ritmo + falta / 1.5),
+        // Saiu antes da hora: acelera mesmo assim e espera por ela andando, não no limitador.
+        Math.max(lane.limite, daPista * RITMO_NA_SAIDA, ritmo + falta / 1.5),
       );
       const acelera = ACELERA * Math.max(0.25, 1 - (v / 105) ** 2);
       v += Math.max(-FREIA * PASSO, Math.min(acelera * PASSO, quer - v));

@@ -118,7 +118,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const { carro, desde } = perfil.data;
   const nome = perfil.data.apelido;
   const lido = carro ? montagemDoCarro(carro) : null;
-  const especial = lido ? nomeDaPintura(lido.tinta, idioma) : null;
+  const especial = lido ? nomeDaPintura(lido.tinta, idioma, lido.nomeDaPintura) : null;
   const visual = meuVisual?.visual ?? perfil.data.visual;
 
   return (

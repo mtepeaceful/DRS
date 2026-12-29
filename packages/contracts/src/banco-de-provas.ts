@@ -1,10 +1,7 @@
 import { TIPOS_DE_PISTA, type TipoDePista } from './ficha-da-peca.js';
-import {
-  CorridaAoVivo,
-  paraLargada,
-  type TamanhoDaCorrida,
-  voltasDaCorrida,
-} from './corrida-ao-vivo.js';
+import { CorridaAoVivo } from './corrida-ao-vivo.js';
+import { paraLargada } from './corrida-largada.js';
+import { type TamanhoDaCorrida, voltasDaCorrida } from './corrida-regras.js';
 import { CIRCUITOS_DA_CORRIDA, type CircuitoDaCorrida } from './corrida.js';
 import { carrosOficiais } from './corrida-da-garagem.js';
 import {

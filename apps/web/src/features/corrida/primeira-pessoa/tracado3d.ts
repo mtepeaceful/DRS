@@ -21,7 +21,7 @@ import {
   pista,
   suavizar,
 } from './contexto';
-import { dentroDoPit, pitDaPista } from '../ao-vivo/pit-lane';
+import { dentroDoPit, NA_BORDA, pitDaPista } from '../ao-vivo/pit-lane';
 
 // =====================================================================
 // v3 (revisão): o cenário segue as mesmas regras do 2D (cenario.ts) e nada
@@ -242,9 +242,9 @@ const ATE_AS_GARAGENS = 16;
 /** Do meio da pista até o meio do pit lane, de lado: sai da borda do asfalto e abre em rampa. */
 const PIT_D = (() => {
   const d = new Float64Array(N);
-  for (let k = 0; k < N; k += 1) d[k] = meia(k) - 3 + 18 * dentroDoPit(LANE, metroDoPit(k));
+  for (let k = 0; k < N; k += 1) d[k] = meia(k) - NA_BORDA + 18 * dentroDoPit(LANE, metroDoPit(k));
   const cabe = Float64Array.from(d, (x, k) =>
-    Math.min(x, Math.max(meia(k) - 3, em(ATE[PIT_L], k) - MEIA_DO_PIT_LANE - 1)),
+    Math.min(x, Math.max(meia(k) - NA_BORDA, em(ATE[PIT_L], k) - MEIA_DO_PIT_LANE - 1)),
   );
   return cabe.some((x, k) => x < d[k]! - 0.1) ? suavizar(cabe, 6, 3) : d;
 })();

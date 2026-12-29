@@ -14,7 +14,7 @@ import {
   type FimDaCorridaDTO,
   type MudancaDaVoltaDTO,
   JANELA_DO_BOOST,
-  circuitoDaCorrida,
+  circuitoDaProva,
   MODOS_DO_MOTOR,
   multiplicadorDeRisco,
   OVERTAKE_MODE,
@@ -44,7 +44,7 @@ import { KMH_DA_ASA_ABERTA, pecasVisiveis } from './pecasVisiveis';
 import { coresDosCarros } from '../cores';
 import { escolhaDeQualidade } from '../../garagem/nivel-do-3d';
 import { mundoDa, pistaDoCircuito, pistaEmEscalaReal, velocidadeDeVerdade } from '../pista';
-import { boxDaEquipe, equipesNaOrdem } from './box';
+import { boxDaEquipe, consertoDaParada, equipesNaOrdem } from './box';
 import { cenarioDaPista, horaDaPista } from './cenario';
 import {
   corridaNoPit,
@@ -56,7 +56,13 @@ import {
 } from './pit-lane';
 import { JanelaDeSair, type PedidoDeSaida } from './JanelaDeSair';
 import botao from '../../../shared/ui/botao.module.css';
-import { ANTES_DO_PIT_POP, CenaDoPitPop, COR_DO_COMPOSTO, DEPOIS_DO_PIT_POP } from './pitPop';
+import {
+  ANTES_DO_PIT_POP,
+  CenaDoPitPop,
+  COR_DO_COMPOSTO,
+  DEPOIS_DO_PIT_POP,
+  FIM_DO_TEMPO_REAL,
+} from './pitPop';
 import {
   type EscolhaDaParada,
   escolhaDaParada,
@@ -623,7 +629,7 @@ export function CorridaAoVivoTela({
   const pistaBase = pistaDoCircuito(corrida.circuito);
   const pista = pistaBase ? pistaEmEscalaReal(pistaBase) : null;
   const mundo = pista ? mundoDa(pista) : 1000;
-  const circuitoReal = circuitoDaCorrida(corrida.circuito);
+  const circuitoReal = circuitoDaProva(corrida);
   // A câmera chega mais perto nas pistas longas: Spa parece maior que Mônaco.
   const zoomDaPista = Math.min(
     1.15,
@@ -1193,11 +1199,18 @@ export function CorridaAoVivoTela({
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const minhaParada = voce !== null && !reduzido ? paradaDe(voce) : null;
       const naCena = pitPop.current;
-      const comecoDaCena = minhaParada ? minhaParada.trabalho - ANTES_DO_PIT_POP : null;
-      const fimDaCena =
-        naCena && minhaParada && naCena.volta === minhaParada.volta
-          ? naCena.trabalho + (naCena.cena.liberado ?? Infinity) + DEPOIS_DO_PIT_POP
-          : null;
+      const daParada = naCena && naCena.volta === minhaParada?.volta ? naCena : null;
+      // Só o minigame pede o tempo real, e só enquanto há porca para apertar: na entrada, na parada
+      // da equipe e na saída a corrida segue na velocidade que você escolheu.
+      const joga = daParada
+        ? daParada.cena.dados.jogavel
+        : Boolean(fonte?.pitPop) &&
+          escolhaDoBoxAtual.current === 'jogar' &&
+          pitPopFeito.current !== minhaParada?.volta;
+      const comecoDaCena = minhaParada && joga ? minhaParada.trabalho - ANTES_DO_PIT_POP : null;
+      const fimDaCena = daParada
+        ? daParada.trabalho + (daParada.cena.liberado ?? Infinity) + FIM_DO_TEMPO_REAL
+        : null;
       const tempoReal =
         comecoDaCena !== null &&
         relogio.current >= comecoDaCena - 0.01 &&
@@ -1272,6 +1285,7 @@ export function CorridaAoVivoTela({
         const fisica = (simulacao.current ??= abrirSimulacao({
           circuito: corrida.circuito,
           tempoDaVolta: corrida.tempoDaVolta,
+          pitCompleto: corrida.pitCompleto,
           equipes,
           carros: corrida.carros.map(({ equipe, modificadores }, indice) => ({
             equipe,
@@ -1435,7 +1449,13 @@ export function CorridaAoVivoTela({
           };
         }
         const cenario = circuitoReal
-          ? cenarioDaPista(pista, corrida.circuito, circuitoReal.comprimento ?? 5, leve)
+          ? cenarioDaPista(
+              pista,
+              corrida.circuito,
+              circuitoReal.comprimento ?? 5,
+              leve,
+              corrida.pitCompleto,
+            )
           : undefined;
         const quadroDoReplay = leitor.ativo
           ? quadroDaCorrida(corrida, voltas.current, leitor.relogio, pista, mapa, { voce, rivais })
@@ -1561,6 +1581,7 @@ export function CorridaAoVivoTela({
                 cor2: '#17171b',
                 base: 2 + ((100 - Math.min(100, Math.max(0, mecanicos))) / 100) * 1.2,
                 parado: minhaParada.parado,
+                conserto: consertoDaParada(voltas.current, voce, minhaParada.volta),
                 lenta: minhaParada.lenta,
                 antigo: minhaParada.antigo,
                 novo: minhaParada.novo,
@@ -2366,8 +2387,9 @@ export function CorridaAoVivoTela({
     proximaNeutra &&
     (naPista === proximaNeutra || jaFoi(proximaNeutra === 'sc' ? 'safety-car' : 'vsc'));
   const avisos: { bandeira: IdDaBandeira; texto: string }[] = [];
-  if ((antes?.dano || (voce !== null && jaFoi('dano', voce))) && meu?.dano)
-    avisos.push({ bandeira: 'preta-laranja', texto: t.dano });
+  // Passou no box nesta volta: a asa já é nova, e só uma batida depois disso conta.
+  const asaRuim = (antes?.dano && !meu?.box) || (voce !== null && jaFoi('dano', voce));
+  if (asaRuim && meu?.dano) avisos.push({ bandeira: 'preta-laranja', texto: t.dano });
   if (voce !== null && jaFoi('bandeira-azul', voce)) {
     avisos.push({ bandeira: 'azul', texto: t.azul });
   }

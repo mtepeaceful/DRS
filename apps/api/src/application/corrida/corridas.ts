@@ -235,12 +235,12 @@ function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
 
 /** Uma corrida acontecendo: fica na memória do servidor, com a semente em segredo. */
 /** O motor das corridas novas, sozinho (ver NovaCorrida.versao). */
-const VERSAO_SOZINHO = 30;
+const VERSAO_SOZINHO = 32;
 
 interface Sessao {
   id: string;
   /** O motor com que largou: a corrida pausada antes de uma atualização continua no dela. */
-  versao: 28 | typeof VERSAO_SOZINHO;
+  versao: 28 | 30 | typeof VERSAO_SOZINHO;
   usuarioId: string;
   tipo: TipoDeCorrida;
   circuito: CircuitoDaCorrida;
@@ -387,6 +387,7 @@ export class Corridas {
       luzes: { reacoes: sessao.largada.reacoes, facil: sessao.largada.facil },
       jogadores: [0],
       chuvaQuePara: sessao.versao >= 30,
+      pitCompleto: sessao.versao >= 32,
     };
   }
 
@@ -832,6 +833,7 @@ export class Corridas {
       circuito: circuito.id,
       voltas,
       tempoDaVolta: circuito.tempoDaVolta,
+      pitCompleto: sessao.corrida.pitCompleto,
       clima,
       carros: tela,
       voce: 0,
@@ -1154,6 +1156,7 @@ export class Corridas {
       circuito: sessao.circuito.id,
       voltas: sessao.voltas,
       tempoDaVolta: sessao.circuito.tempoDaVolta,
+      pitCompleto: sessao.corrida.pitCompleto,
       clima: sessao.clima,
       carros: sessao.tela,
       voce: 0,
@@ -2265,7 +2268,8 @@ export class Corridas {
       guardada.versao === 25 ||
       guardada.versao === 27 ||
       guardada.versao === 29 ||
-      guardada.versao === 31
+      guardada.versao === 31 ||
+      guardada.versao === 33
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -2290,7 +2294,8 @@ export class Corridas {
       guardada.versao === 24 ||
       guardada.versao === 26 ||
       guardada.versao === 28 ||
-      guardada.versao === 30
+      guardada.versao === 30 ||
+      guardada.versao === 32
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -2322,6 +2327,7 @@ export class Corridas {
                 errosNaPista: guardada.versao >= 26,
                 defesaAutomatica: guardada.versao >= 28,
                 chuvaQuePara: guardada.versao >= 30,
+                pitCompleto: guardada.versao >= 32,
                 overtakeDaquiParaFrente: guardada.versao >= 28,
                 ...(guardada.versao >= 28 ? { jogadores: [0] } : {}),
                 ...largadaDoReplay(guardada.largada),
@@ -2333,6 +2339,7 @@ export class Corridas {
         circuito: circuito.id,
         voltas: corrida.voltas,
         tempoDaVolta: circuito.tempoDaVolta,
+        pitCompleto: guardada.versao >= 32,
         ...(guardada.versao === 2 ? {} : { clima }),
         carros: carros.map((carro, indice) => carroNaTela(carro, donos(indice))),
         voce: 0,
@@ -2469,7 +2476,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 31,
+            versao: 33,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -2577,6 +2584,7 @@ export class Corridas {
         errosNaPista: guardada.versao >= 27,
         defesaAutomatica: guardada.versao >= 29,
         chuvaQuePara: guardada.versao >= 31,
+        pitCompleto: guardada.versao >= 33,
         overtakeDaquiParaFrente: guardada.versao >= 29,
         ...(guardada.versao >= 29 ? { jogadores } : {}),
         ...largadaDoReplay(guardada.largada),
@@ -2587,6 +2595,7 @@ export class Corridas {
       circuito: circuito.id,
       voltas: corrida.voltas,
       tempoDaVolta: circuito.tempoDaVolta,
+      pitCompleto: corrida.pitCompleto,
       clima,
       carros: carros.map((carro, indice) => carroNaTela(carro, sala.donos[indice] ?? null)),
       voce: sala.piloto,

@@ -1,4 +1,4 @@
-import { type CarroMontadoDTO, fichaComInventario } from '@drs/contracts';
+import { type CarroMontadoDTO, type Composto, fichaComInventario } from '@drs/contracts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
@@ -39,11 +39,14 @@ export function CarroDaLargada({
   carro,
   vaga,
   travado = false,
+  pneu,
 }: {
   carro: CarroMontadoDTO;
   vaga: number;
   /** O carro da carreira: não muda na garagem. */
   travado?: boolean;
+  /** O pneu da largada: a faixa no carro muda junto com a escolha. */
+  pneu?: Composto;
 }) {
   const t = useTextos(TEXTOS);
   const [com3d] = useState(temWebgl);
@@ -64,6 +67,8 @@ export function CarroDaLargada({
       lido.decalques,
       carro.carro,
       carro.kit,
+      null,
+      pneu,
     );
   const acerto = carro.acerto;
 

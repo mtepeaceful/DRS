@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { VoltaDaCorrida } from './corrida-ao-vivo.js';
+import type { VoltaDaCorrida } from './corrida-formatos.js';
 import { sorteador } from './corrida.js';
 import { numeroDoTexto } from './dias-da-corrida.js';
 

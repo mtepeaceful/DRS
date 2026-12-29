@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { CorridaAoVivo, type PedidoDaCorridaAoVivo, sorteDaSemente } from './corrida-ao-vivo.js';
+import { CorridaAoVivo } from './corrida-ao-vivo.js';
+import { type PedidoDaCorridaAoVivo } from './corrida-formatos.js';
+import { sorteDaSemente } from './corrida-largada.js';
 import { mapaDaVolta, PONTOS_DO_MAPA } from './volta-real.js';
 
 /**

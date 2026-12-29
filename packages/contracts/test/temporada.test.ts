@@ -128,9 +128,14 @@ describe('regras da temporada', () => {
       furosOficiais += eventos.filter((e) => e.tipo === 'furo' && e.carro !== 0).length;
       const furo = eventos.find((e) => e.tipo === 'furo' && e.carro === 0 && !e.forte);
       if (furo) {
-        const volta = existe(corrida.historico[furo.volta]);
-        expect(volta.carros[0]?.box).toBeGreaterThan(20);
-        expect(volta.carros[0]?.desgaste).toBeLessThan(30);
+        // Vai devagar até o fim da volta e troca o pneu (e a asa) numa parada normal, na seguinte.
+        const lenta = existe(corrida.historico[furo.volta]?.carros[0]);
+        expect(lenta.box).toBeNull();
+        const depois = corrida.historico[furo.volta + 1]?.carros[0];
+        if (!depois) continue;
+        expect(depois.box).toBeGreaterThan(15);
+        expect(depois.desgaste).toBeLessThan(30);
+        expect(depois.dano).toBeFalsy();
       }
     }
     expect(furos).toBeGreaterThan(0);

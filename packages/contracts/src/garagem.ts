@@ -1,7 +1,7 @@
 import { decalquesSchema } from './decalques.js';
 import { textoDoCapaceteSchema } from './capacete.js';
 import { textoDoKitSchema } from './kit.js';
-import { pinturaGuardavel } from './sua-pintura.js';
+import { nomeDaPinturaLimpo, pinturaGuardavel } from './sua-pintura.js';
 import { z } from 'zod';
 
 /**
@@ -674,6 +674,12 @@ export const carroMontadoSchema = z.object({
     .refine((pecas) => Object.keys(pecas).length <= 40, { error: 'Peças demais.' }),
   /** Uma pintura especial (id) ou "sua pintura" (código; veja sua-pintura.ts). */
   pintura: z.string().max(60).nullable().refine(pinturaGuardavel, { error: 'Pintura inválida.' }),
+  /** O nome que a pessoa deu para a "sua pintura" (sem ele: "Sua pintura"). */
+  nomeDaPintura: z
+    .string()
+    .max(60)
+    .refine((nome) => nome === nomeDaPinturaLimpo(nome), { error: 'Nome de pintura inválido.' })
+    .optional(),
   volante: z.string().max(40).nullable(),
   /** Os adesivos colados no carro (sem: só as marcas de fábrica). */
   decalques: decalquesSchema.optional(),

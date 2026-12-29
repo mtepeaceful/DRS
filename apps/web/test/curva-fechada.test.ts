@@ -14,6 +14,7 @@ import {
 } from '../src/features/corrida/simulacao/fisica/curva-fechada';
 import {
   dentroDoLimite,
+  escorregarPeloErro,
   type EstadoLateral,
   estercar,
 } from '../src/features/corrida/simulacao/fisica/lateral';
@@ -85,9 +86,44 @@ describe('a velocidade e a guinada', () => {
   it('o desvio nunca passa do limite, e o bico não vira mais que o máximo', () => {
     for (const desvio of [-9, -1, 0.4, 3, 9])
       for (const ideal of [-5.8, 0, 5.8])
-        expect(Math.abs(dentroDoLimite(ideal, desvio, 5.8, 1))).toBeLessThan(5.9);
+        expect(Math.abs(dentroDoLimite(ideal, desvio, 5.8))).toBeLessThan(5.9);
     expect(limitarGuinada(1, 2, DT)).toBeCloseTo(1 + MAX_YAW_RATE * DT);
     expect(limitarGuinada(1, 1.001, DT)).toBe(1.001);
+  });
+});
+
+describe('a beira da pista', () => {
+  it('o carro chega na zebra e assenta: não bate e volta', () => {
+    // O desvio pedido cresce sem parar: o carro só se aproxima da beira, cada vez mais devagar.
+    let antes = dentroDoLimite(1, 0, 5);
+    let passo = Infinity;
+    for (let desvio = 0.05; desvio < 12; desvio += 0.05) {
+      const agora = dentroDoLimite(1, desvio, 5);
+      expect(agora).toBeGreaterThanOrEqual(antes);
+      expect(agora - antes).toBeLessThanOrEqual(passo + 1e-9);
+      expect(agora).toBeLessThan(5);
+      passo = agora - antes;
+      antes = agora;
+    }
+  });
+
+  it('um erro curto não joga o carro para fora e de volta como um elástico', () => {
+    const e = { metros: 0, velocidade: 0 };
+    const velocidades: number[] = [];
+    const metros: number[] = [];
+    // 1,6 s de erro com a borda a 10 m, e depois a volta para a linha.
+    for (let k = 0; k < 10 * 60; k += 1) {
+      escorregarPeloErro(e, k < 96 ? 10 : 0, DT, false);
+      velocidades.push(e.velocidade);
+      metros.push(e.metros);
+    }
+    expect(Math.max(...velocidades)).toBeLessThanOrEqual(6);
+    expect(Math.min(...velocidades)).toBeGreaterThanOrEqual(-2.61);
+    // Sem passar para o outro lado e sem trocar de sentido mais de uma vez.
+    expect(Math.min(...metros)).toBeGreaterThan(-0.05);
+    const trocas = velocidades.filter((v, i) => i > 0 && v * (velocidades[i - 1] ?? 0) < 0);
+    expect(trocas).toHaveLength(1);
+    expect(Math.abs(metros.at(-1) ?? 1)).toBeLessThan(0.05);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Composto, VoltaDaCorrida } from '@drs/contracts';
+import { type Composto, tempoDoConserto, type VoltaDaCorrida } from '@drs/contracts';
 import { type MapaDaVolta, posicaoNoRelogio, tempoEm } from './relogio';
 
 /**
@@ -44,6 +44,15 @@ export function equipesNaOrdem(carros: readonly { equipe: string }[]) {
   const lista: string[] = [];
   for (const carro of carros) if (!lista.includes(carro.equipe)) lista.push(carro.equipe);
   return lista;
+}
+
+/** Quanto a equipe parou a mais para consertar o carro nesta volta (s). */
+export function consertoDaParada(voltas: readonly VoltaDaCorrida[], carro: number, volta: number) {
+  const consertou = voltas[volta]?.eventos.some(
+    (item) => item.tipo === 'parada' && item.carro === carro && item.conserto,
+  );
+  const pecas = voltas[volta - 1]?.carros[carro]?.pecas;
+  return consertou && pecas ? tempoDoConserto(pecas) : 0;
 }
 
 /** O momento em que o carro passa por `alvo` (voltas, com fração), procurando entre `de` e `ate`. */

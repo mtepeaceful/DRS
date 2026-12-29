@@ -57,15 +57,13 @@ export function acompanharAlvo(
 }
 
 /**
- * Onde o carro fica de lado: a linha ideal mais o desvio, dentro do limite. Na curva fechada a
- * linha encosta no limite, e cortar ali de uma vez dava uma quina: o desvio encolhe aos poucos.
+ * Onde o carro fica de lado: a linha ideal mais o desvio, sem nunca passar do limite. O desvio
+ * encolhe aos poucos conforme a borda chega. Cortar ali de uma vez fazia o carro bater numa
+ * parede invisível e ricochetear na zebra.
  */
-export function dentroDoLimite(ideal: number, desvio: number, limite: number, fechada: number) {
-  const seco = Math.max(-limite, Math.min(limite, ideal + desvio));
-  if (!fechada) return seco;
+export function dentroDoLimite(ideal: number, desvio: number, limite: number) {
   const sobra = Math.max(0.05, desvio > 0 ? limite - ideal : limite + ideal);
-  const macio = ideal + desvio / (1 + (Math.abs(desvio) / sobra) ** 3) ** (1 / 3);
-  return seco + (macio - seco) * fechada;
+  return ideal + desvio / (1 + (Math.abs(desvio) / sobra) ** 5) ** (1 / 5);
 }
 
 /** O jeito de cada piloto: um pouco mais aberto ou fechado, mudando devagar pela volta. */
@@ -90,4 +88,46 @@ export function ladoNoErro(
 ) {
   const alvo = fora * (valorEm(mapa, mapa.meia, s) + cena.borda);
   return normal + (alvo - normal) * cena.peso;
+}
+
+/** Quanto o erro já tirou o carro do lugar (m) e a que velocidade (m/s). */
+export interface DesvioDoErro {
+  metros: number;
+  velocidade: number;
+}
+
+/** O carro escorrega para fora até esta velocidade e volta devagar para a linha (m/s). */
+const SAI = 6;
+const SAI_BATENDO = 9;
+const VOLTA = 2.6;
+/** A mola (rad/s) e a força de lado (m/s²) com que o erro leva o carro. */
+const MOLA_DO_ERRO = 5;
+const FORCA_DO_ERRO = 14;
+
+/**
+ * Um passo do erro: escorrega para fora e volta aos poucos. Sem o limite, um erro de dois décimos
+ * jogava o carro na zebra e de volta a 50 km/h de lado, como se batesse num elástico.
+ */
+export function escorregarPeloErro(
+  estado: DesvioDoErro,
+  alvo: number,
+  dt: number,
+  batendo: boolean,
+) {
+  const w = MOLA_DO_ERRO;
+  const a = w * w * (alvo - estado.metros) - 2 * w * estado.velocidade;
+  const v = estado.velocidade + Math.max(-FORCA_DO_ERRO, Math.min(FORCA_DO_ERRO, a)) * dt;
+  // Voltando é quando anda para dentro: o piloto traz o carro com calma.
+  const voltando = v * estado.metros < 0;
+  const maximo = voltando
+    ? Math.max(VOLTA, Math.abs(estado.velocidade) - FORCA_DO_ERRO * dt)
+    : batendo
+      ? SAI_BATENDO
+      : SAI;
+  estado.velocidade = Math.max(-maximo, Math.min(maximo, v));
+  estado.metros += estado.velocidade * dt;
+  if (!alvo && Math.abs(estado.metros) < 0.01 && Math.abs(estado.velocidade) < 0.05) {
+    estado.metros = 0;
+    estado.velocidade = 0;
+  }
 }

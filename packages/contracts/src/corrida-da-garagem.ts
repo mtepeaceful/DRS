@@ -10,20 +10,20 @@ import {
   previaDaChanceSchema,
   resultadoDaSessaoSchema,
 } from './classificacao.js';
+import { type Clima, ESCOLHAS_DE_CLIMA } from './corrida-clima.js';
 import {
   type CarroNaLargada,
-  type Clima,
-  COMPOSTOS_DA_CORRIDA,
   corridaAoVivoSchema,
   type DecisaoDaVolta,
-  ESCOLHAS_DE_CLIMA,
-  paraLargada,
-  pneuDeLargada,
   decisaoDaVoltaSchema,
+  voltaDaCorridaSchema,
+} from './corrida-formatos.js';
+import { paraLargada, pneuDeLargada } from './corrida-largada.js';
+import {
+  COMPOSTOS_DA_CORRIDA,
   TAMANHOS_DA_CORRIDA,
   type TamanhoDaCorrida,
-  voltaDaCorridaSchema,
-} from './corrida-ao-vivo.js';
+} from './corrida-regras.js';
 import {
   type CarroNaCorrida,
   type CircuitoDaCorrida,

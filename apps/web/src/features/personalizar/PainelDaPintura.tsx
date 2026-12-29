@@ -1,6 +1,7 @@
 import {
   type DesenhoDaSuaPintura,
   DESENHOS_DA_SUA_PINTURA,
+  LETRAS_DO_NOME_DA_PINTURA,
   type SuaPintura,
   suaPinturaDeTexto,
   suaPinturaParaTexto,
@@ -44,13 +45,23 @@ interface Props {
   equipe: EquipeDaGaragem;
   modelo: ModeloDoSite;
   pintura: string | null;
+  /** O nome que a pessoa deu para a pintura dela. */
+  nome: string | null;
   brilhos: readonly ItemNaTela[];
   pinturas: readonly ItemNaTela[];
   despachar: Dispatch<AcaoNoVisual>;
 }
 
 /** As cores do carro, o brilho, o desenho e as pinturas prontas. */
-export function PainelDaPintura({ equipe, modelo, pintura, brilhos, pinturas, despachar }: Props) {
+export function PainelDaPintura({
+  equipe,
+  modelo,
+  pintura,
+  nome,
+  brilhos,
+  pinturas,
+  despachar,
+}: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const lida = suaPinturaDeTexto(pintura);
@@ -85,6 +96,22 @@ export function PainelDaPintura({ equipe, modelo, pintura, brilhos, pinturas, de
   return (
     <>
       <div className={styles.ajustes}>
+        {lida && (
+          <label className={styles.nomeDaPintura}>
+            {t.nomeDaPintura}
+            <input
+              type="text"
+              value={nome ?? ''}
+              placeholder={t.semNome}
+              maxLength={LETRAS_DO_NOME_DA_PINTURA}
+              autoComplete="off"
+              enterKeyHint="done"
+              onChange={(evento) =>
+                despachar({ tipo: 'nomear', nome: evento.target.value || null })
+              }
+            />
+          </label>
+        )}
         <Cores
           rotulo={t.corDoCarro}
           outra={t.outraCor}

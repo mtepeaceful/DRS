@@ -10,6 +10,7 @@ import {
   decalquesDeTexto,
   type DecalquesDTO,
   decalquesParaTexto,
+  ehSuaPintura,
   LIMITE_DE_CARROS,
   soComOQueTem,
 } from '@drs/contracts';
@@ -98,6 +99,7 @@ export function carroDaMontagem(
   acerto: AcertoDoCarro | null = null,
   decalques: DecalquesDTO | null = null,
   capacete: string | null = null,
+  nomeDaPintura: string | null = null,
 ): CarroMontadoDTO {
   // Os ajustes (ajuste-reta=100) vão junto com as peças; só valem no god mode.
   const parametros = paraParametros(equipe, montagem, tinta, volante, godMode ? ajustes : {});
@@ -122,6 +124,7 @@ export function carroDaMontagem(
     ...(acerto ? { acerto } : {}),
     ...(adesivos ? { decalques: adesivos } : {}),
     ...(capacete ? { capacete } : {}),
+    ...(nomeDaPintura && ehSuaPintura(parametros.get('pintura')) ? { nomeDaPintura } : {}),
   };
 }
 
@@ -130,6 +133,9 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
   const parametros = new URLSearchParams({ equipe: carro.base.equipe, ...carro.pecas });
 
   if (carro.pintura) parametros.set('pintura', carro.pintura);
+  if (carro.pintura && carro.nomeDaPintura) {
+    parametros.set('nome-da-pintura', carro.nomeDaPintura);
+  }
   if (carro.volante) parametros.set('volante', carro.volante);
   const adesivos = decalquesParaTexto(carro.decalques);
   if (adesivos) parametros.set('adesivos', adesivos);

@@ -1,12 +1,8 @@
 import { CARROS, categoriaNaPista } from './carros.js';
 import { categoriaDaDivisao } from './categorias.js';
 import { CIRCUITOS_DA_CORRIDA, type CircuitoDaCorrida } from './corrida.js';
-import {
-  type CarroNaLargada,
-  type CarroNaTela,
-  carroNaTela,
-  type Clima,
-} from './corrida-ao-vivo.js';
+import { type Clima } from './corrida-clima.js';
+import { type CarroNaLargada, type CarroNaTela, carroNaTela } from './corrida-formatos.js';
 import { carrosOficiais } from './corrida-da-garagem.js';
 import { type Dificuldade, resolverRival } from './dificuldade.js';
 import { type DivisaoDaCarreira, gridDaDivisao } from './divisoes.js';

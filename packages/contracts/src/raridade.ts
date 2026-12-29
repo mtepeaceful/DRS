@@ -137,7 +137,7 @@ export const oficinaSchema = z.object({
     epica: z.number().int().min(0),
     lendaria: z.number().int().min(0),
     mitica: z.number().int().min(0),
-    /** Baús desde o último projeto de carro lendário (carros.ts). */
+    /** Dos saves de quando os lendários saíam em projetos. Não vale mais nada. */
     projeto: z.number().int().min(0).optional(),
   }),
   abertos: z.number().int().min(0),

@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   abrirBauDaLiga,
   avisoDoCarro,
-  BONUS_DO_BAU,
+  bausComSorteExtra,
   CARRO_DO_SENNA,
   CARROS,
   carroEscalado,
   type CarroDoJogo,
   carroPorId,
-  CHANCE_DO_HISTORICO,
+  carrosQueFaltam,
+  CHANCES_DOS_CARROS,
+  diaDoSenna,
   CATEGORIAS,
   colecaoValida,
   comCarrosDaLiga,
@@ -18,9 +20,6 @@ import {
   escaladosSchema,
   fichaDoCarro,
   GARANTIA_DOS_BAUS,
-  ganharProjetos,
-  GARANTIA_DO_PROJETO,
-  lendarioDaVez,
   inventarioVazio,
   montarDaColecao,
   oficinaVazia,
@@ -28,14 +27,13 @@ import {
   pontosComACarreira,
   pontosDepoisDaCorrida,
   problemaNoInventario,
-  projetosDoEvento,
   quemCorre,
   garagemVazia,
   rankDosPontos,
   situacaoDoCarro,
   sortearBonus,
   sorteador,
-  veiculoPronto,
+  SORTE_EXTRA,
 } from '../src/index.js';
 
 const carro = (id: string) => {
@@ -141,73 +139,86 @@ describe('um rank só', () => {
 });
 
 describe('bônus dos baús', () => {
-  it('a barra do Senna só mostra carro com modelo pronto', () => {
-    const vez = lendarioDaVez({});
-    expect(vez === null || veiculoPronto(vez.veiculo)).toBe(true);
-  });
+  const todosMenos = (...faltam: string[]) =>
+    Object.fromEntries(CARROS.filter(({ id }) => !faltam.includes(id)).map(({ id }) => [id, 1]));
 
-  it('sem modelo pronto, nunca promete carro nem projeto', () => {
+  it('sem modelo pronto, nunca promete carro', () => {
     const sortear = sorteador(3);
-    let estado: { colecao: Record<string, number>; semProjeto: number } = {
-      colecao: {},
-      semProjeto: 0,
-    };
-    for (let i = 0; i < 500; i += 1) {
-      const saiu = sortearBonus(estado, 'F1', sortear, () => false);
-      expect(saiu.bonus === null || saiu.bonus.tipo === 'cosmetico').toBe(true);
-      estado = { colecao: { ...saiu.colecao }, semProjeto: saiu.semProjeto };
+    for (let i = 0; i < 2000; i += 1) {
+      const { bonus } = sortearBonus({}, 'F1', sortear, { pronto: () => false });
+      expect(bonus === null || bonus.tipo === 'cosmetico').toBe(true);
     }
   });
 
-  it('o projeto sai pelo menos a cada 10 baús', () => {
-    // 0,5 nunca é projeto nem cosmético: só a garantia dá.
-    let estado = { colecao: {}, semProjeto: 0 };
-    const saiu = Array.from({ length: GARANTIA_DO_PROJETO * 2 }, () => {
-      const passo = sortearBonus(estado, 'KART', () => 0.5, todosProntos);
-      estado = passo;
-      return passo.bonus?.tipo ?? null;
-    });
-    expect(saiu.filter((tipo) => tipo === 'projeto')).toHaveLength(2);
-    expect(saiu[9]).toBe('projeto');
+  it('um acerto dá o carro inteiro, e o que a pessoa já tem não sai de novo', () => {
+    const colecao = todosMenos('carro:senna-fw16');
+    const { bonus, colecao: depois } = sortearBonus(colecao, 'KART', () => 0.004, travada);
+    expect(bonus).toEqual({ tipo: 'carro', id: 'carro:senna-fw16' });
+    expect(depois['carro:senna-fw16']).toBe(1);
+    expect(sortearBonus(depois, 'KART', () => 0, travada).bonus).toBeNull();
   });
 
-  it('completar os projetos entrega o carro, guarda a sobra e passa para o próximo', () => {
-    const primeiro = lendarioDaVez({}, todosProntos);
-    if (!primeiro?.projetos) throw new Error('sem lendário');
-    const quase = ganharProjetos({}, primeiro, primeiro.projetos - 1);
-    expect(quase.montou).toBe(false);
-    const fim = ganharProjetos(quase.colecao, primeiro, 3);
-    expect(fim.montou).toBe(true);
-    expect(fim.colecao[primeiro.id]).toBe(1);
-    expect(Object.values(fim.colecao)).toContain(2);
-    expect(lendarioDaVez(fim.colecao, todosProntos)?.id).not.toBe(primeiro.id);
+  it('o MP4/5 sai com 0,001% em toda tentativa, e a sorte extra não muda isso', () => {
+    expect(CHANCES_DOS_CARROS.mitica).toBe(0.00001);
+    for (const sorteDoDia of [false, true]) {
+      const com = (valor: number) =>
+        sortearBonus({}, 'F1', () => valor, { ...travada, sorteDoDia }).bonus;
+      expect(com(0.0000099)).toEqual({ tipo: 'carro', id: CARRO_DO_SENNA });
+      expect(com(0.0000101)).not.toEqual({ tipo: 'carro', id: CARRO_DO_SENNA });
+    }
   });
 
-  it('o MP4/5 é o último, e a pintura do Senna continua só na garantia mítica', () => {
-    const semMp45 = Object.fromEntries(
-      CARROS.filter(({ id }) => id !== CARRO_DO_SENNA).map(({ id }) => [id, 1]),
-    );
-    expect(lendarioDaVez(semMp45, todosProntos)?.id).toBe(CARRO_DO_SENNA);
+  it('as chances sorteadas batem com a tabela em toda liga, e o diamante vale 5', () => {
+    for (const [liga, tentativas] of [
+      ['KART', 1],
+      ['F1', 1],
+      ['F1', 5],
+    ] as const) {
+      const sortear = sorteador(21);
+      const conta = { epica: 0, lendaria: 0, mitica: 0 };
+      const vezes = 100_000;
+      for (let i = 0; i < vezes; i += 1) {
+        const { bonus } = sortearBonus({}, liga, sortear, { ...travada, tentativas });
+        if (bonus?.tipo === 'carro') conta[carro(bonus.id).raridade as 'epica'] += 1;
+      }
+      expect(conta.epica / vezes / tentativas).toBeCloseTo(CHANCES_DOS_CARROS.epica, 2);
+      expect(Math.abs(conta.lendaria / vezes / tentativas - 0.005)).toBeLessThan(0.001);
+    }
+  });
+
+  it('cada projeto antigo vira um baú com sorte extra, e nada se perde no caminho', () => {
+    const colecao = { 'projeto:senna-lotus-98t': 2, 'projeto:senna-fw16': 1, 'cor:x': 1 };
+    expect(bausComSorteExtra(colecao, todosProntos)).toBe(3);
+    // 0,04 só é lendário com a sorte extra (0,5% × 10).
+    expect(0.04).toBeLessThan(CHANCES_DOS_CARROS.lendaria * SORTE_EXTRA);
+    const saiu = sortearBonus(colecao, 'KART', () => 0.04, travada);
+    expect(saiu.bonus?.tipo === 'carro' && carro(saiu.bonus.id).raridade).toBe('lendaria');
+    expect(bausComSorteExtra(saiu.colecao, todosProntos)).toBe(2);
+
+    let resto: Record<string, number> = colecao;
+    for (let i = 0; i < 3; i += 1) {
+      resto = sortearBonus(resto, 'KART', () => 0.5, travada).colecao;
+    }
+    expect(resto).toEqual({ 'cor:x': 1 });
+    expect(sortearBonus(resto, 'KART', () => 0.04, travada).bonus).toBeNull();
+  });
+
+  it('o projeto não se gasta no dia do Senna nem quando não falta lendário', () => {
+    const projeto = { 'projeto:senna-lotus-98t': 1 };
+    const noDia = sortearBonus(projeto, 'KART', () => 0.5, { ...travada, sorteDoDia: true });
+    expect(noDia.colecao).toEqual(projeto);
+    const completa = { ...todosMenos(), ...projeto };
+    expect(sortearBonus(completa, 'KART', () => 0.5, travada).colecao).toEqual(completa);
+    expect(carrosQueFaltam(completa, 'lendaria', todosProntos)).toEqual([]);
+  });
+
+  it('a pintura do Senna continua só na garantia mítica', () => {
     expect(cosmeticoPorId(COSMETICO_DO_SENNA)?.raridade).toBe('mitica');
-
     const sortear = sorteador(9);
     for (let i = 0; i < 2000; i += 1) {
-      const { bonus } = sortearBonus({ colecao: {}, semProjeto: 0 }, 'F1', sortear, todosProntos);
+      const { bonus } = sortearBonus({}, 'F1', sortear, travada);
       if (bonus?.tipo === 'cosmetico') expect(bonus.raridade).not.toBe('mitica');
     }
-  });
-
-  it('as chances sorteadas batem com a tabela', () => {
-    const sortear = sorteador(21);
-    const conta = { projeto: 0, cosmetico: 0, carro: 0, historico: 0 };
-    for (let i = 0; i < 40_000; i += 1) {
-      const { bonus } = sortearBonus({ colecao: {}, semProjeto: 0 }, 'F3', sortear, todosProntos);
-      if (bonus) conta[bonus.id.startsWith('carro:historico-') ? 'historico' : bonus.tipo] += 1;
-    }
-    expect(conta.projeto / 40_000).toBeCloseTo(0.14, 1);
-    expect(conta.cosmetico / 40_000).toBeCloseTo(0.3, 1);
-    expect(conta.carro / 40_000).toBeCloseTo(0.005, 2);
-    expect(conta.historico / 40_000).toBeCloseTo(CHANCE_DO_HISTORICO, 2);
   });
 });
 
@@ -277,15 +288,16 @@ describe('abrir baú com bônus', () => {
   const vazio = { ...inventarioVazio(), oficina: { ...oficinaVazia(), baus: [] } };
 
   it('a carta bônus vem a mais, sem mexer nas cartas do baú', () => {
-    const { abertura, inventario } = abrirBauDaLiga(vazio, 'comum', () => 0.05, {
-      liga: 'F1',
-      ...travada,
-    });
+    const { abertura } = abrirBauDaLiga(vazio, 'comum', () => 0.02, { liga: 'F1', ...travada });
     const semBonus = abrirBauDaLiga(vazio, 'comum', () => 0.5, { liga: 'F1', ...travada });
     expect(abertura.cartas).toHaveLength(semBonus.abertura.cartas.length + 1);
-    expect(abertura.cartas.at(-1)).toMatchObject({ tipo: 'projeto', tem: 1, quantos: 1 });
-    expect(inventario.oficina?.garantia.projeto).toBe(0);
-    expect(semBonus.inventario.oficina?.garantia.projeto).toBe(1);
+    expect(abertura.cartas.at(-1)).toMatchObject({ tipo: 'carro', raridade: 'epica' });
+  });
+
+  it('o baú gasta o projeto mesmo quando não acerta', () => {
+    const com = { ...vazio, colecao: { 'projeto:senna-lotus-98t': 1 } };
+    const { inventario } = abrirBauDaLiga(com, 'comum', () => 0.5, { liga: 'KART', ...travada });
+    expect(inventario.colecao).toEqual({});
   });
 
   it('a primeira mítica é a pintura do Senna e a segunda, o MP4/5 inteiro', () => {
@@ -310,38 +322,17 @@ describe('abrir baú com bônus', () => {
     expect(abrir(colecao, () => false).inventario.colecao).toEqual(colecao);
   });
 
-  it('os dias do Senna dão projetos a mais', () => {
-    expect(projetosDoEvento('2027-03-21')).toBe(3);
-    expect(projetosDoEvento('2028-05-01')).toBe(3);
-    expect(projetosDoEvento('2027-11-07')).toBe(3);
-    expect(projetosDoEvento('2027-11-08')).toBe(0);
-    const { abertura } = abrirBauDaLiga(vazio, 'diario', () => 0.5, {
+  it('os dias do Senna dão sorte extra', () => {
+    expect(diaDoSenna('2027-03-21')).toBe(true);
+    expect(diaDoSenna('2028-05-01')).toBe(true);
+    expect(diaDoSenna('2027-11-07')).toBe(true);
+    expect(diaDoSenna('2027-11-08')).toBe(false);
+    const { abertura } = abrirBauDaLiga(vazio, 'diario', () => 0.04, {
       liga: 'KART',
-      deEvento: 3,
+      sorteDoDia: true,
       ...travada,
     });
-    expect(abertura.cartas.at(-1)).toMatchObject({ tipo: 'projeto', quantos: 3, tem: 3 });
-  });
-});
-
-describe('carros de outras temporadas', () => {
-  const rb19 = (veiculo: string) => veiculo === 'historico-rb19';
-  const estado = { colecao: {}, semProjeto: 0 };
-  // Logo abaixo da faixa dos cosméticos do Kart (25%).
-  const valor = 1 - BONUS_DO_BAU.KART.cosmetico - CHANCE_DO_HISTORICO / 2;
-
-  it('saem inteiros do baú, uma vez cada, e só com o modelo pronto', () => {
-    const { bonus, colecao } = sortearBonus(estado, 'KART', () => valor, rb19);
-    expect(bonus).toEqual({ tipo: 'carro', id: 'carro:historico-rb19' });
-    expect(sortearBonus({ colecao, semProjeto: 0 }, 'KART', () => valor, rb19).bonus).toBeNull();
-    expect(
-      sortearBonus(
-        estado,
-        'KART',
-        () => valor,
-        () => false,
-      ).bonus,
-    ).toBeNull();
+    expect(abertura.cartas.at(-1)).toMatchObject({ tipo: 'carro', raridade: 'lendaria' });
   });
 });
 

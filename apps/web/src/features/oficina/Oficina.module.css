@@ -1376,6 +1376,44 @@
   color: var(--cor-texto);
 }
 
+.sorteio {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sorteio p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}
+
+.sorteio b {
+  color: var(--cor-texto);
+}
+
+.sorteio ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sorteio li {
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--r) 60%, transparent);
+  border-radius: var(--raio);
+  background: color-mix(in srgb, var(--r) 16%, #131315);
+  color: color-mix(in srgb, var(--r) 65%, #fff);
+  font-weight: 700;
+}
+
+.sorteio p[data-sorte] {
+  color: var(--cor-sucesso);
+  font-weight: 700;
+}
+
 .colecao .carros {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));

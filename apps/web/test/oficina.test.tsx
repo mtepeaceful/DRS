@@ -434,8 +434,9 @@ describe('peças e baús', () => {
       { caminho: 'atributo', corpo: { atributo: 'pace' } },
       { caminho: 'token', corpo: { token: 'senna', slot: 1 } },
     ]);
-    await usuario.click(screen.getByText('Chances'));
-    expect(screen.getByText('0,001%')).toBeInTheDocument();
+    const chances = screen.getByText('Chances');
+    await usuario.click(chances);
+    expect(chances.closest('details')).toHaveTextContent('0,001%');
   });
 
   it('convida um amigo para trocar cartas e aceita o convite dele', async () => {

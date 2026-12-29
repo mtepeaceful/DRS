@@ -36,6 +36,9 @@ let corridas: CorridaRepositoryEmMemoria;
 let lista: string[];
 let falhas: string[];
 
+/** Desliga e liga o servidor com os mesmos dados (como numa atualização). */
+let reiniciar: () => Promise<void>;
+
 async function criarApp({
   limitarTentativas = false,
   carteiroQuebrado = false,
@@ -52,52 +55,58 @@ async function criarApp({
   const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
   carteiras = new CarteiraRepositoryEmMemoria();
   corridas = new CorridaRepositoryEmMemoria(() => dadosDaConta.usuarios, garagens, carteiras);
-  app = await buildApp(
-    {
-      equipes,
-      pilotos: new PilotoRepositoryEmMemoria(equipes),
-      importacoes: new ImportacaoRepositoryEmMemoria(),
-      campeoes: new CampeoesRepositoryEmMemoria(),
-      garagens,
-      carteiras,
-      corridas,
-      trocas: new TrocaRepositoryEmMemoria(() => dadosDaConta.usuarios, carteiras),
-    },
-    {
-      ...configuracaoDeTeste,
-      ...(veiculoPronto ? { veiculoPronto } : {}),
-      ...(sortear || agora
-        ? {
-            relogioDasCorridas: {
-              agora: agora ?? (() => new Date()),
-              sortear: sortear ?? Math.random,
-            },
-          }
-        : {}),
-      conta: {
-        urlDoSite: SITE,
-        emailsDoGodMode,
-        autenticacao: criarAutenticacao({
-          segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
-          urlDoSite: SITE,
-          banco: bancoDaContaEmMemoria(dadosDaConta),
-          carteiro: {
-            enviar: async (email) => {
-              if (carteiroQuebrado) throw new Error('fora do ar');
-              emails.push(email);
-            },
-          },
-          newsletter: {
-            inscrever: async (email, apelido) => void lista.push(`+${email} ${apelido}`),
-            desinscrever: async (email) => void lista.push(`-${email}`),
-            esquecer: async (email) => void lista.push(`x${email}`),
-          },
-          registrarFalha: (_erro, contexto) => void falhas.push(contexto),
-          limitarTentativas,
-        }),
+  const subir = () =>
+    buildApp(
+      {
+        equipes,
+        pilotos: new PilotoRepositoryEmMemoria(equipes),
+        importacoes: new ImportacaoRepositoryEmMemoria(),
+        campeoes: new CampeoesRepositoryEmMemoria(),
+        garagens,
+        carteiras,
+        corridas,
+        trocas: new TrocaRepositoryEmMemoria(() => dadosDaConta.usuarios, carteiras),
       },
-    },
-  );
+      {
+        ...configuracaoDeTeste,
+        ...(veiculoPronto ? { veiculoPronto } : {}),
+        ...(sortear || agora
+          ? {
+              relogioDasCorridas: {
+                agora: agora ?? (() => new Date()),
+                sortear: sortear ?? Math.random,
+              },
+            }
+          : {}),
+        conta: {
+          urlDoSite: SITE,
+          emailsDoGodMode,
+          autenticacao: criarAutenticacao({
+            segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
+            urlDoSite: SITE,
+            banco: bancoDaContaEmMemoria(dadosDaConta),
+            carteiro: {
+              enviar: async (email) => {
+                if (carteiroQuebrado) throw new Error('fora do ar');
+                emails.push(email);
+              },
+            },
+            newsletter: {
+              inscrever: async (email, apelido) => void lista.push(`+${email} ${apelido}`),
+              desinscrever: async (email) => void lista.push(`-${email}`),
+              esquecer: async (email) => void lista.push(`x${email}`),
+            },
+            registrarFalha: (_erro, contexto) => void falhas.push(contexto),
+            limitarTentativas,
+          }),
+        },
+      },
+    );
+  app = await subir();
+  reiniciar = async () => {
+    await app.close();
+    app = await subir();
+  };
 }
 
 afterEach(() => app.close());
@@ -1438,6 +1447,14 @@ describe('corridas ao vivo', () => {
     ]);
   });
 
+  it('Oficina: quem abandona depois da metade da corrida leva o baú comum', async () => {
+    // Com este sorteio o carro abandona na volta 12 de 15.
+    const { oficina } = await correrNaOficina(0.52);
+
+    expect(oficina).toMatchObject({ bau: 'comum', vagas: 1 });
+    expect(oficina.maestria).toEqual([expect.objectContaining({ voltas: 12 })]);
+  });
+
   it('o token de piloto soma no carro que larga; o do Senna, só com chuva na corrida', async () => {
     await criarApp();
     const cookie = await piloto('Mello');
@@ -2183,6 +2200,24 @@ describe('corridas ao vivo', () => {
     // Terminou: não há mais o que retomar.
     await postar(`/corridas/${id}/fim`, {}, cookie);
     expect((await ver()).corrida).toBeNull();
+  });
+
+  it('corrida pausada antes de uma atualização continua no motor em que largou', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const { id } = (await postar('/corridas', largada, cookie)).json();
+    await postar(`/corridas/${id}/volta`, { decisao }, cookie);
+    const [guardada] = corridas.emAndamentoPorUsuario.values();
+    const dados = guardada?.dados as { versao?: number };
+    expect(dados.versao).toBe(30);
+
+    // As guardadas antes da chuva que para não diziam a versão.
+    delete dados.versao;
+    await reiniciar();
+    const volta = await postar(`/corridas/${id}/volta`, { decisao }, cookie);
+    expect(volta.json().volta.volta).toBe(2);
+    const [depois] = corridas.emAndamentoPorUsuario.values();
+    expect((depois?.dados as { versao?: number }).versao).toBe(28);
   });
 
   it('largar outra corrida termina a que ficou no meio', async () => {

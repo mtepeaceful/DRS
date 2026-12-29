@@ -49,7 +49,7 @@
 
 /*
  * O pódio sobe de baixo, um degrau de cada vez: 3º, 2º e por último o 1º.
- * Depois aparecem o saldo e os momentos (o resultado vem em seguida).
+ * Depois aparece o saldo.
  */
 .degrau {
   animation: degrauSobe 420ms var(--curva-sai) both;
@@ -67,9 +67,7 @@
   animation-delay: 400ms;
 }
 
-.saldo,
-.momentos,
-.cabecalho {
+.saldo {
   animation: surge var(--mov-medio) var(--curva-sai) 560ms both;
 }
 
@@ -92,9 +90,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .degrau,
-  .saldo,
-  .momentos,
-  .cabecalho {
+  .saldo {
     animation: none;
   }
 }
@@ -150,49 +146,4 @@
 .saldo {
   margin: 0;
   font-size: 0.9rem;
-}
-
-.momentos {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.85rem;
-}
-
-.momentos li {
-  display: grid;
-  grid-template-columns: 2.4rem 1fr;
-  gap: 0.5rem;
-}
-
-.momentoSeu {
-  color: var(--cor-sucesso);
-}
-
-.volta {
-  color: var(--cor-texto-suave);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.cabecalho {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-}
-
-.verReplay {
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--cor-primaria, #e10600);
-  color: #fff;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
 }

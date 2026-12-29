@@ -4,7 +4,8 @@ import {
   JANELA_DO_BOOST,
   type VoltaDaCorrida,
 } from '@drs/contracts';
-import { distanciaAteAFrente } from './relogio';
+import { acontecimentosDaVolta } from './acontecimentos';
+import { distanciaAteAFrente, type MapaDaVolta, tempoEm } from './relogio';
 
 /** Quem fala no rádio: a direção de prova (FIA), a sua equipe ou o narrador da corrida. */
 export type QuemFala = 'fia' | 'equipe' | 'narrador';
@@ -16,6 +17,8 @@ export interface MensagemDoRadio {
   texto: string;
   /** Mensagem que pede atenção (box, punição, bandeira vermelha). */
   urgente?: boolean;
+  /** Relógio da corrida (s) em que ela vai ao ar (só quando a tela passa o relógio). */
+  em?: number;
 }
 
 /** O que a equipe fala do seu carro, volta a volta (o resto vem dos momentos da corrida). */
@@ -93,9 +96,16 @@ export function mensagensDoRadio(
      * outros carros (até 2 por volta, só no top 10), em tempo real.
      */
     narracao?: boolean | undefined;
+    /**
+     * O relógio da tela: cada mensagem espera a hora do que ela conta. Sem ele, sai tudo no
+     * começo da volta.
+     */
+    relogio?: { t: number; tempoDaVolta: number; mapa?: MapaDaVolta | undefined } | undefined;
   } = {},
 ): MensagemDoRadio[] {
   const mensagens: MensagemDoRadio[] = [];
+  const horas = new Map<string, number>();
+  const corrida = extras.relogio && { ...extras.relogio, voltas };
   const ultima = Math.min(ate, voltas.length - 1);
   const temporada = voltas[0]?.carros[0]?.drs !== undefined;
   if (extras.objetivo && voce !== null) {
@@ -114,6 +124,7 @@ export function mensagensDoRadio(
     // Os comentários do narrador nesta volta: os melhores (mais perto da frente) ficam.
     const narracoes: { mensagem: MensagemDoRadio; posicao: number }[] = [];
 
+    if (corrida) for (const { id, em } of acontecimentosDaVolta(corrida, numero)) horas.set(id, em);
     volta.eventos.forEach((evento, ordem) => {
       if (
         evento.tipo === 'ultrapassagem' &&
@@ -130,6 +141,7 @@ export function mensagensDoRadio(
       if (
         evento.tipo === 'ultrapassagem' &&
         evento.setor !== undefined &&
+        !corrida &&
         extras.progresso !== undefined &&
         voce !== null &&
         (evento.carro === voce || evento.alvo === voce) &&
@@ -283,6 +295,17 @@ export function mensagensDoRadio(
             texto: evento.clima === 'forte' ? t.chuvaForte : t.chuva,
           });
           break;
+        case 'chuva-vem':
+        case 'chuva-para':
+        case 'pista-seca':
+          mensagens.push({
+            id,
+            quem: 'equipe',
+            volta: numero,
+            texto: t.evento(evento, nome),
+            urgente: evento.tipo === 'pista-seca',
+          });
+          break;
         default:
           break;
       }
@@ -376,5 +399,16 @@ export function mensagensDoRadio(
     }
   }
 
-  return mensagens;
+  if (!corrida || !extras.relogio) return mensagens;
+  const { t: agora } = extras.relogio;
+  // O estado do carro no fim da volta vai ao ar quando ele cruza a linha.
+  const naLinha = (volta: number) =>
+    volta === 0 ? -Infinity : ((voce === null ? null : tempoEm(voltas, voce, volta)) ?? Infinity);
+  return mensagens
+    .map((mensagem) => ({
+      ...mensagem,
+      em: horas.get(mensagem.id.replace(/-(eq|nar)$/, '')) ?? naLinha(mensagem.volta),
+    }))
+    .filter(({ em }) => em <= agora)
+    .sort((a, b) => a.em - b.em);
 }

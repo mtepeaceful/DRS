@@ -1,6 +1,13 @@
 import type { VoltaDaCorrida } from '@drs/contracts';
-import { melhoresMomentos, type TipoDeMomento } from '../ao-vivo/melhoresMomentos';
-import { ARRANQUE, type MapaDaVolta, posicaoNoRelogio, tempoEm } from '../ao-vivo/relogio';
+import { type Acontecimento, acontecimentosDaVolta } from '../ao-vivo/acontecimentos';
+import { melhoresMomentos, type TipoDeMomento, tipoDoMomento } from '../ao-vivo/melhoresMomentos';
+import {
+  ARRANQUE,
+  type MapaDaVolta,
+  ordemNaTela,
+  posicaoNoRelogio,
+  tempoEm,
+} from '../ao-vivo/relogio';
 
 /**
  * O diretor do replay: escolhe o que mostrar (os trechos da corrida) e de onde (a câmera de
@@ -19,7 +26,7 @@ export interface Trecho {
   carro: number;
   alvo?: number;
   volta: number;
-  tipo: TipoDeMomento | 'largada' | 'chegada' | 'ao-vivo';
+  tipo: TipoDeMomento | 'erro' | 'dano' | 'largada' | 'chegada' | 'ao-vivo';
 }
 
 export interface Plano {
@@ -31,7 +38,7 @@ export interface Plano {
 export interface CorridaDoReplay {
   voltas: readonly VoltaDaCorrida[];
   tempoDaVolta: number;
-  mapa?: MapaDaVolta;
+  mapa?: MapaDaVolta | undefined;
 }
 
 /** Quanto se vê antes e depois do lance (s). */
@@ -72,13 +79,6 @@ export function horaDaUltrapassagem(
   return null;
 }
 
-/** A hora em que o carro errou, bateu ou quebrou nesta volta (corridas antigas não têm). */
-function horaDoErro({ voltas }: CorridaDoReplay, volta: number, carro: number) {
-  const deslizes = voltas[volta]?.carros[carro]?.deslizes;
-  const grave = deslizes?.findLast((d) => d.tipo === 'batida' || d.tipo === 'parou');
-  return (grave ?? deslizes?.at(-1))?.em ?? null;
-}
-
 function trechoDoLance(
   instante: number,
   volta: number,
@@ -97,6 +97,47 @@ function trechoDoLance(
   };
 }
 
+/** Quem está na frente em `t`. */
+function liderEm(corrida: CorridaDoReplay, t: number) {
+  const { voltas, tempoDaVolta, mapa } = corrida;
+  const posicoes = (voltas[0]?.carros ?? []).map((_, carro) =>
+    posicaoNoRelogio(voltas, carro, t, tempoDaVolta, mapa),
+  );
+  return ordemNaTela(posicoes)[0] ?? 0;
+}
+
+/** O pedaço da corrida que mostra um acontecimento (null: não dá para ver nada nele). */
+export function trechoDoAcontecimento(
+  corrida: CorridaDoReplay,
+  { evento, volta, em }: Acontecimento,
+): Trecho | null {
+  const tipo =
+    evento.tipo === 'erro' || evento.tipo === 'dano' ? evento.tipo : tipoDoMomento(evento);
+  if (!tipo || tipo === 'volta-mais-rapida' || tipo === 'punicao') return null;
+  const { carro, alvo } = evento;
+  if (tipo === 'ultrapassagem') {
+    if (carro === undefined || alvo === undefined) return null;
+    const hora = horaDaUltrapassagem(corrida, volta, carro, alvo);
+    return hora === null ? null : trechoDoLance(hora, volta, tipo, carro, alvo);
+  }
+  if (carro === undefined) return trechoDoLance(em, volta, tipo, liderEm(corrida, em));
+  // A bandeira mostra o que a causou.
+  if (tipo === 'safety-car' || tipo === 'vsc' || tipo === 'bandeira-vermelha') {
+    const causa = acontecimentosDaVolta(corrida, volta).find(
+      ({ evento: outro }) =>
+        outro.carro === carro && ['batida', 'quebra', 'furo', 'dano'].includes(outro.tipo),
+    );
+    return trechoDoLance(causa?.em ?? em, volta, tipo, carro);
+  }
+  const toque = corrida.voltas[volta]?.eventos.find(
+    (outro) => outro.tipo === 'toque' && (outro.carro === carro || outro.alvo === carro),
+  );
+  const outro = alvo ?? (toque?.carro === carro ? toque.alvo : toque?.carro);
+  return trechoDoLance(em, volta, tipo, carro, outro);
+}
+
+const SO_LANCES = new Set<TipoDeMomento>(['ultrapassagem', 'batida', 'quebra', 'furo', 'toque']);
+
 /** Os lances com hora certa, em ordem de corrida. `naCena`: os carros que o 3D tem. */
 function lances(
   corrida: CorridaDoReplay,
@@ -105,17 +146,11 @@ function lances(
   limite: number,
 ) {
   const lista: Trecho[] = [];
-  for (const { tipo, volta, carro, alvo } of melhoresMomentos(corrida.voltas, voce, limite)) {
-    if (carro === undefined || !naCena(carro)) continue;
-    const instante =
-      tipo === 'ultrapassagem'
-        ? alvo === undefined
-          ? null
-          : horaDaUltrapassagem(corrida, volta, carro, alvo)
-        : tipo === 'batida' || tipo === 'quebra' || tipo === 'toque'
-          ? horaDoErro(corrida, volta, carro)
-          : null;
-    if (instante !== null) lista.push(trechoDoLance(instante, volta, tipo, carro, alvo));
+  for (const { tipo, volta, carro, evento } of melhoresMomentos(corrida.voltas, voce, limite)) {
+    if (!SO_LANCES.has(tipo) || carro === undefined || !naCena(carro)) continue;
+    const quando = acontecimentosDaVolta(corrida, volta).find((item) => item.evento === evento);
+    const trecho = quando && trechoDoAcontecimento(corrida, quando);
+    if (trecho) lista.push(trecho);
   }
   return lista.sort((a, b) => a.de - b.de);
 }

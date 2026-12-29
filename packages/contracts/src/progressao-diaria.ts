@@ -252,12 +252,20 @@ export function reivindicarRecompensaDiaria(checkIn: CheckInDiarioDTO, agora: nu
 /** Chance de uma vitória dar o baú lendário (as outras dão o de ouro). */
 export const CHANCE_DO_LENDARIO = 0.25;
 
-/** O baú que a corrida dá: null para quem abandonou. `sorte` vai de 0 a 1. */
+/**
+ * O baú que a corrida dá. Quem abandona leva o comum se já tinha passado da
+ * metade da corrida (`andou`, de 0 a 1); antes disso, nada. `sorte` vai de 0 a 1.
+ */
 export function bauDaCorrida(
-  { posicao, abandonou, cumpriuOGp }: { posicao: number; abandonou: boolean; cumpriuOGp: boolean },
+  {
+    posicao,
+    abandonou,
+    cumpriuOGp,
+    andou = 0,
+  }: { posicao: number; abandonou: boolean; cumpriuOGp: boolean; andou?: number },
   sorte: number,
 ): BauDeCorrida | null {
-  if (abandonou) return null;
+  if (abandonou) return andou >= 0.5 ? 'comum' : null;
   if (posicao === 1 && sorte < CHANCE_DO_LENDARIO) return 'lendario';
   return posicao <= 3 || cumpriuOGp ? 'ouro' : 'comum';
 }

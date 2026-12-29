@@ -515,6 +515,14 @@ kbd {
   bottom: 7.25rem;
 }
 
+/* No celular ele ocupa a largura toda: sobe para não cobrir Momentos e Grid. */
+@media (max-width: 760px) {
+  .semOrdens,
+  .semOrdens[data-visao='3d'] {
+    bottom: 9.5rem;
+  }
+}
+
 .erro {
   position: absolute;
   top: 1rem;
@@ -543,13 +551,14 @@ kbd {
   animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
 }
 
-/* Os melhores momentos passam em 3D: o resultado espera por trás e volta igual. */
+/* Os melhores momentos passam na pista: o resultado espera por trás e volta igual. */
 .resultadoNaTela[data-vendo-momentos='sim'] {
   visibility: hidden;
 }
 
-/* Replay do 3D: velocidade, faixas e painel são da corrida ao vivo, então saem da frente. */
-.mapa[data-replay='sim'] > :not(canvas, .primeiraPessoa, .resultadoNaTela, .pitPop) {
+/* No replay, velocidade, faixas e painel são da corrida ao vivo, então saem da frente. */
+.mapa[data-replay='sim']
+  > :not(canvas, .primeiraPessoa, .resultadoNaTela, .pitPop, [data-do-replay]) {
   visibility: hidden;
 }
 
@@ -2270,6 +2279,10 @@ kbd {
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
+}
+
+.botaoDosMomentos {
+  bottom: 106px;
 }
 
 .soTabela {

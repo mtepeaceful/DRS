@@ -1,38 +1,33 @@
 import type { CarroNaTela, VoltaDaCorrida } from '@drs/contracts';
 import { useLocale, useTextos } from '../../../shared/i18n/idioma';
-import { TEXTOS_DA_CORRIDA } from '../textos';
-import { melhoresMomentos, podioDaCorrida, saldoDePosicoes } from './melhoresMomentos';
-import styles from './PodioEMomentos.module.css';
+import { podioDaCorrida, saldoDePosicoes } from './melhoresMomentos';
+import styles from './PodioDaCorrida.module.css';
 
 const TEXTOS = {
   pt: {
     podio: 'Pódio',
-    momentos: 'Melhores momentos',
     voce: 'você',
-    volta: (volta: number) => `V${volta}`,
-    final: 'Fim',
-    verReplay: 'Ver em 3D',
     saldo: (largada: number, chegada: number, saldo: number) =>
       saldo > 0
         ? `Você largou em ${largada}º e chegou em ${chegada}º: ganhou ${saldo} ${saldo === 1 ? 'posição' : 'posições'}.`
         : saldo < 0
           ? `Você largou em ${largada}º e chegou em ${chegada}º.`
           : `Você largou e chegou em ${chegada}º.`,
+    saiu: (largada: number, volta: number) =>
+      `Você largou em ${largada}º e saiu da corrida na volta ${volta}.`,
     lugar: (posicao: number) => `${posicao}º lugar`,
   },
   en: {
     podio: 'Podium',
-    momentos: 'Highlights',
     voce: 'you',
-    volta: (volta: number) => `L${volta}`,
-    final: 'End',
-    verReplay: 'Watch in 3D',
     saldo: (largada: number, chegada: number, saldo: number) =>
       saldo > 0
         ? `You started P${largada} and finished P${chegada}: ${saldo} ${saldo === 1 ? 'place' : 'places'} gained.`
         : saldo < 0
           ? `You started P${largada} and finished P${chegada}.`
           : `You started and finished P${chegada}.`,
+    saiu: (largada: number, volta: number) =>
+      `You started P${largada} and retired on lap ${volta}.`,
     lugar: (posicao: number) => `P${posicao}`,
   },
 };
@@ -43,23 +38,21 @@ interface Props {
   cores: readonly string[];
   voce: number | null;
   nome: (indice?: number) => string;
-  /** Passa os melhores momentos em 3D (sem: não há 3D nesta corrida). */
-  aoVerReplay?: (() => void) | undefined;
+  /** A volta em que você saiu da corrida (null: chegou). */
+  saiuNa: number | null;
 }
 
 /** Ordem visual do pódio: 2º, 1º, 3º. */
 const ORDEM_DO_PODIO = [1, 0, 2] as const;
 
-/** O fim da corrida: o pódio e os melhores momentos (ultrapassagens, acidentes, safety car). */
-export function PodioEMomentos({ voltas, carros, cores, voce, nome, aoVerReplay }: Props) {
+/** O fim da corrida: o pódio e as posições que você ganhou. */
+export function PodioDaCorrida({ voltas, carros, cores, voce, nome, saiuNa }: Props) {
   const t = useTextos(TEXTOS);
-  const tc = useTextos(TEXTOS_DA_CORRIDA);
   const locale = useLocale();
   const final = voltas.at(-1);
   const podio = podioDaCorrida(final);
-  const momentos = melhoresMomentos(voltas, voce);
   const saldo = saldoDePosicoes(voltas, voce);
-  if (podio.length === 0 && momentos.length === 0) return null;
+  if (podio.length === 0) return null;
 
   const diferenca = (segundos: number) =>
     `+${segundos.toLocaleString(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} s`;
@@ -97,32 +90,11 @@ export function PodioEMomentos({ voltas, carros, cores, voce, nome, aoVerReplay 
         </>
       )}
       {saldo && (
-        <p className={styles.saldo}>{t.saldo(saldo.largada, saldo.chegada, saldo.saldo)}</p>
-      )}
-      {momentos.length > 0 && (
-        <>
-          <div className={styles.cabecalho}>
-            <h2 className={styles.titulo}>{t.momentos}</h2>
-            {aoVerReplay && (
-              <button type="button" className={styles.verReplay} onClick={aoVerReplay}>
-                ▶ {t.verReplay}
-              </button>
-            )}
-          </div>
-          <ol className={styles.momentos}>
-            {momentos.map((momento, indice) => (
-              <li
-                key={`${momento.volta}-${momento.tipo}-${indice}`}
-                className={momento.seu ? styles.momentoSeu : undefined}
-              >
-                <span className={styles.volta}>
-                  {momento.tipo === 'volta-mais-rapida' ? t.final : t.volta(momento.volta)}
-                </span>
-                <span>{tc.evento(momento.evento, nome)}</span>
-              </li>
-            ))}
-          </ol>
-        </>
+        <p className={styles.saldo}>
+          {saiuNa === null
+            ? t.saldo(saldo.largada, saldo.chegada, saldo.saldo)
+            : t.saiu(saldo.largada, saiuNa)}
+        </p>
       )}
     </section>
   );

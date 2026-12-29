@@ -3,7 +3,12 @@ import { CATEGORIAS } from './categorias.js';
 import { aberturaSchema, oficinaDaCorridaSchema } from './oficina.js';
 import { jornadaNaCorridaSchema } from './jornada.js';
 import { z } from 'zod';
-import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
+import {
+  acaoNaVoltaSchema,
+  decisaoDaClassificacaoSchema,
+  previaDaChanceSchema,
+  resultadoDaSessaoSchema,
+} from './classificacao.js';
 import {
   type CarroNaLargada,
   type Clima,
@@ -254,6 +259,8 @@ export const largadaSchema = corridaAoVivoSchema.extend({
   id: z.string(),
   /** No modo carreira: o GP, o objetivo do chefe de equipe e o rival. */
   carreira: gpNaTelaSchema.optional(),
+  /** Com classificação: o que você sabe antes da primeira escolha. */
+  previa: previaDaChanceSchema.nullable().optional(),
   /** O tipo da corrida (vem na retomada, para o cartão de corrida pausada). */
   tipo: z.enum(TIPOS_DE_CORRIDA).optional(),
 });
@@ -457,9 +464,14 @@ export const pedidoDaClassificacaoSchema = z.object({
 
 export type PedidoDaClassificacaoDTO = z.infer<typeof pedidoDaClassificacaoSchema>;
 
-/** O resultado da sessão; depois do Q3, a nova largada (o grid da classificação). */
+/** O que você fez na volta que está correndo (a bateria e a freada). */
+export const pedidoDaAcaoNaVoltaSchema = z.object({ acao: acaoNaVoltaSchema });
+
+/** O resultado da chance; depois da última, a nova largada (o grid da classificação). */
 export const respostaDaClassificacaoSchema = z.object({
   sessao: resultadoDaSessaoSchema,
+  /** O que você sabe antes da próxima escolha (null: acabou, ou você está fora). */
+  previa: previaDaChanceSchema.nullable(),
   largada: voltaDaCorridaSchema.nullable(),
 });
 

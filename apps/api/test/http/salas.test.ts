@@ -138,7 +138,9 @@ async function entrar(codigo: string, cookie: string) {
     tipo: T,
     teste: (mensagem: Extract<MensagemDaSala, { tipo: T }>) => boolean = () => true,
   ) => {
-    await expect.poll(() => recebidas.some((m) => m.tipo === tipo && teste(m as never))).toBe(true);
+    await expect
+      .poll(() => recebidas.some((m) => m.tipo === tipo && teste(m as never)), { timeout: 4000 })
+      .toBe(true);
     return recebidas.filter((m) => m.tipo === tipo && teste(m as never)).at(-1) as Extract<
       MensagemDaSala,
       { tipo: T }
@@ -151,12 +153,12 @@ type Pessoa = Awaited<ReturnType<typeof entrar>>;
 
 /** A classificação (a equipe decide) e as luzes, com todos reagindo em 0,25 s. */
 async function preparar(...pessoas: Pessoa[]) {
-  for (const [sessao, nome] of ['Q1', 'Q2', 'Q3'].entries()) {
+  for (let passo = 0; passo < 6; passo += 1) {
     for (const pessoa of pessoas) {
-      await pessoa.esperar('decidir', (m) => m.sessao === sessao);
-      pessoa.mandar({ tipo: 'classificacao', sessao, decisao: null });
+      await pessoa.esperar('decidir', (m) => m.passo === passo);
+      pessoa.mandar({ tipo: 'classificacao', passo, decisao: null });
     }
-    for (const pessoa of pessoas) await pessoa.esperar('sessao', (m) => m.sessao.sessao === nome);
+    for (const pessoa of pessoas) await pessoa.esperar('sessao', (m) => m.passo === passo);
   }
   for (const pessoa of pessoas) await pessoa.esperar('apagar');
   await new Promise((resolver) => setTimeout(resolver, 260));
@@ -226,26 +228,29 @@ describe('sala ao vivo', () => {
     expect(largadaDele.corrida.carros[1]).toMatchObject({ dono: 'Gabi' });
     expect(largadaDele.corrida.voltasDaCorrida).toEqual(largadaDela.corrida.voltasDaCorrida);
     expect(JSON.stringify(largadaDele)).not.toContain('semente');
-    expect(largadaDele.corrida.preparacao).toEqual({ classificacao: true, luzes: true, sessao: 0 });
+    expect(largadaDele.corrida.preparacao).toEqual({ classificacao: true, luzes: true, passo: 0 });
 
     // Antes da classificação e das luzes, pedir volta não anda nada.
     anfitriao.mandar({ tipo: 'volta', numero: 1, decisao });
 
     // A classificação: os dois escolhem, a sessão corre igual para os dois.
-    await anfitriao.esperar('decidir', (m) => m.sessao === 0);
+    const escolha = await anfitriao.esperar('decidir', (m) => m.passo === 0);
+    expect(escolha.previa).toMatchObject({ jogos: 4, podeFicar: true });
     anfitriao.mandar({
       tipo: 'classificacao',
-      sessao: 0,
-      decisao: { saida: 'cedo', volta: 'segura', pneu: 'novo' },
+      passo: 0,
+      decisao: { sair: true, pneu: 'novo', vacuo: null },
     });
-    amiga.mandar({ tipo: 'classificacao', sessao: 0, decisao: null });
-    const q1 = await amiga.esperar('sessao', (m) => m.sessao.sessao === 'Q1');
+    amiga.mandar({ tipo: 'classificacao', passo: 0, decisao: null });
+    const q1 = await amiga.esperar('sessao', (m) => m.passo === 0);
     expect(q1.sessao.tempos.find((t) => t.carro === 0)?.escolhida).toBe(true);
     expect(q1.sessao.tempos.find((t) => t.carro === 1)?.escolhida).toBe(false);
-    expect(q1.sessao.eliminados).toHaveLength(5);
+    expect(q1.sessao.eliminados).toHaveLength(0);
+    const corte = await amiga.esperar('sessao', (m) => m.passo === 1);
+    expect(corte.sessao.eliminados).toHaveLength(5);
 
     // Q2 e Q3 sem ninguém escolher: a equipe decide quando o prazo acaba.
-    const q3 = await anfitriao.esperar('sessao', (m) => m.sessao.sessao === 'Q3');
+    const q3 = await anfitriao.esperar('sessao', (m) => m.passo === 5);
     expect(q3.largada?.ordem[0]).toBe(q3.sessao.tempos[0]?.carro);
 
     // As luzes acendem e apagam juntas; quem aperta antes queima a largada.
@@ -380,6 +385,6 @@ describe('sala ao vivo', () => {
     const largada = await deVolta.esperar('largada');
     expect(largada.corrida.voce).toBe(1);
     expect(largada.corrida.voltasDaCorrida).toHaveLength(3);
-    expect(largada.corrida.preparacao).toEqual({ classificacao: false, luzes: false, sessao: 3 });
+    expect(largada.corrida.preparacao).toEqual({ classificacao: false, luzes: false, passo: 6 });
   });
 });

@@ -9,7 +9,13 @@ import {
   type TamanhoDaCorrida,
   voltaDaCorridaSchema,
 } from './corrida-ao-vivo.js';
-import { decisaoDaClassificacaoSchema, resultadoDaSessaoSchema } from './classificacao.js';
+import {
+  acaoNaVoltaSchema,
+  decisaoDaClassificacaoSchema,
+  PASSOS_DA_CLASSIFICACAO,
+  previaDaChanceSchema,
+  resultadoDaSessaoSchema,
+} from './classificacao.js';
 import { fimDaCorridaSchema, respostaDaReacaoSchema } from './corrida-da-garagem.js';
 import { carroMontadoSchema, LIMITE_DE_CARROS } from './garagem.js';
 
@@ -25,24 +31,21 @@ export const MAXIMO_DE_JOGADORES_NA_SALA = 6;
 /** A sala some depois de tanto tempo sem ninguém conectado nem corrida. */
 export const MINUTOS_DA_SALA_PARADA = 30;
 
-/**
- * Quanto dura a volta rápida de cada carro na tela da classificação (ms):
- * ~2,7× a volta de verdade (11 s ainda passava como um borrão).
- */
-export const VOLTA_DA_CLASSIFICACAO_NA_TELA = 30000;
+/** Quanto dura a volta rápida de cada carro na tela da classificação da sala (ms). */
+export const VOLTA_DA_CLASSIFICACAO_NA_TELA = 24000;
 
 /** O intervalo entre um carro e o próximo saírem para a volta rápida (ms). */
-export const SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO = 1500;
+export const SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO = 800;
 
 /**
- * A animação de cada sessão da classificação na tela, antes da próxima (ms):
+ * A animação de cada chance da classificação na tela, antes da próxima (ms):
  * cada carro sai um tempo depois do anterior e o último ainda cruza a linha.
- * Q1 com 22 carros ≈ 64 s, Q3 com 10 ≈ 45 s. A sala espera o mesmo tempo.
+ * São duas chances por sessão, então cada uma é curta: 22 carros ≈ 42 s, 5 ≈ 28 s.
+ * Sem ninguém na pista, só um respiro. A sala espera o mesmo tempo.
  */
 export function animacaoDaSessao(carros: number): number {
-  return (
-    VOLTA_DA_CLASSIFICACAO_NA_TELA + 300 + Math.max(1, carros) * SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO
-  );
+  if (carros <= 0) return 1500;
+  return VOLTA_DA_CLASSIFICACAO_NA_TELA + 300 + carros * SAIDA_ENTRE_CARROS_NA_CLASSIFICACAO;
 }
 
 /** Quanto tempo o servidor espera as reações depois de apagar as luzes (ms). */
@@ -178,11 +181,25 @@ export const mensagemParaASalaSchema = z.discriminatedUnion('tipo', [
     decisao: decisaoDaVoltaSchema.partial(),
   }),
   z.object({ tipo: z.literal('sair') }),
-  /** A escolha para a sessão `sessao` da classificação (null = a equipe decide). */
+  /** A escolha para o passo `passo` da classificação (null = a equipe decide). */
   z.object({
     tipo: z.literal('classificacao'),
-    sessao: z.number().int().min(0).max(2),
+    passo: z
+      .number()
+      .int()
+      .min(0)
+      .max(PASSOS_DA_CLASSIFICACAO - 1),
     decisao: decisaoDaClassificacaoSchema.nullable(),
+  }),
+  /** O que você fez na volta que está correndo (a bateria e a freada). */
+  z.object({
+    tipo: z.literal('acao'),
+    passo: z
+      .number()
+      .int()
+      .min(0)
+      .max(PASSOS_DA_CLASSIFICACAO - 1),
+    acao: acaoNaVoltaSchema,
   }),
   /** A reação às luzes, em segundos depois de apagar (queimou = apertou antes). */
   z.object({
@@ -208,11 +225,21 @@ export const mensagemDaSalaSchema = z.discriminatedUnion('tipo', [
   }),
   /** Voltas refeitas porque alguém mudou uma decisão (o boost na hora): valem a partir da primeira. */
   z.object({ tipo: z.literal('refeitas'), voltas: z.array(voltaDaCorridaSchema) }),
-  /** Hora de escolher para a próxima sessão da classificação (prazo em segundos). */
-  z.object({ tipo: z.literal('decidir'), sessao: z.number().int(), prazo: z.number() }),
-  /** O resultado de uma sessão; depois do Q3, a nova largada (o grid da classificação). */
+  /** Hora de escolher para o próximo passo da classificação (prazo em segundos). */
+  z.object({
+    tipo: z.literal('decidir'),
+    passo: z.number().int(),
+    prazo: z.number(),
+    /** O que você sabe antes de escolher (null: está fora da disputa). */
+    previa: previaDaChanceSchema.nullable(),
+  }),
+  /**
+   * O resultado de um passo; depois do último, a nova largada (o grid da
+   * classificação). Chega de novo quando a ação de alguém muda os tempos.
+   */
   z.object({
     tipo: z.literal('sessao'),
+    passo: z.number().int(),
     sessao: resultadoDaSessaoSchema,
     largada: voltaDaCorridaSchema.nullable(),
   }),

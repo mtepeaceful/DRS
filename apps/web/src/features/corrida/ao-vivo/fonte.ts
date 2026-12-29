@@ -1,4 +1,5 @@
 import {
+  type AcaoNaVolta,
   type CarroMontadoDTO,
   type CorridaAoVivoDTO,
   type DecisaoDaClassificacao,
@@ -11,7 +12,9 @@ import {
   type LargadaDTO,
   type MudancaDaVoltaDTO,
   type PedidoDeLargadaDTO,
+  type PreviaDaChance,
   type RespostaDaClassificacaoDTO,
+  type ResultadoDaSessao,
   type RespostaDaReacaoDTO,
   type RespostaDaMudancaDTO,
   type RespostaDaVoltaDTO,
@@ -22,6 +25,8 @@ import { pedir } from '../../conta/api';
 import { abrirTreino } from '../simulacao/cliente/treino-da-tela';
 import type { PedidoDoTreino } from '../simulacao/nucleo/treino';
 
+export type OuvinteDosTempos = (passo: number, sessao: ResultadoDaSessao) => void;
+
 /**
  * O que vem antes da 1ª volta: a classificação (Q1, Q2 e Q3, com as suas
  * escolhas) e as luzes da largada. O grid e a reação mudam a largada.
@@ -31,17 +36,24 @@ export interface PreparacaoDaCorrida {
   classificacao: boolean;
   /** Tem as luzes (false para quem volta para a sala depois da largada). */
   luzes: boolean;
-  /** A sessão da vez (0 = Q1): quem volta para a sala no meio começa dela. */
-  sessao: number;
+  /** O passo da vez (0 = Q1, primeira chance): quem volta para a sala no meio começa dele. */
+  passo: number;
   /** Na sala, o servidor dita o ritmo: ninguém pula nem pausa. */
   sincronizada: boolean;
-  /** Espera a hora de escolher para a sessão `numero` (na sala, quando o servidor abre). */
-  esperarADecisao(numero: number): Promise<void>;
-  /** Corre a sessão com a sua escolha (null: a equipe decide). Depois do Q3 vem a nova largada. */
+  /**
+   * Espera a hora de escolher para o passo (na sala, quando o servidor abre) e
+   * diz o que você sabe antes de escolher (null: você está fora da disputa).
+   */
+  esperarADecisao(passo: number): Promise<PreviaDaChance | null>;
+  /** Corre a chance com a sua escolha (null: a equipe decide). Depois da última vem a largada. */
   classificar(
-    numero: number,
+    passo: number,
     decisao: DecisaoDaClassificacao | null,
   ): Promise<RespostaDaClassificacaoDTO>;
+  /** A bateria e a freada da sua volta. O resultado refeito chega por `ouvirTempos`. */
+  agir(passo: number, acao: AcaoNaVolta): Promise<void>;
+  /** Os tempos de uma chance que já correu mudaram (a sua ação, ou a de um amigo na sala). */
+  ouvirTempos(ouvinte: OuvinteDosTempos): () => void;
   /** Espera as luzes começarem a acender; `apagaram` cumpre quando elas apagam. */
   acender(): Promise<{ apagaram: Promise<void> }>;
   /** A sua reação: segundos depois de apagar, ou queimou (apertou antes). */
@@ -85,6 +97,38 @@ export interface FonteDaCorrida {
   tipo?: FimDaCorridaDTO['tipo'];
 }
 
+/** A classificação de quem corre sozinho: pede, guarda o que você sabe e avisa quando muda. */
+export function classificacaoSozinho(
+  corrida: CorridaAoVivoDTO,
+  inicial: PreviaDaChance | null,
+  pedidos: {
+    classificar(decisao: DecisaoDaClassificacao | null): Promise<RespostaDaClassificacaoDTO>;
+    agir(acao: AcaoNaVolta): Promise<RespostaDaClassificacaoDTO>;
+  },
+): Pick<PreparacaoDaCorrida, 'esperarADecisao' | 'classificar' | 'agir' | 'ouvirTempos'> {
+  let previa = inicial;
+  const ouvintes = new Set<OuvinteDosTempos>();
+  const guardar = (resposta: RespostaDaClassificacaoDTO) => {
+    previa = resposta.previa;
+    if (resposta.largada) corrida.voltasDaCorrida = [resposta.largada];
+    return resposta;
+  };
+  return {
+    esperarADecisao: () => Promise.resolve(previa),
+    classificar: async (_passo, decisao) => guardar(await pedidos.classificar(decisao)),
+    agir: async (passo, acao) => {
+      const { sessao } = guardar(await pedidos.agir(acao));
+      for (const ouvinte of ouvintes) ouvinte(passo, sessao);
+    },
+    ouvirTempos: (ouvinte) => {
+      ouvintes.add(ouvinte);
+      return () => {
+        ouvintes.delete(ouvinte);
+      };
+    },
+  };
+}
+
 /** Larga no servidor: a semente fica lá, e as voltas chegam uma a uma. */
 export async function largarNoServidor(pedido: PedidoDeLargadaDTO): Promise<FonteDaCorrida> {
   return fonteDoServidor(await pedir<LargadaDTO>('/corridas', pedido));
@@ -100,22 +144,18 @@ export async function retomarNoServidor(): Promise<FonteDaCorrida | null> {
 }
 
 function fonteDoServidor(largada: LargadaDTO, retomada = false): FonteDaCorrida {
-  const { id, carreira, tipo, ...corrida } = largada;
+  const { id, carreira, tipo, previa, ...corrida } = largada;
 
   let luzes: Promise<void> | null = null;
   const preparacao: PreparacaoDaCorrida | undefined = corrida.preparacao && {
     classificacao: corrida.preparacao.classificacao,
     luzes: corrida.preparacao.luzes,
-    sessao: 0,
+    passo: 0,
     sincronizada: false,
-    esperarADecisao: () => Promise.resolve(),
-    classificar: async (_numero, decisao) => {
-      const resposta = await pedir<RespostaDaClassificacaoDTO>(`/corridas/${id}/classificacao`, {
-        decisao,
-      });
-      if (resposta.largada) corrida.voltasDaCorrida = [resposta.largada];
-      return resposta;
-    },
+    ...classificacaoSozinho(corrida, previa ?? null, {
+      classificar: (decisao) => pedir(`/corridas/${id}/classificacao`, { decisao }),
+      agir: (acao) => pedir(`/corridas/${id}/classificacao/acao`, { acao }),
+    }),
     // A resposta das luzes só chega quando elas apagam (o tempo é sorteado no servidor).
     // Pedida uma vez só: a tela pode montar de novo e pedir outra vez.
     acender: () => {
@@ -152,8 +192,9 @@ export async function largarNoNavegador(
   grid: GridOficialDTO,
 ): Promise<FonteDaCorrida | null> {
   const treino = abrirTreino();
-  const corrida = await treino('largar', carro, pedido, grid);
-  if (!corrida) return null;
+  const largada = await treino('largar', carro, pedido, grid);
+  if (!largada) return null;
+  const { previa, ...corrida } = largada;
 
   let apagouEm: number | null = null;
   let apagaram: Promise<void> | null = null;
@@ -164,14 +205,12 @@ export async function largarNoNavegador(
     preparacao: {
       classificacao: Boolean(corrida.preparacao?.classificacao),
       luzes: true,
-      sessao: 0,
+      passo: 0,
       sincronizada: false,
-      esperarADecisao: () => Promise.resolve(),
-      classificar: async (_numero, decisao) => {
-        const resposta = await treino('classificar', decisao);
-        if (resposta.largada) corrida.voltasDaCorrida = [resposta.largada];
-        return resposta;
-      },
+      ...classificacaoSozinho(corrida, previa, {
+        classificar: (decisao) => treino('classificar', decisao),
+        agir: (acao) => treino('agir', acao),
+      }),
       acender: async () => {
         // Uma vez só, mesmo que a tela peça de novo.
         apagaram ??= new Promise<void>((resolver) => {

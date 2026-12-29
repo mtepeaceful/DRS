@@ -439,7 +439,7 @@ describe('corrida de treino', () => {
     expect(screen.getByText('km/h')).toBeInTheDocument();
   }, 20_000);
 
-  it('a classificação: escolhas antes de cada sessão, o grid e as luzes da largada', async () => {
+  it('a classificação: escolhas antes de cada chance, o grid e as luzes da largada', async () => {
     conectar();
     localStorage.setItem('drs:largada-automatica', '0');
     const corrida = servidorDeCorrida({ circuito: 'monza' });
@@ -451,22 +451,24 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByRole('checkbox', { name: /Largar sem classificação/ }));
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
 
-    // Q1: sair tarde e volta no limite; o resto a equipe decide.
-    await usuario.click(await screen.findByRole('button', { name: 'Tarde' }));
-    await usuario.click(screen.getByRole('button', { name: 'No limite' }));
+    // Q1: esperar a segunda chance. Sem tempo marcado, nela só dá para sair.
+    expect(await screen.findByRole('img', { name: 'Pneu novo: 4 de 4 jogos' })).toBeVisible();
+    // Nas primeiras classificações, sem o vácuo e o rival: uma novidade por vez.
+    expect(screen.queryByText(/Rival do dia/)).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: /Esperar a 2ª chance/ }));
     expect(screen.getByRole('timer')).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Pronto' }));
     await waitFor(() =>
       expect(corrida.pedidos.classificacao[0]).toEqual({
-        saida: 'tarde',
-        volta: 'limite',
-        pneu: 'novo',
+        sair: false,
+        pneu: 'usado',
+        vacuo: null,
       }),
     );
     expect(await screen.findByRole('region', { name: 'Tempos do Q1' })).toBeVisible();
 
     await usuario.click(screen.getByRole('button', { name: 'Pular para o grid' }));
-    await waitFor(() => expect(corrida.pedidos.classificacao).toHaveLength(3));
+    await waitFor(() => expect(corrida.pedidos.classificacao).toHaveLength(6));
 
     // As luzes: aperte (Espaço) quando apagarem.
     expect(

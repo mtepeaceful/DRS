@@ -1,5 +1,6 @@
 // 1ª pessoa: A sessão de classificação inteira, como na F1.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import { CHANCES_POR_SESSAO } from '@drs/contracts';
 import { boxDaEquipe } from '../ao-vivo/box';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
 import { COMPRIMENTO, DA_TELA, VOCE, pista, q } from './contexto';
@@ -10,9 +11,11 @@ import { LANE } from './tracado3d';
 // Todo mundo vai para a pista: sai do box no limitador, volta de saída devagar, volta
 // rápida (o tempo do resultado), volta de desaceleração e box. Duas tentativas: uma no
 // começo e outra no fim da sessão (a que vale é a última, a mais rápida).
-export const RES = SESSOES[SESSAO]!;
-export const tempoQ = new Map(RES.tempos.map((x) => [x.carro, x.tempo] as const));
-export const MELHOR_Q = Math.min(...RES.tempos.map((x) => x.tempo));
+export const RES = SESSOES[(SESSAO + 1) * CHANCES_POR_SESSAO - 1]!;
+export const tempoQ = new Map(
+  RES.tempos.map((x) => [x.carro, x.tempo ?? x.volta ?? DTO.tempoDaVolta] as const),
+);
+export const MELHOR_Q = Math.min(...tempoQ.values());
 export const DURACAO_Q = [18, 15, 12][SESSAO]! * 60;
 export const LIM_PIT = LANE.limite;
 export const fracao = (x: number) => x - Math.floor(x);

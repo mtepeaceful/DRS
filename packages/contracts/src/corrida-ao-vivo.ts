@@ -1096,8 +1096,8 @@ export const corridaAoVivoSchema = z.object({
     .object({
       classificacao: z.boolean(),
       luzes: z.boolean(),
-      /** A sessão da classificação da vez (0 = Q1), para quem volta para a sala no meio. */
-      sessao: z.number().int().optional(),
+      /** O passo da classificação da vez (0 = Q1), para quem volta para a sala no meio. */
+      passo: z.number().int().optional(),
     })
     .optional(),
 });
@@ -1229,6 +1229,8 @@ interface Piloto {
   tempo: number | null;
   composto: Composto;
   desgaste: number;
+  /** Quanto este jogo gasta por volta (menos de 1: pneu guardado da classificação). */
+  gastoDoJogo: number;
   bateria: number;
   capacidade: number;
   boosts: number;
@@ -1344,11 +1346,24 @@ export interface PedidoDaCorridaAoVivo {
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
+   * Os jogos de pneu novo que sobraram da classificação, pelo índice do carro:
+   * sem nenhum, larga com pneu gasto; com dois ou mais, o primeiro pneu dura
+   * mais. Sem isto (corridas antigas ou sem classificação), todos iguais.
+   */
+  jogosGuardados?: readonly number[] | undefined;
+  /**
    * As luzes da largada: o tempo de reação de quem joga, pelo índice do carro
    * (null = não apertou, conta como largada média; negativo = queimou). Os
    * outros carros reagem pela sorte. Sem isto (corridas antigas), não conta.
    */
   luzes?: { reacoes: Readonly<Record<string, number | null>> } | undefined;
+}
+
+/** O pneu da largada pelos jogos que sobraram: o desgaste inicial (%) e o quanto gasta por volta. */
+export function pneuDaLargada(jogos: number | undefined): { desgaste: number; gasto: number } {
+  if (jogos === undefined || jogos === 1) return { desgaste: 0, gasto: 1 };
+  if (jogos <= 0) return { desgaste: 15, gasto: 1 };
+  return { desgaste: 0, gasto: jogos === 2 ? 0.88 : 0.8 };
 }
 
 /** Reação abaixo disto é antecipação: largada queimada. */
@@ -1471,13 +1486,15 @@ export class CorridaAoVivo {
       const capacidade = this.realista
         ? capacidadeRealista(carro.atributos.energia)
         : capacidadeDaBateria(carro.atributos.energia);
+      const jogo = pneuDaLargada(pedido.jogosGuardados?.[indiceDoCarro]);
       return {
         carro,
         notas: carro.piloto?.notas ?? NOTAS_NEUTRAS,
         box: carro.id.startsWith('oficial:') ? `equipe:${carro.equipe}` : `carro:${carro.id}`,
         tempo: 0,
         composto: carro.pneu,
-        desgaste: 0,
+        desgaste: jogo.desgaste,
+        gastoDoJogo: jogo.gasto,
         bateria: capacidade,
         capacidade,
         boosts: this.temporada ? 0 : this.recarrega ? CARGAS_DE_BOOST : CARGAS_DE_BOOST_SEM_RECARGA,
@@ -2390,6 +2407,7 @@ export class CorridaAoVivo {
         boxes[indice] = 0;
         piloto.composto = escolha.box;
         piloto.desgaste = 0;
+        piloto.gastoDoJogo = 1;
         if (this.desgasteDasPecas) this.consertar(piloto);
         eventos.push({
           volta,
@@ -2425,6 +2443,7 @@ export class CorridaAoVivo {
         tempo += perdido;
         piloto.composto = escolha.box;
         piloto.desgaste = 0;
+        piloto.gastoDoJogo = 1;
         piloto.dano = false;
         eventos.push({
           volta,
@@ -2482,6 +2501,7 @@ export class CorridaAoVivo {
           });
           piloto.composto = novo;
           piloto.desgaste = 0;
+          piloto.gastoDoJogo = 1;
         }
       }
 
@@ -2533,7 +2553,9 @@ export class CorridaAoVivo {
             DESGASTE_DAS_PECAS.arrastando;
         }
         piloto.desgaste +=
-          this.desgastePorVolta(piloto, piloto.composto, clima) * (neutra === 'sc' ? 0.4 : 0.5);
+          piloto.gastoDoJogo *
+          this.desgastePorVolta(piloto, piloto.composto, clima) *
+          (neutra === 'sc' ? 0.4 : 0.5);
         piloto.bateria = Math.min(
           piloto.capacidade,
           piloto.bateria + piloto.capacidade * (neutra === 'sc' ? 0.12 : 0.08),
@@ -2554,7 +2576,8 @@ export class CorridaAoVivo {
           (this.desgasteDasPecas ? perdaDasPecas(piloto.pecas, pesosDeRitmo(circuito, clima)) : 0) +
           ruido(sorte) * 0.25;
 
-        piloto.desgaste += this.desgastePorVolta(piloto, piloto.composto, clima);
+        piloto.desgaste +=
+          piloto.gastoDoJogo * this.desgastePorVolta(piloto, piloto.composto, clima);
         if (this.realista) {
           piloto.bateria = Math.min(
             piloto.capacidade,

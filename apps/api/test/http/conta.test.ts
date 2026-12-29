@@ -1371,10 +1371,10 @@ describe('corridas ao vivo', () => {
     return cookie;
   }
 
-  /** As três sessões da classificação com a equipe decidindo. */
+  /** As seis chances da classificação com a equipe decidindo. */
   async function classificar(id: string, cookie: string) {
     let resposta = null;
-    for (let sessao = 0; sessao < 3; sessao += 1) {
+    for (let passo = 0; passo < 6; passo += 1) {
       resposta = (await postar(`/corridas/${id}/classificacao`, { decisao: null }, cookie)).json();
     }
     return resposta;
@@ -1776,18 +1776,35 @@ describe('corridas ao vivo', () => {
     expect(cedo.statusCode).toBe(409);
     expect(cedo.json().codigo).toBe('FALTA_A_CLASSIFICACAO');
 
-    const escolha = { saida: 'tarde', volta: 'limite', pneu: 'poupar' };
+    const escolha = { sair: true, pneu: 'novo', vacuo: null };
     const q1 = (
       await postar(`/corridas/${corrida.id}/classificacao`, { decisao: escolha }, mello)
     ).json();
     expect(q1.sessao.sessao).toBe('Q1');
     expect(q1.sessao.tempos).toHaveLength(22);
-    expect(q1.sessao.eliminados).toHaveLength(5);
+    expect(q1.sessao.eliminados).toHaveLength(0);
+    expect(q1.previa).toMatchObject({ passo: 1, jogos: 3, podeFicar: true });
+    // O rival do dia aparece com o bônus da corrida curta.
+    if (q1.previa.rival) expect(q1.previa.rival.bonus).toBe(3);
     expect(q1.largada).toBeNull();
     const meu = q1.sessao.tempos.find((item: { carro: number }) => item.carro === 0);
     expect(meu).toMatchObject({ escolhida: true, decisao: escolha });
 
-    await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
+    // A freada no ponto melhora a volta, uma vez só.
+    const acao = { bateria: null, freada: 0 };
+    const agir = () => postar(`/corridas/${corrida.id}/classificacao/acao`, { acao }, mello);
+    const melhor = (await agir()).json();
+    const novo = melhor.sessao.tempos.find((item: { carro: number }) => item.carro === 0);
+    expect(novo.tempo).toBeLessThan(meu.tempo);
+    expect((await agir()).json().codigo).toBe('VOLTA_ENCERRADA');
+
+    const q1b = (
+      await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello)
+    ).json();
+    expect(q1b.sessao.eliminados).toHaveLength(5);
+    for (let passo = 2; passo < 5; passo += 1) {
+      await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
+    }
     const q3 = (
       await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello)
     ).json();
@@ -1796,7 +1813,7 @@ describe('corridas ao vivo', () => {
     // O grid da largada sai da classificação: o pole é o mais rápido do Q3.
     const pole = q3.sessao.tempos[0].carro;
     expect(q3.largada.ordem[0]).toBe(pole);
-    expect(q3.largada.ordem.slice(10)).toEqual(expect.arrayContaining(q1.sessao.eliminados));
+    expect(q3.largada.ordem.slice(10)).toEqual(expect.arrayContaining(q1b.sessao.eliminados));
 
     const depois = await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
     expect(depois.json().codigo).toBe('CLASSIFICACAO_ENCERRADA');

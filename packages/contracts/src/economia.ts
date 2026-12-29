@@ -102,7 +102,7 @@ export const autovendaSchema = z.object({
 
 export type AutovendaDTO = z.infer<typeof autovendaSchema>;
 
-export const inventarioSchema = z.object({
+const inventarioBaseSchema = z.object({
   /** Peças compradas, pela chave `categoria:peça`, com o nível de evolução (1 a 5). */
   pecas: z.record(z.string().max(60), z.number().int().min(1).max(NIVEL_MAXIMO_DA_PECA)),
   /** Equipes liberadas como base. As primeiras (BASES_GRATIS) saem de graça. */
@@ -119,6 +119,11 @@ export const inventarioSchema = z.object({
   visual: z.object({ titulo: z.string().max(30), borda: z.string().max(30) }).optional(),
   /** O que se vende sozinho ao sair do baú (sem ela: nada). */
   autovenda: autovendaSchema.optional(),
+});
+
+export const inventarioSchema = inventarioBaseSchema.extend({
+  /** A carteira de teste do god mode (god-mode.ts): nada dela conta fora dele. */
+  godMode: inventarioBaseSchema.extend({ creditos: z.number().int() }).optional(),
 });
 
 export type InventarioDTO = z.infer<typeof inventarioSchema>;

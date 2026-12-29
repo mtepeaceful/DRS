@@ -18,7 +18,9 @@ import {
   type IdDaCategoria,
   type InventarioDTO,
   NIVEL_MAXIMO_DA_PECA,
+  MISSOES_CUMPRIDAS,
   nivelDoXp,
+  nivelQueLibera,
   oficinaDe,
   painelDiario,
   type PainelDiarioDTO,
@@ -94,7 +96,8 @@ export class ProgressaoDiaria {
   ) {}
 
   /** O que já foi feito hoje na pista, por contrato. */
-  private async naPista(usuarioId: string): Promise<Record<string, number>> {
+  private async naPista(usuarioId: string): Promise<Readonly<Record<string, number>>> {
+    if (await this.loja.emGodMode(usuarioId)) return MISSOES_CUMPRIDAS;
     const missoes = (await this.corridas?.progresso(usuarioId))?.missoes;
 
     return missoes?.dia === diaDaCorrida(new Date(this.loja.agora())) ? (missoes.feito ?? {}) : {};
@@ -102,7 +105,7 @@ export class ProgressaoDiaria {
 
   async painel(usuarioId: string): Promise<PainelDiarioDTO> {
     const [{ inventario }, naPista] = await Promise.all([
-      this.loja.carteira(usuarioId),
+      this.loja.guardada(usuarioId),
       this.naPista(usuarioId),
     ]);
 
@@ -110,28 +113,37 @@ export class ProgressaoDiaria {
   }
 
   /** Muda a carteira (o que não põe peça no inventário). */
-  private agir(usuarioId: string, mudar: Mudanca) {
-    return this.receber(usuarioId, false, mudar);
+  private agir(usuarioId: string, mudar: Mudanca, opcoes?: { comTudo?: boolean }) {
+    return this.receber(usuarioId, false, mudar, opcoes);
   }
 
   /** Muda a carteira com algo que ocupa o inventário: um baú só abre com espaço. */
-  private async receber(usuarioId: string, godMode: boolean, mudar: Mudanca): Promise<Resultado> {
+  private async receber(
+    usuarioId: string,
+    godMode: boolean,
+    mudar: Mudanca,
+    opcoes?: { comTudo?: boolean },
+  ): Promise<Resultado> {
     const vagas = await this.loja.vagas(usuarioId);
 
-    return this.loja.alterar<Resultado>(usuarioId, (atual) => {
-      const precisaDeEspaco = () => conferirEspaco(atual.inventario, vagas, godMode);
-      const {
-        carteira,
-        abertura = null,
-        premio = null,
-        giro = null,
-      } = mudar(atual, this.loja.agora(), precisaDeEspaco);
-      if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
+    return this.loja.alterar<Resultado>(
+      usuarioId,
+      (atual) => {
+        const precisaDeEspaco = () => conferirEspaco(atual.inventario, vagas, godMode);
+        const {
+          carteira,
+          abertura = null,
+          premio = null,
+          giro = null,
+        } = mudar(atual, this.loja.agora(), precisaDeEspaco);
+        if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
 
-      precisaDeEspaco();
-      const recebida = receberAbertura(vagas, atual.inventario, carteira, abertura);
-      return { carteira: recebida.carteira, resultado: { ...recebida, premio, giro } };
-    });
+        precisaDeEspaco();
+        const recebida = receberAbertura(vagas, atual.inventario, carteira, abertura);
+        return { carteira: recebida.carteira, resultado: { ...recebida, premio, giro } };
+      },
+      opcoes,
+    );
   }
 
   /** Abre o baú com a carta bônus da liga em que ele foi ganho (ou da liga de agora). */
@@ -210,7 +222,7 @@ export class ProgressaoDiaria {
   private usarBauDaHora(
     tipo: Exclude<BauDaHora, 'guardado' | 'diamante'>,
     inventario: CarteiraNaHora['inventario'],
-    naPista: Record<string, number>,
+    naPista: Readonly<Record<string, number>>,
     agora: number,
   ): InventarioDTO {
     const { diario } = inventario;
@@ -284,9 +296,13 @@ export class ProgressaoDiaria {
   }
 
   /** Gira a roleta dos pilotos com um troféu. */
-  girar(usuarioId: string) {
+  girar(usuarioId: string, { godMode }: Opcoes) {
     return this.agir(usuarioId, (atual) => {
-      const girou = girarRoleta(pilotoDe(atual.inventario), this.sortear);
+      const antes = pilotoDe(atual.inventario);
+      const girou = girarRoleta(
+        godMode ? { ...antes, trofeus: antes.trofeus + 1 } : antes,
+        this.sortear,
+      );
       if (!girou) throw erro('SEM_TROFEU', 'Você não tem troféu. Eles saem no evento da semana.');
 
       const { piloto, giro } = girou;
@@ -301,24 +317,32 @@ export class ProgressaoDiaria {
   }
 
   private async nivel(usuarioId: string) {
-    return nivelDoXp((await this.corridas?.progresso(usuarioId))?.xp ?? 0).nivel;
+    const [progresso, godMode] = await Promise.all([
+      this.corridas?.progresso(usuarioId),
+      this.loja.emGodMode(usuarioId),
+    ]);
+    return nivelQueLibera(godMode, nivelDoXp(progresso?.xp ?? 0).nivel);
   }
 
   /** Põe um token num slot ou tira o que está nele (token null). */
   async usarToken(usuarioId: string, token: string | null, slot?: number) {
     const nivel = await this.nivel(usuarioId);
 
-    return this.agir(usuarioId, (atual) => {
-      const antes = pilotoDe(atual.inventario);
-      if (token !== null && !Object.hasOwn(antes.tokens, token)) {
-        throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
-      }
+    return this.agir(
+      usuarioId,
+      (atual) => {
+        const antes = pilotoDe(atual.inventario);
+        if (token !== null && !Object.hasOwn(antes.tokens, token)) {
+          throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
+        }
 
-      const piloto =
-        token === null ? tirarToken(antes, slot) : equiparToken(antes, nivel, token, slot);
-      if (!piloto) throw erro('SLOT_FECHADO', 'Esse lugar abre num nível mais alto.');
-      return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
-    });
+        const piloto =
+          token === null ? tirarToken(antes, slot) : equiparToken(antes, nivel, token, slot);
+        if (!piloto) throw erro('SLOT_FECHADO', 'Esse lugar abre num nível mais alto.');
+        return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
+      },
+      { comTudo: true },
+    );
   }
 
   /** Gasta pontos para subir 1 num atributo do piloto (null: devolve todos os pontos). */
@@ -336,10 +360,13 @@ export class ProgressaoDiaria {
 
   /** Escolhe o título e a borda do perfil. */
   async usarVisual(usuarioId: string, visual: VisualDoPerfilDTO) {
-    const xp = (await this.corridas?.progresso(usuarioId))?.xp ?? 0;
+    const [nivel, godMode] = await Promise.all([
+      this.nivel(usuarioId),
+      this.loja.emGodMode(usuarioId),
+    ]);
 
     return this.agir(usuarioId, (atual) => {
-      if (!podeUsarVisual(visual, nivelDoXp(xp).nivel, atual.inventario)) {
+      if (!godMode && !podeUsarVisual(visual, nivel, atual.inventario)) {
         throw erro('VISUAL_NAO_GANHO', 'Você ainda não liberou esse título ou essa borda.');
       }
       return { carteira: { ...atual, inventario: { ...atual.inventario, visual } } };

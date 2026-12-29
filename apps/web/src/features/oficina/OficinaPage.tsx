@@ -9,6 +9,7 @@ import {
   type IdDoComponente,
   type ItemDaVendaDTO,
   oficinaDe,
+  nivelQueLibera,
   pecasNosCarros,
   pilotoDe,
   pontosLivres,
@@ -213,7 +214,7 @@ export function OficinaPage() {
   /** A bolinha verde de cada aba do jogo. */
   const chamam: Record<AbaDoJogo, boolean> = {
     inventario: false,
-    pilotos: trofeus > 0 || pontosLivres(nivel, pontos) > 0,
+    pilotos: trofeus > 0 || pontosLivres(nivelQueLibera(carteira?.godMode, nivel), pontos) > 0,
     trocas: trocas?.abertas.some(({ minha }) => !minha) === true,
     loja: false,
   };
@@ -307,7 +308,9 @@ export function OficinaPage() {
 
   function porNoCarro(item: PecaNaTela, por: boolean) {
     setChave(item.chave);
-    const novo = comAPeca(garagem.carro, item.categoria, por ? item.peca.id : null);
+    const comEla = comAPeca(garagem.carro, item.categoria, por ? item.peca.id : null);
+    // No god mode a peça entra sem olhar teto nem nível: o carro fica marcado.
+    const novo = carteira?.godMode ? { ...comEla, godMode: true as const } : comEla;
     void tentar(() => meus.guardar(garagem.vaga, novo), por ? t.noCarro : 'OK');
   }
 

@@ -1,7 +1,9 @@
 import type { PremioDoCheckIn } from '@drs/contracts';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import { useGodMode } from '../conta/api';
+import { useMensagemDaConta } from '../conta/mensagens';
 import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
-import type { AcaoDiaria, DiarioNaTela } from './api';
+import { useOficina, type AcaoDiaria, type DiarioNaTela } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
 import { EventoDaSemana } from './EventoDaSemana';
@@ -29,6 +31,11 @@ const TEXTOS = {
     faltam: (n: number) => (n === 1 ? 'Falta 1 para o baú' : `Faltam ${n} para o baú`),
     patrocinador: 'Baú do Patrocinador',
     feito: 'Baú aberto. Amanhã tem mais!',
+    godMode: 'God mode',
+    ligar: 'Ligar',
+    desligado: 'Libera tudo',
+    pedir: '+10 baús',
+    tudo: 'Tudo liberado',
   },
   en: {
     titulo: 'Today’s prizes',
@@ -50,6 +57,11 @@ const TEXTOS = {
     faltam: (n: number) => `${n} to go for the crate`,
     patrocinador: 'Sponsor crate',
     feito: 'Crate opened. More tomorrow!',
+    godMode: 'God mode',
+    ligar: 'Turn on',
+    desligado: 'Unlocks everything',
+    pedir: '+10 crates',
+    tudo: 'All unlocked',
   },
 };
 
@@ -71,6 +83,7 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
 
   return (
     <section className={styles.premios} aria-label={t.titulo}>
+      <BausDeTeste ocupado={ocupado} />
       {guardados > 0 && (
         <article className={styles.premio} data-pronto="">
           <Bau tipo="guardado" />
@@ -118,6 +131,42 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
       <Contratos contratos={diario.contratos} ocupado={ocupado} aoAgir={aoAgir} />
       <EventoDaSemana diario={diario} ocupado={ocupado} aoAgir={aoAgir} />
     </section>
+  );
+}
+
+/** No celular os prêmios rolam de lado, e o cartão que chega depois ficaria escondido à esquerda. */
+function irParaOComeco(cartao: HTMLElement | null) {
+  const fila = cartao?.parentElement;
+  if (fila) fila.scrollLeft = 0;
+}
+
+/** Só para quem pode ligar o god mode: a chave e os baús de teste, no topo da tela. */
+function BausDeTeste({ ocupado }: Pick<Props, 'ocupado'>) {
+  const t = useTextos(TEXTOS);
+  const mensagem = useMensagemDaConta();
+  const { pode, ligado, trocar } = useGodMode();
+  const { bausDeTeste } = useOficina();
+  const erro = trocar.error ?? bausDeTeste.error;
+  if (!pode) return null;
+
+  return (
+    <article ref={irParaOComeco} className={styles.premio}>
+      <Bau tipo="guardado" />
+      <div>
+        <h3>{t.godMode}</h3>
+        <p role={erro ? 'alert' : undefined}>
+          {erro ? mensagem(erro) : ligado ? t.tudo : t.desligado}
+        </p>
+      </div>
+      <button
+        type="button"
+        className={styles.discreto}
+        disabled={ocupado || trocar.isPending || bausDeTeste.isPending}
+        onClick={() => (ligado ? bausDeTeste.mutate() : trocar.mutate(true))}
+      >
+        {ligado ? t.pedir : t.ligar}
+      </button>
+    </article>
   );
 }
 

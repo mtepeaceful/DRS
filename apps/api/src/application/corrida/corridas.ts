@@ -426,20 +426,25 @@ export class Corridas {
     // Sem carro guardado, corre o da liga (quemCorre).
     const garagem = (await this.garagens.buscar(usuarioId)) ?? garagemVazia();
 
-    const { inventario, pontos } = await this.loja.carteira(usuarioId);
+    const [{ inventario, pontos }, livre] = await Promise.all([
+      this.loja.carteira(usuarioId),
+      this.loja.emGodMode(usuarioId),
+    ]);
     const rank = rankDosPontos(pontos);
     const { pronto } = this.loja;
     const escolha = quemCorre(garagem, vaga, rank, modo, {
       ...(divisao ? { divisao } : {}),
       ...(categoria ? { categoria } : {}),
       inventario,
+      livre,
       pronto,
     });
     if (!escolha.carro) {
       throw new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao));
     }
     const { carro } = escolha;
-    conferirCarroParaCorrer(carro, inventario);
+    // No god mode o carro corre como está, sem olhar teto nem nível.
+    if (!livre) conferirCarroParaCorrer(carro, inventario);
 
     return { carro, inventario };
   }
@@ -2310,16 +2315,20 @@ export class Corridas {
   async carroDaSala(usuarioId: string, vaga: number, categoria?: Categoria) {
     const garagem = (await this.garagens.buscar(usuarioId)) ?? garagemVazia();
     const daVaga = garagem.vagas[vaga] ?? null;
-    const { inventario, pontos } = await this.loja.carteira(usuarioId);
+    const [{ inventario, pontos }, livre] = await Promise.all([
+      this.loja.carteira(usuarioId),
+      this.loja.emGodMode(usuarioId),
+    ]);
     const escolha = quemCorre(garagem, vaga, rankDosPontos(pontos), 'amigo', {
       ...(categoria ? { categoria } : {}),
       inventario,
+      livre,
       pronto: this.loja.pronto,
     });
     const carro = escolha.carro ?? daVaga;
     if (!carro) return { carro: null, nota: null, problema: 'VAGA_VAZIA', largada: null };
     const problema = escolha.carro
-      ? (problemaNoInventario(carro, inventario)?.tipo ?? null)
+      ? (!livre && problemaNoInventario(carro, inventario)?.tipo) || null
       : 'RANK_BAIXO';
     const largada = problema
       ? null

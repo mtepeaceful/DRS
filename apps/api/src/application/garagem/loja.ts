@@ -8,10 +8,13 @@ import {
   carroPorId,
   CARROS,
   colecaoValida,
+  comTudoLiberado,
   comCarrosDaLiga,
   type DivisaoDaCarreira,
   pontosComACarreira,
   rankDosPontos,
+  semEspera,
+  semOEmprestado,
   tirarBauGuardado,
   veiculoPronto,
   type BauDeCorrida,
@@ -188,8 +191,20 @@ export function carteiraParaTela({ creditos, pontos, inventario }: Carteira) {
   return {
     creditos,
     pontos,
-    inventario: { ...inventario, diario: undefined, oficina: oficinaDe(inventario) },
+    inventario: {
+      ...inventario,
+      diario: undefined,
+      godMode: undefined,
+      oficina: oficinaDe(inventario),
+    },
   };
+}
+
+/** A carteira de teste do god mode. Na primeira vez, é uma cópia da de verdade. */
+function carteiraDeTeste(carteira: Carteira): Carteira {
+  const { godMode, ...real } = carteira.inventario;
+  const { creditos, ...inventario } = godMode ?? { ...real, creditos: carteira.creditos };
+  return { ...carteira, creditos, inventario };
 }
 
 /** A carteira com a progressão diária já na hora de agora. */
@@ -199,6 +214,8 @@ interface OpcoesDaLoja {
   agora?: () => Date;
   /** O contrato de melhorar peça se cumpriu: hora de somar o XP dele. */
   aoCumprirContrato?: (usuarioId: string) => Promise<void>;
+  /** Se a conta está com o god mode ligado (sem isto, nenhuma está). */
+  emGodMode?: (usuarioId: string) => Promise<boolean>;
   /** Quais veículos já têm modelo 3D (fixo nos testes). */
   pronto?: (veiculo: string) => boolean;
 }
@@ -222,6 +239,10 @@ export class Loja {
     return (this.opcoes.agora?.() ?? new Date()).getTime();
   }
 
+  async emGodMode(usuarioId: string) {
+    return (await this.opcoes.emGodMode?.(usuarioId)) ?? false;
+  }
+
   async vagas(usuarioId: string) {
     return (await this.garagens.buscar(usuarioId))?.vagas ?? [];
   }
@@ -241,10 +262,42 @@ export class Loja {
     };
   }
 
-  async carteira(usuarioId: string) {
+  /** A carteira de verdade, mesmo com o god mode ligado (as trocas com amigos usam esta). */
+  async carteiraReal(usuarioId: string): Promise<Carteira> {
     const carteira = (await this.carteiras.buscar(usuarioId)) ?? (await this.inicial(usuarioId));
 
     return { ...carteira, inventario: this.comCarros(carteira) };
+  }
+
+  /** O que a pessoa tem guardado, na hora de agora: no god mode, o de teste, sem o emprestado. */
+  async guardada(usuarioId: string): Promise<Carteira> {
+    const [carteira, godMode] = await Promise.all([
+      this.carteiraReal(usuarioId),
+      this.emGodMode(usuarioId),
+    ]);
+    return godMode ? this.naHora(usuarioId, carteiraDeTeste(carteira), true) : carteira;
+  }
+
+  /** A carteira que vale para jogar. No god mode, com tudo liberado. */
+  async carteira(usuarioId: string): Promise<Carteira> {
+    const [carteira, godMode] = await Promise.all([
+      this.carteiraReal(usuarioId),
+      this.emGodMode(usuarioId),
+    ]);
+    if (!godMode) return carteira;
+    const deTeste = carteiraDeTeste(carteira);
+    return { ...deTeste, inventario: comTudoLiberado(deTeste.inventario) };
+  }
+
+  private naHora(usuarioId: string, carteira: Carteira, godMode: boolean): CarteiraNaHora {
+    const agora = this.agora();
+    const inventario = atualizarTimers(this.comCarros(carteira), { usuario: usuarioId, agora });
+    return {
+      ...carteira,
+      inventario: godMode
+        ? { ...inventario, diario: semEspera(inventario.diario, agora) }
+        : inventario,
+    };
   }
 
   /** O inventário com os carros das ligas que a pessoa já alcançou. */
@@ -260,22 +313,51 @@ export class Loja {
   /**
    * Cria a carteira, se precisar, e aplica a mudança com ela travada. Antes de
    * tudo, a progressão diária anda até agora (vira o dia, troca a loja).
+   *
+   * No god mode, só a carteira de teste muda (os pontos do ranking são os de
+   * sempre). `comTudo`: a mudança enxerga o que está emprestado, para escolher ou
+   * melhorar; sem ele, vê só o que saiu dos baús, para um baú ainda dar novidade.
    */
-  alterar<T>(
+  async alterar<T>(
     usuarioId: string,
     mudar: (atual: CarteiraNaHora) => { carteira: Carteira; resultado: T },
-  ) {
+    { comTudo = false }: { comTudo?: boolean } = {},
+  ): Promise<T> {
+    const godMode = await this.emGodMode(usuarioId);
+
     return this.carteiras.alterar(
       usuarioId,
       () => this.inicial(usuarioId),
-      (atual) =>
-        mudar({
-          ...atual,
-          inventario: atualizarTimers(this.comCarros(atual), {
-            usuario: usuarioId,
-            agora: this.agora(),
-          }),
-        }),
+      (atual) => {
+        if (!godMode) return mudar(this.naHora(usuarioId, atual, false));
+
+        const antes = this.naHora(usuarioId, carteiraDeTeste(atual), true);
+        const { carteira, resultado } = mudar(
+          comTudo
+            ? {
+                ...antes,
+                inventario: {
+                  ...comTudoLiberado(antes.inventario),
+                  diario: antes.inventario.diario,
+                },
+              }
+            : antes,
+        );
+        const inventario = comTudo
+          ? semOEmprestado(antes.inventario, carteira.inventario)
+          : carteira.inventario;
+        return {
+          resultado,
+          carteira: {
+            ...carteira,
+            creditos: atual.creditos,
+            inventario: {
+              ...atual.inventario,
+              godMode: { ...inventario, creditos: carteira.creditos },
+            },
+          },
+        };
+      },
     );
   }
 
@@ -371,32 +453,36 @@ export class Loja {
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
     const vagas = await this.vagas(usuarioId);
 
-    const { carteira, pagou } = await this.alterar(usuarioId, (atual) => {
-      const subiu = tentarSubirMaestria(atual.inventario, atual.creditos, chave, {
-        comFragmentos,
-        gratis: godMode,
-      });
-      if ('erro' in subiu) throw erroDaOficina(subiu.erro);
+    const { carteira, pagou } = await this.alterar(
+      usuarioId,
+      (atual) => {
+        const subiu = tentarSubirMaestria(atual.inventario, atual.creditos, chave, {
+          comFragmentos,
+          gratis: godMode,
+        });
+        if ('erro' in subiu) throw erroDaOficina(subiu.erro);
 
-      // A evolução soma no teto: um carro guardado com a peça não pode passar dele
-      // (senão ele para de correr sem aviso).
-      const estoura = carroQueEstoura(vagas, atual.inventario, subiu.inventario);
-      if (estoura) {
-        throw new ErroDaGaragem(
-          409,
-          'EVOLUCAO_PASSA_DO_TETO',
-          `Com essa evolução, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes de evoluir.`,
-        );
-      }
+        // A evolução soma no teto: um carro guardado com a peça não pode passar dele
+        // (senão ele para de correr sem aviso).
+        const estoura = !godMode && carroQueEstoura(vagas, atual.inventario, subiu.inventario);
+        if (estoura) {
+          throw new ErroDaGaragem(
+            409,
+            'EVOLUCAO_PASSA_DO_TETO',
+            `Com essa evolução, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes de evoluir.`,
+          );
+        }
 
-      const contada = this.contarMelhoria({
-        ...atual,
-        creditos: subiu.creditos,
-        inventario: subiu.inventario,
-      });
+        const contada = this.contarMelhoria({
+          ...atual,
+          creditos: subiu.creditos,
+          inventario: subiu.inventario,
+        });
 
-      return { carteira: contada.carteira, resultado: contada };
-    });
+        return { carteira: contada.carteira, resultado: contada };
+      },
+      { comTudo: true },
+    );
     if (pagou) await this.cumpriuContrato(usuarioId);
 
     return carteira;
@@ -421,21 +507,25 @@ export class Loja {
       );
     }
 
-    return this.alterar(usuarioId, (atual) => {
-      let carteira: Carteira = atual;
+    return this.alterar(
+      usuarioId,
+      (atual) => {
+        let carteira: Carteira = atual;
 
-      for (const item of itens) {
-        const vendido = venderItem(carteira.inventario, item);
-        if (!vendido) throw erroDaOficina('NAO_TEM_A_PECA');
-        carteira = {
-          ...carteira,
-          creditos: carteira.creditos + vendido.creditos,
-          inventario: vendido.inventario,
-        };
-      }
+        for (const item of itens) {
+          const vendido = venderItem(carteira.inventario, item);
+          if (!vendido) throw erroDaOficina('NAO_TEM_A_PECA');
+          carteira = {
+            ...carteira,
+            creditos: carteira.creditos + vendido.creditos,
+            inventario: vendido.inventario,
+          };
+        }
 
-      return { carteira, resultado: carteira };
-    });
+        return { carteira, resultado: carteira };
+      },
+      { comTudo: true },
+    );
   }
 
   /** Escolhe o que se vende sozinho ao sair dos baús. */
@@ -480,24 +570,32 @@ export class Loja {
   /** Escolhe a raridade que corre com a peça. Não deixa um carro guardado passar do teto. */
   async usarRaridade(usuarioId: string, categoria: string, peca: string, raridade: Raridade) {
     const achada = this.peca(categoria, peca);
-    const garagem = await this.garagens.buscar(usuarioId);
+    const [garagem, godMode] = await Promise.all([
+      this.garagens.buscar(usuarioId),
+      this.emGodMode(usuarioId),
+    ]);
 
-    return this.alterar(usuarioId, (atual) => {
-      const usada = usarRaridade(atual.inventario, achada.categoria, achada.peca.id, raridade);
-      if ('erro' in usada) throw erroDaOficina(usada.erro);
+    return this.alterar(
+      usuarioId,
+      (atual) => {
+        const usada = usarRaridade(atual.inventario, achada.categoria, achada.peca.id, raridade);
+        if ('erro' in usada) throw erroDaOficina(usada.erro);
 
-      const estoura = carroQueEstoura(garagem?.vagas ?? [], atual.inventario, usada.inventario);
-      if (estoura) {
-        throw new ErroDaGaragem(
-          409,
-          'RARIDADE_PASSA_DO_TETO',
-          `Com essa raridade, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes.`,
-        );
-      }
+        const estoura =
+          !godMode && carroQueEstoura(garagem?.vagas ?? [], atual.inventario, usada.inventario);
+        if (estoura) {
+          throw new ErroDaGaragem(
+            409,
+            'RARIDADE_PASSA_DO_TETO',
+            `Com essa raridade, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes.`,
+          );
+        }
 
-      const carteira = { ...atual, inventario: usada.inventario };
-      return { carteira, resultado: carteira };
-    });
+        const carteira = { ...atual, inventario: usada.inventario };
+        return { carteira, resultado: carteira };
+      },
+      { comTudo: true },
+    );
   }
 
   /** God mode: 10 baús de teste, para ver a Oficina sem correr. */

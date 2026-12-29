@@ -114,9 +114,10 @@ export function pecasDoComponente(
       .map((peca) => {
         const chave = chaveDaPeca(idDaCategoria, peca.id);
         const pedido = inventario ? pedidoDaMaestria(inventario, chave) : null;
-        const livre = carro.godMode
-          ? ({ liberada: true } as const)
-          : disponibilidade(lido.equipe, lido.montagem, idDaCategoria, peca, idioma);
+        const livre =
+          carro.godMode || carteira?.godMode
+            ? ({ liberada: true } as const)
+            : disponibilidade(lido.equipe, lido.montagem, idDaCategoria, peca, idioma);
         return {
           chave,
           categoria: idDaCategoria,

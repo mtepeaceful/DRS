@@ -140,6 +140,12 @@ export function OficinaPage() {
     () => ABAS_DO_JOGO.find((id) => id === parametros.get('aba')) ?? 'asa-dianteira',
   );
   const nivel = useProgresso(Boolean(usuario.data)).data?.nivel ?? 1;
+  const temDiario = diario !== null;
+  useEffect(() => {
+    // Quem veio direto para uma aba já chega nela, sem procurar embaixo do carro.
+    if (temDiario && parametros.has('aba'))
+      document.getElementById('painel-das-pecas')?.scrollIntoView?.({ block: 'end' });
+  }, [temDiario, parametros]);
   const [chave, setChave] = useState<string | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   const [festa, setFesta] = useState<{ id: number; texto: string } | null>(null);

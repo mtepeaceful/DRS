@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type CarroNaLargada,
   circuitoDaCorrida,
+  CIRCUITOS_DA_CORRIDA,
   CorridaAoVivo,
   criarStats,
   custoDoPonto,
@@ -20,6 +21,7 @@ import {
   pilotosDaLiga,
   pontosDoNivel,
   pontosLivres,
+  refazerCorridaAoVivo,
   resolverPiloto,
   resolverRival,
   slotsDoPiloto,
@@ -218,6 +220,48 @@ describe('na corrida', () => {
   it('piloto melhor termina mais à frente, e a dificuldade pesa', () => {
     expect(media(85)).toBeLessThan(media(50) - 1);
     expect(media(50, 'iniciante')).toBeLessThan(media(50, 'lenda') - 6);
+  }, 60_000);
+
+  it('nas 24 pistas o Overtake só muda dali para a frente, também no box e na última volta', () => {
+    const ligou = new Set<string>();
+    for (const [k, naPista] of CIRCUITOS_DA_CORRIDA.entries()) {
+      const semente = 40 + k;
+      const carros = pilotosDaLiga(
+        { divisao: 'f1', grid: gridDeReserva(), sementeDoGrid: 202612 },
+        { circuito: naPista, semente, clima: 'seco', jaNaPista: 0 },
+      ).map(({ carro }) => carro);
+      const corrida = { semente, circuito: naPista, voltas: 6, carros, clima: 'seco' as const };
+      const normal: DecisaoDaVolta = { box: null, motor: 'normal', boost: false };
+      for (const [volta, box] of [
+        [4, null],
+        [5, 'duro'],
+        [6, null],
+      ] as const) {
+        // Só liga quem está perto de alguém: vale o primeiro destes que conseguir.
+        for (const carro of [4, 9, 14, 18, 2, 7]) {
+          const rodar = (muda: Partial<DecisaoDaVolta>) =>
+            refazerCorridaAoVivo(
+              corrida,
+              carro,
+              [...Array.from({ length: volta - 1 }, () => normal), { ...normal, box, ...muda }],
+              volta,
+            ).historico[volta]?.carros[carro];
+          const com = rodar({ boost: true, overtakeEm: 30 });
+          const desde = com?.overtake?.[0];
+          if (desde === undefined) continue;
+          ligou.add(`${naPista.id} ${volta}`);
+          const sem = rodar({});
+          expect(com?.overtake?.[1] ?? 0, naPista.id).toBeGreaterThan(desde);
+          for (const [marco, t] of (com?.marcos ?? []).entries()) {
+            if (t < desde - 0.2) expect(t, naPista.id).toBeCloseTo(sem?.marcos?.[marco] ?? 0, 2);
+          }
+          break;
+        }
+      }
+    }
+    const pistas = new Set([...ligou].map((item) => item.split(' ')[0]));
+    // Em Madri quase nunca há alguém a menos de 1 s nestas voltas, com ou sem piloto.
+    expect(pistas.size).toBeGreaterThanOrEqual(22);
   }, 60_000);
 
   it('o XP e os troféus vêm do resultado, e a volta com erro não é limpa', () => {

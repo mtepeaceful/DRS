@@ -7,11 +7,10 @@ import {
   oficinaDe,
   pecaGratis,
   pedidoDaMaestria,
-  saiuDeBau,
   raridadeEmUso,
   precoDaPeca,
   type RegraDaPeca,
-  valorDeVenda,
+  valorDoItem,
 } from '@drs/contracts';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
@@ -38,7 +37,7 @@ const TEXTOS = {
       `Você gasta ${valor} e fica com ${depois}. Créditos gastos não voltam.`,
     gratis: 'No god mode a loja não cobra.',
     venda: (valor: string, nivel: number) =>
-      `Você recebe ${valor} e perde a peça e o nível ${nivel} dela. Para tê-la de novo, precisa comprar outra vez pelo preço cheio.`,
+      `Você recebe ${valor} e perde a peça, o nível ${nivel} e as repetidas dela. Para tê-la de novo, precisa comprar outra vez pelo preço cheio.`,
     simComprar: (valor: string) => `Comprar por ${valor}`,
     simEvoluir: (valor: string) => `Melhorar por ${valor}`,
     simVender: (valor: string) => `Vender por ${valor}`,
@@ -61,7 +60,7 @@ const TEXTOS = {
       `You spend ${valor} and keep ${depois}. Spent credits don’t come back.`,
     gratis: 'In god mode the shop charges nothing.',
     venda: (valor: string, nivel: number) =>
-      `You get ${valor} and lose the part and its level ${nivel}. To have it again you must buy it at full price.`,
+      `You get ${valor} and lose the part, its level ${nivel} and its spares. To have it again you must buy it at full price.`,
     simComprar: (valor: string) => `Buy for ${valor}`,
     simEvoluir: (valor: string) => `Upgrade for ${valor}`,
     simVender: (valor: string) => `Sell for ${valor}`,
@@ -110,7 +109,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const raridade = raridadeEmUso(oficina, chave);
   // Melhorar pede cartas da peça, que saem nos baús e na loja do dia.
   const faltam = carteira.godMode ? 0 : (pedidoDaMaestria(carteira.inventario, chave)?.faltam ?? 0);
-  const deBau = saiuDeBau(carteira.inventario, chave);
+  const venda = valorDoItem(carteira.inventario, { chave, repetidas: 0, inteira: true });
   const pedido = { categoria, peca: peca.id };
   const esta = acao.variables?.categoria === categoria && acao.variables.peca === peca.id;
   const gratis = carteira.godMode;
@@ -137,11 +136,10 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   }
 
   async function vender(nivelAtual: number) {
-    const valor = valorDeVenda(peca, nivelAtual, deBau);
     const sim = await confirmar({
       titulo: t.perguntaVender(nome),
-      texto: <p>{t.venda(cr(valor), nivelAtual)}</p>,
-      confirmar: t.simVender(cr(valor)),
+      texto: <p>{t.venda(cr(venda), nivelAtual)}</p>,
+      confirmar: t.simVender(cr(venda)),
       perigo: true,
     });
     if (sim) acao.mutate({ acao: 'vender', ...pedido });
@@ -191,10 +189,10 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
             type="button"
             className={styles.botaoDaLojaSuave}
             disabled={acao.isPending}
-            aria-label={t.rotulo(t.vender(cr(valorDeVenda(peca, nivel, deBau))), nome)}
+            aria-label={t.rotulo(t.vender(cr(venda)), nome)}
             onClick={() => void vender(nivel)}
           >
-            {t.vender(cr(valorDeVenda(peca, nivel, deBau)))}
+            {t.vender(cr(venda))}
           </button>
         </>
       )}

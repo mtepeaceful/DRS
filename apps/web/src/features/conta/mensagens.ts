@@ -48,6 +48,7 @@ const TEXTOS = {
     EVOLUCAO_PASSA_DO_TETO:
       'Com essa evolução, um carro guardado passa do teto de gastos. Troque uma peça nele antes de evoluir.',
     SEM_GOD_MODE: 'Esta conta não tem god mode.',
+    INVENTARIO_CHEIO: 'Inventário cheio. Venda peças em Peças e baús para abrir espaço.',
     SEM_BAU: 'Você não tem baú fechado. Corra para ganhar mais.',
     FALTAM_CARTAS: 'Faltam cartas dessa peça. Elas saem nos baús e na loja do dia.',
     JA_RESGATOU_HOJE: 'O prêmio de hoje já é seu. Volte amanhã!',
@@ -121,6 +122,7 @@ const TEXTOS = {
     PASSA_DO_TETO: 'With the part upgrades, this car goes over the cost cap.',
     EVOLUCAO_PASSA_DO_TETO:
       'With this upgrade, a kept car goes over the cost cap. Swap a part on it before upgrading.',
+    INVENTARIO_CHEIO: 'Inventory full. Sell parts in Parts and crates to make room.',
     SEM_BAU: 'You have no closed crate. Race to earn more.',
     FALTAM_CARTAS: 'You need more cards of this part. Crates and the daily shop have them.',
     JA_RESGATOU_HOJE: 'Today’s prize is already yours. Come back tomorrow!',

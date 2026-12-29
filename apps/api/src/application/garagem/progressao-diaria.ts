@@ -46,8 +46,9 @@ import { ErroDaGaragem } from './erro-da-garagem.js';
 import {
   comTrofeus,
   type CarteiraNaHora,
+  conferirEspaco,
   type Loja,
-  segurarNoTeto,
+  receberAbertura,
   semCreditos,
   sorteSegura,
 } from './loja.js';
@@ -59,6 +60,13 @@ export interface Resultado {
   premio: PremioDoCheckIn | PremioDoEvento | null;
   giro: GiroDTO | null;
 }
+
+type Mudanca = (
+  atual: CarteiraNaHora,
+  agora: number,
+  /** Para tudo se o inventário está cheio. */
+  precisaDeEspaco: () => void,
+) => Partial<Resultado> & { carteira: Carteira };
 
 interface Opcoes {
   godMode: boolean;
@@ -104,10 +112,16 @@ export class ProgressaoDiaria {
     return painelDiario(inventario, naPista, { usuario: usuarioId, agora: this.loja.agora() });
   }
 
-  /** Muda a carteira e, se a ação abrir um baú, segura no teto as raridades novas. */
-  private async agir(
+  /** Muda a carteira (o que não põe peça no inventário). */
+  private agir(usuarioId: string, mudar: Mudanca, opcoes?: { comTudo?: boolean }) {
+    return this.receber(usuarioId, false, mudar, opcoes);
+  }
+
+  /** Muda a carteira com algo que ocupa o inventário: um baú só abre com espaço. */
+  private async receber(
     usuarioId: string,
-    mudar: (atual: CarteiraNaHora, agora: number) => Partial<Resultado> & { carteira: Carteira },
+    godMode: boolean,
+    mudar: Mudanca,
     opcoes?: { comTudo?: boolean },
   ): Promise<Resultado> {
     const vagas = await this.loja.vagas(usuarioId);
@@ -115,20 +129,18 @@ export class ProgressaoDiaria {
     return this.loja.alterar<Resultado>(
       usuarioId,
       (atual) => {
+        const precisaDeEspaco = () => conferirEspaco(atual.inventario, vagas, godMode);
         const {
           carteira,
           abertura = null,
           premio = null,
           giro = null,
-        } = mudar(atual, this.loja.agora());
+        } = mudar(atual, this.loja.agora(), precisaDeEspaco);
         if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
 
-        const seguro = segurarNoTeto(vagas, atual.inventario, carteira.inventario, abertura);
-        const nova = { ...carteira, inventario: seguro.inventario };
-        return {
-          carteira: nova,
-          resultado: { carteira: nova, abertura: seguro.abertura, premio, giro },
-        };
+        precisaDeEspaco();
+        const recebida = receberAbertura(vagas, atual.inventario, carteira, abertura);
+        return { carteira: recebida.carteira, resultado: { ...recebida, premio, giro } };
       },
       opcoes,
     );
@@ -149,8 +161,8 @@ export class ProgressaoDiaria {
   }
 
   /** O check-in de hoje: créditos, fragmentos ou um baú que abre na hora. */
-  reivindicarRecompensaDiaria(usuarioId: string) {
-    return this.agir(usuarioId, (atual, agora) => {
+  reivindicarRecompensaDiaria(usuarioId: string, godMode = false) {
+    return this.receber(usuarioId, godMode, (atual, agora) => {
       const { diario } = atual.inventario;
       const resgate = reivindicarRecompensaDiaria(diario.checkIn, agora);
       if (!resgate) throw erro('JA_RESGATOU_HOJE', 'O prêmio de hoje já é seu. Volte amanhã!');
@@ -183,14 +195,18 @@ export class ProgressaoDiaria {
   async abrirBau(usuarioId: string, pedido: PedidoDeBauDTO, opcoes: Opcoes): Promise<Resultado> {
     if (pedido.tipo === 'vaga') return this.abrirVaga(usuarioId, pedido, opcoes);
     if (pedido.tipo === 'guardado') {
-      return { ...(await this.loja.abrirBau(usuarioId, this.sortear)), premio: null, giro: null };
+      return {
+        ...(await this.loja.abrirBau(usuarioId, this.sortear, opcoes.godMode)),
+        premio: null,
+        giro: null,
+      };
     }
     if (pedido.tipo === 'diamante') return this.abrirDiamante(usuarioId, opcoes);
 
     const { tipo } = pedido;
     const naPista = await this.naPista(usuarioId);
 
-    return this.agir(usuarioId, (atual, agora) => {
+    return this.receber(usuarioId, opcoes.godMode, (atual, agora) => {
       const aberto = this.abrir(
         atual,
         this.usarBauDaHora(tipo, atual.inventario, naPista, agora),
@@ -233,7 +249,7 @@ export class ProgressaoDiaria {
 
   /** Compra e abre o baú diamante, que também traz um troféu. */
   private abrirDiamante(usuarioId: string, { godMode }: Opcoes) {
-    return this.agir(usuarioId, (atual) => {
+    return this.receber(usuarioId, godMode, (atual) => {
       const preco = godMode ? 0 : PRECO_DO_DIAMANTE;
       if (atual.creditos < preco) throw semCreditos();
 
@@ -250,8 +266,8 @@ export class ProgressaoDiaria {
   }
 
   /** Pega o próximo prêmio do evento da semana. */
-  pegarEvento(usuarioId: string) {
-    return this.agir(usuarioId, (atual, agora) => {
+  pegarEvento(usuarioId: string, godMode = false) {
+    return this.receber(usuarioId, godMode, (atual, agora) => {
       const pego = pegarPremioDoEvento(atual.inventario.diario, agora);
       if (!pego) throw erro('EVENTO_AINDA_NAO', 'Falta correr mais para pegar este prêmio.');
 
@@ -368,7 +384,7 @@ export class ProgressaoDiaria {
   }
 
   private abrirVaga(usuarioId: string, { id, pagar = false }: PedidoDeBauDTO, { godMode }: Opcoes) {
-    return this.agir(usuarioId, (atual, agora) => {
+    return this.receber(usuarioId, godMode, (atual, agora) => {
       const { diario } = atual.inventario;
       const vaga = diario.vagas.find((item) => item?.id === id);
       if (!vaga) throw erro('SEM_BAU', 'Esse baú já foi aberto.');
@@ -421,7 +437,7 @@ export class ProgressaoDiaria {
   async comprarOfertaDiaria(usuarioId: string, ofertaId: string, { godMode }: Opcoes) {
     let cumpriuContrato = false;
 
-    const resultado = await this.agir(usuarioId, (atual) => {
+    const resultado = await this.receber(usuarioId, godMode, (atual, _agora, precisaDeEspaco) => {
       const { diario, pecas } = atual.inventario;
       const oferta = diario.loja?.ofertas.find(({ id }) => id === ofertaId);
       if (!diario.loja || !oferta) {
@@ -440,6 +456,8 @@ export class ProgressaoDiaria {
       if (oferta.tipo === 'cartas' && nivel === NIVEL_MAXIMO_DA_PECA) {
         throw erro('NIVEL_MAXIMO', 'A peça já está no nível máximo.');
       }
+
+      precisaDeEspaco();
 
       const preco = godMode ? 0 : oferta.preco;
       if (atual.creditos < preco) throw semCreditos();

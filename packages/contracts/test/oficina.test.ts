@@ -305,14 +305,14 @@ describe('subir a maestria, raridade em uso e venda', () => {
     });
   });
 
-  it('na venda, a raridade e as cartas voltam em fragmentos e a rodagem fica', () => {
+  it('na venda, a raridade volta em fragmentos e a rodagem fica', () => {
     const inventario: InventarioDTO = {
       ...comAPeca(300, 5),
       oficina: { ...existe(comAPeca(300, 5, 2).oficina), raridades: { [chave]: 'lendaria' } },
     };
     const venda = venderNaOficina(inventario, chave);
-    expect(venda.fragmentos).toBe(170);
-    expect(venda.oficina.fragmentos).toBe(175);
+    expect(venda.fragmentos).toBe(150);
+    expect(venda.oficina.fragmentos).toBe(155);
     expect(venda.oficina.maestria[chave]).toBe(300);
     expect(venda.oficina.raridades[chave]).toBeUndefined();
   });

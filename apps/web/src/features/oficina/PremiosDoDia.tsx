@@ -33,9 +33,9 @@ const TEXTOS = {
     feito: 'Baú aberto. Amanhã tem mais!',
     godMode: 'God mode',
     ligar: 'Ligar',
-    desligado: 'Ligue para liberar tudo',
-    pedir: 'Pedir 10 baús',
-    tudo: 'Tudo liberado para testar',
+    desligado: 'Libera tudo',
+    pedir: '+10 baús',
+    tudo: 'Tudo liberado',
   },
   en: {
     titulo: 'Today’s prizes',
@@ -59,9 +59,9 @@ const TEXTOS = {
     feito: 'Crate opened. More tomorrow!',
     godMode: 'God mode',
     ligar: 'Turn on',
-    desligado: 'Turn it on to unlock everything',
-    pedir: 'Get 10 crates',
-    tudo: 'Everything unlocked for testing',
+    desligado: 'Unlocks everything',
+    pedir: '+10 crates',
+    tudo: 'All unlocked',
   },
 };
 

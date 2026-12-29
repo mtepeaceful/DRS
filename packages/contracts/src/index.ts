@@ -26,6 +26,7 @@ export * from './raridade.js';
 export * from './oficina.js';
 export * from './diario.js';
 export * from './progressao-diaria.js';
+export * from './inventario.js';
 export * from './evento-da-semana.js';
 export * from './conjuntos.js';
 export * from './atributos-do-piloto.js';

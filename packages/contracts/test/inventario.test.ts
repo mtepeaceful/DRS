@@ -62,7 +62,7 @@ describe('espaço do inventário', () => {
     const carro = {
       versao: 1 as const,
       nome: 'Teste',
-      base: { ano: 2026, equipe: 'mclaren' },
+      base: { ano: 2026 as const, equipe: 'mclaren' },
       pecas: { 'asa-dianteira': 'carga' },
       pintura: null,
       volante: null,

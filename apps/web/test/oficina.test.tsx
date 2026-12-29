@@ -159,7 +159,8 @@ describe('peças e baús', () => {
 
     it('cheio, tocar num baú leva para a venda em vez de abrir', async () => {
       const { usuario } = await comCinquenta();
-      await usuario.click((await screen.findAllByRole('button', { name: 'Pegar' }))[0]!);
+      const [doBau] = await screen.findAllByRole('button', { name: 'Pegar' });
+      await usuario.click(doBau as HTMLElement);
 
       expect(await screen.findByText(/Cheio! Venda peças/)).toBeInTheDocument();
       expect(pedidos).toEqual([]);

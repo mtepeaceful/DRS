@@ -2484,7 +2484,8 @@ describe('corridas ao vivo', () => {
   });
 
   it('recompensas: XP, missões do dia, sequência e nível', async () => {
-    await criarApp();
+    // Sorteio fixo: o carro termina a corrida (quem abandona não ganha troféu).
+    await criarApp({ sortear: () => 0.5 });
     const cookie = await piloto('Mello');
     const ver = async () =>
       (await app.inject({ method: 'GET', url: '/conta/progresso', headers: { cookie } })).json();

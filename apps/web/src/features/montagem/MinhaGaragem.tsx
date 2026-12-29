@@ -139,9 +139,11 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
 
   useEffect(() => {
     if (!desfazer) return;
+    // O botão de excluir sumiu com o carro: o foco vai para o "Desfazer", já na tela.
+    document.getElementById(`${id}-desfazer`)?.focus();
     const relogio = window.setTimeout(() => setDesfazer(null), TEMPO_PARA_DESFAZER);
     return () => window.clearTimeout(relogio);
-  }, [desfazer]);
+  }, [desfazer, id]);
 
   async function mostrarNoPerfil(indice: number) {
     const carro = vagas[indice];
@@ -178,8 +180,6 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
     tirar(indice);
     setDesfazer({ vaga: indice, carro, estavaExposto });
     setAviso(t.excluido(carro.nome, indice + 1));
-    // O botão sumiu com o carro: o foco vai para o "Desfazer".
-    requestAnimationFrame(() => document.getElementById(`${id}-desfazer`)?.focus());
   }
 
   return (

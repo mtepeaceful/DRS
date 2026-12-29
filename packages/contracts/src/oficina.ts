@@ -156,6 +156,8 @@ const cartaDePecaSchema = z.object({
   albumNovo: z.boolean(),
   /** A raridade subiu, mas não cabe no teto deste carro guardado: fica a anterior correndo. */
   guardada: z.string().nullable(),
+  /** Créditos que ela rendeu na venda automática (sem isto: ficou no inventário). */
+  vendida: z.number().int().optional(),
 });
 
 export type CartaDePecaDTO = z.infer<typeof cartaDePecaSchema>;
@@ -475,13 +477,11 @@ export function saiuDeBau(inventario: InventarioDTO, chave: string) {
   return oficinaDe(inventario).ganhas?.includes(chave) ?? false;
 }
 
-/** Na venda, a raridade e as cartas voltam como fragmentos (a rodagem fica). */
+/** Na venda, a raridade volta como fragmentos (a rodagem fica; as repetidas viram créditos). */
 export function venderNaOficina(inventario: InventarioDTO, chave: string) {
   const oficina = oficinaDe(inventario);
   const raridade = oficina.raridades[chave];
-  const fragmentos =
-    (raridade ? DADOS_DA_RARIDADE[raridade].repetida : 0) +
-    cartasDaPeca(oficina, chave) * FRAGMENTOS_POR_CARTA;
+  const fragmentos = raridade ? DADOS_DA_RARIDADE[raridade].repetida : 0;
 
   return {
     fragmentos,

@@ -177,6 +177,21 @@
   white-space: nowrap;
 }
 
+.saldo button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.saldo li[data-cheio] {
+  border-color: var(--cor-corrida);
+  background: rgb(110 20 8 / 0.8);
+}
+
 .moeda,
 .cristal {
   flex: none;

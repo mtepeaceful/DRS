@@ -28,7 +28,13 @@ import {
   type Raridade,
   type TipoDeBau,
   usarRaridade,
-  venderNaOficina,
+  autovender,
+  type AutovendaDTO,
+  ESPACO_DO_INVENTARIO,
+  espacoDoInventario,
+  type ItemDaVendaDTO,
+  pecasNosCarros,
+  venderItem,
   chaveDaPeca,
   BASES_GRATIS,
   CREDITOS_INICIAIS,
@@ -39,12 +45,10 @@ import {
   PRECO_DE_OUTRA_BASE,
   precoDaPeca,
   PREMIO_DA_MISSAO,
-  saiuDeBau,
   tentarSubirMaestria,
   problemaNoInventario,
   regraDaEquipe,
   regraDaPecaPorId,
-  valorDeVenda,
   type DiarioDTO,
   pilotoDe,
 } from '@drs/contracts';
@@ -136,6 +140,40 @@ const BAUS_DE_TESTE = 10;
 
 export function semCreditos() {
   return new ErroDaGaragem(409, 'CREDITOS_INSUFICIENTES', 'Créditos insuficientes.');
+}
+
+/** Cheio, nada novo entra no inventário: nem baú aberto, nem compra. No god mode não há limite. */
+export function conferirEspaco(
+  inventario: InventarioDTO,
+  vagas: readonly (CarroMontadoDTO | null)[],
+  godMode = false,
+) {
+  if (!godMode && espacoDoInventario(inventario, pecasNosCarros(vagas)).cheio) {
+    throw new ErroDaGaragem(
+      409,
+      'INVENTARIO_CHEIO',
+      `Inventário cheio (${ESPACO_DO_INVENTARIO}). Venda peças para abrir espaço.`,
+    );
+  }
+}
+
+/** O baú que acabou de abrir: segura as raridades no teto e faz a venda automática. */
+export function receberAbertura(
+  vagas: readonly (CarroMontadoDTO | null)[],
+  antes: InventarioDTO,
+  carteira: Carteira,
+  aberta: AberturaDTO,
+) {
+  const seguro = segurarNoTeto(vagas, antes, carteira.inventario, aberta);
+  const { inventario, abertura, creditos } = autovender(
+    seguro.inventario,
+    seguro.abertura,
+    pecasNosCarros(vagas),
+  );
+  return {
+    carteira: { ...carteira, inventario, creditos: carteira.creditos + creditos },
+    abertura,
+  };
 }
 
 function mesmoCarro(a: CarroMontadoDTO | null, b: CarroMontadoDTO | null) {
@@ -296,15 +334,17 @@ export class Loja {
     return achada;
   }
 
-  comprar(usuarioId: string, categoria: string, peca: string, { godMode }: Opcoes) {
+  async comprar(usuarioId: string, categoria: string, peca: string, { godMode }: Opcoes) {
     const achada = this.peca(categoria, peca);
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
     const preco = godMode ? 0 : precoDaPeca(achada.peca);
+    const vagas = await this.vagas(usuarioId);
 
     return this.alterar(usuarioId, (atual) => {
       if (chave in atual.inventario.pecas) {
         throw new ErroDaGaragem(409, 'JA_TEM_A_PECA', 'Você já tem essa peça.');
       }
+      conferirEspaco(atual.inventario, vagas, godMode);
       if (atual.creditos < preco) throw semCreditos();
 
       const carteira = {
@@ -362,16 +402,18 @@ export class Loja {
     return carteira;
   }
 
-  async vender(usuarioId: string, categoria: string, peca: string) {
+  /** Vende uma peça inteira, com as repetidas dela. */
+  vender(usuarioId: string, categoria: string, peca: string) {
     const achada = this.peca(categoria, peca);
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
-    const garagem = await this.garagens.buscar(usuarioId);
-    const emUso = garagem?.vagas.some((carro) => {
-      const ficha = carro && !carro.godMode ? fichaDoCarro(carro) : null;
-      return ficha?.montagem[achada.categoria] === achada.peca.id;
-    });
+    return this.venderVarias(usuarioId, [{ chave, repetidas: 0, inteira: true }]);
+  }
 
-    if (emUso) {
+  /** Vende repetidas e peças de uma vez: ou sai tudo, ou nada. */
+  async venderVarias(usuarioId: string, itens: readonly ItemDaVendaDTO[]) {
+    const nosCarros = pecasNosCarros(await this.vagas(usuarioId));
+
+    if (itens.some(({ chave, inteira }) => inteira && nosCarros.has(chave))) {
       throw new ErroDaGaragem(
         409,
         'PECA_EM_USO',
@@ -380,30 +422,32 @@ export class Loja {
     }
 
     return this.alterar(usuarioId, (atual) => {
-      const nivel = atual.inventario.pecas[chave];
+      let carteira: Carteira = atual;
 
-      if (nivel === undefined) {
-        throw new ErroDaGaragem(409, 'NAO_TEM_A_PECA', 'Você não tem essa peça.');
+      for (const item of itens) {
+        const vendido = venderItem(carteira.inventario, item);
+        if (!vendido) throw erroDaOficina('NAO_TEM_A_PECA');
+        carteira = {
+          ...carteira,
+          creditos: carteira.creditos + vendido.creditos,
+          inventario: vendido.inventario,
+        };
       }
-
-      const pecas = Object.fromEntries(
-        Object.entries(atual.inventario.pecas).filter(([item]) => item !== chave),
-      );
-      // A carta rara volta em fragmentos; a maestria fica.
-      const { oficina } = venderNaOficina(atual.inventario, chave);
-      const carteira = {
-        ...atual,
-        creditos:
-          atual.creditos + valorDeVenda(achada.peca, nivel, saiuDeBau(atual.inventario, chave)),
-        inventario: { ...atual.inventario, pecas, oficina },
-      };
 
       return { carteira, resultado: carteira };
     });
   }
 
+  /** Escolhe o que se vende sozinho ao sair dos baús. */
+  escolherAutovenda(usuarioId: string, autovenda: AutovendaDTO) {
+    return this.alterar(usuarioId, (atual) => {
+      const carteira = { ...atual, inventario: { ...atual.inventario, autovenda } };
+      return { carteira, resultado: carteira };
+    });
+  }
+
   /** Abre o baú guardado mais antigo (os de boas-vindas e os de teste). */
-  async abrirBau(usuarioId: string, sortear: () => number = sorteSegura) {
+  async abrirBau(usuarioId: string, sortear: () => number = sorteSegura, godMode = false) {
     const vagas = await this.vagas(usuarioId);
 
     return this.alterar(usuarioId, (atual) => {
@@ -417,18 +461,19 @@ export class Loja {
         );
       }
 
+      conferirEspaco(atual.inventario, vagas, godMode);
+
       const aberto = abrirBauDaLiga(semOBau, 'guardado', sortear, {
         liga: rankDosPontos(atual.pontos),
         pronto: this.pronto,
       });
-      const { inventario, abertura } = segurarNoTeto(
+      const resultado = receberAbertura(
         vagas,
         atual.inventario,
-        aberto.inventario,
+        { ...atual, inventario: aberto.inventario },
         aberto.abertura,
       );
-      const carteira = { ...atual, inventario };
-      return { carteira, resultado: { carteira, abertura } };
+      return { carteira: resultado.carteira, resultado };
     });
   }
 
@@ -533,14 +578,20 @@ export class Loja {
         liga,
         pronto: this.pronto,
       });
-      const seguro = segurarNoTeto(vagas, atual.inventario, aberto.inventario, aberto.abertura);
+      // A festa é uma vez só por liga: o baú dela abre mesmo com o inventário cheio.
+      const { carteira, abertura } = receberAbertura(
+        vagas,
+        atual.inventario,
+        { ...atual, inventario: aberto.inventario },
+        aberto.abertura,
+      );
 
       return {
-        carteira: { ...atual, inventario: seguro.inventario },
+        carteira,
         resultado: {
           liga,
           carro: daLiga && this.pronto(daLiga.veiculo) ? daLiga.id : null,
-          abertura: seguro.abertura,
+          abertura,
         },
       };
     });

@@ -81,7 +81,7 @@
   align-content: end;
   gap: 3px;
   min-height: 194px;
-  padding: 12px;
+  padding: 74px 12px 12px;
   overflow: hidden;
   border: 1.5px solid rgb(255 255 255 / 0.16);
   border-bottom: 4px solid var(--r);

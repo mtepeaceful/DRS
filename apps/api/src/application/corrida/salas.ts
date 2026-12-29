@@ -634,7 +634,7 @@ export class Salas {
       tela.push(oficial.tela);
     }
 
-    const largada: LargadaGuardada = { grid: null, reacoes: {} };
+    const largada: LargadaGuardada = { grid: null, reacoes: {}, facil: true };
     const jogadores = [...indices.values()];
     const pedido = { semente, circuito, voltas, carros, clima, jogadores };
     const motor = new CorridaAoVivo(pedido);
@@ -690,7 +690,7 @@ export class Salas {
       carros: corrida.carros,
       clima: corrida.clima,
       ...(largada.grid ? { grid: largada.grid } : {}),
-      luzes: { reacoes: largada.reacoes },
+      luzes: { reacoes: largada.reacoes, facil: largada.facil },
       jogadores: [...corrida.indices.values()],
     };
   }
@@ -838,7 +838,7 @@ export class Salas {
       return {
         carro,
         reacao: reacao !== null && reacao < 0 ? null : reacao,
-        ...efeitoDaReacao(reacao),
+        ...efeitoDaReacao(reacao, preparo.largada.facil ?? false),
       };
     });
     this.paraTodos(sala, { tipo: 'reacoes', reacoes, largada });

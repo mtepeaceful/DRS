@@ -208,28 +208,3 @@ export function quadroDaCorrida(
     posicoes,
   };
 }
-
-/**
- * A volta rápida da classificação na tela: cada carro sai `espaco` ms depois
- * do anterior e leva `duracao` ms na volta. Quem está na pista (com a fração
- * da volta) e quem já cruzou a linha.
- */
-export function quadroDaVoltaRapida(
-  ordem: readonly number[],
-  decorrido: number,
-  espaco: number,
-  duracao: number,
-) {
-  const naPista: number[] = [];
-  const progresso = new Map<number, number>();
-  const cruzaram: number[] = [];
-  ordem.forEach((carro, posicao) => {
-    const fracao = (decorrido - posicao * espaco) / duracao;
-    if (fracao >= 1) cruzaram.push(carro);
-    else if (fracao > 0) {
-      naPista.push(carro);
-      progresso.set(carro, fracao);
-    }
-  });
-  return { naPista, progresso, cruzaram };
-}

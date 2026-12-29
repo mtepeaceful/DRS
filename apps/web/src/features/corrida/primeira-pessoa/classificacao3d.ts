@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
 import { boxDaEquipe } from '../ao-vivo/box';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
-import { COMPRIMENTO, VOCE, pista, q } from './contexto';
+import { COMPRIMENTO, DA_TELA, VOCE, pista, q } from './contexto';
 import { DTO, EQUIPES, PIT_ATE, PIT_DE, SEMENTE, SESSAO, SESSOES, mapa, suave } from './corrida3d';
 import { LANE } from './tracado3d';
 
@@ -114,7 +114,8 @@ export interface Programa {
   voltas: { saida: number; a: Amostras }[];
 }
 export const PROGRAMA = new Map<number, Programa>();
-{
+// Dentro da tela da corrida a sessão vem pronta pela ponte: aqui só a da página própria.
+if (!DA_TELA) {
   let semente = (SEMENTE * 7919 + SESSAO * 104729) >>> 0;
   const acaso = () => {
     semente = (semente * 1664525 + 1013904223) >>> 0;

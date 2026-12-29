@@ -70,6 +70,8 @@ export interface CarroNoDesenho {
   asaAberta?: boolean;
   /** Transparência (classificação: o carro some aos poucos depois da volta rápida). */
   alfa?: number;
+  /** Fora da pista (classificação: no box ou já eliminado): não aparece. */
+  escondido?: boolean;
 }
 
 const MARGEM = 60;
@@ -537,8 +539,14 @@ const RUMOS = new WeakMap<object, Map<number, RumoGuardado>>();
  * Onde este carro aparece na tela (a mesma conta do desenho): a câmera segue
  * isto, não o meio da pista, para o carro ficar parado no mesmo lugar da tela.
  */
-export function ondeOCarroAparece(pista: Pista, indice: number, progresso: number) {
-  const guardado = RUMOS.get(pista)?.get(indice);
+export function ondeOCarroAparece(
+  pista: Pista,
+  indice: number,
+  progresso: number,
+  /** A mesma `memoria` do desenho (EstadoDaProva); sem ela, a da pista. */
+  memoria: object = pista,
+) {
+  const guardado = RUMOS.get(memoria)?.get(indice);
   if (!guardado) return pontoNaLinhaIdeal(pista, progresso);
   return pontoNoCaminho(pista, progresso - guardado.recuo, guardado.lado);
 }
@@ -860,7 +868,7 @@ export function desenharCorrida(
 
   for (const { indice, posicao } of ordem) {
     const carro = carros[indice];
-    if (!carro) continue;
+    if (!carro || carro.escondido) continue;
     const veiculo = carro.veiculo ?? F1;
     const medidas = medidas2d(veiculo);
     // Bateu ou quebrou: fica à mostra um tempo e os fiscais tiram.

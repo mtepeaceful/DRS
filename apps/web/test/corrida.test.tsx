@@ -348,6 +348,18 @@ describe('corrida de treino', () => {
     expect(await screen.findByRole('button', { name: 'Ver o ranking da semana' })).toBeVisible();
   }, 30_000);
 
+  it('o Espaço de quem larga tarde não pausa a corrida; o Esc pausa', async () => {
+    guardarNoNavegador();
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Largar' }));
+    await chegarNaCorrida(usuario, { classificacao: false });
+    await usuario.keyboard(' ');
+    expect(screen.queryByRole('group', { name: 'Pausado' })).toBeNull();
+    await usuario.keyboard('{Escape}');
+    expect(await screen.findByRole('group', { name: 'Pausado' })).toBeVisible();
+  }, 20_000);
+
   it('sair pergunta antes: continuar fica na corrida; sair pausa e o cartão pergunta se quer voltar', async () => {
     conectar();
     const corrida = servidorDeCorrida({ circuito: 'monza', retomar: 3 });

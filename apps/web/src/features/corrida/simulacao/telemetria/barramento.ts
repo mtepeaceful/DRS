@@ -19,6 +19,8 @@ export interface TelemetriaDoFoco {
   brake: number;
   /** De −1 (roda travada) a 1 (roda girando em falso). */
   slipRatio: number;
+  /** A traseira escapando na saída da curva fechada (rad, + = bico para a esquerda). */
+  slipAngle: number;
   ersActive: boolean;
   /** Do carro até a câmera (m). */
   distancia: number;
@@ -85,6 +87,7 @@ export class BarramentoDaCorrida {
       throttle: dados.throttle,
       brake: dados.brake,
       slipRatio: dados.slipRatio,
+      slipAngle: dados.slipAngle,
       ersActive: dados.ersAtivo,
       distancia: this.ateACamera(this.lugarDoFoco),
     };

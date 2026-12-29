@@ -193,6 +193,7 @@ export class Interpolador {
       gear: discreto[i + CAMPO.gear] ?? 1,
       rpm: valor(CAMPO.rpm),
       slipRatio: valor(CAMPO.slipRatio),
+      slipAngle: valor(CAMPO.slipAngle),
       bateria: valor(CAMPO.bateria),
       desgaste: valor(CAMPO.desgaste),
       temperatura: valor(CAMPO.temperatura),

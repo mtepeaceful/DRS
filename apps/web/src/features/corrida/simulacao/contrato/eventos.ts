@@ -35,7 +35,7 @@ interface Extras {
   OVERTAKE: { alvo: number };
   /** Quanto tempo a travada dura (s de corrida). */
   LOCKUP: { dura: number };
-  /** `rodada`: girou de vez; senão, só saiu largo. */
+  /** `rodada`: girou de vez; senão, saiu largo ou a traseira escapou um pouco na saída da curva. */
   SLIDE: { dura: number; rodada: boolean };
   PIT_IN: object;
   PIT_OUT: object;

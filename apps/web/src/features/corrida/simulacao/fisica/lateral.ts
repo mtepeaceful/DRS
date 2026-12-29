@@ -1,4 +1,5 @@
 import { type Encenacao } from '../../ao-vivo/deslize';
+import { MAX_LATERAL_ACCEL, MAX_LATERAL_SPEED } from './curva-fechada';
 import { type MapaDaPista, trechoDe, valorEm } from './mapa-da-pista';
 
 /** De lado o carro anda no máximo isto (m/s): uma faixa em pouco mais de 1 s. */
@@ -11,14 +12,60 @@ export interface EstadoLateral {
   /** Metros do traçado ideal (+ = esquerda). */
   desvio: number;
   velocidade: number;
+  /** O desvio pedido e a linha ideal no passo anterior (m), e quanto desconta da linha (m/s). */
+  alvo: number;
+  ideal: number;
+  leva: number;
 }
 
-/** Leva o carro ao desvio pedido, com amortecimento (sem balançar e sem pulo). */
-export function estercar(estado: EstadoLateral, alvo: number, dt: number) {
+/**
+ * Leva o carro ao desvio pedido, com amortecimento (sem balançar e sem pulo). Na curva
+ * fechada (0 a 1) ele troca de lado mais devagar: rápido ali virava uma virada seca.
+ */
+export function estercar(estado: EstadoLateral, alvo: number, dt: number, fechada = 0) {
+  const puxao = PUXAO + (MAX_LATERAL_ACCEL - PUXAO) * fechada;
+  const maximo = LADO_POR_SEGUNDO + (MAX_LATERAL_SPEED - LADO_POR_SEGUNDO) * fechada;
   const a = VOLANTE * VOLANTE * (alvo - estado.desvio) - 2 * VOLANTE * estado.velocidade;
-  const v = estado.velocidade + Math.max(-PUXAO, Math.min(PUXAO, a)) * dt;
-  estado.velocidade = Math.max(-LADO_POR_SEGUNDO, Math.min(LADO_POR_SEGUNDO, v));
+  const v = estado.velocidade + Math.max(-puxao, Math.min(puxao, a)) * dt;
+  estado.velocidade = Math.max(-maximo, Math.min(maximo, v));
   estado.desvio += estado.velocidade * dt;
+}
+
+/** Em quanto tempo (s) o carro pega e larga o movimento da linha. */
+const PEGA_A_LINHA = 0.12;
+
+/**
+ * Na curva fechada a linha ideal cruza a pista em poucos metros. Quem segura outro lado (defesa,
+ * lado a lado) fica no lugar dele em vez de ir com a linha e voltar depois: aqui só se desconta
+ * o que a linha andou. Mudar de ideia (sair para passar) é com o volante.
+ */
+export function acompanharAlvo(
+  estado: EstadoLateral,
+  pedido: number,
+  ideal: number,
+  perto: number,
+  dt: number,
+) {
+  const alvo = pedido - ideal;
+  const linhaAndou = estado.ideal - ideal;
+  const mudou = alvo - estado.alvo;
+  estado.alvo = alvo;
+  estado.ideal = ideal;
+  const desconta = Math.max(Math.min(0, linhaAndou), Math.min(Math.max(0, linhaAndou), mudou));
+  estado.leva += ((desconta / dt) * perto - estado.leva) * Math.min(1, dt / PEGA_A_LINHA);
+  estado.desvio += estado.leva * dt;
+}
+
+/**
+ * Onde o carro fica de lado: a linha ideal mais o desvio, dentro do limite. Na curva fechada a
+ * linha encosta no limite, e cortar ali de uma vez dava uma quina: o desvio encolhe aos poucos.
+ */
+export function dentroDoLimite(ideal: number, desvio: number, limite: number, fechada: number) {
+  const seco = Math.max(-limite, Math.min(limite, ideal + desvio));
+  if (!fechada) return seco;
+  const sobra = Math.max(0.05, desvio > 0 ? limite - ideal : limite + ideal);
+  const macio = ideal + desvio / (1 + (Math.abs(desvio) / sobra) ** 3) ** (1 / 3);
+  return seco + (macio - seco) * fechada;
 }
 
 /** O jeito de cada piloto: um pouco mais aberto ou fechado, mudando devagar pela volta. */

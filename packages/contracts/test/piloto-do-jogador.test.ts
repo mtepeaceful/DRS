@@ -24,6 +24,8 @@ import {
   refazerCorridaAoVivo,
   resolverPiloto,
   resolverRival,
+  ritmoDoMomento,
+  saldoRealista,
   slotsDoPiloto,
   STATS_NEUTROS,
   statsDoJogador,
@@ -88,7 +90,7 @@ describe('slots de token', () => {
     const pronto = pilotoDoJogador(piloto);
     expect(modificadoresSchema.parse(pronto)).toEqual(pronto);
     expect(pronto.habilidades).toEqual(['rain-master']);
-    expect(pronto.stats).toMatchObject({ pace: 54, wetWeather: 70, control: 50 });
+    expect(pronto.stats).toMatchObject({ pace: 54, wetWeather: 70, control: 60 });
     expect(pronto.vezes.perdaNaChuva).toBeLessThan(0.7);
   });
 
@@ -97,6 +99,48 @@ describe('slots de token', () => {
     expect(stats).toEqual(STATS_NEUTROS);
     expect(new Set(Object.values(soma))).toEqual(new Set([0]));
     expect(new Set(Object.values(vezes))).toEqual(new Set([1]));
+  });
+
+  it('as habilidades de momento só valem na hora certa', () => {
+    const pontos = (id: IdDaHabilidade, momento: Partial<Parameters<typeof ritmoDoMomento>[1]>) =>
+      ritmoDoMomento(resolverPiloto(STATS_NEUTROS, [{ id, nivel: 1 }]).soma, {
+        volta: 8,
+        voltas: 15,
+        posicao: 6,
+        ataque: false,
+        ...momento,
+      });
+    const certas = [
+      ['rocket-start', { volta: 1 }],
+      ['strong-finish', { volta: 14 }],
+      ['front-runner', { posicao: 2 }],
+      ['comeback', { posicao: 15 }],
+      ['full-send', { ataque: true }],
+      ['relentless', { ataque: true }],
+      ['rain-master', { volta: 2 }],
+    ] as const;
+    for (const [id, momento] of certas) {
+      expect(pontos(id, momento), id).toBeGreaterThan(1);
+      expect(pontos(id, {}), id).toBe(0);
+      // Na classificação (volta 0) não contam.
+      expect(pontos(id, { ...momento, volta: 0 }), id).toBe(0);
+    }
+  });
+
+  it('o Senna soma cinco efeitos: chuva, volta rápida, largada, ataque e controle', () => {
+    const { soma, vezes } = resolverPiloto(STATS_NEUTROS, [{ id: 'rain-master', nivel: 1 }]);
+    for (const qual of ['chuva', 'pico', 'comeco', 'ataque'] as const)
+      expect(soma[qual], qual).toBeGreaterThan(0);
+    expect(vezes.erros).toBeLessThan(1);
+  });
+
+  it('o Professor gasta menos bateria', () => {
+    const circuito = CIRCUITOS_DA_CORRIDA[0];
+    if (!circuito) throw new Error('sem pista');
+    const { bateria } = resolverPiloto(STATS_NEUTROS, [{ id: 'professor', nivel: 1 }]).vezes;
+    expect(saldoRealista(circuito, 'normal', 73, bateria)).toBeGreaterThan(
+      saldoRealista(circuito, 'normal', 73),
+    );
   });
 
   it('cada habilidade está em um token e muda o que promete', () => {

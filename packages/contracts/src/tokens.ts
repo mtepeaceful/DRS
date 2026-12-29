@@ -27,8 +27,8 @@ export interface TokenDePiloto {
   atributo: Atributo;
   /** Pontos no nível 1 (cada nível soma mais 1). */
   bonus: number;
-  /** Só vale com chuva na corrida. */
-  naChuva?: true;
+  /** Pontos a mais quando chove na corrida. */
+  naChuva?: number;
   /** O jeito de guiar do piloto, que muda a corrida. */
   habilidade?: IdDaHabilidade;
   /** O de quem chega: não sai na roleta. */
@@ -51,6 +51,22 @@ export const TOKENS: readonly TokenDePiloto[] = [
   { id: 'bottas', nome: 'Valtteri Bottas', raridade: 'comum', atributo: 'reta', bonus: 1 },
   { id: 'lawson', nome: 'Liam Lawson', raridade: 'comum', atributo: 'curva', bonus: 1 },
   { id: 'lindblad', nome: 'Arvid Lindblad', raridade: 'comum', atributo: 'tracao', bonus: 1 },
+  {
+    id: 'grosjean',
+    nome: 'Romain Grosjean',
+    raridade: 'comum',
+    atributo: 'tracao',
+    bonus: 1,
+    habilidade: 'rocket-start',
+  },
+  {
+    id: 'kobayashi',
+    nome: 'Kamui Kobayashi',
+    raridade: 'comum',
+    atributo: 'frenagem',
+    bonus: 1,
+    habilidade: 'divebomb',
+  },
   { id: 'gasly', nome: 'Pierre Gasly', raridade: 'rara', atributo: 'reta', bonus: 2 },
   { id: 'albon', nome: 'Alexander Albon', raridade: 'rara', atributo: 'tracao', bonus: 2 },
   { id: 'sainz', nome: 'Carlos Sainz', raridade: 'rara', atributo: 'curva', bonus: 2 },
@@ -58,6 +74,30 @@ export const TOKENS: readonly TokenDePiloto[] = [
   { id: 'hadjar', nome: 'Isack Hadjar', raridade: 'rara', atributo: 'reta', bonus: 2 },
   { id: 'hulkenberg', nome: 'Nico Hülkenberg', raridade: 'rara', atributo: 'tracao', bonus: 2 },
   { id: 'bortoleto', nome: 'Gabriel Bortoleto', raridade: 'rara', atributo: 'curva', bonus: 2 },
+  {
+    id: 'barrichello',
+    nome: 'Rubens Barrichello',
+    raridade: 'rara',
+    atributo: 'curva',
+    bonus: 2,
+    habilidade: 'safe-hands',
+  },
+  {
+    id: 'button',
+    nome: 'Jenson Button',
+    raridade: 'rara',
+    atributo: 'tracao',
+    bonus: 2,
+    habilidade: 'smooth-driver',
+  },
+  {
+    id: 'ricciardo',
+    nome: 'Daniel Ricciardo',
+    raridade: 'rara',
+    atributo: 'frenagem',
+    bonus: 2,
+    habilidade: 'full-send',
+  },
   { id: 'norris', nome: 'Lando Norris', raridade: 'epica', atributo: 'reta', bonus: 3 },
   { id: 'russell', nome: 'George Russell', raridade: 'epica', atributo: 'tracao', bonus: 3 },
   {
@@ -70,6 +110,30 @@ export const TOKENS: readonly TokenDePiloto[] = [
   },
   { id: 'piastri', nome: 'Oscar Piastri', raridade: 'epica', atributo: 'frenagem', bonus: 3 },
   { id: 'antonelli', nome: 'Kimi Antonelli', raridade: 'epica', atributo: 'reta', bonus: 3 },
+  {
+    id: 'raikkonen',
+    nome: 'Kimi Räikkönen',
+    raridade: 'epica',
+    atributo: 'curva',
+    bonus: 3,
+    habilidade: 'strong-finish',
+  },
+  {
+    id: 'vettel',
+    nome: 'Sebastian Vettel',
+    raridade: 'epica',
+    atributo: 'tracao',
+    bonus: 3,
+    habilidade: 'front-runner',
+  },
+  {
+    id: 'mansell',
+    nome: 'Nigel Mansell',
+    raridade: 'epica',
+    atributo: 'reta',
+    bonus: 3,
+    habilidade: 'comeback',
+  },
   {
     id: 'verstappen',
     nome: 'Max Verstappen',
@@ -95,12 +159,28 @@ export const TOKENS: readonly TokenDePiloto[] = [
     habilidade: 'iron-defense',
   },
   {
+    id: 'prost',
+    nome: 'Alain Prost',
+    raridade: 'lendaria',
+    atributo: 'curva',
+    bonus: 5,
+    habilidade: 'professor',
+  },
+  {
+    id: 'schumacher',
+    nome: 'Michael Schumacher',
+    raridade: 'lendaria',
+    atributo: 'reta',
+    bonus: 5,
+    habilidade: 'relentless',
+  },
+  {
     id: 'senna',
     nome: 'Ayrton Senna',
     raridade: 'mitica',
     atributo: 'curva',
-    bonus: 10,
-    naChuva: true,
+    bonus: 6,
+    naChuva: 4,
     habilidade: 'rain-master',
   },
 ];
@@ -311,8 +391,9 @@ export function bonusDoToken(
   for (const id of slotsDoPiloto(piloto)) {
     const token = id === null ? null : tokenPorId(id);
     const nivel = token && piloto?.tokens[token.id];
-    if (!token || !nivel || (token.naChuva && !choveNaCorrida)) continue;
-    bonus[token.atributo] = (bonus[token.atributo] ?? 0) + pontosDoToken(token, nivel);
+    if (!token || !nivel) continue;
+    const pontos = pontosDoToken(token, nivel) + (choveNaCorrida ? (token.naChuva ?? 0) : 0);
+    bonus[token.atributo] = (bonus[token.atributo] ?? 0) + pontos;
   }
   return bonus;
 }

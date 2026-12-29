@@ -29,7 +29,7 @@ export interface Capacete {
 const subindo = (frente: number, nuca: number) => (graus: number) =>
   frente + (nuca - frente) * Math.min(1, graus / 170) ** 1.2;
 
-/** O capacete de cada piloto de 2026, nas cores que ele usa nesta temporada. */
+/** O capacete de cada piloto de 2026, nas cores desta temporada, e o dos da história. */
 export const DOS_PILOTOS: Record<string, Capacete> = {
   norris: {
     cor: '#d2ff00',
@@ -339,6 +339,133 @@ export const DOS_PILOTOS: Record<string, Capacete> = {
       manchas(f, ['#2f67d2', '#c4cad2', '#6c747e'], 16, 0.16, { semente: 21 });
       faixa(f, '#15171b', 0, 0.1);
       lateral(f, '77', '#ffffff', { altura: 0.56, tamanho: 0.21, contorno: '#15171b' });
+    },
+  },
+  // Da história: saem na roleta.
+  grosjean: {
+    cor: '#1d3f9e',
+    cor2: '#ffffff',
+    desenhar: (f) => {
+      fundo(f, '#1d3f9e');
+      faixa(f, '#ffffff', subindo(0.62, 0.42), subindo(0.78, 0.6));
+      faixa(f, '#d8202c', subindo(0.78, 0.6), 1);
+      lateral(f, '8', '#ffffff', { graus: 112, altura: 0.34, tamanho: 0.2 });
+    },
+  },
+  kobayashi: {
+    cor: '#f4f5f7',
+    cor2: '#d8202c',
+    desenhar: (f) => {
+      fundo(f, '#f4f5f7');
+      ondas(f, '#d8202c', 6, 0.02);
+      faixa(f, '#d8202c', 0, 0.14);
+      faixa(f, '#101112', subindo(0.88, 0.76), 1);
+    },
+  },
+  barrichello: {
+    cor: '#f4f5f7',
+    cor2: '#1b57c4',
+    desenhar: (f) => {
+      fundo(f, '#f4f5f7');
+      faixa(f, '#1b57c4', 0, subindo(0.26, 0.2));
+      forma(f, '#d8202c', [
+        [58, 0.5],
+        [180, 0.34],
+        [180, 0.56],
+        [70, 0.66],
+      ]);
+      faixa(f, '#1b57c4', subindo(0.88, 0.74), 1);
+    },
+  },
+  button: {
+    cor: '#f4f5f7',
+    cor2: '#d5162b',
+    desenhar: (f) => {
+      fundo(f, '#f4f5f7');
+      listra(f, '#d5162b', 0.12);
+      faixa(f, '#1b3fa6', subindo(0.44, 0.38), subindo(0.54, 0.5));
+      faixa(f, '#d5162b', subindo(0.84, 0.7), subindo(0.94, 0.82));
+      lateral(f, '22', '#1b3fa6', { graus: 118, altura: 0.64, tamanho: 0.18 });
+    },
+  },
+  ricciardo: {
+    cor: '#23262c',
+    cor2: '#ff7a1a',
+    desenhar: (f) => {
+      fundo(f, '#23262c');
+      faixa(f, '#ff7a1a', subindo(0.26, 0.2), subindo(0.4, 0.4));
+      faixa(f, '#38c0f0', subindo(0.8, 0.64), subindo(0.92, 0.8));
+      lateral(f, '3', '#ffffff', { graus: 114, altura: 0.58, tamanho: 0.24, contorno: '#ff7a1a' });
+    },
+  },
+  raikkonen: {
+    cor: '#17181b',
+    cor2: '#e0202e',
+    desenhar: (f) => {
+      fundo(f, '#17181b');
+      faixa(f, '#c4cad2', subindo(0.3, 0.22), subindo(0.36, 0.3));
+      forma(f, '#e0202e', [
+        [60, 0.72],
+        [180, 0.46],
+        [180, 0.66],
+        [66, 0.86],
+      ]);
+      lateral(f, '7', '#c4cad2', { graus: 120, altura: 0.44, tamanho: 0.18 });
+    },
+  },
+  vettel: {
+    cor: '#f2f3f5',
+    cor2: '#1c2f86',
+    desenhar: (f) => {
+      fundo(f, '#f2f3f5');
+      listra(f, '#101112', 0.2);
+      listra(f, '#e0202e', 0.13);
+      listra(f, '#ffce1f', 0.06);
+      faixa(f, '#1c2f86', subindo(0.8, 0.64), 1);
+      lateral(f, '5', '#1c2f86', { graus: 112, altura: 0.46, tamanho: 0.2 });
+    },
+  },
+  mansell: {
+    cor: '#f4f5f7',
+    cor2: '#1b3fa6',
+    desenhar: (f) => {
+      fundo(f, '#f4f5f7');
+      // As setas azuis e vermelhas que vêm da nuca.
+      forma(f, '#1b3fa6', [
+        [48, 0.62],
+        [180, 0.2],
+        [180, 0.5],
+      ]);
+      forma(f, '#d8202c', [
+        [56, 0.7],
+        [180, 0.56],
+        [180, 0.78],
+      ]);
+      faixa(f, '#1b3fa6', 0, 0.12);
+    },
+  },
+  prost: {
+    cor: '#1c49c8',
+    cor2: '#ffffff',
+    desenhar: (f) => {
+      fundo(f, '#f4f5f7');
+      faixa(f, '#1c49c8', 0, subindo(0.34, 0.28));
+      listra(f, '#f4f5f7', 0.1);
+      faixa(f, '#1c49c8', subindo(0.62, 0.52), subindo(0.76, 0.68));
+      faixa(f, '#d8202c', subindo(0.88, 0.8), 1);
+    },
+  },
+  schumacher: {
+    cor: '#d9121f',
+    cor2: '#ffffff',
+    desenhar: (f) => {
+      fundo(f, '#d9121f');
+      listra(f, '#101112', 0.18);
+      listra(f, '#ffce1f', 0.05);
+      for (let i = 0; i < 4; i += 1)
+        for (const lado of [1, -1])
+          estrela(f, '#ffffff', (74 + i * 26) * lado, 0.36 + (i % 2) * 0.1, 0.04);
+      faixa(f, '#ffffff', subindo(0.86, 0.72), subindo(0.93, 0.8));
     },
   },
 };

@@ -2,6 +2,7 @@ import {
   type CarteiraDTO,
   CHANCES_DA_ROLETA,
   type GiroDTO,
+  type IdDaHabilidade,
   NIVEL_MAXIMO_DO_TOKEN,
   pilotoDe,
   slotsDoNivel,
@@ -70,6 +71,29 @@ function corDo({ raridade }: TokenDePiloto) {
   return { '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties;
 }
 
+/** O nome da habilidade e o que ela faz; com vários efeitos, um por linha. */
+function Habilidade({ id }: { id: IdDaHabilidade }) {
+  const idioma = useIdioma();
+  const { nome, faz, efeitos } = HABILIDADES_NA_TELA[id];
+  return (
+    <div className={styles.habilidade}>
+      <span>
+        <IconeDaHabilidade id={id} />
+        {nome}
+      </span>
+      {efeitos ? (
+        <ul>
+          {efeitos[idioma].map((efeito) => (
+            <li key={efeito}>{efeito}</li>
+          ))}
+        </ul>
+      ) : (
+        faz[idioma]
+      )}
+    </div>
+  );
+}
+
 interface Props {
   carteira: CarteiraDTO;
   ocupado: boolean;
@@ -127,15 +151,7 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
                 <span aria-hidden="true">{NUMEROS_DOS_PILOTOS[token.id]}</span>
                 <strong>{token.nome}</strong>
                 <b>{efeitoDoToken(token, nivel ?? 1, idioma)}</b>
-                {token.habilidade && (
-                  <p className={styles.habilidade}>
-                    <span>
-                      <IconeDaHabilidade id={token.habilidade} />
-                      {HABILIDADES_NA_TELA[token.habilidade].nome}
-                    </span>
-                    {HABILIDADES_NA_TELA[token.habilidade].faz[idioma]}
-                  </p>
-                )}
+                {token.habilidade && <Habilidade id={token.habilidade} />}
                 <small>
                   {nivel === undefined
                     ? NOMES_DAS_RARIDADES[idioma][token.raridade]
@@ -285,15 +301,7 @@ export function GiroDaRoleta({ giro, trofeus, aoGirar, aoFechar }: PropsDoGiro) 
             <small>{NOMES_DAS_RARIDADES[idioma][sorteado.raridade]}</small>
             <strong>{sorteado.nome}</strong>
             <b>{efeitoDoToken(sorteado, giro.nivel, idioma)}</b>
-            {sorteado.habilidade && (
-              <p className={styles.habilidade}>
-                <span>
-                  <IconeDaHabilidade id={sorteado.habilidade} />
-                  {HABILIDADES_NA_TELA[sorteado.habilidade].nome}
-                </span>
-                {HABILIDADES_NA_TELA[sorteado.habilidade].faz[idioma]}
-              </p>
-            )}
+            {sorteado.habilidade && <Habilidade id={sorteado.habilidade} />}
             <em>
               {giro.resultado === 'novo'
                 ? t.novo

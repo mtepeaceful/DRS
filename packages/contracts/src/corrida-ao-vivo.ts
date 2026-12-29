@@ -59,7 +59,12 @@ import {
   piorConsertavel,
   tempoDoConserto,
 } from './pecas-na-corrida.js';
-import { type ModificadoresDoPiloto, modificadoresSchema, noPico } from './modificadores.js';
+import {
+  type ModificadoresDoPiloto,
+  modificadoresSchema,
+  noPico,
+  ritmoDoMomento,
+} from './modificadores.js';
 import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
@@ -281,12 +286,17 @@ export function eficienciaDaRecarga(energia: number) {
 export const PARTE_ELETRICA = 0.45;
 
 /** O saldo da bateria numa volta (unidades de 100): recarga × eficiência − gasto do modo. */
-export function saldoRealista(circuito: CircuitoDaCorrida, motor: ModoDoMotor, energia: number) {
+export function saldoRealista(
+  circuito: CircuitoDaCorrida,
+  motor: ModoDoMotor,
+  energia: number,
+  cuidado = 1,
+) {
   const { reta, frenagem } = circuito.pesos;
   const recarga = 6 + 40 * frenagem;
   const normal = 2.2 + 20 * frenagem + 40 * reta;
   const gasto = motor === 'economico' ? normal - 10 : motor === 'ataque' ? normal + 15 : normal;
-  return recarga * eficienciaDaRecarga(energia) - gasto;
+  return recarga * eficienciaDaRecarga(energia) - gasto * cuidado;
 }
 
 /** Clipping: perde de 1 a 2 s na volta, pelo tanto que faltou de carga. */
@@ -2073,7 +2083,13 @@ export class CorridaAoVivo {
         carro +
         ritmo +
         chuva * CHUVA_NOS_PESOS[clima] +
-        (pico && noPico(piloto.desgaste / 100, bateria) ? pico : 0)
+        (pico && noPico(piloto.desgaste / 100, bateria) ? pico : 0) +
+        ritmoDoMomento(mods.soma, {
+          volta: this.volta + 1,
+          voltas: this.voltas,
+          posicao: this.ordem.indexOf(this.pilotos.indexOf(piloto)) + 1,
+          ataque: piloto.motor === 'ataque',
+        })
       );
     }
     const doPiloto = (piloto.notas.ritmo - 50) * RITMO_POR_PONTO_DO_PILOTO;
@@ -2405,7 +2421,8 @@ export class CorridaAoVivo {
   private motorRealista(indice: number, faltam: number): ModoDoMotor {
     const piloto = this.pilotos[indice] as Piloto;
     const energia = piloto.carro.atributos.energia;
-    const saldo = (motor: ModoDoMotor) => saldoRealista(this.pedido.circuito, motor, energia);
+    const saldo = (motor: ModoDoMotor) =>
+      saldoRealista(this.pedido.circuito, motor, energia, piloto.mods?.vezes.bateria);
     const carga = piloto.bateria / piloto.capacidade;
     // Quanto cada equipe arrisca (fixo na corrida): 0 = conservadora, 1 = gananciosa.
     const ousadia = Math.min(
@@ -2752,7 +2769,13 @@ export class CorridaAoVivo {
         if (this.realista) {
           piloto.bateria = Math.min(
             piloto.capacidade,
-            piloto.bateria + saldoRealista(circuito, piloto.motor, piloto.carro.atributos.energia),
+            piloto.bateria +
+              saldoRealista(
+                circuito,
+                piloto.motor,
+                piloto.carro.atributos.energia,
+                piloto.mods?.vezes.bateria,
+              ),
           );
           if (piloto.bateria < 0) {
             const falta = -piloto.bateria;

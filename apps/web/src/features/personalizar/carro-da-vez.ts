@@ -92,7 +92,9 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
         );
       const pedida = estado?.vaga ?? null;
       const igual = vagas.findIndex((carro) => carro && textoDo(carro) === textoDo(montar('')));
-      const vaga = pedida !== null && vagas[pedida] ? pedida : igual === -1 ? null : igual;
+      // O endereço só descreve F1 de 2026: nunca toma a vaga de um carro da coleção.
+      const daVaga = pedida === null ? null : vagas[pedida];
+      const vaga = daVaga && !daVaga.carro ? pedida : igual === -1 ? null : igual;
       const carro = montar((vaga !== null && vagas[vaga]?.nome) || equipe.nome);
       return { chave: `endereco:${texto}`, vaga, carro, lido: doEndereco };
     }

@@ -1002,21 +1002,16 @@
 
 /* Loja da garagem */
 .saldo {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   max-width: 70ch;
-  padding: 12px 14px;
+  margin: 0;
+  padding: 8px 14px;
   border: 1px solid var(--cor-linha);
   border-radius: 10px;
   background: var(--cor-superficie);
-}
-
-.valorDoSaldo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0;
   color: var(--cor-texto-suave);
   font-size: 0.85rem;
 }
@@ -1041,7 +1036,7 @@
   color: #fff;
 }
 
-.valorDoSaldo strong {
+.saldo strong {
   color: var(--cor-texto);
   font-family: var(--fonte-display);
   font-size: 1.35rem;

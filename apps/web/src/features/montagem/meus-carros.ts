@@ -317,6 +317,21 @@ export function useMeusCarros() {
       [mudar],
     ),
     /**
+     * Um carro da coleção entra numa vaga livre para ser personalizado, sem mexer no perfil
+     * nem em quem corre. Devolve a vaga dele (-1: a garagem está cheia).
+     */
+    guardarDaColecao: useCallback(
+      async (carro: CarroMontadoDTO) => {
+        const { vagas } = queryClient.getQueryData<MeusCarros>(CHAVE_DA_GARAGEM) ?? carros;
+        const ja = vagas.findIndex((item) => item?.carro === carro.carro);
+        if (ja !== -1) return ja;
+        const livre = vagas.indexOf(null);
+        if (livre !== -1) await mudar((atual) => comCarro(atual, livre, carro));
+        return livre;
+      },
+      [mudar, queryClient, carros],
+    ),
+    /**
      * Um carro da coleção passa a correr pela pessoa na liga dele, sem sair do perfil quem
      * está lá. Devolve a vaga do carro (-1: a garagem está cheia).
      */

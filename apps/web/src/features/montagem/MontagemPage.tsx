@@ -24,6 +24,7 @@ import {
   pecasQueFaltam,
 } from '@drs/contracts';
 import { Link, useBlocker, useLocation, useSearchParams } from 'react-router';
+import { setasNasAbas } from '../../shared/lib/setasNasAbas';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import { useIdioma, useLocale, useTextos, type Idioma } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
@@ -500,7 +501,11 @@ export function MontagemPage() {
   );
   const chaveAtual = chaveDe(parametrosAtuais);
   const guardado = meus.vagas.findIndex(
-    (carro) => carro !== null && chaveDe(parametrosDoCarro(carro)) === chaveAtual,
+    // A bancada só monta F1 de 2026: um carro da coleção com a mesma equipe-base não é este.
+    (carro) =>
+      carro !== null &&
+      carro.carro === undefined &&
+      chaveDe(parametrosDoCarro(carro)) === chaveAtual,
   );
   const guardadoNa = guardado === -1 ? null : guardado;
   const vagaDoCarro = vagaAberta !== null && meus.vagas[vagaAberta] ? vagaAberta : null;
@@ -1025,25 +1030,7 @@ export function MontagemPage() {
             className={styles.abas}
             role="tablist"
             aria-label={t.partes}
-            onKeyDown={(evento) => {
-              const ordem = GRUPOS.map((grupo) => grupo.id);
-              const agora = ordem.indexOf(aba);
-              const proxima =
-                evento.key === 'ArrowRight' || evento.key === 'ArrowDown'
-                  ? (agora + 1) % ordem.length
-                  : evento.key === 'ArrowLeft' || evento.key === 'ArrowUp'
-                    ? (agora - 1 + ordem.length) % ordem.length
-                    : evento.key === 'Home'
-                      ? 0
-                      : evento.key === 'End'
-                        ? ordem.length - 1
-                        : null;
-              const id = proxima === null ? undefined : ordem[proxima];
-              if (!id) return;
-              evento.preventDefault();
-              setAba(id);
-              document.getElementById(`aba-${id}`)?.focus();
-            }}
+            onKeyDown={setasNasAbas}
           >
             {GRUPOS.map((grupo) => {
               const trocas = trocasNoGrupo(grupo.id);

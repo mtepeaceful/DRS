@@ -122,6 +122,7 @@ import { inclinar, inclinarCarroceria } from './carroceria';
 import { type Sensacao, sentir, tremida } from './sensacao';
 import { abrirSimulacao } from '../simulacao/cliente/na-tela';
 import type { CarroNaSimulacao } from '../simulacao/contrato/snapshot';
+import { limitarGuinada } from '../simulacao/fisica/curva-fechada';
 import { veiculoDaCorrida } from '../ao-vivo/veiculo2d';
 import { animarCarro, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { faiscaEm } from './faiscas-do-assoalho';
@@ -283,6 +284,8 @@ function curvaturaEm(s: number, lado: number, meia = 3) {
 }
 const MOLAS_DO_CHASSI = ['deriva', 'rumoAnterior'] as const;
 const MOLAS_DO_CAMINHO = ['lado', 'vl', 'atraso', 'atrasoAlvo', 'va', 'vNoCaminho'] as const;
+/** Quanto da escorregada o piloto corrige na roda da frente. */
+const CONTRA_NA_SAIDA = 0.8;
 const EIXOS = 3.6; // entre-eixos de um F1 (m)
 
 /**
@@ -320,8 +323,14 @@ function colocar(
   } else {
     const previsto = c.rumoF + (c.giroF ?? 0) * dt;
     const erro = rumo - previsto;
+    const antes = c.rumoF;
     c.rumoF = previsto + 0.3 * erro;
     c.giroF = (c.giroF ?? 0) + (0.05 * erro) / dt;
+    // O bico não vira mais depressa que um carro de verdade (a 8x o tempo anda 8 vezes mais).
+    if (sim && !c.noPit && dtCorrida > 0) {
+      c.rumoF = limitarGuinada(antes, c.rumoF, dtCorrida);
+      c.giroF = limitarGuinada(0, c.giroF, dtCorrida / dt);
+    }
   }
   if (Number.isFinite(c.rumoF)) rumo = c.rumoF;
   else delete c.rumoF;
@@ -351,7 +360,9 @@ function colocar(
   c.raiz.rotation.order = 'YZX';
   // Na rodada o carro gira em volta de si, sem mudar para onde anda.
   const rodando = sim ? sim.giro : c.erro ? c.erro.cena.giro * c.erro.fora : 0;
-  c.raiz.rotation.set(0, rumo + c.deriva + rodando, inclina);
+  // Saída da curva fechada: a traseira escapa um pouco, o bico aponta mais para dentro.
+  const escapa = sim && !c.noPit ? sim.slipAngle : 0;
+  c.raiz.rotation.set(0, rumo + c.deriva + rodando + escapa, inclina);
   inclinarCarroceria(c, c.inclinacao);
   // Roda da frente: só a geometria da curva (a curvatura já vem média de um trecho). Sem o
   // contra-esterço da deriva, que fazia a roda ir e voltar; reta = roda reta.
@@ -371,12 +382,14 @@ function colocar(
   c.angRoda = ((c.angRoda ?? 0) - giraRoda) % (Math.PI * 2);
   for (const r of c.rodas) rolar(r, c.angRoda);
   // Só quando a traseira escapa de verdade (erro na pista) o piloto vira para o outro lado.
-  c.contra = (c.contra ?? 0) + (contraEsterco(rodando) - (c.contra ?? 0)) * Math.min(1, dt * 9);
+  c.contra =
+    (c.contra ?? 0) +
+    (contraEsterco(rodando) - CONTRA_NA_SAIDA * escapa - (c.contra ?? 0)) * Math.min(1, dt * 9);
   for (const r of c.dianteiras) r.rotation.y = c.esterco + c.contra;
   girarVolante(c, { dt, kmh, gLat, gLong: c.gLong ?? 0, zebra: c.zebra ?? 0, calmo });
   c.sombra.position.set(x, y + 0.035, z);
   c.sombra.rotation.order = 'YZX';
-  c.sombra.rotation.set(0, rumo + c.deriva + rodando, inclina);
+  c.sombra.rotation.set(0, rumo + c.deriva + rodando + escapa, inclina);
 }
 // ---------- o relógio ----------
 let relogio = 0;

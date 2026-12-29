@@ -13,7 +13,20 @@
 // casar o desenho com a volta real.
 import { type VoltaReal, voltaReal } from '@drs/contracts';
 import { type Circuito3D, larguraPorAmostra } from './circuitos3d';
-import { curvaturaDa, G_MAXIMO, linhaIdeal, MEIO_CARRO, RODA_NA_ZEBRA } from './tracado-ideal';
+import {
+  gDaCurva,
+  HAIRPIN_BRAKING_MARGIN,
+  quantoFechada,
+  RACING_LINE_REACH,
+} from '../simulacao/fisica/curva-fechada';
+import {
+  abrirCurvasFechadas,
+  curvaturaDa,
+  G_MAXIMO,
+  linhaIdeal,
+  MEIO_CARRO,
+  RODA_NA_ZEBRA,
+} from './tracado-ideal';
 
 export interface Tracado {
   N: number;
@@ -32,6 +45,8 @@ export interface Tracado {
   /** A linha ideal (m), lisa. */
   LX: Float64Array;
   LZ: Float64Array;
+  /** A linha antes de abrir as curvas fechadas: é nela que a volta real foi alinhada. */
+  LINHA_DO_ALINHAMENTO: { LX: Float64Array; LZ: Float64Array };
 }
 
 const G = 9.81;
@@ -109,13 +124,31 @@ export function tracadoEmMetros(
   const limite = MEIA.map(
     (m, i) => m - MEIO_CARRO - 0.4 + (RODA_NA_ZEBRA + 0.4) * Math.min(1, perto[i]! * 2),
   );
-  const LINHA_LISA = suavizar(linhaIdeal(X, Z, limite), 2, 1);
-  const lx = new Float64Array(N);
-  const lz = new Float64Array(N);
-  for (let i = 0; i < N; i += 1) {
-    lx[i] = X[i]! + TZ[i]! * LINHA_LISA[i]!;
-    lz[i] = Z[i]! - TX[i]! * LINHA_LISA[i]!;
-  }
+  const primeira = linhaIdeal(X, Z, limite);
+  const LINHA_LISA = suavizar(
+    abrirCurvasFechadas(
+      X,
+      Z,
+      limite,
+      primeira,
+      (i) => quantoFechada(curvaLisa[i]!),
+      Math.round(RACING_LINE_REACH / PASSO),
+    ),
+    2,
+    1,
+  );
+  const emMetros = (linha: Float64Array) => ({
+    LX: suavizar(
+      linha.map((d, i) => X[i]! + TZ[i]! * d),
+      2,
+      2,
+    ),
+    LZ: suavizar(
+      linha.map((d, i) => Z[i]! - TX[i]! * d),
+      2,
+      2,
+    ),
+  });
   return {
     N,
     PASSO,
@@ -127,8 +160,8 @@ export function tracadoEmMetros(
     curvaLisa,
     LINHA_LISA,
     MEIA,
-    LX: suavizar(lx, 2, 2),
-    LZ: suavizar(lz, 2, 2),
+    ...emMetros(LINHA_LISA),
+    LINHA_DO_ALINHAMENTO: emMetros(suavizar(primeira, 2, 1)),
   };
 }
 
@@ -333,7 +366,10 @@ function velocidadeNaLinha(
   }
   for (let vez = 0; vez < 2; vez += 1) folga = mediaMovel(folga, 60);
   // O teto de cada curva, sem dentes: o menor em ±20 m, alisado (nunca passa do teto).
-  const teto = curva.map((k) => Math.sqrt((G_MAXIMO * G) / Math.max(1e-6, Math.abs(k))));
+  // Na curva fechada o pneu aguenta menos g, e a velocidade cai mais que na conta normal.
+  const teto = curva.map((k) =>
+    Math.sqrt((gDaCurva(k, G_MAXIMO) * G) / Math.max(1e-6, Math.abs(k))),
+  );
   const JANELA = 8;
   let baixo = teto.map((_, i) => {
     let m = 200;
@@ -341,6 +377,14 @@ function velocidadeNaLinha(
     return m;
   });
   baixo = mediaMovel(baixo, JANELA);
+  // Chega na curva fechada já na velocidade dela: a freada termina uns metros antes.
+  const margem = Math.round(HAIRPIN_BRAKING_MARGIN / (metros / N));
+  baixo = baixo.map((v, i) => {
+    let m = v;
+    for (let k = 1; k <= margem; k += 1)
+      if (quantoFechada(curva[(i + k) % N]!) > 0) m = Math.min(m, baixo[(i + k) % N]!);
+    return m;
+  });
   // Curva que só o desenho fecha demais: o piloto tira o pé antes (~1,3 g), não dá uma freada
   // que a volta real não tem. Perto (±100 m) de uma freada de verdade, freia de verdade.
   const freia = new Uint8Array(N);

@@ -1455,7 +1455,7 @@ describe('corridas ao vivo', () => {
     expect(oficina.maestria).toEqual([expect.objectContaining({ voltas: 12 })]);
   });
 
-  it('o token de piloto soma no carro que larga; o do Senna, só com chuva na corrida', async () => {
+  it('o token de piloto soma no carro que larga; o do Senna, mais ainda com chuva', async () => {
     await criarApp();
     const cookie = await piloto('Mello');
     const [dono] = carteiras.carteiras.keys();
@@ -1484,7 +1484,7 @@ describe('corridas ao vivo', () => {
 
     const semToken = await curvasNaLargada(null, 'seco');
     expect((await curvasNaLargada('leclerc', 'seco')) - semToken).toBe(3);
-    expect((await curvasNaLargada('senna', 'seco')) - semToken).toBe(0);
+    expect((await curvasNaLargada('senna', 'seco')) - semToken).toBe(6);
     expect((await curvasNaLargada('senna', 'forte')) - semToken).toBe(10);
   });
 

@@ -61,7 +61,9 @@ function rodar(circuito: string, segundos: number, pilotos?: ProvaDaSimulacao['p
       const de = (antes[i] ?? 0) * mapa.comprimento + (antes[i + 1] ?? 0);
       const para = (dados[i] ?? 0) * mapa.comprimento + (dados[i + 1] ?? 0);
       const v = dados[i + CAMPO.velocidade] ?? 0;
-      maiorPulo = Math.max(maiorPulo, Math.abs(para - de - v * FIXED_DT));
+      // Por dentro de um grampo o carro anda poucos metros e avança mais na volta.
+      const anda = v * FIXED_DT * valorEm(mapa, mapa.avanco, dados[i + CAMPO.s] ?? 0);
+      maiorPulo = Math.max(maiorPulo, Math.abs(para - de - anda));
     }
     antes = dados;
     if (k % 6 === 0) fotos.push({ t: simulacao.relogio, dados });
@@ -99,7 +101,7 @@ describe('a física na linha ideal', () => {
     const { mapa } = preparar('monza');
     // A freada mais forte da volta: o ponto logo antes da curva mais lenta.
     const lenta = mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed));
-    const s = lenta * mapa.passo - 90;
+    const s = lenta * mapa.passo - 130;
     const base = { ritmo: 1, aderencia: 1, foraDaLinha: 0, ousadia: 1 };
     const pode = (muda: Partial<typeof base>) =>
       velocidadeComFreada(mapa, s, 85, { ...base, ...muda });
@@ -305,7 +307,8 @@ describe('o piloto na física', () => {
 
   it('quem freia melhor freia depois, e quem é da chuva perde menos aderência', () => {
     const { mapa } = preparar('monza');
-    const s = mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed)) * mapa.passo - 90;
+    const s =
+      mapa.cornerTargetSpeed.indexOf(Math.min(...mapa.cornerTargetSpeed)) * mapa.passo - 130;
     const pode = (valor: number) =>
       velocidadeComFreada(mapa, s, 85, {
         ritmo: 1,

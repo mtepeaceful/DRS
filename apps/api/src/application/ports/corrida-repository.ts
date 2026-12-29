@@ -35,6 +35,12 @@ export interface LargadaGuardada {
   grid: number[] | null;
   /** A reação às luzes de cada jogador, pelo índice do carro (null = não apertou). */
   reacoes: Record<string, number | null>;
+  /** Os jogos novos que sobraram da classificação, pelo índice do carro. */
+  jogos?: number[];
+  /** O rival do dia: largar na frente dele vale um bônus. */
+  rivalDoDia?: number;
+  /** Os créditos desse bônus, combinados na largada. */
+  bonusDoRival?: number;
   /** Largou com até 0,6 s para acertar (sem isto, a regra de antes de 29/12). */
   facil?: boolean;
 }

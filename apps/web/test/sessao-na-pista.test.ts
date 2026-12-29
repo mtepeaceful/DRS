@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { centroQueSegue, novaCameraQueSegue } from '../src/features/corrida/ao-vivo/cameraCalma';
 import { pontoNaLinhaIdeal } from '../src/features/corrida/ao-vivo/linhaIdeal';
 import {
+  ajustarVolta,
+  ATRAS_NO_VACUO,
   CHEGADA_LANCADA,
   cruzaramAte,
   DEPOIS_DA_LINHA,
@@ -19,26 +21,53 @@ import {
 } from '../src/features/corrida/ao-vivo/sessao-na-pista';
 import { pistaDoCircuito, pistaEmEscalaReal } from '../src/features/corrida/pista';
 
-const tempo = (carro: number, saida: 'cedo' | 'tarde', segundos: number): TempoNaSessao => ({
+const tempo = (
+  carro: number,
+  segundos: number | null,
+  vacuo: number | null = null,
+): TempoNaSessao => ({
   carro,
   tempo: segundos,
+  volta: segundos,
   anulada: false,
-  pegouAVermelha: false,
-  decisao: { saida, volta: 'segura', pneu: 'novo' },
+  decisao: { sair: segundos !== null, pneu: 'novo', vacuo },
   escolhida: false,
+  jogos: 3,
 });
-const tempos = [
-  tempo(3, 'cedo', 80.1),
-  tempo(0, 'cedo', 80.5),
-  tempo(2, 'tarde', 80.7),
-  tempo(1, 'cedo', 81.2),
-];
+const tempos = [tempo(3, 80.1), tempo(0, 80.5), tempo(2, 80.7), tempo(1, 81.2)];
 
 describe('a sessão de classificação na pista', () => {
-  it('quem sai cedo abre a volta antes, e você é o primeiro do seu grupo', () => {
+  it('você é o primeiro; no vácuo, o carro escolhido vai logo à frente; quem fica não aparece', () => {
     expect(montarSessao(tempos, 0).ordem[0]).toBe(0);
-    expect(montarSessao(tempos, 0).ordem.at(-1)).toBe(2);
-    expect(montarSessao(tempos, 2).ordem.at(-1)).toBe(2);
+    expect(montarSessao(tempos, 2).ordem[0]).toBe(2);
+    const colado = montarSessao([tempo(3, 80.1), tempo(0, 80.5, 3), tempo(1, null)], 0);
+    expect(colado.ordem).toEqual([3, 0]);
+    const abre = (carro: number) => colado.voltas.get(carro)?.abre ?? 0;
+    expect(abre(0) - abre(3)).toBeCloseTo(ATRAS_NO_VACUO);
+    const vazia = montarSessao([tempo(1, null)], 0);
+    expect(vazia.ordem).toEqual([]);
+    expect(vazia.duracao / ritmoNaSala(vazia)).toBeCloseTo(animacaoDaSessao(0) / 1000);
+  });
+
+  it('a sua ação muda o tempo sem o carro pular nem andar para trás', () => {
+    const pista = pistaDoCircuito('monza');
+    const circuito = circuitoDaCorrida('monza');
+    if (!pista || !circuito) throw new Error('sem pista');
+    for (const alvo of [80.2, 80.8]) {
+      const sessao = montarSessao(tempos, 0);
+      const comum = montarSessao(tempos, 0);
+      let antes = -1;
+      for (let t = 0.1; t < 75; t += 0.05) {
+        if (t > 60) ajustarVolta(sessao, 0, alvo, 0.05);
+        const onde = ondeNaSessao(pista, circuito, sessao, 0, t)?.progresso ?? 0;
+        const semAcao = ondeNaSessao(pista, circuito, comum, 0, t)?.progresso ?? 0;
+        expect(onde).toBeGreaterThan(antes);
+        // Meio segundo de pista, no máximo, longe de onde estaria.
+        expect(Math.abs(onde - semAcao)).toBeLessThan(0.01);
+        antes = onde;
+      }
+      expect(sessao.voltas.get(0)?.tempo).toBeCloseTo(alvo, 5);
+    }
   });
 
   it('em todas as pistas, cruza a quadriculada no tempo do motor e some logo depois', () => {
@@ -110,13 +139,12 @@ describe('a sessão de classificação na pista', () => {
 
 describe('câmera que segue', () => {
   it('no 3D leve, a câmera só segue quem tem modelo; sem nenhum, fica em você', () => {
-    const ordem = montarSessao(tempos, 0).ordem;
-    const voce = ordem.at(-1) ?? 0;
+    const voce = 0;
     const sessao = montarSessao(tempos, voce);
-    const primeiro = sessao.ordem[0] ?? 0;
-    // O primeiro já abriu a volta e você ainda está no box.
-    const t = (sessao.voltas.get(primeiro)?.abre ?? 0) - 1;
-    expect(primeiro).not.toBe(voce);
+    const primeiro = sessao.ordem[1] ?? 0;
+    // A sua volta já acabou e o segundo ainda está na dele.
+    const minha = sessao.voltas.get(voce);
+    const t = (minha?.abre ?? 0) + (minha?.tempo ?? 0) + DEPOIS_DA_LINHA + 0.1;
     expect(focoDaSessao(sessao, voce, t, primeiro)).toBe(primeiro);
     expect(focoDaSessao(sessao, voce, t, primeiro, (carro) => carro !== primeiro)).not.toBe(
       primeiro,

@@ -5,7 +5,10 @@ import {
   type CarroNaLargada,
   type CarroNaTela,
   type CircuitoDaCorrida,
+  type AcaoNaVolta,
+  BONUS_DO_RIVAL_DO_DIA,
   Classificacao,
+  type ResultadoDaSessao,
   type Composto,
   type DecisaoDaClassificacao,
   efeitoDaReacao,
@@ -225,6 +228,7 @@ export function largadaDoLink(carro: CarroNaCorrida | CarroNaLargada): CarroNaLa
 function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
   return {
     ...(largada?.grid ? { grid: largada.grid } : {}),
+    ...(largada?.jogos ? { jogosGuardados: largada.jogos } : {}),
     ...(largada ? { luzes: { reacoes: largada.reacoes, facil: largada.facil } } : {}),
   };
 }
@@ -246,7 +250,6 @@ interface Sessao {
   carros: CarroNaLargada[];
   /** A classificação (null no treino sem classificação). */
   classificacao: Classificacao | null;
-  decisoesDaClassificacao: (DecisaoDaClassificacao | null)[];
   largada: LargadaGuardada;
   /** As luzes: quando apagaram (no relógio do servidor) e se a reação já chegou. */
   luzes: { pedidas: boolean; apagouEm: number | null; feita: boolean };
@@ -380,6 +383,7 @@ export class Corridas {
       carros: sessao.carros,
       clima: sessao.clima,
       grid: sessao.largada.grid ?? undefined,
+      jogosGuardados: sessao.largada.jogos,
       luzes: { reacoes: sessao.largada.reacoes, facil: sessao.largada.facil },
       jogadores: [0],
       chuvaQuePara: sessao.versao >= 30,
@@ -798,7 +802,6 @@ export class Corridas {
       voltas,
       carros,
       classificacao: null,
-      decisoesDaClassificacao: [],
       // Quem joga começa sem reação (largada média); os outros reagem pela sorte.
       largada: { grid: null, reacoes: { 0: null }, facil: true },
       luzes: { pedidas: false, apagouEm: null, feita: false },
@@ -814,7 +817,12 @@ export class Corridas {
       carreira: carreira && gp ? { id: carreira.id, ...gp } : null,
       parte: parteDaDificuldade(dificuldade, divisao),
     };
-    if (classificar) sessao.classificacao = new Classificacao(this.pedidoDa(sessao));
+    if (classificar) {
+      sessao.classificacao = new Classificacao(this.pedidoDa(sessao));
+      const rivalDoDia = sessao.carreira?.rival ?? adversario ?? sessao.classificacao.rivalDe(0);
+      if (rivalDoDia !== null) sessao.largada.rivalDoDia = rivalDoDia;
+      sessao.largada.bonusDoRival = await this.bonusDoRival(sessao);
+    }
     sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
     const largada = sessao.corrida.largada();
     this.sessoes.set(id, sessao);
@@ -830,6 +838,7 @@ export class Corridas {
       rival: adversario,
       voltasDaCorrida: [largada],
       preparacao: { classificacao: classificar, luzes: true },
+      ...(classificar ? { previa: this.previaDa(sessao) } : {}),
       ...(gp ? { carreira: gp satisfies GpNaTelaDTO } : {}),
     };
   }
@@ -908,23 +917,69 @@ export class Corridas {
     }
 
     const resultado = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
-    sessao.decisoesDaClassificacao.push(decisao);
+    return this.respostaDaChance(sessao, classificacao, resultado);
+  }
+
+  /** A bateria e a freada da sua volta: o tempo (e o grid, na última chance) muda. */
+  async agirNaVolta(usuarioId: string, id: string, acao: AcaoNaVolta) {
+    const sessao = await this.sessao(usuarioId, id);
+    const { classificacao } = sessao;
+    // Depois que as luzes acendem, o grid não muda mais.
+    const aberta = !sessao.luzes.pedidas && sessao.decisoes.length === 0;
+    const resultado = aberta ? classificacao?.agir(0, acao) : null;
+
+    if (!classificacao || !resultado) {
+      throw new ErroDaGaragem(409, 'VOLTA_ENCERRADA', 'Essa volta da classificação já acabou.');
+    }
+    return this.respostaDaChance(sessao, classificacao, resultado);
+  }
+
+  private respostaDaChance(
+    sessao: Sessao,
+    classificacao: Classificacao,
+    resultado: ResultadoDaSessao,
+  ) {
     let largada = null;
     if (classificacao.terminou) {
-      sessao.largada.grid = classificacao.grid();
+      this.gridDaClassificacao(sessao, classificacao);
       sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
       largada = sessao.corrida.largada();
     }
+    return { sessao: resultado, previa: this.previaDa(sessao), largada };
+  }
 
-    return { sessao: resultado, largada };
+  private gridDaClassificacao(sessao: Sessao, classificacao: Classificacao) {
+    sessao.largada.grid = classificacao.grid();
+    sessao.largada.jogos = classificacao.jogosGuardados();
+  }
+
+  private previaDa(sessao: Sessao) {
+    const rival = sessao.largada.rivalDoDia ?? null;
+    return (
+      sessao.classificacao?.previa(0, { rival, bonus: sessao.largada.bonusDoRival ?? 0 }) ?? null
+    );
+  }
+
+  /** O bônus acompanha o tamanho da corrida; contra amigo ou depois do limite do dia, só a honra. */
+  private async bonusDoRival({ tipo, usuarioId, voltas, circuito, parte }: Sessao) {
+    if (tipo === 'desafio') return 0;
+    const { dia, corridasHoje } = await this.loja.carteira(usuarioId);
+    if (dia === diaDaCorrida(this.relogio.agora()) && corridasHoje >= CORRIDAS_PREMIADAS_POR_DIA)
+      return 0;
+    const cheio = parteDoTamanho(voltas, voltasDaCorrida(circuito.id, 'normal')) * (parte ?? 1);
+    return Math.max(1, Math.round(BONUS_DO_RIVAL_DO_DIA * Math.min(1, cheio)));
+  }
+
+  /** Largou na frente do rival do dia? */
+  private venceuORivalDoDia({ largada: { grid, rivalDoDia } }: Sessao) {
+    return Boolean(grid && rivalDoDia !== undefined && grid.indexOf(0) < grid.indexOf(rivalDoDia));
   }
 
   /** A classificação que ficou pela metade termina no automático (o grid muda). */
   private fecharClassificacao(sessao: Sessao) {
     const classificacao = sessao.classificacao;
     if (!classificacao || classificacao.terminou) return;
-    classificacao.terminar();
-    sessao.largada.grid = classificacao.grid();
+    this.gridDaClassificacao(sessao, classificacao);
     if (sessao.decisoes.length === 0) sessao.corrida = new CorridaAoVivo(this.pedidoDa(sessao));
   }
 
@@ -1059,7 +1114,6 @@ export class Corridas {
       usuarioId,
       circuito,
       classificacao: null,
-      decisoesDaClassificacao: [],
       luzes: { pedidas: true, apagouEm: null, feita: true },
       corrida: null as unknown as CorridaAoVivo,
       tocadaEm: this.relogio.agora().getTime(),
@@ -1254,8 +1308,9 @@ export class Corridas {
       (sessao.parte ?? 1);
     const premio = await this.loja.alterar(usuarioId, (atual) => {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
-      const ganho =
-        (premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje, parte) : 0) + extra;
+      const daCorrida = premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje, parte) : 0;
+      const doRival = this.venceuORivalDoDia(sessao) ? (sessao.largada.bonusDoRival ?? 0) : 0;
+      const ganho = daCorrida + doRival + extra;
       const pontosGanhos =
         tipo === 'ranking'
           ? // Contra um piloto do computador, a corrida vale metade.

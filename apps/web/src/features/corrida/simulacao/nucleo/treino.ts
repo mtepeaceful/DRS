@@ -1,4 +1,5 @@
 import {
+  type AcaoNaVolta,
   type AcertoDoCarro,
   type CarroMontadoDTO,
   carroNaTela,
@@ -22,9 +23,11 @@ import {
   pilotoDoJogador,
   type PedidoDaCorridaAoVivo,
   type PedidoDeLargadaDTO,
+  type PreviaDaChance,
   pilotosDaLiga,
   refazerCorridaAoVivo,
   type RespostaDaClassificacaoDTO,
+  type ResultadoDaSessao,
   sementeDoGridDoMes,
   type VoltaDaCorrida,
   voltasDaCorrida,
@@ -56,7 +59,7 @@ export class Treino {
     carro: CarroMontadoDTO,
     pedido: PedidoDoTreino,
     grid: GridOficialDTO,
-  ): CorridaAoVivoDTO | null {
+  ): (CorridaAoVivoDTO & { previa: PreviaDaChance | null }) | null {
     const circuito = circuitoDaCorrida(pedido.circuito);
     const meu = carroParaCorrida('voce', carro, null, ESTRATEGIA_PADRAO);
     if (!circuito || !meu) return null;
@@ -93,10 +96,11 @@ export class Treino {
     };
     const comClassificacao = pedido.classificacao !== false;
     const motor = new CorridaAoVivo(doMotor);
+    const classificacao = comClassificacao ? new Classificacao(doMotor) : null;
     this.corrida = {
       pedido: doMotor,
       motor,
-      classificacao: comClassificacao ? new Classificacao(doMotor) : null,
+      classificacao,
       decisoes: [],
     };
     return {
@@ -109,6 +113,7 @@ export class Treino {
       rival: null,
       voltasDaCorrida: [motor.largada()],
       preparacao: { classificacao: comClassificacao, luzes: true },
+      previa: classificacao?.previa(0) ?? null,
     };
   }
 
@@ -119,8 +124,25 @@ export class Treino {
       throw new Error('A classificação desta corrida já acabou.');
     }
     const sessao = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
-    if (!classificacao.terminou) return { sessao, largada: null };
-    return { sessao, largada: this.recomecar({ grid: classificacao.grid() }) };
+    return this.respostaDaChance(classificacao, sessao);
+  }
+
+  /** A bateria e a freada da sua volta na chance que está correndo. */
+  agir(acao: AcaoNaVolta): RespostaDaClassificacaoDTO {
+    const { classificacao } = this.emAndamento();
+    const sessao = classificacao?.agir(0, acao);
+    if (!classificacao || !sessao) throw new Error('Essa volta da classificação já acabou.');
+    return this.respostaDaChance(classificacao, sessao);
+  }
+
+  private respostaDaChance(classificacao: Classificacao, sessao: ResultadoDaSessao) {
+    const largada = classificacao.terminou
+      ? this.recomecar({
+          grid: classificacao.grid(),
+          jogosGuardados: classificacao.jogosGuardados(),
+        })
+      : null;
+    return { sessao, previa: classificacao.previa(0), largada };
   }
 
   /** A sua reação às luzes (segundos; −1 = queimou; null = a equipe largou por você). */

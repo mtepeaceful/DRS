@@ -8,14 +8,18 @@ import {
   type MudancaDaVoltaDTO,
   mensagemDaSalaSchema,
   type RespostaDaClassificacaoDTO,
+  type PreviaDaChance,
   type RespostaDaReacaoDTO,
-  SESSOES_DA_CLASSIFICACAO,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BASE_DA_API } from '../../shared/api/http';
 import { pedir } from '../conta/api';
-import type { FonteDaCorrida, PreparacaoDaCorrida } from '../corrida/ao-vivo/fonte';
+import type {
+  FonteDaCorrida,
+  OuvinteDosTempos,
+  PreparacaoDaCorrida,
+} from '../corrida/ao-vivo/fonte';
 
 /** Avisos que chegam pela sala, por chave: quem espera recebe na hora em que chega (ou já). */
 class Avisos<T> {
@@ -66,7 +70,8 @@ export class FonteDaSala implements FonteDaCorrida {
   } | null = null;
 
   private readonly ouvintes = new Set<(voltas: VoltaDaCorrida[]) => void>();
-  private readonly decidir = new Avisos<true>();
+  private readonly decidir = new Avisos<PreviaDaChance | null>();
+  private readonly ouvintesDosTempos = new Set<OuvinteDosTempos>();
   private readonly sessoes = new Avisos<RespostaDaClassificacaoDTO>();
   /** 0 = as luzes acenderam; 1 = apagaram. */
   private readonly luzes = new Avisos<true>();
@@ -88,12 +93,22 @@ export class FonteDaSala implements FonteDaCorrida {
       this.preparacao = {
         classificacao: preparacao.classificacao,
         luzes: preparacao.luzes,
-        sessao: preparacao.sessao ?? 0,
+        passo: preparacao.passo ?? 0,
         sincronizada: true,
-        esperarADecisao: (numero) => this.decidir.esperar(numero).then(() => undefined),
-        classificar: (numero, decisao) => {
-          this.mandar({ tipo: 'classificacao', sessao: numero, decisao });
-          return this.sessoes.esperar(numero);
+        esperarADecisao: (passo) => this.decidir.esperar(passo),
+        classificar: (passo, decisao) => {
+          this.mandar({ tipo: 'classificacao', passo, decisao });
+          return this.sessoes.esperar(passo);
+        },
+        agir: (passo, acao) => {
+          this.mandar({ tipo: 'acao', passo, acao });
+          return Promise.resolve();
+        },
+        ouvirTempos: (ouvinte) => {
+          this.ouvintesDosTempos.add(ouvinte);
+          return () => {
+            this.ouvintesDosTempos.delete(ouvinte);
+          };
         },
         acender: async () => {
           await this.luzes.esperar(0);
@@ -111,12 +126,14 @@ export class FonteDaSala implements FonteDaCorrida {
   receberPreparacao(mensagem: MensagemDaSala) {
     switch (mensagem.tipo) {
       case 'decidir':
-        this.decidir.dar(mensagem.sessao, true);
+        this.decidir.dar(mensagem.passo, mensagem.previa);
         break;
       case 'sessao': {
-        const numero = SESSOES_DA_CLASSIFICACAO.indexOf(mensagem.sessao.sessao);
-        if (mensagem.largada) this.trocarLargada(mensagem.largada);
-        this.sessoes.dar(numero, { sessao: mensagem.sessao, largada: mensagem.largada });
+        const { passo, sessao, largada } = mensagem;
+        if (largada) this.trocarLargada(largada);
+        // Na sala, o que você sabe da próxima chance vem com a hora de escolher.
+        this.sessoes.dar(passo, { sessao, largada, previa: null });
+        for (const ouvinte of this.ouvintesDosTempos) ouvinte(passo, sessao);
         break;
       }
       case 'luzes':

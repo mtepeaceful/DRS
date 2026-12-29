@@ -17,6 +17,12 @@ import { maximaNaVolta, type Pista } from '../pista';
 export const CHEGADA_LANCADA = 7;
 /** De quanto em quanto tempo um carro abre a volta (s). */
 export const ENTRE_CARROS = 2.5;
+/** Colado no vácuo, você abre a volta logo atrás do carro da frente (s). */
+export const ATRAS_NO_VACUO = 1.2;
+/** Quanto a volta pode mudar por segundo quando a sua ação muda o tempo dela (s). */
+const AJUSTE_POR_SEGUNDO = 0.1;
+/** Sem ninguém na pista, a sessão é só um respiro (s). */
+const SEM_NINGUEM = 1.5;
 /** Depois da linha: o 3D ainda acompanha o carro tirando o pé (s). */
 export const DEPOIS_DA_LINHA = 6;
 /** Na vista de cima ele some logo depois da linha (s), não no meio da pista. */
@@ -28,9 +34,9 @@ const RESTO_PARA_FOCAR = 12;
 
 export interface SessaoNaPista {
   /** Quem abre a volta primeiro. */
-  ordem: readonly number[];
+  readonly ordem: readonly number[];
   /** Quando cada carro abre a volta e quanto ela dura (s). */
-  voltas: ReadonlyMap<number, { abre: number; tempo: number }>;
+  readonly voltas: ReadonlyMap<number, { readonly abre: number; tempo: number }>;
   /** Até o último carro cruzar a linha (s). */
   duracao: number;
 }
@@ -53,25 +59,40 @@ export interface QuadroDaSessao {
   volta: string;
 }
 
+const fimDaSessao = (voltas: SessaoNaPista['voltas']) =>
+  voltas.size === 0
+    ? SEM_NINGUEM
+    : Math.max(...[...voltas.values()].map(({ abre, tempo }) => abre + tempo)) +
+      SOME_DEPOIS_DA_LINHA;
+
 /**
- * Quem escolheu sair cedo abre a volta antes de quem deixou para o fim. Dentro
- * do grupo, você é o primeiro: a sua volta não fica esperando a dos outros.
+ * Só quem saiu dos boxes. Você é o primeiro: a sua volta não fica esperando a
+ * dos outros (no vácuo, o carro que você escolheu vai logo à sua frente).
  */
 export function montarSessao(tempos: readonly TempoNaSessao[], voce: number): SessaoNaPista {
-  const espalhado = (carro: number) => (carro === voce ? -1 : (carro * 7919) % 23);
-  const naOrdem = [...tempos].sort(
-    (a, b) =>
-      Number(a.decisao.saida === 'tarde') - Number(b.decisao.saida === 'tarde') ||
-      espalhado(a.carro) - espalhado(b.carro),
-  );
+  const daFrente = tempos.find((item) => item.carro === voce)?.decisao.vacuo ?? null;
+  const espalhado = (carro: number) =>
+    carro === daFrente ? -2 : carro === voce ? -1 : (carro * 7919) % 23;
+  const naOrdem = tempos
+    .flatMap(({ carro, volta }) => (volta === null ? [] : [{ carro, tempo: volta }]))
+    .sort((a, b) => espalhado(a.carro) - espalhado(b.carro));
+  let abre = CHEGADA_LANCADA;
   const voltas = new Map(
-    naOrdem.map(({ carro, tempo }, vez) => [
-      carro,
-      { abre: CHEGADA_LANCADA + vez * ENTRE_CARROS, tempo },
-    ]),
+    naOrdem.map(({ carro, tempo }, vez) => {
+      if (vez > 0) abre += carro === voce && daFrente !== null ? ATRAS_NO_VACUO : ENTRE_CARROS;
+      return [carro, { abre, tempo }] as const;
+    }),
   );
-  const fim = Math.max(0, ...[...voltas.values()].map(({ abre, tempo }) => abre + tempo));
-  return { ordem: naOrdem.map(({ carro }) => carro), voltas, duracao: fim + SOME_DEPOIS_DA_LINHA };
+  return { ordem: naOrdem.map(({ carro }) => carro), voltas, duracao: fimDaSessao(voltas) };
+}
+
+/** A sua ação mudou o tempo da volta: o carro chega nele aos poucos, sem pular na pista. */
+export function ajustarVolta(sessao: SessaoNaPista, carro: number, alvo: number, segundos: number) {
+  const volta = sessao.voltas.get(carro);
+  if (!volta || volta.tempo === alvo) return;
+  const passo = AJUSTE_POR_SEGUNDO * segundos;
+  volta.tempo += Math.max(-passo, Math.min(passo, alvo - volta.tempo));
+  sessao.duracao = fimDaSessao(sessao.voltas);
 }
 
 /**

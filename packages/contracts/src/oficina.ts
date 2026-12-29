@@ -171,21 +171,7 @@ const cartaDeCosmeticoSchema = z.object({
   bonus: z.boolean().optional(),
 });
 
-/** Projetos de um carro lendário: juntando `de`, eles viram o carro. */
-const cartaDeProjetoSchema = z.object({
-  tipo: z.literal('projeto'),
-  id: z.string(),
-  raridade: z.enum(RARIDADES),
-  /** O carro que os projetos montam. */
-  carro: z.string(),
-  quantos: z.number().int(),
-  tem: z.number().int(),
-  de: z.number().int(),
-  /** Com estes projetos, o carro ficou pronto. */
-  montou: z.boolean(),
-});
-
-/** O carro lendário inteiro. */
+/** Um carro inteiro: já é da pessoa. */
 const cartaDeCarroSchema = z.object({
   tipo: z.literal('carro'),
   id: z.string(),
@@ -195,7 +181,6 @@ const cartaDeCarroSchema = z.object({
 export const cartaAbertaSchema = z.discriminatedUnion('tipo', [
   cartaDePecaSchema,
   cartaDeCosmeticoSchema,
-  cartaDeProjetoSchema,
   cartaDeCarroSchema,
 ]);
 

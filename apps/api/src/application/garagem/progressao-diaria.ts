@@ -7,6 +7,7 @@ import {
   chaveDaPeca,
   contratosDoDia,
   diaDaCorrida,
+  diaDoSenna,
   estadoDaVaga,
   type AtributoDoPiloto,
   equiparToken,
@@ -31,7 +32,6 @@ import {
   type PremioDoCheckIn,
   type PremioDoEvento,
   podeUsarVisual,
-  projetosDoEvento,
   proximoBauGratis,
   rankDosPontos,
   reivindicarRecompensaDiaria,
@@ -139,11 +139,11 @@ export class ProgressaoDiaria {
     { pontos }: Carteira,
     inventario: InventarioDTO,
     bau: Bau,
-    { liga, deEvento = 0 }: { liga?: Categoria | undefined; deEvento?: number } = {},
+    { liga, sorteDoDia = false }: { liga?: Categoria | undefined; sorteDoDia?: boolean } = {},
   ) {
     return abrirBauDaLiga(inventario, bau, this.sortear, {
       liga: liga ?? rankDosPontos(pontos),
-      deEvento,
+      sorteDoDia,
       pronto: this.loja.pronto,
     });
   }
@@ -195,8 +195,8 @@ export class ProgressaoDiaria {
         atual,
         this.usarBauDaHora(tipo, atual.inventario, naPista, agora),
         tipo,
-        // Nos dias do Senna, o baú grátis traz projetos a mais.
-        { deEvento: tipo === 'diario' ? projetosDoEvento(diaDaCorrida(new Date(agora))) : 0 },
+        // Nos dias do Senna, o baú grátis tem mais chance de carro lendário.
+        { sorteDoDia: tipo === 'diario' && diaDoSenna(diaDaCorrida(new Date(agora))) },
       );
       return { carteira: { ...atual, inventario: aberto.inventario }, abertura: aberto.abertura };
     });

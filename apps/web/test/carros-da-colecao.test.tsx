@@ -109,14 +109,28 @@ describe('carros da coleção', () => {
     const carros = await screen.findByRole('region', { name: 'Carros' });
     const lotus = within(carros).getByText('Lotus 98T do Senna').closest('li') as HTMLElement;
     expect(lotus).toHaveTextContent('Exponha no perfil agora — alcance o Rank F1 para pilotar!');
-    // O próximo a montar mostra os projetos.
     const williams = within(carros).getByText('Williams FW16 do Senna').closest('li');
-    expect(williams).toHaveTextContent('0 de 35 projetos');
+    expect(williams).toHaveTextContent('Abra baús para ganhar este carro!');
 
     await usuario.click(within(lotus).getByRole('button', { name: /Expor no perfil/ }));
     expect(await within(lotus).findByText('✓ No seu perfil')).toBeVisible();
     expect(garagem).toMatchObject({ exposto: 0 });
     expect(garagem.vagas[0]).toMatchObject({ carro: LOTUS });
+  });
+
+  it('mostra a chance de cada raridade, a garantia do MP4/5 e a sorte dos projetos antigos', async () => {
+    desfazer = comModelo('senna-mp4-5', 'senna-fw16', 'historico-rb19');
+    carteira.inventario.colecao = { 'projeto:senna-lotus-98t': 4 };
+    entrar();
+    renderizar('/oficina');
+
+    const chances = await screen.findByRole('list', { name: 'Chance de carro por tentativa' });
+    expect(within(chances).getByText('3%')).toBeVisible();
+    expect(within(chances).getByText('0,5%')).toBeVisible();
+    expect(within(chances).getByText('0,001%')).toBeVisible();
+    expect(screen.getByText(/10× mais chance de carro lendário nos próximos 4 baús/)).toBeVisible();
+    const mp45 = screen.getByText('McLaren MP4/5 do Senna').closest('li');
+    expect(mp45).toHaveTextContent('Garantido em até 300 baús');
   });
 
   it('sem modelo pronto, o carro não aparece', async () => {
@@ -240,14 +254,9 @@ describe('fim da corrida', () => {
           garantida: null,
           cartas: [
             {
-              tipo: 'projeto',
-              id: 'projeto:senna-lotus-98t',
+              tipo: 'carro',
+              id: LOTUS,
               raridade: 'lendaria',
-              carro: LOTUS,
-              quantos: 1,
-              tem: 12,
-              de: 25,
-              montou: false,
             },
           ],
         },
@@ -256,8 +265,8 @@ describe('fim da corrida', () => {
 
     expect(screen.getByText('Você subiu para a F4!')).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Abrir baú de ouro' }));
-    expect(await screen.findByText('+1 projeto', {}, { timeout: 4000 })).toBeVisible();
-    expect(screen.getByText('12 de 25')).toBeVisible();
+    expect(await screen.findByText('CARRO NOVO!', {}, { timeout: 4000 })).toBeVisible();
+    expect(screen.getByText('Lotus 98T do Senna')).toBeVisible();
     await usuario.click(await screen.findByRole('button', { name: 'Continuar' }));
     expect(screen.getByText(/Baú de ouro aberto/)).toBeVisible();
   });

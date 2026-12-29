@@ -1,19 +1,28 @@
 import {
   avisoDoCarro,
+  bausComSorteExtra,
+  CARRO_DO_SENNA,
   type CarroDoJogo,
   carrosDaColecao,
+  carrosQueFaltam,
   type CarteiraDTO,
-  idDoProjeto,
-  lendarioDaVez,
+  CHANCES_DOS_CARROS,
+  COSMETICO_DO_SENNA,
+  faltaParaAGarantia,
+  GARANTIA_DOS_BAUS,
   montarDaColecao,
   nomeDaCategoria,
   nomeDoCarro,
+  oficinaDe,
   rankDosPontos,
   situacaoDoCarro,
+  SORTE_EXTRA,
+  temCosmetico,
+  tentativasDoBau,
 } from '@drs/contracts';
 import { type CSSProperties, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { modeloDoCarro } from '../garagem/modelos';
@@ -24,8 +33,14 @@ import styles from './Oficina.module.css';
 const TEXTOS = {
   pt: {
     titulo: 'Carros',
-    projetos: (tem: number, de: number) => `${tem} de ${de} projetos`,
-    projeto: 'Os projetos saem nos baús',
+    tentativa: 'Cada baú é uma tentativa. Acertou, o carro é seu!',
+    diamante: (n: number) => `O baú diamante vale ${n}.`,
+    chances: 'Chance de carro por tentativa',
+    sorte: (n: number, vezes: number) =>
+      n === 1
+        ? `Seu projeto virou sorte: ${vezes}× mais chance de carro lendário no próximo baú!`
+        : `Seus projetos viraram sorte: ${vezes}× mais chance de carro lendário nos próximos ${n} baús!`,
+    garantido: (n: number) => (n <= 1 ? 'Garantido no próximo baú!' : `Garantido em até ${n} baús`),
     correr: 'Correr com ele',
     expor: 'Expor no perfil',
     exposto: '✓ No seu perfil',
@@ -35,8 +50,15 @@ const TEXTOS = {
   },
   en: {
     titulo: 'Cars',
-    projetos: (tem: number, de: number) => `${tem} of ${de} blueprints`,
-    projeto: 'Blueprints come from crates',
+    tentativa: 'Every crate is a try. Hit it and the car is yours!',
+    diamante: (n: number) => `The diamond crate counts as ${n}.`,
+    chances: 'Car chance per try',
+    sorte: (n: number, vezes: number) =>
+      n === 1
+        ? `Your blueprint became luck: ${vezes}× the chance of a legendary car in your next crate!`
+        : `Your blueprints became luck: ${vezes}× the chance of a legendary car in your next ${n} crates!`,
+    garantido: (n: number) =>
+      n <= 1 ? 'Guaranteed in the next crate!' : `Guaranteed within ${n} crates`,
     correr: 'Race it',
     expor: 'Show on profile',
     exposto: '✓ On your profile',
@@ -55,13 +77,21 @@ interface Props {
 export function CarrosDaColecao({ carteira, meus }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
+  const locale = useLocale();
   const mensagem = useMensagemDaConta();
   const navegar = useNavigate();
   const [erro, setErro] = useState<string | null>(null);
   const [indo, setIndo] = useState<string | null>(null);
   const { inventario, pontos, godMode } = carteira;
   const rank = godMode ? 'F1' : rankDosPontos(pontos);
-  const daVez = lendarioDaVez(inventario.colecao);
+  const comSorte = bausComSorteExtra(inventario.colecao);
+  const naRoda = (['epica', 'lendaria', 'mitica'] as const).filter(
+    (raridade) => carrosQueFaltam(inventario.colecao, raridade).length > 0,
+  );
+  // A primeira mítica garantida é a pintura do Senna; a segunda, o MP4/5.
+  const ateOMitico =
+    faltaParaAGarantia(oficinaDe(inventario)).mitica +
+    (temCosmetico(inventario.colecao, COSMETICO_DO_SENNA) ? 0 : GARANTIA_DOS_BAUS.mitica);
   const carros = carrosDaColecao();
   if (carros.length === 0) return null;
 
@@ -99,13 +129,33 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
           {erro}
         </p>
       )}
+      {naRoda.length > 0 && (
+        <div className={styles.sorteio}>
+          <p>
+            <b>{t.tentativa}</b> {t.diamante(tentativasDoBau('diamante'))}
+          </p>
+          <ul aria-label={t.chances}>
+            {naRoda.map((raridade) => (
+              <li key={raridade} style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}>
+                {NOMES_DAS_RARIDADES[idioma][raridade]}{' '}
+                <b>
+                  {CHANCES_DOS_CARROS[raridade].toLocaleString(locale, {
+                    style: 'percent',
+                    maximumFractionDigits: 3,
+                  })}
+                </b>
+              </li>
+            ))}
+          </ul>
+          {comSorte > 0 && <p data-sorte>{t.sorte(comSorte, SORTE_EXTRA)}</p>}
+        </div>
+      )}
       <ul className={styles.carros}>
         {carros.map((carro) => {
           const situacao = situacaoDoCarro(carro, { posse: inventario, rank }, 'treino');
           const tem = situacao.podeCorrer || situacao.motivo !== 'nao-tem';
           const exposto = meus.exposto !== null && meus.vagas[meus.exposto]?.carro === carro.id;
           const nome = nomeDoCarro(carro, idioma);
-          const projetos = inventario.colecao?.[idDoProjeto(carro)] ?? 0;
           return (
             <li
               key={carro.id}
@@ -158,18 +208,13 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
                     </button>
                   )}
                 </>
-              ) : carro.id === daVez?.id && carro.projetos ? (
-                <>
-                  <progress max={carro.projetos} value={projetos} aria-label={nome} />
-                  <p>
-                    <b>{t.projetos(projetos, carro.projetos)}</b> · {t.projeto}
-                  </p>
-                </>
               ) : (
                 <p>
                   {carro.origem === 'liga'
                     ? t.daLiga(nomeDaCategoria(carro.categoria, idioma))
-                    : avisoDoCarro(situacao, idioma)}
+                    : carro.id === CARRO_DO_SENNA
+                      ? t.garantido(ateOMitico)
+                      : avisoDoCarro(situacao, idioma)}
                 </p>
               )}
             </li>

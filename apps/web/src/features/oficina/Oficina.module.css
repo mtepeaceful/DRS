@@ -177,6 +177,21 @@
   white-space: nowrap;
 }
 
+.saldo button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.saldo li[data-cheio] {
+  border-color: var(--cor-corrida);
+  background: rgb(110 20 8 / 0.8);
+}
+
 .moeda,
 .cristal {
   flex: none;
@@ -1359,6 +1374,44 @@
 .itens li[data-tem] {
   background: color-mix(in srgb, var(--r) 20%, transparent);
   color: var(--cor-texto);
+}
+
+.sorteio {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sorteio p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}
+
+.sorteio b {
+  color: var(--cor-texto);
+}
+
+.sorteio ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sorteio li {
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--r) 60%, transparent);
+  border-radius: var(--raio);
+  background: color-mix(in srgb, var(--r) 16%, #131315);
+  color: color-mix(in srgb, var(--r) 65%, #fff);
+  font-weight: 700;
+}
+
+.sorteio p[data-sorte] {
+  color: var(--cor-sucesso);
+  font-weight: 700;
 }
 
 .colecao .carros {

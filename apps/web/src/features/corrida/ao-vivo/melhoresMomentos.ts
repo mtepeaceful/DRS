@@ -17,6 +17,7 @@ export type TipoDeMomento =
   | 'vsc'
   | 'bandeira-vermelha'
   | 'chuva'
+  | 'chuva-para'
   | 'volta-mais-rapida'
   | 'largada-queimada'
   | 'punicao';
@@ -46,6 +47,7 @@ const BASE: Record<TipoDeMomento, number> = {
   'volta-mais-rapida': 6,
   quebra: 5,
   chuva: 5,
+  'chuva-para': 4,
   vsc: 4,
   furo: 4,
   'largada-queimada': 4,
@@ -62,7 +64,7 @@ const LIMITE_POR_TIPO: Partial<Record<TipoDeMomento, number>> = {
   furo: 1,
 };
 
-function tipoDoMomento(evento: EventoAoVivo): TipoDeMomento | null {
+export function tipoDoMomento(evento: EventoAoVivo): TipoDeMomento | null {
   switch (evento.tipo) {
     case 'ultrapassagem':
     case 'batida':
@@ -73,6 +75,7 @@ function tipoDoMomento(evento: EventoAoVivo): TipoDeMomento | null {
     case 'vsc':
     case 'bandeira-vermelha':
     case 'chuva':
+    case 'chuva-para':
     case 'volta-mais-rapida':
     case 'largada-queimada':
     case 'punicao':

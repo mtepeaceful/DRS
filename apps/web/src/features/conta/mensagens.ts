@@ -48,6 +48,7 @@ const TEXTOS = {
     EVOLUCAO_PASSA_DO_TETO:
       'Com essa evolução, um carro guardado passa do teto de gastos. Troque uma peça nele antes de evoluir.',
     SEM_GOD_MODE: 'Esta conta não tem god mode.',
+    INVENTARIO_CHEIO: 'Inventário cheio. Venda peças em Peças e baús para abrir espaço.',
     SEM_BAU: 'Você não tem baú fechado. Corra para ganhar mais.',
     FALTAM_CARTAS: 'Faltam cartas dessa peça. Elas saem nos baús e na loja do dia.',
     JA_RESGATOU_HOJE: 'O prêmio de hoje já é seu. Volte amanhã!',
@@ -60,6 +61,7 @@ const TEXTOS = {
     RARIDADE_PASSA_DO_TETO:
       'Com essa raridade, um carro guardado passa do teto de gastos. Troque uma peça nele antes.',
     SO_NO_GOD_MODE: 'Baús de teste só com o god mode ligado.',
+    TROCA_NO_GOD_MODE: 'Desligue o god mode para trocar cartas com amigos.',
     RANK_BAIXO:
       'Esse carro ainda não corre no seu rank. Exponha no perfil e suba de liga para pilotar!',
     OUTRA_CATEGORIA: 'Todos na sala precisam de carros da mesma categoria.',
@@ -120,6 +122,7 @@ const TEXTOS = {
     PASSA_DO_TETO: 'With the part upgrades, this car goes over the cost cap.',
     EVOLUCAO_PASSA_DO_TETO:
       'With this upgrade, a kept car goes over the cost cap. Swap a part on it before upgrading.',
+    INVENTARIO_CHEIO: 'Inventory full. Sell parts in Parts and crates to make room.',
     SEM_BAU: 'You have no closed crate. Race to earn more.',
     FALTAM_CARTAS: 'You need more cards of this part. Crates and the daily shop have them.',
     JA_RESGATOU_HOJE: 'Today’s prize is already yours. Come back tomorrow!',
@@ -132,6 +135,7 @@ const TEXTOS = {
     RARIDADE_PASSA_DO_TETO:
       'With this rarity, a kept car goes over the cost cap. Swap a part on it first.',
     SO_NO_GOD_MODE: 'Test crates only with god mode on.',
+    TROCA_NO_GOD_MODE: 'Turn god mode off to trade cards with friends.',
     SEM_TENTATIVAS: 'You have used your 3 tries this week. Come back on Monday.',
     SEM_CARREIRA: 'Start a career before racing.',
     CARREIRA_EM_ANDAMENTO: 'You already have a career going. Finish it or start over.',

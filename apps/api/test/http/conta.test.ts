@@ -3,11 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type CarroDoJogo,
   carroPorId,
+  CARROS,
+  COSMETICOS,
   diarioVazio,
   HORA,
   montarDaColecao,
   oficinaVazia,
   semanaDoDesafio,
+  TOKENS,
   voltasDaCorrida,
 } from '@drs/contracts';
 import { buildApp } from '../../src/app.js';
@@ -36,6 +39,9 @@ let corridas: CorridaRepositoryEmMemoria;
 let lista: string[];
 let falhas: string[];
 
+/** Desliga e liga o servidor com os mesmos dados (como numa atualização). */
+let reiniciar: () => Promise<void>;
+
 async function criarApp({
   limitarTentativas = false,
   carteiroQuebrado = false,
@@ -52,52 +58,58 @@ async function criarApp({
   const garagens = new GaragemRepositoryEmMemoria(() => dadosDaConta.usuarios);
   carteiras = new CarteiraRepositoryEmMemoria();
   corridas = new CorridaRepositoryEmMemoria(() => dadosDaConta.usuarios, garagens, carteiras);
-  app = await buildApp(
-    {
-      equipes,
-      pilotos: new PilotoRepositoryEmMemoria(equipes),
-      importacoes: new ImportacaoRepositoryEmMemoria(),
-      campeoes: new CampeoesRepositoryEmMemoria(),
-      garagens,
-      carteiras,
-      corridas,
-      trocas: new TrocaRepositoryEmMemoria(() => dadosDaConta.usuarios, carteiras),
-    },
-    {
-      ...configuracaoDeTeste,
-      ...(veiculoPronto ? { veiculoPronto } : {}),
-      ...(sortear || agora
-        ? {
-            relogioDasCorridas: {
-              agora: agora ?? (() => new Date()),
-              sortear: sortear ?? Math.random,
-            },
-          }
-        : {}),
-      conta: {
-        urlDoSite: SITE,
-        emailsDoGodMode,
-        autenticacao: criarAutenticacao({
-          segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
-          urlDoSite: SITE,
-          banco: bancoDaContaEmMemoria(dadosDaConta),
-          carteiro: {
-            enviar: async (email) => {
-              if (carteiroQuebrado) throw new Error('fora do ar');
-              emails.push(email);
-            },
-          },
-          newsletter: {
-            inscrever: async (email, apelido) => void lista.push(`+${email} ${apelido}`),
-            desinscrever: async (email) => void lista.push(`-${email}`),
-            esquecer: async (email) => void lista.push(`x${email}`),
-          },
-          registrarFalha: (_erro, contexto) => void falhas.push(contexto),
-          limitarTentativas,
-        }),
+  const subir = () =>
+    buildApp(
+      {
+        equipes,
+        pilotos: new PilotoRepositoryEmMemoria(equipes),
+        importacoes: new ImportacaoRepositoryEmMemoria(),
+        campeoes: new CampeoesRepositoryEmMemoria(),
+        garagens,
+        carteiras,
+        corridas,
+        trocas: new TrocaRepositoryEmMemoria(() => dadosDaConta.usuarios, carteiras),
       },
-    },
-  );
+      {
+        ...configuracaoDeTeste,
+        ...(veiculoPronto ? { veiculoPronto } : {}),
+        ...(sortear || agora
+          ? {
+              relogioDasCorridas: {
+                agora: agora ?? (() => new Date()),
+                sortear: sortear ?? Math.random,
+              },
+            }
+          : {}),
+        conta: {
+          urlDoSite: SITE,
+          emailsDoGodMode,
+          autenticacao: criarAutenticacao({
+            segredo: 'segredo-dos-testes-da-conta-com-folga-de-sobra',
+            urlDoSite: SITE,
+            banco: bancoDaContaEmMemoria(dadosDaConta),
+            carteiro: {
+              enviar: async (email) => {
+                if (carteiroQuebrado) throw new Error('fora do ar');
+                emails.push(email);
+              },
+            },
+            newsletter: {
+              inscrever: async (email, apelido) => void lista.push(`+${email} ${apelido}`),
+              desinscrever: async (email) => void lista.push(`-${email}`),
+              esquecer: async (email) => void lista.push(`x${email}`),
+            },
+            registrarFalha: (_erro, contexto) => void falhas.push(contexto),
+            limitarTentativas,
+          }),
+        },
+      },
+    );
+  app = await subir();
+  reiniciar = async () => {
+    await app.close();
+    app = await subir();
+  };
 }
 
 afterEach(() => app.close());
@@ -145,6 +157,12 @@ function cadastrar(dados: Record<string, unknown> = {}) {
 
 function sessao(cookie: string) {
   return app.inject({ method: 'GET', url: '/conta/get-session', headers: { cookie } });
+}
+
+function daConta() {
+  const [guardada] = carteiras.carteiras.values();
+  if (!guardada) throw new Error('sem carteira');
+  return guardada;
 }
 
 describe('cadastro', () => {
@@ -675,6 +693,144 @@ describe('god mode', () => {
     const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
     expect(perfil.statusCode).toBe(200);
   });
+
+  describe('com tudo liberado', () => {
+    const naCarteira = async (cookie: string) =>
+      (await app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } })).json();
+
+    async function ligar() {
+      await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+      const cookie = cookieDe(await cadastrar());
+      await confirmar();
+      await postar('/diario/check-in', {}, cookie);
+      const antes = structuredClone(daConta());
+      const real = await naCarteira(cookie);
+      await chave(cookie, true);
+      return { cookie, antes, real };
+    }
+
+    it('libera carros, peças, visuais e tokens, e desligar traz tudo de volta como estava', async () => {
+      const { cookie, antes, real } = await ligar();
+      const { inventario } = await naCarteira(cookie);
+
+      for (const { id } of COSMETICOS.filter(({ gratis }) => !gratis)) {
+        expect(inventario.colecao).toHaveProperty([id]);
+      }
+      for (const { id, origem } of CARROS) {
+        if (origem !== 'base') expect(inventario.colecao).toHaveProperty([id]);
+      }
+      expect(Object.keys(inventario.piloto.tokens)).toHaveLength(TOKENS.length);
+      expect(inventario.bases).toHaveLength(11);
+
+      // Gasta, ganha e escolhe de tudo.
+      expect((await postar('/oficina/baus-de-teste', {}, cookie)).statusCode).toBe(200);
+      for (let vez = 0; vez < 3; vez += 1) {
+        expect((await postar('/diario/bau', { tipo: 'diario' }, cookie)).statusCode).toBe(200);
+        expect((await postar('/diario/girar', {}, cookie)).statusCode).toBe(200);
+        expect((await postar('/diario/check-in', {}, cookie)).statusCode).toBe(200);
+      }
+      const evoluida = await postar(
+        '/loja/evoluir',
+        { categoria: 'motor', peca: 'evolucao' },
+        cookie,
+      );
+      expect(evoluida.json().inventario.pecas['motor:evolucao']).toBe(2);
+      const doSenna = (await postar('/diario/token', { token: 'senna', slot: 2 }, cookie)).json();
+      expect(JSON.stringify(doSenna.carteira.inventario.piloto)).toContain('senna');
+      const borda = await postar('/diario/visual', { titulo: 'promessa', borda: 'bronze' }, cookie);
+      expect(borda.statusCode).toBe(200);
+      expect((await naCarteira(cookie)).inventario.pecas['motor:evolucao']).toBe(2);
+
+      // O emprestado não vai para o banco, nem na carteira de teste.
+      const guardado = daConta().inventario;
+      expect(Object.keys(guardado.godMode?.pecas ?? {}).length).toBeLessThan(
+        Object.keys(inventario.pecas).length,
+      );
+      expect(daConta().creditos).toBe(antes.creditos);
+      expect({ ...guardado, godMode: undefined }).toEqual({
+        ...antes.inventario,
+        godMode: undefined,
+      });
+
+      await chave(cookie, false);
+      expect(await naCarteira(cookie)).toEqual(real);
+    });
+
+    it('os baús de teste aparecem e abrem até o fim', async () => {
+      const { cookie } = await ligar();
+      const dados = (await postar('/oficina/baus-de-teste', {}, cookie)).json();
+      const quantos = dados.inventario.oficina.baus.length;
+      expect(quantos).toBeGreaterThanOrEqual(10);
+
+      for (let vez = 0; vez < quantos; vez += 1) {
+        const aberto = await postar('/diario/bau', { tipo: 'guardado' }, cookie);
+        expect(aberto.statusCode).toBe(200);
+        expect(aberto.json().abertura.cartas.length).toBeGreaterThan(0);
+      }
+      expect((await naCarteira(cookie)).inventario.oficina.baus).toHaveLength(0);
+    });
+
+    it('corre com qualquer carro da coleção', async () => {
+      const { cookie } = await ligar();
+      const carros = CARROS.filter(({ origem }) => origem !== 'base');
+      const doBau = carros.at(-1);
+      const carro = { ...godMode, pecas: {}, carro: `carro:${doBau?.id.replace(/^carro:/, '')}` };
+      expect((await guardar(cookie, { vagas: [carro, null], exposto: 0 })).statusCode).toBe(200);
+
+      const inicio = await postar(
+        '/corridas',
+        {
+          modo: 'valendo',
+          vaga: 0,
+          circuito: 'interlagos',
+          tamanho: 'curta',
+          pneu: 'medio',
+          motor: 'normal',
+          classificacao: false,
+        },
+        cookie,
+      );
+      expect(inicio.statusCode).toBe(200);
+      const fim = await postar(`/corridas/${inicio.json().id}/fim`, {}, cookie);
+      expect(fim.statusCode).toBe(200);
+    });
+
+    it('vender e a venda automática mexem só no inventário de teste', async () => {
+      const { cookie, antes, real } = await ligar();
+      const autovenda = { raridades: ['comum'], guardarDosCarros: true };
+      expect((await postar('/inventario/autovenda', autovenda, cookie)).statusCode).toBe(200);
+      const itens = [{ chave: 'motor:evolucao', repetidas: 0, inteira: true }];
+      const vendida = await postar('/inventario/vender', { itens }, cookie);
+      expect(vendida.json().creditos).toBeGreaterThan(real.creditos);
+
+      expect(daConta().creditos).toBe(antes.creditos);
+      expect(daConta().inventario.godMode?.autovenda).toEqual(autovenda);
+      await chave(cookie, false);
+      expect(await naCarteira(cookie)).toEqual(real);
+    });
+
+    it('não troca cartas de teste com amigos', async () => {
+      const { cookie } = await ligar();
+      const lia = await cadastrar({ username: 'Lia', email: 'lia@exemplo.com' });
+      await confirmar();
+      expect(lia.statusCode).toBe(200);
+      const convite = { apelido: 'lia', da: 'motor:evolucao', quer: 'freios:pincas' };
+      expect((await postar('/trocas', convite, cookie)).json()).toMatchObject({
+        codigo: 'TROCA_NO_GOD_MODE',
+      });
+    });
+
+    it('conta comum não ganha nada disso', async () => {
+      await criarApp({ emailsDoGodMode: ['outro@exemplo.com'] });
+      const cookie = cookieDe(await cadastrar());
+      await confirmar();
+      await chave(cookie, true);
+
+      expect(await naCarteira(cookie)).toMatchObject({ godMode: false });
+      expect((await naCarteira(cookie)).inventario.piloto?.tokens?.senna).toBeUndefined();
+      expect((await postar('/oficina/baus-de-teste', {}, cookie)).statusCode).toBe(403);
+    });
+  });
 });
 
 describe('loja da garagem', () => {
@@ -994,12 +1150,6 @@ describe('garagem viciante', () => {
     return cookie;
   }
 
-  function daConta() {
-    const [guardada] = carteiras.carteiras.values();
-    if (!guardada) throw new Error('sem carteira');
-    return guardada;
-  }
-
   it('o baú diamante cobra o preço, traz um troféu e não abre sem créditos', async () => {
     const cookie = await entrar();
     const abrir = () => postar('/diario/bau', { tipo: 'diamante' }, cookie);
@@ -1225,6 +1375,78 @@ describe('progressão diária', () => {
     expect((await abrir()).statusCode).toBe(200);
   });
 
+  describe('inventário de 50', () => {
+    const CHAVE = 'asa-dianteira:carga';
+    const vender = (cookie: string, item: object) =>
+      postar('/inventario/vender', { itens: [{ chave: CHAVE, inteira: false, ...item }] }, cookie);
+
+    async function cheio() {
+      const cookie = await entrar();
+      await postar('/loja/comprar', { categoria: 'asa-dianteira', peca: 'carga' }, cookie);
+      darCartas({ [CHAVE]: 49 });
+      return cookie;
+    }
+
+    it('cheio, não abre baú nem compra, e nada se perde', async () => {
+      const cookie = await cheio();
+      const freios = { categoria: 'freios', peca: 'ventilados' };
+
+      expect((await postar('/diario/bau', { tipo: 'diario' }, cookie)).json()).toMatchObject({
+        codigo: 'INVENTARIO_CHEIO',
+      });
+      expect((await postar('/diario/bau', { tipo: 'guardado' }, cookie)).json()).toMatchObject({
+        codigo: 'INVENTARIO_CHEIO',
+      });
+      expect((await postar('/loja/comprar', freios, cookie)).json()).toMatchObject({
+        codigo: 'INVENTARIO_CHEIO',
+      });
+      expect((await painel(cookie)).bauGratis.pronto).toBe(true);
+      // Créditos não ocupam lugar: o check-in de hoje segue valendo.
+      expect((await postar('/diario/check-in', {}, cookie)).statusCode).toBe(200);
+    });
+
+    it('vender uma repetida já abre espaço para o baú', async () => {
+      const cookie = await cheio();
+      const vendida = (await vender(cookie, { repetidas: 1 })).json();
+
+      expect(vendida.inventario.oficina.cartas[CHAVE]).toBe(48);
+      expect(vendida.creditos).toBeGreaterThan(300);
+      expect((await postar('/diario/bau', { tipo: 'diario' }, cookie)).statusCode).toBe(200);
+    });
+
+    it('não vende mais do que tem, nem em duas partes: ou sai tudo, ou nada', async () => {
+      const cookie = await cheio();
+      const metade = { chave: CHAVE, repetidas: 30, inteira: false };
+      const demais = await postar('/inventario/vender', { itens: [metade, metade] }, cookie);
+
+      expect(demais.statusCode).toBe(409);
+      const { inventario } = (
+        await app.inject({ method: 'GET', url: '/conta/carteira', headers: { cookie } })
+      ).json();
+      expect(inventario.oficina.cartas[CHAVE]).toBe(49);
+      expect((await vender('', { repetidas: 1 })).statusCode).toBe(401);
+    });
+
+    it('a venda automática fica guardada e vende o que sai do baú', async () => {
+      const cookie = await entrar();
+      const escolha = { raridades: ['comum', 'rara', 'epica'], guardarDosCarros: false };
+      const guardada = await postar('/inventario/autovenda', escolha, cookie);
+      expect(guardada.json().inventario.autovenda).toEqual(escolha);
+      expect(
+        (await postar('/inventario/autovenda', { ...escolha, raridades: ['mitica'] }, cookie))
+          .statusCode,
+      ).toBe(400);
+
+      let vendidas = 0;
+      for (let vez = 0; vez < 25; vez += 1) {
+        const { abertura } = (await postar('/diario/bau', { tipo: 'diario' }, cookie)).json();
+        vendidas += abertura.cartas.filter((carta: { vendida?: number }) => carta.vendida).length;
+        instante += 24 * HORA;
+      }
+      expect(vendidas).toBeGreaterThan(0);
+    });
+  });
+
   it('dois pedidos juntos não abrem o baú grátis duas vezes', async () => {
     const cookie = await entrar();
     const respostas = await Promise.all(
@@ -1371,10 +1593,10 @@ describe('corridas ao vivo', () => {
     return cookie;
   }
 
-  /** As três sessões da classificação com a equipe decidindo. */
+  /** As seis chances da classificação com a equipe decidindo. */
   async function classificar(id: string, cookie: string) {
     let resposta = null;
-    for (let sessao = 0; sessao < 3; sessao += 1) {
+    for (let passo = 0; passo < 6; passo += 1) {
       resposta = (await postar(`/corridas/${id}/classificacao`, { decisao: null }, cookie)).json();
     }
     return resposta;
@@ -1438,7 +1660,15 @@ describe('corridas ao vivo', () => {
     ]);
   });
 
-  it('o token de piloto soma no carro que larga; o do Senna, só com chuva na corrida', async () => {
+  it('Oficina: quem abandona depois da metade da corrida leva o baú comum', async () => {
+    // Com este sorteio o carro abandona na volta 12 de 15.
+    const { oficina } = await correrNaOficina(0.52);
+
+    expect(oficina).toMatchObject({ bau: 'comum', vagas: 1 });
+    expect(oficina.maestria).toEqual([expect.objectContaining({ voltas: 12 })]);
+  });
+
+  it('o token de piloto soma no carro que larga; o do Senna, mais ainda com chuva', async () => {
     await criarApp();
     const cookie = await piloto('Mello');
     const [dono] = carteiras.carteiras.keys();
@@ -1467,7 +1697,7 @@ describe('corridas ao vivo', () => {
 
     const semToken = await curvasNaLargada(null, 'seco');
     expect((await curvasNaLargada('leclerc', 'seco')) - semToken).toBe(3);
-    expect((await curvasNaLargada('senna', 'seco')) - semToken).toBe(0);
+    expect((await curvasNaLargada('senna', 'seco')) - semToken).toBe(6);
     expect((await curvasNaLargada('senna', 'forte')) - semToken).toBe(10);
   });
 
@@ -1776,18 +2006,35 @@ describe('corridas ao vivo', () => {
     expect(cedo.statusCode).toBe(409);
     expect(cedo.json().codigo).toBe('FALTA_A_CLASSIFICACAO');
 
-    const escolha = { saida: 'tarde', volta: 'limite', pneu: 'poupar' };
+    const escolha = { sair: true, pneu: 'novo', vacuo: null };
     const q1 = (
       await postar(`/corridas/${corrida.id}/classificacao`, { decisao: escolha }, mello)
     ).json();
     expect(q1.sessao.sessao).toBe('Q1');
     expect(q1.sessao.tempos).toHaveLength(22);
-    expect(q1.sessao.eliminados).toHaveLength(5);
+    expect(q1.sessao.eliminados).toHaveLength(0);
+    expect(q1.previa).toMatchObject({ passo: 1, jogos: 3, podeFicar: true });
+    // O rival do dia aparece com o bônus da corrida curta.
+    if (q1.previa.rival) expect(q1.previa.rival.bonus).toBe(3);
     expect(q1.largada).toBeNull();
     const meu = q1.sessao.tempos.find((item: { carro: number }) => item.carro === 0);
     expect(meu).toMatchObject({ escolhida: true, decisao: escolha });
 
-    await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
+    // A freada no ponto melhora a volta, uma vez só.
+    const acao = { bateria: null, freada: 0 };
+    const agir = () => postar(`/corridas/${corrida.id}/classificacao/acao`, { acao }, mello);
+    const melhor = (await agir()).json();
+    const novo = melhor.sessao.tempos.find((item: { carro: number }) => item.carro === 0);
+    expect(novo.tempo).toBeLessThan(meu.tempo);
+    expect((await agir()).json().codigo).toBe('VOLTA_ENCERRADA');
+
+    const q1b = (
+      await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello)
+    ).json();
+    expect(q1b.sessao.eliminados).toHaveLength(5);
+    for (let passo = 2; passo < 5; passo += 1) {
+      await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
+    }
     const q3 = (
       await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello)
     ).json();
@@ -1796,7 +2043,7 @@ describe('corridas ao vivo', () => {
     // O grid da largada sai da classificação: o pole é o mais rápido do Q3.
     const pole = q3.sessao.tempos[0].carro;
     expect(q3.largada.ordem[0]).toBe(pole);
-    expect(q3.largada.ordem.slice(10)).toEqual(expect.arrayContaining(q1.sessao.eliminados));
+    expect(q3.largada.ordem.slice(10)).toEqual(expect.arrayContaining(q1b.sessao.eliminados));
 
     const depois = await postar(`/corridas/${corrida.id}/classificacao`, { decisao: null }, mello);
     expect(depois.json().codigo).toBe('CLASSIFICACAO_ENCERRADA');
@@ -1859,7 +2106,7 @@ describe('corridas ao vivo', () => {
     // A tela mede a reação; o servidor só confere que não se afasta do que viu passar.
     expect(reacao.queimou).toBe(false);
     expect(reacao.reacao).toBeCloseTo(0.12, 2);
-    expect(reacao.ganho).toBeCloseTo(0.24, 2);
+    expect(reacao.ganho).toBeCloseTo(0.3, 2);
 
     // A segunda reação não muda nada.
     const outra = (
@@ -2043,67 +2290,71 @@ describe('corridas ao vivo', () => {
     expect(depois.tentativas.usadas).toBe(0);
   });
 
-  it('modo carreira: começa no Kart, 6 GPs com rival, pontos e a corrida de promoção', async () => {
-    await criarApp();
-    const cookie = await piloto('Mello');
-    const ver = async () =>
-      (await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })).json();
+  it(
+    'modo carreira: começa no Kart, 6 GPs com rival, pontos e a corrida de promoção',
+    { timeout: 20_000 },
+    async () => {
+      await criarApp();
+      const cookie = await piloto('Mello');
+      const ver = async () =>
+        (await app.inject({ method: 'GET', url: '/conta/carreira', headers: { cookie } })).json();
 
-    expect((await ver()).carreira).toBeNull();
-    const semCarreira = await postar('/corridas', { ...largada, modo: 'carreira' }, cookie);
-    expect(semCarreira.json().codigo).toBe('SEM_CARREIRA');
+      expect((await ver()).carreira).toBeNull();
+      const semCarreira = await postar('/corridas', { ...largada, modo: 'carreira' }, cookie);
+      expect(semCarreira.json().codigo).toBe('SEM_CARREIRA');
 
-    const fechada = await postar('/carreira', { vaga: 0, divisao: 'f2' }, cookie);
-    expect(fechada.statusCode).toBe(403);
-    expect(fechada.json().codigo).toBe('DIVISAO_BLOQUEADA');
+      const fechada = await postar('/carreira', { vaga: 0, divisao: 'f2' }, cookie);
+      expect(fechada.statusCode).toBe(403);
+      expect(fechada.json().codigo).toBe('DIVISAO_BLOQUEADA');
 
-    const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
-    expect(criada).toMatchObject({ divisao: 'kart', metaDePontos: 60, promocao: 'nenhuma' });
-    expect(criada.calendario).toHaveLength(6);
-    expect(criada.rival.id).toMatch(/^kart_/);
-    expect((await postar('/carreira', { vaga: 0 }, cookie)).statusCode).toBe(409);
+      const criada = (await postar('/carreira', { vaga: 0 }, cookie)).json();
+      expect(criada).toMatchObject({ divisao: 'kart', metaDePontos: 60, promocao: 'nenhuma' });
+      expect(criada.calendario).toHaveLength(6);
+      expect(criada.rival.id).toMatch(/^kart_/);
+      expect((await postar('/carreira', { vaga: 0 }, cookie)).statusCode).toBe(409);
 
-    const fins = [];
-    for (let gp = 0; ; gp += 1) {
-      const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
-      const promocao = gp === 6;
-      expect(inicio.carreira).toMatchObject({
-        gp,
-        total: promocao ? 7 : 6,
-        divisao: 'kart',
-        objetivo: { tipo: expect.any(String) },
+      const fins = [];
+      for (let gp = 0; ; gp += 1) {
+        const inicio = (await postar('/corridas', { ...largada, modo: 'carreira' }, cookie)).json();
+        const promocao = gp === 6;
+        expect(inicio.carreira).toMatchObject({
+          gp,
+          total: promocao ? 7 : 6,
+          divisao: 'kart',
+          objetivo: { tipo: expect.any(String) },
+        });
+        if (!promocao) expect(inicio.circuito).toBe(criada.calendario[gp]);
+        else expect(criada.calendario).not.toContain(inicio.circuito);
+        expect(Boolean(inicio.carreira.promocao)).toBe(promocao);
+        // No Kart: pilotos do Kart, nome de verdade da equipe e o carro da F1 parecida.
+        const rival = inicio.carros[inicio.carreira.rival];
+        expect(rival.piloto.id).toBe(criada.rival.id);
+        expect(rival.nomeDaEquipe).toEqual(expect.any(String));
+        expect(rival.equipe).not.toMatch(/^kart-/);
+        await classificar(inicio.id, cookie);
+        const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
+        fins.push(fim);
+        expect(fim.carreira.gp).toBe(gp);
+        if (fim.carreira.terminada) break;
+        expect(gp).toBeLessThan(6);
+      }
+      const fim = fins.at(-1);
+      expect(fim.carreira.posicaoNoCampeonato).toBeGreaterThan(0);
+      expect(['promovido', 'falhou']).toContain(fim.carreira.promocao);
+      expect((await ver()).carreira).toBeNull();
+
+      const jornada = (
+        await app.inject({ method: 'GET', url: '/conta/jornada', headers: { cookie } })
+      ).json();
+      expect(jornada.divisao).toBe(fim.carreira.promocao === 'promovido' ? 'f4' : 'kart');
+
+      const campeoes = (await app.inject({ method: 'GET', url: '/carreira/campeoes' })).json();
+      expect(campeoes.campeoes[0]).toMatchObject({
+        apelido: 'Mello',
+        posicao: fim.carreira.posicaoNoCampeonato,
       });
-      if (!promocao) expect(inicio.circuito).toBe(criada.calendario[gp]);
-      else expect(criada.calendario).not.toContain(inicio.circuito);
-      expect(Boolean(inicio.carreira.promocao)).toBe(promocao);
-      // No Kart: pilotos do Kart, nome de verdade da equipe e o carro da F1 parecida.
-      const rival = inicio.carros[inicio.carreira.rival];
-      expect(rival.piloto.id).toBe(criada.rival.id);
-      expect(rival.nomeDaEquipe).toEqual(expect.any(String));
-      expect(rival.equipe).not.toMatch(/^kart-/);
-      await classificar(inicio.id, cookie);
-      const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
-      fins.push(fim);
-      expect(fim.carreira.gp).toBe(gp);
-      if (fim.carreira.terminada) break;
-      expect(gp).toBeLessThan(6);
-    }
-    const fim = fins.at(-1);
-    expect(fim.carreira.posicaoNoCampeonato).toBeGreaterThan(0);
-    expect(['promovido', 'falhou']).toContain(fim.carreira.promocao);
-    expect((await ver()).carreira).toBeNull();
-
-    const jornada = (
-      await app.inject({ method: 'GET', url: '/conta/jornada', headers: { cookie } })
-    ).json();
-    expect(jornada.divisao).toBe(fim.carreira.promocao === 'promovido' ? 'f4' : 'kart');
-
-    const campeoes = (await app.inject({ method: 'GET', url: '/carreira/campeoes' })).json();
-    expect(campeoes.campeoes[0]).toMatchObject({
-      apelido: 'Mello',
-      posicao: fim.carreira.posicaoNoCampeonato,
-    });
-  });
+    },
+  );
 
   it('jornada: contratos (um troca por dia), rival do mês e o duelo no fim da corrida', async () => {
     await criarApp();
@@ -2168,6 +2419,24 @@ describe('corridas ao vivo', () => {
     expect((await ver()).corrida).toBeNull();
   });
 
+  it('corrida pausada antes de uma atualização continua no motor em que largou', async () => {
+    await criarApp();
+    const cookie = await piloto('Mello');
+    const { id } = (await postar('/corridas', largada, cookie)).json();
+    await postar(`/corridas/${id}/volta`, { decisao }, cookie);
+    const [guardada] = corridas.emAndamentoPorUsuario.values();
+    const dados = guardada?.dados as { versao?: number };
+    expect(dados.versao).toBe(30);
+
+    // As guardadas antes da chuva que para não diziam a versão.
+    delete dados.versao;
+    await reiniciar();
+    const volta = await postar(`/corridas/${id}/volta`, { decisao }, cookie);
+    expect(volta.json().volta.volta).toBe(2);
+    const [depois] = corridas.emAndamentoPorUsuario.values();
+    expect((depois?.dados as { versao?: number }).versao).toBe(28);
+  });
+
   it('largar outra corrida termina a que ficou no meio', async () => {
     await criarApp();
     const cookie = await piloto('Mello');
@@ -2219,7 +2488,8 @@ describe('corridas ao vivo', () => {
   });
 
   it('recompensas: XP, missões do dia, sequência e nível', async () => {
-    await criarApp();
+    // Sorteio fixo: o carro termina a corrida (quem abandona não ganha troféu).
+    await criarApp({ sortear: () => 0.5 });
     const cookie = await piloto('Mello');
     const ver = async () =>
       (await app.inject({ method: 'GET', url: '/conta/progresso', headers: { cookie } })).json();
@@ -2238,9 +2508,46 @@ describe('corridas ao vivo', () => {
     expect(depois.xp).toBe(fim.recompensas.xp);
     expect(depois.sequencia).toBe(1);
 
+    // O resultado e as voltas limpas dão XP, e a corrida dá troféu para a roleta.
+    expect(fim.recompensas.resultado.xp).toBeGreaterThan(0);
+    expect(fim.recompensas.limpas.xp).toBeLessThanOrEqual(60);
+    const { trofeus, pontos } = fim.recompensas.piloto;
+    expect(trofeus).toBeGreaterThanOrEqual(1);
+    expect(pontos).toBe((depois.nivel - 1) * 3);
+    expect(daConta().inventario.piloto?.trofeus).toBe(1 + trofeus);
+
     // O bônus da sequência é só na primeira corrida do dia.
     const segunda = await correr(cookie);
     expect(segunda.fim.recompensas.sequencia).toBeNull();
+  });
+
+  it('os atributos e os tokens vão para a pista, e o treino fácil paga menos', async () => {
+    await criarApp({ sortear: () => 0.5 });
+    const cookie = await piloto('Mello');
+    const { inventario } = daConta();
+    expect((await postar('/diario/atributo', { atributo: 'pace' }, cookie)).json()).toMatchObject({
+      codigo: 'FALTAM_PONTOS',
+    });
+    inventario.piloto = {
+      trofeus: 0,
+      tokens: { senna: 1, alonso: 1 },
+      emUso: 'alonso',
+      pontos: { pace: 5 },
+    };
+    expect(
+      (await postar('/diario/token', { token: 'senna', slot: 1 }, cookie)).json(),
+    ).toMatchObject({ codigo: 'SLOT_FECHADO' });
+
+    const { inicio, fim } = await correr(cookie, { ...largada, dificuldade: 'lenda' });
+    const [meu, rival] = inicio.carros;
+    expect(meu.modificadores.habilidades).toEqual(['iron-defense']);
+    expect(meu.modificadores.stats.pace).toBe(55);
+    expect(rival.modificadores.stats.pace).toBeGreaterThan(80);
+    expect(fim.recompensas.piloto.trofeus).toBeGreaterThanOrEqual(1);
+
+    expect((await postar('/diario/atributo', { atributo: null }, cookie)).json()).toMatchObject({
+      carteira: { inventario: { piloto: { pontos: {} } } },
+    });
   });
 
   it('a asa ativa (sem DRS) e o acerto chegam ao motor e o replay refaz igual', async () => {

@@ -1,26 +1,20 @@
 // 1ª pessoa: o replay. A cena sai inteira do relógio da corrida; aqui o relógio volta no tempo,
-// anda em câmera lenta no lance e o diretor (diretor.ts) corta de uma câmera para a outra. A
-// corrida de verdade segue por trás, na tela que abriu o 3D.
-import { INGLES, VOCE } from './contexto';
+// anda em câmera lenta no lance e o diretor (diretor.ts) corta de uma câmera para a outra. Na
+// tela da corrida, o relógio e os controles do replay são os dela (o mesmo leitor do 2D); aqui
+// fica só a câmera. Na página própria, o selo daqui faz as vezes dos controles.
+import { LeitorDoReplay } from '../ao-vivo/leitorDoReplay';
+import { DA_TELA, INGLES, VOCE } from './contexto';
 import { CAMERA, ORDEM_DAS_CAMERAS, escolhaDeCamera, trocarCamera } from './cameras';
 import { DTO, MODO, calmo } from './corrida3d';
 import { MODO_FOTO } from './modo-foto';
-import { type Plano, type Trecho, ritmoDoReplay, roteiro } from './diretor';
+import type { Trecho } from './diretor';
 
-export const REPLAY = {
-  ativo: false,
-  relogio: 0,
-  trecho: null as Trecho | null,
-  plano: null as Plano | null,
-  /** Muda a cada corte: a câmera do plano novo começa do zero. */
-  corte: 0,
-};
+export const REPLAY = DA_TELA?.leitor ?? new LeitorDoReplay();
 
-/** O motor liga aqui: os trechos de cada pedido e o aviso para a tela da corrida. */
+/** O motor liga aqui: os trechos de cada pedido. */
 export const fonteDoReplay = {
   aoVivo: (): Trecho[] => [],
   melhores: (): Trecho[] => [],
-  aoMudar: (_ativo: boolean): void => undefined,
 };
 
 /** `seu`: o carro do lance é o seu; `b`: quem foi ultrapassado. */
@@ -61,9 +55,6 @@ const T = INGLES
       } as Titulos,
     };
 
-let fila: Trecho[] = [];
-let vez = 0;
-let planos: Plano[] = [];
 /** A pessoa pegou a câmera (arrastou ou escolheu outra): o diretor para de cortar. */
 let naMao = false;
 let cameraAntes: typeof CAMERA = CAMERA;
@@ -93,10 +84,10 @@ const marca = document.createElement('b');
 marca.textContent = 'REPLAY';
 const legenda = document.createElement('span');
 legenda.setAttribute('role', 'status');
-const botaoProximo = criarBotao(T.proximo, () => abrirTrecho(vez + 1));
+const botaoProximo = criarBotao(T.proximo, () => REPLAY.proximo());
 const botaoSair = criarBotao(T.sair.aoVivo, () => sairDoReplay());
 selo.append(marca, legenda, botaoProximo, botaoSair);
-document.getElementById('hud')?.append(selo);
+if (!DA_TELA) document.getElementById('hud')?.append(selo);
 /** A passagem de um trecho para o outro: uma faixa que cruza a tela. */
 const faixa = document.createElement('div');
 faixa.id = 'faixa-do-replay';
@@ -109,70 +100,42 @@ function passarFaixa() {
   });
 }
 
-// ---------- começar, andar e sair ----------
-function abrirTrecho(qual: number) {
-  const trecho = fila[qual];
-  if (!trecho) {
-    sairDoReplay();
+// ---------- começar, cortar e sair ----------
+let trechoVisto: Trecho | null = null;
+/** O leitor mudou (trecho novo, saída): a página acompanha. */
+function acompanhar() {
+  const { trecho } = REPLAY;
+  if (trecho === trechoVisto) return;
+  if (!trechoVisto) {
+    cameraAntes = CAMERA;
+    naMao = false;
+  }
+  trechoVisto = trecho;
+  passarFaixa();
+  selo.hidden = !trecho;
+  if (trecho) {
+    document.body.dataset.replay = 'sim';
+    legenda.textContent = titulo(trecho);
+    botaoProximo.hidden = !REPLAY.temProximo;
     return;
   }
-  vez = qual;
-  REPLAY.trecho = trecho;
-  REPLAY.relogio = trecho.de;
-  planos = roteiro(trecho, qual, ORDEM_DAS_CAMERAS.includes('tcam'));
-  REPLAY.plano = planos[0] ?? null;
-  REPLAY.corte += 1;
-  legenda.textContent = titulo(trecho);
-  botaoProximo.hidden = qual >= fila.length - 1;
-  passarFaixa();
-}
-function comecar(trechos: Trecho[], saida: string) {
-  if (MODO_FOTO.ativo || trechos.length === 0) return false;
-  if (!REPLAY.ativo) cameraAntes = CAMERA;
-  fila = trechos;
-  naMao = false;
-  REPLAY.ativo = true;
-  botaoSair.textContent = saida;
-  selo.hidden = false;
-  document.body.dataset.replay = 'sim';
-  abrirTrecho(0);
-  fonteDoReplay.aoMudar(true);
-  return true;
-}
-/** O último lance (ou os últimos segundos) do carro em foco. */
-export const verDeNovo = () => comecar(fonteDoReplay.aoVivo(), T.sair.aoVivo);
-/** Os melhores momentos, no fim da corrida. */
-export function verMelhores() {
-  // Sem nada para mostrar, a tela da corrida volta para o resultado.
-  if (!comecar(fonteDoReplay.melhores(), T.sair.melhores)) fonteDoReplay.aoMudar(false);
-}
-export function sairDoReplay() {
-  if (!REPLAY.ativo) return;
-  REPLAY.ativo = false;
-  REPLAY.trecho = REPLAY.plano = null;
-  REPLAY.corte += 1;
-  fila = [];
-  selo.hidden = true;
   delete document.body.dataset.replay;
   if (naMao) trocarCamera(cameraAntes === 'cima' ? 'livre' : cameraAntes);
   naMao = false;
-  passarFaixa();
-  fonteDoReplay.aoMudar(false);
 }
-/** O relógio do replay anda `dt` segundos de tela. */
-export function andarNoReplay(dt: number) {
-  const { trecho } = REPLAY;
-  if (!trecho) return;
-  REPLAY.relogio += dt * ritmoDoReplay(trecho, REPLAY.relogio);
-  if (REPLAY.relogio >= trecho.ate) {
-    abrirTrecho(vez + 1);
-    return;
-  }
-  const plano = planos.findLast((p) => REPLAY.relogio >= p.de) ?? null;
-  if (plano === REPLAY.plano) return;
-  REPLAY.plano = plano;
-  REPLAY.corte += 1;
+const parar = REPLAY.ouvir(acompanhar);
+addEventListener('pagehide', parar);
+REPLAY.temTcam = ORDEM_DAS_CAMERAS.includes('tcam');
+/** O último lance (ou os últimos segundos) do carro em foco. */
+export const verDeNovo = () => {
+  if (!MODO_FOTO.ativo) REPLAY.abrir(fonteDoReplay.aoVivo());
+};
+/** Os melhores momentos (só na página própria: na tela, quem abre é ela). */
+export function verMelhores() {
+  botaoSair.textContent = T.sair.melhores;
+  REPLAY.abrir(fonteDoReplay.melhores(), 'resultado');
 }
+export const sairDoReplay = () => REPLAY.sair();
 /** A câmera deste quadro: a do diretor, ou a que a pessoa escolheu. */
 export const cameraDoQuadro = () =>
   REPLAY.plano && !naMao && !MODO_FOTO.ativo ? REPLAY.plano.camera : CAMERA;
@@ -182,6 +145,7 @@ escolhaDeCamera.avisar = () => {
 };
 
 if (MODO === 'corrida') {
+  acompanhar();
   const abrir = criarBotao(T.abrir, () => void verDeNovo());
   abrir.id = 'abrir-replay';
   abrir.title = T.dica;

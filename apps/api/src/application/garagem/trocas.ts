@@ -69,8 +69,8 @@ export class Trocas {
   async doAmigo(usuarioId: string, apelido: string): Promise<CartasDoAmigoDTO> {
     const amigo = await this.amigo(usuarioId, apelido);
     const [dele, minha] = await Promise.all([
-      this.loja.carteira(amigo.id),
-      this.loja.carteira(usuarioId),
+      this.loja.carteiraReal(amigo.id),
+      this.loja.carteiraReal(usuarioId),
     ]);
 
     return {
@@ -81,11 +81,19 @@ export class Trocas {
     };
   }
 
+  /** As cartas do god mode são de teste: não vão para a conta de um amigo. */
+  private async recusarNoGodMode(usuarioId: string) {
+    if (await this.loja.emGodMode(usuarioId)) {
+      throw erro('TROCA_NO_GOD_MODE', 'Desligue o god mode para trocar cartas com amigos.');
+    }
+  }
+
   async convidar(usuarioId: string, { apelido, da, quer }: PedidoDeTrocaDTO) {
+    await this.recusarNoGodMode(usuarioId);
     const amigo = await this.amigo(usuarioId, apelido);
     const [{ inventario }, dele, abertas, feitas] = await Promise.all([
-      this.loja.carteira(usuarioId),
-      this.loja.carteira(amigo.id),
+      this.loja.carteiraReal(usuarioId),
+      this.loja.carteiraReal(amigo.id),
       this.trocas.abertas(usuarioId),
       this.trocas.feitas(usuarioId, this.hoje()),
     ]);
@@ -106,6 +114,7 @@ export class Trocas {
 
   /** Aceita o convite recebido: as cartas mudam de dono nas duas contas de uma vez. */
   async aceitar(usuarioId: string, id: string): Promise<Carteira> {
+    await this.recusarNoGodMode(usuarioId);
     const minha = await this.trocas.fechar(id, this.hoje(), (troca, atual) => {
       if (troca.paraId !== usuarioId) throw erro('TROCA_FECHADA', 'Esse convite não é seu.', 404);
       if (Math.max(atual.feitasDe, atual.feitasPara) >= TROCAS_COM_AMIGOS_POR_DIA) {

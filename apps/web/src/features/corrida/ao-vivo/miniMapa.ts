@@ -1,5 +1,6 @@
 import type { Pista } from '../pista';
 import { CORES_DOS_SETORES } from './cenario';
+import { desenharMarca, type MarcaDeAcidente } from './marcas';
 import type { PosicaoNaTela } from './relogio';
 
 const TRACOS = new WeakMap<Pista, Path2D[]>();
@@ -38,6 +39,7 @@ export function desenharMiniMapa(
   posicoes: readonly PosicaoNaTela[],
   voce: number | null,
   setores: readonly [number, number] = [1 / 3, 2 / 3],
+  marcas: readonly MarcaDeAcidente[] = [],
 ) {
   contexto.setTransform(1, 0, 0, 1, 0, 0);
   contexto.clearRect(0, 0, largura, altura);
@@ -60,6 +62,10 @@ export function desenharMiniMapa(
   contexto.globalAlpha = 1;
 
   const raio = 1 / escala;
+  for (const { progresso } of marcas) {
+    const [x, y] = pista.pontoEm(progresso);
+    desenharMarca(contexto, x, y, raio * 6);
+  }
   posicoes.forEach((posicao, indice) => {
     if (!posicao.ativo || indice === voce) return;
     const [x, y] = pista.pontoEm(posicao.progresso);

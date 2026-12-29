@@ -35,6 +35,14 @@ export interface LargadaGuardada {
   grid: number[] | null;
   /** A reação às luzes de cada jogador, pelo índice do carro (null = não apertou). */
   reacoes: Record<string, number | null>;
+  /** Os jogos novos que sobraram da classificação, pelo índice do carro. */
+  jogos?: number[];
+  /** O rival do dia: largar na frente dele vale um bônus. */
+  rivalDoDia?: number;
+  /** Os créditos desse bônus, combinados na largada. */
+  bonusDoRival?: number;
+  /** Largou com até 0,6 s para acertar (sem isto, a regra de antes de 29/12). */
+  facil?: boolean;
 }
 
 /** O que refaz a corrida: pista, semente e os carros como estavam na largada. */
@@ -55,6 +63,7 @@ export interface NovaCorrida {
    * 24/25 = motor em tempo real: passos de 0,1 s, ultrapassagem na hora em que abre, defesa.
    * 26/27 = erros com lugar e duração (zebra, travada, saída larga, rodada, muro) e disputa em etapas.
    * 28/29 = defesa automática: passar depende só da velocidade; carro sem ordens cai para o fundo.
+   * 30/31 = chuva que para: a equipe avisa antes, a chuva pode parar e a pista seca aos poucos.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
@@ -86,7 +95,9 @@ export interface NovaCorrida {
     | 26
     | 27
     | 28
-    | 29;
+    | 29
+    | 30
+    | 31;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

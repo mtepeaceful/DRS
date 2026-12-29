@@ -14,9 +14,7 @@ import {
   EVENTOS,
   eventoDaSemana,
   eventoDeAgora,
-  faltaNaRoleta,
   fichaDoCarro,
-  GARANTIA_DA_ROLETA,
   girarRoleta,
   type InventarioDTO,
   inventarioSchema,
@@ -25,6 +23,7 @@ import {
   painelDiario,
   pecasParaTrocar,
   pegarPremioDoEvento,
+  pilotoDe,
   pilotoNovo,
   podeUsarVisual,
   prontosParaPegar,
@@ -120,25 +119,36 @@ describe('tokens de piloto', () => {
     expect(girarRoleta(piloto, () => 0)).toBeNull();
   });
 
-  it('cumpre as garantias que mostra', () => {
-    let piloto = { ...pilotoNovo(), trofeus: 100 };
-    const raras: number[] = [];
-    for (let vez = 1; vez <= GARANTIA_DA_ROLETA.mitica; vez += 1) {
-      const antes = faltaNaRoleta(piloto);
-      const girou = girarRoleta(piloto, () => 0.999);
-      if (!girou) throw new Error('sem troféu');
-      piloto = girou.piloto as typeof piloto;
-      const raridade = TOKENS.find(({ id }) => id === girou.giro.token)?.raridade;
-      if (antes.mitica === 1) expect(raridade).toBe('mitica');
-      else if (antes.lendaria === 1) expect(raridade).toBe('lendaria');
-      if (raridade !== 'rara') raras.push(vez);
-    }
-    expect(raras).toEqual([10, 20, 30, 40]);
+  it('o Senna sai em 0,001% dos giros, sem garantia, e os outros acima dele', () => {
+    const giro = (valor: number) => {
+      const girou = girarRoleta({ ...pilotoNovo(), trofeus: 500 }, () => valor);
+      return TOKENS.find(({ id }) => id === girou?.giro.token)?.raridade;
+    };
+    expect(CHANCES_DA_ROLETA.mitica).toBe(0.00001);
+    expect(giro(0.0000099)).toBe('mitica');
+    expect(giro(0.0000101)).toBe('lendaria');
+    expect(giro(0.0051)).toBe('epica');
+    expect(giro(0.06)).toBe('rara');
+    expect(giro(0.3)).toBe('comum');
+    // Nem 1.000 giros seguidos sem sorte trazem um especial.
+    let piloto = { ...pilotoNovo(), trofeus: 1000 };
+    while (piloto.trofeus > 0) piloto = girarRoleta(piloto, () => 0.9)?.piloto as typeof piloto;
+    expect(piloto.tokens.senna).toBeUndefined();
   });
 
-  it('o Senna só vale na chuva', () => {
+  it('todo mundo tem o Novato, que não sai na roleta', () => {
+    expect(pilotoDe({ piloto: { trofeus: 0, tokens: {} } }).tokens).toEqual({ novato: 1 });
+    expect(bonusDoToken(pilotoNovo(), false)).toEqual({ reta: 1 });
+    const sorteados = Array.from(
+      { length: 200 },
+      (_, k) => girarRoleta({ ...pilotoNovo(), trofeus: 1 }, () => 0.25 + k * 0.00374)?.giro.token,
+    );
+    expect(sorteados).not.toContain('novato');
+  });
+
+  it('o Senna vale sempre, e mais na chuva', () => {
     const piloto = { ...pilotoNovo(), tokens: { senna: 2, norris: 1 }, emUso: 'senna' };
-    expect(bonusDoToken(piloto, false)).toEqual({});
+    expect(bonusDoToken(piloto, false)).toEqual({ curva: 7 });
     expect(bonusDoToken(piloto, true)).toEqual({ curva: 11 });
     expect(bonusDoToken({ ...piloto, emUso: 'norris' }, false)).toEqual({ reta: 3 });
     expect(bonusDoToken({ ...piloto, emUso: 'hamilton' }, true)).toEqual({});

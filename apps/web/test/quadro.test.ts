@@ -2,11 +2,7 @@ import { IDS_DOS_CIRCUITOS, type VoltaDaCorrida } from '@drs/contracts';
 import { describe, expect, it } from 'vitest';
 import { faseDoSafetyCar } from '../src/features/corrida/ao-vivo/desenhar';
 import { janelaDoDrs, temDueloDeDrs } from '../src/features/corrida/ao-vivo/duelo';
-import {
-  gridDaPista,
-  quadroDaCorrida,
-  quadroDaVoltaRapida,
-} from '../src/features/corrida/ao-vivo/quadro';
+import { gridDaPista, quadroDaCorrida } from '../src/features/corrida/ao-vivo/quadro';
 import {
   fimDoRelogio,
   ordemNaTela,
@@ -108,8 +104,12 @@ describe('quadro único da corrida', () => {
         expect(quadro.posicoes).toEqual(antigo.posicoes);
         expect(quadro.ordem).toEqual(antigo.ordemAgora);
         expect(quadro.chuva).toBe(antigo.chuva);
-        expect(quadro.bandeira).toBe(antigo.bandeira);
-        expect(quadro.trecho).toBe(antigo.trecho);
+        // A bandeira é a mesma, mas só aparece na hora do incidente (ver acontecimentos.test).
+        if (quadro.bandeira !== antigo.bandeira)
+          expect([quadro.bandeira, antigo.bandeira]).toContain('verde');
+        // Entre duas amarelas seguidas, o trecho é o do incidente que já aconteceu.
+        else if (voltas[Math.floor(antigo.lider)]?.bandeira !== 'amarela')
+          expect(quadro.trecho).toBe(antigo.trecho);
         expect(quadro.lider).toBe(antigo.lider);
         expect(quadro.safetyCar?.fase).toBe(antigo.safetyCar);
         expect(quadro.drsAtivo).toBe(antigo.drs);
@@ -162,15 +162,6 @@ describe('quadro único da corrida', () => {
       quadro.carros.filter((carro) => carro.ativo && !carro.noBox).every((c) => c.kmh > 0),
     ).toBe(true);
     expect(quadro.volta).toBeGreaterThanOrEqual(4);
-  });
-
-  it('a volta rápida da classificação: quem está na pista e quem já cruzou', () => {
-    const { naPista, progresso, cruzaram } = quadroDaVoltaRapida([5, 2, 9, 4], 1200, 500, 1000);
-    expect(cruzaram).toEqual([5]);
-    expect(naPista).toEqual([2, 9]);
-    expect(progresso.get(2)).toBeCloseTo(0.7);
-    expect(progresso.get(9)).toBeCloseTo(0.2);
-    expect(progresso.has(4)).toBe(false);
   });
 });
 

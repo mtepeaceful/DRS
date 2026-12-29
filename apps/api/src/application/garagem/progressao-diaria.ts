@@ -7,14 +7,20 @@ import {
   chaveDaPeca,
   contratosDoDia,
   diaDaCorrida,
+  diaDoSenna,
   estadoDaVaga,
-  type EstadoDoPilotoDTO,
+  type AtributoDoPiloto,
+  equiparToken,
+  subirAtributo,
+  tirarToken,
   girarRoleta,
   type GiroDTO,
   type IdDaCategoria,
   type InventarioDTO,
   NIVEL_MAXIMO_DA_PECA,
+  MISSOES_CUMPRIDAS,
   nivelDoXp,
+  nivelQueLibera,
   oficinaDe,
   painelDiario,
   type PainelDiarioDTO,
@@ -26,7 +32,6 @@ import {
   type PremioDoCheckIn,
   type PremioDoEvento,
   podeUsarVisual,
-  projetosDoEvento,
   proximoBauGratis,
   rankDosPontos,
   reivindicarRecompensaDiaria,
@@ -38,7 +43,15 @@ import {
 import type { Carteira } from '../ports/carteira-repository.js';
 import type { CorridaRepository } from '../ports/corrida-repository.js';
 import { ErroDaGaragem } from './erro-da-garagem.js';
-import { type CarteiraNaHora, type Loja, segurarNoTeto, semCreditos, sorteSegura } from './loja.js';
+import {
+  comTrofeus,
+  type CarteiraNaHora,
+  conferirEspaco,
+  type Loja,
+  receberAbertura,
+  semCreditos,
+  sorteSegura,
+} from './loja.js';
 
 /** O que uma ação muda: a carteira nova e, se for o caso, o baú aberto e o prêmio. */
 export interface Resultado {
@@ -48,17 +61,19 @@ export interface Resultado {
   giro: GiroDTO | null;
 }
 
+type Mudanca = (
+  atual: CarteiraNaHora,
+  agora: number,
+  /** Para tudo se o inventário está cheio. */
+  precisaDeEspaco: () => void,
+) => Partial<Resultado> & { carteira: Carteira };
+
 interface Opcoes {
   godMode: boolean;
 }
 
 function erro(codigo: string, mensagem: string) {
   return new ErroDaGaragem(409, codigo, mensagem);
-}
-
-function comTrofeus(inventario: InventarioDTO, quantos: number): InventarioDTO {
-  const piloto = pilotoDe(inventario);
-  return { ...inventario, piloto: { ...piloto, trofeus: piloto.trofeus + quantos } };
 }
 
 function comFragmentos(inventario: InventarioDTO, quantos: number): InventarioDTO {
@@ -81,7 +96,8 @@ export class ProgressaoDiaria {
   ) {}
 
   /** O que já foi feito hoje na pista, por contrato. */
-  private async naPista(usuarioId: string): Promise<Record<string, number>> {
+  private async naPista(usuarioId: string): Promise<Readonly<Record<string, number>>> {
+    if (await this.loja.emGodMode(usuarioId)) return MISSOES_CUMPRIDAS;
     const missoes = (await this.corridas?.progresso(usuarioId))?.missoes;
 
     return missoes?.dia === diaDaCorrida(new Date(this.loja.agora())) ? (missoes.feito ?? {}) : {};
@@ -89,36 +105,45 @@ export class ProgressaoDiaria {
 
   async painel(usuarioId: string): Promise<PainelDiarioDTO> {
     const [{ inventario }, naPista] = await Promise.all([
-      this.loja.carteira(usuarioId),
+      this.loja.guardada(usuarioId),
       this.naPista(usuarioId),
     ]);
 
     return painelDiario(inventario, naPista, { usuario: usuarioId, agora: this.loja.agora() });
   }
 
-  /** Muda a carteira e, se a ação abrir um baú, segura no teto as raridades novas. */
-  private async agir(
+  /** Muda a carteira (o que não põe peça no inventário). */
+  private agir(usuarioId: string, mudar: Mudanca, opcoes?: { comTudo?: boolean }) {
+    return this.receber(usuarioId, false, mudar, opcoes);
+  }
+
+  /** Muda a carteira com algo que ocupa o inventário: um baú só abre com espaço. */
+  private async receber(
     usuarioId: string,
-    mudar: (atual: CarteiraNaHora, agora: number) => Partial<Resultado> & { carteira: Carteira },
+    godMode: boolean,
+    mudar: Mudanca,
+    opcoes?: { comTudo?: boolean },
   ): Promise<Resultado> {
     const vagas = await this.loja.vagas(usuarioId);
 
-    return this.loja.alterar<Resultado>(usuarioId, (atual) => {
-      const {
-        carteira,
-        abertura = null,
-        premio = null,
-        giro = null,
-      } = mudar(atual, this.loja.agora());
-      if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
+    return this.loja.alterar<Resultado>(
+      usuarioId,
+      (atual) => {
+        const precisaDeEspaco = () => conferirEspaco(atual.inventario, vagas, godMode);
+        const {
+          carteira,
+          abertura = null,
+          premio = null,
+          giro = null,
+        } = mudar(atual, this.loja.agora(), precisaDeEspaco);
+        if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
 
-      const seguro = segurarNoTeto(vagas, atual.inventario, carteira.inventario, abertura);
-      const nova = { ...carteira, inventario: seguro.inventario };
-      return {
-        carteira: nova,
-        resultado: { carteira: nova, abertura: seguro.abertura, premio, giro },
-      };
-    });
+        precisaDeEspaco();
+        const recebida = receberAbertura(vagas, atual.inventario, carteira, abertura);
+        return { carteira: recebida.carteira, resultado: { ...recebida, premio, giro } };
+      },
+      opcoes,
+    );
   }
 
   /** Abre o baú com a carta bônus da liga em que ele foi ganho (ou da liga de agora). */
@@ -126,18 +151,18 @@ export class ProgressaoDiaria {
     { pontos }: Carteira,
     inventario: InventarioDTO,
     bau: Bau,
-    { liga, deEvento = 0 }: { liga?: Categoria | undefined; deEvento?: number } = {},
+    { liga, sorteDoDia = false }: { liga?: Categoria | undefined; sorteDoDia?: boolean } = {},
   ) {
     return abrirBauDaLiga(inventario, bau, this.sortear, {
       liga: liga ?? rankDosPontos(pontos),
-      deEvento,
+      sorteDoDia,
       pronto: this.loja.pronto,
     });
   }
 
   /** O check-in de hoje: créditos, fragmentos ou um baú que abre na hora. */
-  reivindicarRecompensaDiaria(usuarioId: string) {
-    return this.agir(usuarioId, (atual, agora) => {
+  reivindicarRecompensaDiaria(usuarioId: string, godMode = false) {
+    return this.receber(usuarioId, godMode, (atual, agora) => {
       const { diario } = atual.inventario;
       const resgate = reivindicarRecompensaDiaria(diario.checkIn, agora);
       if (!resgate) throw erro('JA_RESGATOU_HOJE', 'O prêmio de hoje já é seu. Volte amanhã!');
@@ -170,20 +195,24 @@ export class ProgressaoDiaria {
   async abrirBau(usuarioId: string, pedido: PedidoDeBauDTO, opcoes: Opcoes): Promise<Resultado> {
     if (pedido.tipo === 'vaga') return this.abrirVaga(usuarioId, pedido, opcoes);
     if (pedido.tipo === 'guardado') {
-      return { ...(await this.loja.abrirBau(usuarioId, this.sortear)), premio: null, giro: null };
+      return {
+        ...(await this.loja.abrirBau(usuarioId, this.sortear, opcoes.godMode)),
+        premio: null,
+        giro: null,
+      };
     }
     if (pedido.tipo === 'diamante') return this.abrirDiamante(usuarioId, opcoes);
 
     const { tipo } = pedido;
     const naPista = await this.naPista(usuarioId);
 
-    return this.agir(usuarioId, (atual, agora) => {
+    return this.receber(usuarioId, opcoes.godMode, (atual, agora) => {
       const aberto = this.abrir(
         atual,
         this.usarBauDaHora(tipo, atual.inventario, naPista, agora),
         tipo,
-        // Nos dias do Senna, o baú grátis traz projetos a mais.
-        { deEvento: tipo === 'diario' ? projetosDoEvento(diaDaCorrida(new Date(agora))) : 0 },
+        // Nos dias do Senna, o baú grátis tem mais chance de carro lendário.
+        { sorteDoDia: tipo === 'diario' && diaDoSenna(diaDaCorrida(new Date(agora))) },
       );
       return { carteira: { ...atual, inventario: aberto.inventario }, abertura: aberto.abertura };
     });
@@ -193,7 +222,7 @@ export class ProgressaoDiaria {
   private usarBauDaHora(
     tipo: Exclude<BauDaHora, 'guardado' | 'diamante'>,
     inventario: CarteiraNaHora['inventario'],
-    naPista: Record<string, number>,
+    naPista: Readonly<Record<string, number>>,
     agora: number,
   ): InventarioDTO {
     const { diario } = inventario;
@@ -220,7 +249,7 @@ export class ProgressaoDiaria {
 
   /** Compra e abre o baú diamante, que também traz um troféu. */
   private abrirDiamante(usuarioId: string, { godMode }: Opcoes) {
-    return this.agir(usuarioId, (atual) => {
+    return this.receber(usuarioId, godMode, (atual) => {
       const preco = godMode ? 0 : PRECO_DO_DIAMANTE;
       if (atual.creditos < preco) throw semCreditos();
 
@@ -237,8 +266,8 @@ export class ProgressaoDiaria {
   }
 
   /** Pega o próximo prêmio do evento da semana. */
-  pegarEvento(usuarioId: string) {
-    return this.agir(usuarioId, (atual, agora) => {
+  pegarEvento(usuarioId: string, godMode = false) {
+    return this.receber(usuarioId, godMode, (atual, agora) => {
       const pego = pegarPremioDoEvento(atual.inventario.diario, agora);
       if (!pego) throw erro('EVENTO_AINDA_NAO', 'Falta correr mais para pegar este prêmio.');
 
@@ -267,9 +296,13 @@ export class ProgressaoDiaria {
   }
 
   /** Gira a roleta dos pilotos com um troféu. */
-  girar(usuarioId: string) {
+  girar(usuarioId: string, { godMode }: Opcoes) {
     return this.agir(usuarioId, (atual) => {
-      const girou = girarRoleta(pilotoDe(atual.inventario), this.sortear);
+      const antes = pilotoDe(atual.inventario);
+      const girou = girarRoleta(
+        godMode ? { ...antes, trofeus: antes.trofeus + 1 } : antes,
+        this.sortear,
+      );
       if (!girou) throw erro('SEM_TROFEU', 'Você não tem troféu. Eles saem no evento da semana.');
 
       const { piloto, giro } = girou;
@@ -283,26 +316,57 @@ export class ProgressaoDiaria {
     });
   }
 
-  /** Escolhe o token que corre (null: nenhum). */
-  usarToken(usuarioId: string, token: string | null) {
-    return this.agir(usuarioId, (atual) => {
-      const piloto: EstadoDoPilotoDTO = { ...pilotoDe(atual.inventario) };
-      if (token !== null && !Object.hasOwn(piloto.tokens, token)) {
-        throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
-      }
+  private async nivel(usuarioId: string) {
+    const [progresso, godMode] = await Promise.all([
+      this.corridas?.progresso(usuarioId),
+      this.loja.emGodMode(usuarioId),
+    ]);
+    return nivelQueLibera(godMode, nivelDoXp(progresso?.xp ?? 0).nivel);
+  }
 
-      if (token === null) delete piloto.emUso;
-      else piloto.emUso = token;
+  /** Põe um token num slot ou tira o que está nele (token null). */
+  async usarToken(usuarioId: string, token: string | null, slot?: number) {
+    const nivel = await this.nivel(usuarioId);
+
+    return this.agir(
+      usuarioId,
+      (atual) => {
+        const antes = pilotoDe(atual.inventario);
+        if (token !== null && !Object.hasOwn(antes.tokens, token)) {
+          throw erro('NAO_TEM_O_TOKEN', 'Você ainda não tem esse token.');
+        }
+
+        const piloto =
+          token === null ? tirarToken(antes, slot) : equiparToken(antes, nivel, token, slot);
+        if (!piloto) throw erro('SLOT_FECHADO', 'Esse lugar abre num nível mais alto.');
+        return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
+      },
+      { comTudo: true },
+    );
+  }
+
+  /** Gasta pontos para subir 1 num atributo do piloto (null: devolve todos os pontos). */
+  async subirAtributo(usuarioId: string, atributo: AtributoDoPiloto | null) {
+    const nivel = await this.nivel(usuarioId);
+
+    return this.agir(usuarioId, (atual) => {
+      const antes = pilotoDe(atual.inventario);
+      const pontos = atributo === null ? {} : subirAtributo(nivel, antes.pontos ?? {}, atributo);
+      if (!pontos) throw erro('FALTAM_PONTOS', 'Faltam pontos. Suba de nível para ganhar mais.');
+      const piloto = { ...antes, pontos };
       return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
     });
   }
 
   /** Escolhe o título e a borda do perfil. */
   async usarVisual(usuarioId: string, visual: VisualDoPerfilDTO) {
-    const xp = (await this.corridas?.progresso(usuarioId))?.xp ?? 0;
+    const [nivel, godMode] = await Promise.all([
+      this.nivel(usuarioId),
+      this.loja.emGodMode(usuarioId),
+    ]);
 
     return this.agir(usuarioId, (atual) => {
-      if (!podeUsarVisual(visual, nivelDoXp(xp).nivel, atual.inventario)) {
+      if (!godMode && !podeUsarVisual(visual, nivel, atual.inventario)) {
         throw erro('VISUAL_NAO_GANHO', 'Você ainda não liberou esse título ou essa borda.');
       }
       return { carteira: { ...atual, inventario: { ...atual.inventario, visual } } };
@@ -320,7 +384,7 @@ export class ProgressaoDiaria {
   }
 
   private abrirVaga(usuarioId: string, { id, pagar = false }: PedidoDeBauDTO, { godMode }: Opcoes) {
-    return this.agir(usuarioId, (atual, agora) => {
+    return this.receber(usuarioId, godMode, (atual, agora) => {
       const { diario } = atual.inventario;
       const vaga = diario.vagas.find((item) => item?.id === id);
       if (!vaga) throw erro('SEM_BAU', 'Esse baú já foi aberto.');
@@ -373,7 +437,7 @@ export class ProgressaoDiaria {
   async comprarOfertaDiaria(usuarioId: string, ofertaId: string, { godMode }: Opcoes) {
     let cumpriuContrato = false;
 
-    const resultado = await this.agir(usuarioId, (atual) => {
+    const resultado = await this.receber(usuarioId, godMode, (atual, _agora, precisaDeEspaco) => {
       const { diario, pecas } = atual.inventario;
       const oferta = diario.loja?.ofertas.find(({ id }) => id === ofertaId);
       if (!diario.loja || !oferta) {
@@ -392,6 +456,8 @@ export class ProgressaoDiaria {
       if (oferta.tipo === 'cartas' && nivel === NIVEL_MAXIMO_DA_PECA) {
         throw erro('NIVEL_MAXIMO', 'A peça já está no nível máximo.');
       }
+
+      precisaDeEspaco();
 
       const preco = godMode ? 0 : oferta.preco;
       if (atual.creditos < preco) throw semCreditos();

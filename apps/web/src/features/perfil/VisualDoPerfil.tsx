@@ -49,7 +49,7 @@ export function MolduraDoPerfil({
 }
 
 /** O dono escolhe o título e a borda; o que falta mostra como ganhar. */
-export function EscolherVisual({ visual, inventario, nivel }: MeuVisual) {
+export function EscolherVisual({ visual, inventario, nivel, tudo }: MeuVisual) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const mensagem = useMensagemDaConta();
@@ -60,7 +60,7 @@ export function EscolherVisual({ visual, inventario, nivel }: MeuVisual) {
   }
 
   function falta(item: (typeof TITULOS)[number] | (typeof BORDAS)[number]) {
-    if (liberado(item, nivel, inventario)) return null;
+    if (tudo || liberado(item, nivel, inventario)) return null;
     return 'nivel' in item ? t.nivel(item.nivel) : COMO_GANHAR[idioma][item.feito];
   }
 

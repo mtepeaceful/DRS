@@ -97,7 +97,7 @@ beforeEach(() => {
 
 const PISTA_DO_DIA = pistaDoDia(diaDaCorrida(new Date()));
 const MANCHETE =
-  /^(Você venceu!|Pódio!|Top 10!|\+\d+ posiç(ão|ões)!|Na frente de .+!|Corrida completa!|Seu carro não terminou\.)$/;
+  /^(Você venceu!|Pódio!|Top 10!|\+\d+ posiç(ão|ões)!|Na frente de .+!|Corrida completa!|(?:Você bateu|Seu pneu estourou|Seu carro quebrou).*, volta \d+)$/;
 
 /** As escolhas da corrida rápida ficam atrás de "Personalizar". */
 async function personalizar(usuario: Usuario) {
@@ -150,9 +150,7 @@ describe('corrida de treino', () => {
       },
     );
     const resultado = manchete.closest('section') as HTMLElement;
-    expect(
-      within(resultado).getByText(/Você terminou em \d+º de 21|Seu carro não terminou/),
-    ).toBeVisible();
+    expect(within(resultado).getByText(/Você terminou em \d+º de 21|, volta \d+$/)).toBeVisible();
     expect(within(resultado).queryByText(/CR/)).toBeNull();
   }, 20_000);
 
@@ -174,6 +172,8 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByRole('radio', { name: 'Curta · 12 voltas' }));
     await usuario.click(screen.getByRole('radio', { name: 'Padrão · 35 voltas' }));
     await usuario.click(screen.getByRole('radio', { name: 'Macio' }));
+    await usuario.click(screen.getByRole('radio', { name: 'Iniciante' }));
+    await usuario.click(screen.getByRole('radio', { name: 'Lenda' }));
     await usuario.click(await screen.findByRole('button', { name: 'Largar' }));
 
     expect(corrida.pedidos.largada).toEqual({
@@ -185,6 +185,7 @@ describe('corrida de treino', () => {
       motor: 'normal',
       clima: 'pista',
       classificacao: false,
+      dificuldade: 'lenda',
     });
     await chegarNaCorrida(usuario, { classificacao: false });
     expect(corrida.pedidos.reacao).toEqual({ reacao: null, queimou: false });
@@ -348,6 +349,18 @@ describe('corrida de treino', () => {
     expect(await screen.findByRole('button', { name: 'Ver o ranking da semana' })).toBeVisible();
   }, 30_000);
 
+  it('o Espaço de quem larga tarde não pausa a corrida; o Esc pausa', async () => {
+    guardarNoNavegador();
+    const { usuario } = renderizar('/corrida');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Largar' }));
+    await chegarNaCorrida(usuario, { classificacao: false });
+    await usuario.keyboard(' ');
+    expect(screen.queryByRole('group', { name: 'Pausado' })).toBeNull();
+    await usuario.keyboard('{Escape}');
+    expect(await screen.findByRole('group', { name: 'Pausado' })).toBeVisible();
+  }, 20_000);
+
   it('sair pergunta antes: continuar fica na corrida; sair pausa e o cartão pergunta se quer voltar', async () => {
     conectar();
     const corrida = servidorDeCorrida({ circuito: 'monza', retomar: 3 });
@@ -439,7 +452,7 @@ describe('corrida de treino', () => {
     expect(screen.getByText('km/h')).toBeInTheDocument();
   }, 20_000);
 
-  it('a classificação: escolhas antes de cada sessão, o grid e as luzes da largada', async () => {
+  it('a classificação: escolhas antes de cada chance, o grid e as luzes da largada', async () => {
     conectar();
     localStorage.setItem('drs:largada-automatica', '0');
     const corrida = servidorDeCorrida({ circuito: 'monza' });
@@ -451,22 +464,24 @@ describe('corrida de treino', () => {
     await usuario.click(screen.getByRole('checkbox', { name: /Largar sem classificação/ }));
     await usuario.click(screen.getByRole('button', { name: 'Largar' }));
 
-    // Q1: sair tarde e volta no limite; o resto a equipe decide.
-    await usuario.click(await screen.findByRole('button', { name: 'Tarde' }));
-    await usuario.click(screen.getByRole('button', { name: 'No limite' }));
+    // Q1: esperar a segunda chance. Sem tempo marcado, nela só dá para sair.
+    expect(await screen.findByRole('img', { name: 'Pneu novo: 4 de 4 jogos' })).toBeVisible();
+    // Nas primeiras classificações, sem o vácuo e o rival: uma novidade por vez.
+    expect(screen.queryByText(/Rival do dia/)).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: /Esperar a 2ª chance/ }));
     expect(screen.getByRole('timer')).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Pronto' }));
     await waitFor(() =>
       expect(corrida.pedidos.classificacao[0]).toEqual({
-        saida: 'tarde',
-        volta: 'limite',
-        pneu: 'novo',
+        sair: false,
+        pneu: 'usado',
+        vacuo: null,
       }),
     );
     expect(await screen.findByRole('region', { name: 'Tempos do Q1' })).toBeVisible();
 
     await usuario.click(screen.getByRole('button', { name: 'Pular para o grid' }));
-    await waitFor(() => expect(corrida.pedidos.classificacao).toHaveLength(3));
+    await waitFor(() => expect(corrida.pedidos.classificacao).toHaveLength(6));
 
     // As luzes: aperte (Espaço) quando apagarem.
     expect(

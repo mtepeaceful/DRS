@@ -182,6 +182,35 @@ export const missaoSchema = z.object({
 
 export type MissaoDTO = z.infer<typeof missaoSchema>;
 
+/** XP de terminar: do último (ou abandono) ao vencedor. */
+export const XP_DO_RESULTADO = { primeiro: 80, ultimo: 15, abandono: 5 } as const;
+/** XP de cada volta sem erro, até este total por corrida. */
+export const XP_DA_VOLTA_LIMPA = { porVolta: 3, teto: 60 } as const;
+
+export function xpDoResultado(posicao: number, total: number, abandonou: boolean) {
+  const { primeiro, ultimo, abandono } = XP_DO_RESULTADO;
+  if (abandonou) return abandono;
+  const lugar = total > 1 ? (Math.min(total, Math.max(1, posicao)) - 1) / (total - 1) : 0;
+  return Math.round(primeiro - (primeiro - ultimo) * lugar);
+}
+
+/** As voltas em que o carro andou sem nenhum erro nem toque. */
+export function voltasLimpas(voltas: readonly VoltaDaCorrida[], carro: number) {
+  return voltas.slice(1).filter((volta) => {
+    const estado = volta.carros[carro];
+    if (!estado || estado.tempo === null || (estado.deslizes?.length ?? 0) > 0) return false;
+    return !volta.eventos.some(
+      (evento) =>
+        ['erro', 'dano', 'batida', 'toque'].includes(evento.tipo) &&
+        (evento.carro === carro || ('alvo' in evento && evento.alvo === carro)),
+    );
+  }).length;
+}
+
+export function xpDasVoltasLimpas(voltas: number) {
+  return Math.min(XP_DA_VOLTA_LIMPA.teto, voltas * XP_DA_VOLTA_LIMPA.porVolta);
+}
+
 /** O progresso de quem joga: nível, missões do dia e sequência. */
 export const progressoSchema = z.object({
   xp: z.number().int(),
@@ -211,6 +240,17 @@ export const recompensasDaCorridaSchema = z.object({
   combo: z.number().int(),
   xp: z.number().int(),
   creditos: z.number().int(),
+  /** XP pela posição e pelas voltas sem erro. */
+  resultado: z.object({ xp: z.number().int() }).optional(),
+  limpas: z.object({ voltas: z.number().int(), xp: z.number().int() }).optional(),
+  /** O que o nível novo abriu: pontos do piloto e slots. E os troféus ganhos. */
+  piloto: z
+    .object({
+      pontos: z.number().int(),
+      slots: z.number().int(),
+      trofeus: z.number().int(),
+    })
+    .optional(),
   /** Missões cumpridas nesta corrida. */
   missoes: z.array(z.enum(IDS_DAS_MISSOES as [IdDaMissao, ...IdDaMissao[]])),
   /** Bônus da sequência (primeira corrida do dia). */

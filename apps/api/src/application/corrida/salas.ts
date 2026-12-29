@@ -6,7 +6,9 @@ import {
   type CarroNaTela,
   animacaoDaSessao,
   type CircuitoDaCorrida,
+  type AcaoNaVolta,
   Classificacao,
+  type ResultadoDaSessao,
   type Composto,
   type ConfiguracaoDaSalaDTO,
   CorridaAoVivo,
@@ -26,6 +28,7 @@ import {
   type EstadoDaSalaDTO,
   type FaseDaSala,
   type FimDaCorridaDTO,
+  type InventarioDTO,
   JANELA_DA_REACAO,
   juntarDecisao,
   semAParada,
@@ -45,7 +48,7 @@ import {
 } from '@drs/contracts';
 import { ErroDaGaragem } from '../garagem/erro-da-garagem.js';
 import type { LargadaGuardada } from '../ports/corrida-repository.js';
-import type { Corridas, Relogio } from './corridas.js';
+import { comOPiloto, type Corridas, type Relogio } from './corridas.js';
 
 /** Os tempos da classificação e das luzes na sala, em ms (menores nos testes). */
 export interface TemposDaSala {
@@ -336,11 +339,7 @@ export class Salas {
         // No meio da preparação: o que está aberto agora (a escolha ou as luzes).
         const { preparo } = corrida;
         if (preparo.etapa === 'classificacao' && preparo.decidindo) {
-          conexao.enviar({
-            tipo: 'decidir',
-            sessao: preparo.classificacao.sessoes.length,
-            prazo: TEMPO_PARA_DECIDIR,
-          });
+          conexao.enviar(this.horaDeDecidir(preparo.classificacao, indice));
         } else if (preparo.etapa === 'luzes') {
           conexao.enviar({ tipo: 'luzes' });
           if (preparo.apagouEm !== null) conexao.enviar({ tipo: 'apagar' });
@@ -433,7 +432,11 @@ export class Salas {
         return;
       }
       case 'classificacao': {
-        this.escolherNaClassificacao(sala, jogador, mensagem.sessao, mensagem.decisao);
+        this.escolherNaClassificacao(sala, jogador, mensagem.passo, mensagem.decisao);
+        return;
+      }
+      case 'acao': {
+        this.agirNaVolta(sala, jogador, mensagem.passo, mensagem.acao);
         return;
       }
       case 'reacao': {
@@ -567,7 +570,9 @@ export class Salas {
         naoPronto.apelido,
       );
     }
+    const inventarios = new Map<string, InventarioDTO>();
     for (const jogador of sala.jogadores) {
+      inventarios.set(jogador.usuarioId, await this.corridas.inventarioDe(jogador.usuarioId));
       try {
         await this.corridas.conferirLimiteDoDia(jogador.usuarioId);
       } catch {
@@ -597,14 +602,24 @@ export class Salas {
     const semente = novaSemente(this.relogio.sortear);
     const voltas = voltasDaCorrida(sala.configuracao.circuito, sala.configuracao.tamanho);
     const clima = sala.configuracao.clima;
-    const climaDaLargada = climasDaCorrida(semente, circuito, voltas, clima)[0] ?? 'seco';
+    const climas = climasDaCorrida(semente, circuito, voltas, clima);
+    const climaDaLargada = climas[0] ?? 'seco';
+    const chove = climas.some((daVolta) => daVolta !== 'seco');
 
     const carros: CarroNaLargada[] = [];
     const tela: CarroNaTela[] = [];
     const indices = new Map<string, number>();
     const apelidos = new Map<string, string>();
     for (const jogador of sala.jogadores) {
-      const carro = paraLargada(jogador.largada as CarroNaCorrida, jogador.pneu, jogador.motor);
+      const carro = paraLargada(
+        comOPiloto(
+          jogador.largada as CarroNaCorrida,
+          inventarios.get(jogador.usuarioId) ?? null,
+          chove,
+        ),
+        jogador.pneu,
+        jogador.motor,
+      );
       indices.set(jogador.usuarioId, carros.length);
       apelidos.set(jogador.usuarioId, jogador.apelido);
       carros.push(carro);
@@ -621,7 +636,7 @@ export class Salas {
       tela.push(oficial.tela);
     }
 
-    const largada: LargadaGuardada = { grid: null, reacoes: {} };
+    const largada: LargadaGuardada = { grid: null, reacoes: {}, facil: true };
     const jogadores = [...indices.values()];
     const pedido = { semente, circuito, voltas, carros, clima, jogadores };
     const motor = new CorridaAoVivo(pedido);
@@ -677,7 +692,8 @@ export class Salas {
       carros: corrida.carros,
       clima: corrida.clima,
       ...(largada.grid ? { grid: largada.grid } : {}),
-      luzes: { reacoes: largada.reacoes },
+      ...(largada.jogos ? { jogosGuardados: largada.jogos } : {}),
+      luzes: { reacoes: largada.reacoes, facil: largada.facil },
       jogadores: [...corrida.indices.values()],
     };
   }
@@ -704,12 +720,25 @@ export class Salas {
     preparo.decisoes.clear();
     preparo.respondidas.clear();
     preparo.decidindo = true;
-    this.paraTodos(sala, {
+    for (const jogador of sala.jogadores) {
+      const mensagem = this.horaDeDecidir(
+        preparo.classificacao,
+        corrida.indices.get(jogador.usuarioId) ?? -1,
+      );
+      for (const conexao of jogador.conexoes) conexao.enviar(mensagem);
+    }
+    // Com todos os jogadores fora da disputa, ninguém tem o que escolher.
+    const espera = this.quemDecide(sala, corrida).length > 0 ? this.tempos.decidir : 0;
+    this.esperar(sala, corrida, espera, () => this.correrSessao(sala, corrida));
+  }
+
+  private horaDeDecidir(classificacao: Classificacao, indice: number): MensagemDaSala {
+    return {
       tipo: 'decidir',
-      sessao: preparo.classificacao.sessoes.length,
+      passo: classificacao.passo,
       prazo: TEMPO_PARA_DECIDIR,
-    });
-    this.esperar(sala, corrida, this.tempos.decidir, () => this.correrSessao(sala, corrida));
+      previa: classificacao.previa(indice),
+    };
   }
 
   /** Quem ainda disputa a sessão e está conectado (as escolhas que a sessão espera). */
@@ -724,14 +753,14 @@ export class Salas {
   private escolherNaClassificacao(
     sala: Sala,
     jogador: Jogador,
-    sessao: number,
+    passo: number,
     decisao: DecisaoDaClassificacao | null,
   ) {
     const corrida = sala.corrida;
     if (!corrida || corrida.preparo.etapa !== 'classificacao') return;
     const { preparo } = corrida;
     const indice = corrida.indices.get(jogador.usuarioId);
-    if (indice === undefined || sessao !== preparo.classificacao.sessoes.length) return;
+    if (indice === undefined || passo !== preparo.classificacao.passo) return;
     if (!preparo.decidindo) return;
 
     preparo.respondidas.add(indice);
@@ -750,18 +779,42 @@ export class Salas {
     preparo.decidindo = false;
 
     const resultado = preparo.classificacao.proximaSessao(new Map(preparo.decisoes));
+    this.mandarAChance(sala, corrida, resultado);
+
+    const terminou = preparo.classificacao.terminou;
+    const naPista = resultado.tempos.filter((item) => item.volta !== null).length;
+    this.esperar(sala, corrida, this.tempos.sessao(naPista), () =>
+      terminou ? this.acenderAsLuzes(sala, corrida) : this.abrirSessao(sala, corrida),
+    );
+  }
+
+  /** O resultado da chance para todos (de novo quando a ação de alguém muda os tempos). */
+  private mandarAChance(sala: Sala, corrida: CorridaDaSala, resultado: ResultadoDaSessao) {
+    const { classificacao } = corrida.preparo;
     let largada = null;
-    if (preparo.classificacao.terminou) {
-      preparo.largada.grid = preparo.classificacao.grid();
+    if (classificacao.terminou) {
+      this.gridDaClassificacao(corrida);
       corrida.motor = new CorridaAoVivo(this.pedidoDa(corrida));
       largada = corrida.motor.largada();
     }
-    this.paraTodos(sala, { tipo: 'sessao', sessao: resultado, largada });
+    const passo = classificacao.passo - 1;
+    this.paraTodos(sala, { tipo: 'sessao', passo, sessao: resultado, largada });
+  }
 
-    const terminou = preparo.classificacao.terminou;
-    this.esperar(sala, corrida, this.tempos.sessao(resultado.tempos.length), () =>
-      terminou ? this.acenderAsLuzes(sala, corrida) : this.abrirSessao(sala, corrida),
-    );
+  private gridDaClassificacao({ preparo }: CorridaDaSala) {
+    preparo.largada.grid = preparo.classificacao.grid();
+    preparo.largada.jogos = preparo.classificacao.jogosGuardados();
+  }
+
+  /** A bateria e a freada de um jogador, com a volta dele ainda na pista. */
+  private agirNaVolta(sala: Sala, jogador: Jogador, passo: number, acao: AcaoNaVolta) {
+    const corrida = sala.corrida;
+    if (!corrida || corrida.preparo.etapa !== 'classificacao') return;
+    const { decidindo, classificacao } = corrida.preparo;
+    const indice = corrida.indices.get(jogador.usuarioId);
+    if (indice === undefined || decidindo || passo !== classificacao.passo - 1) return;
+    const resultado = classificacao.agir(indice, acao);
+    if (resultado) this.mandarAChance(sala, corrida, resultado);
   }
 
   /** As luzes acendem na tela de todos e apagam num tempo sorteado aqui. */
@@ -811,9 +864,7 @@ export class Salas {
     if (preparo.etapa === 'corrida') return;
     if (preparo.espera) clearTimeout(preparo.espera);
     preparo.espera = null;
-    if (!preparo.classificacao.terminou) {
-      preparo.largada.grid = preparo.classificacao.grid();
-    }
+    if (!preparo.classificacao.terminou) this.gridDaClassificacao(corrida);
     for (const indice of corrida.indices.values()) {
       if (!(String(indice) in preparo.largada.reacoes)) preparo.largada.reacoes[indice] = null;
     }
@@ -825,7 +876,7 @@ export class Salas {
       return {
         carro,
         reacao: reacao !== null && reacao < 0 ? null : reacao,
-        ...efeitoDaReacao(reacao),
+        ...efeitoDaReacao(reacao, preparo.largada.facil ?? false),
       };
     });
     this.paraTodos(sala, { tipo: 'reacoes', reacoes, largada });
@@ -847,7 +898,7 @@ export class Salas {
       preparacao: {
         classificacao: corrida.preparo.etapa === 'classificacao',
         luzes: corrida.preparo.etapa !== 'corrida',
-        sessao: corrida.preparo.classificacao.sessoes.length,
+        passo: corrida.preparo.classificacao.passo,
       },
     };
   }
@@ -1000,6 +1051,7 @@ export class Salas {
         jogadores,
         porCarro: corrida.porCarro,
         chegada: corrida.motor.chegada,
+        historico: corrida.motor.historico,
         largada: corrida.preparo.largada,
       })
       .catch(() => new Map<string, FimDaCorridaDTO>());

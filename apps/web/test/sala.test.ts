@@ -87,7 +87,7 @@ describe('preparação da corrida na sala', () => {
   it('escolhas, sessões, luzes e reações chegam pela sala, no ritmo do servidor', async () => {
     const mandadas: MensagemParaASala[] = [];
     const fonte = new FonteDaSala(
-      { ...corrida, preparacao: { classificacao: true, luzes: true, sessao: 0 } },
+      { ...corrida, preparacao: { classificacao: true, luzes: true, passo: 0 } },
       (mensagem) => mandadas.push(mensagem),
     );
     const preparacao = fonte.preparacao;
@@ -96,25 +96,44 @@ describe('preparação da corrida na sala', () => {
 
     // A escolha só abre quando o servidor manda.
     let abriu = false;
-    const espera = preparacao.esperarADecisao(0).then(() => {
+    const espera = preparacao.esperarADecisao(0).then((previa) => {
       abriu = true;
+      return previa;
     });
     await Promise.resolve();
     expect(abriu).toBe(false);
-    fonte.receberPreparacao({ tipo: 'decidir', sessao: 0, prazo: 8 });
-    await espera;
+    fonte.receberPreparacao({ tipo: 'decidir', passo: 0, prazo: 10, previa: null });
+    expect(await espera).toBeNull();
 
-    const escolha = { saida: 'tarde', volta: 'segura', pneu: 'novo' } as const;
+    const escolha = { sair: true, pneu: 'novo', vacuo: null } as const;
     const sessao = preparacao.classificar(0, escolha);
-    expect(mandadas.at(-1)).toEqual({ tipo: 'classificacao', sessao: 0, decisao: escolha });
-    const resultado = { sessao: 'Q1' as const, tempos: [], eliminados: [], vermelha: false };
-    fonte.receberPreparacao({ tipo: 'sessao', sessao: resultado, largada: null });
+    expect(mandadas.at(-1)).toEqual({ tipo: 'classificacao', passo: 0, decisao: escolha });
+    const resultado = {
+      sessao: 'Q1' as const,
+      chance: 1,
+      tempos: [],
+      eliminados: [],
+      estrago: null,
+    };
+    fonte.receberPreparacao({ tipo: 'sessao', passo: 0, sessao: resultado, largada: null });
     expect((await sessao).sessao).toEqual(resultado);
+
+    // A sua ação vai para a sala; os tempos refeitos chegam para quem está ouvindo.
+    const refeitos: number[] = [];
+    const parar = preparacao.ouvirTempos((passo) => refeitos.push(passo));
+    const acao = { bateria: 0.4, freada: 0 };
+    await preparacao.agir(0, acao);
+    expect(mandadas.at(-1)).toEqual({ tipo: 'acao', passo: 0, acao });
+    fonte.receberPreparacao({ tipo: 'sessao', passo: 0, sessao: resultado, largada: null });
+    parar();
+    fonte.receberPreparacao({ tipo: 'sessao', passo: 0, sessao: resultado, largada: null });
+    expect(refeitos).toEqual([0]);
 
     // Depois do Q3, a largada muda (o grid da classificação).
     const nova = { ...volta(0), ordem: [1, 0] };
     fonte.receberPreparacao({
       tipo: 'sessao',
+      passo: 5,
       sessao: { ...resultado, sessao: 'Q3' },
       largada: nova,
     });

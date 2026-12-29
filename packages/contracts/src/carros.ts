@@ -20,7 +20,7 @@ import {
   REGRAS_DAS_EQUIPES,
 } from './garagem.js';
 import { abrirBau, type AberturaDTO, type CartaAbertaDTO, oficinaDe } from './oficina.js';
-import { type Bau, DADOS_DA_RARIDADE, type Raridade } from './raridade.js';
+import { type Bau, DADOS_DA_RARIDADE, type Raridade, valeNaGarantia } from './raridade.js';
 import { veiculoPronto } from './veiculos.js';
 
 /**
@@ -54,8 +54,6 @@ export interface CarroDoJogo {
   equipe?: string;
   /** A equipe de 2026 que dá as regras de peças e a força (vai em `base` do carro guardado). */
   regra: string;
-  /** Quantos projetos montam o carro (só os lendários). */
-  projetos?: number;
 }
 
 function carroDaLiga(categoria: Exclude<Categoria, 'F1'>): CarroDoJogo {
@@ -76,7 +74,7 @@ function carroDaLiga(categoria: Exclude<Categoria, 'F1'>): CarroDoJogo {
 }
 
 /** O lendário iguala a melhor base de 2026 e nunca passa dela: é mais bonito, não mais rápido. */
-function lendario(nome: string, veiculo: string, raridade: Raridade, projetos: number) {
+function lendario(nome: string, veiculo: string, raridade: Raridade) {
   return {
     id: `carro:${veiculo}`,
     nome,
@@ -89,7 +87,6 @@ function lendario(nome: string, veiculo: string, raridade: Raridade, projetos: n
     tecnologia: 3,
     origem: 'bau',
     regra: 'mclaren',
-    projetos,
   } satisfies CarroDoJogo;
 }
 
@@ -132,11 +129,10 @@ export const CARROS: readonly CarroDoJogo[] = [
     equipe: id,
     regra: id,
   })),
-  // Na ordem em que os projetos montam: do mais fácil ao prêmio máximo.
-  lendario('Lotus 98T do Senna', 'senna-lotus-98t', 'lendaria', 25),
-  lendario('Williams FW16 do Senna', 'senna-fw16', 'lendaria', 35),
-  lendario('McLaren MP4/4 do Senna', 'senna-mp4-4', 'lendaria', 45),
-  lendario('McLaren MP4/5 do Senna', 'senna-mp4-5', 'mitica', 60),
+  lendario('Lotus 98T do Senna', 'senna-lotus-98t', 'lendaria'),
+  lendario('Williams FW16 do Senna', 'senna-fw16', 'lendaria'),
+  lendario('McLaren MP4/4 do Senna', 'senna-mp4-4', 'lendaria'),
+  lendario('McLaren MP4/5 do Senna', 'senna-mp4-5', 'mitica'),
   historico('McLaren MCL39 (2025)', 'historico-mcl39'),
   historico('Red Bull RB19 (2023)', 'historico-rb19'),
   historico('Aston Martin AMR23 (2023)', 'historico-amr23'),
@@ -366,11 +362,14 @@ export function quemCorre(
     divisao,
     categoria,
     inventario,
+    livre = false,
     pronto = veiculoPronto,
   }: {
     divisao?: DivisaoDaCarreira;
     categoria?: Categoria;
     inventario?: InventarioDTO;
+    /** O god mode da conta está ligado. */
+    livre?: boolean | undefined;
     pronto?: Pronto;
   } = {},
 ): QuemCorre {
@@ -381,7 +380,7 @@ export function quemCorre(
   const daLiga = carroEscalado(garagem, rank, { liga, pronto }) ?? f1DaEscola(inventario);
   if (!carro) return { carro: daLiga };
   // O god mode corre com o que quiser, onde quiser.
-  if (!doJogo || carro.godMode) return { carro };
+  if (!doJogo || carro.godMode || livre) return { carro };
 
   const situacao = situacaoNaPista(doJogo, rank, modo, { ...(divisao ? { divisao } : {}), pronto });
   if (!situacao.podeCorrer && situacao.motivo === 'rank-baixo' && doJogo.origem === 'bau') {
@@ -467,25 +466,38 @@ export function pontosComACarreira(pontos: number, divisao: DivisaoDaCarreira) {
 /* ------------------------------ Bônus dos baús ------------------------------ */
 
 /**
- * O bônus é uma segunda carta que às vezes sai junto da peça. As chances e
- * garantias do baú não mudam; só o bônus melhora com a liga.
+ * O bônus é uma carta a mais que às vezes sai no baú: um carro inteiro ou um
+ * visual. As chances e garantias do baú não mudam. A chance do visual cresce
+ * com a liga; a do carro é a mesma em todas.
  */
-export const BONUS_DO_BAU: Record<Categoria, { cosmetico: number; projeto: number }> = {
-  KART: { cosmetico: 0.25, projeto: 0.1 },
-  F4: { cosmetico: 0.28, projeto: 0.12 },
-  F3: { cosmetico: 0.3, projeto: 0.14 },
-  F2: { cosmetico: 0.33, projeto: 0.16 },
-  F1: { cosmetico: 0.35, projeto: 0.2 },
+export const COSMETICO_DO_BAU: Record<Categoria, number> = {
+  KART: 0.25,
+  F4: 0.28,
+  F3: 0.3,
+  F2: 0.33,
+  F1: 0.35,
 };
 
-/** Sorte grande, em qualquer liga: o carro lendário inteiro. */
-export const CHANCE_DO_CARRO = 0.005;
+export type RaridadeDoCarro = 'epica' | 'lendaria' | 'mitica';
 
-/** Um carro de outra temporada que a pessoa ainda não tem, inteiro. */
-export const CHANCE_DO_HISTORICO = 0.03;
+/**
+ * A chance de um carro inteiro em cada tentativa, por raridade: um acerto e ele
+ * é da pessoa. A mítica (o MP4/5) é a mesma do token do Senna, 0,001%, e também
+ * sai pela garantia mítica dos baús.
+ */
+export const CHANCES_DOS_CARROS: Readonly<Record<RaridadeDoCarro, number>> = {
+  mitica: 0.00001,
+  lendaria: 0.005,
+  epica: 0.03,
+};
 
-/** A cada tantos baús, pelo menos um projeto. */
-export const GARANTIA_DO_PROJETO = 10;
+/** Com sorte extra, o carro lendário sai tantas vezes mais. */
+export const SORTE_EXTRA = 10;
+
+/** Cada baú é uma tentativa; o diamante vale 5, como nas garantias. */
+export function tentativasDoBau(bau: Bau) {
+  return valeNaGarantia(bau);
+}
 
 const RARIDADE_DO_COSMETICO: readonly (readonly [Raridade, number])[] = [
   ['lendaria', 0.04],
@@ -494,116 +506,86 @@ const RARIDADE_DO_COSMETICO: readonly (readonly [Raridade, number])[] = [
   ['comum', 0.5],
 ];
 
-/** O id dos projetos de um carro na coleção: `projeto:nome`. */
-export function idDoProjeto(carro: CarroDoJogo) {
-  return carro.id.replace(/^carro:/, 'projeto:');
-}
-
-/** O lendário que os projetos estão montando agora (null: tem todos, ou nenhum está pronto). */
-export function lendarioDaVez(
+/** Os carros de baú desta raridade que ainda faltam (só os que têm modelo). */
+export function carrosQueFaltam(
   colecao: Colecao | null | undefined,
+  raridade: Raridade,
   pronto: Pronto = veiculoPronto,
-): CarroDoJogo | null {
-  return (
-    CARROS.find(
-      (carro) =>
-        carro.projetos !== undefined && pronto(carro.veiculo) && !((colecao?.[carro.id] ?? 0) > 0),
-    ) ?? null
+) {
+  return CARROS.filter(
+    (carro) =>
+      carro.origem === 'bau' &&
+      carro.raridade === raridade &&
+      pronto(carro.veiculo) &&
+      !((colecao?.[carro.id] ?? 0) > 0),
   );
 }
 
-/** Soma projetos; ao completar, eles viram o carro e o que sobra se guarda. */
-export function ganharProjetos(
-  colecao: Colecao | null | undefined,
-  carro: CarroDoJogo,
-  quantos: number,
-): { colecao: Colecao; tem: number; montou: boolean } {
-  const id = idDoProjeto(carro);
-  const total = (colecao?.[id] ?? 0) + quantos;
-  const preciso = carro.projetos ?? Infinity;
+/**
+ * Antes os lendários se montavam com projetos (`projeto:nome` na coleção). Quem
+ * juntou não perde: cada projeto é um baú com sorte extra.
+ */
+const PROJETO = 'projeto:';
 
-  if (total < preciso || (colecao?.[carro.id] ?? 0) > 0) {
-    return { colecao: { ...colecao, [id]: total }, tem: total, montou: false };
-  }
-  return {
-    colecao: { ...colecao, [id]: total - preciso, [carro.id]: 1 },
-    tem: preciso,
-    montou: true,
-  };
+export function bausComSorteExtra(
+  colecao: Colecao | null | undefined,
+  pronto: Pronto = veiculoPronto,
+) {
+  if (carrosQueFaltam(colecao, 'lendaria', pronto).length === 0) return 0;
+  return Object.entries(colecao ?? {}).reduce(
+    (soma, [id, quantos]) => soma + (id.startsWith(PROJETO) ? quantos : 0),
+    0,
+  );
+}
+
+/** Gasta um projeto antigo (o último de um carro sai da coleção). */
+function gastarProjeto(colecao: Colecao): Colecao {
+  const guardado = Object.entries(colecao).find(
+    ([id, quantos]) => id.startsWith(PROJETO) && quantos > 0,
+  );
+  if (!guardado) return colecao;
+  const [id, quantos] = guardado;
+  const resto = Object.entries(colecao).filter(([item]) => item !== id);
+  return Object.fromEntries(quantos > 1 ? [...resto, [id, quantos - 1]] : resto);
 }
 
 export type BonusDoBau =
   | { tipo: 'carro'; id: string }
-  | {
-      tipo: 'projeto';
-      id: string;
-      carro: string;
-      quantos: number;
-      tem: number;
-      de: number;
-      montou: boolean;
-    }
   | { tipo: 'cosmetico'; id: string; raridade: Raridade; repetida: boolean };
 
 /**
- * O bônus de um baú da `liga`. `semProjeto` conta os baús desde o último
- * projeto; `sortear` devolve números de 0 a 1. Cosmético repetido volta com
- * `repetida` e quem abre o baú troca por fragmentos. `deEvento`: projetos que
- * este baú dá com certeza, por causa da data.
+ * O bônus de um baú da `liga`. `sortear` devolve números de 0 a 1. O carro sai
+ * inteiro e nunca repete. Cosmético repetido volta com `repetida` e quem abre o
+ * baú troca por fragmentos. `tentativas`: quantas este baú vale; `sorteDoDia`: a
+ * sorte extra da data, que não gasta projeto.
  */
 export function sortearBonus(
-  estado: { colecao: Colecao | null | undefined; semProjeto: number },
+  daPessoa: Colecao | null | undefined,
   liga: Categoria,
   sortear: () => number,
-  pronto: Pronto = veiculoPronto,
-  deEvento = 0,
-): { bonus: BonusDoBau | null; colecao: Colecao; semProjeto: number } {
-  const colecao = estado.colecao ?? {};
-  const alvo = lendarioDaVez(colecao, pronto);
-  const chances = BONUS_DO_BAU[liga];
+  {
+    pronto = veiculoPronto,
+    tentativas = 1,
+    sorteDoDia = false,
+  }: { pronto?: Pronto; tentativas?: number; sorteDoDia?: boolean } = {},
+): { bonus: BonusDoBau | null; colecao: Colecao } {
+  const comProjeto = !sorteDoDia && bausComSorteExtra(daPessoa, pronto) > 0;
+  const colecao = comProjeto ? gastarProjeto(daPessoa ?? {}) : (daPessoa ?? {});
   const valor = sortear();
-  const semProjeto = alvo ? estado.semProjeto + 1 : 0;
 
-  if (alvo && valor < CHANCE_DO_CARRO) {
-    return {
-      bonus: { tipo: 'carro', id: alvo.id },
-      colecao: { ...colecao, [alvo.id]: 1 },
-      semProjeto,
-    };
+  let ate = 0;
+  for (const raridade of ['mitica', 'lendaria', 'epica'] as const) {
+    const faltam = carrosQueFaltam(colecao, raridade, pronto);
+    if (faltam.length === 0) continue;
+    const vezes = raridade === 'lendaria' && (sorteDoDia || comProjeto) ? SORTE_EXTRA : 1;
+    ate += CHANCES_DOS_CARROS[raridade] * tentativas * vezes;
+    if (valor >= ate) continue;
+
+    const { id } = faltam[Math.floor(sortear() * faltam.length)] as CarroDoJogo;
+    return { bonus: { tipo: 'carro', id }, colecao: { ...colecao, [id]: 1 } };
   }
 
-  const saiuProjeto =
-    deEvento > 0 || semProjeto >= GARANTIA_DO_PROJETO || valor < CHANCE_DO_CARRO + chances.projeto;
-  if (alvo && saiuProjeto) {
-    const quantos = Math.max(1, deEvento);
-    const ganho = ganharProjetos(colecao, alvo, quantos);
-    return {
-      bonus: {
-        tipo: 'projeto',
-        id: idDoProjeto(alvo),
-        carro: alvo.id,
-        quantos,
-        tem: ganho.tem,
-        de: alvo.projetos ?? 0,
-        montou: ganho.montou,
-      },
-      colecao: ganho.colecao,
-      semProjeto: 0,
-    };
-  }
-
-  const historicos = CARROS.filter(
-    ({ id, origem, projetos, veiculo }) =>
-      origem === 'bau' && !projetos && pronto(veiculo) && !((colecao[id] ?? 0) > 0),
-  );
-  // Logo abaixo da faixa dos cosméticos, para não mudar a chance de nada.
-  const doHistorico = 1 - chances.cosmetico - CHANCE_DO_HISTORICO;
-  if (historicos.length > 0 && valor >= doHistorico && valor < doHistorico + CHANCE_DO_HISTORICO) {
-    const { id } = historicos[Math.floor(sortear() * historicos.length)] as CarroDoJogo;
-    return { bonus: { tipo: 'carro', id }, colecao: { ...colecao, [id]: 1 }, semProjeto };
-  }
-
-  if (valor >= 1 - chances.cosmetico) {
+  if (valor >= 1 - COSMETICO_DO_BAU[liga]) {
     const raridade = raridadeDoCosmetico(sortear());
     const saiu = sortearCosmetico(colecao, raridade, sortear());
     if (saiu) {
@@ -611,12 +593,11 @@ export function sortearBonus(
       return {
         bonus: { tipo: 'cosmetico', id, raridade, repetida: saiu.repetida },
         colecao: saiu.repetida ? colecao : { ...colecao, [id]: 1 },
-        semProjeto,
       };
     }
   }
 
-  return { bonus: null, colecao, semProjeto };
+  return { bonus: null, colecao };
 }
 
 function raridadeDoCosmetico(valor: number): Raridade {
@@ -628,16 +609,13 @@ function raridadeDoCosmetico(valor: number): Raridade {
   return 'comum';
 }
 
-/** Projetos a mais no baú grátis dos dias do Senna. */
-export const PROJETOS_DO_EVENTO = 3;
-
-/** O aniversário dele, o dia 1º de maio e a corrida em Interlagos. */
-export function projetosDoEvento(dia: string) {
+/** Os dias do Senna (o aniversário, o 1º de maio e a corrida em Interlagos) dão sorte extra. */
+export function diaDoSenna(dia: string) {
   const noAno = dia.slice(5);
   const emInterlagos = CALENDARIO_DE_2027.some(
     ({ circuitoId, inicio }) => circuitoId === 'interlagos' && inicio?.slice(0, 10) === dia,
   );
-  return noAno === '03-21' || noAno === '05-01' || emInterlagos ? PROJETOS_DO_EVENTO : 0;
+  return noAno === '03-21' || noAno === '05-01' || emInterlagos;
 }
 
 function cartaDoBonus(bonus: BonusDoBau): CartaAbertaDTO {
@@ -645,8 +623,7 @@ function cartaDoBonus(bonus: BonusDoBau): CartaAbertaDTO {
     const fragmentos = bonus.repetida ? DADOS_DA_RARIDADE[bonus.raridade].repetida : 0;
     return { ...bonus, fragmentos, bonus: true };
   }
-  const carro = carroPorId(bonus.tipo === 'carro' ? bonus.id : bonus.carro);
-  return { ...bonus, raridade: carro?.raridade ?? 'lendaria' };
+  return { ...bonus, raridade: carroPorId(bonus.id)?.raridade ?? 'lendaria' };
 }
 
 /** Abre um baú com a carta bônus da liga e a segunda mítica valendo o prêmio máximo. */
@@ -656,9 +633,9 @@ export function abrirBauDaLiga(
   sortear: () => number,
   {
     liga,
-    deEvento = 0,
+    sorteDoDia = false,
     pronto = veiculoPronto,
-  }: { liga: Categoria; deEvento?: number; pronto?: Pronto },
+  }: { liga: Categoria; sorteDoDia?: boolean; pronto?: Pronto },
 ): { inventario: InventarioDTO; abertura: AberturaDTO } {
   const mitico = carroPorId(CARRO_DO_SENNA);
   const aberto = abrirBau(
@@ -667,24 +644,22 @@ export function abrirBauDaLiga(
     sortear,
     mitico && pronto(mitico.veiculo) ? mitico.id : null,
   );
-  const oficina = oficinaDe(aberto.inventario);
-  const { bonus, colecao, semProjeto } = sortearBonus(
-    { colecao: aberto.inventario.colecao, semProjeto: oficina.garantia.projeto ?? 0 },
-    liga,
-    sortear,
+  const antes = aberto.inventario.colecao;
+  const { bonus, colecao } = sortearBonus(antes, liga, sortear, {
     pronto,
-    deEvento,
-  );
+    tentativas: tentativasDoBau(bau),
+    sorteDoDia,
+  });
   const carta = bonus && cartaDoBonus(bonus);
+  const oficina = oficinaDe(aberto.inventario);
 
   return {
     inventario: {
       ...aberto.inventario,
-      ...(bonus ? { colecao } : {}),
+      ...(antes || bonus ? { colecao } : {}),
       oficina: {
         ...oficina,
         fragmentos: oficina.fragmentos + (carta?.tipo === 'cosmetico' ? carta.fragmentos : 0),
-        garantia: { ...oficina.garantia, projeto: semProjeto },
       },
     },
     abertura: carta

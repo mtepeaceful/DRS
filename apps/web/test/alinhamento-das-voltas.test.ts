@@ -37,7 +37,7 @@ function alinhar(id: string) {
   const t = pista?.tracado;
   if (!circuito || !ref || !t) return null;
   const { Y } = alturaDaPista(id, t.N, t.PASSO, t.X, t.Z);
-  const antigo = perfilFisico(t, circuito.tempoDaVolta, 330, Y);
+  const antigo = perfilFisico({ ...t, ...t.LINHA_DO_ALINHAMENTO }, circuito.tempoDaVolta, 330, Y);
   const jogo = Array.from({ length: B }, (_, b) => {
     let s = 0;
     const de = Math.floor((b / B) * t.N);

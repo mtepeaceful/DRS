@@ -35,11 +35,9 @@ const TEXTOS = {
     nova: 'PEÇA NOVA!',
     subiu: 'FICOU MAIS FORTE!',
     cartas: (n: number) => (n === 1 ? '+1 carta' : `+${n} cartas`),
+    vendida: (n: number) => `Vendida · +${n} CR`,
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NOVO ITEM!',
-    projetos: (n: number) => (n === 1 ? '+1 projeto' : `+${n} projetos`),
-    faltam: (tem: number, de: number) => `${tem} de ${de}`,
-    montou: 'CARRO MONTADO!',
     carro: 'CARRO NOVO!',
     naGaragem: 'Já está na sua coleção',
     usar: 'Usar agora',
@@ -54,11 +52,9 @@ const TEXTOS = {
     nova: 'NEW PART!',
     subiu: 'IT GOT STRONGER!',
     cartas: (n: number) => (n === 1 ? '+1 card' : `+${n} cards`),
+    vendida: (n: number) => `Sold · +${n} CR`,
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NEW ITEM!',
-    projetos: (n: number) => (n === 1 ? '+1 blueprint' : `+${n} blueprints`),
-    faltam: (tem: number, de: number) => `${tem} of ${de}`,
-    montou: 'CAR COMPLETE!',
     carro: 'NEW CAR!',
     naGaragem: 'Already in your collection',
     usar: 'Use it now',
@@ -218,9 +214,8 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
     );
   }
 
-  if (carta.tipo === 'projeto' || carta.tipo === 'carro') {
-    const carro = carroPorId(carta.tipo === 'carro' ? carta.id : carta.carro);
-    const inteiro = carta.tipo === 'carro' || carta.montou;
+  if (carta.tipo === 'carro') {
+    const carro = carroPorId(carta.id);
     return (
       <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
         {carro && (
@@ -234,21 +229,8 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
         )}
         <small className={styles.raridade}>{raridade}</small>
         <strong>{carro && nomeDoCarro(carro, idioma)}</strong>
-        {carta.tipo === 'projeto' && !carta.montou ? (
-          <>
-            <progress max={carta.de} value={carta.tem} aria-label={t.faltam(carta.tem, carta.de)} />
-            <span className={styles.onde}>{t.faltam(carta.tem, carta.de)}</span>
-          </>
-        ) : (
-          <span className={styles.onde}>{t.naGaragem}</span>
-        )}
-        <em data-novo>
-          {inteiro
-            ? carta.tipo === 'carro'
-              ? t.carro
-              : t.montou
-            : carta.tipo === 'projeto' && t.projetos(carta.quantos)}
-        </em>
+        <span className={styles.onde}>{t.naGaragem}</span>
+        <em data-novo>{t.carro}</em>
       </li>
     );
   }
@@ -260,14 +242,16 @@ function CartaQueSaiu({ carta, modelo }: { carta: CartaAbertaDTO; modelo: Modelo
       <small className={styles.raridade}>{raridade}</small>
       <strong>{nomeDaPeca(categoria, carta.peca, idioma)}</strong>
       <span className={styles.onde}>{nomeDaCategoria(categoria, idioma)}</span>
-      <em data-novo={carta.resultado !== 'repetida' || undefined}>
-        {carta.resultado === 'nova'
-          ? t.nova
-          : carta.resultado === 'subiu'
-            ? t.subiu
-            : carta.cartas > 0
-              ? t.cartas(carta.cartas)
-              : t.fragmentos(carta.fragmentos)}
+      <em data-novo={(carta.resultado !== 'repetida' && carta.vendida === undefined) || undefined}>
+        {carta.vendida !== undefined
+          ? t.vendida(carta.vendida)
+          : carta.resultado === 'nova'
+            ? t.nova
+            : carta.resultado === 'subiu'
+              ? t.subiu
+              : carta.cartas > 0
+                ? t.cartas(carta.cartas)
+                : t.fragmentos(carta.fragmentos)}
       </em>
       {carta.guardada && <span className={styles.aviso}>{t.guardada(carta.guardada)}</span>}
     </li>

@@ -8,6 +8,7 @@ import {
   type Clima,
 } from './corrida-ao-vivo.js';
 import { carrosOficiais } from './corrida-da-garagem.js';
+import { type Dificuldade, resolverRival } from './dificuldade.js';
 import { type DivisaoDaCarreira, gridDaDivisao } from './divisoes.js';
 import type { GridOficialDTO } from './grid-oficial.js';
 import { temporadaDoRival } from './jornada.js';
@@ -20,7 +21,7 @@ export function sementeDoGridDoMes(agora: Date) {
 
 /** Os pilotos do grid na liga: os da F1 de verdade ou os da liga de base, no carro dela. */
 export function pilotosDaLiga(
-  { divisao, grid, sementeDoGrid }: PedidoDoGrid,
+  { divisao, grid, sementeDoGrid, dificuldade }: PedidoDoGrid,
   {
     circuito,
     semente,
@@ -40,6 +41,7 @@ export function pilotosDaLiga(
         ...oficial,
         ...(daDivisao ? { equipe: daDivisao.pinturas[oficial.equipe] ?? oficial.equipe } : {}),
         ...(daLiga && ehVeiculo(daLiga.veiculo) ? { veiculo: daLiga.veiculo } : {}),
+        modificadores: resolverRival(oficial.piloto, divisao, dificuldade),
       };
       return {
         carro,
@@ -54,6 +56,8 @@ interface PedidoDoGrid {
   /** O grid da F1 (só entra na divisão F1). */
   grid: GridOficialDTO;
   sementeDoGrid: number;
+  /** Só no treino: a força dos rivais (sem: a da liga). */
+  dificuldade?: Dificuldade | undefined;
 }
 
 /** A pista da corrida rápida: uma por dia (`dia` em AAAA-MM-DD), passando por todas. */

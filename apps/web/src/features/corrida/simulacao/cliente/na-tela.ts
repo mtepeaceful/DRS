@@ -1,4 +1,4 @@
-import type { VehicleSpec } from '@drs/contracts';
+import type { ModificadoresDoPiloto, VehicleSpec } from '@drs/contracts';
 import { boxDaEquipe } from '../../ao-vivo/box';
 import type { PosicaoNaTela } from '../../ao-vivo/relogio';
 import { porteDaProva } from '../../ao-vivo/veiculo2d';
@@ -11,7 +11,11 @@ export interface CorridaDaSimulacao {
   tempoDaVolta: number;
   /** As equipes na ordem dos boxes. */
   equipes: readonly string[];
-  carros: readonly { equipe: string; veiculo?: VehicleSpec | undefined }[];
+  carros: readonly {
+    equipe: string;
+    veiculo?: VehicleSpec | undefined;
+    modificadores?: ModificadoresDoPiloto | undefined;
+  }[];
 }
 
 /** Abre a simulação desta corrida; null se a pista não tem traçado. */
@@ -27,6 +31,7 @@ export function abrirSimulacao({ circuito, tempoDaVolta, equipes, carros }: Corr
         comprimento: comprimento * METROS_POR_UNIDADE,
         largura: largura * METROS_POR_UNIDADE,
       },
+      pilotos: carros.map(({ modificadores }) => modificadores ?? null),
     });
   } catch {
     return null;

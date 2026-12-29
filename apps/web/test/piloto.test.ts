@@ -80,7 +80,8 @@ describe('o capacete', () => {
     for (const { id, equipe } of gridDeReserva().pilotos)
       expect(capaceteNoCarro({ modelo: carroDaEquipe(equipe), piloto: id }).chave).toBe(id);
     expect(capaceteNoCarro({ modelo: 'mcl40', piloto: 'arvid_lindblad' }).chave).toBe('lindblad');
-    for (const { id } of TOKENS) {
+    // O Novato corre com o capacete da equipe.
+    for (const { id } of TOKENS.filter(({ inicial }) => !inicial)) {
       const { desenho } = capaceteNoCarro({ modelo: 'kart', capacete: id });
       expect([...Object.values(DOS_PILOTOS), SKINS.senna], id).toContain(desenho);
     }

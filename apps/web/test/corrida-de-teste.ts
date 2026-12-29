@@ -1,4 +1,5 @@
 import {
+  type AcaoNaVolta,
   type CarroMontadoDTO,
   Classificacao,
   CorridaAoVivo,
@@ -8,6 +9,7 @@ import {
   carrosOficiais,
   circuitoDaCorrida,
   type DecisaoDaClassificacao,
+  type ResultadoDaSessao,
   type DecisaoDaVolta,
   efeitoDaReacao,
   ESTRATEGIA_PADRAO,
@@ -102,6 +104,7 @@ export function servidorDeCorrida(
   const pedidos: {
     largada: unknown;
     classificacao: (DecisaoDaClassificacao | null)[];
+    acoes: AcaoNaVolta[];
     reacao: { reacao: number | null; queimou: boolean } | null;
     decisoes: DecisaoDaVolta[];
     mudancas: MudancaDaVoltaDTO[];
@@ -110,6 +113,7 @@ export function servidorDeCorrida(
   } = {
     largada: null,
     classificacao: [],
+    acoes: [],
     reacao: null,
     decisoes: [],
     mudancas: [],
@@ -120,6 +124,21 @@ export function servidorDeCorrida(
   const recomecar = () => {
     atual.motor = new CorridaAoVivo(atual.pedido);
     return atual.motor.largada();
+  };
+
+  const respostaDaChance = (feita: Classificacao, sessao: ResultadoDaSessao) => {
+    if (feita.terminou) {
+      atual.pedido = {
+        ...atual.pedido,
+        grid: feita.grid(),
+        jogosGuardados: feita.jogosGuardados(),
+      };
+    }
+    return {
+      sessao,
+      previa: feita.previa(0),
+      largada: feita.terminou ? recomecar() : null,
+    };
   };
 
   const fim = (): FimDaCorridaDTO | null => {
@@ -158,6 +177,7 @@ export function servidorDeCorrida(
       atual = montar(opcoes);
       pedidos.guardadas = [];
       pedidos.classificacao = [];
+      pedidos.acoes = [];
       pedidos.reacao = null;
       const classificar = pedido.modo !== 'treino' || pedido.classificacao !== false;
       classificacao = classificar ? new Classificacao(atual.pedido) : null;
@@ -165,6 +185,7 @@ export function servidorDeCorrida(
         ...atual.corrida,
         id: 'c1',
         preparacao: { classificacao: classificar, luzes: true },
+        previa: classificacao?.previa(0) ?? null,
       });
     }),
     http.post('*/api/conta/corridas/c1/classificacao', async ({ request }) => {
@@ -177,9 +198,19 @@ export function servidorDeCorrida(
       }
       pedidos.classificacao.push(decisao);
       const sessao = classificacao.proximaSessao(decisao ? new Map([[0, decisao]]) : new Map());
-      if (!classificacao.terminou) return HttpResponse.json({ sessao, largada: null });
-      atual.pedido = { ...atual.pedido, grid: classificacao.grid() };
-      return HttpResponse.json({ sessao, largada: recomecar() });
+      return HttpResponse.json(respostaDaChance(classificacao, sessao));
+    }),
+    http.post('*/api/conta/corridas/c1/classificacao/acao', async ({ request }) => {
+      const { acao } = (await request.json()) as { acao: AcaoNaVolta };
+      const sessao = classificacao?.agir(0, acao);
+      if (!classificacao || !sessao) {
+        return HttpResponse.json(
+          { codigo: 'VOLTA_ENCERRADA', mensagem: 'Essa volta já acabou.' },
+          { status: 409 },
+        );
+      }
+      pedidos.acoes.push(acao);
+      return HttpResponse.json(respostaDaChance(classificacao, sessao));
     }),
     // Nos testes, as luzes apagam na hora.
     http.post('*/api/conta/corridas/c1/luzes', () => HttpResponse.json({ apagou: true })),
@@ -187,7 +218,7 @@ export function servidorDeCorrida(
       const reacao = (await request.json()) as { reacao: number | null; queimou: boolean };
       pedidos.reacao = reacao;
       const valeu = reacao.queimou ? -1 : reacao.reacao;
-      atual.pedido = { ...atual.pedido, luzes: { reacoes: { 0: valeu } } };
+      atual.pedido = { ...atual.pedido, luzes: { reacoes: { 0: valeu }, facil: true } };
       recomecar();
       return HttpResponse.json({
         reacao: valeu !== null && valeu < 0 ? null : valeu,

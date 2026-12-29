@@ -348,6 +348,31 @@ kbd {
   max-width: calc(100% - 1.5rem);
 }
 
+/* Classificação: de quem é a volta que a câmera acompanha e o tempo dela, correndo. */
+.cronometro {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: rgb(10 10 11 / 0.72);
+  pointer-events: none;
+}
+
+.cronometro[hidden] {
+  display: none;
+}
+
+.cronometro strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .controlesDaCamera .botaoDaCamera {
   background: rgb(10 10 11 / 0.6);
 }
@@ -490,6 +515,14 @@ kbd {
   bottom: 7.25rem;
 }
 
+/* No celular ele ocupa a largura toda: sobe para não cobrir Momentos e Grid. */
+@media (max-width: 760px) {
+  .semOrdens,
+  .semOrdens[data-visao='3d'] {
+    bottom: 9.5rem;
+  }
+}
+
 .erro {
   position: absolute;
   top: 1rem;
@@ -518,13 +551,14 @@ kbd {
   animation: aparecerSuave var(--mov-medio) var(--curva-sai) both;
 }
 
-/* Os melhores momentos passam em 3D: o resultado espera por trás e volta igual. */
+/* Os melhores momentos passam na pista: o resultado espera por trás e volta igual. */
 .resultadoNaTela[data-vendo-momentos='sim'] {
   visibility: hidden;
 }
 
-/* Replay do 3D: velocidade, faixas e painel são da corrida ao vivo, então saem da frente. */
-.mapa[data-replay='sim'] > :not(canvas, .primeiraPessoa, .resultadoNaTela, .pitPop) {
+/* No replay, velocidade, faixas e painel são da corrida ao vivo, então saem da frente. */
+.mapa[data-replay='sim']
+  > :not(canvas, .primeiraPessoa, .resultadoNaTela, .pitPop, [data-do-replay]) {
   visibility: hidden;
 }
 
@@ -1086,7 +1120,7 @@ kbd {
 
 .dockDaClassificacao {
   display: grid;
-  grid-template-columns: 130px repeat(3, minmax(0, 1fr)) 210px;
+  grid-template-columns: 130px minmax(0, 1fr) 260px 210px;
   gap: 0.75rem;
   align-items: start;
   padding: 0.75rem 1rem;
@@ -1559,13 +1593,40 @@ kbd {
 
   .classificacao {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(160px, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(240px, 46vh) auto auto;
+    /* As escolhas têm 10 s: ficam no alto, sem precisar rolar. Depois o espaço é do mapa. */
     grid-template-areas:
       'faixa'
-      'radio'
+      'dock'
       'mapa'
       'torre'
-      'dock';
+      'radio';
+  }
+
+  .camada > .barra {
+    flex: none;
+  }
+
+  .camada > .classificacao {
+    flex: none;
+    height: auto;
+    min-height: 0;
+  }
+
+  .faixaDaSessao {
+    gap: 0.4rem 0.6rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .faixaDaSessao .detalheDaSessao {
+    order: 1;
+    width: 100%;
+    font-size: 0.85rem;
+  }
+
+  .dockDaClassificacao {
+    min-height: 0;
+    padding: 0.5rem 0.6rem;
   }
 
   .dockDaClassificacao {
@@ -2220,6 +2281,10 @@ kbd {
   cursor: pointer;
 }
 
+.botaoDosMomentos {
+  bottom: 106px;
+}
+
 .soTabela {
   max-width: 720px;
   margin: 0 auto;
@@ -2234,49 +2299,6 @@ kbd {
   border: 1px solid var(--cor-linha-forte);
   border-radius: 14px;
   background: rgb(10, 10, 11);
-}
-
-/* Classificação: quem está perto da linha de corte, antes do Q2 e do Q3. */
-.quemEstaPertoDoCorte {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 2;
-  width: min(300px, 80%);
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--cor-linha-forte);
-  border-radius: 12px;
-  background: rgba(10, 10, 11, 0.9);
-}
-
-.quemEstaPertoDoCorte h3 {
-  margin: 0 0 0.4rem;
-  font-size: 0.9rem;
-}
-
-.quemEstaPertoDoCorte ol {
-  margin: 0;
-  padding-left: 1.6rem;
-}
-
-.quemEstaPertoDoCorte li {
-  padding: 0.15rem 0;
-}
-
-.quemEstaPertoDoCorte p {
-  margin: 0.5rem 0 0;
-  font-size: 0.85rem;
-  color: var(--cor-texto-suave);
-}
-
-.marcaDoCorte {
-  display: block;
-  margin: 0.2rem 0;
-  border-top: 2px dashed #e10600;
-  color: #e10600;
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
 }
 
 /* Integridade das peças: a linha da torre que está no painel do carro e o conserto no box. */
@@ -2441,4 +2463,265 @@ kbd {
 .controlesDaCamera[hidden],
 .botaoDoGridNaCorrida[hidden] {
   display: none;
+}
+
+/* Classificação: a escolha de cada chance. */
+.situacaoNoCorte {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.escolhasDaChance {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.saidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.saida {
+  display: flex;
+  flex: 1 1 170px;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-height: 56px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.saida span {
+  color: var(--cor-texto-suave);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.saida:hover:not(:disabled) {
+  background: var(--cor-superficie-alta);
+}
+
+.saida[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: var(--cor-fundo);
+}
+
+.saida[aria-pressed='true'] span {
+  color: inherit;
+}
+
+.saida:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.saida:focus-visible,
+.botaoDaVolta:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.risco::before {
+  content: '';
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--cor-sucesso);
+}
+
+.risco[data-nivel='medio']::before {
+  background: #ffb020;
+}
+
+.risco[data-nivel='alto']::before {
+  background: #ff4d4d;
+}
+
+.oQueVoceTem {
+  display: grid;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.oQueVoceTem p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+  line-height: 1.4;
+}
+
+.oQueVoceTem strong {
+  color: var(--cor-texto);
+}
+
+.ganho {
+  color: var(--cor-sucesso);
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* Os jogos de pneu novo: anéis vermelhos de macio; o gasto fica apagado. */
+.jogosDePneu {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.3rem;
+}
+
+.jogosDePneu > span {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 5px solid #1b1b1e;
+  border-radius: 50%;
+  background: var(--cor-texto-suave);
+  box-shadow: 0 0 0 2px #ff3b3b;
+}
+
+.jogosDePneu > span[data-gasto='sim'] {
+  opacity: 0.25;
+  box-shadow: 0 0 0 2px var(--cor-linha-forte);
+}
+
+.voltaAutomatica {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 32px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chipVermelho[data-estrago='chuva'] {
+  background: #1f6feb;
+  color: #fff;
+}
+
+/* A sua volta: um botão só, por cima da pista (no 2D e no 3D). */
+.voltaJogada {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: min(360px, calc(100% - 1.5rem));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* No 3D, embaixo ficam a marcha e a velocidade: o botão sobe para o céu. */
+.voltaJogada[data-no-3d='sim'] {
+  top: 3.75rem;
+  bottom: auto;
+}
+
+.voltaJogada > p {
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.8);
+  text-align: center;
+}
+
+.dicaDaVolta {
+  font-size: 0.82rem;
+}
+
+.retornoDaVolta {
+  font-weight: 700;
+}
+
+.retornoDaVolta[data-nivel='bom'] {
+  color: var(--cor-sucesso);
+}
+
+.retornoDaVolta[data-nivel='ruim'] {
+  color: #ff8a8a;
+}
+
+.botaoDaVolta {
+  width: 100%;
+  min-height: 64px;
+  border: 2px solid rgb(255 255 255 / 0.5);
+  border-radius: 16px;
+  background: rgb(10 10 11 / 0.82);
+  color: #fff;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.botaoDaVolta kbd {
+  margin-left: 0.4rem;
+  font: inherit;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.botaoDaVolta[data-brilha='sim'] {
+  border-color: transparent;
+  background: #12834a;
+}
+
+.botaoDaVolta[data-acao='freada'] {
+  border-color: transparent;
+  background: var(--cor-corrida-fundo);
+}
+
+.barraDaFreada {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 11px;
+  background: rgb(10 10 11 / 0.85);
+}
+
+.pontoCerto {
+  position: absolute;
+  inset-block: 0;
+  background: #1fae62;
+}
+
+.passouDoPonto {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  background: #c62828;
+}
+
+.ponteiroDaFreada {
+  position: absolute;
+  inset-block: 0;
+  width: 5px;
+  margin-left: -2px;
+  background: #fff;
+}
+
+@media (max-width: 900px) {
+  .botaoDaVolta kbd,
+  .dicaDaVolta {
+    display: none;
+  }
+
+  .oQueVoceTem {
+    gap: 0.35rem;
+  }
 }

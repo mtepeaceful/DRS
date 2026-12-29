@@ -70,6 +70,8 @@ export interface CarroNoDesenho {
   asaAberta?: boolean;
   /** Transparência (classificação: o carro some aos poucos depois da volta rápida). */
   alfa?: number;
+  /** Fora da pista (classificação: no box ou já eliminado): não aparece. */
+  escondido?: boolean;
 }
 
 const MARGEM = 60;
@@ -401,6 +403,8 @@ export interface EstadoDaProva {
    * pelotão alcança), as do meio ou a última (apaga as luzes e entra no box).
    */
   safetyCar?: FaseDoSafetyCar | undefined;
+  /** Parou de chover, mas a pista ainda está escura de água. */
+  pistaMolhada?: boolean | undefined;
   /** Agora (ms), para as animações. */
   agora?: number | undefined;
   /** O relógio da corrida (s): os carros trocam de faixa nele, igual em 1× e em 8×. */
@@ -537,8 +541,14 @@ const RUMOS = new WeakMap<object, Map<number, RumoGuardado>>();
  * Onde este carro aparece na tela (a mesma conta do desenho): a câmera segue
  * isto, não o meio da pista, para o carro ficar parado no mesmo lugar da tela.
  */
-export function ondeOCarroAparece(pista: Pista, indice: number, progresso: number) {
-  const guardado = RUMOS.get(pista)?.get(indice);
+export function ondeOCarroAparece(
+  pista: Pista,
+  indice: number,
+  progresso: number,
+  /** A mesma `memoria` do desenho (EstadoDaProva); sem ela, a da pista. */
+  memoria: object = pista,
+) {
+  const guardado = RUMOS.get(memoria)?.get(indice);
   if (!guardado) return pontoNaLinhaIdeal(pista, progresso);
   return pontoNoCaminho(pista, progresso - guardado.recuo, guardado.lado);
 }
@@ -554,6 +564,7 @@ export function desenharCorrida(
   prova: EstadoDaProva = {},
 ) {
   const mundo = mundoDa(pista);
+  const molhada = chuva || Boolean(prova.pistaMolhada);
   // Quantas vezes o mundo é maior que o quadro de 1000 (escala real: 3× a 9×).
   const real = mundo / 1000;
   const camera = { ...(prova.camera ?? cameraDaPista(mundo)), mundo };
@@ -583,7 +594,7 @@ export function desenharCorrida(
     const fundo = fundoGuardado(contexto, {
       pista,
       cenario,
-      chuva,
+      chuva: molhada,
       escala,
       centroX,
       centroY,
@@ -615,11 +626,11 @@ export function desenharCorrida(
         y1 - y0,
       );
     } else {
-      pintarFundo(contexto, pista, cenario, chuva, zoom, letra);
+      pintarFundo(contexto, pista, cenario, molhada, zoom, letra);
       luzDoHorario(contexto, cenario, -2000 * real, -2000 * real, 5000 * real, 5000 * real);
     }
   } else {
-    contexto.strokeStyle = chuva ? '#24303a' : '#2b2b30';
+    contexto.strokeStyle = molhada ? '#24303a' : '#2b2b30';
     contexto.lineWidth = pista.largura;
     contexto.stroke(caminho);
   }
@@ -860,7 +871,7 @@ export function desenharCorrida(
 
   for (const { indice, posicao } of ordem) {
     const carro = carros[indice];
-    if (!carro) continue;
+    if (!carro || carro.escondido) continue;
     const veiculo = carro.veiculo ?? F1;
     const medidas = medidas2d(veiculo);
     // Bateu ou quebrou: fica à mostra um tempo e os fiscais tiram.
@@ -979,7 +990,7 @@ export function desenharCorrida(
     contexto.globalAlpha = naPistaOuParado ? (carro.alfa ?? 1) : 0.45;
 
     // Chuva: o reflexo do carro no asfalto molhado e o spray atrás de quem anda.
-    if (chuva && posicao.ativo && !posicao.noBox && !cenario?.leve) {
+    if (molhada && posicao.ativo && !posicao.noBox && !cenario?.leve) {
       contexto.save();
       contexto.translate(x, y);
       contexto.rotate(direcao);

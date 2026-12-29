@@ -216,7 +216,12 @@ describe('o treino sem conta', () => {
     const corrida = await treino('largar', carroDeTeste, pedido, gridDeReserva());
     expect(corrida?.carros).toHaveLength(23);
     let largada = null;
-    for (let k = 0; k < 3; k += 1) ({ largada } = await treino('classificar', null));
+    // Na primeira chance você sai e freia no ponto; o resto a equipe decide.
+    expect(corrida?.previa).toMatchObject({ passo: 0, jogos: 4 });
+    await treino('classificar', { sair: true, pneu: 'novo', vacuo: null });
+    const depois = await treino('agir', { bateria: null, freada: 0 });
+    expect(depois.previa).toMatchObject({ passo: 1, jogos: 3 });
+    for (let k = 1; k < 6; k += 1) ({ largada } = await treino('classificar', null));
     expect(largada).not.toBeNull();
     await expect(treino('classificar', null)).rejects.toThrow('já acabou');
     await treino('reagir', 0.2);

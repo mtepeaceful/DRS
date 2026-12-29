@@ -1,5 +1,6 @@
 import type { Pista } from '../../pista';
 import { MEIO_CARRO } from '../../primeira-pessoa/tracado-ideal';
+import { quantoFechada, saidaDasFechadas } from './curva-fechada';
 
 /**
  * A pista em trechos de ~2,5 m, com tudo o que a física consulta a cada passo já
@@ -27,6 +28,11 @@ export interface MapaDaPista {
   cornerTargetSpeed: Float64Array;
   /** O quanto o trecho é curva (0 a 1): onde o pneu manda, e não o motor. */
   emCurva: Float64Array;
+  /** O quanto a curva é fechada (0 a 1), e o mesmo já valendo uns metros antes e depois dela. */
+  fechada: Float64Array;
+  pertoDaFechada: Float64Array;
+  /** Onde a traseira pode escapar na saída da fechada (−1 a 1, + = curva para a esquerda). */
+  saidaFechada: Float64Array;
   /** Quanto o carro avança na volta a cada metro andado na linha ideal. */
   avanco: Float64Array;
   topo: number;
@@ -35,6 +41,11 @@ export interface MapaDaPista {
 /** A partir desta força de lado (g) quem segura o carro é o pneu. */
 const G_DE_CURVA = 1.4;
 const G_DE_RETA = 0.6;
+/** No grampo (quantoFechada acima disto) a velocidade da curva vale mesmo com pouca força de lado. */
+const GRAMPO = 0.3;
+/** O volante já fica mais calmo a esta distância da curva fechada (m). */
+const PERTO_DA_FECHADA = 50;
+const METROS_ATE_SUMIR = 40;
 
 const MAPAS = new WeakMap<Pista, MapaDaPista>();
 
@@ -68,6 +79,8 @@ export function mapaDaPista(pista: Pista): MapaDaPista | null {
   const velocidade = novo();
   const cornerTargetSpeed = novo();
   const emCurva = novo();
+  const fechada = novo();
+  const pertoDaFechada = novo();
   let topo = 0;
   for (let i = 0; i < N; i += 1) {
     const linha = ideal[i] ?? 0;
@@ -79,9 +92,38 @@ export function mapaDaPista(pista: Pista): MapaDaPista | null {
     velocidade[i] = v;
     topo = Math.max(topo, v);
     const g = perfil.gLat[i] ?? 0;
-    const quanto = Math.min(1, Math.max(0, (g - G_DE_RETA) / (G_DE_CURVA - G_DE_RETA)));
-    emCurva[i] = quanto;
-    cornerTargetSpeed[i] = quanto >= 1 ? v : Infinity;
+    const deLado = Math.min(1, Math.max(0, (g - G_DE_RETA) / (G_DE_CURVA - G_DE_RETA)));
+    // No grampo o carro vai tão devagar que faz pouca força: vale a curva, não só a força.
+    const aperto = quantoFechada(curvaturaDaLinha[i] ?? 0);
+    fechada[i] = aperto;
+    emCurva[i] = deLado;
+    cornerTargetSpeed[i] = deLado >= 1 || aperto > GRAMPO ? v : Infinity;
+  }
+
+  // Cheio até PERTO_DA_FECHADA antes e depois da curva, e some aos poucos em mais METROS_ATE_SUMIR.
+  const curvaDoMeio = tracado.curvaLisa.map((k) => Math.min(1, quantoFechada(k) * 8));
+  const cheio = Math.round(PERTO_DA_FECHADA / PASSO);
+  const some = Math.round(METROS_ATE_SUMIR / PASSO);
+  for (let i = 0; i < N; i += 1)
+    for (let k = -cheio - some; k <= cheio + some; k += 1) {
+      const peso = Math.min(1, (cheio + some - Math.abs(k)) / some);
+      pertoDaFechada[i] = Math.max(pertoDaFechada[i] ?? 0, (curvaDoMeio[anel(i + k)] ?? 0) * peso);
+    }
+
+  // Perto da fechada, o limite não pode subir e descer num degrau: quem anda colado nele daria
+  // um tranco. Vale o maior de ±20 m, alisado.
+  const janela = Math.round(20 / PASSO);
+  const maior = limite.map((_, i) => {
+    let m = 0;
+    for (let k = -janela; k <= janela; k += 1) m = Math.max(m, limite[anel(i + k)] ?? 0);
+    return m;
+  });
+  for (let i = 0; i < N; i += 1) {
+    let soma = 0;
+    for (let k = -janela; k <= janela; k += 1) soma += maior[anel(i + k)] ?? 0;
+    const liso = soma / (2 * janela + 1);
+    const seco = limite[i] ?? 0;
+    limite[i] = seco + (liso - seco) * (pertoDaFechada[i] ?? 0);
   }
 
   const mapa: MapaDaPista = {
@@ -97,6 +139,10 @@ export function mapaDaPista(pista: Pista): MapaDaPista | null {
     velocidade,
     cornerTargetSpeed,
     emCurva,
+    fechada,
+    pertoDaFechada,
+    // A linha abre a curva, mas quem diz se ela é fechada é a pista.
+    saidaFechada: saidaDasFechadas(tracado.curvaLisa, PASSO),
     avanco,
     topo,
   };

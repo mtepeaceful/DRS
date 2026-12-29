@@ -1,8 +1,9 @@
 // 1ª pessoa: A sessão de classificação inteira, como na F1.
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- tabelas numéricas da pista e das malhas: os índices são sempre válidos */
+import { CHANCES_POR_SESSAO } from '@drs/contracts';
 import { boxDaEquipe } from '../ao-vivo/box';
 import { lugarDoBox } from '../ao-vivo/pit-lane';
-import { COMPRIMENTO, VOCE, pista, q } from './contexto';
+import { COMPRIMENTO, DA_TELA, VOCE, pista, q } from './contexto';
 import { DTO, EQUIPES, PIT_ATE, PIT_DE, SEMENTE, SESSAO, SESSOES, mapa, suave } from './corrida3d';
 import { LANE } from './tracado3d';
 
@@ -10,9 +11,11 @@ import { LANE } from './tracado3d';
 // Todo mundo vai para a pista: sai do box no limitador, volta de saída devagar, volta
 // rápida (o tempo do resultado), volta de desaceleração e box. Duas tentativas: uma no
 // começo e outra no fim da sessão (a que vale é a última, a mais rápida).
-export const RES = SESSOES[SESSAO]!;
-export const tempoQ = new Map(RES.tempos.map((x) => [x.carro, x.tempo] as const));
-export const MELHOR_Q = Math.min(...RES.tempos.map((x) => x.tempo));
+export const RES = SESSOES[(SESSAO + 1) * CHANCES_POR_SESSAO - 1]!;
+export const tempoQ = new Map(
+  RES.tempos.map((x) => [x.carro, x.tempo ?? x.volta ?? DTO.tempoDaVolta] as const),
+);
+export const MELHOR_Q = Math.min(...tempoQ.values());
 export const DURACAO_Q = [18, 15, 12][SESSAO]! * 60;
 export const LIM_PIT = LANE.limite;
 export const fracao = (x: number) => x - Math.floor(x);
@@ -114,7 +117,8 @@ export interface Programa {
   voltas: { saida: number; a: Amostras }[];
 }
 export const PROGRAMA = new Map<number, Programa>();
-{
+// Dentro da tela da corrida a sessão vem pronta pela ponte: aqui só a da página própria.
+if (!DA_TELA) {
   let semente = (SEMENTE * 7919 + SESSAO * 104729) >>> 0;
   const acaso = () => {
     semente = (semente * 1664525 + 1013904223) >>> 0;

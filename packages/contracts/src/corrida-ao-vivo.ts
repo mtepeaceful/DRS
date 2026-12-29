@@ -60,6 +60,12 @@ import {
   tempoDoConserto,
 } from './pecas-na-corrida.js';
 import {
+  type ModificadoresDoPiloto,
+  modificadoresSchema,
+  noPico,
+  ritmoDoMomento,
+} from './modificadores.js';
+import {
   ATRIBUTOS_DE_RITMO,
   NOTAS_NEUTRAS,
   type NotasDoPiloto,
@@ -78,7 +84,8 @@ import {
  *
  * Canais de sorte: 1 clima, 2 grid, 3 decisão automática, 4 volta, 5
  * ultrapassagem, 6 incidente do piloto, 7 toque na ultrapassagem, 8
- * neutralização (VSC, safety car, vermelha), 9 intensidade da chuva, 10 box.
+ * neutralização (VSC, safety car, vermelha), 9 intensidade da chuva, 10 box,
+ * 42 fim da chuva.
  *
  * Incidentes (versão 4; desligados, é o motor da versão 3): erro, toque com
  * dano na asa e batida, com chance que sobe com a consistência baixa, a chuva,
@@ -279,12 +286,17 @@ export function eficienciaDaRecarga(energia: number) {
 export const PARTE_ELETRICA = 0.45;
 
 /** O saldo da bateria numa volta (unidades de 100): recarga × eficiência − gasto do modo. */
-export function saldoRealista(circuito: CircuitoDaCorrida, motor: ModoDoMotor, energia: number) {
+export function saldoRealista(
+  circuito: CircuitoDaCorrida,
+  motor: ModoDoMotor,
+  energia: number,
+  cuidado = 1,
+) {
   const { reta, frenagem } = circuito.pesos;
   const recarga = 6 + 40 * frenagem;
   const normal = 2.2 + 20 * frenagem + 40 * reta;
   const gasto = motor === 'economico' ? normal - 10 : motor === 'ataque' ? normal + 15 : normal;
-  return recarga * eficienciaDaRecarga(energia) - gasto;
+  return recarga * eficienciaDaRecarga(energia) - gasto * cuidado;
 }
 
 /** Clipping: perde de 1 a 2 s na volta, pelo tanto que faltou de carga. */
@@ -865,6 +877,11 @@ export interface CarroNaLargada {
   capacete?: string | undefined;
   /** O veículo especial (kart, carro histórico). Sem ele: o F1 de 2026 da equipe. Só para a tela. */
   veiculo?: VeiculoId | undefined;
+  /**
+   * O piloto resolvido (atributos, tokens e o nível da IA). Sem ele (corridas
+   * antigas), valem só as notas do piloto, como antes.
+   */
+  modificadores?: ModificadoresDoPiloto | undefined;
 }
 
 export const carroNaLargadaSchema = z.object({
@@ -882,6 +899,7 @@ export const carroNaLargadaSchema = z.object({
   adesivos: textoDosDecalquesSchema.optional(),
   kit: textoDoKitSchema.optional(),
   capacete: textoDoCapaceteSchema.optional(),
+  modificadores: modificadoresSchema.optional(),
 });
 
 /** Como cada carro termina uma volta. */
@@ -938,6 +956,9 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'bateria',
   'quebra',
   'chuva',
+  'chuva-vem',
+  'chuva-para',
+  'pista-seca',
   'volta-mais-rapida',
   'boost',
   'erro',
@@ -977,6 +998,8 @@ export const eventoAoVivoSchema = z.object({
   jogada: z.boolean().optional(),
   /** Na chuva: a intensidade. */
   clima: z.enum(CLIMAS).optional(),
+  /** No aviso da chuva: em quantas voltas ela chega. */
+  faltam: z.number().int().optional(),
   /** Na batida: forte (pode parar a corrida). */
   forte: z.boolean().optional(),
   /**
@@ -1008,8 +1031,13 @@ export type EventoAoVivo = z.infer<typeof eventoAoVivoSchema>;
 export const voltaDaCorridaSchema = z.object({
   volta: z.number().int(),
   chuva: z.boolean(),
-  /** O clima da volta (corridas antigas não têm: seco, ou leve se `chuva`). */
+  /**
+   * O clima da volta (corridas antigas não têm: seco, ou leve se `chuva`).
+   * Com a pista secando, é o da pista: 'leve' até a metade, depois 'seco'.
+   */
   clima: z.enum(CLIMAS).optional(),
+  /** Parou de chover e a pista está secando: o quanto ainda está molhada (versões 30 e 31). */
+  molhada: z.number().min(0).max(1).optional(),
   /** A bandeira da volta (corridas antigas não têm: verde). */
   bandeira: z.enum(BANDEIRAS_DA_CORRIDA).optional(),
   /** Onde foi o incidente da amarela, de 0 a 1 na volta. */
@@ -1072,6 +1100,8 @@ export const carroNaTelaSchema = z.object({
       asa: z.number().int().min(1).max(5).optional(),
     })
     .optional(),
+  /** O piloto resolvido, que a física do Worker usa. Corridas antigas não têm. */
+  modificadores: modificadoresSchema.optional(),
 });
 
 export type CarroNaTela = z.infer<typeof carroNaTelaSchema>;
@@ -1096,8 +1126,8 @@ export const corridaAoVivoSchema = z.object({
     .object({
       classificacao: z.boolean(),
       luzes: z.boolean(),
-      /** A sessão da classificação da vez (0 = Q1), para quem volta para a sala no meio. */
-      sessao: z.number().int().optional(),
+      /** O passo da classificação da vez (0 = Q1), para quem volta para a sala no meio. */
+      passo: z.number().int().optional(),
     })
     .optional(),
 });
@@ -1144,6 +1174,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
           },
         }
       : {}),
+    ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
   };
 }
 
@@ -1195,8 +1226,8 @@ export function ganhoDoAcerto(montagem: Montagem | undefined, circuito: Circuito
 }
 
 /** Segundos perdidos por volta com o pneu gasto: pouco até 75%, muito depois. */
-export function perdaDoDesgaste(desgaste: number) {
-  return desgaste * 0.012 + Math.max(0, desgaste - 75) * 0.09;
+export function perdaDoDesgaste(desgaste: number, penhasco = 1) {
+  return desgaste * 0.012 + Math.max(0, desgaste - 75) * 0.09 * penhasco;
 }
 
 /** A capacidade da bateria, que cresce com o atributo energia. */
@@ -1221,14 +1252,84 @@ export function climasDaCorrida(
   );
 }
 
+/**
+ * Chuva que para (versões 30 e 31): a chance de parar, quanto dura (parte da
+ * corrida), em quantas voltas a pista seca numa corrida de 40 e com quantas
+ * voltas de aviso a equipe vê a chuva chegando.
+ */
+export const CHUVA_QUE_PARA = {
+  chance: 0.7,
+  dura: [0.15, 0.4],
+  secaEm: 6,
+  secaEmForte: 8,
+  aviso: 2,
+} as const;
+
+/** O tempo da corrida inteira, volta a volta (índice 0 = largada). */
+export interface TempoDaCorrida {
+  climas: Clima[];
+  /** Só nas voltas em que parou de chover e a pista ainda não secou: de 1 a 0. */
+  molhada: (number | null)[];
+  /** A volta em que começa a chover e a em que para (null: não acontece). */
+  comeca: number | null;
+  para: number | null;
+}
+
+/** O clima com a chuva que pode parar: a pista seca aos poucos depois dela. */
+export function tempoDaCorrida(
+  semente: number,
+  circuito: CircuitoDaCorrida,
+  voltas: number,
+  escolha: EscolhaDeClima,
+): TempoDaCorrida {
+  const climas = climasDaCorrida(semente, circuito, voltas, escolha);
+  const molhada: (number | null)[] = climas.map(() => null);
+  const comeca = escolha === 'pista' ? climas.findIndex((clima) => clima !== 'seco') : -1;
+  if (comeca < 0) return { climas, molhada, comeca: null, para: null };
+  const sorte = sorteador(misturar(semente, 0, 0, 42));
+  const { chance, dura, secaEm, secaEmForte } = CHUVA_QUE_PARA;
+  const vaiParar = sorte() < chance;
+  const para = comeca + Math.max(2, Math.round((dura[0] + sorte() * (dura[1] - dura[0])) * voltas));
+  // Perto do fim não dá tempo de aproveitar a pista seca: chove até a bandeirada.
+  if (!vaiParar || para > voltas - 2) return { climas, molhada, comeca, para: null };
+  const seca = Math.max(
+    2,
+    Math.round(((climas[comeca] === 'forte' ? secaEmForte : secaEm) * voltas) / 40),
+  );
+  for (let volta = para; volta <= voltas; volta += 1) {
+    const agua = 1 - (volta - para + 1) / (seca + 1);
+    climas[volta] = agua >= 0.5 ? 'leve' : 'seco';
+    molhada[volta] = agua > 0.001 ? Math.round(agua * 1000) / 1000 : null;
+  }
+  return { climas, molhada, comeca, para };
+}
+
+/** As notas que o motor usa: as dos atributos resolvidos, quando o carro tem. */
+function notasNaCorrida({ piloto, modificadores }: CarroNaLargada): NotasDoPiloto {
+  const notas = piloto?.notas ?? NOTAS_NEUTRAS;
+  if (!modificadores) return notas;
+  const { pace, overtaking, control, tyreManagement } = modificadores.stats;
+  return {
+    ritmo: pace,
+    ataque: overtaking,
+    consistencia: control,
+    largada: notas.largada,
+    pneus: tyreManagement,
+  };
+}
+
 interface Piloto {
   carro: CarroNaLargada;
   notas: NotasDoPiloto;
+  /** O piloto resolvido (null nas corridas antigas). */
+  mods: ModificadoresDoPiloto | null;
   /** Quem divide o box: a equipe nos oficiais, o próprio carro nos de usuário. */
   box: string;
   tempo: number | null;
   composto: Composto;
   desgaste: number;
+  /** Quanto este jogo gasta por volta (menos de 1: pneu guardado da classificação). */
+  gastoDoJogo: number;
   bateria: number;
   capacidade: number;
   boosts: number;
@@ -1247,6 +1348,18 @@ interface Piloto {
   acerto: ReturnType<typeof efeitoDoAcerto> | null;
   /** Overtake de 11 s ligado: de quando até quando, no tempo de corrida. */
   overtake: readonly [number, number] | null;
+}
+
+function errosNaChuva({ mods }: Piloto, clima: Clima) {
+  return clima === 'seco' ? 1 : (mods?.vezes.errosNaChuva ?? 1);
+}
+
+/** O peso de cada erro pequeno para este piloto (travada, saída larga, zebra). */
+function pesosDosDeslizes(mods: ModificadoresDoPiloto | null) {
+  if (!mods) return { lista: DESLIZES_PEQUENOS.map(({ peso }) => peso), soma: 1, total: 1 };
+  const lista = DESLIZES_PEQUENOS.map(({ tipo, peso }) => peso * mods.vezes[tipo]);
+  const soma = lista.reduce((a, b) => a + b, 0);
+  return { lista, soma, total: soma * mods.vezes.erros };
 }
 
 /** Um incidente da volta, para decidir a bandeira. */
@@ -1337,6 +1450,12 @@ export interface PedidoDaCorridaAoVivo {
    */
   defesaAutomatica?: boolean | undefined;
   /**
+   * Chuva que para (com a defesa automática): avisa antes de chegar, pode parar
+   * no meio da corrida e a pista seca aos poucos (padrão: sim; nas versões até
+   * 29, quando chove, chove até o fim).
+   */
+  chuvaQuePara?: boolean | undefined;
+  /**
    * Os carros de quem joga, pelo índice: sem ordens por algumas voltas, eles
    * caem para o fundo (sem isto, como nas versões até 27, ninguém cai).
    */
@@ -1344,11 +1463,26 @@ export interface PedidoDaCorridaAoVivo {
   /** O grid que saiu da classificação (índices dos carros, do 1º ao último). */
   grid?: readonly number[] | undefined;
   /**
+   * Os jogos de pneu novo que sobraram da classificação, pelo índice do carro:
+   * sem nenhum, larga com pneu gasto; com dois ou mais, o primeiro pneu dura
+   * mais. Sem isto (corridas antigas ou sem classificação), todos iguais.
+   */
+  jogosGuardados?: readonly number[] | undefined;
+  /**
    * As luzes da largada: o tempo de reação de quem joga, pelo índice do carro
    * (null = não apertou, conta como largada média; negativo = queimou). Os
    * outros carros reagem pela sorte. Sem isto (corridas antigas), não conta.
+   * `facil`: quem joga tem até 0,6 s para acertar (sem isto, a regra antiga).
    */
-  luzes?: { reacoes: Readonly<Record<string, number | null>> } | undefined;
+  luzes?:
+    { reacoes: Readonly<Record<string, number | null>>; facil?: boolean | undefined } | undefined;
+}
+
+/** O pneu da largada pelos jogos que sobraram: o desgaste inicial (%) e o quanto gasta por volta. */
+export function pneuDaLargada(jogos: number | undefined): { desgaste: number; gasto: number } {
+  if (jogos === undefined || jogos === 1) return { desgaste: 0, gasto: 1 };
+  if (jogos <= 0) return { desgaste: 15, gasto: 1 };
+  return { desgaste: 0, gasto: jogos === 2 ? 0.88 : 0.8 };
 }
 
 /** Reação abaixo disto é antecipação: largada queimada. */
@@ -1356,13 +1490,28 @@ export const REACAO_MINIMA = 0.1;
 /** A punição da largada queimada, somada ao tempo no fim da corrida. */
 export const PUNICAO_DA_LARGADA = 5;
 
+/** Até aqui (s) depois de apagarem as luzes, quem joga acertou a largada. */
+export const JANELA_DA_LARGADA = 0.6;
+/** O que a largada certa ganha na 1ª volta (s). */
+export const GANHO_DA_LARGADA = 0.3;
+
 /**
- * O efeito da reação às luzes: até 0,3 s ganhos abaixo de 0,2 s, nada entre
- * 0,2 e 0,35 s, até 0,5 s perdidos depois disso; antes de 0,1 s, queimou.
+ * O efeito da reação às luzes: até 0,6 s ganha 0,3 s; mais devagar perde aos
+ * poucos, até 0,5 s; antes de 0,1 s, queimou. Os outros pilotos e as corridas
+ * antigas (`facil` falso) seguem a regra de antes: até 0,3 s ganhos abaixo de
+ * 0,2 s, nada entre 0,2 e 0,35 s, até 0,5 s perdidos depois disso.
  */
-export function efeitoDaReacao(reacao: number | null): { ganho: number; queimou: boolean } {
+export function efeitoDaReacao(
+  reacao: number | null,
+  facil = true,
+): { ganho: number; queimou: boolean } {
   if (reacao === null) return { ganho: 0, queimou: false };
   if (reacao < REACAO_MINIMA) return { ganho: 0, queimou: true };
+  if (facil) {
+    if (reacao <= JANELA_DA_LARGADA) return { ganho: GANHO_DA_LARGADA, queimou: false };
+    const perdeu = Math.round((reacao - JANELA_DA_LARGADA) * 1000) / 1000;
+    return { ganho: -Math.min(0.5, perdeu), queimou: false };
+  }
   if (reacao < 0.2)
     return { ganho: Math.round(((0.2 - reacao) / 0.1) * 0.3 * 1000) / 1000, queimou: false };
   if (reacao <= 0.35) return { ganho: 0, queimou: false };
@@ -1383,6 +1532,9 @@ export class CorridaAoVivo {
   readonly voltas: number;
   readonly historico: VoltaDaCorrida[] = [];
   readonly climas: Clima[];
+  /** Chuva que pode parar e pista que seca (versões 30 e 31). */
+  readonly chuvaQuePara: boolean;
+  private readonly tempo: TempoDaCorrida;
   protected readonly pilotos: Piloto[];
   protected ordem: number[] = [];
   private maisRapida: { carro: number; tempo: number; volta: number } | null = null;
@@ -1461,23 +1613,31 @@ export class CorridaAoVivo {
       : 0;
     this.mapa = this.tempoReal ? mapaDaVolta(pedido.circuito.id) : null;
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
-    this.climas = climasDaCorrida(
+    this.chuvaQuePara = this.defesaAutomatica && (pedido.chuvaQuePara ?? true);
+    const doTempo = [
       pedido.semente,
       pedido.circuito,
       pedido.voltas,
       pedido.clima ?? 'pista',
-    );
+    ] as const;
+    this.tempo = this.chuvaQuePara
+      ? tempoDaCorrida(...doTempo)
+      : { climas: climasDaCorrida(...doTempo), molhada: [], comeca: null, para: null };
+    this.climas = this.tempo.climas;
     this.pilotos = pedido.carros.map((carro, indiceDoCarro) => {
       const capacidade = this.realista
         ? capacidadeRealista(carro.atributos.energia)
         : capacidadeDaBateria(carro.atributos.energia);
+      const jogo = pneuDaLargada(pedido.jogosGuardados?.[indiceDoCarro]);
       return {
         carro,
-        notas: carro.piloto?.notas ?? NOTAS_NEUTRAS,
+        notas: notasNaCorrida(carro),
+        mods: carro.modificadores ?? null,
         box: carro.id.startsWith('oficial:') ? `equipe:${carro.equipe}` : `carro:${carro.id}`,
         tempo: 0,
         composto: carro.pneu,
-        desgaste: 0,
+        desgaste: jogo.desgaste,
+        gastoDoJogo: jogo.gasto,
         bateria: capacidade,
         capacidade,
         boosts: this.temporada ? 0 : this.recarrega ? CARGAS_DE_BOOST : CARGAS_DE_BOOST_SEM_RECARGA,
@@ -1525,6 +1685,34 @@ export class CorridaAoVivo {
   /** O clima de uma volta. */
   climaDaVolta(volta: number): Clima {
     return this.climas[Math.min(Math.max(0, volta), this.climas.length - 1)] ?? 'seco';
+  }
+
+  /**
+   * Uma conta que depende do clima, na pista desta volta: secando, ela vai
+   * aos poucos da pista molhada para a seca.
+   */
+  private naPista(volta: number, conta: (clima: Clima) => number) {
+    const molhada = this.tempo.molhada[volta] ?? null;
+    if (molhada === null) return conta(this.climaDaVolta(volta));
+    return conta('leve') * molhada + conta('seco') * (1 - molhada);
+  }
+
+  /** O que a equipe conta sobre o tempo nesta volta. */
+  private avisosDoTempo(volta: number, eventos: EventoAoVivo[]) {
+    const { comeca, para, climas, molhada } = this.tempo;
+    if (comeca === null) return;
+    if (volta === Math.max(1, comeca - CHUVA_QUE_PARA.aviso))
+      eventos.push({ volta, tipo: 'chuva-vem', clima: climas[comeca], faltam: comeca - volta });
+    if (volta === para) eventos.push({ volta, tipo: 'chuva-para' });
+    // Uma volta antes de o pneu liso compensar: quem para agora já sai na hora certa.
+    if (
+      para !== null &&
+      volta >= para &&
+      climas[volta] === 'leve' &&
+      climas[volta + 1] === 'seco' &&
+      (molhada[volta] ?? 0) > 0
+    )
+      eventos.push({ volta, tipo: 'pista-seca' });
   }
 
   /** As notas do piloto de um carro (50 em tudo quando não há piloto). */
@@ -1737,9 +1925,10 @@ export class CorridaAoVivo {
     if (!piloto || piloto.tempo === null) return null;
     const volta = this.volta + 1;
     const pneu = this.pneuDoCarro(indice);
-    return multiplicadorDeRisco({
+    const clima = this.climaDaVolta(volta);
+    const risco = multiplicadorDeRisco({
       consistencia: piloto.notas.consistencia,
-      clima: this.climaDaVolta(volta),
+      clima,
       composto: pneu?.composto ?? piloto.composto,
       desgaste: pneu?.desgaste ?? 0,
       distancia: this.distanciaAteAFrente(indice),
@@ -1750,6 +1939,7 @@ export class CorridaAoVivo {
       tracao: piloto.carro.atributos.tracao,
       dano: piloto.dano,
     });
+    return risco * errosNaChuva(piloto, clima);
   }
 
   private momento(volta: number): FatoresDeRisco['momento'] {
@@ -1881,6 +2071,13 @@ export class CorridaAoVivo {
     );
   }
 
+  /** O que a reação fez com a largada: a janela maior é só de quem joga. */
+  private efeitoDaLargada(indice: number) {
+    const { luzes } = this.pedido;
+    const facil = Boolean(luzes?.facil) && String(indice) in (luzes?.reacoes ?? {});
+    return efeitoDaReacao(this.reacao(indice), facil);
+  }
+
   /** O ritmo do carro com o piloto, numa volta com este clima. */
   private ritmo(piloto: Piloto, clima: Clima) {
     const { atributos } = piloto.carro;
@@ -1895,6 +2092,23 @@ export class CorridaAoVivo {
         }
       : atributos;
     const carro = ritmoDoCarro(naReta, pesosDeRitmo(this.pedido.circuito, clima));
+    const { mods } = piloto;
+    if (mods) {
+      const { ritmo, chuva, pico } = mods.soma;
+      const bateria = piloto.bateria / piloto.capacidade;
+      return (
+        carro +
+        ritmo +
+        chuva * CHUVA_NOS_PESOS[clima] +
+        (pico && noPico(piloto.desgaste / 100, bateria) ? pico : 0) +
+        ritmoDoMomento(mods.soma, {
+          volta: this.volta + 1,
+          voltas: this.voltas,
+          posicao: this.ordem.indexOf(this.pilotos.indexOf(piloto)) + 1,
+          ataque: piloto.motor === 'ataque',
+        })
+      );
+    }
     const doPiloto = (piloto.notas.ritmo - 50) * RITMO_POR_PONTO_DO_PILOTO;
     // Na chuva, errar pouco vale ritmo.
     const naChuva = (piloto.notas.consistencia - 50) * 0.03 * CHUVA_NOS_PESOS[clima];
@@ -2082,7 +2296,10 @@ export class CorridaAoVivo {
 
   /** O desgaste por volta de um pneu, neste clima, com este piloto. */
   private desgastePorVolta(piloto: Piloto, composto: Composto, clima: Clima) {
-    const cuidado = 1 - (piloto.notas.pneus - 50) / 500;
+    const { mods } = piloto;
+    const cuidado = mods
+      ? mods.vezes.desgaste * (piloto.motor === 'ataque' ? mods.vezes.desgasteNoAtaque : 1)
+      : 1 - (piloto.notas.pneus - 50) / 500;
     return (
       (100 / (PNEUS[composto].vida * this.voltas)) *
       DESGASTE_NO_CLIMA[clima][composto] *
@@ -2166,7 +2383,8 @@ export class CorridaAoVivo {
             ? PECAS_COM_CUSTO.usoDosBots
             : this.asaAtiva
               ? ASA_ATIVA.usoDosBots
-              : 0.5)
+              : 0.5) *
+            (piloto.mods?.vezes.overtake ?? 1)
       : this.podeUsarBoost(indice) && sorte() < 0.45;
     const duelo = this.temporada ? this.dueloAutomatico(indice, proxima) : {};
     if (!this.incidentes) return { box, motor, boost, ...duelo, ...comConserto };
@@ -2220,10 +2438,14 @@ export class CorridaAoVivo {
   private motorRealista(indice: number, faltam: number): ModoDoMotor {
     const piloto = this.pilotos[indice] as Piloto;
     const energia = piloto.carro.atributos.energia;
-    const saldo = (motor: ModoDoMotor) => saldoRealista(this.pedido.circuito, motor, energia);
+    const saldo = (motor: ModoDoMotor) =>
+      saldoRealista(this.pedido.circuito, motor, energia, piloto.mods?.vezes.bateria);
     const carga = piloto.bateria / piloto.capacidade;
     // Quanto cada equipe arrisca (fixo na corrida): 0 = conservadora, 1 = gananciosa.
-    const ousadia = this.sorte(0, indice, 16)();
+    const ousadia = Math.min(
+      1,
+      this.sorte(0, indice, 16)() * (2 - (piloto.mods?.vezes.gestao ?? 1)),
+    );
     const sorte = this.sorte(this.volta + 1, indice, 17)();
     const reserva = 0.2 - ousadia * 0.22;
     if (carga < reserva) return 'economico';
@@ -2292,7 +2514,10 @@ export class CorridaAoVivo {
     const eventos: EventoAoVivo[] = [];
     this.marcados.clear();
     this.deslizes.clear();
-    if (clima !== 'seco' && clima !== antes) eventos.push({ volta, tipo: 'chuva', clima });
+    const parouDeChover = this.tempo.para !== null && volta >= this.tempo.para;
+    if (clima !== 'seco' && clima !== antes && !parouDeChover)
+      eventos.push({ volta, tipo: 'chuva', clima });
+    this.avisosDoTempo(volta, eventos);
 
     const neutra = this.incidentes ? this.neutralizada(volta) : null;
     const livre = this.incidentes && this.trocaLivre(volta);
@@ -2390,6 +2615,7 @@ export class CorridaAoVivo {
         boxes[indice] = 0;
         piloto.composto = escolha.box;
         piloto.desgaste = 0;
+        piloto.gastoDoJogo = 1;
         if (this.desgasteDasPecas) this.consertar(piloto);
         eventos.push({
           volta,
@@ -2425,6 +2651,7 @@ export class CorridaAoVivo {
         tempo += perdido;
         piloto.composto = escolha.box;
         piloto.desgaste = 0;
+        piloto.gastoDoJogo = 1;
         piloto.dano = false;
         eventos.push({
           volta,
@@ -2482,6 +2709,7 @@ export class CorridaAoVivo {
           });
           piloto.composto = novo;
           piloto.desgaste = 0;
+          piloto.gastoDoJogo = 1;
         }
       }
 
@@ -2533,7 +2761,9 @@ export class CorridaAoVivo {
             DESGASTE_DAS_PECAS.arrastando;
         }
         piloto.desgaste +=
-          this.desgastePorVolta(piloto, piloto.composto, clima) * (neutra === 'sc' ? 0.4 : 0.5);
+          piloto.gastoDoJogo *
+          this.naPista(volta, (c) => this.desgastePorVolta(piloto, piloto.composto, c)) *
+          (neutra === 'sc' ? 0.4 : 0.5);
         piloto.bateria = Math.min(
           piloto.capacidade,
           piloto.bateria + piloto.capacidade * (neutra === 'sc' ? 0.12 : 0.08),
@@ -2541,24 +2771,32 @@ export class CorridaAoVivo {
       } else {
         tempo +=
           circuito.tempoDaVolta +
-          (70 - this.ritmoComOrdens(indice, clima)) * SEGUNDOS_POR_PONTO -
+          (70 - this.naPista(volta, (c) => this.ritmoComOrdens(indice, c))) * SEGUNDOS_POR_PONTO -
           (piloto.acerto ? piloto.acerto.ganho : ganhoDoAcerto(piloto.carro.montagem, circuito)) -
           (this.realista ? MOTOR_REALISTA[piloto.motor].ritmo : motor.ritmo) +
-          RITMO_DO_PNEU[clima][piloto.composto] +
-          perdaDoDesgaste(piloto.desgaste) -
+          this.naPista(volta, (c) => RITMO_DO_PNEU[c][piloto.composto]) +
+          perdaDoDesgaste(piloto.desgaste, piloto.mods?.vezes.penhasco) -
           (boosts[indice] ? (this.realista ? OVERTAKE_MODE.ganho : 0.5) : 0) -
           GANHO_DO_DRS * (asas[indice] ?? 0) -
           (volta === 1 || livre ? (piloto.notas.largada - 50) * 0.012 : 0) -
-          (volta === 1 ? efeitoDaReacao(this.reacao(indice)).ganho : 0) +
+          (volta === 1 ? this.efeitoDaLargada(indice).ganho : 0) +
           (piloto.dano && !this.desgasteDasPecas ? 0.6 : 0) +
           (this.desgasteDasPecas ? perdaDasPecas(piloto.pecas, pesosDeRitmo(circuito, clima)) : 0) +
           ruido(sorte) * 0.25;
 
-        piloto.desgaste += this.desgastePorVolta(piloto, piloto.composto, clima);
+        piloto.desgaste +=
+          piloto.gastoDoJogo *
+          this.naPista(volta, (c) => this.desgastePorVolta(piloto, piloto.composto, c));
         if (this.realista) {
           piloto.bateria = Math.min(
             piloto.capacidade,
-            piloto.bateria + saldoRealista(circuito, piloto.motor, piloto.carro.atributos.energia),
+            piloto.bateria +
+              saldoRealista(
+                circuito,
+                piloto.motor,
+                piloto.carro.atributos.energia,
+                piloto.mods?.vezes.bateria,
+              ),
           );
           if (piloto.bateria < 0) {
             const falta = -piloto.bateria;
@@ -2638,7 +2876,12 @@ export class CorridaAoVivo {
           tracao: piloto.carro.atributos.tracao,
           dano: piloto.dano,
         };
-        const vezesORisco = multiplicadorDeRisco(fatores);
+        const riscoCom = (f: FatoresDeRisco) =>
+          this.naPista(
+            volta,
+            (c) => multiplicadorDeRisco({ ...f, clima: c }) * errosNaChuva(piloto, c),
+          );
+        const vezesORisco = riscoCom(fatores);
         const risco = CHANCE_DE_INCIDENTE * fator * vezesORisco;
         const sorteDoIncidente = this.sorte(volta, indice, 6);
         const grandes = this.errosNaPista ? ERROS_GRANDES : null;
@@ -2683,7 +2926,9 @@ export class CorridaAoVivo {
         } else if (this.errosNaPista && neutra === null) {
           // Os erros pequenos: poucos décimos, sem bandeira nem rádio, mas dá para ver.
           const sorteDoErro = this.sorte(volta, indice, 90);
-          const chance = (risco: number) => CHANCE_DE_DESLIZE * fator * Math.min(4, risco);
+          const pesos = pesosDosDeslizes(piloto.mods);
+          const chance = (risco: number) =>
+            CHANCE_DE_DESLIZE * fator * Math.min(4, risco) * pesos.total;
           const saiu = sorteDoErro();
           const erraria = saiu < chance(vezesORisco);
           // O erro que só o Overtake provoca vem depois do aperto: o que já passou não muda.
@@ -2691,11 +2936,12 @@ export class CorridaAoVivo {
             !erraria &&
             this.overtakeDaquiParaFrente &&
             pedido !== null &&
-            saiu < chance(multiplicadorDeRisco({ ...fatores, boost: true }));
+            saiu < chance(riscoCom({ ...fatores, boost: true }));
           if (erraria || peloOvertake) {
-            let qual = sorteDoErro();
+            let qual = sorteDoErro() * pesos.soma;
             const erro =
-              DESLIZES_PEQUENOS.find((item) => (qual -= item.peso) < 0) ?? DESLIZES_PEQUENOS[0];
+              DESLIZES_PEQUENOS.find((_, k) => (qual -= pesos.lista[k] ?? 0) < 0) ??
+              DESLIZES_PEQUENOS[0];
             const [menor, maior] = erro.perde;
             tempo += this.errou(
               volta,
@@ -2819,7 +3065,7 @@ export class CorridaAoVivo {
     // Largada queimada: a punição entra no tempo no fim da corrida.
     if (volta === 1 || volta === this.voltas) {
       for (const [indice, piloto] of this.pilotos.entries()) {
-        if (!efeitoDaReacao(this.reacao(indice)).queimou) continue;
+        if (!this.efeitoDaLargada(indice).queimou) continue;
         if (volta === 1) eventos.push({ volta, tipo: 'largada-queimada', carro: indice });
         if (volta === this.voltas && piloto.tempo !== null) {
           piloto.tempo += PUNICAO_DA_LARGADA;
@@ -2870,8 +3116,11 @@ export class CorridaAoVivo {
       this.vermelha === volta ? 'vermelha' : (neutra ?? (amarela ? 'amarela' : 'verde'));
     const resultado: VoltaDaCorrida = {
       volta,
-      chuva: clima !== 'seco',
+      chuva: clima !== 'seco' && !parouDeChover,
       clima,
+      ...(typeof this.tempo.molhada[volta] === 'number'
+        ? { molhada: this.tempo.molhada[volta] }
+        : {}),
       ...(this.incidentes ? { bandeira } : {}),
       ...(trecho === undefined ? {} : { trecho }),
       carros: this.pilotos.map((_, indice) =>
@@ -3915,7 +4164,11 @@ export class CorridaAoVivo {
         const semBateria = (mapa || naReta) && clipping[frente.indice] ? VULNERAVEL_NO_CLIPPING : 0;
         const precisa =
           ((this.defesaAutomatica
-            ? this.precisaParaPassar - ajuda + DEFESA_AUTOMATICA.segura
+            ? this.precisaParaPassar -
+              ajuda +
+              DEFESA_AUTOMATICA.segura +
+              (defensor.mods?.soma.defesa ?? 0) -
+              (atacante.mods?.soma.ataque ?? 0)
             : (this.precisaParaPassar - drs - ajuda) * habilidade +
               lado -
               cruzando +
@@ -4267,6 +4520,7 @@ export function paraLargada(
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
     ...(carro.kit ? { kit: carro.kit } : {}),
     ...(carro.capacete ? { capacete: carro.capacete } : {}),
+    ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
   };
 }
 

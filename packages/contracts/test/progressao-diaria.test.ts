@@ -190,7 +190,9 @@ describe('vagas de baú', () => {
     expect(bauDaCorrida({ ...fim, posicao: 3 }, 0.1)).toBe('ouro');
     expect(bauDaCorrida({ ...fim, posicao: 15 }, 0.1)).toBe('comum');
     expect(bauDaCorrida({ ...fim, posicao: 15, cumpriuOGp: true }, 0.1)).toBe('ouro');
-    expect(bauDaCorrida({ ...fim, abandonou: true }, 0.1)).toBeNull();
+    expect(bauDaCorrida({ ...fim, abandonou: true, andou: 0.49 }, 0.1)).toBeNull();
+    // Bateu depois da metade: leva o comum, mesmo que estivesse na frente.
+    expect(bauDaCorrida({ ...fim, abandonou: true, andou: 0.5 }, 0.1)).toBe('comum');
   });
 });
 

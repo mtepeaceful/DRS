@@ -1,10 +1,10 @@
 import {
-  BONUS_DO_BAU,
   CARRO_DO_SENNA,
   carroPorId,
   carrosDaColecao,
   CARTAS_DO_ALBUM,
   CARTAS_DO_BAU,
+  COSMETICO_DO_BAU,
   type CarteiraDTO,
   chaveDoAlbum,
   COSMETICOS,
@@ -23,7 +23,6 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import type { useMeusCarros } from '../montagem/meus-carros';
-import { useOficina } from './api';
 import { Bau } from './Bau';
 import {
   CORES_DAS_RARIDADES,
@@ -46,10 +45,8 @@ const TEXTOS = {
     bau: 'Baú',
     cartas: 'Cartas',
     minimo: '1 épica ou melhor, sempre',
-    nota: 'A mítica só vem pela garantia. Baús não são vendidos por dinheiro de verdade.',
-    bonus: (liga: string, visual: string, projeto: string) =>
-      `Carta bônus na sua liga (${liga}): ${visual} de sair um visual e ${projeto} de sair um projeto de carro. Quanto maior a liga, maior a chance.`,
-    bonusSemCarro: (liga: string, visual: string) =>
+    nota: 'A carta mítica só vem pela garantia. Baús não são vendidos por dinheiro de verdade.',
+    bonus: (liga: string, visual: string) =>
       `Carta bônus na sua liga (${liga}): ${visual} de sair um visual. Quanto maior a liga, maior a chance.`,
     pecas: 'Álbum de peças',
     itens: 'Pinturas e adesivos',
@@ -57,7 +54,6 @@ const TEXTOS = {
     tem: 'você tem',
     falta: 'ainda não tem',
     ver: (nome: string) => `Ver ${nome} no carro`,
-    godMode: 'God mode: ganhar 10 baús de teste',
   },
   en: {
     garantia: 'Guaranteed prizes',
@@ -67,10 +63,8 @@ const TEXTOS = {
     bau: 'Crate',
     cartas: 'Cards',
     minimo: '1 epic or better, always',
-    nota: 'The mythic only comes from the guarantee. Crates are never sold for real money.',
-    bonus: (liga: string, visual: string, projeto: string) =>
-      `Bonus card in your league (${liga}): ${visual} chance of a look and ${projeto} of a car blueprint. The higher the league, the better the odds.`,
-    bonusSemCarro: (liga: string, visual: string) =>
+    nota: 'The mythic card only comes from the guarantee. Crates are never sold for real money.',
+    bonus: (liga: string, visual: string) =>
       `Bonus card in your league (${liga}): ${visual} chance of a look. The higher the league, the better the odds.`,
     pecas: 'Parts album',
     itens: 'Liveries and stickers',
@@ -78,7 +72,6 @@ const TEXTOS = {
     tem: 'you have it',
     falta: 'not yet',
     ver: (nome: string) => `See ${nome} on the car`,
-    godMode: 'God mode: get 10 test crates',
   },
 };
 
@@ -100,7 +93,6 @@ export function Colecao({
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
-  const { bausDeTeste } = useOficina();
   const oficina = oficinaDe(carteira.inventario);
   const colecao = carteira.inventario.colecao ?? {};
   const falta = faltaParaAGarantia(oficina);
@@ -108,7 +100,6 @@ export function Colecao({
   const temOSenna = Object.keys(colecao).includes('pintura:tributo-senna');
   // Depois da pintura do Senna, a próxima mítica é o carro dele (se já existe no jogo).
   const carroDoSenna = carroPorId(CARRO_DO_SENNA);
-  const temLendario = carrosDaColecao().some((carro) => carro.projetos !== undefined);
   const premioMaximo = !temOSenna
     ? t.senna
     : carroDoSenna && !colecao[CARRO_DO_SENNA] && carrosDaColecao().includes(carroDoSenna)
@@ -177,15 +168,7 @@ export function Colecao({
             </tbody>
           </table>
         </div>
-        <p>
-          {temLendario
-            ? t.bonus(
-                nomeDaLiga(liga, idioma),
-                porCento(BONUS_DO_BAU[liga].cosmetico),
-                porCento(BONUS_DO_BAU[liga].projeto),
-              )
-            : t.bonusSemCarro(nomeDaLiga(liga, idioma), porCento(BONUS_DO_BAU[liga].cosmetico))}
-        </p>
+        <p>{t.bonus(nomeDaLiga(liga, idioma), porCento(COSMETICO_DO_BAU[liga]))}</p>
         <p>{t.nota}</p>
       </details>
 
@@ -244,17 +227,6 @@ export function Colecao({
           })}
         </ul>
       </details>
-
-      {carteira.godMode && (
-        <button
-          type="button"
-          className={styles.discreto}
-          disabled={bausDeTeste.isPending}
-          onClick={() => bausDeTeste.mutate()}
-        >
-          {t.godMode}
-        </button>
-      )}
     </div>
   );
 }

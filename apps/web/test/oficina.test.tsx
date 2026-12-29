@@ -1,5 +1,6 @@
 import {
   type AberturaDTO,
+  type AutovendaDTO,
   atualizarTimers,
   type CarteiraDTO,
   COSMETICO_DO_SENNA,
@@ -110,6 +111,13 @@ function entrar() {
       convites = [];
       return HttpResponse.json(carteira);
     }),
+    http.post('*/api/conta/inventario/:acao', async ({ params, request }) => {
+      const corpo = (await request.json()) as AutovendaDTO;
+      pedidos.push({ caminho: String(params.acao), corpo });
+      if (params.acao === 'autovenda') mudar({ autovenda: corpo });
+      else mudar({ oficina: { ...oficinaVazia(), cartas: {} } });
+      return HttpResponse.json(carteira);
+    }),
     http.post('*/api/conta/loja/evoluir', async ({ request }) => {
       pedidos.push({ caminho: 'evoluir', corpo: await request.json() });
       carteira = { ...carteira, creditos: carteira.creditos - 250 };
@@ -137,6 +145,73 @@ beforeEach(() => {
 });
 
 describe('peças e baús', () => {
+  describe('inventário', () => {
+    async function comCinquenta() {
+      entrar();
+      mudar({
+        pecas: { [CHAVE]: 1, 'freios:ventilados': 1 },
+        oficina: { ...oficinaVazia(), cartas: { [CHAVE]: 48 } },
+      });
+      const tela = renderizar('/oficina');
+      await screen.findByRole('button', { name: 'Inventário 50/50' });
+      return tela;
+    }
+
+    it('cheio, tocar num baú leva para a venda em vez de abrir', async () => {
+      const { usuario } = await comCinquenta();
+      const [doBau] = await screen.findAllByRole('button', { name: 'Pegar' });
+      await usuario.click(doBau as HTMLElement);
+
+      expect(await screen.findByText(/Cheio! Venda peças/)).toBeInTheDocument();
+      expect(pedidos).toEqual([]);
+    });
+
+    it('escolhe as repetidas e vende todas de uma vez', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
+      await usuario.click(await screen.findByRole('button', { name: 'Escolher repetidas (48)' }));
+      await usuario.click(screen.getByRole('button', { name: /Vender 48 repetidas/ }));
+
+      expect(await screen.findByRole('button', { name: 'Inventário 2/50' })).toBeInTheDocument();
+      expect(pedidos).toEqual([
+        {
+          caminho: 'vender',
+          corpo: { itens: [{ chave: CHAVE, repetidas: 48, inteira: false }] },
+        },
+      ]);
+    });
+
+    it('vender a peça inteira pede confirmação', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
+      await usuario.click(await screen.findByRole('button', { name: /mais ventilação/ }));
+      await usuario.click(screen.getByRole('button', { name: /Vender a peça/ }));
+      expect(pedidos).toEqual([]);
+      await usuario.click(await screen.findByRole('button', { name: /Vender por/ }));
+
+      expect(pedidos).toEqual([
+        {
+          caminho: 'vender',
+          corpo: { itens: [{ chave: 'freios:ventilados', repetidas: 0, inteira: true }] },
+        },
+      ]);
+    });
+
+    it('liga a venda automática de uma raridade', async () => {
+      const { usuario } = await comCinquenta();
+      await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
+      const auto = await screen.findByRole('group', { name: 'Venda automática' });
+      await usuario.click(within(auto).getByRole('button', { name: 'Comum' }));
+
+      expect(
+        await within(auto).findByRole('button', { name: 'Comum', pressed: true }),
+      ).toBeVisible();
+      expect(pedidos).toEqual([
+        { caminho: 'autovenda', corpo: { raridades: ['comum'], guardarDosCarros: true } },
+      ]);
+    });
+  });
+
   it('sem conta, mostra as peças e chama para entrar', async () => {
     renderizar('/oficina');
 
@@ -150,6 +225,47 @@ describe('peças e baús', () => {
       'Pneus',
     ]);
     expect(screen.getByRole('link', { name: 'Entrar para jogar' })).toBeVisible();
+  });
+
+  it('god mode: liga e pede os baús de teste no topo dos prêmios', async () => {
+    entrar();
+    let ligado = false;
+    let comBaus = false;
+    const daConta = () => ({
+      ...carteira,
+      godMode: ligado,
+      inventario: {
+        ...carteira.inventario,
+        oficina: { ...oficinaVazia(), baus: Array(comBaus ? 10 : 0).fill('comum') },
+      },
+    });
+    servidor.use(
+      http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: true, ligado })),
+      http.put('*/api/conta/god-mode', () => {
+        ligado = true;
+        return HttpResponse.json({ pode: true, ligado });
+      }),
+      http.get('*/api/conta/carteira', () => HttpResponse.json(daConta())),
+      http.post('*/api/conta/oficina/baus-de-teste', () => {
+        comBaus = true;
+        return HttpResponse.json(daConta());
+      }),
+    );
+    const { usuario } = renderizar('/oficina');
+
+    const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
+    await usuario.click(await within(premios).findByRole('button', { name: 'Ligar' }));
+    await usuario.click(await within(premios).findByRole('button', { name: '+10 baús' }));
+    await expect.poll(() => comBaus).toBe(true);
+    expect(await within(premios).findByText('10 baús guardados')).toBeVisible();
+  });
+
+  it('sem poder ligar o god mode, o cartão não aparece', async () => {
+    entrar();
+    renderizar('/oficina');
+
+    const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
+    expect(within(premios).queryByText('God mode')).toBeNull();
   });
 
   it('resgata o prêmio do dia e mostra o de amanhã', async () => {
@@ -325,6 +441,44 @@ describe('peças e baús', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: /No carro: Max Verstappen/ })).toBeVisible();
     expect(screen.getByRole('button', { name: /^Girar/ })).toBeDisabled();
+  });
+
+  it('no nível 5, distribui um ponto e põe o segundo token no slot novo', async () => {
+    entrar();
+    servidor.use(
+      http.get('*/api/conta/progresso', () =>
+        HttpResponse.json({
+          xp: 900,
+          nivel: 5,
+          noNivel: 40,
+          paraOProximo: 300,
+          sequencia: 1,
+          missoes: [],
+          creditosDeHoje: 0,
+        }),
+      ),
+    );
+    mudar({ piloto: { trofeus: 0, tokens: { novato: 1, senna: 1 }, emUso: 'novato' } });
+    const { usuario } = renderizar('/oficina?aba=pilotos');
+
+    expect(await screen.findByText('12 pontos para usar')).toBeVisible();
+    await usuario.click(screen.getByRole('button', { name: 'Subir Ritmo (1 ponto)' }));
+    const slots = screen.getByRole('list', { name: 'Tokens na corrida' });
+    expect(within(slots).getByText('Abre no nível 12')).toBeVisible();
+    // O segundo slot está vazio: é ele que recebe o próximo.
+    expect(within(slots).getByRole('button', { name: /Slot 2/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await usuario.click(await screen.findByRole('button', { name: 'Usar: Ayrton Senna' }));
+
+    expect(pedidos).toEqual([
+      { caminho: 'atributo', corpo: { atributo: 'pace' } },
+      { caminho: 'token', corpo: { token: 'senna', slot: 1 } },
+    ]);
+    const chances = screen.getByText('Chances');
+    await usuario.click(chances);
+    expect(chances.closest('details')).toHaveTextContent('0,001%');
   });
 
   it('convida um amigo para trocar cartas e aceita o convite dele', async () => {

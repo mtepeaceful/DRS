@@ -132,7 +132,7 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
   const bateu = abandonou ? null : (chegada?.bateu ?? null);
   // A manchete comemora o melhor da corrida, mesmo sem vitória.
   const manchete = abandonou
-    ? t.abandono
+    ? (chegada?.fim?.titulo ?? t.abandono)
     : fim.posicao === 1
       ? t.venceu
       : fim.posicao <= 3
@@ -178,6 +178,12 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           {detalhes.map((texto) => (
             <span key={texto}>{texto} </span>
           ))}
+        </p>
+      )}
+      {abandonou && chegada?.fim && (
+        <p className={styles.detalhe}>
+          <span>{chegada.fim.causa} </span>
+          <span>{chegada.fim.dica}</span>
         </p>
       )}
       {duelo && <p className={styles.placar}>{duelo}</p>}

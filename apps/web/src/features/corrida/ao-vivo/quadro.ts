@@ -9,6 +9,7 @@ import {
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { type Pista, velocidadeDeVerdade } from '../pista';
+import { bandeiraEm } from './acontecimentos';
 import { type FaseDoSafetyCar, faseDoSafetyCar } from './desenhar';
 import { janelaDoDrs, temDueloDeDrs } from './duelo';
 import { janelaDoOvertake, temOvertakeNaHora } from './overtake';
@@ -76,6 +77,8 @@ export interface QuadroDaCorrida {
   /** A bandeira da volta do líder (undefined depois da chegada). */
   bandeira: BandeiraDaCorrida | undefined;
   chuva: boolean;
+  /** Parou de chover e a pista está secando: quanto ainda está molhada (null: não está). */
+  molhada: number | null;
   clima: Clima | undefined;
   /** Onde foi o incidente da amarela (0 a 1). */
   trecho: number | undefined;
@@ -119,7 +122,9 @@ export function quadroDaCorrida(
   const lider = Math.max(...posicoes.map((posicao) => posicao.progresso));
   const volta = Math.floor(lider) + 1;
   const voltaDoLider = voltas[Math.min(volta, voltas.length - 1)];
-  const fase = faseDoSafetyCar(voltas, volta);
+  // A bandeira só muda depois do incidente que a chamou, e não no começo da volta.
+  const naPista = bandeiraEm({ voltas, tempoDaVolta: corrida.tempoDaVolta, mapa }, volta, t);
+  const fase = naPista.bandeira === 'sc' ? faseDoSafetyCar(voltas, volta) : undefined;
   const duelo = temDueloDeDrs(voltas);
   const primeiro = ordem[0] ?? 0;
   const circuito = circuitoDaCorrida(corrida.circuito);
@@ -192,10 +197,11 @@ export function quadroDaCorrida(
     t,
     volta,
     lider,
-    bandeira: volta > corrida.voltas ? undefined : voltaDoLider?.bandeira,
+    bandeira: volta > corrida.voltas ? undefined : naPista.bandeira,
     chuva: Boolean(voltaDoLider?.chuva),
+    molhada: voltaDoLider?.molhada ?? null,
     clima: voltaDoLider?.clima,
-    trecho: voltaDoLider?.trecho,
+    trecho: naPista.trecho,
     safetyCar: fase ? { fracao: lider - Math.floor(lider), fase } : null,
     drsAtivo: duelo
       ? Boolean(
@@ -207,29 +213,4 @@ export function quadroDaCorrida(
     ordem,
     posicoes,
   };
-}
-
-/**
- * A volta rápida da classificação na tela: cada carro sai `espaco` ms depois
- * do anterior e leva `duracao` ms na volta. Quem está na pista (com a fração
- * da volta) e quem já cruzou a linha.
- */
-export function quadroDaVoltaRapida(
-  ordem: readonly number[],
-  decorrido: number,
-  espaco: number,
-  duracao: number,
-) {
-  const naPista: number[] = [];
-  const progresso = new Map<number, number>();
-  const cruzaram: number[] = [];
-  ordem.forEach((carro, posicao) => {
-    const fracao = (decorrido - posicao * espaco) / duracao;
-    if (fracao >= 1) cruzaram.push(carro);
-    else if (fracao > 0) {
-      naPista.push(carro);
-      progresso.set(carro, fracao);
-    }
-  });
-  return { naPista, progresso, cruzaram };
 }

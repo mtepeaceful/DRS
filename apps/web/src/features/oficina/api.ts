@@ -1,10 +1,13 @@
 import type {
+  AtributoDoPiloto,
+  AutovendaDTO,
   CartasDoAmigoDTO,
   CarteiraDTO,
   PainelDiarioDTO,
   PedidoDaLojaDTO,
   PedidoDeBauDTO,
   PedidoDeTrocaDTO,
+  PedidoDeVendaDTO,
   Raridade,
   RespostaDiariaDTO,
   TrocasDTO,
@@ -46,7 +49,8 @@ export type AcaoDiaria =
   | { acao: 'oferta'; id: string }
   | { acao: 'evento' }
   | { acao: 'girar' }
-  | { acao: 'token'; token: string | null }
+  | { acao: 'token'; token: string | null; slot?: number }
+  | { acao: 'atributo'; atributo: AtributoDoPiloto | null }
   | { acao: 'visual'; visual: VisualDoPerfilDTO };
 
 function pedirAcao(acao: AcaoDiaria) {
@@ -63,7 +67,9 @@ function pedirAcao(acao: AcaoDiaria) {
     case 'girar':
       return pedir<RespostaDiariaDTO>(`/diario/${acao.acao}`, {});
     case 'token':
-      return pedir<RespostaDiariaDTO>('/diario/token', { token: acao.token });
+      return pedir<RespostaDiariaDTO>('/diario/token', { token: acao.token, slot: acao.slot });
+    case 'atributo':
+      return pedir<RespostaDiariaDTO>('/diario/atributo', { atributo: acao.atributo });
     case 'visual':
       return pedir<RespostaDiariaDTO>('/diario/visual', acao.visual);
   }
@@ -86,7 +92,7 @@ export function useAcaoDiaria() {
   });
 }
 
-/** Escolher a raridade que corre e (god mode) ganhar baús de teste. */
+/** Escolher a raridade que corre, vender do inventário e (god mode) ganhar baús de teste. */
 export function useOficina() {
   const queryClient = useQueryClient();
   const aoMudar = (carteira: CarteiraDTO) => queryClient.setQueryData(CHAVE_DA_CARTEIRA, carteira);
@@ -101,7 +107,16 @@ export function useOficina() {
     onSuccess: aoMudar,
   });
 
-  return { usar, bausDeTeste };
+  const vender = useMutation({
+    mutationFn: (pedido: PedidoDeVendaDTO) => pedir<CarteiraDTO>('/inventario/vender', pedido),
+    onSuccess: aoMudar,
+  });
+  const autovenda = useMutation({
+    mutationFn: (escolha: AutovendaDTO) => pedir<CarteiraDTO>('/inventario/autovenda', escolha),
+    onSuccess: aoMudar,
+  });
+
+  return { usar, bausDeTeste, vender, autovenda };
 }
 
 const CHAVE_DAS_TROCAS = ['conta', 'trocas'] as const;

@@ -7,6 +7,7 @@ import {
   pedidoDeLargadaSchema,
   mudancaDaVoltaSchema,
   pedidoDeVoltaSchema,
+  pedidoDaAcaoNaVoltaSchema,
   pedidoDaClassificacaoSchema,
   pedidoDaReacaoSchema,
   respostaDaClassificacaoSchema,
@@ -131,6 +132,30 @@ export const rotasCorridas: FastifyPluginAsyncZod<Opcoes> = async (
 
       try {
         return await corridas.classificar(usuario.id, request.params.id, request.body.decisao);
+      } catch (erro) {
+        return responderErroDaGaragem(reply, erro);
+      }
+    },
+  );
+
+  app.post(
+    '/conta/corridas/:id/classificacao/acao',
+    {
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+      schema: {
+        params: idDaCorrida,
+        body: pedidoDaAcaoNaVoltaSchema,
+        response: { 200: respostaDaClassificacaoSchema, ...erros },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      try {
+        return await corridas.agirNaVolta(usuario.id, request.params.id, request.body.acao);
       } catch (erro) {
         return responderErroDaGaragem(reply, erro);
       }

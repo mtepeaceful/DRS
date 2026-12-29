@@ -171,6 +171,7 @@ export function OficinaPage() {
   const [roleta, setRoleta] = useState<{ id: number; giro: GiroDTO | null } | null>(null);
   const { trocas } = useTrocas();
   const contador = useRef(0);
+  const painel = useRef<HTMLDivElement>(null);
 
   const garagem = carroDaGaragem(meus);
   const { equipe, montagem, tinta, volante, decalques } = garagem.lido;
@@ -228,6 +229,7 @@ export function OficinaPage() {
     setBaus(null);
     setErro(null);
     setAba('inventario');
+    requestAnimationFrame(() => painel.current?.scrollIntoView?.({ block: 'nearest' }));
   }
 
   async function agir(acao: AcaoDiaria) {
@@ -418,6 +420,7 @@ export function OficinaPage() {
         </div>
 
         <div
+          ref={painel}
           className={styles.painel}
           id="painel-das-pecas"
           role="tabpanel"

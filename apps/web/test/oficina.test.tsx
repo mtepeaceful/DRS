@@ -159,7 +159,7 @@ describe('peças e baús', () => {
 
     it('cheio, tocar num baú leva para a venda em vez de abrir', async () => {
       const { usuario } = await comCinquenta();
-      await usuario.click(await screen.findByRole('button', { name: 'Pegar', description: '' }));
+      await usuario.click((await screen.findAllByRole('button', { name: 'Pegar' }))[0]!);
 
       expect(await screen.findByText(/Cheio! Venda peças/)).toBeInTheDocument();
       expect(pedidos).toEqual([]);
@@ -183,7 +183,7 @@ describe('peças e baús', () => {
     it('vender a peça inteira pede confirmação', async () => {
       const { usuario } = await comCinquenta();
       await usuario.click(screen.getByRole('button', { name: 'Inventário 50/50' }));
-      await usuario.click(await screen.findByRole('button', { name: /Ventilados|Freios/ }));
+      await usuario.click(await screen.findByRole('button', { name: /mais ventilação/ }));
       await usuario.click(screen.getByRole('button', { name: /Vender a peça/ }));
       expect(pedidos).toEqual([]);
       await usuario.click(await screen.findByRole('button', { name: /Vender por/ }));

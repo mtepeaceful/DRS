@@ -5,7 +5,7 @@ import { numeroDoTexto } from './dias-da-corrida.js';
 /**
  * Contratos: 3 objetivos curtos ao mesmo tempo ("ganhe 3 posições em Spa",
  * "termine no top 5 na chuva"). Valem em qualquer corrida sozinho (treino,
- * valendo, semana, carreira). Cumpriu, recebe os créditos na hora e entra
+ * valendo, semana, carreira). Cumpriu, o prêmio fica para receber e entra
  * outro no lugar. Dá para trocar um contrato por dia.
  */
 

@@ -45,6 +45,7 @@ import {
 import { useMeusCarros } from '../montagem/meus-carros';
 import { Montagem3D } from '../montagem/Montagem3D';
 import { pinturaDe } from '../montagem/pintura-do-carro';
+import { BotaoDoSom } from '../premios/BotaoDoSom';
 import { AberturaDoBau } from './AberturaDoBau';
 import { type AcaoDiaria, useAcaoDiaria, useDiario, useOficina, useTrocas } from './api';
 import { Bau } from './Bau';
@@ -431,6 +432,7 @@ export function OficinaPage() {
                   </button>
                 </li>
               )}
+              <BotaoDoSom />
             </Saldo>
           )}
         </div>

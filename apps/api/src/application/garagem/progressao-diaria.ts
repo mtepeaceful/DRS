@@ -30,6 +30,9 @@ import {
   PRECO_DO_DIAMANTE,
   precoParaAbrir,
   type PremioDoCheckIn,
+  type RecebidoDTO,
+  receberPremios,
+  TROFEUS_POR_NIVEL,
   type PremioDoEvento,
   podeUsarVisual,
   proximoBauGratis,
@@ -40,6 +43,7 @@ import {
   type VisualDoPerfilDTO,
   visualDoPerfil,
 } from '@drs/contracts';
+import { somarXp } from '../corrida/progresso.js';
 import type { Carteira } from '../ports/carteira-repository.js';
 import type { CorridaRepository } from '../ports/corrida-repository.js';
 import { ErroDaGaragem } from './erro-da-garagem.js';
@@ -59,6 +63,7 @@ export interface Resultado {
   abertura: AberturaDTO | null;
   premio: PremioDoCheckIn | PremioDoEvento | null;
   giro: GiroDTO | null;
+  recebido?: RecebidoDTO;
 }
 
 type Mudanca = (
@@ -265,6 +270,56 @@ export class ProgressaoDiaria {
     });
   }
 
+  /**
+   * Recebe um prêmio de missão ou contrato (sem `id`, todos): os créditos
+   * entram com a carteira travada e só depois vem o XP. No god mode o XP não
+   * entra, porque os prêmios de teste voltam sempre.
+   */
+  async receberPremios(
+    usuarioId: string,
+    id: string | undefined,
+    { godMode }: Opcoes,
+  ): Promise<Resultado> {
+    const { resultado, ganho } = await this.loja.alterar(usuarioId, (atual) => {
+      const pego = receberPremios(atual.inventario.diario, this.loja.agora(), id);
+      if (!pego) throw erro('JA_RECEBEU', 'Esse prêmio já é seu.');
+
+      const carteira: Carteira = {
+        ...atual,
+        creditos: atual.creditos + pego.creditos,
+        inventario: { ...atual.inventario, diario: pego.diario },
+      };
+      const resultado: Resultado = { carteira, abertura: null, premio: null, giro: null };
+      return { carteira, resultado: { resultado, ganho: pego } };
+    });
+
+    const xp = this.corridas
+      ? await somarXp(this.corridas, usuarioId, godMode ? 0 : ganho.xp)
+      : { antes: 0, agora: 0 };
+    const nivelAntes = nivelDoXp(xp.antes).nivel;
+    const nivel = nivelDoXp(xp.agora);
+    const trofeus = (nivel.nivel - nivelAntes) * TROFEUS_POR_NIVEL;
+    const { carteira } =
+      trofeus > 0
+        ? await this.agir(usuarioId, (atual) => ({
+            carteira: { ...atual, inventario: comTrofeus(atual.inventario, trofeus) },
+          }))
+        : resultado;
+
+    return {
+      ...resultado,
+      carteira,
+      recebido: {
+        quantos: ganho.quantos,
+        creditos: ganho.creditos,
+        xp: ganho.xp,
+        nivelAntes,
+        ...nivel,
+        trofeus,
+      },
+    };
+  }
+
   /** Pega o próximo prêmio do evento da semana. */
   pegarEvento(usuarioId: string, godMode = false) {
     return this.receber(usuarioId, godMode, (atual, agora) => {
@@ -435,9 +490,7 @@ export class ProgressaoDiaria {
 
   /** Compra uma oferta da loja do dia: uma carta avulsa, ou a peça nova com desconto. */
   async comprarOfertaDiaria(usuarioId: string, ofertaId: string, { godMode }: Opcoes) {
-    let cumpriuContrato = false;
-
-    const resultado = await this.receber(usuarioId, godMode, (atual, _agora, precisaDeEspaco) => {
+    return this.receber(usuarioId, godMode, (atual, _agora, precisaDeEspaco) => {
       const { diario, pecas } = atual.inventario;
       const oferta = diario.loja?.ofertas.find(({ id }) => id === ofertaId);
       if (!diario.loja || !oferta) {
@@ -482,13 +535,8 @@ export class ProgressaoDiaria {
               }),
         },
       };
-      const contada = this.loja.contarMelhoria(comprada);
-      cumpriuContrato = contada.pagou;
 
-      return { carteira: contada.carteira };
+      return { carteira: this.loja.contarMelhoria(comprada) };
     });
-    if (cumpriuContrato) await this.loja.cumpriuContrato(usuarioId);
-
-    return resultado;
   }
 }

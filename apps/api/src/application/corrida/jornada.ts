@@ -87,7 +87,7 @@ export function resultadoParaContrato(
   };
 }
 
-/** Confere os contratos: os cumpridos pagam e dão lugar a outros. */
+/** Confere os contratos: os cumpridos dão lugar a outros. */
 export function conferirContratos(
   jornada: JornadaGuardada,
   resultado: ResultadoParaContrato,
@@ -117,7 +117,6 @@ export function conferirContratos(
       },
     },
     cumpridos,
-    creditos: cumpridos.reduce((soma, contrato) => soma + contrato.creditos, 0),
   };
 }
 

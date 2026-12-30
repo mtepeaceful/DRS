@@ -1547,14 +1547,27 @@ describe('progressão diária', () => {
     const comprar = (id: string) => postar('/diario/oferta', { id }, cookie);
 
     expect(ofertas).toHaveLength(4);
-    // A 1ª compra cumpre o contrato da garagem, que hoje está na lista (+50 CR).
     for (let vez = 1; vez <= cartas.estoque; vez += 1) {
       expect((await comprar(cartas.id)).json().carteira).toMatchObject({
-        creditos: 10_050 - vez * cartas.preco,
+        creditos: 10_000 - vez * cartas.preco,
         inventario: { oficina: { cartas: { 'asa-dianteira:carga': vez } } },
       });
     }
     expect((await comprar(cartas.id)).json()).toMatchObject({ codigo: 'OFERTA_ESGOTADA' });
+
+    // A 1ª compra cumpriu a missão da garagem de hoje: o prêmio espera o toque.
+    const [premio] = (await painel(cookie)).premios;
+    expect(premio).toMatchObject({ missao: 'melhorar-peca', recebidoEm: null });
+    const receber = (corpo: object) => postar('/diario/receber', corpo, cookie);
+    const respostas = await Promise.all([receber({ id: premio.id }), receber({ id: premio.id })]);
+    expect(respostas.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+    const recebeu = respostas.find(({ statusCode }) => statusCode === 200)?.json();
+    expect(recebeu).toMatchObject({
+      carteira: { creditos: 10_050 - cartas.estoque * cartas.preco },
+      recebido: { quantos: 1, creditos: 50, xp: 100, nivel: 2, trofeus: 2 },
+      diario: { premios: [{ id: premio.id, recebidoEm: expect.any(Number) }] },
+    });
+    expect((await receber({})).json()).toMatchObject({ codigo: 'JA_RECEBEU' });
     expect((await comprar(nova.id)).json().carteira.inventario.pecas).toMatchObject({
       [`${nova.categoria}:${nova.peca}`]: 1,
     });
@@ -2395,7 +2408,11 @@ describe('corridas ao vivo', () => {
     const inicio = (await postar('/corridas', largada, cookie)).json();
     await classificar(inicio.id, cookie);
     const { fim } = (await postar(`/corridas/${inicio.id}/fim`, {}, cookie)).json();
-    expect(fim.jornada).toMatchObject({ creditosDosContratos: expect.any(Number) });
+    const { premios } = (
+      await app.inject({ method: 'GET', url: '/conta/diario', headers: { cookie } })
+    ).json();
+    const deContratos = premios.filter((p: { origem: string }) => p.origem === 'contrato');
+    expect(deContratos).toHaveLength(fim.jornada.contratos.length);
     expect(fim.jornada.rival).toMatchObject({ nome: antes.rival.nome });
     const depois = await ver();
     expect(depois.rival.vitorias + depois.rival.derrotas).toBe(1);

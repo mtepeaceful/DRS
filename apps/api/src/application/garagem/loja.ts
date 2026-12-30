@@ -44,12 +44,13 @@ import {
   pecaGratis,
   PRECO_DE_OUTRA_BASE,
   precoDaPeca,
-  PREMIO_DA_MISSAO,
   tentarSubirMaestria,
   problemaNoInventario,
   regraDaEquipe,
   regraDaPecaPorId,
   type DiarioDTO,
+  guardarPremios,
+  type PremioAReceberDTO,
   pilotoDe,
 } from '@drs/contracts';
 import type { Carteira, CarteiraRepository } from '../ports/carteira-repository.js';
@@ -156,8 +157,6 @@ export type CarteiraNaHora = Carteira & { inventario: InventarioDTO & { diario: 
 
 interface OpcoesDaLoja {
   agora?: () => Date;
-  /** O contrato de melhorar peça se cumpriu: hora de somar o XP dele. */
-  aoCumprirContrato?: (usuarioId: string) => Promise<void>;
   /** Se a conta está com o god mode ligado (sem isto, nenhuma está). */
   emGodMode?: (usuarioId: string) => Promise<boolean>;
   /** Quais veículos já têm modelo 3D (fixo nos testes). */
@@ -305,19 +304,25 @@ export class Loja {
     );
   }
 
-  /** Conta a melhoria no contrato do dia; quando ele se cumpre, paga os créditos. */
-  contarMelhoria(carteira: Carteira) {
-    if (!carteira.inventario.diario) return { carteira, pagou: false };
-    const { diario, pagou } = contarMelhoria(carteira.inventario.diario);
+  /** Conta a melhoria no contrato do dia; quando ele se cumpre, o prêmio fica para receber. */
+  contarMelhoria(carteira: Carteira): Carteira {
+    const { inventario } = carteira;
+    if (!inventario.diario) return carteira;
+    const diario = contarMelhoria(inventario.diario, this.agora());
 
-    return {
-      pagou,
-      carteira: {
-        ...carteira,
-        creditos: carteira.creditos + (pagou ? PREMIO_DA_MISSAO.creditos : 0),
-        inventario: { ...carteira.inventario, diario },
-      },
-    };
+    return { ...carteira, inventario: { ...inventario, diario } };
+  }
+
+  /** Guarda prêmios de missões e contratos para a pessoa receber. */
+  async guardarPremios(usuarioId: string, premios: readonly PremioAReceberDTO[]) {
+    if (premios.length === 0) return;
+    await this.alterar(usuarioId, (atual) => {
+      const diario = guardarPremios(atual.inventario.diario, premios);
+      return {
+        carteira: { ...atual, inventario: { ...atual.inventario, diario } },
+        resultado: null,
+      };
+    });
   }
 
   /** Soma uma corrida no evento da semana e paga os créditos dela. */
@@ -327,7 +332,14 @@ export class Loja {
       creditos,
       contagem,
       trofeus = 0,
-    }: { creditos: number; contagem: Readonly<Record<string, number>>; trofeus?: number },
+      premios = [],
+    }: {
+      creditos: number;
+      contagem: Readonly<Record<string, number>>;
+      trofeus?: number;
+      /** Os prêmios das missões que se cumpriram nela. */
+      premios?: readonly PremioAReceberDTO[];
+    },
   ) {
     await this.alterar(usuarioId, (atual) => ({
       carteira: {
@@ -335,15 +347,14 @@ export class Loja {
         creditos: atual.creditos + creditos,
         inventario: {
           ...(trofeus > 0 ? comTrofeus(atual.inventario, trofeus) : atual.inventario),
-          diario: contarNoEvento(atual.inventario.diario, contagem, this.agora()),
+          diario: guardarPremios(
+            contarNoEvento(atual.inventario.diario, contagem, this.agora()),
+            premios,
+          ),
         },
       },
       resultado: null,
     }));
-  }
-
-  async cumpriuContrato(usuarioId: string) {
-    await this.opcoes.aoCumprirContrato?.(usuarioId);
   }
 
   private peca(categoria: string, peca: string) {
@@ -396,7 +407,7 @@ export class Loja {
     const achada = this.peca(categoria, peca);
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
 
-    const { carteira, pagou } = await this.alterar(
+    return this.alterar(
       usuarioId,
       (atual) => {
         const subiu = tentarSubirMaestria(atual.inventario, atual.creditos, chave, {
@@ -405,19 +416,16 @@ export class Loja {
         });
         if ('erro' in subiu) throw erroDaOficina(subiu.erro);
 
-        const contada = this.contarMelhoria({
+        const carteira = this.contarMelhoria({
           ...atual,
           creditos: subiu.creditos,
           inventario: subiu.inventario,
         });
 
-        return { carteira: contada.carteira, resultado: contada };
+        return { carteira, resultado: carteira };
       },
       { comTudo: true },
     );
-    if (pagou) await this.cumpriuContrato(usuarioId);
-
-    return carteira;
   }
 
   /** Vende uma peça inteira, com as repetidas dela. */

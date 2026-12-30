@@ -74,9 +74,9 @@ const progresso: Contratos.ProgressoDTO = {
   paraOProximo: 200,
   sequencia: 3,
   missoes: [
-    { id: 'ultrapassagens', meta: 5, feito: 2, cumprida: false },
-    { id: 'top-10', meta: 1, feito: 1, cumprida: true },
-    { id: 'corridas', meta: 2, feito: 1, cumprida: false },
+    { id: 'ultrapassagens', meta: 5, feito: 2, cumprida: false, premio: 'falta' },
+    { id: 'top-10', meta: 1, feito: 1, cumprida: true, premio: 'recebido' },
+    { id: 'corridas', meta: 2, feito: 1, cumprida: false, premio: 'falta' },
   ],
   creditosDeHoje: 20,
 };
@@ -272,7 +272,6 @@ describe('corrida de treino', () => {
     );
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText('Subiu para o nível 3!')).toBeVisible();
-    expect(within(resultado).getByText(/Missão do dia: Faça 5 ultrapassagens/)).toBeVisible();
     expect(within(resultado).getByText(/4 dias seguidos!/)).toBeVisible();
     expect(within(resultado).getByText('Combo máximo ×3')).toBeVisible();
   }, 20_000);

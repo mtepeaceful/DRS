@@ -65,8 +65,8 @@ export type JornadaDTO = z.infer<typeof jornadaSchema>;
 
 /** O que a corrida rendeu na jornada (vai no fim da corrida). */
 export const jornadaNaCorridaSchema = z.object({
+  /** Cumpridos nesta corrida: o prêmio de cada um fica para receber. */
   contratos: z.array(contratoSchema),
-  creditosDosContratos: z.number().int(),
   /** O mês do rival que acabou de fechar, se você venceu (créditos). */
   premioDoRival: z.number().int().optional(),
   /** O duelo contra o rival do mês (null se ele não estava na corrida). */

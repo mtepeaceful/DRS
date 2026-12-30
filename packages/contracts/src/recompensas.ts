@@ -178,6 +178,8 @@ export const missaoSchema = z.object({
   meta: z.number().int(),
   feito: z.number().int(),
   cumprida: z.boolean(),
+  /** O prêmio dela: ainda não ganho, esperando o toque ou já recebido. */
+  premio: z.enum(['falta', 'receber', 'recebido']),
 });
 
 export type MissaoDTO = z.infer<typeof missaoSchema>;

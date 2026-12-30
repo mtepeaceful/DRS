@@ -30,6 +30,14 @@ import {
   PREMIOS_DO_EVENTO,
 } from './evento-da-semana.js';
 import { aberturaSchema, CARTAS_DO_BAU, pedidoDaMaestria } from './oficina.js';
+import {
+  guardarPremios,
+  idDoPremioDaMissao,
+  limparRecebidos,
+  premioAReceberSchema,
+  premioDaMissao,
+  recebidoSchema,
+} from './premios.js';
 import type { Bau } from './raridade.js';
 import {
   type IdDaMissao,
@@ -175,7 +183,7 @@ export function atualizarTimers(
   inventario: InventarioDTO,
   { usuario, agora }: Momento,
 ): InventarioDTO & { diario: DiarioDTO } {
-  const diario = inventario.diario ?? diarioVazio();
+  const diario = limparRecebidos(inventario.diario ?? diarioVazio(), agora);
   const hoje = hojeDe(agora);
   const { checkIn } = diario;
   const sequenciaViva = checkIn.ultimo === hoje || checkIn.ultimo === ontemDe(agora);
@@ -303,23 +311,27 @@ export function contratosDoDia(
   return missoesDoDia(hoje).map((id: IdDaMissao) => {
     const { meta } = MISSOES[id];
     const feito = Math.min(meta, id === 'melhorar-peca' ? melhorias : (naPista[id] ?? 0));
-    return { id, meta, feito, cumprida: feito >= meta };
+    const cumprida = feito >= meta;
+    const guardado = diario?.premios?.find((premio) => premio.id === idDoPremioDaMissao(hoje, id));
+    const premio =
+      guardado?.recebidoEm === null ? 'receber' : cumprida || guardado ? 'recebido' : 'falta';
+    return { id, meta, feito, cumprida, premio };
   });
 }
 
-/** Conta uma melhoria de peça. `pagou`: o contrato da garagem se cumpriu agora. */
-export function contarMelhoria(diario: DiarioDTO) {
+/** Conta uma melhoria de peça; se o contrato da garagem se cumpre, o prêmio fica para receber. */
+export function contarMelhoria(diario: DiarioDTO, agora: number): DiarioDTO {
   const { contratos } = diario;
   const melhorias = contratos.melhorias + 1;
-  const pagou =
+  const cumpriu =
     !contratos.pago &&
     missoesDoDia(contratos.dia).includes('melhorar-peca') &&
     melhorias >= MISSOES['melhorar-peca'].meta;
 
-  return {
-    pagou,
-    diario: { ...diario, contratos: { ...contratos, melhorias, pago: contratos.pago || pagou } },
-  };
+  return guardarPremios(
+    { ...diario, contratos: { ...contratos, melhorias, pago: contratos.pago || cumpriu } },
+    cumpriu ? [premioDaMissao(contratos.dia, 'melhorar-peca', agora)] : [],
+  );
 }
 
 /* ----------------------------------- Tela ----------------------------------- */
@@ -343,6 +355,8 @@ export const painelDiarioSchema = z.object({
     pronto: z.boolean(),
     resgatado: z.boolean(),
   }),
+  /** Prêmios de missões e contratos: os que esperam o toque e os recebidos hoje. */
+  premios: z.array(premioAReceberSchema),
   vagas: z.array(
     z
       .object({
@@ -400,6 +414,7 @@ export function painelDiario(
       pronto: !diario.contratos.patrocinador && lista.every((contrato) => contrato.cumprida),
       resgatado: diario.contratos.patrocinador,
     },
+    premios: diario.premios ?? [],
     vagas: diario.vagas.map((vaga) => {
       const estado = estadoDaVaga(vaga, agora);
       return !vaga || estado === 'vazia'
@@ -432,6 +447,7 @@ export function prontosParaPegar(painel: PainelDiarioDTO) {
     Number(!painel.checkIn.resgatado) +
     Number(painel.contratos.pronto) +
     Number(painel.evento.pronto) +
+    painel.premios.filter(({ recebidoEm }) => recebidoEm === null).length +
     painel.vagas.filter((vaga) => vaga?.estado === 'pronto').length
   );
 }
@@ -445,6 +461,8 @@ export const respostaDiariaSchema = z.object({
   premio: z.union([premioDoCheckInSchema, premioDoEventoSchema]).nullable(),
   /** O token que a roleta deu agora. */
   giro: giroSchema.nullable(),
+  /** O que o toque em Receber pôs na conta. */
+  recebido: recebidoSchema.nullable(),
 });
 
 export type RespostaDiariaDTO = z.infer<typeof respostaDiariaSchema>;

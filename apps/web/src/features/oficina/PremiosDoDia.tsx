@@ -1,8 +1,15 @@
-import type { PremioDoCheckIn } from '@drs/contracts';
+import {
+  diaDaCorrida,
+  idDoPremioDaMissao,
+  PREMIO_DA_MISSAO,
+  type PremioDoCheckIn,
+} from '@drs/contracts';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useGodMode } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
+import { ParaReceber } from '../premios/ParaReceber';
+import { useReceber } from '../premios/receber';
 import { type AcaoDiaria, type AvisoNoCartao, type DiarioNaTela, useOficina } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
@@ -15,6 +22,9 @@ const TEXTOS = {
   pt: {
     titulo: 'Prêmios de hoje',
     pegar: 'Pegar',
+    receber: 'Receber',
+    recebido: 'Resgatado',
+    receberMissao: (nome: string) => `Receber: ${nome}`,
     abrir: 'Abrir',
     pronto: 'Pronto agora!',
     volta: 'Volta em',
@@ -41,6 +51,9 @@ const TEXTOS = {
   en: {
     titulo: 'Today’s prizes',
     pegar: 'Claim',
+    receber: 'Claim',
+    recebido: 'Claimed',
+    receberMissao: (nome: string) => `Claim: ${nome}`,
     abrir: 'Open',
     pronto: 'Ready now!',
     volta: 'Back in',
@@ -86,6 +99,7 @@ export function PremiosDoDia({ diario, guardados, erro, ocupado, aoAgir }: Props
   return (
     <section className={styles.premios} aria-label={t.titulo}>
       <BausDeTeste ocupado={ocupado} />
+      <ParaReceber mostra="fora-das-missoes" />
       {guardados > 0 && (
         <article className={styles.premio} data-pronto="">
           <Bau tipo="guardado" />
@@ -133,7 +147,13 @@ export function PremiosDoDia({ diario, guardados, erro, ocupado, aoAgir }: Props
         {guardados === 0 && <ErroNoCartao erro={erro} onde="guardado" />}
       </article>
       <CheckIn checkIn={diario.checkIn} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
-      <Contratos contratos={diario.contratos} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+      <Contratos
+        contratos={diario.contratos}
+        dia={diaDaCorrida(new Date(diario.agora))}
+        erro={erro}
+        ocupado={ocupado}
+        aoAgir={aoAgir}
+      />
       <EventoDaSemana diario={diario} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
     </section>
   );
@@ -262,12 +282,18 @@ function CheckIn({
 /** Os 3 contratos dos patrocinadores e o baú de quem cumpre todos. */
 function Contratos({
   contratos: { lista, pronto, resgatado },
+  dia,
   erro,
   ocupado,
   aoAgir,
-}: Pick<Props, 'erro' | 'ocupado' | 'aoAgir'> & { contratos: DiarioNaTela['contratos'] }) {
+}: Pick<Props, 'erro' | 'ocupado' | 'aoAgir'> & {
+  contratos: DiarioNaTela['contratos'];
+  /** O dia das missões. */
+  dia: string;
+}) {
   const t = useTextos(TEXTOS);
   const nomes = useTextos(NOMES_DAS_MISSOES);
+  const { receber, ocupado: recebendo, erro: erroAoReceber, festa } = useReceber();
   const feitos = lista.filter((contrato) => contrato.cumprida).length;
 
   return (
@@ -276,14 +302,43 @@ function Contratos({
         {t.contratos} <em>{t.de(feitos)}</em>
       </h3>
       <ul>
-        {lista.map(({ id, meta, feito, cumprida }) => (
-          <li key={id} data-feito={cumprida || undefined}>
-            <span>{nomes[id](meta)}</span>
-            <progress max={meta} value={feito} aria-label={nomes[id](meta)} />
-            <b>{cumprida ? '✓' : `${feito}/${meta}`}</b>
+        {lista.map(({ id, meta, feito, premio }) => (
+          <li key={id} data-premio={premio}>
+            <span>
+              {nomes[id](meta)}
+              <small>
+                +{PREMIO_DA_MISSAO.creditos} CR · +{PREMIO_DA_MISSAO.xp} XP
+              </small>
+            </span>
+            {premio === 'receber' ? (
+              <button
+                type="button"
+                className={styles.dourado}
+                disabled={recebendo}
+                aria-label={t.receberMissao(nomes[id](meta))}
+                onClick={() => receber(idDoPremioDaMissao(dia, id))}
+              >
+                {t.receber}
+              </button>
+            ) : premio === 'recebido' ? (
+              <b>✓ {t.recebido}</b>
+            ) : (
+              <>
+                <progress max={meta} value={feito} aria-label={nomes[id](meta)} />
+                <b>
+                  {feito}/{meta}
+                </b>
+              </>
+            )}
           </li>
         ))}
       </ul>
+      {erroAoReceber && (
+        <p className={styles.erro} role="alert">
+          {erroAoReceber}
+        </p>
+      )}
+      {festa}
       <div className={styles.patrocinador}>
         <Bau tipo="patrocinador" aberto={resgatado} />
         <p>{resgatado ? t.feito : pronto ? t.patrocinador : t.faltam(lista.length - feitos)}</p>

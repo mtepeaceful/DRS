@@ -212,19 +212,19 @@ describe('contratos e painel', () => {
     }
   });
 
-  it('melhorar uma peça cumpre o contrato e paga uma vez só', () => {
+  it('melhorar uma peça cumpre o contrato e o prêmio fica para receber, uma vez só', () => {
     const { diario } = atualizarTimers(inventarioVazio(), momento(comMelhoria));
-    const uma = contarMelhoria(diario);
-    expect(uma.pagou).toBe(true);
-    expect(contarMelhoria(uma.diario).pagou).toBe(false);
-    const contrato = contratosDoDia(dia, {}, uma.diario).find(({ id }) => id === 'melhorar-peca');
-    expect(contrato?.cumprida).toBe(true);
+    const uma = contarMelhoria(diario, comMelhoria);
+    expect(uma.premios).toHaveLength(1);
+    expect(contarMelhoria(uma, comMelhoria).premios).toHaveLength(1);
+    const contrato = contratosDoDia(dia, {}, uma).find(({ id }) => id === 'melhorar-peca');
+    expect(contrato).toMatchObject({ cumprida: true, premio: 'receber' });
   });
 
   it('o painel libera o Baú do Patrocinador só com os 3 cumpridos, uma vez', () => {
     const tudo = Object.fromEntries(missoesDoDia(dia).map((id) => [id, MISSOES[id].meta]));
     const base = atualizarTimers(inventarioVazio(), momento(comMelhoria));
-    const melhorou = { ...base, diario: contarMelhoria(base.diario).diario };
+    const melhorou = { ...base, diario: contarMelhoria(base.diario, comMelhoria) };
     expect(painelDiario(base, tudo, momento(comMelhoria)).contratos.pronto).toBe(false);
     expect(painelDiario(melhorou, tudo, momento(comMelhoria)).contratos.pronto).toBe(true);
     const aberto = {

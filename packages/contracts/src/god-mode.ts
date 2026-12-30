@@ -5,6 +5,7 @@ import { chaveDaPeca, type InventarioDTO } from './economia.js';
 import { eventoDaSemana, eventoDeAgora, PREMIOS_DO_EVENTO } from './evento-da-semana.js';
 import { REGRAS_DAS_EQUIPES } from './garagem.js';
 import { diaDaCorrida } from './dias-da-corrida.js';
+import { premiosDeTeste } from './premios.js';
 import { MISSOES } from './recompensas.js';
 import { CARTAS_DO_BAU, oficinaDe } from './oficina.js';
 import { NIVEL_MAXIMO_DO_TOKEN, pilotoDe, TOKENS } from './tokens.js';
@@ -117,7 +118,7 @@ export function semEspera(diario: DiarioDTO, agora: number): DiarioDTO {
   const { metas } = eventoDaSemana(evento.semana);
 
   return {
-    ...diario,
+    ...premiosDeTeste(diario, agora),
     bauGratis: null,
     checkIn:
       diario.checkIn.ultimo === hoje

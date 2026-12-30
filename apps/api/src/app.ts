@@ -34,7 +34,6 @@ import websocket from '@fastify/websocket';
 import { Corridas, type Relogio } from './application/corrida/corridas.js';
 import { Salas, type TemposDaSala } from './application/corrida/salas.js';
 import { GridDaCorrida } from './application/corrida/grid-da-corrida.js';
-import { somarXpDoContrato } from './application/corrida/corridas.js';
 import { Loja } from './application/garagem/loja.js';
 import { Trocas } from './application/garagem/trocas.js';
 import type { TrocaRepository } from './application/ports/troca-repository.js';
@@ -222,7 +221,6 @@ export async function buildApp(
             ...(agora ? { agora } : {}),
             ...(veiculoPronto ? { pronto: veiculoPronto } : {}),
             emGodMode: godModeDaConta(conta),
-            aoCumprirContrato: (usuarioId) => somarXpDoContrato(corridas ?? null, usuarioId),
           })
         : undefined;
 

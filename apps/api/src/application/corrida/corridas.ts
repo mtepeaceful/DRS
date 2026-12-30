@@ -116,7 +116,8 @@ import {
   MISSOES,
   missoesDoDia,
   nivelDoXp,
-  PREMIO_DA_MISSAO,
+  premioDaMissao,
+  premioDoContrato,
   type ProgressoDTO,
   type RecompensasDaCorridaDTO,
   TETO_DE_CREDITOS_DAS_CONQUISTAS,
@@ -166,6 +167,7 @@ import {
   trocasRestantes,
   virarMesDoRival,
 } from './jornada.js';
+import { SEM_PROGRESSO } from './progresso.js';
 
 export interface Relogio {
   agora: () => Date;
@@ -342,24 +344,6 @@ export interface CorridaDaSalaParaFechar {
   historico: readonly VoltaDaCorrida[];
   /** O grid da classificação e as reações às luzes. */
   largada: LargadaGuardada;
-}
-
-const SEM_PROGRESSO: ProgressoGuardado = {
-  xp: 0,
-  sequencia: 0,
-  ultimoDia: null,
-  missoes: {},
-  creditosDoDia: 0,
-};
-
-/** O XP do contrato que se cumpre na garagem (os da pista somam no fim da corrida). */
-export async function somarXpDoContrato(guardadas: CorridaRepository | null, usuarioId: string) {
-  if (!guardadas) return;
-  const progresso = (await guardadas.progresso(usuarioId)) ?? SEM_PROGRESSO;
-  await guardadas.guardarProgresso(usuarioId, {
-    ...progresso,
-    xp: progresso.xp + PREMIO_DA_MISSAO.xp,
-  });
 }
 
 /** As corridas da garagem: ao vivo, volta a volta, contra o grid oficial e outros usuários. */
@@ -1399,11 +1383,7 @@ export class Corridas {
       ...(semana ? { semana } : {}),
       ...(gp ? { carreira: gp.fim } : {}),
       creditosGanhos: premio.ganho,
-      creditos:
-        premio.creditos +
-        (recompensas?.creditos ?? 0) +
-        (jornada?.creditosDosContratos ?? 0) +
-        (jornada?.premioDoRival ?? 0),
+      creditos: premio.creditos + (recompensas?.creditos ?? 0) + (jornada?.premioDoRival ?? 0),
       ...(jornada ? { jornada } : {}),
       pontosGanhos: premio.pontosGanhos,
       adversario: sessao.rivalApelido,
@@ -1534,11 +1514,8 @@ export class Corridas {
     );
     const semErro = voltasLimpas(historico, carro);
     const limpas = { voltas: semErro, xp: Math.round(xpDasVoltasLimpas(semErro) * parte) };
-    const xp = valor.xp + resultado + limpas.xp + cumpridasAgora.length * PREMIO_DA_MISSAO.xp;
-    const creditos =
-      creditosDasConquistas +
-      cumpridasAgora.length * PREMIO_DA_MISSAO.creditos +
-      (bonusDaSequencia?.creditos ?? 0);
+    const xp = valor.xp + resultado + limpas.xp;
+    const creditos = creditosDasConquistas + (bonusDaSequencia?.creditos ?? 0);
     const novo: ProgressoGuardado = {
       xp: guardado.xp + xp,
       sequencia,
@@ -1553,7 +1530,13 @@ export class Corridas {
     const trofeus =
       (premiada && parte === 1 ? trofeusDaCorrida(posicao, abandonou) : 0) +
       (agora - antes) * TROFEUS_POR_NIVEL;
-    await this.loja.somarCorrida(usuarioId, { creditos, contagem, trofeus });
+    const instante = this.relogio.agora().getTime();
+    await this.loja.somarCorrida(usuarioId, {
+      creditos,
+      contagem,
+      trofeus,
+      premios: cumpridasAgora.map((missao) => premioDaMissao(hoje, missao, instante)),
+    });
 
     const porTipo = new Map<TipoDeConquista, { quantas: number; xp: number; creditos: number }>();
     for (const conquista of conquistas) {
@@ -2007,7 +1990,7 @@ export class Corridas {
 
   /**
    * A jornada no fim de uma corrida sozinho: o duelo contra o rival do mês
-   * (se ele correu) e os contratos (os cumpridos pagam e são trocados).
+   * (se ele correu) e os contratos (os cumpridos ficam para receber e são trocados).
    */
   private async fecharJornada(sessao: Sessao): Promise<JornadaNaCorridaDTO | null> {
     if (!this.guardadas) return null;
@@ -2053,15 +2036,13 @@ export class Corridas {
     );
     const conferidos = conferirContratos(jornada, resultado, `${usuarioId}:${sessao.id}`);
     await this.repositorio().guardarJornada(usuarioId, conferidos.jornada);
-    if (conferidos.creditos > 0) {
-      await this.loja.alterar(usuarioId, (atual) => ({
-        carteira: { ...atual, creditos: atual.creditos + conferidos.creditos },
-        resultado: null,
-      }));
-    }
+    const instante = this.relogio.agora().getTime();
+    await this.loja.guardarPremios(
+      usuarioId,
+      conferidos.cumpridos.map((contrato) => premioDoContrato(contrato, instante)),
+    );
     return {
       contratos: conferidos.cumpridos,
-      creditosDosContratos: conferidos.creditos,
       ...(emDia.premio > 0 ? { premioDoRival: emDia.premio } : {}),
       rival: duelo,
     };

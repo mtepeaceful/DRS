@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { premioAReceberSchema } from './premios.js';
 
 /**
  * O que a progressão diária guarda de cada pessoa (dentro do inventário, na
@@ -94,7 +95,7 @@ export const diarioSchema = z.object({
     dia: z.string().max(10),
     /** Peças melhoradas (ou reforçadas com cartas da loja) hoje. */
     melhorias: z.number().int().min(0),
-    /** O contrato de garagem de hoje já pagou. */
+    /** O prêmio do contrato de garagem de hoje já foi ganho. */
     pago: z.boolean(),
     /** O Baú do Patrocinador de hoje já foi aberto. */
     patrocinador: z.boolean(),
@@ -103,6 +104,8 @@ export const diarioSchema = z.object({
   vagas: z.array(bauNaVagaSchema.nullable()).length(VAGAS_DE_BAU),
   /** O evento da semana (sem ele: nada feito ainda). */
   evento: eventoGuardadoSchema.optional(),
+  /** Prêmios de missões e contratos (contas antigas não têm: já receberam na hora). */
+  premios: z.array(premioAReceberSchema).optional(),
 });
 
 export type DiarioDTO = z.infer<typeof diarioSchema>;

@@ -7,6 +7,7 @@ import {
   pedidoDeBauSchema,
   pedidoDeEvolucaoSchema,
   painelDiarioSchema,
+  pedidoDeReceberSchema,
   pedidoDoAtributoSchema,
   pedidoDoTokenSchema,
   pedidoDeVendaSchema,
@@ -214,17 +215,20 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
         const { ligado } = godModeDe(usuario);
 
         try {
-          const { carteira, abertura, premio, giro } = await executar(
-            usuario.id,
-            request.body as z.output<Corpo>,
-            ligado,
-          );
+          const {
+            carteira,
+            abertura,
+            premio,
+            giro,
+            recebido = null,
+          } = await executar(usuario.id, request.body as z.output<Corpo>, ligado);
           return {
             carteira: paraTela(carteira, ligado),
             diario: await progressao.painel(usuario.id),
             abertura,
             premio,
             giro,
+            recebido,
           };
         } catch (erro) {
           return responderErroDaGaragem(reply, erro);
@@ -247,6 +251,9 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
     progressao.comprarOfertaDiaria(id, pedido.id, { godMode }),
   );
 
+  acaoDiaria('receber', pedidoDeReceberSchema, (id, pedido, godMode) =>
+    progressao.receberPremios(id, pedido.id, { godMode }),
+  );
   acaoDiaria('evento', semCorpo, (id, _corpo, godMode) => progressao.pegarEvento(id, godMode));
   acaoDiaria('girar', semCorpo, (id, _, godMode) => progressao.girar(id, { godMode }));
   acaoDiaria('token', pedidoDoTokenSchema, (id, { token, slot }) =>

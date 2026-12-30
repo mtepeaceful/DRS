@@ -471,8 +471,23 @@
   text-align: right;
 }
 
-.contratos li[data-feito] {
+.contratos li small {
+  display: block;
+  color: #ffd36b;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.contratos li[data-premio='recebido'] {
   color: var(--verde);
+}
+
+.contratos li:not([data-premio='falta']) {
+  grid-template-columns: 1fr auto;
+}
+
+.contratos li button {
+  animation: chamar 1.8s ease-in-out infinite;
 }
 
 .pagina progress {

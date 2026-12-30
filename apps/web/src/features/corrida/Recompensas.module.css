@@ -51,7 +51,6 @@
 }
 
 .combo,
-.missao,
 .sequencia,
 .teto {
   margin: 0;
@@ -61,11 +60,6 @@
 .combo {
   font-weight: 700;
   color: var(--cor-corrida);
-}
-
-.missao {
-  color: #1f9d55;
-  font-weight: 600;
 }
 
 .teto {

@@ -8,6 +8,12 @@ import {
   type InventarioDTO,
   oficinaVazia,
   painelDiario,
+  premioDaMissao,
+  premioDoContrato,
+  receberPremios,
+  guardarPremios,
+  missoesDoDia,
+  type PremioAReceberDTO,
   type RespostaDiariaDTO,
 } from '@drs/contracts';
 import { screen, within } from '@testing-library/react';
@@ -95,6 +101,15 @@ function entrar() {
       } else if (acao === 'bau') {
         mudar({ diario: { ...diario, bauGratis: AGORA } });
         resposta.abertura = abertura;
+      } else if (acao === 'receber') {
+        const { id } = pedidos.at(-1)?.corpo as { id?: string };
+        const pego = receberPremios(diario, AGORA, id);
+        if (!pego) return new HttpResponse(null, { status: 409 });
+        carteira = { ...carteira, creditos: carteira.creditos + pego.creditos };
+        mudar({ diario: pego.diario });
+        const { quantos, creditos, xp } = pego;
+        const nivel = { nivelAntes: 1, nivel: 2, noNivel: 0, paraOProximo: 200, trofeus: 2 };
+        resposta.recebido = { quantos, creditos, xp, ...nivel };
       } else if (acao === 'evento') {
         const evento = { semana: '2030-06-10', feito: 10, pegos: 3 };
         mudar({ diario: { ...diario, evento } });
@@ -150,6 +165,43 @@ beforeEach(() => {
     godMode: false,
     inventario: { pecas: {}, bases: [], oficina: oficinaVazia() },
   } as CarteiraDTO;
+});
+
+describe('receber prêmios', () => {
+  const [missao = 'corridas', segunda = 'podio'] = missoesDoDia('2030-06-10');
+
+  function comPremios(...premios: PremioAReceberDTO[]) {
+    entrar();
+    const { diario } = atualizarTimers(carteira.inventario, { usuario: 'u1', agora: AGORA });
+    mudar({ diario: guardarPremios(diario, premios) });
+    return renderizar('/oficina');
+  }
+
+  it('a missão cumprida tem Receber; depois do toque, a festa e o estado resgatado', async () => {
+    const { usuario } = comPremios(premioDaMissao('2030-06-10', missao, AGORA));
+
+    await usuario.click(await screen.findByRole('button', { name: /^Receber: / }));
+
+    const festa = (await screen.findByText('Recebido!')).closest('[role="status"]') as HTMLElement;
+    expect(within(festa).getByText('+50 CR', { selector: '.apenas-leitor' })).toBeInTheDocument();
+    expect(within(festa).getByText('Subiu de nível!')).toBeInTheDocument();
+    expect(await screen.findByText('✓ Resgatado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Receber: / })).toBeNull();
+    expect(pedidos).toEqual([{ caminho: 'receber', corpo: { id: `missao:2030-06-10:${missao}` } }]);
+  });
+
+  it('com mais de um esperando, Resgatar tudo recebe de uma vez', async () => {
+    const { usuario } = comPremios(
+      premioDaMissao('2030-06-10', segunda, AGORA),
+      premioDoContrato({ id: 'c1', tipo: 'top', alvo: 5, creditos: 110 }, AGORA),
+    );
+
+    await usuario.click(await screen.findByRole('button', { name: /^Resgatar tudo \(2\)/ }));
+
+    expect(await screen.findByText('2 prêmios recebidos!')).toBeInTheDocument();
+    expect(pedidos).toEqual([{ caminho: 'receber', corpo: {} }]);
+    expect(screen.queryByRole('button', { name: /^Resgatar tudo/ })).toBeNull();
+  });
 });
 
 describe('peças e baús', () => {

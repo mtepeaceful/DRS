@@ -20,7 +20,6 @@ const TEXTOS = {
     slot: 'Novo slot de token aberto!',
     trofeus: (n: number) => (n === 1 ? '+1 troféu para a roleta' : `+${n} troféus para a roleta`),
     usar: 'Usar agora',
-    missaoFeita: 'Missão do dia',
     sequencia: (dias: number) => `${dias} ${dias === 1 ? 'dia seguido' : 'dias seguidos'}!`,
     nivel: (nivel: number) => `Nível ${nivel}`,
     subiu: (nivel: number) => `Subiu para o nível ${nivel}!`,
@@ -36,7 +35,6 @@ const TEXTOS = {
     slot: 'New token slot open!',
     trofeus: (n: number) => (n === 1 ? '+1 trophy for the wheel' : `+${n} trophies for the wheel`),
     usar: 'Use now',
-    missaoFeita: 'Daily mission',
     sequencia: (dias: number) => `${dias}-day streak!`,
     nivel: (nivel: number) => `Level ${nivel}`,
     subiu: (nivel: number) => `Level up: ${nivel}!`,
@@ -48,7 +46,6 @@ const TEXTOS = {
 export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorridaDTO }) {
   const t = useTextos(TEXTOS);
   const conquistas = useTextos(NOMES_DAS_CONQUISTAS);
-  const missoes = useTextos(NOMES_DAS_MISSOES);
   const { progresso, nivelAntes, resultado, limpas, piloto } = recompensas;
   const subiu = progresso.nivel > nivelAntes;
   const porcentagem = Math.round((progresso.noNivel / progresso.paraOProximo) * 100);
@@ -96,14 +93,6 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
         </ul>
       )}
       {recompensas.combo > 1 && <p className={styles.combo}>{t.combo(recompensas.combo)}</p>}
-      {recompensas.missoes.map((id) => {
-        const missao = progresso.missoes.find((item) => item.id === id);
-        return (
-          <p key={id} className={styles.missao}>
-            ✓ {t.missaoFeita}: {missoes[id](missao?.meta ?? 1)}
-          </p>
-        );
-      })}
       {recompensas.sequencia && (
         <p className={styles.sequencia}>🔥 {t.sequencia(recompensas.sequencia.dias)}</p>
       )}

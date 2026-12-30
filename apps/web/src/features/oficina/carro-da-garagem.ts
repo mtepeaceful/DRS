@@ -14,8 +14,8 @@ import {
   oficinaDe,
   pecaGratis,
   pedidoDaMaestria,
+  raridadeDaPeca,
   type Raridade,
-  raridadeEmUso,
 } from '@drs/contracts';
 import { atributos, categoria, disponibilidade, type Peca } from '../montagem/catalogo';
 import { montagemDoCarro, type useMeusCarros } from '../montagem/meus-carros';
@@ -86,7 +86,6 @@ export interface PecaNaTela {
   nivel: number | undefined;
   noCarro: boolean;
   /** A maior raridade que a pessoa tem e a que corre. */
-  maior: Raridade;
   raridade: Raridade;
   /** O que o próximo nível pede (null sem a peça ou no máximo). */
   pedido: ReturnType<typeof pedidoDaMaestria>;
@@ -117,15 +116,14 @@ export function pecasDoComponente(
         const livre =
           carro.godMode || carteira?.godMode
             ? ({ liberada: true } as const)
-            : disponibilidade(lido.equipe, lido.montagem, idDaCategoria, peca, idioma);
+            : disponibilidade(lido.equipe, peca, idioma);
         return {
           chave,
           categoria: idDaCategoria,
           peca,
           nivel: inventario?.pecas[chave],
           noCarro: lido.montagem[idDaCategoria] === peca.id,
-          maior: oficina.raridades[chave] ?? 'comum',
-          raridade: raridadeEmUso(oficina, chave),
+          raridade: raridadeDaPeca(oficina, chave),
           pedido,
           podeMelhorar:
             pedido !== null &&

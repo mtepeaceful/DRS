@@ -28,9 +28,7 @@ import {
   guardarNaVaga,
   oficinaDe,
   type PesosDaMaestria,
-  type Raridade,
   type TipoDeBau,
-  usarRaridade,
   autovender,
   type AutovendaDTO,
   ESPACO_DO_INVENTARIO,
@@ -41,7 +39,6 @@ import {
   chaveDaPeca,
   BASES_GRATIS,
   CREDITOS_INICIAIS,
-  fichaDoCarro,
   type GaragemDoUsuarioDTO,
   inventarioDosCarros,
   pecaGratis,
@@ -80,62 +77,11 @@ const MENSAGENS_DA_OFICINA: Record<ErroDaOficina, [409, string]> = {
   NIVEL_MAXIMO: [409, 'A peça já está no nível máximo.'],
   FALTAM_CARTAS: [409, 'Faltam cartas dessa peça. Abra baús ou compre na loja do dia.'],
   CREDITOS_INSUFICIENTES: [409, 'Créditos insuficientes.'],
-  RARIDADE_QUE_NAO_TEM: [409, 'Você ainda não tem essa raridade da peça.'],
 };
 
 function erroDaOficina(erro: ErroDaOficina) {
   const [status, mensagem] = MENSAGENS_DA_OFICINA[erro];
   return new ErroDaGaragem(status, erro, mensagem);
-}
-
-/** O primeiro carro guardado que cabia no teto com `antes` e passa dele com `depois`. */
-function carroQueEstoura(
-  vagas: readonly (CarroMontadoDTO | null)[],
-  antes: InventarioDTO,
-  depois: InventarioDTO,
-) {
-  return vagas.find(
-    (carro): carro is CarroMontadoDTO =>
-      carro !== null &&
-      !carro.godMode &&
-      !problemaNoInventario(carro, antes) &&
-      problemaNoInventario(carro, depois)?.tipo === 'teto',
-  );
-}
-
-/**
- * Um carro guardado não pode passar do teto só porque a pessoa abriu um baú: a
- * raridade nova que não couber fica guardada e a anterior continua correndo (a
- * pessoa troca quando quiser).
- */
-export function segurarNoTeto(
-  vagas: readonly (CarroMontadoDTO | null)[],
-  antes: InventarioDTO,
-  depois: InventarioDTO,
-  abertura: AberturaDTO,
-) {
-  const oficinaDeAntes = oficinaDe(antes);
-  let inventario = depois;
-  const cartas = [...abertura.cartas];
-
-  for (const [indice, carta] of cartas.entries()) {
-    const estoura = carroQueEstoura(vagas, antes, inventario);
-    if (!estoura) break;
-    if (carta.tipo !== 'peca' || carta.resultado !== 'subiu') continue;
-    const montagem = fichaDoCarro(estoura)?.montagem as Record<string, string> | undefined;
-    if (montagem?.[carta.categoria] !== carta.peca) continue;
-
-    const chave = `${carta.categoria}:${carta.peca}`;
-    const oficina = oficinaDe(inventario);
-    const anterior = oficinaDeAntes.emUso[chave] ?? oficinaDeAntes.raridades[chave] ?? 'comum';
-    inventario = {
-      ...inventario,
-      oficina: { ...oficina, emUso: { ...oficina.emUso, [chave]: anterior } },
-    };
-    cartas[indice] = { ...carta, guardada: estoura.nome };
-  }
-
-  return { inventario, abertura: { ...abertura, cartas } };
 }
 
 /** O god mode ganha 10 baús de teste de uma vez. */
@@ -160,17 +106,15 @@ export function conferirEspaco(
   }
 }
 
-/** O baú que acabou de abrir: segura as raridades no teto e faz a venda automática. */
+/** O baú que acabou de abrir, já com a venda automática. */
 export function receberAbertura(
   vagas: readonly (CarroMontadoDTO | null)[],
-  antes: InventarioDTO,
   carteira: Carteira,
   aberta: AberturaDTO,
 ) {
-  const seguro = segurarNoTeto(vagas, antes, carteira.inventario, aberta);
   const { inventario, abertura, creditos } = autovender(
-    seguro.inventario,
-    seguro.abertura,
+    carteira.inventario,
+    aberta,
     pecasNosCarros(vagas),
   );
   return {
@@ -451,7 +395,6 @@ export class Loja {
   ) {
     const achada = this.peca(categoria, peca);
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
-    const vagas = await this.vagas(usuarioId);
 
     const { carteira, pagou } = await this.alterar(
       usuarioId,
@@ -461,17 +404,6 @@ export class Loja {
           gratis: godMode,
         });
         if ('erro' in subiu) throw erroDaOficina(subiu.erro);
-
-        // A evolução soma no teto: um carro guardado com a peça não pode passar dele
-        // (senão ele para de correr sem aviso).
-        const estoura = !godMode && carroQueEstoura(vagas, atual.inventario, subiu.inventario);
-        if (estoura) {
-          throw new ErroDaGaragem(
-            409,
-            'EVOLUCAO_PASSA_DO_TETO',
-            `Com essa evolução, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes de evoluir.`,
-          );
-        }
 
         const contada = this.contarMelhoria({
           ...atual,
@@ -559,43 +491,11 @@ export class Loja {
       });
       const resultado = receberAbertura(
         vagas,
-        atual.inventario,
         { ...atual, inventario: aberto.inventario },
         aberto.abertura,
       );
       return { carteira: resultado.carteira, resultado };
     });
-  }
-
-  /** Escolhe a raridade que corre com a peça. Não deixa um carro guardado passar do teto. */
-  async usarRaridade(usuarioId: string, categoria: string, peca: string, raridade: Raridade) {
-    const achada = this.peca(categoria, peca);
-    const [garagem, godMode] = await Promise.all([
-      this.garagens.buscar(usuarioId),
-      this.emGodMode(usuarioId),
-    ]);
-
-    return this.alterar(
-      usuarioId,
-      (atual) => {
-        const usada = usarRaridade(atual.inventario, achada.categoria, achada.peca.id, raridade);
-        if ('erro' in usada) throw erroDaOficina(usada.erro);
-
-        const estoura =
-          !godMode && carroQueEstoura(garagem?.vagas ?? [], atual.inventario, usada.inventario);
-        if (estoura) {
-          throw new ErroDaGaragem(
-            409,
-            'RARIDADE_PASSA_DO_TETO',
-            `Com essa raridade, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes.`,
-          );
-        }
-
-        const carteira = { ...atual, inventario: usada.inventario };
-        return { carteira, resultado: carteira };
-      },
-      { comTudo: true },
-    );
   }
 
   /** God mode: 10 baús de teste, para ver a Oficina sem correr. */
@@ -679,7 +579,6 @@ export class Loja {
       // A festa é uma vez só por liga: o baú dela abre mesmo com o inventário cheio.
       const { carteira, abertura } = receberAbertura(
         vagas,
-        atual.inventario,
         { ...atual, inventario: aberto.inventario },
         aberto.abertura,
       );
@@ -722,8 +621,7 @@ export class Loja {
 
   /**
    * Antes de guardar a garagem: cada carro novo precisa das peças compradas,
-   * da base liberada, da pintura e dos adesivos ganhos e, com as evoluções,
-   * caber no teto. Os carros que já
+   * da base liberada, da pintura e dos adesivos ganhos. Os carros que já
    * estavam guardados ficam como estão. As bases grátis ficam liberadas no uso.
    */
   async conferirGaragem(usuarioId: string, nova: GaragemDoUsuarioDTO) {
@@ -776,13 +674,6 @@ export class Loja {
             422,
             'PECA_NAO_COMPRADA',
             `O carro "${carro.nome}" usa uma peça que você ainda não comprou.`,
-          );
-        }
-        if (problema?.tipo === 'teto') {
-          throw new ErroDaGaragem(
-            422,
-            'PASSA_DO_TETO',
-            `Com as evoluções, o carro "${carro.nome}" passa do teto de gastos.`,
           );
         }
         if (cosmeticosQueFaltam(carro, inventario.colecao).length > 0) {

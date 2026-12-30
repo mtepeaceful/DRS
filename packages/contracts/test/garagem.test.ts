@@ -21,12 +21,10 @@ import {
   montagemPadrao,
   montagemValida,
   notaGeral,
-  orcamento,
   PESOS_DA_NOTA,
   pecasDeLinksAntigos,
   REGRAS_DAS_CATEGORIAS,
   regraDaEquipe,
-  TETO_DE_GASTOS,
 } from '../src/index.js';
 
 function equipe(id: string) {
@@ -77,13 +75,7 @@ describe('Regras da garagem', () => {
     expect(soma).toBeCloseTo(1);
   });
 
-  it('a montagem padrão é grátis, e a nota sobe com o nível da equipe', () => {
-    expect(orcamento(montagemPadrao())).toEqual({
-      teto: TETO_DE_GASTOS,
-      gasto: 0,
-      sobra: TETO_DE_GASTOS,
-    });
-
+  it('a nota sobe com o nível da equipe', () => {
     const cadillac = notaGeral(atributosDoCarro(equipe('cadillac'), montagemPadrao()));
     const williams = notaGeral(atributosDoCarro(equipe('williams'), montagemPadrao()));
     const mclaren = notaGeral(atributosDoCarro(equipe('mclaren'), montagemPadrao()));
@@ -98,18 +90,16 @@ describe('Regras da garagem', () => {
     );
     if (!motorDeFabrica) throw new Error('motor');
 
-    expect(bloqueioDaPeca(equipe('mclaren'), montagemPadrao(), 'motor', motorDeFabrica)).toEqual({
+    expect(bloqueioDaPeca(equipe('mclaren'), motorDeFabrica)).toEqual({
       tipo: 'motor-proprio',
     });
     const asaDeTopo = REGRAS_DAS_CATEGORIAS[0]?.pecas.find((peca) => peca.id === 'evolucao');
     if (!asaDeTopo) throw new Error('asa');
-    expect(
-      bloqueioDaPeca(equipe('cadillac'), montagemPadrao(), 'asa-dianteira', asaDeTopo),
-    ).toEqual({ tipo: 'tecnologia', nivel: 3 });
-    expect(bloqueioDaPeca(equipe('audi'), montagemPadrao(), 'motor', motorDeFabrica)).toBeNull();
+    expect(bloqueioDaPeca(equipe('cadillac'), asaDeTopo)).toEqual({ tipo: 'tecnologia', nivel: 3 });
+    expect(bloqueioDaPeca(equipe('audi'), motorDeFabrica)).toBeNull();
   });
 
-  it('peças desconhecidas, bloqueadas ou acima do teto voltam para a padrão', () => {
+  it('peças desconhecidas ou bloqueadas voltam para a padrão', () => {
     const montagem = montagemValida(equipe('cadillac'), {
       'asa-dianteira': 'evolucao',
       freios: 'inventado',
@@ -166,7 +156,7 @@ describe('Carro montado', () => {
     ).toBeNull();
   });
 
-  it('um carro que tenta passar do teto perde as peças que não cabem', () => {
+  it('não há teto: as melhores peças cabem todas no mesmo carro', () => {
     const ficha = fichaDoCarro({
       ...carroValido,
       pecas: {
@@ -177,8 +167,12 @@ describe('Carro montado', () => {
       },
     } as never);
 
-    expect(ficha && orcamento(ficha.montagem).sobra).toBeGreaterThanOrEqual(0);
-    expect(ficha?.montagem.freios).toBe('padrao');
+    expect(ficha?.montagem).toMatchObject({
+      'asa-dianteira': 'evolucao',
+      'asa-traseira': 'evolucao',
+      assoalho: 'borda',
+      freios: 'pincas',
+    });
   });
 });
 
@@ -240,20 +234,20 @@ describe('carroDentroDaRegra e garagemDoUsuarioSchema', () => {
 });
 
 describe('acerto pronto', () => {
-  it('fica dentro das regras e do teto, e o "melhor nota" acha o máximo da busca completa', () => {
+  it('fica dentro das regras, e o "melhor nota" acha o máximo da busca completa', () => {
     for (const id of ['mercedes', 'audi', 'cadillac']) {
       for (const estilo of ESTILOS_DE_ACERTO) {
         const montagem = montagemDoEstilo(equipe(id), estilo);
         expect(montagemValida(equipe(id), montagem)).toEqual(montagem);
       }
     }
-    // Máximos da busca completa dentro do teto: Mercedes 80, Audi 77 (base 73 e 70).
+    // Máximos da busca completa: Mercedes 83, Audi 79 (base 73 e 70).
     expect(
       notaGeral(atributosDoCarro(equipe('mercedes'), montagemDoEstilo(equipe('mercedes'), 'nota'))),
-    ).toBe(80);
+    ).toBe(83);
     expect(
       notaGeral(atributosDoCarro(equipe('audi'), montagemDoEstilo(equipe('audi'), 'nota'))),
-    ).toBe(77);
+    ).toBe(79);
     const rapida = atributosDoCarro(
       equipe('mercedes'),
       montagemDoEstilo(equipe('mercedes'), 'reta'),
@@ -288,10 +282,9 @@ describe('carros guardados antes das rodas', () => {
 describe('god mode', () => {
   const haas = equipe('haas');
 
-  it('a montagem máxima passa do teto e da tecnologia e tem nota maior que a padrão', () => {
+  it('a montagem máxima passa da tecnologia e tem nota maior que a padrão', () => {
     const maxima = montagemMaxima();
 
-    expect(orcamento(maxima).sobra).toBeLessThan(0);
     expect(montagemValida(haas, maxima)).not.toEqual(maxima);
     expect(notaGeral(atributosDoCarro(haas, maxima))).toBeGreaterThan(
       notaGeral(atributosDoCarro(haas, montagemPadrao())),
@@ -310,7 +303,7 @@ describe('god mode', () => {
       volante: null,
       ...(godMode ? { godMode } : {}),
     });
-    // A melhor Mercedes dentro do teto (busca completa): nota 80.
+    // Uma Mercedes forte dentro da regra: nota 80.
     const melhorMercedes = carro(
       'mercedes',
       pecas(

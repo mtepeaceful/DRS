@@ -46,8 +46,6 @@ export {
   montagemPadrao,
   type Nivel,
   notaGeral,
-  orcamento,
-  TETO_DE_GASTOS,
 } from '@drs/contracts';
 
 export interface EquipeDaGaragem extends RegraDaEquipe {
@@ -459,24 +457,20 @@ function motivos(idioma: Idioma, equipe: EquipeDaGaragem) {
     ? {
         motorProprio: `Only for engine builders. ${equipe.nome} uses a ${FABRICANTES_EN[equipe.motor.fabricante] ?? equipe.motor.fabricante} engine.`,
         tecnologia: (nivel: number) => `Beyond ${equipe.nome}’s technology (needs level ${nivel}).`,
-        teto: (valor: number) => `Breaks the cost cap by US$ ${valor}M.`,
       }
     : {
         motorProprio: `Só para quem fabrica o motor. A ${equipe.nome} usa motor ${equipe.motor.fabricante}.`,
         tecnologia: (nivel: number) =>
           `Fora da tecnologia da ${equipe.nome} (pede nível ${nivel}).`,
-        teto: (valor: number) => `Estoura o teto de gastos em US$ ${valor} mi.`,
       };
 }
 
 export function disponibilidade(
   equipe: EquipeDaGaragem,
-  montagem: Montagem,
-  idDaCategoria: IdDaCategoria,
   peca: RegraDaPeca,
   idioma: Idioma = 'pt',
 ): Disponibilidade {
-  const bloqueio = bloqueioDaPeca(equipe, montagem, idDaCategoria, peca);
+  const bloqueio = bloqueioDaPeca(equipe, peca);
 
   if (!bloqueio) {
     return { liberada: true };
@@ -489,8 +483,6 @@ export function disponibilidade(
       return { liberada: false, motivo: motivo.motorProprio };
     case 'tecnologia':
       return { liberada: false, motivo: motivo.tecnologia(bloqueio.nivel) };
-    case 'teto':
-      return { liberada: false, motivo: motivo.teto(bloqueio.excesso) };
   }
 }
 
@@ -569,7 +561,7 @@ export function paraParametros(
   return parametros;
 }
 
-/** @param livre god mode: qualquer peça entra, sem teto nem nível. */
+/** @param livre god mode: qualquer peça entra, sem olhar o nível. */
 export function deParametros(parametros: URLSearchParams, livre = false) {
   // O carro do Senna (?pintura=senna) vem com o carro dela, a McLaren.
   const pedidaDoTributo = APELIDOS_DO_TRIBUTO.has(parametros.get('pintura') ?? '');
@@ -623,7 +615,7 @@ function acertoDeTexto(texto: string | null): AcertoDoCarro | null {
 
 /**
  * O volante de outra equipe posto no carro (?volante=ferrari), ou null para o
- * da própria equipe. É só visual: não mexe no desempenho nem no teto.
+ * da própria equipe. É só visual: não mexe no desempenho.
  */
 export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null) {
   return volante && volante !== equipe.id && equipePorId(volante) ? volante : null;

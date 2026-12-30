@@ -4,11 +4,9 @@ import type {
   CartasDoAmigoDTO,
   CarteiraDTO,
   PainelDiarioDTO,
-  PedidoDaLojaDTO,
   PedidoDeBauDTO,
   PedidoDeTrocaDTO,
   PedidoDeVendaDTO,
-  Raridade,
   RespostaDiariaDTO,
   TrocasDTO,
   VisualDoPerfilDTO,
@@ -98,16 +96,11 @@ export function useAcaoDiaria() {
   });
 }
 
-/** Escolher a raridade que corre, vender do inventário e (god mode) ganhar baús de teste. */
+/** Vender do inventário e (god mode) ganhar baús de teste. */
 export function useOficina() {
   const queryClient = useQueryClient();
   const aoMudar = (carteira: CarteiraDTO) => queryClient.setQueryData(CHAVE_DA_CARTEIRA, carteira);
 
-  const usar = useMutation({
-    mutationFn: (pedido: PedidoDaLojaDTO & { raridade: Raridade }) =>
-      pedir<CarteiraDTO>('/oficina/usar', pedido),
-    onSuccess: aoMudar,
-  });
   const bausDeTeste = useMutation({
     mutationFn: () => pedir<CarteiraDTO>('/oficina/baus-de-teste', {}),
     onSuccess: aoMudar,
@@ -122,7 +115,7 @@ export function useOficina() {
     onSuccess: aoMudar,
   });
 
-  return { usar, bausDeTeste, vender, autovenda };
+  return { bausDeTeste, vender, autovenda };
 }
 
 const CHAVE_DAS_TROCAS = ['conta', 'trocas'] as const;

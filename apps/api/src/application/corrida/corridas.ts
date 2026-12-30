@@ -196,7 +196,7 @@ export function comOPiloto<C extends Pick<CarroNaCorrida, 'atributos'>>(
   };
 }
 
-/** Confere o carro antes da largada: peças compradas, base liberada e teto. */
+/** Confere o carro antes da largada: peças compradas e base liberada. */
 export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: InventarioDTO) {
   const problema = problemaNoInventario(carro, inventario);
 
@@ -204,13 +204,12 @@ export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: Inve
     const codigos = {
       base: 'BASE_NAO_LIBERADA',
       peca: 'PECA_NAO_COMPRADA',
-      teto: 'PASSA_DO_TETO',
     } as const;
 
     throw new ErroDaGaragem(
       422,
       codigos[problema.tipo],
-      `O carro "${carro.nome}" não pode correr assim: confira peças, base e teto na garagem.`,
+      `O carro "${carro.nome}" não pode correr assim: confira as peças e a base na garagem.`,
     );
   }
 }
@@ -453,7 +452,7 @@ export class Corridas {
       throw new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao));
     }
     const { carro } = escolha;
-    // No god mode o carro corre como está, sem olhar teto nem nível.
+    // No god mode o carro corre como está, sem olhar o nível.
     if (!livre) conferirCarroParaCorrer(carro, inventario);
 
     return { carro, inventario };

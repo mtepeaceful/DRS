@@ -7,7 +7,6 @@ import {
   pedidoDeBauSchema,
   pedidoDeEvolucaoSchema,
   painelDiarioSchema,
-  pedidoDaRaridadeSchema,
   pedidoDoAtributoSchema,
   pedidoDoTokenSchema,
   pedidoDeVendaSchema,
@@ -257,25 +256,6 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
     progressao.subirAtributo(id, atributo),
   );
   acaoDiaria('visual', visualDoPerfilSchema, (id, visual) => progressao.usarVisual(id, visual));
-
-  app.post(
-    '/conta/oficina/usar',
-    { ...pedidosDaOficina, schema: { body: pedidoDaRaridadeSchema, response: respostas } },
-    async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
-
-      const usuario = await exigirUsuario(request, reply);
-      if (!usuario) return reply;
-
-      try {
-        const { categoria, peca, raridade } = request.body;
-        const carteira = await loja.usarRaridade(usuario.id, categoria, peca, raridade);
-        return paraTela(carteira, godModeDe(usuario).ligado);
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
-    },
-  );
 
   app.post(
     '/conta/oficina/baus-de-teste',

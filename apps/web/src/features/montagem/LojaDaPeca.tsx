@@ -7,7 +7,7 @@ import {
   oficinaDe,
   pecaGratis,
   pedidoDaMaestria,
-  raridadeEmUso,
+  raridadeDaPeca,
   precoDaPeca,
   type RegraDaPeca,
   valorDoItem,
@@ -106,7 +106,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const chave = chaveDaPeca(categoria, peca.id);
   const nivel = carteira.inventario.pecas[chave];
   const oficina = oficinaDe(carteira.inventario);
-  const raridade = raridadeEmUso(oficina, chave);
+  const raridade = raridadeDaPeca(oficina, chave);
   // Melhorar pede cartas da peça, que saem nos baús e na loja do dia.
   const faltam = carteira.godMode ? 0 : (pedidoDaMaestria(carteira.inventario, chave)?.faltam ?? 0);
   const venda = valorDoItem(carteira.inventario, { chave, repetidas: 0, inteira: true });

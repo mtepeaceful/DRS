@@ -73,7 +73,6 @@ function entrar() {
               cartas: 0,
               fragmentos: 0,
               albumNovo: true,
-              guardada: null,
             },
           ],
         },

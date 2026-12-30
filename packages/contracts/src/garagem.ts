@@ -81,8 +81,6 @@ export const ANOS_DE_BASE = [2026] as const;
 export type AnoDeBase = (typeof ANOS_DE_BASE)[number];
 export const ANO_PADRAO: AnoDeBase = 2026;
 
-export const TETO_DE_GASTOS = 15;
-
 export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 68, 2: 70, 3: 73 };
 
 /** Quantos carros cada pessoa pode guardar na garagem dela. */
@@ -303,28 +301,10 @@ export function regraDaPeca(montagem: Montagem, id: IdDaCategoria) {
   return categoria.pecas.find((peca) => peca.id === montagem[id]) ?? pecaPadrao(categoria);
 }
 
-export function orcamento(montagem: Montagem) {
-  let gasto = 0;
-
-  for (const { id } of REGRAS_DAS_CATEGORIAS) {
-    gasto += regraDaPeca(montagem, id).custo;
-  }
-
-  return { teto: TETO_DE_GASTOS, gasto, sobra: TETO_DE_GASTOS - gasto };
-}
-
 /** Por que uma peça não entra no carro. O texto fica com quem mostra o motivo. */
-export type Bloqueio =
-  | { tipo: 'motor-proprio' }
-  | { tipo: 'tecnologia'; nivel: Nivel }
-  | { tipo: 'teto'; excesso: number };
+export type Bloqueio = { tipo: 'motor-proprio' } | { tipo: 'tecnologia'; nivel: Nivel };
 
-export function bloqueioDaPeca(
-  equipe: RegraDaEquipe,
-  montagem: Montagem,
-  idDaCategoria: IdDaCategoria,
-  peca: RegraDaPeca,
-): Bloqueio | null {
+export function bloqueioDaPeca(equipe: RegraDaEquipe, peca: RegraDaPeca): Bloqueio | null {
   if (peca.apenasMotorProprio && !equipe.motor.proprio) {
     return { tipo: 'motor-proprio' };
   }
@@ -333,18 +313,12 @@ export function bloqueioDaPeca(
     return { tipo: 'tecnologia', nivel: peca.nivel };
   }
 
-  const comEstaPeca = orcamento({ ...montagem, [idDaCategoria]: peca.id });
-
-  if (comEstaPeca.sobra < 0) {
-    return { tipo: 'teto', excesso: -comEstaPeca.sobra };
-  }
-
   return null;
 }
 
 /**
- * Devolve só o que a equipe pode usar: peça desconhecida, bloqueada ou que
- * estoura o teto volta para a padrão.
+ * Devolve só o que a equipe pode usar: peça desconhecida ou bloqueada volta
+ * para a padrão.
  */
 export function montagemValida(equipe: RegraDaEquipe, pedida: Partial<Record<string, string>>) {
   const montagem = montagemPadrao();
@@ -352,7 +326,7 @@ export function montagemValida(equipe: RegraDaEquipe, pedida: Partial<Record<str
   for (const { id, pecas } of REGRAS_DAS_CATEGORIAS) {
     const peca = pecas.find((candidata) => candidata.id === pedida[id]);
 
-    if (peca && !bloqueioDaPeca(equipe, montagem, id, peca)) {
+    if (peca && !bloqueioDaPeca(equipe, peca)) {
       montagem[id] = peca.id;
     }
   }
@@ -361,8 +335,8 @@ export function montagemValida(equipe: RegraDaEquipe, pedida: Partial<Record<str
 }
 
 /**
- * O god mode: qualquer peça que existe entra, sem olhar motor, nível nem
- * teto. Peça desconhecida volta para a padrão.
+ * O god mode: qualquer peça que existe entra, sem olhar motor nem
+ * nível. Peça desconhecida volta para a padrão.
  */
 export function montagemLivre(pedida: Partial<Record<string, string>>) {
   const montagem = montagemPadrao();
@@ -416,7 +390,7 @@ const EQUIPE_LIVRE: RegraDaEquipe = {
 };
 
 /**
- * O carro com a maior nota possível no god mode (sem teto nem nível). Conta a
+ * O carro com a maior nota possível no god mode (sem nível). Conta a
  * nota de verdade, com os atributos presos entre 0 e 100: ponto que passa de
  * 100 não vale nada, então às vezes a melhor peça é a que reforça outro atributo.
  */
@@ -442,7 +416,7 @@ export function montagemMaxima() {
 /**
  * Troca uma ou duas peças de cada vez enquanto a avaliação subir, só por
  * montagens que `aceita` deixa (trocar uma só empaca quando um atributo já
- * passou de 100 ou o teto aperta).
+ * passou de 100).
  */
 function subir(
   inicial: Montagem,
@@ -521,11 +495,7 @@ export function montagemDoEstilo(equipe: RegraDaEquipe, estilo: EstiloDeAcerto, 
   const aceita = livre
     ? () => true
     : (montagem: Montagem) =>
-        REGRAS_DAS_CATEGORIAS.every(({ id }) => {
-          const peca = regraDaPeca(montagem, id);
-          const semEsta = { ...montagem, [id]: pecaPadrao(regraDaCategoria(id)).id };
-          return !bloqueioDaPeca(equipe, semEsta, id, peca);
-        });
+        REGRAS_DAS_CATEGORIAS.every(({ id }) => !bloqueioDaPeca(equipe, regraDaPeca(montagem, id)));
 
   return subir(montagemPadrao(), avaliar, aceita);
 }
@@ -687,7 +657,7 @@ export const carroMontadoSchema = z.object({
   kit: textoDoKitSchema.optional(),
   /** O capacete ganho nos baús (sem ele: o do piloto do carro); só visual. */
   capacete: textoDoCapaceteSchema.optional(),
-  /** Montado no god mode: qualquer peça, sem teto nem nível. Só o dono do god mode grava. */
+  /** Montado no god mode: qualquer peça, sem olhar o nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),
   /** O acerto para a corrida (asa, altura e suspensão), feito na aba Acerto da garagem. */
   acerto: acertoDoCarroSchema.optional(),
@@ -697,7 +667,7 @@ export type CarroMontadoDTO = z.infer<typeof carroMontadoSchema>;
 
 /**
  * Confere um carro montado com as regras: equipe que existe, só peças que ela
- * pode usar e dentro do teto. Devolve os números do carro, ou null quando a
+ * pode usar. Devolve os números do carro, ou null quando a
  * base não existe.
  */
 export function fichaDoCarro(carro: CarroMontadoDTO) {
@@ -716,7 +686,7 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
 
 /**
  * O carro respeita as regras como foi pedido: a base existe e nenhuma peça
- * precisou ser trocada pela padrão (bloqueada, desconhecida ou fora do teto).
+ * precisou ser trocada pela padrão (bloqueada ou desconhecida).
  */
 export function carroDentroDaRegra(carro: CarroMontadoDTO) {
   if (carro.godMode) {

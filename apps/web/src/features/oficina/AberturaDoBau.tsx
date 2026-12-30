@@ -44,8 +44,6 @@ const TEXTOS = {
     naGaragem: 'Já está na sua coleção',
     usar: 'Usar agora',
     garantida: 'Garantida',
-    guardada: (carro: string) =>
-      `Não coube no teto do carro "${carro}". Ela está guardada: troque quando quiser.`,
     continuar: 'Continuar',
     outro: (n: number) => `Abrir outro (${n})`,
     mostrar: 'Mostrar tudo',
@@ -67,8 +65,6 @@ const TEXTOS = {
     naGaragem: 'Already in your collection',
     usar: 'Use it now',
     garantida: 'Guaranteed',
-    guardada: (carro: string) =>
-      `It did not fit the cost cap of "${carro}". It is stored: swap it whenever you like.`,
     continuar: 'Continue',
     outro: (n: number) => `Open another (${n})`,
     mostrar: 'Show all',
@@ -331,7 +327,6 @@ function CartaQueSaiu({
                 ? t.cartas(carta.cartas)
                 : t.fragmentos(carta.fragmentos)}
       </em>
-      {carta.guardada && <span className={styles.aviso}>{t.guardada(carta.guardada)}</span>}
       {aoEquipar && (
         <button type="button" className={styles.usar} onClick={aoEquipar}>
           {t.equipar}

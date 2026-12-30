@@ -36,7 +36,6 @@ function carta(mudanca: Partial<CartaDePecaDTO> = {}): CartaDePecaDTO {
     cartas: 1,
     fragmentos: 0,
     albumNovo: false,
-    guardada: null,
     ...mudanca,
   };
 }

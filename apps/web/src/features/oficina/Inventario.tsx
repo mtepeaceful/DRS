@@ -113,8 +113,8 @@ interface Props {
 }
 
 /** Quanto mais alto, melhor: a raridade manda e o nível desempata. */
-function forca({ maior, nivel = 0 }: Item) {
-  return indiceDaRaridade(maior) * 10 + nivel;
+function forca({ raridade, nivel = 0 }: Item) {
+  return indiceDaRaridade(raridade) * 10 + nivel;
 }
 
 const COMPARAR: Record<Ordem, (a: Item, b: Item) => number> = {
@@ -255,12 +255,12 @@ export function Inventario({
           <p className={oficina.vazio}>{t.vazio}</p>
         ) : (
           <ul className={styles.itens}>
-            {visiveis.map(({ chave, categoria, peca, nivel, maior, repetidas, emUso }) => (
+            {visiveis.map(({ chave, categoria, peca, nivel, raridade, repetidas, emUso }) => (
               <li key={chave}>
                 <button
                   type="button"
                   className={styles.item}
-                  style={{ '--r': CORES_DAS_RARIDADES[maior] } as CSSProperties}
+                  style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
                   aria-pressed={marcadas.has(chave)}
                   onClick={() => alternar(chave)}
                 >
@@ -276,7 +276,7 @@ export function Inventario({
                     <small>{nomeDaCategoria(categoria, idioma)}</small>
                     <strong>{nomeDaPeca(categoria, peca.id, idioma)}</strong>
                     <span>
-                      <em>{NOMES_DAS_RARIDADES[idioma][maior]}</em> · {t.nivel(nivel ?? 1)}
+                      <em>{NOMES_DAS_RARIDADES[idioma][raridade]}</em> · {t.nivel(nivel ?? 1)}
                     </span>
                   </span>
                 </button>

@@ -139,7 +139,7 @@ export class ProgressaoDiaria {
         if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
 
         precisaDeEspaco();
-        const recebida = receberAbertura(vagas, atual.inventario, carteira, abertura);
+        const recebida = receberAbertura(vagas, carteira, abertura);
         return { carteira: recebida.carteira, resultado: { ...recebida, premio, giro } };
       },
       opcoes,

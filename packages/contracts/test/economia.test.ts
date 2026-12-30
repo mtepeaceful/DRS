@@ -3,7 +3,6 @@ import {
   atributosComEvolucoes,
   fichaComInventario,
   inventarioDosCarros,
-  orcamentoComEvolucoes,
   precoDaPeca,
   problemaNoInventario,
   regraDaPecaPorId,
@@ -45,7 +44,7 @@ describe('economia da garagem', () => {
     expect(valorDeVenda(peca('asa-dianteira', 'carga'), 3)).toBe(625);
   });
 
-  it('a evolução soma no atributo principal e no teto', () => {
+  it('a evolução soma no atributo principal', () => {
     const montagem = { ...montagemPadrao(), 'asa-dianteira': 'carga' };
     const equipe = regraDaEquipe('ferrari');
     if (!equipe) throw new Error('sem ferrari');
@@ -53,11 +52,10 @@ describe('economia da garagem', () => {
     const base = atributosDoCarro(equipe, montagem);
 
     expect(atributosComEvolucoes(base, montagem, inventario).curva).toBe(base.curva + 4);
-    expect(orcamentoComEvolucoes(montagem, inventario)).toMatchObject({ gasto: 3, extra: 1 });
     expect(fichaComInventario(carro, inventario)?.atributos.curva).toBe(base.curva + 4);
   });
 
-  it('confere peças, bases e teto', () => {
+  it('confere peças e bases', () => {
     expect(problemaNoInventario(carro, { pecas: {}, bases: [] })).toEqual({
       tipo: 'peca',
       chave: 'asa-dianteira:carga',

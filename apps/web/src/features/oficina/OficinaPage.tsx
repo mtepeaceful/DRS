@@ -164,7 +164,7 @@ export function OficinaPage() {
   const diario = useDiario();
   const meus = useMeusCarros();
   const { peca: loja } = useLoja();
-  const { usar, vender, autovenda } = useOficina();
+  const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
 
   // ?aba=pilotos vem da corrida (trocar o token, usar os pontos).
@@ -224,7 +224,6 @@ export function OficinaPage() {
   const ocupado =
     acaoDiaria.isPending ||
     loja.isPending ||
-    usar.isPending ||
     vender.isPending ||
     autovenda.isPending ||
     meus.carregando ||
@@ -386,21 +385,13 @@ export function OficinaPage() {
   function porNoCarro(item: PecaNaTela, por: boolean) {
     setChave(item.chave);
     const comEla = comAPeca(garagem.carro, item.categoria, por ? item.peca.id : null);
-    // No god mode a peça entra sem olhar teto nem nível: o carro fica marcado.
+    // No god mode a peça entra sem olhar o nível: o carro fica marcado.
     const novo = carteira?.godMode ? { ...comEla, godMode: true as const } : comEla;
     void tentar(() => meus.guardar(garagem.vaga, novo), por ? t.noCarro : 'OK');
   }
 
   function venderItens(itens: ItemDaVendaDTO[], valor: number) {
     void tentar(() => vender.mutateAsync({ itens }), `+${valor} CR`);
-  }
-
-  function trocarRaridade(item: PecaNaTela, raridade: PecaNaTela['raridade']) {
-    setErro(null);
-    usar.mutate(
-      { ...pedidoDe(item), raridade },
-      { onError: (falha) => setErro({ falha, onde: 'painel' }) },
-    );
   }
 
   const aviso = erro && { onde: erro.onde, texto: mensagem(erro.falha) };
@@ -566,7 +557,6 @@ export function OficinaPage() {
                   aoComprar={() => void comprar(escolhida)}
                   aoMelhorar={(comFragmentos) => void melhorar(escolhida, comFragmentos)}
                   aoUsar={(por) => porNoCarro(escolhida, por)}
-                  aoTrocarRaridade={(raridade) => trocarRaridade(escolhida, raridade)}
                 />
               )}
             </>

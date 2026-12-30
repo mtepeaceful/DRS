@@ -12,9 +12,7 @@ import {
   GRUPOS,
   montagemPadrao,
   montagemValida,
-  orcamento,
   paraParametros,
-  TETO_DE_GASTOS,
 } from '../src/features/montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../src/features/montagem/catalogo.en';
 import { renderizar } from './renderizar';
@@ -71,25 +69,17 @@ describe('Catálogo da garagem', () => {
     }
   });
 
-  it('a montagem padrão cabe no teto de qualquer equipe', () => {
-    expect(orcamento(montagemPadrao())).toEqual({
-      teto: TETO_DE_GASTOS,
-      gasto: 0,
-      sobra: TETO_DE_GASTOS,
-    });
-  });
-
   it('bloqueia peça acima da tecnologia da equipe', () => {
     const asa = CATEGORIAS[0]?.pecas.find((peca) => peca.id === 'evolucao');
 
     expect(asa).toBeDefined();
     if (!asa) return;
 
-    expect(disponibilidade(equipe('cadillac'), montagemPadrao(), 'asa-dianteira', asa)).toEqual({
+    expect(disponibilidade(equipe('cadillac'), asa)).toEqual({
       liberada: false,
       motivo: 'Fora da tecnologia da Cadillac (pede nível 3).',
     });
-    expect(disponibilidade(equipe('ferrari'), montagemPadrao(), 'asa-dianteira', asa)).toEqual({
+    expect(disponibilidade(equipe('ferrari'), asa)).toEqual({
       liberada: true,
     });
   });
@@ -101,34 +91,11 @@ describe('Catálogo da garagem', () => {
 
     if (!motor) throw new Error('motor');
 
-    expect(disponibilidade(equipe('mclaren'), montagemPadrao(), 'motor', motor)).toEqual({
+    expect(disponibilidade(equipe('mclaren'), motor)).toEqual({
       liberada: false,
       motivo: 'Só para quem fabrica o motor. A McLaren usa motor Mercedes.',
     });
-    expect(disponibilidade(equipe('mercedes'), montagemPadrao(), 'motor', motor).liberada).toBe(
-      true,
-    );
-  });
-
-  it('não deixa estourar o teto', () => {
-    const ferrari = equipe('ferrari');
-    const cheia = {
-      ...montagemPadrao(),
-      'asa-dianteira': 'evolucao',
-      'asa-traseira': 'evolucao',
-      assoalho: 'borda',
-    };
-    const freios = CATEGORIAS.find((item) => item.id === 'freios')?.pecas.find(
-      (peca) => peca.id === 'pincas',
-    );
-
-    if (!freios) throw new Error('freios');
-
-    expect(orcamento(cheia).sobra).toBe(0);
-    expect(disponibilidade(ferrari, cheia, 'freios', freios)).toEqual({
-      liberada: false,
-      motivo: 'Estoura o teto de gastos em US$ 3 mi.',
-    });
+    expect(disponibilidade(equipe('mercedes'), motor).liberada).toBe(true);
   });
 
   it('links antigos da suspensão e do mapa de energia continuam valendo', () => {
@@ -205,7 +172,7 @@ describe('Catálogo da garagem', () => {
     ).toBeNull();
   });
 
-  it('uma montagem acima do teto vinda do link perde as peças que não cabem', () => {
+  it('não há teto de gastos: o link com as melhores peças vem inteiro', () => {
     const montagem = montagemValida(equipe('ferrari'), {
       'asa-dianteira': 'evolucao',
       'asa-traseira': 'evolucao',
@@ -213,8 +180,7 @@ describe('Catálogo da garagem', () => {
       freios: 'pincas',
     });
 
-    expect(orcamento(montagem).sobra).toBeGreaterThanOrEqual(0);
-    expect(montagem.freios).toBe('padrao');
+    expect(montagem).toMatchObject({ assoalho: 'borda', freios: 'pincas' });
   });
 });
 
@@ -367,7 +333,6 @@ describe('Garagem com peças em inglês', () => {
     await usuario.click(within(asa).getByRole('button', { name: /^See \d locked parts?$/ }));
     const evolucao = within(asa).getByRole('radio', { name: /Three-element upgrade/ });
     expect(evolucao).toHaveAccessibleDescription('Beyond Cadillac’s technology (needs level 3).');
-    expect(screen.getByText('Cost cap')).toBeVisible();
     expect(screen.getByText('Ferrari engine, bought from a supplier.')).toBeVisible();
   });
 });
@@ -731,13 +696,12 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     expect(router.state.location.search).toContain('pneus=macio');
   });
 
-  it('o acerto pronto troca as peças dentro do teto', async () => {
+  it('o acerto pronto troca as peças de uma vez', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=mercedes');
 
     await usuario.click(await screen.findByRole('button', { name: 'Melhor nota' }));
-    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 80.')).toBeVisible();
+    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 83.')).toBeVisible();
     expect(router.state.location.search).not.toBe('?equipe=mercedes');
-    expect(screen.getByText(/^Sobram US\$ \d+ mi/)).toBeVisible();
   });
 
   it('sair com o carro sem guardar pergunta antes', async () => {

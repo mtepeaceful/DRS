@@ -1,11 +1,6 @@
 import { COSMETICO_DO_SENNA, COSMETICOS } from '../src/cosmeticos.js';
 import { describe, expect, it } from 'vitest';
-import {
-  atributosComEvolucoes,
-  inventarioVazio,
-  orcamentoComEvolucoes,
-  type InventarioDTO,
-} from '../src/economia.js';
+import { atributosComEvolucoes, inventarioVazio, type InventarioDTO } from '../src/economia.js';
 import { atributosCrus, montagemPadrao, regraDaEquipe, type Montagem } from '../src/garagem.js';
 import {
   abrirBau,
@@ -18,7 +13,6 @@ import {
   oficinaDe,
   sortearCartas,
   tentarSubirMaestria,
-  usarRaridade,
   venderNaOficina,
 } from '../src/oficina.js';
 import {
@@ -58,7 +52,7 @@ function comBaus(quantos: number): InventarioDTO {
 }
 
 describe('raridade', () => {
-  it('as chances de cada baú somam 1 e cada raridade é mais forte e mais cara no teto', () => {
+  it('as chances de cada baú somam 1 e cada raridade é mais forte', () => {
     for (const { chances, primeira } of Object.values(REGRAS_DOS_BAUS)) {
       for (const tabela of primeira ? [chances, primeira] : [chances]) {
         expect(RARIDADES.reduce((total, r) => total + tabela[r], 0)).toBeCloseTo(1, 6);
@@ -68,7 +62,6 @@ describe('raridade', () => {
       const antes = DADOS_DA_RARIDADE[existe(RARIDADES[i - 1])];
       const agora = DADOS_DA_RARIDADE[existe(RARIDADES[i])];
       expect(agora.efeito).toBeGreaterThan(antes.efeito);
-      expect(agora.teto).toBeGreaterThan(antes.teto);
     }
   });
 
@@ -77,7 +70,7 @@ describe('raridade', () => {
     expect(bonusDaRaridade({ curva: 6, reta: -7 }, 'comum')).toEqual({});
   });
 
-  it('a raridade em uso entra nos atributos e no teto do carro', () => {
+  it('corre a maior raridade, mesmo em conta antiga que tinha escolhido outra', () => {
     const montagem: Montagem = { ...montagemPadrao(), 'asa-dianteira': 'carga' };
     const base = atributosCrus(existe(regraDaEquipe('mclaren')), montagem);
     const comum: InventarioDTO = { pecas: { 'asa-dianteira:carga': 1 }, bases: [] };
@@ -94,8 +87,7 @@ describe('raridade', () => {
     const b = atributosComEvolucoes(base, montagem, mitica);
     expect(b.curva).toBeGreaterThan(a.curva);
     expect(b.reta).toBe(a.reta);
-    expect(orcamentoComEvolucoes(montagem, mitica).extra).toBe(2);
-    expect(orcamentoComEvolucoes(montagem, guardada).extra).toBe(0.5);
+    expect(atributosComEvolucoes(base, montagem, guardada)).toEqual(b);
   });
 });
 
@@ -291,18 +283,6 @@ describe('subir a maestria, raridade em uso e venda', () => {
   it('no god mode, sobe sem gastar nada', () => {
     const subiu = tentarSubirMaestria(comAPeca(0, 0), 0, chave, { gratis: true });
     expect(subiu).toMatchObject({ nivel: 2, creditos: 0 });
-  });
-
-  it('escolhe correr com uma raridade menor (para caber no teto)', () => {
-    const inventario: InventarioDTO = {
-      ...comAPeca(0, 0),
-      oficina: { ...oficinaVazia(), raridades: { [chave]: 'epica' } },
-    };
-    const menor = usarRaridade(inventario, 'asa-dianteira', 'carga', 'rara');
-    expect(menor).toMatchObject({ inventario: { oficina: { emUso: { [chave]: 'rara' } } } });
-    expect(usarRaridade(inventario, 'asa-dianteira', 'carga', 'mitica')).toEqual({
-      erro: 'RARIDADE_QUE_NAO_TEM',
-    });
   });
 
   it('na venda, a raridade volta em fragmentos e a rodagem fica', () => {

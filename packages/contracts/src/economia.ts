@@ -8,7 +8,6 @@ import {
   type IdDaCategoria,
   type Montagem,
   notaGeral,
-  orcamento,
   REGRAS_DAS_CATEGORIAS,
   type RegraDaPeca,
   regraDaCategoria,
@@ -17,7 +16,7 @@ import {
 } from './garagem.js';
 import { conjuntosDaMontagem } from './conjuntos.js';
 import { diarioSchema } from './diario.js';
-import { bonusDaRaridade, DADOS_DA_RARIDADE, oficinaSchema, raridadeEmUso } from './raridade.js';
+import { bonusDaRaridade, oficinaSchema, raridadeDaPeca } from './raridade.js';
 import { estadoDoPilotoSchema } from './tokens.js';
 
 /**
@@ -58,12 +57,12 @@ export function chaveDaPeca(categoria: IdDaCategoria, peca: string) {
   return `${categoria}:${peca}`;
 }
 
-/** Peças sem custo no teto (pneus, acerto e as padrão) são de todo mundo, sem compra. */
+/** Peças sem custo (pneus, acerto e as padrão) são de todo mundo, sem compra. */
 export function pecaGratis(peca: RegraDaPeca) {
   return peca.custo === 0;
 }
 
-/** preço = 200 × custo no teto (US$ mi) + 100 × nível da peça. */
+/** preço = 200 × custo + 100 × nível da peça. */
 export function precoDaPeca(peca: RegraDaPeca) {
   return pecaGratis(peca) ? 0 : 200 * peca.custo + 100 * peca.nivel;
 }
@@ -71,11 +70,6 @@ export function precoDaPeca(peca: RegraDaPeca) {
 /** Bônus no atributo principal da peça em cada nível de evolução. */
 export function bonusDaEvolucao(nivel: number) {
   return 2 * (Math.max(1, nivel) - 1);
-}
-
-/** Quanto a evolução soma ao custo da peça no teto (US$ mi). */
-export function tetoExtraDaEvolucao(nivel: number) {
-  return 0.5 * (Math.max(1, nivel) - 1);
 }
 
 /** O atributo que a peça mais melhora: é ele que a evolução reforça. */
@@ -182,34 +176,6 @@ export function pecasQueFaltam(montagem: Montagem, inventario: InventarioDTO) {
   });
 }
 
-/** Quanto as evoluções das peças montadas somam ao teto (US$ mi). */
-export function tetoDasEvolucoes(montagem: Montagem, inventario: InventarioDTO | null) {
-  if (!inventario) {
-    return 0;
-  }
-
-  return REGRAS_DAS_CATEGORIAS.reduce((soma, { id }) => {
-    const peca = regraDaPeca(montagem, id);
-
-    if (pecaGratis(peca)) return soma;
-    const raridade = raridadeEmUso(inventario.oficina, chaveDaPeca(id, peca.id));
-
-    return (
-      soma +
-      tetoExtraDaEvolucao(nivelDaPeca(inventario, id, peca.id)) +
-      DADOS_DA_RARIDADE[raridade].teto
-    );
-  }, 0);
-}
-
-/** O orçamento da montagem com as evoluções da pessoa. */
-export function orcamentoComEvolucoes(montagem: Montagem, inventario: InventarioDTO | null) {
-  const base = orcamento(montagem);
-  const extra = tetoDasEvolucoes(montagem, inventario);
-
-  return { ...base, gasto: base.gasto + extra, sobra: base.sobra - extra, extra };
-}
-
 /** Os atributos com os bônus das peças evoluídas (de 0 a 100). */
 export function atributosComEvolucoes(
   atributos: Record<Atributo, number>,
@@ -236,7 +202,7 @@ export function atributosComEvolucoes(
 
     if (!pecaGratis(peca)) {
       // A raridade aumenta o lado bom da peça (Oficina).
-      const raridade = raridadeEmUso(inventario.oficina, chaveDaPeca(id, peca.id));
+      const raridade = raridadeDaPeca(inventario.oficina, chaveDaPeca(id, peca.id));
       for (const [atributo, extra] of Object.entries(bonusDaRaridade(peca.efeito, raridade)) as [
         Atributo,
         number,
@@ -262,7 +228,7 @@ export function atributosComEvolucoes(
 
 /**
  * A ficha do carro com o inventário do dono: as evoluções entram nos
- * atributos e no teto. Sem inventário, é a ficha das regras.
+ * atributos. Sem inventário, é a ficha das regras.
  */
 export function fichaComInventario(carro: CarroMontadoDTO, inventario: InventarioDTO | null) {
   const ficha = fichaDoCarro(carro);
@@ -277,13 +243,11 @@ export function fichaComInventario(carro: CarroMontadoDTO, inventario: Inventari
 }
 
 export type ProblemaNoInventario =
-  | { tipo: 'base'; equipe: string }
-  | { tipo: 'peca'; chave: string }
-  | { tipo: 'teto'; excesso: number };
+  { tipo: 'base'; equipe: string } | { tipo: 'peca'; chave: string };
 
 /**
- * Confere se a pessoa pode correr ou guardar o carro: a base está liberada,
- * tem todas as peças pagas e, com as evoluções, o carro cabe no teto.
+ * Confere se a pessoa pode correr ou guardar o carro: a base está liberada
+ * e tem todas as peças pagas.
  */
 export function problemaNoInventario(
   carro: CarroMontadoDTO,
@@ -309,13 +273,7 @@ export function problemaNoInventario(
 
   const [faltando] = pecasQueFaltam(ficha.montagem, inventario);
 
-  if (faltando) {
-    return { tipo: 'peca', chave: faltando };
-  }
-
-  const { sobra } = orcamentoComEvolucoes(ficha.montagem, inventario);
-
-  return sobra < 0 ? { tipo: 'teto', excesso: -sobra } : null;
+  return faltando ? { tipo: 'peca', chave: faltando } : null;
 }
 
 /** O inventário inicial de quem já tinha carros: as peças e bases deles entram de graça. */

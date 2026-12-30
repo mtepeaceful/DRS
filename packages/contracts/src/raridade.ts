@@ -3,8 +3,7 @@ import { z } from 'zod';
 /**
  * A raridade das peças e as tabelas dos baús. Cada peça paga da garagem é uma
  * carta, e a carta tem raridade. Raridade maior aumenta o lado bom da peça
- * (o lado ruim fica igual) e custa mais no teto de gastos: um carro todo
- * mítico não cabe, então escolher onde pôr a mítica é o jogo.
+ * (o lado ruim fica igual).
  */
 
 export const RARIDADES = ['comum', 'rara', 'epica', 'lendaria', 'mitica'] as const;
@@ -14,8 +13,6 @@ export type Raridade = (typeof RARIDADES)[number];
 export interface DadosDaRaridade {
   /** Multiplica o lado bom da peça (os números positivos). */
   efeito: number;
-  /** Quanto a carta soma no teto de gastos (US$ mi). */
-  teto: number;
   /** Cartas que a repetida desta raridade soma na peça (a maestria pede cartas). */
   copias: number;
   /** Fragmentos que a repetida vira quando a peça já está no nível máximo (e na venda). */
@@ -23,11 +20,11 @@ export interface DadosDaRaridade {
 }
 
 export const DADOS_DA_RARIDADE: Record<Raridade, DadosDaRaridade> = {
-  comum: { efeito: 1, teto: 0, copias: 1, repetida: 10 },
-  rara: { efeito: 1.15, teto: 0.5, copias: 2, repetida: 25 },
-  epica: { efeito: 1.3, teto: 1, copias: 5, repetida: 60 },
-  lendaria: { efeito: 1.45, teto: 1.5, copias: 12, repetida: 150 },
-  mitica: { efeito: 1.6, teto: 2, copias: 30, repetida: 400 },
+  comum: { efeito: 1, copias: 1, repetida: 10 },
+  rara: { efeito: 1.15, copias: 2, repetida: 25 },
+  epica: { efeito: 1.3, copias: 5, repetida: 60 },
+  lendaria: { efeito: 1.45, copias: 12, repetida: 150 },
+  mitica: { efeito: 1.6, copias: 30, repetida: 400 },
 };
 
 export function indiceDaRaridade(raridade: Raridade) {
@@ -122,7 +119,7 @@ export type BauDTO = z.infer<typeof bauSchema>;
 export const oficinaSchema = z.object({
   /** A maior raridade de cada peça que a pessoa tem (sem a chave: comum). */
   raridades: z.record(chave, z.enum(RARIDADES)),
-  /** A raridade escolhida para correr, quando é menor que a maior (para caber no teto). */
+  /** De quando havia teto de gastos e dava para correr com uma raridade menor. Não vale mais. */
   emUso: z.record(chave, z.enum(RARIDADES)),
   /** Cartas juntas de cada peça para o próximo nível de maestria (sem a chave: nenhuma). */
   cartas: z.record(chave, z.number().int().min(0)).optional(),
@@ -160,9 +157,9 @@ export function oficinaVazia(dia = ''): OficinaDTO {
   };
 }
 
-/** A raridade que corre com a peça (a escolhida, ou a maior). */
-export function raridadeEmUso(oficina: OficinaDTO | undefined | null, chaveDaPeca: string) {
-  return oficina?.emUso[chaveDaPeca] ?? oficina?.raridades[chaveDaPeca] ?? 'comum';
+/** A raridade da peça: corre sempre a maior que a pessoa tem. */
+export function raridadeDaPeca(oficina: OficinaDTO | undefined | null, chaveDaPeca: string) {
+  return oficina?.raridades[chaveDaPeca] ?? 'comum';
 }
 
 /**

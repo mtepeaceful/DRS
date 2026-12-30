@@ -99,7 +99,7 @@ export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
       if (foraDaRegra) {
         return reply.status(422).send({
           codigo: 'CARRO_FORA_DA_REGRA',
-          mensagem: `O carro "${foraDaRegra.nome}" usa peças que a equipe não pode usar ou passa do teto de gastos.`,
+          mensagem: `O carro "${foraDaRegra.nome}" usa peças que a equipe não pode usar.`,
         });
       }
 

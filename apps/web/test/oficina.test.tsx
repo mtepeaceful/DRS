@@ -40,7 +40,6 @@ const SO_UMA_PECA: AberturaDTO = {
       cartas: 0,
       fragmentos: 0,
       albumNovo: true,
-      guardada: null,
     },
   ],
 };

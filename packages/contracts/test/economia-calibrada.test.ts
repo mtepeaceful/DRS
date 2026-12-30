@@ -5,15 +5,15 @@ import { JOGADOR_DE_TODO_DIA, projecaoDaEconomia } from '../src/economia-projeta
 
 describe('economia recalibrada (T10)', () => {
   it.each(['mclaren', 'williams', 'cadillac'])(
-    '%s: a peça mais cara em até 2 dias, melhor montagem em ~1 semana, nível 5 em 1 a 2 meses',
+    '%s: a peça mais cara em até 2 dias, carro com todas as peças boas em ~2 semanas, nível 5 em 1 a 2 meses e meio',
     (equipe) => {
       const projecao = projecaoDaEconomia(equipe, JOGADOR_DE_TODO_DIA);
 
       expect(projecao.primeiraPeca).toBeLessThanOrEqual(2);
       expect(projecao.melhorMontagem).toBeGreaterThanOrEqual(5);
-      expect(projecao.melhorMontagem).toBeLessThanOrEqual(9);
+      expect(projecao.melhorMontagem).toBeLessThanOrEqual(16);
       expect(projecao.evolucaoTotal).toBeGreaterThanOrEqual(30);
-      expect(projecao.evolucaoTotal).toBeLessThanOrEqual(60);
+      expect(projecao.evolucaoTotal).toBeLessThanOrEqual(76);
     },
   );
 

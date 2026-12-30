@@ -929,10 +929,6 @@ describe('loja da garagem', () => {
     const completada = await postar('/loja/evoluir', { ...pedido, comFragmentos: true }, cookie);
     expect(completada.json()).toMatchObject({ inventario: { pecas: { [chave]: 3 } } });
     expect(completada.json().inventario.oficina.fragmentos).toBeLessThan(100);
-
-    expect(
-      (await postar('/oficina/usar', { ...pedido, raridade: 'epica' }, cookie)).json(),
-    ).toMatchObject({ codigo: 'RARIDADE_QUE_NAO_TEM' });
   });
 
   it('compra, evolui e vende uma peça, cobrando e devolvendo os créditos', async () => {
@@ -1075,21 +1071,25 @@ describe('loja da garagem', () => {
     expect(comEle.json().vagas[0].capacete).toBe('galaxia');
   });
 
-  it('não evolui peça de carro guardado que passaria do teto (o carro pararia de correr)', async () => {
+  it('sem teto de gastos: guarda o carro com todas as peças caras e ainda evolui', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
-    // 5 + 5 + 5 = teto de 15 cheio.
-    const noTeto = {
+    const caro = {
       ...carro,
-      pecas: { 'asa-dianteira': 'evolucao', 'asa-traseira': 'evolucao', assoalho: 'borda' },
+      pecas: {
+        'asa-dianteira': 'evolucao',
+        'asa-traseira': 'evolucao',
+        assoalho: 'borda',
+        freios: 'pincas',
+      },
     };
     // A 1ª compra cria a carteira; depois ela ganha créditos para o teste.
     await postar('/loja/comprar', { categoria: 'laterais', peca: 'refrigeracao' }, cookie);
     for (const guardada of carteiras.carteiras.values()) guardada.creditos = 10_000;
-    for (const [categoria, peca] of Object.entries(noTeto.pecas)) {
+    for (const [categoria, peca] of Object.entries(caro.pecas)) {
       await postar('/loja/comprar', { categoria, peca }, cookie);
     }
-    expect((await guardar(cookie, { vagas: [noTeto, null], exposto: 0 })).statusCode).toBe(200);
+    expect((await guardar(cookie, { vagas: [caro, null], exposto: 0 })).statusCode).toBe(200);
 
     darCartas({ 'asa-dianteira:evolucao': 5 });
     const evoluida = await postar(
@@ -1098,9 +1098,8 @@ describe('loja da garagem', () => {
       cookie,
     );
 
-    expect(evoluida.statusCode).toBe(409);
-    expect(evoluida.json()).toMatchObject({ codigo: 'EVOLUCAO_PASSA_DO_TETO' });
-    expect((await carteira(cookie)).json().creditos).toBe(10_000 - 3 * 1300);
+    expect(evoluida.statusCode).toBe(200);
+    expect(evoluida.json().inventario.pecas['asa-dianteira:evolucao']).toBe(2);
   });
 
   it('as duas primeiras bases são grátis e as outras custam 1.000 créditos', async () => {

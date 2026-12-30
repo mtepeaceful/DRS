@@ -7,6 +7,7 @@ import {
   COSMETICOS,
   diarioVazio,
   HORA,
+  LIMITE_DE_CARROS,
   montarDaColecao,
   oficinaVazia,
   semanaDoDesafio,
@@ -494,12 +495,15 @@ describe('garagem na conta', () => {
     const guardada = await guardar({ vagas: [null, carro], exposto: 1 }, cookie);
     const lida = await app.inject({ method: 'GET', url: '/conta/garagem', headers: { cookie } });
 
-    expect(vazia.json()).toEqual({ vagas: Array(12).fill(null), exposto: null });
+    expect(vazia.json()).toEqual({ vagas: Array(LIMITE_DE_CARROS).fill(null), exposto: null });
     expect(guardada.statusCode).toBe(200);
-    expect(lida.json()).toEqual({ vagas: [null, carro, ...Array(10).fill(null)], exposto: 1 });
+    expect(lida.json()).toEqual({
+      vagas: [null, carro, ...Array(LIMITE_DE_CARROS - 2).fill(null)],
+      exposto: 1,
+    });
   });
 
-  it('recusa carro fora da regra, mais de doze vagas e pedido de outro site', async () => {
+  it('recusa carro fora da regra, vagas acima do limite e pedido de outro site', async () => {
     await criarApp();
     const cookie = cookieDe(await cadastrar());
 
@@ -507,7 +511,10 @@ describe('garagem na conta', () => {
       { vagas: [{ ...carro, pecas: { 'asa-dianteira': 'foguete' } }, null], exposto: 0 },
       cookie,
     );
-    const trezeVagas = await guardar({ vagas: Array(13).fill(carro), exposto: 0 }, cookie);
+    const vagasDemais = await guardar(
+      { vagas: Array(LIMITE_DE_CARROS + 1).fill(carro), exposto: 0 },
+      cookie,
+    );
     const deFora = await guardar(
       { vagas: [carro, null], exposto: 0 },
       cookie,
@@ -516,7 +523,7 @@ describe('garagem na conta', () => {
 
     expect(foraDaRegra.statusCode).toBe(422);
     expect(foraDaRegra.json()).toMatchObject({ codigo: 'CARRO_FORA_DA_REGRA' });
-    expect(trezeVagas.statusCode).toBe(400);
+    expect(vagasDemais.statusCode).toBe(400);
     expect(deFora.statusCode).toBe(403);
   });
 });
@@ -1047,6 +1054,15 @@ describe('loja da garagem', () => {
     const ganho = await guardar(cookie, { vagas: [comAdesivo, null], exposto: 0 });
     expect(ganho.statusCode).toBe(200);
     expect(ganho.json().vagas[0].decalques.camadas).toEqual([adesivo]);
+
+    // A garagem cheia, com os 8 adesivos em cada carro, passa de 16 KB e entra.
+    const cheio = {
+      ...comAdesivo,
+      decalques: { semOriginais: false, camadas: Array(8).fill(adesivo) },
+    };
+    const garagemCheia = { vagas: Array(LIMITE_DE_CARROS).fill(cheio), exposto: 0 };
+    expect(JSON.stringify(garagemCheia).length).toBeGreaterThan(16 * 1024);
+    expect((await guardar(cookie, garagemCheia)).statusCode).toBe(200);
 
     // O capacete segue a mesma regra.
     const comCapacete = { ...semAdesivo, capacete: 'galaxia' };

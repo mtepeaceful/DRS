@@ -41,6 +41,12 @@ export function useDiario() {
   return conectado ? (diario.data ?? null) : null;
 }
 
+/** O erro de uma ação e o cartão em que a pessoa tocou. */
+export interface AvisoNoCartao {
+  onde: string;
+  texto: string;
+}
+
 /** Os pedidos da progressão diária, um nome para cada ação da tela. */
 export type AcaoDiaria =
   | { acao: 'check-in' }

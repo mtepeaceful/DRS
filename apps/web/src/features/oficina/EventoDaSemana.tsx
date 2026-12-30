@@ -1,8 +1,9 @@
 import type { IdDoEvento, PremioDoEvento } from '@drs/contracts';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
-import type { AcaoDiaria, DiarioNaTela } from './api';
+import type { AcaoDiaria, AvisoNoCartao, DiarioNaTela } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
+import { ErroNoCartao } from './ErroNoCartao';
 import styles from './Oficina.module.css';
 
 const TEXTOS = {
@@ -58,12 +59,13 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 
 interface Props {
   diario: DiarioNaTela;
+  erro: AvisoNoCartao | null;
   ocupado: boolean;
   aoAgir: (acao: AcaoDiaria) => void;
 }
 
 /** O tema da semana, uma barra e três prêmios; o último dá troféus para a roleta. */
-export function EventoDaSemana({ diario: { evento, agora }, ocupado, aoAgir }: Props) {
+export function EventoDaSemana({ diario: { evento, agora }, erro, ocupado, aoAgir }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const { id, metas, premios, feito, pegos, pronto, terminaEm } = evento;
@@ -116,6 +118,7 @@ export function EventoDaSemana({ diario: { evento, agora }, ocupado, aoAgir }: P
           </button>
         )}
       </div>
+      <ErroNoCartao erro={erro} onde="evento" />
     </article>
   );
 }

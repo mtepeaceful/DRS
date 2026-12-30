@@ -455,6 +455,8 @@ export const desafioSchema = z.object({
   criador: z.string(),
   circuito: z.string(),
   carro: z.object({ nome: z.string(), equipe: z.string(), nota: z.number().int() }),
+  /** A categoria do carro do amigo: o seu acompanha. */
+  categoria: z.enum(CATEGORIAS).optional(),
   expiraEm: z.string(),
 });
 

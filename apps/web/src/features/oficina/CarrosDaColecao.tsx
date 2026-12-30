@@ -46,7 +46,8 @@ const TEXTOS = {
     exposto: '✓ No seu perfil',
     personalizar: 'Personalizar',
     daLiga: (liga: string) => `Alcance o Rank ${liga} e ele é seu!`,
-    cheia: 'Sua garagem está cheia. Libere uma vaga para usar este carro.',
+    cheia: 'Sua garagem está cheia.',
+    liberar: 'Liberar uma vaga',
   },
   en: {
     titulo: 'Cars',
@@ -64,7 +65,8 @@ const TEXTOS = {
     exposto: '✓ On your profile',
     personalizar: 'Customize',
     daLiga: (liga: string) => `Reach ${liga} Rank and it is yours!`,
-    cheia: 'Your garage is full. Free a slot to use this car.',
+    cheia: 'Your garage is full.',
+    liberar: 'Free a slot',
   },
 };
 
@@ -80,7 +82,8 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   const locale = useLocale();
   const mensagem = useMensagemDaConta();
   const navegar = useNavigate();
-  const [erro, setErro] = useState<string | null>(null);
+  /** O motivo aparece no cartão do carro tocado: a lista é maior que a tela. */
+  const [erro, setErro] = useState<{ carro: string; texto: string; cheia: boolean } | null>(null);
   const [indo, setIndo] = useState<string | null>(null);
   const { inventario, pontos, godMode } = carteira;
   const rank = godMode ? 'F1' : rankDosPontos(pontos);
@@ -99,14 +102,14 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
     setErro(null);
     const guardado = meus.vagas.some((item) => item?.carro === carro.id);
     if (!guardado && !meus.vagas.includes(null)) {
-      setErro(t.cheia);
+      setErro({ carro: carro.id, texto: t.cheia, cheia: true });
       return;
     }
     setIndo(carro.id);
     try {
       await fazer();
     } catch (falha) {
-      setErro(mensagem(falha));
+      setErro({ carro: carro.id, texto: mensagem(falha), cheia: false });
     } finally {
       setIndo(null);
     }
@@ -121,14 +124,15 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
       if (vaga !== -1) await navegar(`/corrida?vaga=${vaga}`);
     });
 
+  const personalizar = (carro: CarroDoJogo) =>
+    usar(carro, async () => {
+      const vaga = await meus.guardarDaColecao(montarDaColecao(carro));
+      if (vaga !== -1) await navegar(`/personalizar?vaga=${vaga + 1}`);
+    });
+
   return (
     <section aria-labelledby="carros-da-colecao">
       <h2 id="carros-da-colecao">{t.titulo}</h2>
-      {erro && (
-        <p className={styles.erro} role="alert">
-          {erro}
-        </p>
-      )}
       {naRoda.length > 0 && (
         <div className={styles.sorteio}>
           <p>
@@ -159,6 +163,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
           return (
             <li
               key={carro.id}
+              id={carro.id}
               data-tem={tem || undefined}
               style={{ '--r': CORES_DAS_RARIDADES[carro.raridade] } as CSSProperties}
             >
@@ -189,23 +194,33 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
                       {t.correr}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className={situacao.podeCorrer ? styles.discreto : styles.vermelho}
+                    disabled={indo !== null || meus.carregando}
+                    aria-label={`${t.personalizar}: ${nome}`}
+                    onClick={() => void personalizar(carro)}
+                  >
+                    {t.personalizar}
+                  </button>
                   {exposto ? (
-                    <>
-                      <em>{t.exposto}</em>
-                      <Link to="/personalizar" className={styles.discreto}>
-                        {t.personalizar}
-                      </Link>
-                    </>
+                    <em>{t.exposto}</em>
                   ) : (
                     <button
                       type="button"
-                      className={situacao.podeCorrer ? styles.discreto : styles.vermelho}
+                      className={styles.discreto}
                       disabled={indo !== null || meus.carregando}
                       aria-label={`${t.expor}: ${nome}`}
                       onClick={() => void expor(carro)}
                     >
                       {t.expor}
                     </button>
+                  )}
+                  {erro?.carro === carro.id && (
+                    <p className={styles.erro} role="alert">
+                      {erro.texto}{' '}
+                      {erro.cheia && <Link to="/garagem#minha-garagem">{t.liberar}</Link>}
+                    </p>
                   )}
                 </>
               ) : (

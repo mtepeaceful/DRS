@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, type Page, test } from '@playwright/test';
+import { criarConta } from './apoio/conta';
 
 const axe = createRequire(import.meta.url).resolve('axe-core');
 
@@ -77,6 +78,29 @@ test.describe('acessibilidade da pintura e dos adesivos', () => {
       expect(await violacoes(page)).toEqual([]);
     });
   }
+});
+
+test.describe('acessibilidade das telas do jogo', () => {
+  for (const pagina of ['/jogar', '/oficina', '/corrida', '/corrida?modo=carreira']) {
+    test(`${pagina} não tem violações do WCAG AA`, async ({ page }) => {
+      await page.goto(pagina);
+      await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+
+      expect(await violacoes(page)).toEqual([]);
+    });
+  }
+
+  test('com conta, a Oficina e o editor do carro ganho não têm violações', async ({ page }) => {
+    await criarConta(page);
+    await page.goto('/oficina');
+    const personalizar = page.getByRole('button', { name: 'Personalizar: Kart da escola' });
+    await expect(personalizar).toBeEnabled();
+    expect(await violacoes(page)).toEqual([]);
+
+    await personalizar.click();
+    await expect(page.getByRole('button', { name: 'Salvar carro' })).toBeVisible();
+    expect(await violacoes(page)).toEqual([]);
+  });
 });
 
 test.describe('acessibilidade das informações da F1', () => {

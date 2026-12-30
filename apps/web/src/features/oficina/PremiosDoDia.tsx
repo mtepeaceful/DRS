@@ -3,9 +3,10 @@ import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useGodMode } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
-import { useOficina, type AcaoDiaria, type DiarioNaTela } from './api';
+import { type AcaoDiaria, type AvisoNoCartao, type DiarioNaTela, useOficina } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
+import { ErroNoCartao } from './ErroNoCartao';
 import { EventoDaSemana } from './EventoDaSemana';
 import styles from './Oficina.module.css';
 import { contagem, useAgora, useVirarODia } from './relogio';
@@ -69,12 +70,13 @@ interface Props {
   diario: DiarioNaTela;
   /** Baús que abrem na hora (os de boas-vindas, por exemplo). */
   guardados: number;
+  erro: AvisoNoCartao | null;
   ocupado: boolean;
   aoAgir: (acao: AcaoDiaria) => void;
 }
 
 /** O que a pessoa pega todo dia: o baú grátis, o prêmio do calendário e os contratos. */
-export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
+export function PremiosDoDia({ diario, guardados, erro, ocupado, aoAgir }: Props) {
   const t = useTextos(TEXTOS);
   const agora = useAgora(diario);
   useVirarODia(diario, agora);
@@ -99,6 +101,7 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
           >
             {t.abrir}
           </button>
+          <ErroNoCartao erro={erro} onde="guardado" />
         </article>
       )}
       <article className={styles.premio} data-pronto={pronto ? '' : undefined}>
@@ -126,10 +129,12 @@ export function PremiosDoDia({ diario, guardados, ocupado, aoAgir }: Props) {
             {t.pegar}
           </button>
         )}
+        <ErroNoCartao erro={erro} onde="diario" />
+        {guardados === 0 && <ErroNoCartao erro={erro} onde="guardado" />}
       </article>
-      <CheckIn checkIn={diario.checkIn} ocupado={ocupado} aoAgir={aoAgir} />
-      <Contratos contratos={diario.contratos} ocupado={ocupado} aoAgir={aoAgir} />
-      <EventoDaSemana diario={diario} ocupado={ocupado} aoAgir={aoAgir} />
+      <CheckIn checkIn={diario.checkIn} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+      <Contratos contratos={diario.contratos} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+      <EventoDaSemana diario={diario} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
     </section>
   );
 }
@@ -189,9 +194,10 @@ function useNomeDoPremio() {
 /** O calendário de 7 dias; o sétimo é o Baú Lendário. */
 function CheckIn({
   checkIn,
+  erro,
   ocupado,
   aoAgir,
-}: Pick<Props, 'ocupado' | 'aoAgir'> & { checkIn: DiarioNaTela['checkIn'] }) {
+}: Pick<Props, 'erro' | 'ocupado' | 'aoAgir'> & { checkIn: DiarioNaTela['checkIn'] }) {
   const t = useTextos(TEXTOS);
   const nome = useNomeDoPremio();
   const { dia, resgatado, premios } = checkIn;
@@ -248,6 +254,7 @@ function CheckIn({
           );
         })}
       </ol>
+      <ErroNoCartao erro={erro} onde="check-in" />
     </article>
   );
 }
@@ -255,9 +262,10 @@ function CheckIn({
 /** Os 3 contratos dos patrocinadores e o baú de quem cumpre todos. */
 function Contratos({
   contratos: { lista, pronto, resgatado },
+  erro,
   ocupado,
   aoAgir,
-}: Pick<Props, 'ocupado' | 'aoAgir'> & { contratos: DiarioNaTela['contratos'] }) {
+}: Pick<Props, 'erro' | 'ocupado' | 'aoAgir'> & { contratos: DiarioNaTela['contratos'] }) {
   const t = useTextos(TEXTOS);
   const nomes = useTextos(NOMES_DAS_MISSOES);
   const feitos = lista.filter((contrato) => contrato.cumprida).length;
@@ -290,6 +298,7 @@ function Contratos({
           </button>
         )}
       </div>
+      <ErroNoCartao erro={erro} onde="patrocinador" />
     </article>
   );
 }

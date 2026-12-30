@@ -868,20 +868,38 @@ kbd {
   line-height: 1.35;
 }
 
-.avisosDoDock {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.avisosNaPista {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: min(460px, calc(100% - 1.5rem));
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.78rem;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
-.avisosDoDock li {
+/* No 3D o alto é das câmeras. */
+.avisosNaPista[data-visao='3d'] {
+  top: 4rem;
+}
+
+.avisosNaPista li {
   display: flex;
-  gap: 0.4rem;
-  align-items: flex-start;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  background: rgb(10 10 11 / 0.9);
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
 .segmentado {
@@ -1401,6 +1419,36 @@ kbd {
   color: var(--cor-texto-suave);
 }
 
+/* No celular, as luzes viram uma faixa baixa no topo, e o grid fica à vista. */
+@media (max-width: 700px) {
+  .topoDasLuzes {
+    flex-flow: row wrap;
+    align-self: stretch;
+    justify-content: center;
+    gap: 0.25rem 0.7rem;
+    max-width: none;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .cabecalhoDasLuzes {
+    display: none;
+  }
+
+  .painelDeLuzes {
+    gap: 0.3rem;
+    padding: 0.25rem;
+  }
+
+  .coluna {
+    gap: 0.2rem;
+    padding: 0.2rem;
+  }
+
+  .estadoDasLuzes {
+    font-size: 0.85rem;
+  }
+}
+
 .regrasDasLuzes summary {
   cursor: pointer;
 }
@@ -1577,6 +1625,39 @@ kbd {
 
   .barraDoCelular > .ultrapassar:disabled:not([data-ligado='sim']) {
     color: var(--cor-texto-suave);
+  }
+
+  /* No celular a dica é uma linha só no pé da pista: não cobre o carro nem o velocímetro. */
+  .dicaDosAtalhos,
+  .dicaDosAtalhos[data-visao='3d'] {
+    top: auto;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: none;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .dicaDosAtalhos ul {
+    flex: 1;
+    margin: 0;
+  }
+
+  .dicaDosAtalhos li:not(:first-child) {
+    display: none;
+  }
+
+  .dicaDosAtalhos button {
+    min-height: 44px;
+  }
+
+  .avisosNaPista li {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
   }
 
   .dock kbd,

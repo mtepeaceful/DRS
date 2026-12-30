@@ -385,6 +385,8 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* O desfazer e o refazer ficam no fim desta linha. */
+  padding-right: 104px;
 }
 
 .barra > [role='tablist'] {
@@ -399,6 +401,13 @@
   font-size: 0.86rem;
   font-style: normal;
   text-transform: none;
+}
+
+.historico {
+  display: flex;
+  grid-area: barra;
+  place-self: center end;
+  gap: 8px;
 }
 
 .voltar {
@@ -741,14 +750,58 @@
     font-size: 0.94rem;
   }
 
+  .barra {
+    padding-right: 0;
+  }
+
+  /* Desfazer, refazer e salvar numa barra só, sempre à mão. */
+  .historico {
+    position: sticky;
+    z-index: 4;
+    bottom: 12px;
+    grid-area: acao;
+    place-self: end start;
+    margin-bottom: 12px;
+  }
+
   .voltar {
-    width: 40px;
+    width: 46px;
+    height: 54px;
+    background: #1b1b1e;
+  }
+
+  /* 44 px de toque: a bolinha cresce um pouco e a área em volta dela completa. */
+  .cores {
+    gap: 10px;
+  }
+
+  .cor {
+    width: 34px;
+    height: 34px;
+  }
+
+  button.cor::after {
+    position: absolute;
+    inset: -7px;
+    content: '';
+  }
+
+  .cor input {
+    inset: -7px;
+    width: calc(100% + 14px);
+    height: calc(100% + 14px);
+  }
+
+  .chip,
+  .numero input,
+  .nomeDaPintura input {
+    min-height: 44px;
   }
 
   .ajustes {
     flex-wrap: nowrap;
     margin: 0 -16px;
-    padding: 4px 16px;
+    padding: 7px 16px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -794,7 +847,7 @@
     z-index: 3;
     bottom: 0;
     margin: 0 -16px;
-    padding: 10px 16px 12px;
+    padding: 10px 16px 12px 128px;
     background: linear-gradient(transparent, #0a0a0b 22%);
   }
 
@@ -828,9 +881,5 @@
   .barra > [role='tablist'] > [role='tab'] {
     padding: 0 3px;
     font-size: 0.78rem;
-  }
-
-  .barra > .voltar {
-    width: 36px;
   }
 }

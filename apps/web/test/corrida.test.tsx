@@ -589,7 +589,7 @@ describe('desafio de amigo', () => {
         pedido = await request.json();
         return HttpResponse.json({
           codigo: 'abc123',
-          criador: 'Gabi',
+          criador: 'Mello',
           circuito: 'interlagos',
           carro: { nome: 'Vermelhinho', equipe: 'ferrari', nota: 60 },
           expiraEm: '2026-12-17T12:00:00.000Z',
@@ -661,6 +661,40 @@ describe('desafio de amigo', () => {
     });
     expect(await screen.findByText('@Mello chegou na sua frente.')).toBeVisible();
     expect(screen.getByText('Placar dos desafios: você 2 × 3 @Mello')).toBeVisible();
+  });
+
+  it('quem não tem carro aceita o desafio com o carro grátis da categoria do amigo', async () => {
+    conectar();
+    servidor.use(
+      http.get('*/api/conta/garagem', () => HttpResponse.json({ vagas: [null], exposto: null })),
+      http.get('*/api/desafios/abc123', () =>
+        HttpResponse.json({
+          codigo: 'abc123',
+          criador: 'Mello',
+          circuito: 'monza',
+          carro: { nome: 'Kart da escola', equipe: 'cadillac', nota: 60 },
+          categoria: 'KART',
+          expiraEm: '2026-12-17T12:00:00.000Z',
+        }),
+      ),
+    );
+    renderizar('/desafio/abc123');
+
+    expect(await screen.findByText(/Você corre com o Kart da escola/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Aceitar e largar' })).toBeEnabled();
+  });
+
+  it('sem temporada em andamento, a carreira mostra só o começo dela', async () => {
+    conectar();
+    servidor.use(
+      http.get('*/api/conta/carreira', () => HttpResponse.json({ carreira: null })),
+      http.get('*/api/carreira/campeoes', () => HttpResponse.json({ campeoes: [] })),
+    );
+    renderizar('/corrida?modo=carreira');
+
+    expect(await screen.findByRole('button', { name: /Começar/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Correr o GP' })).toBeNull();
+    expect(screen.queryByRole('group', { name: /Pneu/ })).toBeNull();
   });
 
   it('link vencido avisa e manda para as corridas', async () => {

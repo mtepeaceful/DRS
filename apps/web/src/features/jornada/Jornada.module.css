@@ -56,7 +56,15 @@
   font-family: var(--fonte-display);
 }
 
+/* A área do toque é maior que o texto. */
+.trocar::after {
+  position: absolute;
+  inset: -14px -8px;
+  content: '';
+}
+
 .trocar {
+  position: relative;
   justify-self: start;
   padding: 0;
   border: 0;

@@ -23,6 +23,9 @@ interface Opcoes {
   emailsDoGodMode?: string[];
 }
 
+/** Uma garagem cheia (36 carros com 8 adesivos cada) passa dos 16 KB do resto da API. */
+const TAMANHO_MAXIMO_DA_GARAGEM = 256 * 1024;
+
 const estadoDoGodMode = z.object({ pode: z.boolean(), ligado: z.boolean() });
 
 /**
@@ -55,6 +58,7 @@ export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
   app.put(
     '/conta/garagem',
     {
+      bodyLimit: TAMANHO_MAXIMO_DA_GARAGEM,
       config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
       schema: {
         body: garagemDoUsuarioSchema,

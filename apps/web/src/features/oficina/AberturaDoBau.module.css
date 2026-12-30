@@ -173,9 +173,12 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  min-height: 40px;
+  min-height: 44px;
   margin-top: 8px;
+  padding: 0 10px;
+  border: 0;
   border-radius: 9px;
+  cursor: pointer;
   background: linear-gradient(#ffd36b, #e09a16);
   color: #1a1200;
   font-family: var(--fonte-display);
@@ -218,6 +221,13 @@
 .outro {
   background: linear-gradient(#ffd36b, #e09a16);
   color: #1a1200;
+}
+
+.espera {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  text-align: center;
 }
 
 .pular {

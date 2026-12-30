@@ -1157,6 +1157,25 @@
   animation: chamar 1.8s ease-in-out infinite;
 }
 
+/* O erro e o que falta ficam embaixo do botão tocado, ocupando a linha. */
+:is(.premio, .vaga):has(> :is(.erro, .falta)) {
+  flex-wrap: wrap;
+}
+
+:is(.premio, .vaga, .calendario, .contratos, .evento) > .erro,
+.vagas > .erro {
+  flex-basis: 100%;
+  margin-top: 8px;
+  color: var(--cor-texto);
+  font-size: 0.86rem;
+}
+
+.vaga > .falta {
+  flex-basis: 100%;
+  color: var(--dourado);
+  text-align: right;
+}
+
 .vagaLivre {
   border-style: dashed;
 }

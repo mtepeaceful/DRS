@@ -115,14 +115,22 @@ function MenuDaConta({
       <button
         type="button"
         className={className}
-        aria-label={t.menuDaConta(apelido)}
+        // Quem fala com o computador diz o que lê no botão: o nível entra no nome.
+        aria-label={[t.menuDaConta(apelido), nivel !== undefined && t.nivel(nivel)]
+          .filter(Boolean)
+          .join(' ')}
         title={nivel === undefined ? undefined : t.nivel(nivel)}
         aria-expanded={aberto}
         aria-controls={painel}
         onClick={() => setAbertoEm(aberto ? null : pathname)}
       >
         <span className={styles.apelido}>@{apelido}</span>
-        {nivel !== undefined && <span className={styles.nivel}>{t.nivel(nivel)}</span>}
+        {nivel !== undefined && (
+          <>
+            {' '}
+            <span className={styles.nivel}>{t.nivel(nivel)}</span>
+          </>
+        )}
         <svg className={styles.seta} viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 4.5l3 3 3-3" />
         </svg>

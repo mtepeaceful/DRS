@@ -337,21 +337,18 @@
 }
 
 /* O botão de largar fica sempre à vista, preso no pé da tela. */
+/* Só o botão de largar fica preso embaixo: o resto do painel rola e não cobre a pista nem o pneu. */
 .largadaFixa {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: grid;
-  gap: 10px;
-  margin: 0 -20px -20px;
-  padding: 14px 20px 20px;
-  border-top: 1px solid var(--cor-linha);
-  background: var(--cor-superficie);
+  display: contents;
 }
 
 .largadaFixa > button:not(.personalizar) {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
   min-height: 48px;
   font-size: 1.05rem;
+  box-shadow: 0 0 0 6px var(--cor-superficie);
 }
 
 .personalizar {

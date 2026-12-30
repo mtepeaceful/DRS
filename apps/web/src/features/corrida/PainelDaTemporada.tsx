@@ -12,7 +12,7 @@ import {
   POSICAO_DA_PROMOCAO,
   TENTATIVAS_DA_SEMANA,
 } from '@drs/contracts';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
@@ -243,6 +243,8 @@ interface PropsDaCarreira {
   liberada: DivisaoDaCarreira | null;
   /** God mode: todas abertas. */
   todasAbertas?: boolean;
+  /** Com que carro a temporada começa, para quem tem mais de um. */
+  escolhaDoCarro?: ReactNode;
   aoComecar: (recomecar: boolean, divisao: DivisaoDaCarreira) => void;
 }
 
@@ -296,6 +298,7 @@ export function PainelDaCarreira({
   comecando,
   liberada,
   todasAbertas = false,
+  escolhaDoCarro = null,
   aoComecar,
 }: PropsDaCarreira) {
   const t = useTextos(TEXTOS);
@@ -355,6 +358,7 @@ export function PainelDaCarreira({
             aoEscolher={setEscolhida}
           />
         )}
+        {escolhaDoCarro}
         <div className={styles.acoes}>
           <button
             type="button"

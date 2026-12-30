@@ -13,7 +13,9 @@ import {
   pecasNosCarros,
   pilotoDe,
   pontosLivres,
+  precoDaPeca,
 } from '@drs/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
   type ReactNode,
@@ -24,6 +26,8 @@ import {
 } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import { setasNasAbas } from '../../shared/lib/setasNasAbas';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { useUsuario } from '../conta/api';
 import { useProgresso } from '../corrida/progresso';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -31,7 +35,13 @@ import type { Angulo, Garagem } from '../garagem/cena';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
 import { carroDaEquipe } from '../garagem/modelos';
 import { temWebgl } from '../garagem/suporte';
-import { useCarteira, useLoja } from '../montagem/loja';
+import {
+  CHAVE_DA_CARTEIRA,
+  CHAVE_DO_DIARIO,
+  formatarCreditos,
+  useCarteira,
+  useLoja,
+} from '../montagem/loja';
 import { useMeusCarros } from '../montagem/meus-carros';
 import { Montagem3D } from '../montagem/Montagem3D';
 import { pinturaDe } from '../montagem/pintura-do-carro';
@@ -83,6 +93,9 @@ const TEXTOS = {
     peca: 'Peça nova!',
     melhorou: 'Melhorou!',
     noCarro: 'No carro!',
+    gastar: (preco: string) => `Gastar ${preco}?`,
+    sobram: (saldo: string) => `Você fica com ${saldo}.`,
+    confirmar: (preco: string) => `Gastar ${preco}`,
   },
   en: {
     titulo: 'Parts and crates',
@@ -107,6 +120,9 @@ const TEXTOS = {
     peca: 'New part!',
     melhorou: 'Upgraded!',
     noCarro: 'On the car!',
+    gastar: (preco: string) => `Spend ${preco}?`,
+    sobram: (saldo: string) => `You will have ${saldo} left.`,
+    confirmar: (preco: string) => `Spend ${preco}`,
   },
 };
 
@@ -124,6 +140,9 @@ const PROPORCAO_LARGA = 1.45;
 const TELA_LARGA = 1000;
 /** Os números à esquerda e os prêmios à direita cobrem esta parte do palco. */
 const LARGURA_DOS_PAINEIS = 560;
+
+/** A partir deste preço, a tela pergunta antes de gastar. */
+const GASTO_ALTO = 500;
 
 /** As abas que não são de peças (só com conta). */
 const ABAS_DO_JOGO = ['inventario', 'pilotos', 'trocas', 'loja'] as const;
@@ -161,7 +180,11 @@ export function OficinaPage() {
       document.getElementById('painel-das-pecas')?.scrollIntoView?.({ block: 'end' });
   }, [temDiario, parametros]);
   const [chave, setChave] = useState<string | null>(null);
-  const [erro, setErro] = useState<unknown>(null);
+  /** O que deu errado e onde a pessoa tocou: o aviso aparece ali. */
+  const [erro, setErro] = useState<{ falha: unknown; onde: string } | null>(null);
+  const [janela, confirmar] = useConfirmar();
+  const locale = useLocale();
+  const queryClient = useQueryClient();
   const [festa, setFesta] = useState<{ id: number; texto: string } | null>(null);
   const [baus, setBaus] = useState<{
     id: number;
@@ -233,9 +256,21 @@ export function OficinaPage() {
     requestAnimationFrame(() => painel.current?.scrollIntoView?.({ block: 'nearest' }));
   }
 
-  async function agir(acao: AcaoDiaria) {
+  /** Gasto alto pergunta antes: não tem como desfazer. */
+  async function podeGastar(preco: number) {
+    if (preco < GASTO_ALTO || carteira?.godMode) return true;
+    const valor = formatarCreditos(preco, locale);
+    return confirmar({
+      titulo: t.gastar(valor),
+      texto: <p>{t.sobram(formatarCreditos((carteira?.creditos ?? 0) - preco, locale))}</p>,
+      confirmar: t.confirmar(valor),
+    });
+  }
+
+  async function agir(acao: AcaoDiaria, preco = 0) {
     const tipo = bauDaAcao(acao);
     if (cheio && (tipo || acao.acao === 'oferta')) return abrirInventario();
+    if (!(await podeGastar(preco))) return;
     contador.current += 1;
     const id = contador.current;
     setErro(null);
@@ -244,8 +279,12 @@ export function OficinaPage() {
 
     try {
       const { abertura, premio, giro } = await acaoDiaria.mutateAsync(acao);
-      if (abertura) setBaus({ id, tipo: abertura.bau, abertura });
-      else if (giro) setRoleta({ id, giro });
+      if (abertura) {
+        // A resposta pode chegar depois de a pessoa fechar a espera: não passa por cima de outro baú.
+        setBaus((atual) =>
+          atual && atual.id !== id ? atual : { id, tipo: abertura.bau, abertura },
+        );
+      } else if (giro) setRoleta({ id, giro });
       else if (premio?.tipo === 'trofeus') comemorar(t.trofeus(premio.quantos));
       else if (premio && premio.tipo !== 'bau') {
         comemorar(`+${premio.quantos} ${premio.tipo === 'creditos' ? 'CR' : '◆'}`);
@@ -254,10 +293,46 @@ export function OficinaPage() {
         comemorar(oferta?.tipo === 'peca' ? t.peca : t.carta);
       }
     } catch (falha) {
-      setBaus(null);
+      setBaus((atual) => (atual?.id === id ? null : atual));
       setRoleta(null);
-      setErro(falha);
+      setErro({ falha, onde: lugarDaAcao(acao) });
     }
+  }
+
+  /** O baú demorou: lê a conta de novo, sem repetir o pedido (ele pode já ter aberto). */
+  function conferirAConta() {
+    setBaus(null);
+    acaoDiaria.reset();
+    void queryClient.invalidateQueries({ queryKey: CHAVE_DA_CARTEIRA });
+    void queryClient.invalidateQueries({ queryKey: CHAVE_DO_DIARIO });
+  }
+
+  function verCarro(id: string) {
+    setBaus(null);
+    requestAnimationFrame(() => {
+      const cartao = document.getElementById(id);
+      cartao?.scrollIntoView?.({ block: 'center' });
+      cartao?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    });
+  }
+
+  /** A peça que saiu do baú vai para o carro; se ela não couber, a tela mostra o motivo. */
+  function equipar(carta: { categoria: string; peca: string }) {
+    const achada = pecaDaCarta(carta);
+    if (!achada) return;
+    setBaus(null);
+    setAba(achada.componente);
+    setChave(achada.item.chave);
+    if (!achada.item.motivo) porNoCarro(achada.item, true);
+    requestAnimationFrame(() => painel.current?.scrollIntoView?.({ block: 'nearest' }));
+  }
+
+  function pecaDaCarta({ categoria, peca }: { categoria: string; peca: string }) {
+    for (const { id, pecas: doComponente } of componentes) {
+      const item = doComponente.find((uma) => uma.categoria === categoria && uma.peca.id === peca);
+      if (item) return { componente: id, item };
+    }
+    return null;
   }
 
   /** O baú que esta ação abre (o check-in também abre um, nos dias 3, 6 e 7). */
@@ -283,7 +358,7 @@ export function OficinaPage() {
       await fazer();
       comemorar(viva);
     } catch (falha) {
-      setErro(falha);
+      setErro({ falha, onde: 'painel' });
     }
   }
 
@@ -291,7 +366,8 @@ export function OficinaPage() {
     return { categoria, peca: peca.id };
   }
 
-  function melhorar(item: PecaNaTela, comFragmentos: boolean) {
+  async function melhorar(item: PecaNaTela, comFragmentos: boolean) {
+    if (!(await podeGastar(item.pedido?.creditos ?? 0))) return;
     const [ganho] = mudancas(atuais, depois);
     setChave(item.chave);
     void tentar(
@@ -300,8 +376,9 @@ export function OficinaPage() {
     );
   }
 
-  function comprar(item: PecaNaTela) {
+  async function comprar(item: PecaNaTela) {
     if (cheio) return abrirInventario();
+    if (!(await podeGastar(precoDaPeca(item.peca)))) return;
     setChave(item.chave);
     void tentar(() => loja.mutateAsync({ acao: 'comprar', ...pedidoDe(item) }), t.peca);
   }
@@ -320,8 +397,13 @@ export function OficinaPage() {
 
   function trocarRaridade(item: PecaNaTela, raridade: PecaNaTela['raridade']) {
     setErro(null);
-    usar.mutate({ ...pedidoDe(item), raridade }, { onError: setErro });
+    usar.mutate(
+      { ...pedidoDe(item), raridade },
+      { onError: (falha) => setErro({ falha, onde: 'painel' }) },
+    );
   }
+
+  const aviso = erro && { onde: erro.onde, texto: mensagem(erro.falha) };
 
   return (
     <div
@@ -329,6 +411,7 @@ export function OficinaPage() {
       style={{ '--fundo-da-garagem': `url(${FUNDO_DA_GARAGEM})` } as CSSProperties}
     >
       <title>{`${t.titulo} · DRS`}</title>
+      {janela}
       <div className={styles.tela}>
         <Palco
           pintura={pintura}
@@ -366,6 +449,7 @@ export function OficinaPage() {
           <PremiosDoDia
             diario={diario}
             guardados={guardados}
+            erro={aviso}
             ocupado={ocupado}
             aoAgir={(acao) => void agir(acao)}
           />
@@ -387,7 +471,7 @@ export function OficinaPage() {
           )
         )}
 
-        <div className={styles.abas} role="tablist" aria-label={t.partes}>
+        <div className={styles.abas} role="tablist" aria-label={t.partes} onKeyDown={setasNasAbas}>
           {componentes.map(({ id, pecas: doComponente }) => (
             <button
               key={id}
@@ -396,6 +480,7 @@ export function OficinaPage() {
               id={`aba-${id}`}
               aria-selected={aba === id}
               aria-controls="painel-das-pecas"
+              tabIndex={aba === id ? 0 : -1}
               onClick={() => setAba(id)}
             >
               {NOMES_DOS_COMPONENTES[idioma][id]}
@@ -414,6 +499,7 @@ export function OficinaPage() {
                 className={styles.abaDoJogo}
                 aria-selected={aba === id}
                 aria-controls="painel-das-pecas"
+                tabIndex={aba === id ? 0 : -1}
                 onClick={() => setAba(id)}
               >
                 {t[id]}
@@ -429,9 +515,9 @@ export function OficinaPage() {
           role="tabpanel"
           aria-labelledby={`aba-${aba}`}
         >
-          {erro !== null && (
+          {aviso?.onde === 'painel' && (
             <p className={styles.erro} role="alert">
-              {mensagem(erro)}
+              {aviso.texto}
             </p>
           )}
           {aba === 'loja' && diario ? (
@@ -441,7 +527,7 @@ export function OficinaPage() {
               creditos={carteira?.creditos ?? 0}
               gratis={carteira?.godMode === true}
               ocupado={ocupado}
-              aoAgir={(acao) => void agir(acao)}
+              aoAgir={(acao, preco) => void agir(acao, preco)}
             />
           ) : aba === 'inventario' && carteira ? (
             <Inventario
@@ -453,7 +539,9 @@ export function OficinaPage() {
               aoVender={venderItens}
               aoMudarAutovenda={(escolha) => {
                 setErro(null);
-                autovenda.mutate(escolha, { onError: setErro });
+                autovenda.mutate(escolha, {
+                  onError: (falha) => setErro({ falha, onde: 'painel' }),
+                });
               }}
             />
           ) : aba === 'pilotos' && carteira ? (
@@ -475,8 +563,8 @@ export function OficinaPage() {
                   carteira={carteira}
                   ocupado={ocupado}
                   equipe={<BonusDeEquipe escolhida={escolhida} garagem={garagem} />}
-                  aoComprar={() => comprar(escolhida)}
-                  aoMelhorar={(comFragmentos) => melhorar(escolhida, comFragmentos)}
+                  aoComprar={() => void comprar(escolhida)}
+                  aoMelhorar={(comFragmentos) => void melhorar(escolhida, comFragmentos)}
                   aoUsar={(por) => porNoCarro(escolhida, por)}
                   aoTrocarRaridade={(raridade) => trocarRaridade(escolhida, raridade)}
                 />
@@ -490,8 +578,9 @@ export function OficinaPage() {
             diario={diario}
             creditos={carteira?.creditos ?? 0}
             gratis={carteira?.godMode === true}
+            erro={aviso}
             ocupado={ocupado}
-            aoAgir={(acao) => void agir(acao)}
+            aoAgir={(acao, preco) => void agir(acao, preco)}
           />
         )}
       </div>
@@ -517,10 +606,24 @@ export function OficinaPage() {
           restantes={baus.tipo === 'guardado' ? guardados : 0}
           aoAbrirOutro={() => void agir({ acao: 'bau', pedido: { tipo: 'guardado' } })}
           aoFechar={() => setBaus(null)}
+          aoConferir={conferirAConta}
+          aoVerCarro={verCarro}
+          podeEquipar={(carta) => pecaDaCarta(carta)?.item.noCarro === false}
+          aoEquipar={equipar}
         />
       )}
     </div>
   );
+}
+
+/** Em que cartão a pessoa tocou: é ali que o erro aparece. */
+function lugarDaAcao(acao: AcaoDiaria) {
+  if (acao.acao === 'check-in' || acao.acao === 'evento') return acao.acao;
+  if (acao.acao === 'iniciar') return `vaga-${acao.id}`;
+  if (acao.acao !== 'bau') return 'painel';
+  const { tipo, id } = acao.pedido;
+  if (tipo === 'vaga') return `vaga-${id}`;
+  return tipo === 'diamante' ? 'painel' : tipo;
 }
 
 /** O carro da pessoa em 3D, ocupando a tela, com a câmera na parte escolhida. */

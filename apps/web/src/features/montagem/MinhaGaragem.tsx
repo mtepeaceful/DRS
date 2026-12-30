@@ -10,6 +10,7 @@ import {
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { useRolarAteAncora } from '../../shared/lib/useRolarAteAncora';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -36,6 +37,7 @@ const TEXTOS = {
     escalar: 'Correr com este',
     escalado: (nome: string, liga: string) => `${nome} agora corre por você (${liga}).`,
     pecas: 'Mudar peças',
+    personalizar: 'Personalizar',
     nota: (nota: number) => `nota ${nota}`,
     exposto: 'No perfil',
     aberto: 'Aberto agora',
@@ -70,6 +72,7 @@ const TEXTOS = {
     escalar: 'Race this one',
     escalado: (nome: string, liga: string) => `${nome} now races for you (${liga}).`,
     pecas: 'Change parts',
+    personalizar: 'Customize',
     nota: (nota: number) => `rating ${nota}`,
     exposto: 'On profile',
     aberto: 'Open now',
@@ -182,8 +185,11 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
     setAviso(t.excluido(carro.nome, indice + 1));
   }
 
+  // "Liberar uma vaga" e "Trocar carro" chegam direto aqui.
+  useRolarAteAncora();
+
   return (
-    <section className={styles.minhaGaragem} aria-labelledby={`${id}-titulo`}>
+    <section id="minha-garagem" className={styles.minhaGaragem} aria-labelledby={`${id}-titulo`}>
       <h2 id={`${id}-titulo`} className={styles.legenda}>
         {t.titulo}
       </h2>
@@ -247,6 +253,13 @@ export function MinhaGaragem({ meus, vagaAberta, aviso: avisoDaPagina }: Props) 
                     </Link>
                   )
                 )}
+                <Link
+                  to={`/personalizar?vaga=${indice + 1}`}
+                  className={botao.secundario}
+                  aria-label={`${t.personalizar}: ${carro.nome}`}
+                >
+                  {t.personalizar}
+                </Link>
                 {liga && nomeDaLiga && podeCorrer && carro !== escalado && (
                   <button
                     type="button"

@@ -1,5 +1,5 @@
 import { circuitoDaCorrida, type RivalDTO } from '@drs/contracts';
-import { useTextos } from '../../shared/i18n/idioma';
+import { porIdioma, useTextos } from '../../shared/i18n/idioma';
 import corrida from '../corrida/Corrida.module.css';
 import { equipePorId } from '../montagem/catalogo';
 import styles from './Perfil.module.css';
@@ -29,6 +29,18 @@ const TEXTOS = {
   },
 };
 
+const mesPorExtenso = porIdioma(
+  (locale) => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+);
+
+/** "2026-12" vira "Dezembro de 2026". */
+function nomeDoMes(temporada: string) {
+  const data = new Date(`${temporada}-01T00:00:00Z`);
+  if (Number.isNaN(data.getTime())) return temporada;
+  const nome = mesPorExtenso().format(data);
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
+}
+
 /** O cara a cara do mês contra o rival (piloto do grid ou amigo), no perfil público. */
 export function BlocoDoRival({ rival }: { rival: RivalDTO }) {
   const t = useTextos(TEXTOS);
@@ -39,7 +51,7 @@ export function BlocoDoRival({ rival }: { rival: RivalDTO }) {
   return (
     <section className={styles.corridas} aria-labelledby="rival-do-perfil">
       <h2 id="rival-do-perfil" className={corrida.tituloDoCartao}>
-        {t.titulo} · {rival.temporada}
+        {t.titulo} · {nomeDoMes(rival.temporada)}
       </h2>
       <p className={styles.dono}>
         {t.contra(nome)} ({equipe})
@@ -77,7 +89,9 @@ export function BlocoDoRival({ rival }: { rival: RivalDTO }) {
           {t.anteriores}:{' '}
           {rival.anteriores
             .slice(0, 3)
-            .map((mes) => `${mes.temporada} ${mes.nome} ${mes.vitorias}×${mes.derrotas}`)
+            .map(
+              (mes) => `${nomeDoMes(mes.temporada)}: ${mes.nome} ${mes.vitorias}×${mes.derrotas}`,
+            )
             .join(' · ')}
         </p>
       )}

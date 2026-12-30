@@ -111,6 +111,7 @@ export function Montagem3D({
         .join(' ')}
       data-fundo={telaCheia ?? undefined}
       data-foto-do-carro=""
+      data-so-foto={soFoto || undefined}
       style={soFoto ? fotoFixa(pintura.modelo) : foto}
       // Grupo, e não imagem: dentro dele fica a escolha da qualidade.
       role="group"

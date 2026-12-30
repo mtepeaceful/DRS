@@ -86,7 +86,7 @@ export const TETO_DE_GASTOS = 15;
 export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 68, 2: 70, 3: 73 };
 
 /** Quantos carros cada pessoa pode guardar na garagem dela. */
-export const LIMITE_DE_CARROS = 12;
+export const LIMITE_DE_CARROS = 36;
 
 export const REGRAS_DAS_EQUIPES: readonly RegraDaEquipe[] = [
   { id: 'mclaren', tecnologia: 3, motor: { proprio: false, fabricante: 'Mercedes' } },
@@ -752,7 +752,7 @@ export type EscaladosDTO = z.infer<typeof escaladosSchema>;
 /** As vagas da pessoa, qual carro fica exposto no perfil e qual corre em cada liga. */
 export const garagemDoUsuarioSchema = z
   .object({
-    // Aceita menos vagas: garagens guardadas quando o limite era 2 continuam
+    // Aceita menos vagas: garagens guardadas quando o limite era 2 ou 12 continuam
     // valendo e são completadas com vagas livres (completarVagas).
     vagas: z.array(carroMontadoSchema.nullable()).min(1).max(LIMITE_DE_CARROS),
     exposto: z
@@ -775,7 +775,7 @@ export function garagemVazia(): GaragemDoUsuarioDTO {
 }
 
 /**
- * A garagem com todas as vagas: as que faltam (garagem antiga, de 2) entram
+ * A garagem com todas as vagas: as que faltam (garagem antiga, de 2 ou de 12) entram
  * livres. Quem estava escalado numa vaga que ficou livre sai da escalação.
  */
 export function completarVagas(garagem: GaragemDoUsuarioDTO): GaragemDoUsuarioDTO {

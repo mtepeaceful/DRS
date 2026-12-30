@@ -3,9 +3,10 @@ import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { formatarCreditos } from '../montagem/loja';
-import type { AcaoDiaria, DiarioNaTela } from './api';
+import type { AcaoDiaria, AvisoNoCartao, DiarioNaTela } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
+import { ErroNoCartao } from './ErroNoCartao';
 import styles from './Oficina.module.css';
 import { contagem, useAgora } from './relogio';
 
@@ -16,6 +17,7 @@ const TEXTOS = {
     comecar: 'Começar a abrir',
     horas: (n: number) => `${n} horas`,
     ja: (preco: string) => `Abrir já · ${preco}`,
+    faltam: (valor: string) => `Faltam ${valor}`,
     livre: 'Vaga livre',
     corra: 'Corra e ganhe um baú',
     rotulo: (acao: string, bau: string) => `${acao}: ${bau}`,
@@ -26,6 +28,7 @@ const TEXTOS = {
     comecar: 'Start opening',
     horas: (n: number) => `${n} hours`,
     ja: (preco: string) => `Open now · ${preco}`,
+    faltam: (valor: string) => `You need ${valor} more`,
     livre: 'Free slot',
     corra: 'Race and win a crate',
     rotulo: (acao: string, bau: string) => `${acao}: ${bau}`,
@@ -36,12 +39,14 @@ interface Props {
   diario: DiarioNaTela;
   creditos: number;
   gratis: boolean;
+  erro: AvisoNoCartao | null;
   ocupado: boolean;
-  aoAgir: (acao: AcaoDiaria) => void;
+  /** `preco`: quanto a ação gasta (a tela pergunta antes de um gasto alto). */
+  aoAgir: (acao: AcaoDiaria, preco?: number) => void;
 }
 
 /** As 4 vagas dos baús que se ganham correndo: um abre por vez. */
-export function VagasDeBau({ diario, creditos, gratis, ocupado, aoAgir }: Props) {
+export function VagasDeBau({ diario, creditos, gratis, erro, ocupado, aoAgir }: Props) {
   const t = useTextos(TEXTOS);
   const nomes = NOMES_DOS_BAUS[useIdioma()];
   const locale = useLocale();
@@ -58,6 +63,10 @@ export function VagasDeBau({ diario, creditos, gratis, ocupado, aoAgir }: Props)
     const estado = vaga.abreEm === null ? 'fechado' : falta > 0 ? 'abrindo' : 'pronto';
     return { ...vaga, falta, estado };
   });
+  const erroSemVaga =
+    erro?.onde.startsWith('vaga-') && !vagas.some((vaga) => `vaga-${vaga?.id}` === erro.onde)
+      ? erro.texto
+      : null;
   const temUmAbrindo = vagas.some((vaga) => vaga?.estado === 'abrindo');
 
   return (
@@ -77,15 +86,24 @@ export function VagasDeBau({ diario, creditos, gratis, ocupado, aoAgir }: Props)
         const preco = gratis ? 0 : Math.ceil(falta / HORA) * PRECO_DA_HORA;
         const abrirJa = t.ja(formatarCreditos(preco, locale));
         const pagar = (
-          <button
-            type="button"
-            className={styles.discreto}
-            disabled={ocupado || creditos < preco}
-            aria-label={t.rotulo(abrirJa, nomes[tipo])}
-            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'vaga', id, pagar: true } })}
-          >
-            {abrirJa}
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.discreto}
+              disabled={ocupado || creditos < preco}
+              aria-label={t.rotulo(abrirJa, nomes[tipo])}
+              onClick={() =>
+                aoAgir({ acao: 'bau', pedido: { tipo: 'vaga', id, pagar: true } }, preco)
+              }
+            >
+              {abrirJa}
+            </button>
+            {creditos < preco && (
+              <small className={styles.falta}>
+                {t.faltam(formatarCreditos(preco - creditos, locale))}
+              </small>
+            )}
+          </>
         );
         return (
           <li key={id} className={styles.vaga} data-estado={estado}>
@@ -124,9 +142,16 @@ export function VagasDeBau({ diario, creditos, gratis, ocupado, aoAgir }: Props)
                 )}
               </>
             )}
+            <ErroNoCartao erro={erro} onde={`vaga-${id}`} />
           </li>
         );
       })}
+      {/* A vaga pode ter sumido (o baú abriu em outra aba): o erro fica no fim da lista. */}
+      {erroSemVaga && (
+        <li className={styles.erro} role="alert">
+          {erroSemVaga}
+        </li>
+      )}
     </ul>
   );
 }

@@ -346,7 +346,7 @@ export function MinhaGaragem({ meus }: Props) {
             <Link to="/garagem?montar=1" className={botao.secundario}>
               {t.montar}
             </Link>
-            <Link to="/oficina#carros-da-colecao" className={styles.saibaMais}>
+            <Link to="/colecao" className={styles.saibaMais}>
               {t.dosBaus} →
             </Link>
           </li>

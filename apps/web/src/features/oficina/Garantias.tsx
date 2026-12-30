@@ -2,15 +2,10 @@ import {
   CARRO_DO_SENNA,
   carroPorId,
   carrosDaColecao,
-  CARTAS_DO_ALBUM,
-  CARTAS_DO_BAU,
   COSMETICO_DO_BAU,
   type CarteiraDTO,
-  chaveDoAlbum,
-  COSMETICOS,
   faltaParaAGarantia,
   GARANTIA_DOS_BAUS,
-  type IdDaCategoria,
   oficinaDe,
   RARIDADES,
   type Raridade,
@@ -20,20 +15,9 @@ import {
   REGRAS_DOS_BAUS,
 } from '@drs/contracts';
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
-import type { useMeusCarros } from '../montagem/meus-carros';
 import { Bau } from './Bau';
-import {
-  CORES_DAS_RARIDADES,
-  nomeDaCategoria,
-  nomeDaPeca,
-  NOMES_DAS_RARIDADES,
-  NOMES_DOS_BAUS,
-} from './cartas';
-import { CarrosDaColecao } from './CarrosDaColecao';
-import { ArteDoItem } from '../personalizar/ArteDoItem';
-import { cosmeticoNaTela } from './cosmeticos';
+import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES, NOMES_DOS_BAUS } from './cartas';
 import styles from './Oficina.module.css';
 
 const TEXTOS = {
@@ -48,12 +32,6 @@ const TEXTOS = {
     nota: 'A carta mítica só vem pela garantia. Baús não são vendidos por dinheiro de verdade.',
     bonus: (liga: string, visual: string) =>
       `Carta bônus na sua liga (${liga}): ${visual} de sair um visual. Quanto maior a liga, maior a chance.`,
-    pecas: 'Álbum de peças',
-    itens: 'Pinturas e adesivos',
-    de: (tem: number, total: number) => `${tem} de ${total}`,
-    tem: 'você tem',
-    falta: 'ainda não tem',
-    ver: (nome: string) => `Ver ${nome} no carro`,
   },
   en: {
     garantia: 'Guaranteed prizes',
@@ -66,30 +44,17 @@ const TEXTOS = {
     nota: 'The mythic card only comes from the guarantee. Crates are never sold for real money.',
     bonus: (liga: string, visual: string) =>
       `Bonus card in your league (${liga}): ${visual} chance of a look. The higher the league, the better the odds.`,
-    pecas: 'Parts album',
-    itens: 'Liveries and stickers',
-    de: (tem: number, total: number) => `${tem} of ${total}`,
-    tem: 'you have it',
-    falta: 'not yet',
-    ver: (nome: string) => `See ${nome} on the car`,
   },
 };
 
 const BAUS_DA_TABELA = ['diario', 'comum', 'patrocinador', 'ouro', 'lendario'] as const;
-const ITENS = COSMETICOS.filter((item) => !item.gratis);
 
 function corDa(raridade: Raridade) {
   return { '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties;
 }
 
-/** Embaixo da garagem: quanto falta para cada garantia, as chances e o que já foi ganho. */
-export function Colecao({
-  carteira,
-  meus,
-}: {
-  carteira: CarteiraDTO;
-  meus: ReturnType<typeof useMeusCarros>;
-}) {
+/** Quanto falta para cada prêmio garantido dos baús e o que sai em cada um. */
+export function Garantias({ carteira }: { carteira: CarteiraDTO }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
@@ -108,13 +73,9 @@ export function Colecao({
   const liga = rankDosPontos(carteira.pontos);
   const porCento = (chance: number) =>
     chance.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 });
-  const doAlbum = new Set(oficina.album);
-  const ganhos = ITENS.filter((item) => colecao[item.id]).length;
-  const categorias = [...new Set(CARTAS_DO_BAU.map((carta) => carta.categoria))];
 
   return (
     <div className={styles.colecao}>
-      <CarrosDaColecao carteira={carteira} meus={meus} />
       <section aria-labelledby="garantias">
         <h2 id="garantias">{t.garantia}</h2>
         <ul className={styles.garantias}>
@@ -170,62 +131,6 @@ export function Colecao({
         </div>
         <p>{t.bonus(nomeDaLiga(liga, idioma), porCento(COSMETICO_DO_BAU[liga]))}</p>
         <p>{t.nota}</p>
-      </details>
-
-      <details>
-        <summary>
-          {t.pecas} <em>{t.de(oficina.album.length, CARTAS_DO_ALBUM)}</em>
-        </summary>
-        <ul className={styles.album}>
-          {categorias.map((categoria: IdDaCategoria) => (
-            <li key={categoria}>
-              <h3>{nomeDaCategoria(categoria, idioma)}</h3>
-              {CARTAS_DO_BAU.filter((carta) => carta.categoria === categoria).map(({ peca }) => (
-                <p key={peca.id}>
-                  <span>{nomeDaPeca(categoria, peca.id, idioma)}</span>
-                  {RARIDADES.map((raridade) => {
-                    const tem = doAlbum.has(chaveDoAlbum(categoria, peca.id, raridade));
-                    const rotulo = `${nomes[raridade]}: ${tem ? t.tem : t.falta}`;
-                    return (
-                      <i
-                        key={raridade}
-                        role="img"
-                        aria-label={rotulo}
-                        title={rotulo}
-                        style={corDa(raridade)}
-                        data-tem={tem || undefined}
-                      />
-                    );
-                  })}
-                </p>
-              ))}
-            </li>
-          ))}
-        </ul>
-      </details>
-
-      <details>
-        <summary>
-          {t.itens} <em>{t.de(ganhos, ITENS.length)}</em>
-        </summary>
-        <ul className={styles.itens}>
-          {ITENS.map(({ id, raridade }) => {
-            const { nome, classe } = cosmeticoNaTela(id, idioma);
-            const tem = Boolean(colecao[id]);
-            return (
-              <li key={id} style={corDa(raridade)} data-tem={tem || undefined}>
-                <ArteDoItem id={id} />
-                <Link to="/personalizar" state={{ usar: id }} aria-label={t.ver(nome)}>
-                  {nome}
-                </Link>
-                <span>
-                  {classe} · {nomes[raridade]}
-                </span>
-                <small>{tem ? `✓ ${t.tem}` : t.falta}</small>
-              </li>
-            );
-          })}
-        </ul>
       </details>
     </div>
   );

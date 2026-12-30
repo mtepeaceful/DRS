@@ -46,7 +46,7 @@ export function PremioMaximo({
             {t.seu} {t.usar}
           </button>
         ) : entrou ? (
-          <Link to="/oficina" className={oficina.dourado}>
+          <Link to="/baus" className={oficina.dourado}>
             {t.abrirBau}
           </Link>
         ) : (

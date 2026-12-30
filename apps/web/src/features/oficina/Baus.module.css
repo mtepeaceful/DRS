@@ -1,0 +1,464 @@
+/* Os baús: os giros no meio, os prêmios do dia ao lado e a garagem escura de fundo. */
+.pagina {
+  position: relative;
+  isolation: isolate;
+}
+
+.pagina::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 620px;
+  background:
+    linear-gradient(rgb(10 10 11 / 0.55), #0a0a0b 96%),
+    var(--fundo-da-garagem) center 42% / cover;
+  content: '';
+}
+
+.tela {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px 22px;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 8px clamp(16px, 2.4vw, 40px) 24px;
+}
+
+.cabecalho {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.cabecalho h1 {
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  font-stretch: 100%;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.cabecalho p {
+  color: #c9c9ce;
+}
+
+.principal {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.tela > section {
+  grid-area: auto;
+}
+
+.principal h2 {
+  font-size: 1.3rem;
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.principal h2 em {
+  color: #ffc04d;
+}
+
+/* ------------------------------ Baús para abrir ----------------------------- */
+
+.paraAbrir,
+.espaco {
+  padding: 14px 16px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 14px;
+  background: rgb(19 19 21 / 0.9);
+}
+
+.paraAbrir > header,
+.giros > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.paraAbrir ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paraAbrir li button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 14px;
+  border: 1.5px solid #ffb01f;
+  border-radius: 12px;
+  background: linear-gradient(120deg, #45300a, #131315);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--transicao),
+    filter var(--transicao);
+}
+
+.paraAbrir li button:hover:not(:disabled) {
+  filter: brightness(1.15);
+  transform: translateY(-2px);
+}
+
+.paraAbrir li button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.paraAbrir li span {
+  display: grid;
+  line-height: 1.25;
+}
+
+.paraAbrir li em {
+  color: #ffd36b;
+  font-family: var(--fonte-display);
+  font-style: normal;
+  font-weight: 800;
+}
+
+.paraAbrir li i {
+  position: absolute;
+  top: 6px;
+  right: 9px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: #ffc04d;
+  color: #1a1200;
+  font-size: 0.85rem;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.semBau {
+  margin-top: 8px;
+  color: #c9c9ce;
+}
+
+/* ----------------------------------- Giros ---------------------------------- */
+
+.giros {
+  display: grid;
+  gap: 12px;
+}
+
+.giros > header p,
+.explica {
+  color: #c9c9ce;
+  font-size: 0.9rem;
+}
+
+.automatico {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.5);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.automatico input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--cor-corrida);
+}
+
+.automatico:has(:checked) {
+  border-color: var(--cor-corrida);
+  background: rgb(110 20 8 / 0.7);
+}
+
+.giros > ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nivel {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 16px 16px;
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--cor) 60%, transparent);
+  border-radius: 18px;
+  background:
+    radial-gradient(
+      circle at 50% 20%,
+      color-mix(in srgb, var(--cor) 44%, transparent),
+      transparent 58%
+    ),
+    #111114;
+}
+
+.nivel[data-nivel='diamante'] {
+  box-shadow: 0 0 34px rgb(111 227 255 / 0.22);
+}
+
+.nivel > svg {
+  width: 116px;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.6));
+  transition: transform var(--mov-medio) var(--curva-sai);
+}
+
+.nivel:hover > svg {
+  transform: translateY(-5px) scale(1.05);
+}
+
+.nivel h3 {
+  color: color-mix(in srgb, var(--cor) 70%, #fff);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.chances {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chances li {
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--r) 60%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--r) 16%, #131315);
+  color: color-mix(in srgb, var(--r) 60%, #fff);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.garantia {
+  display: grid;
+  align-content: end;
+  width: 100%;
+  gap: 5px;
+  color: color-mix(in srgb, var(--r) 60%, #fff);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.garantia small {
+  color: #ffd36b;
+}
+
+.levas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.levas button {
+  position: relative;
+  display: grid;
+  place-content: center;
+  min-height: 62px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--cor) 82%, #fff),
+    color-mix(in srgb, var(--cor) 72%, #000)
+  );
+  color: #0b0b0d;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform var(--transicao),
+    filter var(--transicao);
+}
+
+.levas button:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+}
+
+.levas button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.levas button:disabled {
+  background: #2b2b30;
+  color: #b9b9c0;
+  cursor: default;
+}
+
+.levas b {
+  font-family: var(--fonte-display);
+  font-size: 1.35rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.levas span {
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.levas i {
+  position: absolute;
+  top: -9px;
+  right: -4px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--cor-corrida-fundo);
+  color: #fff;
+  font-size: 0.74rem;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+/* ----------------------------------- Espaço --------------------------------- */
+
+.espaco {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+
+.espaco[data-cheio] {
+  border-color: var(--cor-corrida);
+}
+
+.espaco > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.espaco h2 em {
+  font-size: 1rem;
+  font-style: normal;
+  text-transform: none;
+}
+
+.espaco > div > p:not([role]) {
+  color: #ffb4a8;
+  font-weight: 700;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avisos {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #ffd36b;
+  font-weight: 700;
+}
+
+.avisos:empty {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .tela {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tela > section {
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .giros > ul,
+  .espaco {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nivel {
+    grid-template: 'bau nome' auto 'bau chances' auto 'garantia garantia' auto 'levas levas' auto / 92px minmax(
+        0,
+        1fr
+      );
+    justify-items: start;
+    gap: 6px 14px;
+    padding: 14px;
+  }
+
+  .nivel > svg {
+    grid-area: bau;
+    width: 88px;
+  }
+
+  .nivel h3 {
+    align-self: end;
+    font-size: 1.25rem;
+  }
+
+  .chances {
+    justify-content: flex-start;
+  }
+
+  .garantia {
+    grid-area: garantia;
+    text-align: left;
+  }
+
+  .levas {
+    grid-area: levas;
+  }
+
+  .paraAbrir ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .paraAbrir li button {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .paraAbrir li b {
+    font-size: 0.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nivel:hover > svg,
+  .levas button:hover:not(:disabled),
+  .paraAbrir li button:hover:not(:disabled) {
+    transform: none;
+  }
+}

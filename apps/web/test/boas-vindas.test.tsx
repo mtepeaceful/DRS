@@ -134,7 +134,7 @@ describe('primeiros passos no jogo', () => {
     expect(await within(jogo).findByRole('link', { name: 'Correr' })).toBeVisible();
     expect(await within(jogo).findByRole('link', { name: 'Abrir baús' })).toHaveAttribute(
       'href',
-      '/oficina',
+      '/baus',
     );
   });
 });

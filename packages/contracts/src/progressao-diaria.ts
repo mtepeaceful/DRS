@@ -11,8 +11,7 @@ import {
   HORA,
   type LojaDiariaDTO,
   ofertaDiariaSchema,
-  PRECO_DA_HORA,
-  TEMPO_DO_BAU,
+  MAXIMO_DE_BAUS_DE_CORRIDA,
 } from './diario.js';
 import {
   carteiraSchema,
@@ -278,24 +277,15 @@ export function bauDaCorrida(
   return posicao <= 3 || cumpriuOGp ? 'ouro' : 'comum';
 }
 
-/** Põe o baú na primeira vaga livre (null se as 4 estão cheias). */
-export function guardarNaVaga(vagas: DiarioDTO['vagas'], bau: BauNaVagaDTO) {
-  const livre = vagas.indexOf(null);
-  return livre === -1 ? null : vagas.map((vaga, indice) => (indice === livre ? bau : vaga));
+/** Os baús da corrida que esperam o toque. */
+export function bausDaCorrida(diario: DiarioDTO | undefined): BauNaVagaDTO[] {
+  return (diario?.vagas ?? []).filter((vaga) => vaga !== null);
 }
 
-export type EstadoDaVaga = 'vazia' | 'fechado' | 'abrindo' | 'pronto';
-
-export function estadoDaVaga(vaga: BauNaVagaDTO | null, agora: number): EstadoDaVaga {
-  if (!vaga) return 'vazia';
-  if (vaga.abreEm === null) return 'fechado';
-  return agora >= vaga.abreEm ? 'pronto' : 'abrindo';
-}
-
-/** Créditos para abrir o baú agora: cada hora começada que falta tem preço. */
-export function precoParaAbrir(vaga: BauNaVagaDTO, agora: number) {
-  const falta = vaga.abreEm === null ? TEMPO_DO_BAU[vaga.tipo] : vaga.abreEm - agora;
-  return Math.max(0, Math.ceil(falta / HORA)) * PRECO_DA_HORA;
+/** Guarda o baú com os outros (null se já tem o máximo). */
+export function guardarBau(vagas: DiarioDTO['vagas'], bau: BauNaVagaDTO) {
+  const guardados = vagas.filter((vaga) => vaga !== null);
+  return guardados.length >= MAXIMO_DE_BAUS_DE_CORRIDA ? null : [...guardados, bau];
 }
 
 /* --------------------------------- Contratos -------------------------------- */
@@ -357,18 +347,8 @@ export const painelDiarioSchema = z.object({
   }),
   /** Prêmios de missões e contratos: os que esperam o toque e os recebidos hoje. */
   premios: z.array(premioAReceberSchema),
-  vagas: z.array(
-    z
-      .object({
-        id: z.string(),
-        tipo: z.enum(BAUS_DE_CORRIDA),
-        estado: z.enum(['fechado', 'abrindo', 'pronto']),
-        /** Quanto demora para abrir (ms). */
-        demora: z.number().int(),
-        abreEm: z.number().int().nullable(),
-      })
-      .nullable(),
-  ),
+  /** Os baús da corrida, prontos para abrir. */
+  vagas: z.array(z.object({ id: z.string(), tipo: z.enum(BAUS_DE_CORRIDA) })),
   ofertas: z.array(ofertaDiariaSchema),
   /** O evento da semana: o próximo prêmio fica pronto quando `feito` chega à meta dele. */
   evento: z.object({
@@ -415,18 +395,7 @@ export function painelDiario(
       resgatado: diario.contratos.patrocinador,
     },
     premios: diario.premios ?? [],
-    vagas: diario.vagas.map((vaga) => {
-      const estado = estadoDaVaga(vaga, agora);
-      return !vaga || estado === 'vazia'
-        ? null
-        : {
-            id: vaga.id,
-            tipo: vaga.tipo,
-            estado,
-            demora: TEMPO_DO_BAU[vaga.tipo],
-            abreEm: vaga.abreEm,
-          };
-    }),
+    vagas: bausDaCorrida(diario).map(({ id, tipo }) => ({ id, tipo })),
     ofertas: diario.loja?.ofertas ?? [],
     evento: {
       id,
@@ -448,7 +417,7 @@ export function prontosParaPegar(painel: PainelDiarioDTO) {
     Number(painel.contratos.pronto) +
     Number(painel.evento.pronto) +
     painel.premios.filter(({ recebidoEm }) => recebidoEm === null).length +
-    painel.vagas.filter((vaga) => vaga?.estado === 'pronto').length
+    painel.vagas.length
   );
 }
 
@@ -478,12 +447,13 @@ export const BAUS_DA_HORA = [
 export type BauDaHora = (typeof BAUS_DA_HORA)[number];
 
 export const pedidoDeBauSchema = z.object({
-  /** diario (o grátis), patrocinador, diamante (comprado), guardado ou vaga (o baú pronto de uma vaga). */
-  tipo: z.enum([...BAUS_DA_HORA, 'vaga']),
-  /** O id do baú, quando é de uma vaga. */
+  /**
+   * diario (o grátis), patrocinador, diamante (comprado), guardado, vaga (um baú
+   * da corrida) ou todos (os da corrida e os guardados, de uma vez).
+   */
+  tipo: z.enum([...BAUS_DA_HORA, 'vaga', 'todos']),
+  /** O id do baú, quando é da corrida. */
   id: z.string().max(40).optional(),
-  /** Paga em créditos o tempo que falta. */
-  pagar: z.boolean().optional(),
 });
 
 export type PedidoDeBauDTO = z.infer<typeof pedidoDeBauSchema>;

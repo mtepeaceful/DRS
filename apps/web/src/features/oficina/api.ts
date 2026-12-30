@@ -5,6 +5,7 @@ import type {
   CarteiraDTO,
   PainelDiarioDTO,
   PedidoDeBauDTO,
+  PedidoDeGiroDTO,
   PedidoDeTrocaDTO,
   PedidoDeVendaDTO,
   RespostaDiariaDTO,
@@ -24,7 +25,7 @@ function naTela(diario: PainelDiarioDTO): DiarioNaTela {
   return { ...diario, chegouEm: performance.now() };
 }
 
-/** Baú grátis, check-in, contratos, vagas e loja do dia de quem entrou. Sem conta, `null`. */
+/** Baú grátis, check-in, contratos, baús e loja do dia de quem entrou. Sem conta, `null`. */
 export function useDiario() {
   const conectado = Boolean(useUsuario().data);
   const diario = useQuery({
@@ -49,7 +50,7 @@ export interface AvisoNoCartao {
 export type AcaoDiaria =
   | { acao: 'check-in' }
   | { acao: 'bau'; pedido: PedidoDeBauDTO }
-  | { acao: 'iniciar'; id: string }
+  | { acao: 'giro'; pedido: PedidoDeGiroDTO }
   | { acao: 'oferta'; id: string }
   | { acao: 'receber'; id?: string }
   | { acao: 'evento' }
@@ -64,8 +65,8 @@ function pedirAcao(acao: AcaoDiaria) {
       return pedir<RespostaDiariaDTO>('/diario/check-in', {});
     case 'bau':
       return pedir<RespostaDiariaDTO>('/diario/bau', acao.pedido);
-    case 'iniciar':
-      return pedir<RespostaDiariaDTO>('/diario/iniciar', { id: acao.id });
+    case 'giro':
+      return pedir<RespostaDiariaDTO>('/diario/giro', acao.pedido);
     case 'oferta':
       return pedir<RespostaDiariaDTO>('/diario/oferta', { id: acao.id });
     case 'receber':
@@ -87,7 +88,7 @@ function guardarResposta(queryClient: QueryClient, { carteira, diario }: Respost
   queryClient.setQueryData(CHAVE_DO_DIARIO, naTela(diario));
 }
 
-/** Resgatar, abrir, começar a abrir e comprar: a resposta já traz a carteira e o painel novos. */
+/** Resgatar, abrir, girar e comprar: a resposta já traz a carteira e o painel novos. */
 export function useAcaoDiaria() {
   const queryClient = useQueryClient();
 
@@ -106,7 +107,11 @@ export function useOficina() {
 
   const bausDeTeste = useMutation({
     mutationFn: () => pedir<CarteiraDTO>('/oficina/baus-de-teste', {}),
-    onSuccess: aoMudar,
+    onSuccess: (carteira) => {
+      aoMudar(carteira);
+      // Vêm também baús da corrida, que ficam no painel do dia.
+      return queryClient.invalidateQueries({ queryKey: CHAVE_DO_DIARIO });
+    },
   });
 
   const vender = useMutation({

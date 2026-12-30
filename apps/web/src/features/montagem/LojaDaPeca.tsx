@@ -43,7 +43,7 @@ const TEXTOS = {
     simVender: (valor: string) => `Vender por ${valor}`,
     faltamCartas: (n: number) =>
       n === 1 ? 'Falta 1 carta para melhorar' : `Faltam ${n} cartas para melhorar`,
-    oficina: 'Ver em Peças e baús',
+    oficina: 'Ver em Peças',
   },
   en: {
     preco: (valor: string) => `Price: ${valor}`,
@@ -65,7 +65,7 @@ const TEXTOS = {
     simEvoluir: (valor: string) => `Upgrade for ${valor}`,
     simVender: (valor: string) => `Sell for ${valor}`,
     faltamCartas: (n: number) => (n === 1 ? '1 card to upgrade' : `${n} cards to upgrade`),
-    oficina: 'See in Parts and crates',
+    oficina: 'See in Parts',
   },
 };
 

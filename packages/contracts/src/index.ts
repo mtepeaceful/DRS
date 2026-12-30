@@ -74,5 +74,6 @@ export * from './contratos.js';
 export * from './maestria.js';
 export * from './jornada.js';
 export * from './carros.js';
+export * from './giros.js';
 export * from './grid-da-liga.js';
 export * from './god-mode.js';

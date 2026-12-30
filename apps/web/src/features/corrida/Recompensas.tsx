@@ -119,7 +119,7 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
             {piloto.slots > 0 && <li>{t.slot}</li>}
             {piloto.trofeus > 0 && <li>{t.trofeus(piloto.trofeus)}</li>}
           </ul>
-          <Link to="/oficina?aba=pilotos">{t.usar} →</Link>
+          <Link to="/meu-piloto">{t.usar} →</Link>
         </div>
       )}
       {semCreditos && <p className={styles.teto}>{t.teto}</p>}

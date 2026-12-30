@@ -16,6 +16,9 @@ test('as telas do jogo abrem sem conta e cabem na largura', async ({ page }) => 
   for (const tela of [
     '/jogar',
     '/oficina',
+    '/baus',
+    '/colecao',
+    '/meu-piloto',
     '/corrida',
     '/garagem',
     '/garagem?montar=1',
@@ -43,15 +46,24 @@ test.describe.serial('com conta', () => {
   });
 
   test('as telas do jogo abrem e cabem na largura', async ({ page }) => {
-    for (const tela of ['/jogar', '/oficina', '/corrida?modo=carreira', '/garagem', '/conta']) {
+    for (const tela of [
+      '/jogar',
+      '/oficina',
+      '/baus',
+      '/colecao',
+      '/meu-piloto',
+      '/corrida?modo=carreira',
+      '/garagem',
+      '/conta',
+    ]) {
       await page.goto(tela);
       await expect(page.getByRole('main').getByRole('heading').first()).toBeAttached();
       await semRolagemLateral(page);
     }
   });
 
-  test('abre um baú e volta para a Oficina', async ({ page }) => {
-    await page.goto('/oficina');
+  test('abre um baú e volta para a tela dos baús', async ({ page }) => {
+    await page.goto('/baus');
     const cartao = page.getByRole('article').filter({ hasText: 'Baú grátis' });
     await cartao.getByRole('button', { name: 'Pegar' }).click();
 
@@ -62,7 +74,7 @@ test.describe.serial('com conta', () => {
   });
 
   test('o carro ganho sai do cartão, é pintado e continua pintado', async ({ page }) => {
-    await page.goto('/oficina');
+    await page.goto('/colecao?aba=carros');
     await page.getByRole('button', { name: 'Personalizar: Kart da escola' }).click();
     await expect(page).toHaveURL(/\/personalizar/);
 

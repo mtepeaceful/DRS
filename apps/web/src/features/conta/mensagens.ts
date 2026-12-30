@@ -44,7 +44,7 @@ const TEXTOS = {
       'Esse carro usa uma pintura ou um adesivo que você ainda não ganhou. Eles saem nos baús.',
     BASE_NAO_LIBERADA: 'Esse carro usa uma equipe de base que você ainda não liberou (aba Base).',
     SEM_GOD_MODE: 'Esta conta não tem god mode.',
-    INVENTARIO_CHEIO: 'Inventário cheio. Venda peças em Peças e baús para abrir espaço.',
+    INVENTARIO_CHEIO: 'Inventário cheio. Venda peças no Inventário para abrir espaço.',
     SEM_BAU: 'Você não tem baú fechado. Corra para ganhar mais.',
     FALTAM_CARTAS: 'Faltam cartas dessa peça. Elas saem nos baús e na loja do dia.',
     JA_RECEBEU: 'Esse prêmio já é seu.',
@@ -114,7 +114,7 @@ const TEXTOS = {
     VISUAL_NAO_GANHO:
       'This car uses a livery or a sticker you have not won yet. They come out of crates.',
     BASE_NAO_LIBERADA: 'This car uses a base team you have not unlocked yet (Base tab).',
-    INVENTARIO_CHEIO: 'Inventory full. Sell parts in Parts and crates to make room.',
+    INVENTARIO_CHEIO: 'Inventory full. Sell parts in the Inventory to make room.',
     SEM_BAU: 'You have no closed crate. Race to earn more.',
     FALTAM_CARTAS: 'You need more cards of this part. Crates and the daily shop have them.',
     JA_RECEBEU: 'This prize is already yours.',

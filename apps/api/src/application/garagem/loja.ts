@@ -18,6 +18,8 @@ import {
   tirarBauGuardado,
   veiculoPronto,
   type BauDeCorrida,
+  BAUS_DE_CORRIDA,
+  bausDaCorrida,
   contarMelhoria,
   contarNoEvento,
   type CarroMontadoDTO,
@@ -25,7 +27,7 @@ import {
   ganharBaus,
   ganharMaestria,
   type InventarioDTO,
-  guardarNaVaga,
+  guardarBau,
   oficinaDe,
   type PesosDaMaestria,
   type TipoDeBau,
@@ -93,12 +95,20 @@ export function semCreditos() {
 }
 
 /** Cheio, nada novo entra no inventário: nem baú aberto, nem compra. No god mode não há limite. */
+export function temEspaco(
+  inventario: InventarioDTO,
+  vagas: readonly (CarroMontadoDTO | null)[],
+  godMode: boolean,
+) {
+  return godMode || !espacoDoInventario(inventario, pecasNosCarros(vagas)).cheio;
+}
+
 export function conferirEspaco(
   inventario: InventarioDTO,
   vagas: readonly (CarroMontadoDTO | null)[],
   godMode = false,
 ) {
-  if (!godMode && espacoDoInventario(inventario, pecasNosCarros(vagas)).cheio) {
+  if (!temEspaco(inventario, vagas, godMode)) {
     throw new ErroDaGaragem(
       409,
       'INVENTARIO_CHEIO',
@@ -506,17 +516,29 @@ export class Loja {
     });
   }
 
-  /** God mode: 10 baús de teste, para ver a Oficina sem correr. */
+  /** God mode: um baú de corrida de cada tipo e 10 guardados, para testar sem correr. */
   bausDeTeste(usuarioId: string, dia: string) {
     return this.alterar(usuarioId, (atual) => {
       const tipos = Array.from({ length: BAUS_DE_TESTE }, (): TipoDeBau => 'teste');
-      const carteira = { ...atual, inventario: ganharBaus(atual.inventario, tipos, dia) };
+      const { diario } = atual.inventario;
+      const vagas = BAUS_DE_CORRIDA.reduce<DiarioDTO['vagas']>(
+        (guardados, tipo) =>
+          guardarBau(guardados, {
+            id: randomUUID(),
+            tipo,
+            ganhoEm: this.agora(),
+            abreEm: null,
+          }) ?? guardados,
+        diario.vagas,
+      );
+      const inventario = { ...atual.inventario, diario: { ...diario, vagas } };
+      const carteira = { ...atual, inventario: ganharBaus(inventario, tipos, dia) };
       return { carteira, resultado: carteira };
     });
   }
 
   /**
-   * O fim da corrida na garagem: o baú ganho vai para uma vaga livre e as
+   * O fim da corrida na garagem: o baú ganho fica guardado para abrir e as
    * peças do carro ganham rodagem (em dobro na pista que combina).
    */
   registrarCorrida(
@@ -537,7 +559,7 @@ export class Loja {
       const { diario } = atual.inventario;
       const guardado =
         bau &&
-        guardarNaVaga(diario.vagas, {
+        guardarBau(diario.vagas, {
           id: randomUUID(),
           tipo: bau,
           liga: rankDosPontos(atual.pontos),
@@ -556,7 +578,7 @@ export class Loja {
           bau: guardado ? bau : null,
           semVaga: bau !== null && !guardado,
           maestria: ganhos,
-          vagas: vagas.filter(Boolean).length,
+          vagas: bausDaCorrida({ ...diario, vagas }).length,
         },
       };
     });

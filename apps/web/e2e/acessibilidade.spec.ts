@@ -81,7 +81,7 @@ test.describe('acessibilidade da pintura e dos adesivos', () => {
 });
 
 test.describe('acessibilidade das telas do jogo', () => {
-  for (const pagina of ['/jogar', '/oficina', '/corrida', '/corrida?modo=carreira']) {
+  for (const pagina of ['/jogar', '/oficina', '/baus', '/corrida', '/corrida?modo=carreira']) {
     test(`${pagina} não tem violações do WCAG AA`, async ({ page }) => {
       await page.goto(pagina);
       await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
@@ -90,9 +90,17 @@ test.describe('acessibilidade das telas do jogo', () => {
     });
   }
 
-  test('com conta, a Oficina e o editor do carro ganho não têm violações', async ({ page }) => {
+  test('com conta, as peças, os baús, a coleção e o editor do carro ganho não têm violações', async ({
+    page,
+  }) => {
     await criarConta(page);
-    await page.goto('/oficina');
+    for (const pagina of ['/oficina', '/baus', '/meu-piloto']) {
+      await page.goto(pagina);
+      await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+      await expect(page.getByText(/ CR$/).first()).toBeVisible();
+      expect(await violacoes(page)).toEqual([]);
+    }
+    await page.goto('/colecao?aba=carros');
     const personalizar = page.getByRole('button', { name: 'Personalizar: Kart da escola' });
     await expect(personalizar).toBeEnabled();
     expect(await violacoes(page)).toEqual([]);

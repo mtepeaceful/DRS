@@ -183,7 +183,7 @@ export function podeExpor(posse: PosseDeCarros, rank: Rank, carro: CarroDoJogo) 
 
 /* ------------------------------ Quem pode correr ----------------------------- */
 
-type Pronto = (veiculo: string) => boolean;
+export type Pronto = (veiculo: string) => boolean;
 
 /**
  * A categoria dos carros que vão para a pista numa liga. A trava por categoria
@@ -549,6 +549,28 @@ function gastarProjeto(colecao: Colecao): Colecao {
   return Object.fromEntries(quantos > 1 ? [...resto, [id, quantos - 1]] : resto);
 }
 
+/** O carro inteiro que saiu com este `valor` (null: nenhum). Nunca repete. */
+export function carroSorteado(
+  colecao: Colecao | null | undefined,
+  valor: number,
+  sortear: () => number,
+  {
+    pronto = veiculoPronto,
+    tentativas = 1,
+    comSorte = false,
+  }: { pronto?: Pronto; tentativas?: number; comSorte?: boolean } = {},
+): CarroDoJogo | null {
+  let ate = 0;
+  for (const raridade of ['mitica', 'lendaria', 'epica'] as const) {
+    const faltam = carrosQueFaltam(colecao, raridade, pronto);
+    if (faltam.length === 0) continue;
+    const vezes = raridade === 'lendaria' && comSorte ? SORTE_EXTRA : 1;
+    ate += CHANCES_DOS_CARROS[raridade] * tentativas * vezes;
+    if (valor < ate) return faltam[Math.floor(sortear() * faltam.length)] ?? null;
+  }
+  return null;
+}
+
 export type BonusDoBau =
   | { tipo: 'carro'; id: string }
   | { tipo: 'cosmetico'; id: string; raridade: Raridade; repetida: boolean };
@@ -572,17 +594,13 @@ export function sortearBonus(
   const comProjeto = !sorteDoDia && bausComSorteExtra(daPessoa, pronto) > 0;
   const colecao = comProjeto ? gastarProjeto(daPessoa ?? {}) : (daPessoa ?? {});
   const valor = sortear();
-
-  let ate = 0;
-  for (const raridade of ['mitica', 'lendaria', 'epica'] as const) {
-    const faltam = carrosQueFaltam(colecao, raridade, pronto);
-    if (faltam.length === 0) continue;
-    const vezes = raridade === 'lendaria' && (sorteDoDia || comProjeto) ? SORTE_EXTRA : 1;
-    ate += CHANCES_DOS_CARROS[raridade] * tentativas * vezes;
-    if (valor >= ate) continue;
-
-    const { id } = faltam[Math.floor(sortear() * faltam.length)] as CarroDoJogo;
-    return { bonus: { tipo: 'carro', id }, colecao: { ...colecao, [id]: 1 } };
+  const carro = carroSorteado(colecao, valor, sortear, {
+    pronto,
+    tentativas,
+    comSorte: sorteDoDia || comProjeto,
+  });
+  if (carro) {
+    return { bonus: { tipo: 'carro', id: carro.id }, colecao: { ...colecao, [carro.id]: 1 } };
   }
 
   if (valor >= 1 - COSMETICO_DO_BAU[liga]) {

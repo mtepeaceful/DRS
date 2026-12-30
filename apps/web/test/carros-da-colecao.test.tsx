@@ -105,9 +105,9 @@ describe('carros da coleção', () => {
   it('o carro do Senna vai para o perfil num toque e diz quando dá para pilotar', async () => {
     desfazer = comModelo('senna-lotus-98t', 'senna-fw16');
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
-    const carros = await screen.findByRole('region', { name: 'Carros' });
+    const carros = await screen.findByRole('region', { name: 'Carros históricos' });
     const lotus = within(carros).getByText('Lotus 98T do Senna').closest('li') as HTMLElement;
     expect(lotus).toHaveTextContent('Exponha no perfil agora — alcance o Rank F1 para pilotar!');
     const williams = within(carros).getByText('Williams FW16 do Senna').closest('li');
@@ -123,9 +123,9 @@ describe('carros da coleção', () => {
     desfazer = comModelo('senna-lotus-98t');
     garagem = { vagas: [montado(KART), null], exposto: 0 };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
-    const carros = await screen.findByRole('region', { name: 'Carros' });
+    const carros = await screen.findByRole('region', { name: 'Carros históricos' });
     const lotus = within(carros).getByText('Lotus 98T do Senna').closest('li') as HTMLElement;
     await usuario.click(within(lotus).getByRole('button', { name: /Expor no perfil/ }));
     const janela = await screen.findByRole('dialog', {
@@ -151,7 +151,7 @@ describe('carros da coleção', () => {
     desfazer = comModelo('senna-lotus-98t');
     garagem = { vagas: [montado(KART), null], exposto: 0 };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
     await usuario.click(
       await screen.findByRole('button', { name: 'Personalizar: Lotus 98T do Senna' }),
@@ -171,7 +171,7 @@ describe('carros da coleção', () => {
       exposto: 0,
     };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
     await usuario.click(
       await screen.findByRole('button', { name: 'Personalizar: Lotus 98T do Senna' }),
@@ -201,7 +201,7 @@ describe('carros da coleção', () => {
     desfazer = comModelo('senna-mp4-5', 'senna-fw16', 'historico-rb19');
     carteira.inventario.colecao = { 'projeto:senna-lotus-98t': 4 };
     entrar();
-    renderizar('/oficina');
+    renderizar('/colecao');
 
     const chances = await screen.findByRole('list', { name: 'Chance de carro por tentativa' });
     expect(within(chances).getByText('3%')).toBeVisible();
@@ -215,9 +215,9 @@ describe('carros da coleção', () => {
   it('sem modelo pronto, o carro não aparece', async () => {
     desfazer = trocarModelos(['senna-lotus-98t'], false);
     entrar();
-    renderizar('/oficina');
+    renderizar('/colecao');
 
-    expect(await screen.findByRole('heading', { name: 'Prêmios garantidos' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Coleção' })).toBeVisible();
     expect(screen.queryByText(/Lotus 98T/)).toBeNull();
   });
 
@@ -247,7 +247,7 @@ describe('carros da coleção', () => {
     carteira = { ...carteira, pontos: 1500 };
     garagem = { vagas: [montado(KART), null], exposto: 0 };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
     await usuario.click(
       await screen.findByRole('button', { name: 'Correr com ele: Lotus 98T do Senna' }),

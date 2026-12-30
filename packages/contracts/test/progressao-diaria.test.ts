@@ -5,6 +5,7 @@ import {
   diarioVazio,
   ESPERA_DO_BAU_GRATIS,
   HORA,
+  MAXIMO_DE_BAUS_DE_CORRIDA,
 } from '../src/diario.js';
 import { type InventarioDTO, inventarioVazio } from '../src/economia.js';
 import { CARTAS_DO_BAU } from '../src/oficina.js';
@@ -15,10 +16,9 @@ import {
   componenteDaCategoria,
   contarMelhoria,
   contratosDoDia,
-  estadoDaVaga,
-  guardarNaVaga,
+  bausDaCorrida,
+  guardarBau,
   painelDiario,
-  precoParaAbrir,
   PREMIOS_DO_CHECK_IN,
   prontosParaPegar,
   reivindicarRecompensaDiaria,
@@ -161,26 +161,21 @@ describe('check-in de 7 dias', () => {
   });
 });
 
-describe('vagas de baú', () => {
-  it('vai de fechado a abrindo e a pronto na hora certa', () => {
-    expect(estadoDaVaga(null, AGORA)).toBe('vazia');
-    expect(estadoDaVaga(vaga(null), AGORA)).toBe('fechado');
-    expect(estadoDaVaga(vaga(AGORA + 1), AGORA)).toBe('abrindo');
-    expect(estadoDaVaga(vaga(AGORA), AGORA)).toBe('pronto');
+describe('baús da corrida', () => {
+  it('guarda quantos couberem, sem contar os lugares vazios de antes', () => {
+    const de4Vagas: DiarioDTO['vagas'] = [null, vaga(null), null, vaga(AGORA + HORA)];
+    const vagas = guardarBau(de4Vagas, vaga(null, 'ouro')) ?? [];
+    expect(vagas.map((bau) => bau?.tipo)).toEqual(['comum', 'comum', 'ouro']);
+    const cheio = Array.from({ length: MAXIMO_DE_BAUS_DE_CORRIDA }, () => vaga(null));
+    expect(guardarBau(cheio, vaga(null))).toBeNull();
   });
 
-  it('o preço para abrir já cai a cada hora que passa', () => {
-    expect(precoParaAbrir(vaga(null, 'lendario'), AGORA)).toBe(360);
-    expect(precoParaAbrir(vaga(AGORA + 2 * HORA + 1), AGORA)).toBe(90);
-    expect(precoParaAbrir(vaga(AGORA + 1), AGORA)).toBe(30);
-    expect(precoParaAbrir(vaga(AGORA), AGORA)).toBe(0);
-  });
-
-  it('usa a primeira vaga livre e recusa a 5ª', () => {
-    let vagas: DiarioDTO['vagas'] = [null, vaga(null), null, null];
-    vagas = guardarNaVaga(vagas, vaga(null, 'ouro')) ?? vagas;
-    expect(vagas[0]?.tipo).toBe('ouro');
-    expect(guardarNaVaga([vaga(null), vaga(null), vaga(null), vaga(null)], vaga(null))).toBeNull();
+  it('o que ainda esperava o tempo já está pronto', () => {
+    const vagas = [vaga(null), null, vaga(AGORA + 5 * HORA, 'lendario')];
+    expect(bausDaCorrida({ ...diarioVazio(), vagas }).map(({ tipo }) => tipo)).toEqual([
+      'comum',
+      'lendario',
+    ]);
   });
 
   it('o baú acompanha o resultado', () => {
@@ -255,13 +250,8 @@ describe('contratos e painel', () => {
       },
     };
     const painel = painelDiario(usado, {}, momento());
-    expect(prontosParaPegar(painel)).toBe(1);
+    expect(prontosParaPegar(painel)).toBe(2);
     expect(painel.bauGratis).toEqual({ pronto: false, prontoEm: AGORA + ESPERA_DO_BAU_GRATIS });
-    expect(painel.vagas.map((item) => item?.estado ?? null)).toEqual([
-      'pronto',
-      'abrindo',
-      null,
-      null,
-    ]);
+    expect(painel.vagas.map(({ tipo }) => tipo)).toEqual(['comum', 'comum']);
   });
 });

@@ -65,8 +65,23 @@ export interface RegraDoBau {
   primeira?: Record<Raridade, number>;
 }
 
-const CHANCES_COMUNS = { comum: 0.8, rara: 0.18, epica: 0.02, lendaria: 0, mitica: 0 };
-const CHANCES_DE_OURO = { comum: 0.5, rara: 0.4, epica: 0.09, lendaria: 0.01, mitica: 0 };
+/** As caixas giratórias: um giro traz um item na hora. As regras ficam em giros.ts. */
+export const NIVEIS_DE_GIRO = ['normal', 'ouro', 'diamante'] as const;
+
+export type NivelDeGiro = (typeof NIVEIS_DE_GIRO)[number];
+
+/** De onde veio o que está abrindo: um baú ou uma leva de giros. */
+export const ORIGENS_DA_ABERTURA = [
+  ...BAUS,
+  'giro-normal',
+  'giro-ouro',
+  'giro-diamante',
+] as const satisfies readonly (Bau | `giro-${NivelDeGiro}`)[];
+
+export type OrigemDaAbertura = (typeof ORIGENS_DA_ABERTURA)[number];
+
+export const CHANCES_COMUNS = { comum: 0.8, rara: 0.18, epica: 0.02, lendaria: 0, mitica: 0 };
+export const CHANCES_DE_OURO = { comum: 0.5, rara: 0.4, epica: 0.09, lendaria: 0.01, mitica: 0 };
 
 export const REGRAS_DOS_BAUS: Record<Bau, RegraDoBau> = {
   diario: { cartas: 3, chances: CHANCES_COMUNS },
@@ -138,6 +153,19 @@ export const oficinaSchema = z.object({
     projeto: z.number().int().min(0).optional(),
   }),
   abertos: z.number().int().min(0),
+  /** Os giros (sem isto: nunca girou). */
+  giros: z
+    .object({
+      /** Giros desde a última garantia de cada nível. */
+      normal: z.number().int().min(0),
+      ouro: z.number().int().min(0),
+      diamante: z.number().int().min(0),
+      /** Giros de diamante a caminho do próximo troféu. */
+      paraOTrofeu: z.number().int().min(0),
+      /** Créditos em giros que ainda não completaram um passo da garantia mítica. */
+      gasto: z.number().int().min(0),
+    })
+    .optional(),
   /** As cartas que já passaram pela mão: `categoria:peça:raridade`. */
   album: z.array(z.string().max(80)).max(400),
 });

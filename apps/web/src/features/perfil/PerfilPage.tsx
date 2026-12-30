@@ -195,7 +195,7 @@ function Perfil({ apelido }: { apelido: string }) {
                       <Link
                         to={
                           carro.carro
-                            ? '/oficina#carros-da-colecao'
+                            ? '/colecao'
                             : `/garagem?${parametrosDoCarro(carro).toString()}`
                         }
                         className={botao.secundario}

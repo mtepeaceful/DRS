@@ -481,10 +481,7 @@ function Editor({
               {t.faltaGanhar(cosmeticoNaTela(faltam[0] as string, idioma).nome)}
               {faltam.length > 1 && t.maisItens(faltam.length - 1)}
             </small>
-            <Link
-              to={usuario.data ? '/oficina' : '/entrar?voltar=/oficina'}
-              className={styles.soEmBau}
-            >
+            <Link to={usuario.data ? '/baus' : '/entrar?voltar=/baus'} className={styles.soEmBau}>
               🔒 {t.soEmBau}
               <span>{t.abrirBau}</span>
             </Link>

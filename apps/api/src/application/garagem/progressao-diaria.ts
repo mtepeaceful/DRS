@@ -8,7 +8,13 @@ import {
   contratosDoDia,
   diaDaCorrida,
   diaDoSenna,
-  estadoDaVaga,
+  diarioVazio,
+  bausDaCorrida,
+  type BauNaVagaDTO,
+  girarCaixa,
+  type PedidoDeGiroDTO,
+  REGRAS_DOS_GIROS,
+  tirarBauGuardado,
   type AtributoDoPiloto,
   equiparToken,
   subirAtributo,
@@ -28,7 +34,6 @@ import {
   pegarPremioDoEvento,
   pilotoDe,
   PRECO_DO_DIAMANTE,
-  precoParaAbrir,
   type PremioDoCheckIn,
   type RecebidoDTO,
   receberPremios,
@@ -38,7 +43,6 @@ import {
   proximoBauGratis,
   rankDosPontos,
   reivindicarRecompensaDiaria,
-  TEMPO_DO_BAU,
   TROFEUS_DO_DIAMANTE,
   type VisualDoPerfilDTO,
   visualDoPerfil,
@@ -51,6 +55,7 @@ import {
   comTrofeus,
   type CarteiraNaHora,
   conferirEspaco,
+  temEspaco,
   type Loja,
   receberAbertura,
   semCreditos,
@@ -72,6 +77,9 @@ type Mudanca = (
   /** Para tudo se o inventário está cheio. */
   precisaDeEspaco: () => void,
 ) => Partial<Resultado> & { carteira: Carteira };
+
+/** Quantos baús abrem num toque em Abrir todos. */
+const BAUS_POR_VEZ = 10;
 
 interface Opcoes {
   godMode: boolean;
@@ -196,9 +204,10 @@ export class ProgressaoDiaria {
     });
   }
 
-  /** Abre um baú: o grátis, o do patrocinador, um guardado ou o de uma vaga. */
+  /** Abre um baú: o grátis, o do patrocinador, um guardado, um da corrida ou todos. */
   async abrirBau(usuarioId: string, pedido: PedidoDeBauDTO, opcoes: Opcoes): Promise<Resultado> {
     if (pedido.tipo === 'vaga') return this.abrirVaga(usuarioId, pedido, opcoes);
+    if (pedido.tipo === 'todos') return this.abrirTodos(usuarioId, opcoes);
     if (pedido.tipo === 'guardado') {
       return {
         ...(await this.loja.abrirBau(usuarioId, this.sortear, opcoes.godMode)),
@@ -438,52 +447,76 @@ export class ProgressaoDiaria {
     return visualDoPerfil(inventario, nivelDoXp(progresso?.xp ?? 0).nivel);
   }
 
-  private abrirVaga(usuarioId: string, { id, pagar = false }: PedidoDeBauDTO, { godMode }: Opcoes) {
-    return this.receber(usuarioId, godMode, (atual, agora) => {
-      const { diario } = atual.inventario;
-      const vaga = diario.vagas.find((item) => item?.id === id);
+  private abrirVaga(usuarioId: string, { id }: PedidoDeBauDTO, { godMode }: Opcoes) {
+    return this.receber(usuarioId, godMode, (atual) => {
+      const vaga = bausDaCorrida(atual.inventario.diario).find((bau) => bau.id === id);
       if (!vaga) throw erro('SEM_BAU', 'Esse baú já foi aberto.');
 
-      const pronto = estadoDaVaga(vaga, agora) === 'pronto';
-      if (!pronto && !pagar) throw erro('BAU_AINDA_NAO', 'Esse baú ainda não está pronto.');
-      const preco = pronto || godMode ? 0 : precoParaAbrir(vaga, agora);
+      const aberto = this.abrirDaCorrida(atual, vaga);
+      return { carteira: { ...atual, inventario: aberto.inventario }, abertura: aberto.abertura };
+    });
+  }
+
+  private abrirDaCorrida(carteira: Carteira, { id, tipo, liga }: BauNaVagaDTO) {
+    const { inventario } = carteira;
+    const diario = inventario.diario ?? diarioVazio();
+    const vagas = diario.vagas.filter((bau) => bau?.id !== id);
+    return this.abrir(carteira, { ...inventario, diario: { ...diario, vagas } }, tipo, { liga });
+  }
+
+  /**
+   * Abre de uma vez os baús da corrida e os guardados, até o inventário encher
+   * ou chegar a `BAUS_POR_VEZ`. Os que sobram ficam para o próximo toque.
+   */
+  private async abrirTodos(usuarioId: string, { godMode }: Opcoes): Promise<Resultado> {
+    const vagas = await this.loja.vagas(usuarioId);
+
+    return this.loja.alterar<Resultado>(usuarioId, (atual) => {
+      let carteira: Carteira = atual;
+      const abertos: AberturaDTO[] = [];
+
+      for (let vez = 0; vez < BAUS_POR_VEZ; vez += 1) {
+        const [daCorrida] = bausDaCorrida(carteira.inventario.diario);
+        const semOGuardado = daCorrida ? null : tirarBauGuardado(carteira.inventario);
+        if (!daCorrida && !semOGuardado) break;
+        if (vez === 0) conferirEspaco(carteira.inventario, vagas, godMode);
+        else if (!temEspaco(carteira.inventario, vagas, godMode)) break;
+
+        const aberto = semOGuardado
+          ? this.abrir(carteira, semOGuardado, 'guardado')
+          : this.abrirDaCorrida(carteira, daCorrida as BauNaVagaDTO);
+        const recebida = receberAbertura(
+          vagas,
+          { ...carteira, inventario: aberto.inventario },
+          aberto.abertura,
+        );
+        carteira = recebida.carteira;
+        abertos.push(recebida.abertura);
+      }
+
+      const [primeiro] = abertos;
+      if (!primeiro) throw erro('SEM_BAU', 'Você não tem baú fechado. Corra para ganhar mais.');
+      const abertura = { ...primeiro, cartas: abertos.flatMap(({ cartas }) => cartas) };
+      return { carteira, resultado: { carteira, abertura, premio: null, giro: null } };
+    });
+  }
+
+  /** Gira 1, 10 ou 50 vezes: um item por giro, na hora. No god mode é grátis. */
+  girarCaixa(usuarioId: string, pedido: PedidoDeGiroDTO, { godMode }: Opcoes) {
+    return this.receber(usuarioId, godMode, (atual) => {
+      const preco = godMode ? 0 : REGRAS_DOS_GIROS[pedido.nivel].levas[pedido.quantos];
       if (atual.creditos < preco) throw semCreditos();
 
-      const vagas = diario.vagas.map((item) => (item?.id === id ? null : item));
-      const aberto = this.abrir(
-        atual,
-        { ...atual.inventario, diario: { ...diario, vagas } },
-        vaga.tipo,
-        { liga: vaga.liga },
-      );
-
+      const { inventario, abertura, trofeus } = girarCaixa(atual.inventario, pedido, this.sortear, {
+        pronto: this.loja.pronto,
+      });
       return {
         carteira: {
           ...atual,
           creditos: atual.creditos - preco,
-          inventario: aberto.inventario,
+          inventario: trofeus > 0 ? comTrofeus(inventario, trofeus) : inventario,
         },
-        abertura: aberto.abertura,
-      };
-    });
-  }
-
-  /** Começa a contar o tempo de um baú da corrida (um por vez). */
-  iniciarAbertura(usuarioId: string, id: string) {
-    return this.agir(usuarioId, (atual, agora) => {
-      const { diario } = atual.inventario;
-      const vaga = diario.vagas.find((item) => item?.id === id);
-      if (!vaga) throw erro('SEM_BAU', 'Esse baú já foi aberto.');
-      if (vaga.abreEm !== null) return { carteira: atual };
-      if (diario.vagas.some((item) => estadoDaVaga(item, agora) === 'abrindo')) {
-        throw erro('JA_TEM_BAU_ABRINDO', 'Já tem um baú abrindo. Espere ele ficar pronto.');
-      }
-
-      const vagas = diario.vagas.map((item) =>
-        item?.id === id ? { ...item, abreEm: agora + TEMPO_DO_BAU[item.tipo] } : item,
-      );
-      return {
-        carteira: { ...atual, inventario: { ...atual.inventario, diario: { ...diario, vagas } } },
+        abertura,
       };
     });
   }

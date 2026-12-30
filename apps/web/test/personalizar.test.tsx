@@ -202,7 +202,7 @@ describe('Pintura e adesivos', () => {
     expect(screen.getByText('Você está provando: Cromado')).toBeVisible();
     expect(screen.getByRole('link', { name: /Só em baú/ })).toHaveAttribute(
       'href',
-      '/entrar?voltar=/oficina',
+      '/entrar?voltar=/baus',
     );
     expect(guardado().pintura).toBeNull();
 

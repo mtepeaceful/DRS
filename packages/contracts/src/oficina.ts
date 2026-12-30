@@ -25,7 +25,6 @@ import {
 } from './garagem.js';
 import {
   type Bau,
-  BAUS,
   type BauDTO,
   DADOS_DA_RARIDADE,
   GARANTIA_DOS_BAUS,
@@ -33,6 +32,7 @@ import {
   MAXIMO_DE_BAUS,
   type OficinaDTO,
   oficinaVazia,
+  ORIGENS_DA_ABERTURA,
   RARIDADES,
   type Raridade,
   REGRAS_DOS_BAUS,
@@ -186,7 +186,7 @@ export const cartaAbertaSchema = z.discriminatedUnion('tipo', [
 export type CartaAbertaDTO = z.infer<typeof cartaAbertaSchema>;
 
 export const aberturaSchema = z.object({
-  bau: z.enum(BAUS),
+  bau: z.enum(ORIGENS_DA_ABERTURA),
   cartas: z.array(cartaAbertaSchema),
   /** A raridade que saiu pela garantia (null se saiu tudo por sorte). */
   garantida: z.enum(RARIDADES).nullable(),
@@ -291,7 +291,7 @@ function receberCosmetico(
  * o `carroMitico` (o prêmio máximo, quando o modelo dele existe); as outras são peças, com uma parte de cosméticos. `soPeca`: a carta que o baú promete
  * como peça.
  */
-function receberSorteada(
+export function receberSorteada(
   inventario: InventarioDTO,
   raridade: Raridade,
   valor: number,
@@ -537,12 +537,12 @@ export function ganharMaestria(
 
 /** O que a corrida rendeu na oficina, para a tela do fim. */
 export const oficinaDaCorridaSchema = z.object({
-  /** O baú que foi para uma vaga (null: abandonou ou não havia vaga livre). */
+  /** O baú que foi guardado para abrir (null: abandonou ou já tinha baú demais). */
   bau: z.enum(BAUS_DE_CORRIDA).nullable(),
-  /** Ganhou um baú, mas as 4 vagas estavam cheias. */
+  /** Ganhou um baú, mas já tinha o máximo guardado. */
   semVaga: z.boolean(),
   maestria: z.array(ganhoDeMaestriaSchema),
-  /** Vagas de baú ocupadas depois desta corrida. */
+  /** Baús de corrida para abrir depois desta corrida. */
   vagas: z.number().int(),
 });
 

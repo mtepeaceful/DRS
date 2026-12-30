@@ -18,7 +18,6 @@ import {
   situacaoDoCarro,
   SORTE_EXTRA,
   temCosmetico,
-  tentativasDoBau,
 } from '@drs/contracts';
 import { type CSSProperties, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -33,9 +32,10 @@ import styles from './Oficina.module.css';
 
 const TEXTOS = {
   pt: {
-    titulo: 'Carros',
+    liga: 'Carros da carreira',
+    historicos: 'Carros históricos',
     tentativa: 'Cada baú é uma tentativa. Acertou, o carro é seu!',
-    diamante: (n: number) => `O baú diamante vale ${n}.`,
+    giros: 'Os giros também: quanto mais caro o giro, maior a chance.',
     chances: 'Chance de carro por tentativa',
     sorte: (n: number, vezes: number) =>
       n === 1
@@ -56,9 +56,10 @@ const TEXTOS = {
     liberar: 'Liberar uma vaga',
   },
   en: {
-    titulo: 'Cars',
+    liga: 'Career cars',
+    historicos: 'Historic cars',
     tentativa: 'Every crate is a try. Hit it and the car is yours!',
-    diamante: (n: number) => `The diamond crate counts as ${n}.`,
+    giros: 'So are spins: the pricier the spin, the better the odds.',
     chances: 'Car chance per try',
     sorte: (n: number, vezes: number) =>
       n === 1
@@ -82,12 +83,14 @@ const TEXTOS = {
 };
 
 interface Props {
+  /** liga: os que vêm ao subir de liga; historicos: os do Senna e de outras temporadas. */
+  grupo: 'liga' | 'historicos';
   carteira: CarteiraDTO;
   meus: ReturnType<typeof useMeusCarros>;
 }
 
-/** Os carros da liga, do Senna e de outras temporadas: o que já é seu vai para o perfil num toque. */
-export function CarrosDaColecao({ carteira, meus }: Props) {
+/** Um grupo de carros da coleção: o que já é seu vai para o perfil, a pista ou o editor num toque. */
+export function CarrosDaColecao({ grupo, carteira, meus }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
@@ -107,7 +110,8 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   const ateOMitico =
     faltaParaAGarantia(oficinaDe(inventario)).mitica +
     (temCosmetico(inventario.colecao, COSMETICO_DO_SENNA) ? 0 : GARANTIA_DOS_BAUS.mitica);
-  const carros = carrosDaColecao();
+  const historicos = grupo === 'historicos';
+  const carros = carrosDaColecao().filter(({ origem }) => (origem === 'bau') === historicos);
   if (carros.length === 0) return null;
 
   async function usar(carro: CarroDoJogo, fazer: () => Promise<unknown>) {
@@ -156,11 +160,11 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
 
   return (
     <section aria-labelledby="carros-da-colecao">
-      <h2 id="carros-da-colecao">{t.titulo}</h2>
-      {naRoda.length > 0 && (
+      <h2 id="carros-da-colecao">{t[grupo]}</h2>
+      {historicos && naRoda.length > 0 && (
         <div className={styles.sorteio}>
           <p>
-            <b>{t.tentativa}</b> {t.diamante(tentativasDoBau('diamante'))}
+            <b>{t.tentativa}</b> {t.giros}
           </p>
           <ul aria-label={t.chances}>
             {naRoda.map((raridade) => (

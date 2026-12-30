@@ -1,0 +1,56 @@
+/* As áreas sem carro em 3D (piloto e coleção): cabeçalho, conteúdo e a garagem de fundo. */
+.pagina {
+  position: relative;
+  isolation: isolate;
+}
+
+.pagina::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 460px;
+  background:
+    linear-gradient(rgb(10 10 11 / 0.6), #0a0a0b 96%),
+    var(--fundo-da-garagem) center 42% / cover;
+  content: '';
+}
+
+.tela {
+  display: grid;
+  gap: 16px;
+  max-width: 1480px;
+  min-height: 60svh;
+  align-content: start;
+  margin: 0 auto;
+  padding: 8px clamp(16px, 2.4vw, 40px) 64px;
+}
+
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.cabecalho h1 {
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  font-stretch: 100%;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.cabecalho p {
+  color: #c9c9ce;
+}
+
+.tela.tela > * {
+  grid-area: auto;
+  min-width: 0;
+}
+
+.tela > [role='tabpanel'] {
+  width: 100%;
+  max-width: none;
+  padding: 6px 0 0;
+}

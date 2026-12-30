@@ -5,6 +5,7 @@ import {
   diaDaCorrida,
   erroSchema,
   pedidoDeBauSchema,
+  pedidoDeGiroSchema,
   pedidoDeEvolucaoSchema,
   painelDiarioSchema,
   pedidoDeReceberSchema,
@@ -244,8 +245,8 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   acaoDiaria('bau', pedidoDeBauSchema, (id, pedido, godMode) =>
     progressao.abrirBau(id, pedido, { godMode }),
   );
-  acaoDiaria('iniciar', z.object({ id: z.string().max(40) }), (id, pedido) =>
-    progressao.iniciarAbertura(id, pedido.id),
+  acaoDiaria('giro', pedidoDeGiroSchema, (id, pedido, godMode) =>
+    progressao.girarCaixa(id, pedido, { godMode }),
   );
   acaoDiaria('oferta', z.object({ id: z.string().max(100) }), (id, pedido, godMode) =>
     progressao.comprarOfertaDiaria(id, pedido.id, { godMode }),

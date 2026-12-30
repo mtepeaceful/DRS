@@ -129,7 +129,6 @@ export function semEspera(diario: DiarioDTO, agora: number): DiarioDTO {
       melhorias: Math.max(diario.contratos.melhorias, MISSOES['melhorar-peca'].meta),
       patrocinador: false,
     },
-    vagas: diario.vagas.map((vaga) => vaga && { ...vaga, abreEm: agora }),
     ...(diario.loja
       ? {
           loja: {

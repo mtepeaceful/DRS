@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { LIMITE_DE_CARROS } from '@drs/contracts';
 import { criarAutenticacao } from '../../src/infra/conta/autenticacao.js';
 import { conectar } from '../../src/infra/database/client.js';
 import { CarteiraRepositoryDrizzle } from '../../src/infra/database/carteira-repository-drizzle.js';
@@ -129,7 +130,7 @@ describe('GaragemRepositoryDrizzle', () => {
     await garagens.guardar(user.id, { vagas: [carro, null], exposto: 0 });
     await garagens.guardar(user.id, { vagas: [carro, carro], exposto: 1 });
 
-    const vagas = [carro, carro, ...Array(10).fill(null)];
+    const vagas = [carro, carro, ...Array(LIMITE_DE_CARROS - 2).fill(null)];
     expect(await garagens.buscar(user.id)).toEqual({ vagas, exposto: 1 });
 
     await garagens.guardar(user.id, { vagas, exposto: 1, escalados: { KART: 0 } });

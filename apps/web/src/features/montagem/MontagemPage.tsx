@@ -58,7 +58,6 @@ import {
 import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
 import { CartaoDaPintura } from './CartaoDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
-import { MinhaGaragem } from './MinhaGaragem';
 import { AcertoParaCorrida } from './AcertoParaCorrida';
 import { cosmeticoNaTela } from '../oficina/cosmeticos';
 import { GuardarCarro } from './GuardarCarro';
@@ -88,6 +87,7 @@ const CATEGORIAS_PADRAO = montagemPadrao();
 const TEXTOS = {
   pt: {
     garagem: 'Garagem com peças',
+    minhaGaragem: 'Minha garagem',
     titulo: 'Monte o carro da equipe',
     resumo:
       'Escolha a base do carro e troque pintura, volante, aerodinâmica, mecânica, potência e acerto. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços e níveis são fictícios.',
@@ -187,6 +187,7 @@ const TEXTOS = {
   },
   en: {
     garagem: 'Garage with parts',
+    minhaGaragem: 'My garage',
     titulo: 'Build the team’s car',
     resumo:
       'Pick the car’s base and swap the livery, steering wheel, aero, mechanical parts, power and setup. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices and levels are fictional.',
@@ -523,7 +524,8 @@ export function MontagemPage() {
     ({ currentLocation, nextLocation }) =>
       guardadoNa === null &&
       mudado &&
-      currentLocation.pathname !== nextLocation.pathname &&
+      // Voltar para a lista (/garagem sem nada) também é sair da bancada.
+      (currentLocation.pathname !== nextLocation.pathname || nextLocation.search === '') &&
       // A tela de pintura e adesivos recebe o carro como está.
       nextLocation.pathname !== '/personalizar',
   );
@@ -677,6 +679,9 @@ export function MontagemPage() {
       <title>{`${t.garagem} · DRS`}</title>
 
       <header className={styles.topo}>
+        <Link to="/garagem" className={styles.saibaMais}>
+          ← {t.minhaGaragem}
+        </Link>
         <p className={styles.sobretitulo}>{t.garagem}</p>
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
@@ -855,6 +860,9 @@ export function MontagemPage() {
               {t.padrao}
             </button>
           </div>
+          <p className={styles.dica} role="status">
+            {avisoDeGuardar?.texto}
+          </p>
           <p className={styles.dica} role="status">
             {copiado === 'sim' && t.copiado}
             {copiado === 'erro' && t.naoCopiado}
@@ -1128,7 +1136,6 @@ export function MontagemPage() {
         </div>
       </div>
 
-      <MinhaGaragem meus={meus} vagaAberta={vagaDoCarro} aviso={avisoDeGuardar} />
       {janela}
     </>
   );

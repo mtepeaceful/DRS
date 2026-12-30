@@ -214,9 +214,9 @@ describe('meu carro com a conta', () => {
         HttpResponse.json({ vagas: [carro('ferrari', 'Rossa'), null], exposto: 0 }),
       ),
     );
-    renderizar('/meu-carro');
+    renderizar('/garagem');
 
-    expect(await screen.findByRole('link', { name: 'Ver meu perfil aberto' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Ver meu perfil' })).toHaveAttribute(
       'href',
       '/perfil/@Mello',
     );
@@ -251,7 +251,7 @@ describe('meu carro com a conta', () => {
         return HttpResponse.json({ status: true });
       }),
     );
-    const { usuario } = renderizar('/meu-carro');
+    const { usuario } = renderizar('/garagem');
 
     expect(await screen.findByText(/só aparece no seu perfil e em Garagens depois/)).toBeVisible();
     await usuario.click(
@@ -266,10 +266,10 @@ describe('meu carro com a conta', () => {
       'drs:meus-carros',
       JSON.stringify({ vagas: [carro('ferrari', 'Rossa'), null], exposto: 0 }),
     );
-    renderizar('/meu-carro');
+    renderizar('/garagem');
 
     expect(
       await screen.findByRole('link', { name: /Entre para expor o carro para todo mundo/ }),
-    ).toHaveAttribute('href', '/entrar?voltar=/meu-carro');
+    ).toHaveAttribute('href', '/entrar?voltar=/garagem');
   });
 });

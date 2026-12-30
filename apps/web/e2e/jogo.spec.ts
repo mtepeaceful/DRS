@@ -13,7 +13,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('as telas do jogo abrem sem conta e cabem na largura', async ({ page }) => {
-  for (const tela of ['/jogar', '/oficina', '/corrida', '/garagem', '/personalizar']) {
+  for (const tela of [
+    '/jogar',
+    '/oficina',
+    '/corrida',
+    '/garagem',
+    '/garagem?montar=1',
+    '/personalizar',
+  ]) {
     await page.goto(tela);
     await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
     await semRolagemLateral(page);
@@ -36,7 +43,7 @@ test.describe.serial('com conta', () => {
   });
 
   test('as telas do jogo abrem e cabem na largura', async ({ page }) => {
-    for (const tela of ['/jogar', '/oficina', '/corrida?modo=carreira', '/meu-carro', '/conta']) {
+    for (const tela of ['/jogar', '/oficina', '/corrida?modo=carreira', '/garagem', '/conta']) {
       await page.goto(tela);
       await expect(page.getByRole('main').getByRole('heading').first()).toBeAttached();
       await semRolagemLateral(page);

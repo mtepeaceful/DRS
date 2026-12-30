@@ -1,10 +1,11 @@
-import { type AcertoDoCarro, type DecalquesDTO, fichaDoCarro } from '@drs/contracts';
+import { type AcertoDoCarro, type DecalquesDTO, fichaComInventario } from '@drs/contracts';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
 import confirmar from '../../shared/ui/Confirmar.module.css';
 import type { Ajustes, EquipeDaGaragem, Montagem } from './catalogo';
+import { useCarteira } from './loja';
 import { carroDaMontagem, type useMeusCarros } from './meus-carros';
 import styles from './MontagemPage.module.css';
 
@@ -127,6 +128,8 @@ export function GuardarCarro(props: Props) {
   const baseTravada = props.baseTravada ?? null;
   const bloqueado = faltam.length > 0 || faltaGanhar.length > 0 || baseTravada !== null;
   const { vagas, exposto } = meus;
+  // A mesma nota da garagem e da corrida: com as evoluções das peças.
+  const inventario = useCarteira()?.inventario ?? null;
 
   function abrir() {
     const daVaga = vagaAberta !== null ? vagas[vagaAberta] : null;
@@ -158,7 +161,7 @@ export function GuardarCarro(props: Props) {
   }, [aberto]);
 
   const ocupante = vaga === null ? null : vagas[vaga];
-  const nota = ocupante ? (fichaDoCarro(ocupante)?.nota ?? 0) : 0;
+  const nota = ocupante ? (fichaComInventario(ocupante, inventario)?.nota ?? 0) : 0;
   const mesmo = vaga !== null && vaga === vagaAberta && ocupante !== null;
 
   async function enviar(evento: FormEvent) {
@@ -210,6 +213,8 @@ export function GuardarCarro(props: Props) {
         type="button"
         className={botao.primario}
         aria-haspopup="dialog"
+        // Antes de os carros chegarem, a vaga sugerida sairia errada.
+        disabled={meus.carregando}
         onClick={abrir}
       >
         {guardadoNa === null && vagaAberta !== null ? t.atualizar : t.guardar}
@@ -258,7 +263,7 @@ export function GuardarCarro(props: Props) {
               {vagas.map((carro, indice) => {
                 // Das livres, basta a primeira: a lista fica do tamanho da garagem.
                 if (!carro && indice !== vagas.indexOf(null)) return null;
-                const ficha = carro ? fichaDoCarro(carro) : null;
+                const ficha = carro ? fichaComInventario(carro, inventario) : null;
                 return (
                   <label
                     key={indice}

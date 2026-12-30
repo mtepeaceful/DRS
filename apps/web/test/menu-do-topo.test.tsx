@@ -42,7 +42,7 @@ describe('Menu do topo', () => {
     const painelDoAprenda = within(
       document.getElementById(aprenda.getAttribute('aria-controls') ?? '') as HTMLElement,
     );
-    expect(painelDoAprenda.queryByRole('link', { name: /^Garagem com peças/ })).toBeNull();
+    expect(painelDoAprenda.queryByRole('link', { name: /^Minha garagem/ })).toBeNull();
     expect(painelDoAprenda.queryByRole('link', { name: /^Corrida/ })).toBeNull();
 
     const jogar = menu.getByRole('button', { name: 'Jogar' });
@@ -55,8 +55,7 @@ describe('Menu do topo', () => {
       '/jogar',
     );
     for (const [nome, para] of [
-      ['Garagem com peças', '/garagem'],
-      ['Meu carro', '/meu-carro'],
+      ['Minha garagem', '/garagem'],
       ['Corrida', '/corrida'],
       ['Ranking', '/ranking'],
     ] as const) {

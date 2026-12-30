@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderizar } from './renderizar';
@@ -49,7 +49,8 @@ describe('god mode', () => {
     estado = { pode: false, ligado: false };
     renderizar('/garagem?equipe=cadillac');
 
-    await screen.findByText(/Eles ficam salvos na sua conta/);
+    const guardar = await screen.findByRole('button', { name: 'Guardar carro' });
+    await waitFor(() => expect(guardar).toBeEnabled());
     expect(screen.queryByRole('switch', { name: 'God mode' })).toBeNull();
   });
 
@@ -85,10 +86,6 @@ describe('god mode', () => {
     await expect.poll(() => gravacoes.length).toBe(1);
     expect(gravacoes[0]?.vagas[0]?.godMode).toBe(true);
     expect(gravacoes[0]?.vagas[0]?.pecas['ajuste-curva']).toBe('37');
-    const minhaGaragem = screen.getByRole('region', { name: 'Minha garagem' });
-    // O selo saiu da garagem: agora aparece só no perfil, com a chave ligada.
-    expect(within(minhaGaragem).queryByText('God mode')).toBeNull();
-
     await usuario.click(chave);
     await expect.poll(() => chave.getAttribute('aria-checked')).toBe('false');
     expect(within(asa()).getByRole('radio', { name: /Evolução de três elementos/ })).toBeDisabled();

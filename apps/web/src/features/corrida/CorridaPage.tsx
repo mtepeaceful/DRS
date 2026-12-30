@@ -916,7 +916,7 @@ export function CorridaPage() {
                     </button>
                   )}
                   {conectado && (
-                    <Link to="/garagem" className={botao.secundario}>
+                    <Link to="/garagem?montar=1" className={botao.secundario}>
                       {t.garagem}
                     </Link>
                   )}

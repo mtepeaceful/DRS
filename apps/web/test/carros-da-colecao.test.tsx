@@ -119,6 +119,34 @@ describe('carros da coleção', () => {
     expect(garagem.vagas[0]).toMatchObject({ carro: LOTUS });
   });
 
+  it('com outro carro no perfil, pergunta antes de trocar e mostra a vaga de quem está guardado', async () => {
+    desfazer = comModelo('senna-lotus-98t');
+    garagem = { vagas: [montado(KART), null], exposto: 0 };
+    entrar();
+    const { usuario } = renderizar('/oficina');
+
+    const carros = await screen.findByRole('region', { name: 'Carros' });
+    const lotus = within(carros).getByText('Lotus 98T do Senna').closest('li') as HTMLElement;
+    await usuario.click(within(lotus).getByRole('button', { name: /Expor no perfil/ }));
+    const janela = await screen.findByRole('dialog', {
+      name: 'Mostrar Lotus 98T do Senna no seu perfil?',
+    });
+    await usuario.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+    expect(garagem.exposto).toBe(0);
+    expect(garagem.vagas[1]).toBeNull();
+
+    await usuario.click(within(lotus).getByRole('button', { name: /Expor no perfil/ }));
+    await usuario.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Mostrar no perfil' }),
+    );
+    expect(await within(lotus).findByText('✓ No seu perfil')).toBeVisible();
+    expect(garagem.exposto).toBe(1);
+    expect(within(lotus).getByRole('link', { name: /Na garagem · Vaga 2/ })).toHaveAttribute(
+      'href',
+      '/garagem#vaga-2',
+    );
+  });
+
   it('personalizar guarda o carro numa vaga e abre o editor, sem mexer no perfil', async () => {
     desfazer = comModelo('senna-lotus-98t');
     garagem = { vagas: [montado(KART), null], exposto: 0 };
@@ -202,7 +230,7 @@ describe('carros da coleção', () => {
     entrar();
     const { usuario } = renderizar('/garagem');
 
-    const minha = await screen.findByRole('region', { name: 'Minha garagem' });
+    const minha = await screen.findByRole('region', { name: 'Seus carros' });
     const segundo = (await within(minha).findByText(/Kart 2/)).closest('li') as HTMLElement;
     expect(within(minha).getAllByText(/Corre por você · Kart/)).toHaveLength(1);
     expect(within(minha).getByText('33 vagas livres')).toBeVisible();

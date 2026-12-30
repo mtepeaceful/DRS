@@ -154,7 +154,7 @@ export function GaragensPage() {
         <Aviso
           titulo={t.vazio}
           acao={
-            <Link to="/garagem" className={botao.primario}>
+            <Link to="/garagem?montar=1" className={botao.primario}>
               {t.montar}
             </Link>
           }

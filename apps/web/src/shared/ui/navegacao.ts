@@ -152,8 +152,8 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/garagem',
-          nome: 'Garagem com peças',
-          descricao: 'Troque as peças e a pintura do carro',
+          nome: 'Minha garagem',
+          descricao: 'Seus carros: renomear, pintar e trocar peças',
           icone: 'garagem',
         },
         {
@@ -167,12 +167,6 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Peças e baús',
           descricao: 'Pegue os prêmios do dia, abra baús e melhore o carro',
           icone: 'oficina',
-        },
-        {
-          para: '/meu-carro',
-          nome: 'Meu carro',
-          descricao: 'O carro que você montou e expõe no perfil',
-          icone: 'garagem',
         },
         {
           para: '/garagens',
@@ -341,12 +335,6 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
           nome: 'Parts and crates',
           descricao: 'Claim daily prizes, open crates and upgrade your car',
           icone: 'oficina',
-        },
-        {
-          para: '/meu-carro',
-          nome: 'My car',
-          descricao: 'The car you built and show on your profile',
-          icone: 'garagem',
         },
         {
           para: '/garagens',

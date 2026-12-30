@@ -1,3 +1,4 @@
+import { redirect } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { HomePage } from '../features/home/HomePage';
 import { CarregandoPagina } from '../shared/ui/CarregandoPagina';
@@ -93,8 +94,8 @@ export const rotas: RouteObject[] = [
           {
             path: 'garagem',
             lazy: () =>
-              import('../features/montagem/MontagemPage').then((m) => ({
-                Component: m.MontagemPage,
+              import('../features/montagem/MinhaGaragemPage').then((m) => ({
+                Component: m.MinhaGaragemPage,
               })),
           },
           {
@@ -117,11 +118,9 @@ export const rotas: RouteObject[] = [
               })),
           },
           {
+            // Virou a garagem; o endereço antigo continua abrindo.
             path: 'meu-carro',
-            lazy: () =>
-              import('../features/montagem/MeuCarroPage').then((m) => ({
-                Component: m.MeuCarroPage,
-              })),
+            loader: () => redirect('/garagem'),
           },
           {
             path: 'garagens',

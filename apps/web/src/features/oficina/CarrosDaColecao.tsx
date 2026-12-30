@@ -24,6 +24,7 @@ import { type CSSProperties, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { modeloDoCarro } from '../garagem/modelos';
 import type { useMeusCarros } from '../montagem/meus-carros';
@@ -45,6 +46,11 @@ const TEXTOS = {
     expor: 'Expor no perfil',
     exposto: '✓ No seu perfil',
     personalizar: 'Personalizar',
+    naGaragem: (vaga: number) => `Na garagem · Vaga ${vaga}`,
+    pergunta: (nome: string) => `Mostrar ${nome} no seu perfil?`,
+    texto: (novo: string, antigo: string) =>
+      `O seu perfil passa a mostrar ${novo} no lugar de ${antigo}. ${antigo} continua na garagem.`,
+    sim: 'Mostrar no perfil',
     daLiga: (liga: string) => `Alcance o Rank ${liga} e ele é seu!`,
     cheia: 'Sua garagem está cheia.',
     liberar: 'Liberar uma vaga',
@@ -64,6 +70,11 @@ const TEXTOS = {
     expor: 'Show on profile',
     exposto: '✓ On your profile',
     personalizar: 'Customize',
+    naGaragem: (vaga: number) => `In the garage · Slot ${vaga}`,
+    pergunta: (nome: string) => `Show ${nome} on your profile?`,
+    texto: (novo: string, antigo: string) =>
+      `Your profile will show ${novo} instead of ${antigo}. ${antigo} stays in the garage.`,
+    sim: 'Show on profile',
     daLiga: (liga: string) => `Reach ${liga} Rank and it is yours!`,
     cheia: 'Your garage is full.',
     liberar: 'Free a slot',
@@ -85,6 +96,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   /** O motivo aparece no cartão do carro tocado: a lista é maior que a tela. */
   const [erro, setErro] = useState<{ carro: string; texto: string; cheia: boolean } | null>(null);
   const [indo, setIndo] = useState<string | null>(null);
+  const [janela, confirmar] = useConfirmar();
   const { inventario, pontos, godMode } = carteira;
   const rank = godMode ? 'F1' : rankDosPontos(pontos);
   const comSorte = bausComSorteExtra(inventario.colecao);
@@ -115,8 +127,20 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
     }
   }
 
-  const expor = (carro: CarroDoJogo) =>
-    usar(carro, () => meus.exporDaColecao(montarDaColecao(carro)));
+  // Quem já mostra um carro no perfil decide antes de trocar, como na garagem.
+  async function expor(carro: CarroDoJogo) {
+    const atual = meus.exposto === null ? null : meus.vagas[meus.exposto];
+    if (atual) {
+      const nome = nomeDoCarro(carro, idioma);
+      const sim = await confirmar({
+        titulo: t.pergunta(nome),
+        texto: <p>{t.texto(nome, atual.nome)}</p>,
+        confirmar: t.sim,
+      });
+      if (!sim) return;
+    }
+    await usar(carro, () => meus.exporDaColecao(montarDaColecao(carro)));
+  }
 
   const correr = (carro: CarroDoJogo) =>
     usar(carro, async () => {
@@ -159,6 +183,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
           const situacao = situacaoDoCarro(carro, { posse: inventario, rank }, 'treino');
           const tem = situacao.podeCorrer || situacao.motivo !== 'nao-tem';
           const exposto = meus.exposto !== null && meus.vagas[meus.exposto]?.carro === carro.id;
+          const vaga = meus.vagas.findIndex((item) => item?.carro === carro.id);
           const nome = nomeDoCarro(carro, idioma);
           return (
             <li
@@ -183,6 +208,11 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
               {tem ? (
                 <>
                   <p>{avisoDoCarro(situacao, idioma)}</p>
+                  {vaga !== -1 && (
+                    <Link to={`/garagem#vaga-${vaga + 1}`} className={styles.naGaragem}>
+                      {t.naGaragem(vaga + 1)}
+                    </Link>
+                  )}
                   {situacao.podeCorrer && (
                     <button
                       type="button"
@@ -236,6 +266,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
           );
         })}
       </ul>
+      {janela}
     </section>
   );
 }

@@ -7,6 +7,7 @@ import botao from '../../shared/ui/botao.module.css';
 import { nomeDaPintura } from '../montagem/pintura-do-carro';
 import { useUsuario } from '../conta/api';
 import { CarroExposto } from '../montagem/CarroExposto';
+import { useCarteira } from '../montagem/loja';
 import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
 import montagem from '../montagem/MontagemPage.module.css';
 import styles from './Perfil.module.css';
@@ -105,6 +106,7 @@ function Perfil({ apelido }: { apelido: string }) {
   const perfil = useQuery(perfilPublico(apelido));
   const usuario = useUsuario();
   const meu = usuario.data?.username === apelido.toLowerCase();
+  const carteira = useCarteira();
   const meuVisual = useMeuVisual(meu);
 
   if (perfil.isPending) {
@@ -168,6 +170,7 @@ function Perfil({ apelido }: { apelido: string }) {
           <MolduraDoPerfil visual={visual}>
             <CarroExposto
               carro={carro}
+              inventario={meu ? (carteira?.inventario ?? null) : null}
               lido={lido}
               acoes={
                 <>

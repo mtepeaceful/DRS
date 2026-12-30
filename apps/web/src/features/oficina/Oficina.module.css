@@ -1732,3 +1732,12 @@
     opacity: 1;
   }
 }
+
+.naGaragem {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cor-texto);
+  font-size: 0.85rem;
+  font-weight: 700;
+}

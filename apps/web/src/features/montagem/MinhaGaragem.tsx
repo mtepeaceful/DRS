@@ -10,11 +10,12 @@ import {
   rankDosPontos,
   situacaoNaPista,
 } from '@drs/contracts';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useRolarAteAncora } from '../../shared/lib/useRolarAteAncora';
 import { useConfirmar } from '../../shared/ui/Confirmar';
+import { temVitrine, useFotoDeVitrine } from '../garagem/useFotoDeVitrine';
 import { useFotoDoLado } from '../garagem/useFotoDoLado';
 import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
@@ -120,36 +121,56 @@ interface Props {
   /** A vaga do carro aberto na garagem agora. */
 }
 
-/** O carro visto de lado, com a pintura e os adesivos dele. */
+/** O carro com a pintura e os adesivos dele, como no palco 3D quando o aparelho aguenta. */
 function FotoDaVaga({ carro }: { carro: CarroMontadoDTO }) {
   const lido = montagemDoCarro(carro);
+  const [noEstudio] = useState(temVitrine);
   if (!lido) return null;
+  const Foto = noEstudio ? FotoDeEstudio : FotoDeLado;
   return <Foto carro={carro} lido={lido} />;
 }
 
-function Foto({
-  carro,
-  lido,
-}: {
+interface PropsDaFoto {
   carro: CarroMontadoDTO;
   lido: NonNullable<ReturnType<typeof montagemDoCarro>>;
-}) {
-  const { modelo } = pinturaDe(
+}
+
+function modeloDaFoto({ carro, lido }: PropsDaFoto) {
+  return pinturaDe(
     lido.equipe,
     lido.montagem,
     lido.tinta,
     lido.volante,
     lido.decalques,
     carro.carro,
-  );
+  ).modelo;
+}
+
+// O nome do carro está logo abaixo: a foto é decorativa.
+function FotoDeLado({ carro, lido }: PropsDaFoto) {
   const foto = useFotoDoLado(
-    modelo,
+    modeloDaFoto({ carro, lido }),
     lido.tinta,
     decalquesParaTexto(lido.decalques),
     carro.kit ?? null,
   );
-  // O nome do carro está logo abaixo: a foto é decorativa.
   return <img src={foto} alt="" width={1200} height={360} loading="lazy" decoding="async" />;
+}
+
+function FotoDeEstudio({ carro, lido }: PropsDaFoto) {
+  const quadro = useRef<HTMLSpanElement>(null);
+  const { foto, pronta } = useFotoDeVitrine(
+    quadro,
+    modeloDaFoto({ carro, lido }),
+    lido.tinta,
+    decalquesParaTexto(lido.decalques),
+    carro.kit ?? null,
+  );
+  return (
+    <span ref={quadro} className={styles.estudioDaVaga} data-pronta={pronta}>
+      <img src={foto} alt="" decoding="async" />
+    </span>
+  );
 }
 
 interface Desfazer {

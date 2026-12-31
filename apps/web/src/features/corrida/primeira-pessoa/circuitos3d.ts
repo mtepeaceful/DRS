@@ -39,6 +39,15 @@ export interface VisualNovo {
   testeira: string;
   /** Galpões no entorno (zona industrial em volta do circuito). */
   galpoes: number;
+  /** Circuitos no meio da cidade: os prédios ficam, no estilo do lugar. */
+  cidade?: {
+    /** Casario claro com venezianas e sacadas, ou torres de vidro. */
+    estilo: 'mediterraneo' | 'torres';
+    /** Altura mínima e máxima dos prédios (m). */
+    alturas: readonly [number, number];
+    paredes: readonly string[];
+    telhado: string;
+  };
 }
 
 export interface Circuito3D {
@@ -85,6 +94,20 @@ export const CIRCUITOS_3D: Record<string, Circuito3D> = {
       { tipo: 'iates', de: 0.66, ate: 0.8, lado: 'fora', distancia: 40 },
       { tipo: 'passarela', fracao: 0.2, texto: 'MONACO', cor: '#d21f26' },
     ],
+    visual: {
+      grama: ['#4f6a33', '#7a7a48', '#35501f'],
+      campos: ['#8a8468', '#9b9274', '#5f6b3c', '#8c7d66'],
+      muro: '#16356b',
+      assentos: ['#b3262c', '#e8e4da', '#e8e4da', '#6f7278'],
+      testeira: '#c8102e',
+      galpoes: 0,
+      cidade: {
+        estilo: 'mediterraneo',
+        alturas: [10, 35],
+        paredes: ['#fff1d6', '#ffdcae', '#f7bfa3', '#fffaf0', '#f5e2a6', '#e9d3c0'],
+        telhado: '#b4603c',
+      },
+    },
   },
   // Spa: 7 km na floresta das Ardenas, pista larga (13 a 15 m), mais estreita na Eau Rouge.
   spa: {
@@ -115,6 +138,15 @@ export const CIRCUITOS_3D: Record<string, Circuito3D> = {
       { tipo: 'passarela', fracao: 0.24, texto: 'KEMMEL', cor: '#1d4f91' },
       { tipo: 'placa', fracao: 0.863, lado: 'fora', texto: 'BLANCHIMONT' },
     ],
+    visual: {
+      grama: ['#3c5524', '#5f6b32', '#25401a'],
+      // Em volta é a floresta das Ardenas, e não lavoura.
+      campos: ['#2c421e', '#354b22', '#213618', '#3f5228'],
+      muro: '#14241c',
+      assentos: ['#a3262a', '#d9b23a', '#2a2a2e', '#6f7278'],
+      testeira: '#d9b23a',
+      galpoes: 0,
+    },
   },
   // Monza: o "templo da velocidade", 5,8 km de retas largas no parque.
   monza: {
@@ -539,6 +571,20 @@ export const CIRCUITOS_3D: Record<string, Circuito3D> = {
       { tipo: 'placa', fracao: 0.572, lado: 'fora', texto: 'ANDERSON', distancia: 6 },
       { tipo: 'passarela', fracao: 0.45, texto: 'SINGAPORE', cor: '#d21f26' },
     ],
+    visual: {
+      grama: ['#3f5a2a', '#6a6b38', '#284018'],
+      campos: ['#4a5a30', '#5c6038', '#2f4420', '#565040'],
+      muro: '#141a2c',
+      assentos: ['#b3262c', '#b3262c', '#d9d9d6', '#3b3f4a'],
+      testeira: '#c8102e',
+      galpoes: 0,
+      cidade: {
+        estilo: 'torres',
+        alturas: [28, 120],
+        paredes: ['#e8edf2', '#cfd8e2', '#f1ece2', '#b9c6d4'],
+        telhado: '#5a5e66',
+      },
+    },
   },
   // Austin: a subida até a curva 1, larguíssima, e escapes de asfalto pintado.
   americas: {

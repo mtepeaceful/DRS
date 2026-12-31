@@ -35,10 +35,13 @@ function fachadaDe(tipo: TipoDePredio) {
   gj.fillRect(0, 0, T, T);
   const andar = T / 4;
   const vao = T / 3;
+  const estilo = NOVO?.cidade?.estilo;
   if (tipo === 'vidro') {
     g.fillStyle = '#5d7389';
     g.fillRect(0, 0, T, T);
-    for (let a = 0; a < 4; a += 1)
+    for (let a = 0; a < 4; a += 1) {
+      // Nas torres a luz vem por andar (escritório aceso), e não em xadrez.
+      const andarAceso = estilo === 'torres' && sorteio() < 0.4;
       for (let v = 0; v < 6; v += 1) {
         const x = (v * T) / 6;
         const y = a * andar;
@@ -48,16 +51,24 @@ function fachadaDe(tipo: TipoDePredio) {
         grad.addColorStop(1, `rgb(${70 * luz},${92 * luz},${115 * luz})`);
         g.fillStyle = grad;
         g.fillRect(x + 3, y + 10, T / 6 - 6, andar - 14);
-        if (sorteio() < 0.4) {
+        if (estilo === 'torres') {
+          const forca = andarAceso ? 0.55 + sorteio() * 0.3 : sorteio() < 0.08 ? 0.45 : 0;
+          if (forca) {
+            gj.fillStyle = `rgba(170,160,132,${forca})`;
+            gj.fillRect(x + 3, y + 22, T / 6 - 6, andar - 40);
+          }
+        } else if (sorteio() < 0.4) {
           gj.fillStyle = '#ffe2a8';
           gj.fillRect(x + 3, y + 10, T / 6 - 6, andar - 14);
         }
       }
+    }
     // Faixa de laje entre andares.
     g.fillStyle = '#3c4652';
     for (let a = 0; a < 4; a += 1) g.fillRect(0, a * andar, T, 9);
   } else {
-    const parede = tipo === 'tijolo' ? '#9a5a43' : '#c9c4ba';
+    const casario = estilo === 'mediterraneo';
+    const parede = tipo === 'tijolo' ? '#9a5a43' : casario ? '#f4f0e8' : '#c9c4ba';
     g.fillStyle = parede;
     g.fillRect(0, 0, T, T);
     if (tipo === 'tijolo') {
@@ -92,6 +103,12 @@ function fachadaDe(tipo: TipoDePredio) {
           g.fillRect(x, y, w, h * 0.35);
           g.fillStyle = tipo === 'tijolo' ? '#e8e2d6' : '#8f8a80';
           g.fillRect(x + w / 2 - 2, y, 4, h);
+          if (casario) {
+            // Venezianas abertas, uma de cada lado.
+            g.fillStyle = v % 2 ? '#4f7263' : '#5d7390';
+            g.fillRect(x - 12, y - 4, 8, h + 8);
+            g.fillRect(x + w + 4, y - 4, 8, h + 8);
+          }
           if (sorteio() < 0.45) {
             gj.fillStyle =
               MARCA === 'neon' && sorteio() < 0.3
@@ -101,15 +118,35 @@ function fachadaDe(tipo: TipoDePredio) {
           }
         }
   }
+  if (estilo === 'mediterraneo')
+    for (let a = 0; a < 4; a += 1) {
+      // A sacada de cada andar: a laje, a sombra dela e o guarda-corpo de ferro.
+      const y = a * andar + andar - 18;
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, y, T, 6);
+      g.fillStyle = '#00000033';
+      g.fillRect(0, y + 6, T, 7);
+      g.fillStyle = '#3a3f45';
+      g.fillRect(0, y - 14, T, 2);
+      for (let x = 0; x < T; x += 9) g.fillRect(x, y - 14, 2, 14);
+    }
   // Canto de cima à esquerda: a cor lisa do telhado (o UV do teto aponta só para ele).
-  g.fillStyle = '#6d6b67';
+  g.fillStyle = NOVO?.cidade ? '#8a8a8a' : '#6d6b67';
   g.fillRect(0, 0, 8, 8);
   gj.fillStyle = '#000';
   gj.fillRect(0, 0, 8, 8);
   return { mapa: paraTextura(c), janelas: paraTextura(cj) };
 }
+const normalParaCima = (g: THREE.BufferGeometry, v: number) =>
+  (g.getAttribute('normal') as THREE.BufferAttribute).getY(v) > 0.9;
 {
-  const total = NOVO ? 0 : Math.round(QUANTAS[MARCA]!.predios * (leve ? 0.4 : 1));
+  const cidade = NOVO?.cidade;
+  // O casario de Mônaco é miúdo e colado: cabem muito mais casas que torres.
+  const casario = cidade?.estilo === 'mediterraneo';
+  const total =
+    NOVO && !cidade
+      ? 0
+      : Math.round(QUANTAS[MARCA]!.predios * (casario ? 2.6 : 1) * (leve ? 0.4 : 1));
   const porTipo: Record<TipoDePredio, THREE.BufferGeometry[]> = {
     vidro: [],
     concreto: [],
@@ -121,8 +158,8 @@ function fachadaDe(tipo: TipoDePredio) {
   while (lista.length < total && tentativas < total * 12) {
     tentativas += 1;
     const p = pontoPerto(RUA ? 140 : 380);
-    const largo = 14 + sorteio() * 26;
-    const fundo = 14 + sorteio() * 26;
+    const largo = casario ? 10 + sorteio() * 16 : 14 + sorteio() * 26;
+    const fundo = casario ? 10 + sorteio() * 14 : 14 + sorteio() * 26;
     const raio = Math.hypot(largo, fundo) / 2;
     // Na rua, os prédios ficam logo atrás do muro; fora dela, longe da pista.
     const minimo = RUA ? MEIA + 6 : MEIA + 45;
@@ -132,9 +169,12 @@ function fachadaDe(tipo: TipoDePredio) {
       !livreDeObra(p.x, p.z, raio)
     )
       continue;
-    const alto =
-      (MARCA === 'neon' || ID === 'monaco' || ID === 'marina_bay' ? 25 : 10) +
-      sorteio() * (MARCA === 'neon' ? 120 : 45);
+    // Em Mônaco a cidade sobe o morro: quanto mais longe da pista, mais alto o telhado.
+    const morro = casario ? THREE.MathUtils.smoothstep(MURO_MAIS_LONGE(p.x, p.z), 30, 150) * 38 : 0;
+    const alto = cidade
+      ? cidade.alturas[0] + sorteio() ** 2 * (cidade.alturas[1] - cidade.alturas[0]) + morro
+      : (MARCA === 'neon' || ID === 'monaco' || ID === 'marina_bay' ? 25 : 10) +
+        sorteio() * (MARCA === 'neon' ? 120 : 45);
     // Andares inteiros (3,5 m), para a janela não ser cortada no alto.
     const altoReal = Math.max(7, Math.round(alto / 3.5) * 3.5);
     const giro = sorteio() * Math.PI;
@@ -146,8 +186,11 @@ function fachadaDe(tipo: TipoDePredio) {
     lista.push(m);
     ocupado.push({ x: p.x, z: p.z, r: raio });
     const r = sorteio();
-    const tipo: TipoDePredio =
-      altoReal > 45 || MARCA === 'neon'
+    const tipo: TipoDePredio = cidade
+      ? cidade.estilo === 'torres' && r < 0.75
+        ? 'vidro'
+        : 'concreto'
+      : altoReal > 45 || MARCA === 'neon'
         ? r < 0.7
           ? 'vidro'
           : 'concreto'
@@ -166,11 +209,13 @@ function fachadaDe(tipo: TipoDePredio) {
         else uv.setXY(v, uv.getX(v) * (lado / BLOCO_L), uv.getY(v) * (altoReal / BLOCO_A));
       }
     }
-    const tom = new THREE.Color().setHSL(
-      0.08 + sorteio() * 0.06,
-      0.05 + sorteio() * 0.12,
-      MARCA === 'marina' ? 0.95 : 0.82 + sorteio() * 0.18,
-    );
+    const tom = cidade
+      ? new THREE.Color(cidade.paredes[Math.floor(sorteio() * cidade.paredes.length)])
+      : new THREE.Color().setHSL(
+          0.08 + sorteio() * 0.06,
+          0.05 + sorteio() * 0.12,
+          MARCA === 'marina' ? 0.95 : 0.82 + sorteio() * 0.18,
+        );
     const partes = [caixa.toNonIndexed()];
     // Caixas no telhado (ar-condicionado, casa de máquinas).
     if (!leve)
@@ -198,7 +243,12 @@ function fachadaDe(tipo: TipoDePredio) {
       );
       const n = g.getAttribute('position').count;
       const cores = new Float32Array(n * 3);
-      for (let v = 0; v < n; v += 1) cores.set([tom.r, tom.g, tom.b], v * 3);
+      // Na cidade o telhado tem a cor do lugar (telha ou laje), e não a da parede.
+      const telha = cidade && new THREE.Color(cidade.telhado).multiplyScalar(1.6);
+      for (let v = 0; v < n; v += 1) {
+        const c = telha && g === partes[0] && normalParaCima(g, v) ? telha : tom;
+        cores.set([c.r, c.g, c.b], v * 3);
+      }
       g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
       porTipo[tipo].push(g);
     }
@@ -216,7 +266,7 @@ function fachadaDe(tipo: TipoDePredio) {
       envMapIntensity: tipo === 'vidro' ? 1.2 : 0.3,
       emissiveMap: acende ? janelas : null,
       emissive: acende ? '#ffffff' : '#000000',
-      emissiveIntensity: NOITE ? 1 : 0.6,
+      emissiveIntensity: cidade?.estilo === 'torres' ? 0.5 : NOITE ? 1 : 0.6,
       side: THREE.FrontSide,
     });
     const pr = new THREE.Mesh(mergeGeometries(geos)!, mat);
@@ -511,7 +561,10 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
     };
   const lugares: THREE.Matrix4[] = [];
   const cores: THREE.Color[] = [];
-  const total = Math.round((NOVO ? 4200 : QUANTAS[MARCA]!.arvores) * (leve ? 0.35 : 1));
+  const total = Math.round(
+    (NOVO && !NOVO.cidade ? (FLORESTA ? 11000 : 4200) : QUANTAS[MARCA]!.arvores) *
+      (leve ? 0.35 : 1),
+  );
   let tentativas = 0;
   while (lugares.length < total && tentativas < total * (NOVO ? 30 : 10)) {
     tentativas += 1;
@@ -520,7 +573,8 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
     // Fora do muro e do alambrado, com folga para a copa (metade da altura).
     const longe = LIVRE(p.x, p.z);
     // Visual novo: bosques fechados com clareira entre um e outro, e só umas árvores soltas.
-    if (NOVO && manchas(p.x, p.z, 130) < 0.57 && sorteio() < 0.975) continue;
+    if (NOVO && !NOVO.cidade && !FLORESTA && manchas(p.x, p.z, 130) < 0.57 && sorteio() < 0.975)
+      continue;
     if (
       longe < (FLORESTA ? MEIA + 14 : MEIA + 20) + s * 0.5 ||
       naAgua(p.x, p.z, s) ||

@@ -91,7 +91,9 @@ Brilho do asfalto na tela que serviu de alvo (0 a 255): dia 80 a 125, contraluz 
 
 ### Visual novo (`visual`, em `P/circuitos3d.ts`)
 
-Uma pista com o campo `visual` troca a cenografia inteira: grama em três tons com campos em volta, muro de uma cor só nas curvas e na reta (guard-rail no resto), pneus em 3D, arquibancadas com cadeiras (`P/arquibancada-nova.ts`), prédio dos boxes (`P/predio-dos-boxes.ts`), galpões e bosques no lugar dos prédios. Sem o campo, nada muda. Hoje só `catalunya` tem; traçado, física e pit stop são os mesmos nos dois casos.
+Uma pista com o campo `visual` troca a cenografia inteira: grama em três tons com campos em volta, muro de uma cor só nas curvas e na reta (guard-rail no resto), pneus em 3D, arquibancadas com cadeiras (`P/arquibancada-nova.ts`), prédio dos boxes (`P/predio-dos-boxes.ts`), galpões e bosques no lugar dos prédios. Sem o campo, nada muda. Hoje têm: `catalunya`, `monaco`, `spa` e `marina_bay`; física, pit stop e corrida são os mesmos nos dois casos. Fora da rua, o muro fica mais longe do asfalto (cabem a grama e os pneus): a área `tracado` da conferência acusa `muros`, e é esperado.
+
+Pista no meio da cidade usa `visual.cidade`: os prédios ficam, com `estilo` (`mediterraneo` = casario com venezianas, sacadas e telhado de telha, subindo conforme se afasta; `torres` = vidro aceso por andar), `alturas`, `paredes` e `telhado`. Com `torres`, o muro é de concreto na volta toda. Pista de floresta ganha árvores até longe, no lugar da lavoura.
 
 ## 3. Conferência antes de subir
 

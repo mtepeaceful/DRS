@@ -192,6 +192,8 @@ if (NOVO)
       for (let d = -24; d <= 24 && !sim; d += 4) sim = em(BRITA[l], i + d) > 6;
       COM_PLACA[l][i] = sim ? 1 : 0;
     }
+// Em Singapura as barreiras são de concreto na volta toda.
+if (NOVO?.cidade?.estilo === 'torres') for (const l of [1, -1] as const) COM_PLACA[l].fill(1);
 const comPlaca = (l: 1 | -1, i: number) => em(COM_PLACA[l], i) === 1;
 export const MSAA = !leve;
 for (const l of [1, -1] as const) {
@@ -207,7 +209,7 @@ for (const l of [1, -1] as const) {
     undefined,
     (i) => onde(i) && comPlaca(l, i),
   );
-  if (NOVO)
+  if (NOVO && NOVO.cidade?.estilo !== 'torres')
     // Três lâminas de aço, uma em cima da outra, no lugar do concreto.
     for (const y of [0.28, 0.64, 1.0])
       fita(l, y, y + 0.31, acoW, 0.05, 0.25, undefined, (i) => onde(i) && !comPlaca(l, i));

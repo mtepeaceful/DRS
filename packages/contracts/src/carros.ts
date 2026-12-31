@@ -392,13 +392,14 @@ export function quemCorre(
 
   // O carro da liga que ainda não está numa vaga leva a pintura, o capacete e as peças do escolhido
   // (as peças, se couberem), mas o nome é o dele: a tela diz qual carro corre.
-  const { pintura, decalques, capacete, volante, pecas, acerto } = carro;
+  const { pintura, decalques, capacete, traje, volante, pecas, acerto } = carro;
   const seu = {
     ...daLiga,
     pintura,
     volante,
     ...(decalques ? { decalques } : {}),
     ...(capacete ? { capacete } : {}),
+    ...(traje ? { traje } : {}),
   };
   const comPecas = { ...seu, pecas, ...(acerto ? { acerto } : {}) };
   const cabe = inventario

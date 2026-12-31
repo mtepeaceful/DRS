@@ -30,6 +30,7 @@ import {
   Texture,
   Vector3,
   WebGLRenderer,
+  MathUtils,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
@@ -95,6 +96,8 @@ export interface Pintura {
    * O piloto só aparece no ângulo `capacete`.
    */
   capacete?: string | null | undefined;
+  /** O traje do piloto (texto de trajeParaTexto). */
+  traje?: string | null | undefined;
 }
 
 /** O volante de outro carro pedido pela montagem, ou null. */
@@ -138,6 +141,8 @@ export interface Garagem {
   prenderCamera: (presa: boolean) => void;
   /** Leva a câmera a um dos ângulos prontos do modo foto. */
   vista: (angulo: Angulo, distancia?: number) => void;
+  /** Chega mais perto (fator < 1) ou afasta, sem trocar de lado; `alvo`: o ponto para mirar. */
+  aproximar: (fator: number, alvo?: readonly [number, number, number]) => void;
   /** Troca o que fica atrás do carro: o piso do estúdio, ou nada. */
   fundo: (fundo: Fundo) => void;
   /**
@@ -463,6 +468,8 @@ const PROPORCAO_DE_REFERENCIA = 1.6;
  * Num palco estreito (celular), abre o campo de visão para que a largura
  * mostrada continue a mesma do computador: o carro não sai pelas laterais.
  */
+const PERTO_DO_DETALHE = 0.55;
+
 export function campoDeVisao(proporcao: number, base = CAMPO_DE_VISAO) {
   if (proporcao >= PROPORCAO_DE_REFERENCIA) {
     return base;
@@ -1513,6 +1520,20 @@ export function montarGaragem(
     pedido = true;
   }
 
+  function aproximar(fator: number, alvo?: readonly [number, number, number]) {
+    distanciaDesejada = null;
+    controles.autoRotate = false;
+    const braco = (posicaoDesejada ?? camera.position).clone().sub(controles.target);
+    const distancia = MathUtils.clamp(braco.length() * fator, PERTO_DO_DETALHE, mostruario.maxima);
+    controles.minDistance = PERTO_DO_DETALHE;
+    if (alvo) alvoDesejado.set(...alvo);
+    // Longe de novo, o carro volta para o meio.
+    else if (distancia >= mostruario.minima) alvoDesejado.set(...mostruario.alvo);
+    controles.target.copy(alvoDesejado);
+    posicaoDesejada = braco.setLength(distancia).add(controles.target);
+    pedido = true;
+  }
+
   function fundo(qual: Fundo) {
     fundoAtual = qual;
     const comPiso = qual === 'estudio';
@@ -1555,6 +1576,7 @@ export function montarGaragem(
       void recipiente.requestFullscreen?.().catch(() => undefined);
     },
     vista,
+    aproximar,
     tocar,
     prenderCamera: (presa) => {
       controles.enabled = !presa;

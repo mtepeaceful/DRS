@@ -1,7 +1,7 @@
 import { RARIDADES, type Raridade } from './raridade.js';
 
 /**
- * O que muda só a aparência do carro: pinturas, acabamentos, adesivos e capacetes. É uma
+ * O que muda só a aparência: pinturas, acabamentos, adesivos, capacetes e o traje. É uma
  * lista só, para os baús, a garagem e o servidor falarem do mesmo item. A
  * posse fica no inventário (`colecao`: id → quantidade); aqui não há economia.
  *
@@ -15,6 +15,9 @@ export const CLASSES_DE_COSMETICO = [
   'decalque',
   'skin',
   'capacete',
+  'macacao',
+  'luva',
+  'cinto',
 ] as const;
 
 export type ClasseDeCosmetico = (typeof CLASSES_DE_COSMETICO)[number];
@@ -86,6 +89,21 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
     rara: ['bandeirada', 'neon', 'camuflado', 'retro', 'brasil'],
     epica: ['chamas', 'tubarao', 'circuito', 'caveira', 'dragao'],
     lendaria: ['galaxia', 'cromado', 'ouro', 'senna'],
+  },
+  macacao: {
+    rara: ['vermelho', 'noturno', 'artico'],
+    epica: ['por-do-sol', 'carbono'],
+    lendaria: ['ouro'],
+  },
+  luva: {
+    rara: ['vermelha', 'azul', 'neon'],
+    epica: ['branca'],
+    lendaria: ['ouro'],
+  },
+  cinto: {
+    rara: ['vermelho', 'azul'],
+    epica: ['amarelo'],
+    lendaria: ['ouro'],
   },
 };
 

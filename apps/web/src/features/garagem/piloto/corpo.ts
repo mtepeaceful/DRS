@@ -43,6 +43,9 @@ export interface QuemSenta {
   categoria: VehicleSpec['categoria'];
   capacete: { chave: string; desenho: Capacete };
   roupa: Roupa;
+  /** Luvas (e botas) e cintos dos baús. */
+  corDaLuva?: string | undefined;
+  corDoCinto?: string | undefined;
   /** O centro do volante: no kart, os joelhos ficam dos dois lados dele. */
   volante: Ponto3;
   /** Carro de antes do apoio do pescoço (HANS): só a gola e os cintos. */
@@ -81,6 +84,20 @@ const METAL = new MeshStandardMaterial({
   roughness: 0.3,
   metalness: 0.9,
 });
+
+/** O mesmo material, na cor do traje: um por cor, para todos os carros. */
+const tingidos = new Map<string, MeshStandardMaterial>();
+function tingido(base: MeshStandardMaterial, cor: string | undefined) {
+  if (!cor) return base;
+  const chave = `${base.name}${cor}`;
+  let material = tingidos.get(chave);
+  if (!material) {
+    material = base.clone();
+    material.color.set(cor);
+    tingidos.set(chave, material);
+  }
+  return material;
+}
 
 function juntar(partes: BufferGeometry[]) {
   const inteira = mergeGeometries(partes.map((g) => (g.index ? g.toNonIndexed() : g)));
@@ -458,6 +475,8 @@ export function sentarPiloto({
   categoria,
   capacete,
   roupa,
+  corDaLuva,
+  corDoCinto,
   volante,
   antigo = false,
   largura = 1,
@@ -479,6 +498,7 @@ export function sentarPiloto({
     prontas.set(chave, formas);
   }
 
+  const luva = tingido(LUVA, corDaLuva);
   const corpo = new Group();
   corpo.name = 'corpo';
   corpo.position.set(x, y, z);
@@ -493,11 +513,11 @@ export function sentarPiloto({
   vestir('tronco', formas.tronco, tecidoDoTronco(roupa, postura, formas.lugar, simples));
   vestir('gola', formas.gola, tecido(roupa.detalhe));
   vestir('pescoco', formas.pescoco, ESCURO);
-  vestir('cintos', formas.cintos, CINTO);
+  vestir('cintos', formas.cintos, tingido(CINTO, corDoCinto));
   vestir('apoio', formas.carbono, CARBONO);
   vestir('fivelas', formas.metal, METAL);
   vestir('pernas', formas.pernas, macacao);
-  vestir('botas', formas.botas, LUVA);
+  vestir('botas', formas.botas, luva);
   const cabeca = montarCapacete(capacete.chave, capacete.desenho, simples);
   cabeca.name = 'cabeca';
   cabeca.position.set(x, y, z);
@@ -516,6 +536,6 @@ export function sentarPiloto({
       new Vector3(x + paraTras, y + abaixo, z + aoLado * largura),
     ],
     macacao,
-    luva: LUVA,
+    luva,
   };
 }

@@ -5,6 +5,7 @@ import { sentarPiloto } from './corpo';
 import { larguraDosOmbros, lugarDaCabeca } from './lugar';
 import { capaceteNoCarro, type NoCarro } from './quem-pilota';
 import { roupaNoCarro } from './roupa';
+import { coresDoTraje } from './traje';
 import { montarVolante, type Volante } from './volante';
 
 /** O piloto no lugar, com o que se mexe nele. */
@@ -44,7 +45,10 @@ export function porPiloto(
   const lugar = lugarDaCabeca(quem.modelo);
   const roupa = roupaNoCarro(quem);
   const { id, categoria } = veiculoDoModelo(quem.modelo);
+  const traje = coresDoTraje(quem.traje);
   const { grupo, cabeca, ombros, macacao, luva } = sentarPiloto({
+    corDaLuva: traje.luva?.[0],
+    corDoCinto: traje.cinto?.[0],
     cabeca: lugar,
     categoria,
     largura: larguraDosOmbros(quem.modelo),

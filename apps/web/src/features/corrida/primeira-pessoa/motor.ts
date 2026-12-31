@@ -1640,6 +1640,7 @@ function quemPilota(k: number) {
   const noLink = (nome: string) => (k === VOCE ? q.get(nome) : null);
   return {
     capacete: carro?.capacete ?? noLink('capacete'),
+    traje: carro?.traje,
     piloto: carro?.piloto?.id,
     pintura: carro?.pintura ?? noLink('pintura'),
   };

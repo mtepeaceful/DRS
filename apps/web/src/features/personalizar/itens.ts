@@ -64,6 +64,11 @@ export function itensDaTela(colecao: Colecao | null, tudo: boolean, idioma: Idio
     pinturas: da('pintura').sort(porPosse),
     adesivos: da('decalque').sort(porPosse),
     capacetes: da('capacete').sort(porPosse),
+    traje: {
+      macacao: da('macacao').sort(porPosse),
+      luva: da('luva').sort(porPosse),
+      cinto: da('cinto').sort(porPosse),
+    },
     colecao: [...deBau].sort(porPosse),
     ganhos: deBau.filter(({ tem }) => tem).length,
   };

@@ -2,6 +2,7 @@ import type { ModificadoresDoPiloto } from './modificadores.js';
 import { z } from 'zod';
 import { textoDosDecalquesSchema } from './decalques.js';
 import { textoDoCapaceteSchema } from './capacete.js';
+import { textoDoTrajeSchema } from './traje.js';
 import { textoDoKitSchema } from './kit.js';
 import { type Atributo, ATRIBUTOS_DO_CARRO, type Montagem } from './garagem.js';
 import type { VeiculoId } from './veiculos.js';
@@ -403,6 +404,7 @@ export interface CarroNaCorrida {
   kit?: string | undefined;
   /** O capacete do piloto (veja capacete.ts), também só para a tela. */
   capacete?: string | undefined;
+  traje?: string | undefined;
   /** O piloto resolvido: atributos, pontos e tokens (modificadores.ts). */
   modificadores?: ModificadoresDoPiloto | undefined;
 }
@@ -708,6 +710,7 @@ export const carroDaCorridaSchema = z.object({
   adesivos: textoDosDecalquesSchema.optional(),
   kit: textoDoKitSchema.optional(),
   capacete: textoDoCapaceteSchema.optional(),
+  traje: textoDoTrajeSchema.optional(),
 });
 
 export const eventoDaCorridaSchema = z.object({

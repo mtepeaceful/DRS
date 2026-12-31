@@ -46,6 +46,7 @@ function textoDo(carro: CarroMontadoDTO) {
   // O endereço da garagem não leva estes dois, mas eles também são o carro.
   if (carro.carro) parametros.set('carro', carro.carro);
   if (carro.kit) parametros.set('kit', carro.kit);
+  if (carro.traje) parametros.set('traje', carro.traje);
   parametros.sort();
   return parametros.toString();
 }
@@ -117,7 +118,7 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
 /** O carro com a aparência que está na tela, pronto para guardar. */
 export function comOVisual(
   carro: CarroMontadoDTO,
-  { pintura, nomeDaPintura, decalques, kit, capacete }: Visual,
+  { pintura, nomeDaPintura, decalques, kit, capacete, traje }: Visual,
   godMode: boolean,
 ): CarroMontadoDTO {
   // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
@@ -137,6 +138,8 @@ export function comOVisual(
   else delete novo.nomeDaPintura;
   if (capacete) novo.capacete = capacete;
   else delete novo.capacete;
+  if (traje) novo.traje = traje;
+  else delete novo.traje;
   return novo;
 }
 
@@ -158,6 +161,7 @@ interface Rascunho {
   adesivos: string | null;
   kit?: string | null;
   capacete?: string | null;
+  traje?: string | null;
 }
 
 /** As mudanças não salvas deste carro nesta aba (ir abrir um baú não as perde). */
@@ -178,6 +182,7 @@ export function lerRascunho(carro: CarroMontadoDTO): Visual | null {
       decalques,
       kit: kitConferido(veiculoDoCarro(carro), lido.kit),
       capacete: lido.capacete ?? null,
+      traje: lido.traje ?? null,
     };
   } catch {
     return null;
@@ -197,6 +202,7 @@ export function guardarRascunho(carro: CarroMontadoDTO, visual: Visual | null) {
       adesivos: decalquesParaTexto(visual.decalques),
       kit: visual.kit,
       capacete: visual.capacete,
+      traje: visual.traje,
     };
     sessionStorage.setItem(CHAVE_DO_RASCUNHO, JSON.stringify(rascunho));
   } catch {

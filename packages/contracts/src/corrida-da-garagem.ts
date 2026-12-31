@@ -129,6 +129,7 @@ export function carroParaCorrida(
       ...(adesivos ? { adesivos } : {}),
       ...(kit ? { kit } : {}),
       ...(capacete ? { capacete } : {}),
+      ...(carro.traje ? { traje: carro.traje } : {}),
     }
   );
 }

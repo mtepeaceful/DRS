@@ -10,6 +10,9 @@ const CLASSES: Record<Idioma, Record<ClasseDeCosmetico, string>> = {
     decalque: 'Adesivo',
     skin: 'Visual',
     capacete: 'Capacete',
+    macacao: 'Macacão',
+    luva: 'Luvas',
+    cinto: 'Cinto',
   },
   en: {
     pintura: 'Livery',
@@ -17,6 +20,9 @@ const CLASSES: Record<Idioma, Record<ClasseDeCosmetico, string>> = {
     decalque: 'Sticker',
     skin: 'Look',
     capacete: 'Helmet',
+    macacao: 'Suit',
+    luva: 'Gloves',
+    cinto: 'Belt',
   },
 };
 
@@ -43,6 +49,15 @@ const NOMES: Record<string, { pt: string; en: string }> = {
   cromado: { pt: 'Cromado', en: 'Chrome' },
   ouro: { pt: 'Ouro', en: 'Gold' },
   senna: { pt: 'Ayrton Senna', en: 'Ayrton Senna' },
+  vermelho: { pt: 'Vermelho', en: 'Red' },
+  vermelha: { pt: 'Vermelhas', en: 'Red' },
+  azul: { pt: 'Azul', en: 'Blue' },
+  amarelo: { pt: 'Amarelo', en: 'Yellow' },
+  branca: { pt: 'Brancas', en: 'White' },
+  noturno: { pt: 'Noturno', en: 'Night' },
+  artico: { pt: 'Ártico', en: 'Arctic' },
+  'por-do-sol': { pt: 'Pôr do sol', en: 'Sunset' },
+  carbono: { pt: 'Carbono', en: 'Carbon' },
   att: { pt: 'AT&T', en: 'AT&T' },
   okx: { pt: 'OKX', en: 'OKX' },
 };

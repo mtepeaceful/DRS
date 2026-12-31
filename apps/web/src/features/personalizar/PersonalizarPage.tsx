@@ -2,7 +2,11 @@ import {
   capaceteDoCarro,
   COSMETICO_DO_SENNA,
   cosmeticoPorId,
+  PECAS_DO_TRAJE,
+  type PecaDoTraje,
   cosmeticosQueFaltam,
+  trajeDeTexto,
+  trajeParaTexto,
   kitConferido,
   kitDoVeiculo,
   MAXIMO_DE_DECALQUES,
@@ -59,12 +63,22 @@ type Aba = (typeof ABAS)[number] | 'pecas';
 /** O que muda no carro ao usar um item: a pintura, o brilho, o capacete ou mais um adesivo. */
 function acaoDoItem(
   id: string,
-  { pintura, decalques }: Visual,
+  { pintura, decalques, traje }: Visual,
   equipe: EquipeDaGaragem,
   spec: VehicleSpec,
 ) {
   const nome = id.slice(id.indexOf(':') + 1);
   switch (cosmeticoPorId(id)?.classe) {
+    case 'macacao':
+    case 'luva':
+    case 'cinto':
+      return {
+        tipo: 'traje',
+        traje: trajeParaTexto({
+          ...trajeDeTexto(traje),
+          [id.slice(0, id.indexOf(':'))]: nome,
+        }),
+      } satisfies AcaoNoVisual;
     case 'pintura':
       return { tipo: 'pintar', pintura: nome } satisfies AcaoNoVisual;
     case 'acabamento':
@@ -148,6 +162,7 @@ function Editor({
         decalques: lido.decalques,
         kit: kitConferido(veiculo, carro.kit),
         capacete: lido.capacete,
+        traje: carro.traje,
       },
     );
     const acao = usar ? acaoDoItem(usar, comeco.agora, equipe, spec) : null;
@@ -155,6 +170,11 @@ function Editor({
   });
   const [aba, setAba] = useState<Aba>(() => (!usar && pecas.length ? 'pecas' : abaDoItem(usar)));
   const [pecaDaVez, setPecaDaVez] = useState(pecas[0]?.id ?? '');
+  /** O que a aba do piloto está mostrando. */
+  const [doTraje, setDoTraje] = useState<'capacete' | PecaDoTraje>(() => {
+    const classe = usar?.split(':')[0] as PecaDoTraje;
+    return PECAS_DO_TRAJE.includes(classe) ? classe : 'capacete';
+  });
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [festa, setFesta] = useState<{ id: number; texto: string } | null>(null);
@@ -173,8 +193,8 @@ function Editor({
     capacete: capaceteDoCarro({ carro: carro.carro }, carteira?.inventario),
   });
   const pintura = useMemo(
-    () =>
-      pinturaDe(
+    () => ({
+      ...pinturaDe(
         equipe,
         montagem,
         agora.pintura,
@@ -184,6 +204,8 @@ function Editor({
         agora.kit,
         noPiloto,
       ),
+      traje: agora.traje,
+    }),
     [equipe, montagem, agora, volante, carro.carro, noPiloto],
   );
   const nomeDe = (arte: string) => cosmeticoNaTela(`decalque:${arte}`, idioma).nome;
@@ -245,7 +267,11 @@ function Editor({
       else despachar({ tipo: 'escolher', camada: jaEsta });
       return;
     }
-    if (id.startsWith('capacete:')) setAba('capacete');
+    const classe = id.split(':')[0] as PecaDoTraje | 'capacete';
+    if (classe === 'capacete' || PECAS_DO_TRAJE.includes(classe)) {
+      setAba('capacete');
+      setDoTraje(classe);
+    }
     const acao = acaoDoItem(id, agora, equipe, spec);
     if (acao) despachar(acao);
   }
@@ -408,24 +434,61 @@ function Editor({
           />
         )}
         {aba === 'capacete' && (
-          <FilaDeItens rotulo={t.capacete}>
-            <Carta
-              nome={t.capaceteDoPiloto}
-              detalhe={t.gratis}
-              ativa={agora.capacete === null}
-              aoTocar={() => despachar({ tipo: 'capacete', capacete: null })}
-            >
-              <FotoDoCapacete chave={doPiloto.chave} className={styles.desenho} />
-            </Carta>
-            {itens.capacetes.map((item) => (
-              <CartaDoItem
-                key={item.id}
-                item={item}
-                ativa={agora.capacete === item.chave}
-                aoTocar={() => usarItem(item)}
-              />
-            ))}
-          </FilaDeItens>
+          <>
+            <div className={styles.doPiloto} role="group" aria-label={t.capacete}>
+              {(['capacete', ...PECAS_DO_TRAJE] as const).map((parte) => (
+                <button
+                  key={parte}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={doTraje === parte}
+                  onClick={() => setDoTraje(parte)}
+                >
+                  {t.pecasDoPiloto[parte]}
+                </button>
+              ))}
+            </div>
+            <FilaDeItens rotulo={t.pecasDoPiloto[doTraje]}>
+              {doTraje === 'capacete' ? (
+                <Carta
+                  nome={t.capaceteDoPiloto}
+                  detalhe={t.gratis}
+                  ativa={agora.capacete === null}
+                  aoTocar={() => despachar({ tipo: 'capacete', capacete: null })}
+                >
+                  <FotoDoCapacete chave={doPiloto.chave} className={styles.desenho} />
+                </Carta>
+              ) : (
+                <Carta
+                  nome={t.deSempre}
+                  detalhe={t.gratis}
+                  ativa={!trajeDeTexto(agora.traje)[doTraje]}
+                  aoTocar={() =>
+                    despachar({
+                      tipo: 'traje',
+                      traje: trajeParaTexto({ ...trajeDeTexto(agora.traje), [doTraje]: '' }),
+                    })
+                  }
+                >
+                  <span className={`${styles.desenho} ${styles.deSempre}`} aria-hidden="true">
+                    ↺
+                  </span>
+                </Carta>
+              )}
+              {(doTraje === 'capacete' ? itens.capacetes : itens.traje[doTraje]).map((item) => (
+                <CartaDoItem
+                  key={item.id}
+                  item={item}
+                  ativa={
+                    (doTraje === 'capacete'
+                      ? agora.capacete
+                      : trajeDeTexto(agora.traje)[doTraje]) === item.chave
+                  }
+                  aoTocar={() => usarItem(item)}
+                />
+              ))}
+            </FilaDeItens>
+          </>
         )}
         {aba === 'colecao' && (
           <FilaDeItens rotulo={t.colecao}>
@@ -436,6 +499,9 @@ function Editor({
                 ativa={
                   item.id === `pintura:${agora.pintura}` ||
                   item.id === `capacete:${agora.capacete}` ||
+                  Object.entries(trajeDeTexto(agora.traje)).some(
+                    ([parte, nome]) => item.id === `${parte}:${nome}`,
+                  ) ||
                   camadas.some(({ arte }) => `decalque:${arte}` === item.id) ||
                   `acabamento:${suaPinturaDeTexto(agora.pintura)?.acabamento}` === item.id
                 }

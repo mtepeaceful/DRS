@@ -1,5 +1,6 @@
 import { decalquesSchema } from './decalques.js';
 import { textoDoCapaceteSchema } from './capacete.js';
+import { textoDoTrajeSchema } from './traje.js';
 import { textoDoKitSchema } from './kit.js';
 import { nomeDaPinturaLimpo, pinturaGuardavel } from './sua-pintura.js';
 import { z } from 'zod';
@@ -657,6 +658,7 @@ export const carroMontadoSchema = z.object({
   kit: textoDoKitSchema.optional(),
   /** O capacete ganho nos baús (sem ele: o do piloto do carro); só visual. */
   capacete: textoDoCapaceteSchema.optional(),
+  traje: textoDoTrajeSchema.optional(),
   /** Montado no god mode: qualquer peça, sem olhar o nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),
   /** O acerto para a corrida (asa, altura e suspensão), feito na aba Acerto da garagem. */

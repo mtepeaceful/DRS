@@ -63,6 +63,7 @@ export * from './categorias.js';
 export * from './veiculos.js';
 export * from './kit.js';
 export * from './capacete.js';
+export * from './traje.js';
 export * from './recompensas.js';
 export * from './premios.js';
 export * from './piloto.js';

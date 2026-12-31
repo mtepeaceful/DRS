@@ -65,6 +65,7 @@ export interface NovaCorrida {
    * 28/29 = defesa automática: passar depende só da velocidade; carro sem ordens cai para o fundo.
    * 30/31 = chuva que para: a equipe avisa antes, a chuva pode parar e a pista seca aos poucos.
    * 32/33 = pit lane completo: a parada custa ~20 s e o furo vira uma volta lenta e uma parada.
+   * 34/35 = combustível: tanque único para a corrida toda; o kart perde a bateria e o Overtake.
    * Os pares são da corrida sozinho; os ímpares a partir do 5, da sala.
    */
   versao:
@@ -100,7 +101,9 @@ export interface NovaCorrida {
     | 30
     | 31
     | 32
-    | 33;
+    | 33
+    | 34
+    | 35;
   /** O clima escolhido (versão 3). */
   clima?: EscolhaDeClima | null;
   circuito: string;

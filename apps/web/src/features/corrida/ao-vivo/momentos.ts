@@ -37,6 +37,7 @@ const SO_DE_PERTO = new Set<EventoAoVivo['tipo']>([
   'parada',
   'peca',
   'bateria',
+  'combustivel',
   'bandeira-azul',
 ]);
 

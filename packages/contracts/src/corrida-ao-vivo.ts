@@ -87,6 +87,9 @@ import {
   RITMO_DO_PNEU,
   ritmoDoCarro,
   saldoRealista,
+  COMBUSTIVEL,
+  gastoDeCombustivel,
+  semEletrico,
   SEGUNDOS_POR_PONTO,
   SEM_ORDENS,
   type SituacaoDoIncidente,
@@ -210,6 +213,10 @@ interface Piloto {
   recarga: number;
   motor: ModoDoMotor;
   semBateria: boolean;
+  /** Kart com as regras do combustível: não tem bateria nem Overtake. */
+  semEletrico: boolean;
+  /** O tanque, em % (versões 34 e 35). */
+  combustivel: number;
   /** O pneu furou na volta passada: para no box no começo desta (versões 32 e 33). */
   furado: boolean;
   /** Eficiência da recarga (motor realista; 1 nos outros). */
@@ -257,6 +264,8 @@ export class CorridaAoVivo {
   readonly chuvaQuePara: boolean;
   /** Pit lane com o tempo inteiro e furo que termina numa parada (versões 32 e 33). */
   readonly pitCompleto: boolean;
+  /** Tanque único, e kart sem bateria (versões 34 e 35). */
+  readonly combustivel: boolean;
   private readonly tempo: TempoDaCorrida;
   protected readonly pilotos: Piloto[];
   protected ordem: number[] = [];
@@ -338,6 +347,7 @@ export class CorridaAoVivo {
     this.precisaParaPassar = this.pecasComCusto ? PECAS_COM_CUSTO.precisaParaPassar : 0.9;
     this.chuvaQuePara = this.defesaAutomatica && (pedido.chuvaQuePara ?? true);
     this.pitCompleto = this.chuvaQuePara && (pedido.pitCompleto ?? true);
+    this.combustivel = this.pitCompleto && (pedido.combustivel ?? true);
     const doTempo = [
       pedido.semente,
       pedido.circuito,
@@ -368,6 +378,8 @@ export class CorridaAoVivo {
         recarga: 0,
         motor: carro.motor,
         semBateria: false,
+        semEletrico: this.combustivel && semEletrico(carro.veiculo),
+        combustivel: 100,
         furado: false,
         eficiencia: this.realista ? eficienciaDaRecarga(carro.atributos.energia) : 1,
         dano: false,
@@ -739,6 +751,9 @@ export class CorridaAoVivo {
       composto: piloto.composto,
       desgaste: Math.round(piloto.desgaste),
       bateria: Math.max(0, Math.round((piloto.bateria / piloto.capacidade) * 100)),
+      ...(this.combustivel
+        ? { combustivel: Math.min(100, Math.max(0, Math.round(piloto.combustivel))) }
+        : {}),
       boosts: piloto.boosts,
       ...(this.recarrega && !this.temporada
         ? {
@@ -807,20 +822,24 @@ export class CorridaAoVivo {
   private ritmo(piloto: Piloto, clima: Clima) {
     const { atributos } = piloto.carro;
     // Motor realista: na reta, a parte elétrica (energia) vale quase metade.
-    const naReta = this.realista
-      ? {
-          ...atributos,
-          reta: retaComAsaAtiva(
-            atributos.reta * (1 - PARTE_ELETRICA) + atributos.energia * PARTE_ELETRICA,
-            this.asaAtiva,
-          ),
-        }
-      : atributos;
+    const naReta = piloto.semEletrico
+      ? atributos
+      : this.realista
+        ? {
+            ...atributos,
+            reta: retaComAsaAtiva(
+              atributos.reta * (1 - PARTE_ELETRICA) + atributos.energia * PARTE_ELETRICA,
+              this.asaAtiva,
+            ),
+          }
+        : atributos;
     const carro = ritmoDoCarro(naReta, pesosDeRitmo(this.pedido.circuito, clima));
     const { mods } = piloto;
     if (mods) {
       const { ritmo, chuva, pico } = mods.soma;
-      const bateria = piloto.bateria / piloto.capacidade;
+      const bateria = piloto.semEletrico
+        ? piloto.combustivel / 100
+        : piloto.bateria / piloto.capacidade;
       return (
         carro +
         ritmo +
@@ -974,6 +993,7 @@ export class CorridaAoVivo {
     return Boolean(
       this.realista &&
       piloto &&
+      !piloto.semEletrico &&
       piloto.tempo !== null &&
       volta >= 2 &&
       !(this.incidentes && (this.neutralizada(volta) || this.trocaLivre(volta))) &&
@@ -1074,7 +1094,8 @@ export class CorridaAoVivo {
 
     let motor: ModoDoMotor;
     if (this.temporada) {
-      motor = this.motorPelaBateria(indice, faltam);
+      motor = piloto.semEletrico ? 'normal' : this.motorPelaBateria(indice, faltam);
+      if (this.combustivel) motor = this.motorPeloTanque(indice, faltam, motor);
     } else {
       const sobra = piloto.bateria - this.gasto('normal') * faltam;
       motor =
@@ -1126,6 +1147,29 @@ export class CorridaAoVivo {
       box = pneuNovo;
     }
     return { box, motor, boost: boost && !neutra, ...duelo, ...comConserto };
+  }
+
+  /** Quanto do tanque este carro gasta numa volta neste modo. */
+  private gastoDoTanque({ semEletrico, mods }: Piloto, motor: ModoDoMotor) {
+    // No kart, quem poupa bateria poupa o tanque.
+    const cuidado = semEletrico ? (mods?.vezes.bateria ?? 1) : 1;
+    return gastoDeCombustivel(this.voltas, motor, semEletrico) * cuidado;
+  }
+
+  /** A equipe não deixa o tanque secar: só ataca com sobra, e poupa se vai faltar. */
+  private motorPeloTanque(indice: number, faltam: number, quer: ModoDoMotor): ModoDoMotor {
+    const piloto = this.pilotos[indice] as Piloto;
+    const normal = this.gastoDoTanque(piloto, 'normal');
+    const sobra = piloto.combustivel - normal * faltam;
+    const aMais = this.gastoDoTanque(piloto, 'ataque') - normal;
+    if (sobra < 0) return 'economico';
+    if (quer === 'ataque') return sobra >= aMais ? 'ataque' : 'normal';
+    if (!piloto.semEletrico || sobra < aMais) return quer;
+    // No kart, sem bateria para cuidar, a sobra do tanque vira ataque na briga e no fim.
+    const briga = (this.distanciaAteAFrente(indice) ?? 9) < 0.8;
+    const sorte = this.sorte(this.volta + 1, indice, 17)();
+    const noFim = faltam <= 3 && sobra >= aMais * faltam;
+    return (briga && sorte < 0.35) || noFim ? 'ataque' : quer;
   }
 
   /** A bateria que o carro ganha (ou perde) numa volta neste modo (regras da temporada). */
@@ -1509,6 +1553,10 @@ export class CorridaAoVivo {
           piloto.capacidade,
           piloto.bateria + piloto.capacidade * (neutra === 'sc' ? 0.12 : 0.08),
         );
+        if (this.combustivel) {
+          piloto.combustivel -=
+            this.gastoDoTanque(piloto, 'normal') * COMBUSTIVEL.neutralizado[neutra];
+        }
       } else {
         tempo +=
           circuito.tempoDaVolta +
@@ -1528,7 +1576,18 @@ export class CorridaAoVivo {
         piloto.desgaste +=
           piloto.gastoDoJogo *
           this.naPista(volta, (c) => this.desgastePorVolta(piloto, piloto.composto, c));
-        if (this.realista) {
+        if (this.combustivel) {
+          const gasto = this.gastoDoTanque(piloto, piloto.motor);
+          const tinha = piloto.combustivel;
+          piloto.combustivel = Math.max(0, tinha - gasto);
+          if (tinha < gasto) {
+            tempo += COMBUSTIVEL.perda * (1 - tinha / gasto);
+            if (tinha > 0) eventos.push({ volta, tipo: 'combustivel', carro: indice });
+          }
+        }
+        if (piloto.semEletrico) {
+          piloto.bateria = piloto.capacidade;
+        } else if (this.realista) {
           piloto.bateria = Math.min(
             piloto.capacidade,
             piloto.bateria +
@@ -2873,10 +2932,13 @@ export class CorridaAoVivo {
         const defensor = frente.piloto;
         const habilidade =
           (1 - (atacante.notas.ataque - 50) / 150) * (1 + (defensor.notas.ataque - 50) / 250);
-        const ajuda = naHora
-          ? PECAS_COM_CUSTO.ajudaDoOvertake *
-            Math.min(1, carro.ligado / OVERTAKE_NA_HORA.ajudaCheia)
-          : 0;
+        // O kart não tem Overtake: o que ajuda quem vem atrás é o vácuo.
+        const ajuda = atacante.semEletrico
+          ? COMBUSTIVEL.vacuoDoKart
+          : naHora
+            ? PECAS_COM_CUSTO.ajudaDoOvertake *
+              Math.min(1, carro.ligado / OVERTAKE_NA_HORA.ajudaCheia)
+            : 0;
         const naReta = zona === 0;
         const sorte = this.sorte(volta, carro.indice, 81 + zona)();
         // O atacante reage à defesa: vai pelo lado livre (por fora é mais difícil).

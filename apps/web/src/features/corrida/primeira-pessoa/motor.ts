@@ -175,7 +175,7 @@ import {
   planoDoColega,
   SESSOES,
 } from './corrida3d';
-import { RPM_MAX, RPM_SOBE, marchaCerta, rpmDe } from './cambio';
+import { RPM_MAX, RPM_SOBE, marchaCerta, rpmDe, rpmDoKart } from './cambio';
 import {
   atualizarEtiquetas,
   atualizarTorre,
@@ -520,12 +520,16 @@ for (const ev of ['pointermove', 'pointerdown', 'keydown'] as const)
 acordarHud();
 const hud = document.getElementById('hud')!;
 let marcha = 1;
+/** Kart: sem marchas e sem bateria no painel. */
+const UMA_MARCHA = veiculoDoModelo(MEU_MODELO).categoria === 'KART';
+const rpmAgoraDe = (kmh: number) => (UMA_MARCHA ? rpmDoKart(kmh) : rpmDe(kmh, marcha));
 let trocando = 0;
 /** Tranco da troca de marcha (1 na hora da troca, some em ~0,2 s). */
 let tranco = 0;
 let gLong = 0;
 let cabeca = 0;
 function cambio(kmh: number, dt: number) {
+  if (UMA_MARCHA) return;
   trocando = Math.max(0, trocando - dt);
   if (trocando > 0) return;
   if (marcha < 8 && rpmDe(kmh, marcha) > RPM_SOBE) {
@@ -539,6 +543,7 @@ function cambio(kmh: number, dt: number) {
 }
 /** A marcha é a da simulação; daqui sai só o tranco da troca. */
 function acompanharCambio(nova: number, dt: number) {
+  if (UMA_MARCHA) return;
   trocando = Math.max(0, trocando - dt);
   if (nova === marcha) return;
   if (nova > marcha) tranco = 1;
@@ -553,7 +558,7 @@ function pintarTela(c: Carro, kmh: number, limitador: boolean) {
   const g = c.tela.ctx;
   g.fillStyle = limitador ? '#0a1a3a' : '#05070a';
   g.fillRect(0, 0, 256, 128);
-  const rpm = rpmDe(kmh, marcha);
+  const rpm = rpmAgoraDe(kmh);
   for (let k = 0; k < 15; k += 1) {
     const aceso = limitador ? Math.floor(decorrido * 6) % 2 === 0 : rpm > 9000 + k * 200;
     g.fillStyle = aceso
@@ -570,7 +575,11 @@ function pintarTela(c: Carro, kmh: number, limitador: boolean) {
   g.fillStyle = '#f5c400';
   g.font = 'bold 84px system-ui, sans-serif';
   g.textAlign = 'center';
-  g.fillText(limitador ? 'L' : trocando > 0 ? '' : kmh < 1 ? 'N' : String(marcha), 128, 108);
+  g.fillText(
+    limitador ? 'L' : UMA_MARCHA || trocando > 0 ? '' : kmh < 1 ? 'N' : String(marcha),
+    128,
+    108,
+  );
   g.fillStyle = '#ffffff';
   g.font = 'bold 30px system-ui, sans-serif';
   g.textAlign = 'left';
@@ -2120,7 +2129,7 @@ function quadro(agora: number) {
   arfagem +=
     ((calmo ? 0 : Math.max(-0.04, Math.min(0.03, aceleracao * 0.0012))) - arfagem) *
     Math.min(1, dt * 4);
-  const rpmAgora = rpmDe(kmh, marcha) / RPM_MAX;
+  const rpmAgora = rpmAgoraDe(kmh) / RPM_MAX;
   giro += dt * (20 + 45 * rpmAgora);
   // Vibração do motor: cresce com o giro (não só com a velocidade).
   const tremor =
@@ -2238,12 +2247,13 @@ function quadro(agora: number) {
   // Por último: o volante já está onde a corrida (ou a parada no box) o deixou.
   for (const c of todos) moverMaos(c, camera.position, dt, c === eu ? marcha : undefined);
 
-  const rpm = rpmDe(kmh, marcha);
+  const rpm = rpmAgoraDe(kmh);
   escrever('kmh', String(Math.round(kmh)));
   escrever('rpm', String(Math.round(rpm / 50) * 50));
   medida('ers', '--ers', Math.max(0, Math.min(1, (bateria ?? 0) / 100)));
-  esconder('ers', bateria === null);
-  esconder('ers-texto', bateria === null);
+  esconder('ers', bateria === null || UMA_MARCHA);
+  esconder('ers-texto', bateria === null || UMA_MARCHA);
+  esconder('marcha', UMA_MARCHA);
   escrever('marcha', limitador ? 'L' : kmh < 1 ? 'N' : String(marcha));
   medida('leds', '--rpm', Math.max(0, Math.min(1, (rpm - 9000) / (RPM_MAX - 9000))));
   el('asa').classList.toggle('aberta', asaAberta);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { semEletrico } from './corrida-regras.js';
 import { CorridaAoVivo } from './corrida-ao-vivo.js';
 import { type PedidoDaCorridaAoVivo } from './corrida-formatos.js';
 import { sorteDaSemente } from './corrida-largada.js';
@@ -430,7 +431,9 @@ export class Classificacao {
     let anulada: boolean;
     if (jogando) {
       const freada = efeitoDaFreada(acao?.freada ?? null);
-      tempo += efeitoDaBateria(circuito.id, acao?.bateria ?? null) + freada.tempo;
+      // No kart não há bateria para soltar: vale o mesmo que sem ninguém no volante.
+      const bateria = semEletrico(this.pedido.carros[indice]?.veiculo) ? null : (acao?.bateria ?? null);
+      tempo += efeitoDaBateria(circuito.id, bateria) + freada.tempo;
       anulada = freada.anulada;
     } else {
       // Os outros pilotos: bateria e freada pela sorte; quem erra mais perde mais voltas.

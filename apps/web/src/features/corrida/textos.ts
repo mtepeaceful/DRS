@@ -76,11 +76,11 @@ export const TEXTOS_DA_CORRIDA = {
       chuva: { nome: 'Chuva', descricao: 'Para chuva forte. Fora dela, lento e gasta rápido.' },
     } satisfies Record<Composto, { nome: string; descricao: string }>,
     motor: {
-      economico: { nome: 'Econômico', descricao: 'Mais lento, poupa bateria e quebra menos.' },
+      economico: { nome: 'Econômico', descricao: 'Mais lento, gasta menos e quebra menos.' },
       normal: { nome: 'Normal', descricao: 'O equilíbrio.' },
       ataque: {
         nome: 'Ataque',
-        descricao: 'Mais rápido, mas gasta a bateria e arrisca quebrar.',
+        descricao: 'Mais rápido, mas gasta mais e arrisca quebrar.',
       },
     } satisfies Record<ModoDoMotor, { nome: string; descricao: string }>,
     tamanhos: {
@@ -113,6 +113,8 @@ export const TEXTOS_DA_CORRIDA = {
           return `${nome(evento.carro)} liga o Overtake Mode: motor elétrico em 100%, por 11 s.`;
         case 'parada':
           return `${nome(evento.carro)} para no box e põe pneu ${COMPOSTO_PT[evento.composto ?? 'duro']}${evento.lenta ? ': parada lenta, pneu preso' : ''}${evento.espera ? `, esperou ${evento.espera.toFixed(1)} s o colega` : ''}${evento.conserto ? ', e conserta as peças' : ''}.`;
+        case 'combustivel':
+          return `${nome(evento.carro)} fica sem combustível e perde ritmo.`;
         case 'bateria':
           return `${nome(evento.carro)} fica sem bateria: o motor elétrico corta nas retas (clipping).`;
         case 'peca':
@@ -256,6 +258,8 @@ export const TEXTOS_DA_CORRIDA = {
           return `${nome(evento.carro)} turns on Overtake Mode: electric motor at 100%, for 11 s.`;
         case 'parada':
           return `${nome(evento.carro)} pits for ${COMPOSTO_EN[evento.composto ?? 'duro']} tyres${evento.lenta ? ': slow stop, stuck wheel' : ''}${evento.espera ? `, waited ${evento.espera.toFixed(1)} s for the team-mate` : ''}${evento.conserto ? ', with repairs' : ''}.`;
+        case 'combustivel':
+          return `${nome(evento.carro)} runs out of fuel and loses pace.`;
         case 'bateria':
           return `${nome(evento.carro)} is out of battery: the electric motor cuts out on the straights (clipping).`;
         case 'peca':

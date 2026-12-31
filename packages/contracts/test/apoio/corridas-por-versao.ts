@@ -21,7 +21,7 @@ import { hash } from './hash.js';
  * As versões com o motor realista. Cada número é o da corrida sozinha; a sala
  * usa o seguinte (13, 15…) com as mesmas regras. Versão nova entra aqui.
  */
-export const VERSOES_REALISTAS = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32] as const;
+export const VERSOES_REALISTAS = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34] as const;
 
 const VOLTAS = 15;
 
@@ -44,6 +44,7 @@ export function regrasDaVersao(versao: number): Partial<PedidoDaCorridaAoVivo> {
     overtakeDaquiParaFrente: versao >= 28,
     chuvaQuePara: versao >= 30,
     pitCompleto: versao >= 32,
+    combustivel: versao >= 34,
   };
 }
 

@@ -128,6 +128,11 @@ export const estadoDoCarroSchema = z.object({
   desgaste: z.number().int(),
   /** Bateria, em %. */
   bateria: z.number().int(),
+  /**
+   * O que resta no tanque, em % (versões 34 e 35). Quem tem este campo e corre de
+   * kart não tem bateria: ela fica em 100.
+   */
+  combustivel: z.number().int().min(0).max(100).optional(),
   boosts: z.number().int(),
   /** Quanto o boost já recarregou, em % (100 = pronto). Só nas corridas com recarga. */
   recargaDoBoost: z.number().int().min(0).max(100).optional(),
@@ -171,6 +176,7 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'ultrapassagem',
   'parada',
   'bateria',
+  'combustivel',
   'quebra',
   'chuva',
   'chuva-vem',
@@ -490,6 +496,12 @@ export interface PedidoDaCorridaAoVivo {
    * trocavam o pneu furado na mesma volta).
    */
   pitCompleto?: boolean | undefined;
+  /**
+   * Tanque único, sem reabastecer (com o pit lane completo): o modo do motor gasta
+   * mais ou menos combustível, e quem fica sem perde ritmo. O kart não tem bateria nem
+   * Overtake: só o tanque (padrão: sim; as versões até 33 não têm combustível).
+   */
+  combustivel?: boolean | undefined;
   /**
    * Os carros de quem joga, pelo índice: sem ordens por algumas voltas, eles
    * caem para o fundo (sem isto, como nas versões até 27, ninguém cai).

@@ -1,3 +1,4 @@
+import { type VeiculoId, VEICULOS } from './veiculos.js';
 import type { Clima } from './corrida-clima.js';
 import type { CarroNaLargada } from './corrida-formatos.js';
 import {
@@ -203,6 +204,44 @@ export function saldoRealista(
   const normal = 2.2 + 20 * frenagem + 40 * reta;
   const gasto = motor === 'economico' ? normal - 10 : motor === 'ataque' ? normal + 15 : normal;
   return recarga * eficienciaDaRecarga(energia) - gasto * cuidado;
+}
+
+/**
+ * O tanque (versões 34 e 35): um só para a corrida toda, sem reabastecer. No
+ * Normal ele chega ao fim com uma sobra pequena (maior no kart); no Ataque
+ * gasta mais e no Econômico menos. Sem combustível, o carro perde ritmo.
+ */
+export const COMBUSTIVEL = {
+  /** Quanto a mais o tanque tem, além de uma corrida inteira no Normal. */
+  sobra: { kart: 0.15, outros: 0.05 },
+  gasto: { economico: 0.8, normal: 1, ataque: 1.25 } satisfies Record<ModoDoMotor, number>,
+  /** Atrás do safety car e no VSC gasta menos. */
+  neutralizado: { sc: 0.4, vsc: 0.5 },
+  /** Uma volta inteira sem combustível perde isto (s). */
+  perda: 2.5,
+  /** Sem Overtake, o kart passa com a ajuda do vácuo (s a menos para passar). */
+  vacuoDoKart: 0.2,
+} as const;
+
+/** O kart não tem bateria nem Overtake (nas corridas com combustível). */
+export const semEletrico = (veiculo: VeiculoId | undefined) =>
+  veiculo !== undefined && VEICULOS[veiculo].categoria === 'KART';
+
+/** Quanto (em % do tanque) uma volta neste modo gasta. */
+export function gastoDeCombustivel(voltas: number, motor: ModoDoMotor, kart: boolean) {
+  const { gasto, sobra } = COMBUSTIVEL;
+  return (100 / (voltas * (1 + (kart ? sobra.kart : sobra.outros)))) * gasto[motor];
+}
+
+/**
+ * Quantas voltas sobram (ou faltam, se negativo) no tanque se a pessoa seguir
+ * neste modo até o fim.
+ */
+export function sobraDeCombustivel(
+  { combustivel, motor }: { combustivel: number; motor: ModoDoMotor },
+  { voltas, faltam, kart }: { voltas: number; faltam: number; kart: boolean },
+) {
+  return combustivel / gastoDeCombustivel(voltas, motor, kart) - faltam;
 }
 
 /** Clipping: perde de 1 a 2 s na volta, pelo tanto que faltou de carga. */

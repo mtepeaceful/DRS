@@ -1948,7 +1948,17 @@ describe('corridas ao vivo', () => {
     for (let vez = 0; vez < 12; vez += 1) {
       sorteio = 0.05 + vez * 0.07;
       comPontos(299);
-      const { fim } = await correr(cookie, { ...largada, modo: 'valendo' });
+      // Com ordens a cada volta: quem não manda nada cai para o fundo do grid.
+      const { id } = (await postar('/corridas', { ...largada, modo: 'valendo' }, cookie)).json();
+      const sair = { sair: true, pneu: 'novo', vacuo: null };
+      for (let chance = 0; chance < 6; chance += 1) {
+        await postar(`/corridas/${id}/classificacao`, { decisao: sair }, cookie);
+      }
+      for (let volta = 0; volta < VOLTAS; volta += 1) {
+        const motor = volta % 2 ? 'normal' : 'ataque';
+        await postar(`/corridas/${id}/volta`, { decisao: { ...decisao, motor } }, cookie);
+      }
+      const { fim } = (await postar(`/corridas/${id}/fim`, {}, cookie)).json();
       if (!fim.venceu) {
         expect(fim.subiuDeLiga).toBeUndefined();
         continue;
@@ -2471,7 +2481,7 @@ describe('corridas ao vivo', () => {
     await postar(`/corridas/${id}/volta`, { decisao }, cookie);
     const [guardada] = corridas.emAndamentoPorUsuario.values();
     const dados = guardada?.dados as { versao?: number };
-    expect(dados.versao).toBe(32);
+    expect(dados.versao).toBe(34);
 
     // As guardadas antes da chuva que para não diziam a versão.
     delete dados.versao;

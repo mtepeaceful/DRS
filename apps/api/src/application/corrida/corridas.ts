@@ -236,12 +236,12 @@ function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
 
 /** Uma corrida acontecendo: fica na memória do servidor, com a semente em segredo. */
 /** O motor das corridas novas, sozinho (ver NovaCorrida.versao). */
-const VERSAO_SOZINHO = 32;
+const VERSAO_SOZINHO = 34;
 
 interface Sessao {
   id: string;
   /** O motor com que largou: a corrida pausada antes de uma atualização continua no dela. */
-  versao: 28 | 30 | typeof VERSAO_SOZINHO;
+  versao: 28 | 30 | 32 | typeof VERSAO_SOZINHO;
   usuarioId: string;
   tipo: TipoDeCorrida;
   circuito: CircuitoDaCorrida;
@@ -376,6 +376,7 @@ export class Corridas {
       jogadores: [0],
       chuvaQuePara: sessao.versao >= 30,
       pitCompleto: sessao.versao >= 32,
+      combustivel: sessao.versao >= 34,
     };
   }
 
@@ -2252,7 +2253,8 @@ export class Corridas {
       guardada.versao === 27 ||
       guardada.versao === 29 ||
       guardada.versao === 31 ||
-      guardada.versao === 33
+      guardada.versao === 33 ||
+      guardada.versao === 35
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -2278,7 +2280,8 @@ export class Corridas {
       guardada.versao === 26 ||
       guardada.versao === 28 ||
       guardada.versao === 30 ||
-      guardada.versao === 32
+      guardada.versao === 32 ||
+      guardada.versao === 34
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -2311,6 +2314,7 @@ export class Corridas {
                 defesaAutomatica: guardada.versao >= 28,
                 chuvaQuePara: guardada.versao >= 30,
                 pitCompleto: guardada.versao >= 32,
+                combustivel: guardada.versao >= 34,
                 overtakeDaquiParaFrente: guardada.versao >= 28,
                 ...(guardada.versao >= 28 ? { jogadores: [0] } : {}),
                 ...largadaDoReplay(guardada.largada),
@@ -2459,7 +2463,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 33,
+            versao: 35,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -2568,6 +2572,7 @@ export class Corridas {
         defesaAutomatica: guardada.versao >= 29,
         chuvaQuePara: guardada.versao >= 31,
         pitCompleto: guardada.versao >= 33,
+        combustivel: guardada.versao >= 35,
         overtakeDaquiParaFrente: guardada.versao >= 29,
         ...(guardada.versao >= 29 ? { jogadores } : {}),
         ...largadaDoReplay(guardada.largada),

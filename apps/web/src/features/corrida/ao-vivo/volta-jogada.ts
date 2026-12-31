@@ -60,8 +60,11 @@ export class VoltaJogada {
   constructor(
     private readonly circuito: string,
     private readonly volta: { readonly abre: number; readonly tempo: number },
+    /** O kart não tem bateria: só a freada. */
+    semBateria = false,
   ) {
     this.pontos = pontosDaVolta(circuito);
+    if (semBateria) this.bateria = null;
   }
 
   private onde(t: number) {

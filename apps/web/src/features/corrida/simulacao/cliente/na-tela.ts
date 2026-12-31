@@ -39,6 +39,7 @@ export function abrirSimulacao({
         comprimento: comprimento * METROS_POR_UNIDADE,
         largura: largura * METROS_POR_UNIDADE,
       },
+      marchaUnica: carros[0]?.veiculo?.categoria === 'KART',
       pilotos: carros.map(({ modificadores }) => modificadores ?? null),
     });
   } catch {

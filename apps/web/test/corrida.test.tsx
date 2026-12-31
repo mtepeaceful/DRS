@@ -130,9 +130,11 @@ describe('corrida de treino', () => {
       await screen.findByRole('img', { name: new RegExp(`Mapa de ${pista}`) }, { timeout: 8000 }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: /Box: macio/ })).toBeVisible();
-    // Regras de 2026: sem DRS (a asa ativa é sozinha); para passar, o Overtake Mode.
+    // No kart não há DRS, Overtake nem bateria: só o combustível.
     expect(screen.queryByRole('button', { name: /DRS/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /Ligar Overtake/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Ligar Overtake/ })).toBeNull();
+    expect(screen.getAllByText('Combustível').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Bateria')).toBeNull();
     await waitFor(() =>
       expect(
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),

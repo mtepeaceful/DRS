@@ -1583,6 +1583,11 @@ kbd {
     gap: 0.5rem;
   }
 
+  /* Kart: sem o botão de ultrapassar, os dois dividem a barra. */
+  .barraDoCelular:not(:has(.ultrapassar)) {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .barraDoCelular > button {
     display: flex;
     flex-direction: column;

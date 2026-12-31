@@ -284,7 +284,7 @@ export class SimulacaoDaCorrida {
     const r = this.referencia.em(carro, t);
     const lado = this.ladoPedido(carro, r.distancia, r);
     const kmh = r.velocidade * 3.6;
-    const cambio = { marcha: 1, espera: 0 };
+    const cambio = { marcha: 1, espera: 0, unica: this.prova.marchaUnica ?? false };
     for (let k = 0; k < 8; k += 1) {
       cambio.espera = 0;
       if (!trocarMarcha(cambio, kmh, 0)) break;
@@ -855,7 +855,7 @@ export class SimulacaoDaCorrida {
       bloco[i + CAMPO.throttle] = c.pedais.throttle;
       bloco[i + CAMPO.brake] = c.pedais.brake;
       bloco[i + CAMPO.gear] = c.cambio.marcha;
-      bloco[i + CAMPO.rpm] = giroDoMotor(kmh, c.cambio.marcha);
+      bloco[i + CAMPO.rpm] = giroDoMotor(kmh, c.cambio.marcha, c.cambio.unica);
       bloco[i + CAMPO.slipRatio] = c.slipRatio;
       bloco[i + CAMPO.slipAngle] = c.traseira.slipAngle;
       bloco[i + CAMPO.bateria] = c.bateria;

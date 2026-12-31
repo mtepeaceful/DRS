@@ -923,3 +923,8 @@
   place-items: center;
   font-size: 2.4rem;
 }
+
+.nomeDaPintura small {
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+}

@@ -87,6 +87,9 @@ export function RenomearCarro({ nome: atual, aoRenomear, aoFechar }: Props) {
           autoComplete="off"
           onChange={(evento) => setNome(evento.target.value)}
         />
+        <small className={styles.contagem} aria-hidden="true">
+          {nome.length}/30
+        </small>
         {erro && (
           <p className={styles.motivo} role="alert">
             {erro}

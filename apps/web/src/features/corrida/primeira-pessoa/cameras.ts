@@ -7,6 +7,7 @@ import { criarOrbita } from './orbita';
 import { DA_TELA, INGLES, q } from './contexto';
 import { MEU_MODELO } from './corrida3d';
 import { renderer } from './cena';
+import { coresVivasLigadas, usarCoresVivas } from './cores-vivas';
 import {
   escolhaDaCorrida,
   escolherNivelDaCorrida,
@@ -175,6 +176,16 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
       location.replace(url);
     });
     barra.append(graficos);
+    const vivas = document.createElement('button');
+    vivas.type = 'button';
+    vivas.id = 'cores-vivas';
+    vivas.textContent = INGLES ? 'Vivid colors' : 'Cores vivas';
+    vivas.setAttribute('aria-pressed', String(coresVivasLigadas()));
+    vivas.addEventListener('click', () => {
+      usarCoresVivas(!coresVivasLigadas());
+      vivas.setAttribute('aria-pressed', String(coresVivasLigadas()));
+    });
+    barra.append(vivas);
     trocarCamera(CAMERA === 'cima' ? 'livre' : CAMERA);
     if (q.get('camera') === 'cima') CAMERA = 'cima';
   }

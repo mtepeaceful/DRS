@@ -118,6 +118,22 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
       });
       barra.insertBefore(botao, document.getElementById('foco-antes'));
     }
+    // Aproximar e afastar sem roda nem pinça: vale para a câmera livre.
+    for (const [sinal, fator, rotulo] of [
+      ['+', 0.8, INGLES ? 'Zoom in' : 'Aproximar'],
+      ['−', 1.25, INGLES ? 'Zoom out' : 'Afastar'],
+    ] as const) {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = sinal;
+      botao.setAttribute('aria-label', rotulo);
+      botao.addEventListener('click', () => {
+        escolhaDeCamera.avisar();
+        if (CAMERA !== 'livre') trocarCamera('livre');
+        orbita.aproximar(fator);
+      });
+      barra.insertBefore(botao, document.getElementById('foco-antes'));
+    }
     const antes = document.getElementById('foco-antes');
     const depois = document.getElementById('foco-depois');
     antes?.addEventListener('click', () => focoDaCamera.focarProximo(-1));

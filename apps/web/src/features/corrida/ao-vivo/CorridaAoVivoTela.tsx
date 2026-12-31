@@ -350,6 +350,8 @@ const TEXTOS = {
     esperandoSala: 'Esperando os outros jogadores…',
     sairDaSala: 'Sair da corrida',
     primeiraPessoa: 'Visão 3D',
+    telaCheia: 'Tela cheia',
+    sairDaTelaCheia: 'Sair da tela cheia',
     primeiraPessoaDica:
       'Mostra esta corrida em 3D, no mesmo tempo: câmera livre 360° em volta do carro ou de dentro dele (beta).',
     voltarAo2d: 'Visão 2D',
@@ -508,6 +510,8 @@ const TEXTOS = {
     esperandoSala: 'Waiting for the other players…',
     sairDaSala: 'Leave the race',
     primeiraPessoa: '3D view',
+    telaCheia: 'Full screen',
+    sairDaTelaCheia: 'Exit full screen',
     primeiraPessoaDica:
       'Shows this race in 3D, at the same time: free 360° camera around the car or from inside it (beta).',
     voltarAo2d: '2D view',
@@ -934,6 +938,8 @@ export function CorridaAoVivoTela({
   const telaDoPitPop = useRef<HTMLCanvasElement | null>(null);
   // A 1ª pessoa (3D) aparece no lugar da pista, no mesmo relógio do 2D.
   const [primeiraPessoa, setPrimeiraPessoa] = useState(false);
+  /** O 3D ocupando a tela inteira. */
+  const [ampliado, setAmpliado] = useState(false);
   const emPrimeiraPessoa = useRef(false);
   // O 3D fica montado (escondido) depois de carregar uma vez: a troca não recarrega tudo.
   const [montar3d, setMontar3d] = useState(false);
@@ -2266,6 +2272,22 @@ export function CorridaAoVivoTela({
   useEffect(() => {
     emPrimeiraPessoa.current = primeiraPessoa;
   }, [primeiraPessoa]);
+
+  // Quem sai da tela cheia pelo aparelho (Esc, gesto de voltar) também sai do modo ampliado.
+  useEffect(() => {
+    const aoMudar = () => {
+      if (!document.fullscreenElement) setAmpliado(false);
+    };
+    document.addEventListener('fullscreenchange', aoMudar);
+    return () => document.removeEventListener('fullscreenchange', aoMudar);
+  }, []);
+
+  function ampliar(ligado: boolean) {
+    setAmpliado(ligado);
+    // No iPhone não há tela cheia de elemento: o CSS cobre a janela do mesmo jeito.
+    if (ligado) void caixa.current?.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }
   // Fora do PC leve, o 3D já começa a carregar escondido logo depois que a corrida abre.
   useEffect(() => {
     if (voce === null || !pista || nivelDo3d() === 'leve') return;
@@ -2864,6 +2886,7 @@ export function CorridaAoVivoTela({
               aria-pressed={primeiraPessoa}
               onClick={() => {
                 setMontar3d(true);
+                ampliar(false);
                 setPrimeiraPessoa((valor) => !valor);
               }}
             >
@@ -2890,7 +2913,12 @@ export function CorridaAoVivoTela({
         />
       )}
 
-      <div ref={caixa} className={st.mapa} data-replay={trechoNaTela ? 'sim' : 'nao'}>
+      <div
+        ref={caixa}
+        className={st.mapa}
+        data-replay={trechoNaTela ? 'sim' : 'nao'}
+        data-ampliado={ampliado || undefined}
+      >
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
         {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
@@ -2921,6 +2949,11 @@ export function CorridaAoVivoTela({
             src={`/primeira-pessoa.html?de=tela&nivel=${nivelDaCorrida()}${locale.startsWith('en') ? '&lang=en' : ''}`}
             title={t.primeiraPessoaRotulo}
           />
+        )}
+        {primeiraPessoa && pronto3d && (
+          <button type="button" className={st.telaCheia} onClick={() => ampliar(!ampliado)}>
+            {ampliado ? t.sairDaTelaCheia : t.telaCheia}
+          </button>
         )}
         {primeiraPessoa && !pronto3d && (
           <p className={st.carregando3d} role="status">

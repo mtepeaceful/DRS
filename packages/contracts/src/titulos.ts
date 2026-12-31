@@ -14,6 +14,7 @@ export const TITULOS = [
   { id: 'titular', nivel: 10 },
   { id: 'estrela', nivel: 15 },
   { id: 'vip', feito: 'vip' },
+  { id: 'vip-lenda', feito: 'vip-6' },
   { id: 'campeao', nivel: 20 },
   { id: 'lenda', nivel: 30 },
   { id: 'colecionador', feito: 'dez-visuais' },
@@ -27,6 +28,8 @@ export const BORDAS = [
   { id: 'prata', nivel: 10 },
   { id: 'ouro', nivel: 15 },
   { id: 'vip', feito: 'vip' },
+  { id: 'vip-animada', feito: 'vip-3' },
+  { id: 'vip-lenda', feito: 'vip-6' },
   { id: 'diamante', nivel: 25 },
   { id: 'senna', feito: 'pintura-do-senna' },
 ] as const;
@@ -64,7 +67,11 @@ function cumpriu(feito: Feito, inventario: InventarioDTO) {
     case 'pintura-do-senna':
       return (colecao[COSMETICO_DO_SENNA] ?? 0) > 0;
     case 'vip':
-      return (inventario.vip ?? 0) > 0;
+      return (inventario.vip ?? 0) >= 1;
+    case 'vip-3':
+      return (inventario.vip ?? 0) >= 3;
+    case 'vip-6':
+      return (inventario.vip ?? 0) >= 6;
   }
 }
 
@@ -97,4 +104,10 @@ export function podeUsarVisual(
   return [TITULOS.find(({ id }) => id === titulo), BORDAS.find(({ id }) => id === borda)].every(
     (item) => item !== undefined && liberado(item, nivel, inventario),
   );
+}
+
+/** O melhor título e a melhor borda de um nível do VIP. */
+export function visualDoVip(nivel: number): VisualDoPerfilDTO {
+  if (nivel >= 6) return { titulo: 'vip-lenda', borda: 'vip-lenda' };
+  return { titulo: 'vip', borda: nivel >= 3 ? 'vip-animada' : 'vip' };
 }

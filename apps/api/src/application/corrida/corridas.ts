@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  comBonusDoVip,
   type CarroMontadoDTO,
   type CarroNaCorrida,
   type CarroNaLargada,
@@ -1300,7 +1301,7 @@ export class Corridas {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
       const daCorrida = premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje, parte) : 0;
       const doRival = this.venceuORivalDoDia(sessao) ? (sessao.largada.bonusDoRival ?? 0) : 0;
-      const ganho = daCorrida + doRival + extra;
+      const ganho = comBonusDoVip(daCorrida + doRival + extra, atual.inventario.vip);
       const pontosGanhos =
         tipo === 'ranking'
           ? // Contra um piloto do computador, a corrida vale metade.
@@ -1330,7 +1331,9 @@ export class Corridas {
       await this.loja.alterar(rivalId, (atual) => ({
         carteira: {
           ...atual,
-          creditos: atual.creditos + premioDaCorrida('desafio', 1, 1, 0, parte),
+          creditos:
+            atual.creditos +
+            comBonusDoVip(premioDaCorrida('desafio', 1, 1, 0, parte), atual.inventario.vip),
         },
         resultado: null,
       }));
@@ -1532,7 +1535,7 @@ export class Corridas {
       (premiada && parte === 1 ? trofeusDaCorrida(posicao, abandonou) : 0) +
       (agora - antes) * TROFEUS_POR_NIVEL;
     const instante = this.relogio.agora().getTime();
-    await this.loja.somarCorrida(usuarioId, {
+    const pagos = await this.loja.somarCorrida(usuarioId, {
       creditos,
       contagem,
       trofeus,
@@ -1554,7 +1557,7 @@ export class Corridas {
       conquistas: [...porTipo.entries()].map(([tipo, valores]) => ({ tipo, ...valores })),
       combo: Math.max(1, ...conquistas.map((conquista) => conquista.combo)),
       xp,
-      creditos,
+      creditos: pagos,
       resultado: { xp: resultado },
       limpas,
       piloto: {
@@ -2494,7 +2497,10 @@ export class Corridas {
         const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
         const parte = parteDoTamanho(sala.voltas, voltasDaCorrida(sala.circuito, 'normal'));
         const ganho = premiada
-          ? premioDaCorrida('desafio', posicao, total, corridasHoje, parte)
+          ? comBonusDoVip(
+              premioDaCorrida('desafio', posicao, total, corridasHoje, parte),
+              atual.inventario.vip,
+            )
           : 0;
         const carteira = {
           ...atual,

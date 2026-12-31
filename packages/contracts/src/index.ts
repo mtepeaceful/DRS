@@ -40,6 +40,7 @@ export * from './modificadores.js';
 export * from './dificuldade.js';
 export * from './tokens.js';
 export * from './titulos.js';
+export * from './vip.js';
 export * from './trocas.js';
 export * from './economia-projetada.js';
 export * from './ficha-da-peca.js';

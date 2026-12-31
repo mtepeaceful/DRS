@@ -10,6 +10,8 @@ import {
   HORA,
   LIMITE_DE_CARROS,
   montarDaColecao,
+  premioDaMissao,
+  diaDaCorrida,
   oficinaVazia,
   semanaDoDesafio,
   TOKENS,
@@ -1223,26 +1225,34 @@ describe('garagem viciante', () => {
     expect(aberto.abertura.cartas.length).toBeGreaterThanOrEqual(15);
   });
 
-  it('o VIP se compra uma vez, com créditos, e já sai equipado', async () => {
+  it('o VIP sobe um nível por compra, até o sexto, e aumenta os créditos ganhos', async () => {
     const cookie = await entrar();
     const comprar = () => postar('/diario/vip', {}, cookie);
-    const usar = () => postar('/diario/visual', { titulo: 'vip', borda: 'vip' }, cookie);
 
-    expect((await usar()).json()).toMatchObject({ codigo: 'VISUAL_NAO_GANHO' });
     expect((await comprar()).json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
-    daConta().creditos = 20_100;
+    daConta().creditos = 15_100;
     expect((await comprar()).json()).toMatchObject({
-      carteira: {
-        creditos: 100,
-        inventario: {
-          vip: 1,
-          visual: { titulo: 'vip', borda: 'vip' },
-          colecao: { 'acabamento:perolado': 1 },
-        },
-      },
+      carteira: { creditos: 100, inventario: { vip: 1, visual: { titulo: 'vip', borda: 'vip' } } },
     });
-    expect((await comprar()).json()).toMatchObject({ codigo: 'JA_E_VIP' });
-    expect((await usar()).statusCode).toBe(200);
+    daConta().creditos = 295_000;
+    for (let nivel = 2; nivel <= 6; nivel += 1) {
+      expect((await comprar()).json().carteira.inventario.vip).toBe(nivel);
+    }
+    expect(daConta().creditos).toBe(0);
+    expect((await comprar()).json()).toMatchObject({ codigo: 'VIP_NO_MAXIMO' });
+    expect(daConta().inventario.colecao).toMatchObject({
+      'acabamento:perolado': 1,
+      'acabamento:diamantado': 1,
+      'macacao:vip': 1,
+    });
+
+    const { diario } = daConta().inventario;
+    if (!diario) throw new Error('sem diário');
+    diario.premios = [{ ...premioDaMissao(diaDaCorrida(new Date()), 'top-10', Date.now()) }];
+    Object.assign(diario.premios[0] ?? {}, { creditos: 100 });
+    const recebido = (await postar('/diario/receber', {}, cookie)).json();
+    expect(recebido.recebido.creditos).toBe(130);
+    expect(recebido.carteira.creditos).toBe(130);
   });
 
   it('a roleta gasta o troféu de boas-vindas e o token já fica em uso', async () => {

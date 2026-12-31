@@ -17,6 +17,7 @@ export const ACABAMENTOS_DA_SUA_PINTURA = [
   'cromado',
   'iridescente',
   'perolado',
+  'diamantado',
 ] as const;
 
 export const DESENHOS_DA_SUA_PINTURA = [
@@ -53,6 +54,7 @@ const SIGLA_DO_ACABAMENTO: Record<AcabamentoDaSuaPintura, string> = {
   cromado: 'c',
   iridescente: 'i',
   perolado: 'r',
+  diamantado: 'd',
 };
 
 const SIGLA_DO_DESENHO: Record<DesenhoDaSuaPintura, string> = {

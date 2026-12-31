@@ -60,6 +60,7 @@ const NOMES: Record<string, { pt: string; en: string }> = {
   carbono: { pt: 'Carbono', en: 'Carbon' },
   att: { pt: 'AT&T', en: 'AT&T' },
   okx: { pt: 'OKX', en: 'OKX' },
+  vip: { pt: 'VIP', en: 'VIP' },
 };
 
 /** O nome e a classe de um cosmético que saiu do baú. */

@@ -89,6 +89,11 @@ function pintado(material: Material, paleta: Paleta): Material {
       copia.iridescenceIOR = 1.8;
       copia.iridescenceThicknessRange = [180, 720];
     }
+    if (acabamento === 'diamantado') {
+      copia.iridescence = 0.8;
+      copia.iridescenceIOR = 2.1;
+      copia.iridescenceThicknessRange = [300, 900];
+    }
     if (acabamento === 'perolado') {
       copia.iridescence = 0.45;
       copia.iridescenceIOR = 1.3;

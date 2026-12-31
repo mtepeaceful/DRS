@@ -27,6 +27,8 @@ import {
   MISSOES_CUMPRIDAS,
   nivelDoXp,
   comOsItensDoVip,
+  comBonusDoVip,
+  visualDoVip,
   nivelQueLibera,
   oficinaDe,
   painelDiario,
@@ -35,7 +37,7 @@ import {
   pegarPremioDoEvento,
   pilotoDe,
   PRECO_DO_DIAMANTE,
-  PRECO_DO_VIP,
+  PRECOS_DO_VIP,
   type PremioDoCheckIn,
   type RecebidoDTO,
   receberPremios,
@@ -295,13 +297,15 @@ export class ProgressaoDiaria {
       const pego = receberPremios(atual.inventario.diario, this.loja.agora(), id);
       if (!pego) throw erro('JA_RECEBEU', 'Esse prêmio já é seu.');
 
+      const creditos = comBonusDoVip(pego.creditos, atual.inventario.vip);
+
       const carteira: Carteira = {
         ...atual,
-        creditos: atual.creditos + pego.creditos,
+        creditos: atual.creditos + creditos,
         inventario: { ...atual.inventario, diario: pego.diario },
       };
       const resultado: Resultado = { carteira, abertura: null, premio: null, giro: null };
-      return { carteira, resultado: { resultado, ganho: pego } };
+      return { carteira, resultado: { resultado, ganho: { ...pego, creditos } } };
     });
 
     const xp = this.corridas
@@ -425,11 +429,13 @@ export class ProgressaoDiaria {
     });
   }
 
-  /** Compra o VIP com créditos; ele já sai equipado no perfil. */
+  /** Sobe um nível do VIP com créditos; o visual do nível já sai equipado. */
   comprarVip(usuarioId: string, { godMode }: Opcoes) {
     return this.agir(usuarioId, (atual) => {
-      if (atual.inventario.vip) throw erro('JA_E_VIP', 'Você já tem o VIP.');
-      const preco = godMode ? 0 : PRECO_DO_VIP;
+      const nivel = atual.inventario.vip ?? 0;
+      const valor = PRECOS_DO_VIP[nivel];
+      if (valor === undefined) throw erro('VIP_NO_MAXIMO', 'Seu VIP já está no nível máximo.');
+      const preco = godMode ? 0 : valor;
       if (atual.creditos < preco) throw semCreditos();
 
       return {
@@ -438,9 +444,9 @@ export class ProgressaoDiaria {
           creditos: atual.creditos - preco,
           inventario: {
             ...atual.inventario,
-            vip: 1,
-            colecao: comOsItensDoVip(atual.inventario.colecao),
-            visual: { titulo: 'vip', borda: 'vip' },
+            vip: nivel + 1,
+            colecao: comOsItensDoVip(atual.inventario.colecao, nivel + 1),
+            visual: visualDoVip(nivel + 1),
           },
         },
       };

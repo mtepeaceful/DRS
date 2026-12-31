@@ -109,8 +109,8 @@ const inventarioBaseSchema = z.object({
   colecao: z.record(z.string().max(60), z.number().int().min(1)).optional(),
   /** Os troféus e os tokens de piloto (sem ele: os de quem chega). */
   piloto: estadoDoPilotoSchema.optional(),
-  /** Quantos itens VIP a pessoa tem (contado, para poder ser trocado depois). */
-  vip: z.number().int().min(1).optional(),
+  /** O nível do VIP comprado (vip.ts); sem ele, não é VIP. */
+  vip: z.number().int().min(1).max(6).optional(),
   /** O título e a borda escolhidos para o perfil (titulos.ts confere). */
   visual: z.object({ titulo: z.string().max(30), borda: z.string().max(30) }).optional(),
   /** O que se vende sozinho ao sair do baú (sem ela: nada). */

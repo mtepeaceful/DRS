@@ -1,4 +1,3 @@
-import { NIVEL_VIP } from '@drs/contracts';
 import type { CSSProperties, ReactNode } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from '../oficina/cartas';
@@ -35,7 +34,7 @@ export function CartaDoItem({
       detalhe={item.gratis ? t.gratis : NOMES_DAS_RARIDADES[idioma][item.raridade]}
       cor={CORES_DAS_RARIDADES[item.raridade]}
       trancada={!item.tem}
-      cadeado={item.vip ? t.trancadoVip(NIVEL_VIP) : undefined}
+      cadeado={item.vip ? t.trancadoVip : undefined}
       ativa={ativa}
       aoTocar={aoTocar}
     >

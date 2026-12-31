@@ -79,7 +79,7 @@ describe('perfil aberto', () => {
 
   it('no próprio perfil, troca o título que já ganhou e vê como ganhar os outros', async () => {
     localStorage.setItem('drs:conectado', '1');
-    let inventario: Record<string, unknown> = { pecas: {}, bases: [] };
+    let inventario = { pecas: {}, bases: [] } as Parameters<typeof painelDiario>[0];
     const pedidos: unknown[] = [];
     const carteira = () => ({ creditos: 0, pontos: 0, godMode: false, inventario });
     servidor.use(

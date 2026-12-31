@@ -57,6 +57,7 @@ export type AcaoDiaria =
   | { acao: 'girar' }
   | { acao: 'token'; token: string | null; slot?: number }
   | { acao: 'atributo'; atributo: AtributoDoPiloto | null; quantos?: number }
+  | { acao: 'vip' }
   | { acao: 'visual'; visual: VisualDoPerfilDTO };
 
 function pedirAcao(acao: AcaoDiaria) {
@@ -73,6 +74,7 @@ function pedirAcao(acao: AcaoDiaria) {
       return pedir<RespostaDiariaDTO>('/diario/receber', { id: acao.id });
     case 'evento':
     case 'girar':
+    case 'vip':
       return pedir<RespostaDiariaDTO>(`/diario/${acao.acao}`, {});
     case 'token':
       return pedir<RespostaDiariaDTO>('/diario/token', { token: acao.token, slot: acao.slot });

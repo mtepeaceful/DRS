@@ -4,6 +4,7 @@ import { useTextos } from '../../shared/i18n/idioma';
 import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { useCarteira } from '../montagem/loja';
+import { CartaoVip } from '../perfil/CartaoVip';
 import { useMeuVisual } from '../perfil/useMeuVisual';
 import { EscolherVisual, TituloDoPerfil } from '../perfil/VisualDoPerfil';
 import { type AcaoDiaria, useAcaoDiaria } from './api';
@@ -67,6 +68,7 @@ export function MeuPilotoPage() {
         {meuVisual && (
           <section>
             <TituloDoPerfil visual={meuVisual.visual} />
+            <CartaoVip {...meuVisual} creditos={carteira?.creditos ?? 0} />
             <EscolherVisual {...meuVisual} />
           </section>
         )}

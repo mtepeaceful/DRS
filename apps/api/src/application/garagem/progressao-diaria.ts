@@ -26,8 +26,7 @@ import {
   NIVEL_MAXIMO_DA_PECA,
   MISSOES_CUMPRIDAS,
   nivelDoXp,
-  ganharCosmetico,
-  premiosVipQueFaltam,
+  comOsItensDoVip,
   nivelQueLibera,
   oficinaDe,
   painelDiario,
@@ -36,6 +35,7 @@ import {
   pegarPremioDoEvento,
   pilotoDe,
   PRECO_DO_DIAMANTE,
+  PRECO_DO_VIP,
   type PremioDoCheckIn,
   type RecebidoDTO,
   receberPremios,
@@ -425,23 +425,25 @@ export class ProgressaoDiaria {
     });
   }
 
-  /** Quem chegou ao nível do VIP recebe as cores dele na coleção. */
-  async concederVip(usuarioId: string) {
-    const [progresso, { inventario }] = await Promise.all([
-      this.corridas?.progresso(usuarioId),
-      this.loja.carteiraReal(usuarioId),
-    ]);
-    const nivel = nivelDoXp(progresso?.xp ?? 0).nivel;
-    // No god mode já vem tudo liberado, e a carteira de teste não precisa.
-    if (!premiosVipQueFaltam(inventario.colecao, nivel).length) return;
-    if (await this.loja.emGodMode(usuarioId)) return;
+  /** Compra o VIP com créditos; ele já sai equipado no perfil. */
+  comprarVip(usuarioId: string, { godMode }: Opcoes) {
+    return this.agir(usuarioId, (atual) => {
+      if (atual.inventario.vip) throw erro('JA_E_VIP', 'Você já tem o VIP.');
+      const preco = godMode ? 0 : PRECO_DO_VIP;
+      if (atual.creditos < preco) throw semCreditos();
 
-    await this.agir(usuarioId, (atual) => {
-      const colecao = premiosVipQueFaltam(atual.inventario.colecao, nivel).reduce(
-        ganharCosmetico,
-        atual.inventario.colecao ?? {},
-      );
-      return { carteira: { ...atual, inventario: { ...atual.inventario, colecao } } };
+      return {
+        carteira: {
+          ...atual,
+          creditos: atual.creditos - preco,
+          inventario: {
+            ...atual.inventario,
+            vip: 1,
+            colecao: comOsItensDoVip(atual.inventario.colecao),
+            visual: { titulo: 'vip', borda: 'vip' },
+          },
+        },
+      };
     });
   }
 

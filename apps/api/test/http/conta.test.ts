@@ -1180,6 +1180,28 @@ describe('garagem viciante', () => {
     expect(aberto.abertura.cartas.length).toBeGreaterThanOrEqual(15);
   });
 
+  it('o VIP se compra uma vez, com créditos, e já sai equipado', async () => {
+    const cookie = await entrar();
+    const comprar = () => postar('/diario/vip', {}, cookie);
+    const usar = () => postar('/diario/visual', { titulo: 'vip', borda: 'vip' }, cookie);
+
+    expect((await usar()).json()).toMatchObject({ codigo: 'VISUAL_NAO_GANHO' });
+    expect((await comprar()).json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
+    daConta().creditos = 20_100;
+    expect((await comprar()).json()).toMatchObject({
+      carteira: {
+        creditos: 100,
+        inventario: {
+          vip: 1,
+          visual: { titulo: 'vip', borda: 'vip' },
+          colecao: { 'acabamento:perolado': 1 },
+        },
+      },
+    });
+    expect((await comprar()).json()).toMatchObject({ codigo: 'JA_E_VIP' });
+    expect((await usar()).statusCode).toBe(200);
+  });
+
   it('a roleta gasta o troféu de boas-vindas e o token já fica em uso', async () => {
     const cookie = await entrar();
     const girado = (await postar('/diario/girar', {}, cookie)).json();

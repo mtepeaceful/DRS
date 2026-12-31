@@ -56,11 +56,13 @@ export const COMO_GANHAR: Record<Idioma, Record<Feito, string>> = {
     'peca-no-maximo': 'Leve 1 peça ao máximo',
     'token-do-senna': 'Ganhe o piloto Senna',
     'pintura-do-senna': 'Ganhe o carro do Senna',
+    vip: 'Compre o VIP',
   },
   en: {
     'dez-visuais': 'Collect 10 looks',
     'peca-no-maximo': 'Max out 1 part',
     'token-do-senna': 'Win the Senna driver',
     'pintura-do-senna': 'Win the Senna car',
+    vip: 'Buy VIP',
   },
 };

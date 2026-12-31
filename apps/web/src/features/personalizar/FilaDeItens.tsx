@@ -1,3 +1,4 @@
+import { NIVEL_VIP } from '@drs/contracts';
 import type { CSSProperties, ReactNode } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from '../oficina/cartas';
@@ -34,6 +35,7 @@ export function CartaDoItem({
       detalhe={item.gratis ? t.gratis : NOMES_DAS_RARIDADES[idioma][item.raridade]}
       cor={CORES_DAS_RARIDADES[item.raridade]}
       trancada={!item.tem}
+      cadeado={item.vip ? t.trancadoVip(NIVEL_VIP) : undefined}
       ativa={ativa}
       aoTocar={aoTocar}
     >
@@ -48,6 +50,7 @@ export function Carta({
   detalhe,
   cor = CORES_DAS_RARIDADES.comum,
   trancada = false,
+  cadeado,
   ativa,
   aoTocar,
   children,
@@ -56,6 +59,8 @@ export function Carta({
   detalhe: string;
   cor?: string;
   trancada?: boolean;
+  /** O que está escrito no cadeado, quando não é o baú. */
+  cadeado?: string | undefined;
   ativa: boolean;
   aoTocar: () => void;
   children: ReactNode;
@@ -73,7 +78,7 @@ export function Carta({
         onClick={aoTocar}
       >
         {children}
-        {trancada && <span className={styles.cadeado}>🔒 {t.trancado}</span>}
+        {trancada && <span className={styles.cadeado}>🔒 {cadeado ?? t.trancado}</span>}
         <span className={oficina.textoDaPeca}>
           <strong>{nome}</strong>
           <em>{detalhe}</em>

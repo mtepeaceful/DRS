@@ -56,7 +56,8 @@ export type Camada = Base &
     | { tipo: 'rosetas'; cores: readonly string[]; tamanho: number }
   );
 
-export type Acabamento = 'metalico' | 'acetinado' | 'fosco' | 'cromado' | 'iridescente';
+export type Acabamento =
+  'metalico' | 'acetinado' | 'fosco' | 'cromado' | 'iridescente' | 'perolado';
 
 /**
  * O brilho de cada acabamento: metal, aspereza e verniz (a camada de resina
@@ -69,6 +70,8 @@ export const ACABAMENTOS: Record<Acabamento, { metal: number; aspereza: number; 
     fosco: { metal: 0, aspereza: 0.85, verniz: 0 },
     cromado: { metal: 1, aspereza: 0.1, verniz: 0.4 },
     iridescente: { metal: 0.6, aspereza: 0.22, verniz: 0.75 },
+    // O do VIP: brilho de pérola, a cor muda só um pouco com o ângulo.
+    perolado: { metal: 0.35, aspereza: 0.18, verniz: 1 },
   };
 
 export interface Tinta {

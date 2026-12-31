@@ -89,6 +89,11 @@ function pintado(material: Material, paleta: Paleta): Material {
       copia.iridescenceIOR = 1.8;
       copia.iridescenceThicknessRange = [180, 720];
     }
+    if (acabamento === 'perolado') {
+      copia.iridescence = 0.45;
+      copia.iridescenceIOR = 1.3;
+      copia.iridescenceThicknessRange = [260, 420];
+    }
   }
   if (porCor.size >= CORES_GUARDADAS) {
     // Só sai do mapa: um carro no palco ainda pode estar usando o material.

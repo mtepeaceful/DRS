@@ -14,6 +14,7 @@ import {
   suaPinturaDeTexto,
   suaPinturaParaTexto,
   type VehicleSpec,
+  NIVEL_VIP,
 } from '@drs/contracts';
 import { type CSSProperties, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -547,10 +548,14 @@ function Editor({
               {t.faltaGanhar(cosmeticoNaTela(faltam[0] as string, idioma).nome)}
               {faltam.length > 1 && t.maisItens(faltam.length - 1)}
             </small>
-            <Link to={usuario.data ? '/baus' : '/entrar?voltar=/baus'} className={styles.soEmBau}>
-              🔒 {t.soEmBau}
-              <span>{t.abrirBau}</span>
-            </Link>
+            {faltam.every((id) => cosmeticoPorId(id)?.vip) ? (
+              <span className={styles.soEmBau}>🔒 {t.trancadoVip(NIVEL_VIP)}</span>
+            ) : (
+              <Link to={usuario.data ? '/baus' : '/entrar?voltar=/baus'} className={styles.soEmBau}>
+                🔒 {t.soEmBau}
+                <span>{t.abrirBau}</span>
+              </Link>
+            )}
           </>
         ) : semVaga ? (
           <>

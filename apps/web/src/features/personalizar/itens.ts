@@ -25,6 +25,8 @@ export interface ItemNaTela {
   raridade: Raridade;
   gratis: boolean;
   tem: boolean;
+  /** Não sai em baú: chega com o nível do VIP. */
+  vip: boolean;
 }
 
 function itemNaTela(
@@ -41,6 +43,7 @@ function itemNaTela(
     raridade: item?.raridade ?? 'comum',
     gratis: item?.gratis === true,
     tem: tudo || temCosmetico(colecao, id),
+    vip: item?.vip === true,
   };
 }
 

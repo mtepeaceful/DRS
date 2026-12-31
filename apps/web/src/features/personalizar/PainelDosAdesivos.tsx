@@ -32,6 +32,7 @@ export function PainelDosAdesivos({ camada, adesivos, brilhos, aoColar, despacha
     raridade: 'comum',
     gratis: true,
     tem: true,
+    vip: false,
   };
 
   function mexer(mudanca: Partial<DecalqueDTO>, gesto?: string) {

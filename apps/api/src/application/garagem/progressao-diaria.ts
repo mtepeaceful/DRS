@@ -26,6 +26,8 @@ import {
   NIVEL_MAXIMO_DA_PECA,
   MISSOES_CUMPRIDAS,
   nivelDoXp,
+  ganharCosmetico,
+  premiosVipQueFaltam,
   nivelQueLibera,
   oficinaDe,
   painelDiario,
@@ -420,6 +422,26 @@ export class ProgressaoDiaria {
       if (!pontos) throw erro('FALTAM_PONTOS', 'Faltam pontos. Suba de nível para ganhar mais.');
       const piloto = { ...antes, pontos };
       return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
+    });
+  }
+
+  /** Quem chegou ao nível do VIP recebe as cores dele na coleção. */
+  async concederVip(usuarioId: string) {
+    const [progresso, { inventario }] = await Promise.all([
+      this.corridas?.progresso(usuarioId),
+      this.loja.carteiraReal(usuarioId),
+    ]);
+    const nivel = nivelDoXp(progresso?.xp ?? 0).nivel;
+    // No god mode já vem tudo liberado, e a carteira de teste não precisa.
+    if (!premiosVipQueFaltam(inventario.colecao, nivel).length) return;
+    if (await this.loja.emGodMode(usuarioId)) return;
+
+    await this.agir(usuarioId, (atual) => {
+      const colecao = premiosVipQueFaltam(atual.inventario.colecao, nivel).reduce(
+        ganharCosmetico,
+        atual.inventario.colecao ?? {},
+      );
+      return { carteira: { ...atual, inventario: { ...atual.inventario, colecao } } };
     });
   }
 

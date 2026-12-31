@@ -10,6 +10,7 @@ export const NOMES_DOS_BRILHOS: Record<Idioma, Record<AcabamentoDaSuaPintura, st
     metalico: 'Metálico',
     cromado: 'Cromado',
     iridescente: 'Camaleão',
+    perolado: 'Pérola VIP',
   },
   en: {
     padrao: 'Gloss',
@@ -18,6 +19,7 @@ export const NOMES_DOS_BRILHOS: Record<Idioma, Record<AcabamentoDaSuaPintura, st
     metalico: 'Metallic',
     cromado: 'Chrome',
     iridescente: 'Chameleon',
+    perolado: 'VIP pearl',
   },
 };
 
@@ -125,6 +127,7 @@ export const TEXTOS = {
     usar: 'Usar agora',
     entrar: 'Entrar e ganhar 3 baús',
     trancado: 'Só em baú',
+    trancadoVip: (nivel: number) => `VIP no nível ${nivel}`,
     usando: 'No carro',
   },
   en: {
@@ -206,6 +209,7 @@ export const TEXTOS = {
     usar: 'Use it now',
     entrar: 'Sign in and get 3 crates',
     trancado: 'Crates only',
+    trancadoVip: (level: number) => `VIP at level ${level}`,
     usando: 'On the car',
   },
 };

@@ -6,7 +6,7 @@
 // pista muda. Na troca, `limpar` solta a placa de vídeo na hora, sem esperar o navegador.
 import * as THREE from 'three';
 import { AMBIENTE, type QuadroVisual } from './ambiente';
-import { POS, cena, renderer } from './cena';
+import { POS, cena, renderer, leve } from './cena';
 import { camera } from './cameras';
 import { animarCeu, ceu } from './ceu';
 import { SOL, acenderRefletores, animarLuz, refazerReflexo } from './luz';
@@ -25,7 +25,7 @@ import {
   posLigado,
   prepararLente,
 } from './efeitos';
-import { cameraDeComparacao } from './modo-foto';
+import { MODO_FOTO, cameraDeComparacao } from './modo-foto';
 import { desenharComGpu } from './gpu-teste';
 import { descartar } from './limpeza';
 
@@ -130,7 +130,9 @@ export const VISUAL: TrackVisualController = {
   desenhar(dt, testarGpu = true) {
     // ?gpu=webgpu: o teste desenha no canvas dele.
     if (testarGpu && desenharComGpu(camera)) return;
-    if (POS && posLigado) compositor.render(dt);
+    // No leve a cena vai direto para a tela: os passes de lente custavam mais da metade dos
+    // quadros em PC sem placa de vídeo, e quase não apareciam.
+    if (POS && posLigado && (!leve || MODO_FOTO.ativo)) compositor.render(dt);
     else renderer.render(cena, camera);
   },
   limpar() {

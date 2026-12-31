@@ -47,6 +47,24 @@ export interface Carro {
   kmhAntes?: number;
   angRoda?: number;
 }
+/** No leve as fotos 4K do seu carro encolhem: pesavam 170 MB a mais de memória. */
+const LADO_NO_LEVE = 512;
+const encolhidas = new Set<THREE.Texture>();
+function encolher(m: THREE.Material) {
+  for (const t of Object.values(m)) {
+    if (!(t instanceof THREE.Texture) || encolhidas.has(t)) continue;
+    encolhidas.add(t);
+    const foto = t.image as ImageBitmap | HTMLImageElement | undefined;
+    const fator = LADO_NO_LEVE / Math.max(foto?.width ?? 0, foto?.height ?? 0);
+    if (!foto || !(fator < 1)) continue;
+    const tela = document.createElement('canvas');
+    tela.width = Math.max(1, Math.round(foto.width * fator));
+    tela.height = Math.max(1, Math.round(foto.height * fator));
+    tela.getContext('2d')!.drawImage(foto, 0, 0, tela.width, tela.height);
+    t.image = tela;
+    t.needsUpdate = true;
+  }
+}
 export const cache = new Map<string, Promise<THREE.Group>>();
 export function baixar(modelo: string, detalhe: 'leve' | 'completo') {
   const chave = modelo + detalhe;
@@ -59,8 +77,10 @@ export function baixar(modelo: string, detalhe: 'leve' | 'completo') {
           o.material = Array.isArray(o.material)
             ? o.material.map(materialRealista)
             : materialRealista(o.material);
-          for (const m of Array.isArray(o.material) ? o.material : [o.material])
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
             if (/_number|^numbers/.test(m.name) && m.alphaTest === 0) m.alphaTest = 0.35;
+            if (leve) encolher(m);
+          }
         }
       });
       return pronto;
@@ -96,7 +116,8 @@ export async function montarCarro(
   s: number,
   ritmo: number,
   meu: boolean,
-  detalhe: 'leve' | 'completo' = meu && !leve ? 'completo' : 'leve',
+  // O seu carro é sempre o completo: o modelo leve, visto de perto, aparece furado.
+  detalhe: 'leve' | 'completo' = meu ? 'completo' : 'leve',
   kit?: string | null,
   quem: Omit<NoCarro, 'modelo'> = {},
 ): Promise<Carro> {

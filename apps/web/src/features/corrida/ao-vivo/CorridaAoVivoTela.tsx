@@ -1951,7 +1951,13 @@ export function CorridaAoVivoTela({
       ? 0
       : sobraDeCombustivel(
           { combustivel: meu.combustivel, motor: decisao.motor },
-          { voltas: total, faltam: total - (voltaDoMeu - 1), kart },
+          // `meu` é como o carro está depois da última volta calculada, que pode estar à
+          // frente da que aparece na tela.
+          {
+            voltas: total,
+            faltam: total - conhecidas.findLastIndex((volta) => volta.carros[voce ?? -1] === meu),
+            kart,
+          },
         );
   const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
   const boostPendente = voltaDoMeu > andadas && decisao.boost;

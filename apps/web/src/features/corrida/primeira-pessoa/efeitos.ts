@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { q } from './contexto';
+import { NIVEL, q } from './contexto';
 import { POS, cena, leve, renderer } from './cena';
 import { solDir } from './ceu';
 import { SOL } from './luz';
@@ -264,6 +264,14 @@ const misturar = (v: THREE.IUniform, a: Canal, b: Canal, t: number) => {
     a[2] + (b[2] - a[2]) * t,
   );
 };
+/**
+ * No médio e no leve faltam céu de foto e sombras longas, e a imagem fica lavada: cor e
+ * contraste um pouco mais fortes, sem custo a mais (o acerto de cor já roda).
+ */
+const VIVO =
+  NIVEL === 'leve' || NIVEL === 'medio'
+    ? { saturacao: 1.2, contraste: 1.08 }
+    : { saturacao: 1, contraste: 1 };
 /** Põe o acerto de cor `de`, já `t` (0 a 1) do caminho até o `para`. */
 function porAcerto(de: Acerto, para: Acerto = de, t = 0) {
   const a = ACERTOS[de];
@@ -272,8 +280,8 @@ function porAcerto(de: Acerto, para: Acerto = de, t = 0) {
     'saturacao' | 'contraste' | 'sombra' | 'luz' | 'grao',
     THREE.IUniform
   >;
-  u.saturacao.value = a.saturacao + (b.saturacao - a.saturacao) * t;
-  u.contraste.value = a.contraste + (b.contraste - a.contraste) * t;
+  u.saturacao.value = (a.saturacao + (b.saturacao - a.saturacao) * t) * VIVO.saturacao;
+  u.contraste.value = (a.contraste + (b.contraste - a.contraste) * t) * VIVO.contraste;
   misturar(u.sombra, a.sombra, b.sombra, t);
   misturar(u.luz, a.luz, b.luz, t);
   u.grao.value = a.grao + (b.grao - a.grao) * t;

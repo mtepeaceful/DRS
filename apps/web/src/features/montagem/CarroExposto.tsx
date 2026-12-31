@@ -1,8 +1,13 @@
-import { atributosComEvolucoes, type CarroMontadoDTO, type InventarioDTO } from '@drs/contracts';
+import {
+  atributosComEvolucoes,
+  capaceteDoCarro,
+  type CarroMontadoDTO,
+  type InventarioDTO,
+} from '@drs/contracts';
 import { type ReactNode, useState } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
-import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
+import { temWebgl } from '../garagem/suporte';
 import { ATRIBUTOS, atributos, notaGeral } from './catalogo';
 import { ATRIBUTOS_EN } from './catalogo.en';
 import { Montagem3D } from './Montagem3D';
@@ -41,14 +46,26 @@ export function CarroExposto({ carro, lido, acoes, children, inventario = null }
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const [modo] = useState(() => (temWebgl() ? ('3d' as const) : ('sem-3d' as const)));
-  const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const { equipe, montagem, tinta, volante, ajustes, decalques } = lido;
   const valores = atributosComEvolucoes(
     atributos(equipe, montagem, carro.godMode === true, ajustes),
     montagem,
     inventario,
   );
-  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques, carro.carro, carro.kit);
+  // O capacete e o traje são os do piloto de quem montou o carro.
+  const pintura = {
+    ...pinturaDe(
+      equipe,
+      montagem,
+      tinta,
+      volante,
+      decalques,
+      carro.carro,
+      carro.kit,
+      capaceteDoCarro(carro, inventario),
+    ),
+    traje: carro.traje,
+  };
 
   return (
     <div className={styles.perfil}>
@@ -56,9 +73,10 @@ export function CarroExposto({ carro, lido, acoes, children, inventario = null }
         {modo === '3d' ? (
           <Montagem3D
             pintura={pintura}
-            girando={girando}
+            // Parado: quem gira é a pessoa, arrastando.
+            girando={false}
+            pilotoAoLado
             descricao={carro.carro ? carro.nome : t.descricao(carro.nome, equipe.nome)}
-            aoFicarParado={() => setGirando(false)}
           />
         ) : (
           <FotoDoCarro modelo={pintura.modelo} />

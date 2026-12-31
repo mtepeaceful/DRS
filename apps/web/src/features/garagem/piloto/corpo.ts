@@ -539,3 +539,133 @@ export function sentarPiloto({
     luva,
   };
 }
+
+/** A altura do centro da cabeça de quem está em pé (uns 1,75 m de piloto). */
+const CABECA_EM_PE = 1.62;
+
+/** Pernas e braços soltos, medidos a partir do centro da cabeça. */
+function membrosEmPe(simples: boolean) {
+  const passos = simples ? 8 : 40;
+  const gomos = simples ? 9 : 32;
+  const chao = -CABECA_EM_PE;
+  const [pernas, botas, bracos, maos]: BufferGeometry[][] = [[], [], [], []];
+  const curva = (...pontos: Tres[]) =>
+    new CatmullRomCurve3(
+      pontos.map((p) => new Vector3(...p)),
+      false,
+      'centripetal',
+    ).getPoints(passos);
+  for (const lado of [1, -1]) {
+    pernas?.push(
+      tuboNaLinha(
+        curva(
+          [-0.02, -0.56, 0.085 * lado],
+          [0, -0.84, 0.105 * lado],
+          [0.012, -1.1, 0.12 * lado],
+          [0, -1.32, 0.13 * lado],
+          [-0.005, chao + 0.11, 0.135 * lado],
+        ),
+        gomos,
+        (t) => 0.088 - 0.042 * suave(0, 1, t) + 0.006 * Math.exp(-(((t - 0.5) / 0.08) ** 2)),
+      ),
+    );
+    botas?.push(
+      tuboNaLinha(
+        curva(
+          [-0.008, chao + 0.15, 0.135 * lado],
+          [-0.006, chao + 0.075, 0.136 * lado],
+          [0.045, chao + 0.05, 0.14 * lado],
+          [0.13, chao + 0.038, 0.147 * lado],
+          [0.175, chao + 0.035, 0.15 * lado],
+        ),
+        gomos,
+        (t) => 0.055 - 0.02 * suave(0.4, 0.92, t) - 0.03 * suave(0.92, 1, t),
+      ),
+    );
+    bracos?.push(
+      tuboNaLinha(
+        curva(
+          [-0.05, -0.245, 0.16 * lado],
+          [-0.052, -0.34, 0.228 * lado],
+          [-0.055, -0.54, 0.262 * lado],
+          [-0.02, -0.7, 0.268 * lado],
+          [0.008, -0.8, 0.268 * lado],
+        ),
+        gomos,
+        (t) => 0.064 - 0.028 * suave(0, 1, t),
+      ),
+    );
+    maos?.push(
+      tuboNaLinha(
+        curva(
+          [0.006, -0.78, 0.268 * lado],
+          [0.018, -0.835, 0.266 * lado],
+          [0.028, -0.885, 0.262 * lado],
+          [0.032, -0.92, 0.258 * lado],
+        ),
+        gomos,
+        (t) => 0.036 + 0.01 * Math.sin(Math.PI * t) - 0.022 * suave(0.75, 1, t),
+      ),
+    );
+  }
+  return {
+    pernas: juntar(pernas ?? []),
+    botas: juntar(botas ?? []),
+    bracos: juntar(bracos ?? []),
+    maos: juntar(maos ?? []),
+  };
+}
+
+const emPeProntas = new Map<boolean, ReturnType<typeof formasEmPe>>();
+
+function formasEmPe(simples: boolean) {
+  const quadril: Tres = [0, -0.62, 0];
+  const noX = (k: number) => -0.04 * (1 - k);
+  const noY = (k: number) => -0.17 + (quadril[1] + 0.17) * k;
+  return {
+    ...esculpirTronco(osso(quadril, noX, noY), noX, quadril[1], simples),
+    gola: fazerGola(simples),
+    pescoco: fazerPescoco(simples),
+    ...membrosEmPe(simples),
+  };
+}
+
+/** O piloto em pé, fora do carro (perfil): os pés em y 0, virado para +x. */
+export function pilotoEmPe({
+  capacete,
+  roupa,
+  corDaLuva,
+  simples = false,
+}: Pick<QuemSenta, 'capacete' | 'roupa' | 'corDaLuva' | 'simples'>): Group {
+  let formas = emPeProntas.get(simples);
+  if (!formas) {
+    formas = formasEmPe(simples);
+    emPeProntas.set(simples, formas);
+  }
+  const grupo = new Group();
+  grupo.name = 'piloto-em-pe';
+  const corpo = new Group();
+  corpo.position.y = CABECA_EM_PE;
+  const macacao = tecido(roupa.macacao);
+  const luva = tingido(LUVA, corDaLuva);
+  const vestir = (forma: BufferGeometry, material: Material) => {
+    const malha = new Mesh(forma, material);
+    malha.castShadow = true;
+    corpo.add(malha);
+  };
+  vestir(formas.tronco, tecidoDoTronco(roupa, 'kart', formas.lugar, simples));
+  vestir(formas.gola, tecido(roupa.detalhe));
+  vestir(formas.pescoco, ESCURO);
+  vestir(formas.pernas, macacao);
+  vestir(formas.bracos, macacao);
+  vestir(formas.botas, luva);
+  vestir(formas.maos, luva);
+  const cabeca = montarCapacete(capacete.chave, capacete.desenho, simples);
+  cabeca.position.y = CABECA_EM_PE;
+  cabeca.scale.setScalar(TAMANHO_DO_CAPACETE);
+  grupo.add(corpo, cabeca);
+  grupo.traverse((objeto) => {
+    objeto.userData.compartilhado = true;
+  });
+  return grupo;
+}

@@ -48,6 +48,8 @@ describe('atributos do piloto', () => {
     expect(pontos).toEqual({ pace: 3 });
     expect(pontosLivres(2, pontos)).toBe(0);
     expect(subirAtributo(2, pontos, 'control')).toBeNull();
+    // De uma vez, até onde os pontos derem.
+    expect(subirAtributo(2, {}, 'pace', 100)).toEqual({ pace: 3 });
     expect(statsDoJogador(pontos).pace).toBe(53);
   });
 

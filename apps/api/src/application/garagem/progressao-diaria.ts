@@ -410,12 +410,13 @@ export class ProgressaoDiaria {
   }
 
   /** Gasta pontos para subir 1 num atributo do piloto (null: devolve todos os pontos). */
-  async subirAtributo(usuarioId: string, atributo: AtributoDoPiloto | null) {
+  async subirAtributo(usuarioId: string, atributo: AtributoDoPiloto | null, quantos = 1) {
     const nivel = await this.nivel(usuarioId);
 
     return this.agir(usuarioId, (atual) => {
       const antes = pilotoDe(atual.inventario);
-      const pontos = atributo === null ? {} : subirAtributo(nivel, antes.pontos ?? {}, atributo);
+      const pontos =
+        atributo === null ? {} : subirAtributo(nivel, antes.pontos ?? {}, atributo, quantos);
       if (!pontos) throw erro('FALTAM_PONTOS', 'Faltam pontos. Suba de nível para ganhar mais.');
       const piloto = { ...antes, pontos };
       return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };

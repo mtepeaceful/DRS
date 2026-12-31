@@ -15,7 +15,7 @@ import {
   statsDoJogador,
   tokenPorId,
 } from '@drs/contracts';
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import type { AcaoDiaria } from './api';
 import { CORES_DAS_RARIDADES } from './cartas';
@@ -34,6 +34,8 @@ const TEXTOS = {
     subir: (nome: string, custo: number) =>
       `Subir ${nome} (${custo === 1 ? '1 ponto' : `${custo} pontos`})`,
     devolver: 'Redistribuir os pontos',
+    porVez: 'Cada toque sobe',
+    tudo: 'Máx',
     slots: 'Tokens na corrida',
     slot: (n: number) => `Slot ${n}`,
     vazio: 'Vazio',
@@ -49,6 +51,8 @@ const TEXTOS = {
     subir: (nome: string, custo: number) =>
       `Raise ${nome} (${custo === 1 ? '1 point' : `${custo} points`})`,
     devolver: 'Reassign the points',
+    porVez: 'Each tap adds',
+    tudo: 'Max',
     slots: 'Tokens in the race',
     slot: (n: number) => `Slot ${n}`,
     vazio: 'Empty',
@@ -57,6 +61,9 @@ const TEXTOS = {
     tirar: 'Remove',
   },
 };
+
+/** Quanto cada toque no + sobe (100 = até onde os pontos derem). */
+const PASSOS = [1, 10, 100] as const;
 
 interface Props {
   carteira: CarteiraDTO;
@@ -75,6 +82,7 @@ export function AtributosDoPiloto({ carteira, progresso, ocupado, aoAgir }: Prop
   const meus = statsDoJogador(piloto.pontos);
   const { stats } = pilotoDoJogador(piloto);
   const xp = progresso ? (progresso.noNivel / progresso.paraOProximo) * 100 : 0;
+  const [porVez, setPorVez] = useState<(typeof PASSOS)[number]>(1);
 
   return (
     <section className={styles.piloto} aria-label={t.titulo}>
@@ -95,6 +103,21 @@ export function AtributosDoPiloto({ carteira, progresso, ocupado, aoAgir }: Prop
       <p className={styles.livres} data-tem={livres > 0 || undefined}>
         {livres > 0 ? t.pontos(livres) : t.semPontos}
       </p>
+      {livres > 1 && (
+        <div className={styles.porVez} role="group" aria-label={t.porVez}>
+          <span>{t.porVez}</span>
+          {PASSOS.map((passo) => (
+            <button
+              key={passo}
+              type="button"
+              aria-pressed={porVez === passo}
+              onClick={() => setPorVez(passo)}
+            >
+              {passo === 100 ? t.tudo : `+${passo}`}
+            </button>
+          ))}
+        </div>
+      )}
       <ul>
         {ATRIBUTOS_DO_PILOTO.map((id) => {
           const custo = custoDoPonto(meus[id]);
@@ -116,7 +139,13 @@ export function AtributosDoPiloto({ carteira, progresso, ocupado, aoAgir }: Prop
                 aria-label={t.subir(nomes[id].nome, custo)}
                 title={t.subir(nomes[id].nome, custo)}
                 disabled={ocupado || custo > livres || meus[id] >= STATUS_MAXIMO}
-                onClick={() => aoAgir({ acao: 'atributo', atributo: id })}
+                onClick={() =>
+                  aoAgir({
+                    acao: 'atributo',
+                    atributo: id,
+                    ...(porVez > 1 ? { quantos: porVez } : {}),
+                  })
+                }
               >
                 +{custo > 1 && <small>{custo}</small>}
               </button>

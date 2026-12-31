@@ -90,15 +90,22 @@ export function pontosLivres(nivel: number, distribuidos: PontosDistribuidos = {
   return Math.max(0, pontosDoNivel(nivel) - pontosGastos(distribuidos));
 }
 
-/** Soma 1 no atributo. Null se já está no máximo ou faltam pontos. */
+/**
+ * Soma até `quantos` no atributo, parando no máximo ou quando os pontos acabam.
+ * Null se não der para somar nem 1.
+ */
 export function subirAtributo(
   nivel: number,
   distribuidos: PontosDistribuidos,
   atributo: AtributoDoPiloto,
+  quantos = 1,
 ): PontosDistribuidos | null {
-  const valor = STATUS_INICIAL + (distribuidos[atributo] ?? 0);
-  if (valor >= STATUS_MAXIMO || custoDoPonto(valor) > pontosLivres(nivel, distribuidos)) {
-    return null;
+  let novos: PontosDistribuidos | null = null;
+  for (let vez = 0; vez < quantos; vez += 1) {
+    const atual: PontosDistribuidos = novos ?? distribuidos;
+    const valor = STATUS_INICIAL + (atual[atributo] ?? 0);
+    if (valor >= STATUS_MAXIMO || custoDoPonto(valor) > pontosLivres(nivel, atual)) break;
+    novos = { ...atual, [atributo]: valor + 1 - STATUS_INICIAL };
   }
-  return { ...distribuidos, [atributo]: valor + 1 - STATUS_INICIAL };
+  return novos;
 }

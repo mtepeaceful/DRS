@@ -412,6 +412,8 @@ export const pedidoDoTokenSchema = z.object({
 /** Subir 1 num atributo, ou null para devolver todos os pontos. */
 export const pedidoDoAtributoSchema = z.object({
   atributo: z.enum(ATRIBUTOS_DO_PILOTO).nullable(),
+  /** Quantas vezes subir de uma vez: para quando os pontos acabam (padrão: 1). */
+  quantos: z.number().int().min(1).max(100).optional(),
 });
 
-export type PedidoDoAtributoDTO = { atributo: AtributoDoPiloto | null };
+export type PedidoDoAtributoDTO = { atributo: AtributoDoPiloto | null; quantos?: number };

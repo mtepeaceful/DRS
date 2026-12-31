@@ -260,8 +260,8 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   acaoDiaria('token', pedidoDoTokenSchema, (id, { token, slot }) =>
     progressao.usarToken(id, token, slot),
   );
-  acaoDiaria('atributo', pedidoDoAtributoSchema, (id, { atributo }) =>
-    progressao.subirAtributo(id, atributo),
+  acaoDiaria('atributo', pedidoDoAtributoSchema, (id, { atributo, quantos }) =>
+    progressao.subirAtributo(id, atributo, quantos),
   );
   acaoDiaria('visual', visualDoPerfilSchema, (id, visual) => progressao.usarVisual(id, visual));
 

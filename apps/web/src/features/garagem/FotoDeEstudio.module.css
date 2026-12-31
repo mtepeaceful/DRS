@@ -1,0 +1,89 @@
+/* O mesmo clima do palco 3D: fundo escuro, a cor da equipe no chão e a luz de cima. */
+.palco {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      55% 22% at 50% 74%,
+      color-mix(in srgb, var(--equipe) 45%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(70% 55% at 50% 0%, rgb(255 255 255 / 0.14), transparent 70%),
+    linear-gradient(#1b1d24 0%, #0c0d11 62%, #15161b 63%, #060608 100%);
+  cursor: grab;
+  /* Arrastar para os lados gira o carro; para cima e para baixo continua rolando a página. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.palco:active {
+  cursor: grabbing;
+}
+
+.palco > img,
+.palco > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition:
+    opacity 0.25s,
+    scale 0.35s;
+}
+
+.palco > canvas,
+.palco[data-girando='true'] > img {
+  opacity: 0;
+}
+
+.palco[data-girando='true'] > canvas {
+  opacity: 1;
+}
+
+.palco[data-pronta='false'] > img {
+  padding: 0 6%;
+  animation: chegando 1.2s ease-in-out infinite alternate;
+}
+
+.palco[data-pronta='true'] > img {
+  animation: entrar 0.5s ease-out;
+}
+
+.dica {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 0.7rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.palco[data-girando='true'] > .dica {
+  opacity: 0;
+}
+
+@keyframes chegando {
+  from {
+    opacity: 0.25;
+  }
+
+  to {
+    opacity: 0.6;
+  }
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palco > img {
+    animation: none !important;
+  }
+}

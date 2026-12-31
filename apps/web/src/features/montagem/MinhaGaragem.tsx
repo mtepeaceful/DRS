@@ -10,16 +10,18 @@ import {
   rankDosPontos,
   situacaoNaPista,
 } from '@drs/contracts';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useRolarAteAncora } from '../../shared/lib/useRolarAteAncora';
 import { useConfirmar } from '../../shared/ui/Confirmar';
-import { temVitrine, useFotoDeVitrine } from '../garagem/useFotoDeVitrine';
+import { FotoDeEstudio } from '../garagem/FotoDeEstudio';
+import { temVitrine } from '../garagem/useFotoDeVitrine';
 import { useFotoDoLado } from '../garagem/useFotoDoLado';
 import { AvisoDeConfirmar } from '../conta/AvisoDeConfirmar';
 import { useMensagemDaConta } from '../conta/mensagens';
 import botao from '../../shared/ui/botao.module.css';
+import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from '../oficina/cartas';
 import { useCarteira } from './loja';
 import { montagemDoCarro, parametrosDoCarro, type useMeusCarros } from './meus-carros';
 import { pinturaDe } from './pintura-do-carro';
@@ -126,8 +128,16 @@ function FotoDaVaga({ carro }: { carro: CarroMontadoDTO }) {
   const lido = montagemDoCarro(carro);
   const [noEstudio] = useState(temVitrine);
   if (!lido) return null;
-  const Foto = noEstudio ? FotoDeEstudio : FotoDeLado;
-  return <Foto carro={carro} lido={lido} />;
+  if (!noEstudio) return <FotoDeLado carro={carro} lido={lido} />;
+  return (
+    <FotoDeEstudio
+      modelo={modeloDaFoto({ carro, lido })}
+      tinta={lido.tinta}
+      adesivos={decalquesParaTexto(lido.decalques)}
+      kit={carro.kit ?? null}
+      cor={lido.equipe.cor}
+    />
+  );
 }
 
 interface PropsDaFoto {
@@ -155,22 +165,6 @@ function FotoDeLado({ carro, lido }: PropsDaFoto) {
     carro.kit ?? null,
   );
   return <img src={foto} alt="" width={1200} height={360} loading="lazy" decoding="async" />;
-}
-
-function FotoDeEstudio({ carro, lido }: PropsDaFoto) {
-  const quadro = useRef<HTMLSpanElement>(null);
-  const { foto, pronta } = useFotoDeVitrine(
-    quadro,
-    modeloDaFoto({ carro, lido }),
-    lido.tinta,
-    decalquesParaTexto(lido.decalques),
-    carro.kit ?? null,
-  );
-  return (
-    <span ref={quadro} className={styles.estudioDaVaga} data-pronta={pronta}>
-      <img src={foto} alt="" decoding="async" />
-    </span>
-  );
 }
 
 interface Desfazer {
@@ -328,18 +322,29 @@ export function MinhaGaragem({ meus }: Props) {
       <ul className={styles.cartoes}>
         {naTela.map(({ carro, indice, ficha }) => {
           const doJogo = carroDoMontado(carro);
+          const raridade = doJogo?.raridade ?? 'comum';
           const podeCorrer =
             liga !== null &&
             (carteira?.godMode === true ||
               carro.godMode === true ||
               (doJogo !== null && situacaoNaPista(doJogo, liga, 'valendo').podeCorrer));
           return (
-            <li key={indice} id={`vaga-${indice + 1}`} className={styles.cartaoDaVaga}>
-              <FotoDaVaga carro={carro} />
+            <li
+              key={indice}
+              id={`vaga-${indice + 1}`}
+              className={styles.cartaoDaVaga}
+              style={{ '--raridade': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
+            >
+              <div className={styles.fotoDaVaga}>
+                <FotoDaVaga carro={carro} />
+                <span className={styles.raridadeDaVaga}>
+                  {NOMES_DAS_RARIDADES[idioma][raridade]}
+                </span>
+                {ficha && <span className={styles.notaDaVaga}>{t.nota(ficha.nota)}</span>}
+              </div>
               <span className={styles.nomeDaVaga}>
                 <span className={styles.numeroDaVaga}>{t.vaga(indice + 1)}</span>
                 {carro.nome}
-                {ficha && <span className={styles.preco}> · {t.nota(ficha.nota)}</span>}
               </span>
               <span className={styles.selosDaVaga}>
                 {exposto === indice && <span className={styles.selo}>{t.exposto}</span>}

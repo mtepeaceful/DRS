@@ -15,6 +15,7 @@ import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import type { AvisoNoCartao } from './api';
 import { Bau } from './Bau';
+import css from './Oficina.module.css';
 import styles from './Baus.module.css';
 import {
   BAU_DO_GIRO,
@@ -35,7 +36,6 @@ const TEXTOS = {
     garantia: (raridade: string, n: number) =>
       n <= 1 ? `${raridade} garantida no próximo!` : `${raridade} garantida em até ${n} giros`,
     trofeu: (n: number) => (n <= 1 ? 'Troféu no próximo giro' : `Troféu em ${n} giros`),
-    rotulo: (nome: string, n: number, preco: string) => `${nome}: girar ${n}x por ${preco}`,
     gratis: 'Grátis',
     desconto: (n: number) => `-${n}%`,
     faltam: 'Sem créditos? Corra e ganhe mais.',
@@ -50,7 +50,6 @@ const TEXTOS = {
     garantia: (raridade: string, n: number) =>
       n <= 1 ? `${raridade} guaranteed next!` : `${raridade} guaranteed within ${n} spins`,
     trofeu: (n: number) => (n <= 1 ? 'Trophy on the next spin' : `Trophy in ${n} spins`),
-    rotulo: (nome: string, n: number, preco: string) => `${nome}: spin ${n}x for ${preco}`,
     gratis: 'Free',
     desconto: (n: number) => `-${n}%`,
     faltam: 'Out of credits? Race to earn more.',
@@ -171,12 +170,11 @@ function Nivel({
               key={quantos}
               type="button"
               disabled={ocupado || !carteira || (!gratis && carteira.creditos < valor)}
-              aria-label={t.rotulo(nome, quantos, custo)}
               onClick={() => aoGirar({ nivel, quantos })}
             >
-              <b>{quantos}x</b>
-              <span>{custo}</span>
-              {desconto > 0 && !gratis && <i>{t.desconto(desconto)}</i>}
+              <b>{quantos}x</b> <span>{custo}</span>{' '}
+              {desconto > 0 && !gratis && <i>{t.desconto(desconto)}</i>}{' '}
+              <span className={css.escondido}>{nome}</span>
             </button>
           );
         })}

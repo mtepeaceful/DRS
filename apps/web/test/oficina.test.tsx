@@ -335,10 +335,12 @@ describe('peças e baús', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Ligar' }));
     await usuario.click(await screen.findByRole('button', { name: '+13 baús' }));
     await expect.poll(() => comBaus).toBe(true);
-    expect(await screen.findByRole('button', { name: 'Abrir Baú guardado (10)' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: /^Baú guardado\s*Abrir\s*×10\s*$/ }),
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Abrir todos' })).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Giro diamante: girar 50x por Grátis' }),
+      screen.getByRole('button', { name: /^50x\s*Grátis(\s*-\d+%)?\s*Giro diamante$/ }),
     ).toBeEnabled();
   });
 
@@ -475,8 +477,10 @@ describe('peças e baús', () => {
     });
     const { usuario } = renderizar('/baus');
 
-    expect(await screen.findByRole('button', { name: 'Abrir Baú comum (2)' })).toBeEnabled();
-    await usuario.click(screen.getByRole('button', { name: 'Abrir Baú de ouro (1)' }));
+    expect(
+      await screen.findByRole('button', { name: /^Baú comum\s*Abrir\s*×2\s*$/ }),
+    ).toBeEnabled();
+    await usuario.click(screen.getByRole('button', { name: /^Baú de ouro\s*Abrir\s*\s*$/ }));
     await usuario.click(await screen.findByRole('button', { name: 'Continuar' }, ESPERA));
     await usuario.click(screen.getByRole('button', { name: 'Abrir todos' }));
     expect(pedidos).toEqual([
@@ -487,7 +491,7 @@ describe('peças e baús', () => {
 
   describe('giros', () => {
     /** O botão só libera quando a carteira chega. */
-    async function pronto(nome: string) {
+    async function pronto(nome: RegExp) {
       const botao = await screen.findByRole('button', { name: nome });
       await waitFor(() => expect(botao).toBeEnabled());
       return botao;
@@ -499,10 +503,10 @@ describe('peças e baús', () => {
       entrar();
       renderizar('/baus');
 
-      const girar = (nome: string) => screen.findByRole('button', { name: nome });
-      expect(await pronto('Giro normal: girar 50x por 800 CR')).toBeEnabled();
-      expect(await girar('Giro de ouro: girar 10x por 600 CR')).toBeEnabled();
-      expect(await girar('Giro de ouro: girar 50x por 2.500 CR')).toBeDisabled();
+      const girar = (nome: RegExp) => screen.findByRole('button', { name: nome });
+      expect(await pronto(/^50x\s*800 CR(\s*-\d+%)?\s*Giro normal$/)).toBeEnabled();
+      expect(await girar(/^10x\s*600 CR(\s*-\d+%)?\s*Giro de ouro$/)).toBeEnabled();
+      expect(await girar(/^50x\s*2\.500 CR(\s*-\d+%)?\s*Giro de ouro$/)).toBeDisabled();
       expect(screen.getByText('Lendária garantida em até 20 giros')).toBeVisible();
       expect(
         within(screen.getByRole('list', { name: 'Chances do Giro diamante' })).getByText('5%'),
@@ -514,7 +518,7 @@ describe('peças e baús', () => {
       abertura = GIRO;
       const { usuario } = renderizar('/baus');
 
-      await usuario.click(await pronto('Giro normal: girar 10x por 200 CR'));
+      await usuario.click(await pronto(/^10x\s*200 CR(\s*-\d+%)?\s*Giro normal$/));
       const janela = await screen.findByRole('dialog', { name: 'Giro normal' });
       await usuario.click(
         await within(janela).findByRole('button', { name: /^Girar 10x · 200/ }, ESPERA),
@@ -529,7 +533,7 @@ describe('peças e baús', () => {
       const { usuario } = renderizar('/baus');
 
       await usuario.click(await screen.findByRole('switch', { name: 'Automático' }));
-      await usuario.click(await pronto('Giro normal: girar 1x por 20 CR'));
+      await usuario.click(await pronto(/^1x\s*20 CR(\s*-\d+%)?\s*Giro normal$/));
       await expect.poll(() => pedidos.length, { timeout: 5000 }).toBe(2);
       await usuario.click(await screen.findByRole('button', { name: 'Parar' }, ESPERA));
       expect(await screen.findByRole('button', { name: /^Girar 1x/ })).toBeVisible();

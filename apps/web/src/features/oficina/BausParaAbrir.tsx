@@ -15,7 +15,6 @@ const TEXTOS = {
     todos: 'Abrir todos',
     vazio: 'Cada corrida dá um baú, e ele abre na hora.',
     corra: 'Correr',
-    rotulo: (nome: string, n: number) => `Abrir ${nome} (${n})`,
   },
   en: {
     titulo: 'Crates to open',
@@ -23,7 +22,6 @@ const TEXTOS = {
     todos: 'Open all',
     vazio: 'Every race gives you a crate, and it opens right away.',
     corra: 'Race',
-    rotulo: (nome: string, n: number) => `Open ${nome} (${n})`,
   },
 };
 
@@ -72,16 +70,10 @@ export function BausParaAbrir({ daCorrida, guardados, erro, ocupado, aoAbrir }: 
         <ul>
           {[...grupos].map(([tipo, { quantos, pedido }]) => (
             <li key={tipo}>
-              <button
-                type="button"
-                disabled={ocupado}
-                aria-label={t.rotulo(nomes[tipo], quantos)}
-                onClick={() => aoAbrir(pedido)}
-              >
+              <button type="button" disabled={ocupado} onClick={() => aoAbrir(pedido)}>
                 <Bau tipo={tipo} />
                 <span>
-                  <b>{nomes[tipo]}</b>
-                  <em>{t.abrir}</em>
+                  <b>{nomes[tipo]}</b> <em>{t.abrir}</em>{' '}
                 </span>
                 {quantos > 1 && <i>×{quantos}</i>}
               </button>

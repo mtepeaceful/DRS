@@ -127,7 +127,7 @@ import { veiculoDaCorrida } from '../ao-vivo/veiculo2d';
 import { animarCarro, pneusDoCarro, vestirCarro } from './efeitos-do-carro';
 import { faiscaEm } from './faiscas-do-assoalho';
 import { compressaoEm } from './raspadas';
-import { POSES, camera, focoDaCamera, orbita } from './cameras';
+import { POSES, camera, focoDaCamera, orbita, pedidosDoDrone } from './cameras';
 import { espacoDoDrone, lenteDaBeira, lugarNaBeira } from './beira-da-pista';
 import { mexerCabeca, novaCabeca } from './capacete';
 import { trechoAoVivo, trechosDaCorrida } from './diretor';
@@ -1541,7 +1541,7 @@ let tripe = new THREE.Vector3();
 const vizinhos: THREE.Vector3[] = [];
 /** Põe a câmera no lugar e devolve a lente; null: não é uma destas. */
 function camerasDeTransmissao(cam: ReturnType<typeof cameraDoQuadro>, foco: Carro3D, dt: number) {
-  const chave = `${cam}|${foco.k}|${REPLAY.corte}`;
+  const chave = `${cam}|${foco.k}|${REPLAY.corte}|${pedidosDoDrone.vez}`;
   const cortou = chave !== planoDaCamera;
   planoDaCamera = chave;
   const v = foco.kmh / 3.6;
@@ -1614,7 +1614,8 @@ function camerasDeTransmissao(cam: ReturnType<typeof cameraDoQuadro>, foco: Carr
 /** No replay cada voo começa num ponto da volta em torno do carro; no lance, do alto: os dois cabem. */
 function comecoDoVoo() {
   const { trecho, plano } = REPLAY;
-  if (!plano) return 0;
+  // Ao vivo, cada toque no botão do drone começa na vista seguinte.
+  if (!plano) return Math.max(0, pedidosDoDrone.vez);
   const lance = trecho?.instante;
   return lance !== undefined && lance > plano.de && lance < plano.ate ? 2.6 : REPLAY.corte % 5;
 }

@@ -98,8 +98,11 @@ export const orbita = criarOrbita(
   DA_FICHA.livre,
 );
 setTimeout(() => (document.body.dataset.mexeu = 'sim'), 12_000);
+/** Quantas vezes o drone foi pedido: cada pedido decola de um ponto diferente da volta. */
+export const pedidosDoDrone = { vez: -1 };
 export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
   CAMERA = nova;
+  if (nova === 'drone') pedidosDoDrone.vez += 1;
   for (const botao of document.querySelectorAll<HTMLButtonElement>('#cams [data-cam]'))
     botao.setAttribute('aria-pressed', String(botao.dataset.cam === nova));
 }

@@ -466,7 +466,7 @@ function preparar(material: Material, tinta: Tinta, papel: Papel, adesivos?: Ade
   }
 
   const iridescente =
-    papel === 'corpo' && (tinta.acabamento === 'iridescente' || tinta.acabamento === 'perolado');
+    papel === 'corpo' && ['iridescente', 'perolado', 'diamantado'].includes(tinta.acabamento ?? '');
   const copia = iridescente ? fisico(material) : material.clone();
   const cores = tinta.cores.slice(0, MAXIMO_DE_CORES);
   const vazio = Array.from({ length: MAXIMO_DE_CORES }, () => new Color());

@@ -32,8 +32,12 @@ export interface Cosmetico {
   vip?: true;
 }
 
-/** O preço do VIP, em créditos (que só se ganham jogando). Só aparência: nada muda na pista. */
-export const PRECO_DO_VIP = 20_000;
+/** O nível do VIP que traz cada item dele. */
+const NIVEL_DO_ITEM_VIP: Record<string, number> = {
+  'acabamento:perolado': 2,
+  'macacao:vip': 4,
+  'acabamento:diamantado': 5,
+};
 
 /** Os cosméticos que a pessoa ganhou: id → quantidade. */
 export type Colecao = Readonly<Record<string, number>>;
@@ -49,7 +53,7 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
     rara: ['metalico'],
     epica: ['cromado'],
     lendaria: ['iridescente'],
-    vip: ['perolado'],
+    vip: ['perolado', 'diamantado'],
   },
   decalque: {
     gratis: ['listras', 'drs', 'estrela'],
@@ -100,6 +104,7 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
     rara: ['vermelho', 'noturno', 'artico'],
     epica: ['por-do-sol', 'carbono'],
     lendaria: ['ouro'],
+    vip: ['vip'],
   },
   luva: {
     rara: ['vermelha', 'azul', 'neon'],
@@ -163,12 +168,12 @@ export function sortearCosmetico(
   return cosmetico ? { cosmetico, repetida: novos.length === 0 } : null;
 }
 
-/** A coleção com o que vem no VIP (sem repetir o que já está nela). */
-export function comOsItensDoVip(colecao: Colecao | null | undefined): Colecao {
-  return COSMETICOS.filter((item) => item.vip && !temCosmetico(colecao, item.id)).reduce<Colecao>(
-    (atual, { id }) => ganharCosmetico(atual, id),
-    { ...colecao },
-  );
+/** A coleção com o que o VIP traz até esse nível (sem repetir o que já está nela). */
+export function comOsItensDoVip(colecao: Colecao | null | undefined, nivel: number): Colecao {
+  return COSMETICOS.filter(
+    (item) =>
+      item.vip && (NIVEL_DO_ITEM_VIP[item.id] ?? 1) <= nivel && !temCosmetico(colecao, item.id),
+  ).reduce<Colecao>((atual, { id }) => ganharCosmetico(atual, id), { ...colecao });
 }
 
 /** A coleção com mais uma unidade do item (sem mudar a original). */

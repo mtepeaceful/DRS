@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
+  comBonusDoVip,
   abrirBauDaLiga,
   cosmeticosQueFaltam,
   type AberturaDTO,
@@ -335,7 +336,7 @@ export class Loja {
     });
   }
 
-  /** Soma uma corrida no evento da semana e paga os créditos dela. */
+  /** Soma uma corrida no evento da semana e paga os créditos dela (devolve quanto entrou). */
   async somarCorrida(
     usuarioId: string,
     {
@@ -351,10 +352,11 @@ export class Loja {
       premios?: readonly PremioAReceberDTO[];
     },
   ) {
-    await this.alterar(usuarioId, (atual) => ({
-      carteira: {
+    return this.alterar(usuarioId, (atual) => {
+      const pagos = comBonusDoVip(creditos, atual.inventario.vip);
+      const carteira = {
         ...atual,
-        creditos: atual.creditos + creditos,
+        creditos: atual.creditos + pagos,
         inventario: {
           ...(trofeus > 0 ? comTrofeus(atual.inventario, trofeus) : atual.inventario),
           diario: guardarPremios(
@@ -362,9 +364,10 @@ export class Loja {
             premios,
           ),
         },
-      },
-      resultado: null,
-    }));
+      };
+
+      return { carteira, resultado: pagos };
+    });
   }
 
   private peca(categoria: string, peca: string) {

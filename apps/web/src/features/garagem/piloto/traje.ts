@@ -10,6 +10,7 @@ export const CORES_DO_TRAJE = {
     'por-do-sol': ['#ff6a13', '#2b1055'],
     carbono: ['#2b2d31', '#ff2a14'],
     ouro: ['#c9a227', '#15120a'],
+    vip: ['#4b1d73', '#ffc04d'],
   },
   luva: {
     vermelha: ['#b80f22', '#ffffff'],

@@ -1,4 +1,10 @@
-import { PRECO_DO_VIP, visualDoPerfil } from '@drs/contracts';
+import {
+  BONUS_DE_CREDITOS_POR_NIVEL_VIP,
+  NIVEL_MAXIMO_DO_VIP,
+  PRECOS_DO_VIP,
+  visualDoPerfil,
+  visualDoVip,
+} from '@drs/contracts';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useConfirmar } from '../../shared/ui/Confirmar';
@@ -10,26 +16,46 @@ import styles from './VisualDoPerfil.module.css';
 
 const TEXTOS = {
   pt: {
-    inclui: 'Título, borda e brilho perolado na pintura. Não muda nada na pista.',
-    comprar: (preco: string) => `Comprar por ${preco}`,
+    nivel: (n: number) => `Nível ${n}`,
+    bonus: (p: number) => `+${p}% créditos`,
+    premios: [
+      'Título e borda VIP',
+      'Brilho Pérola',
+      'Borda animada',
+      'Macacão VIP',
+      'Brilho Diamante',
+      'Título e borda lendários',
+    ],
+    inclui: 'Cada nível dá mais créditos e um visual. Não muda nada na pista.',
+    comprar: (n: number, preco: string) => `Nível ${n} por ${preco}`,
     falta: (quanto: string) => `Faltam ${quanto}`,
     equipar: 'Equipar VIP',
     tirar: 'Tirar VIP',
-    pergunta: 'Comprar o VIP?',
+    pergunta: (n: number) => `Comprar o VIP nível ${n}?`,
     gasta: (preco: string) => `Você gasta ${preco}.`,
   },
   en: {
-    inclui: 'Title, border and a pearl shine for your paint. Nothing changes on track.',
-    comprar: (preco: string) => `Buy for ${preco}`,
+    nivel: (n: number) => `Level ${n}`,
+    bonus: (p: number) => `+${p}% credits`,
+    premios: [
+      'VIP title and border',
+      'Pearl shine',
+      'Animated border',
+      'VIP suit',
+      'Diamond shine',
+      'Legendary title and border',
+    ],
+    inclui: 'Each level gives more credits and a new look. Nothing changes on track.',
+    comprar: (n: number, preco: string) => `Level ${n} for ${preco}`,
     falta: (quanto: string) => `${quanto} to go`,
     equipar: 'Equip VIP',
     tirar: 'Remove VIP',
-    pergunta: 'Buy VIP?',
+    pergunta: (n: number) => `Buy VIP level ${n}?`,
     gasta: (preco: string) => `You spend ${preco}.`,
   },
 };
 
-/** O VIP: compra com créditos e, depois, põe e tira do perfil. */
+/** O VIP em níveis: compra o próximo com créditos e põe ou tira o visual. */
 export function CartaoVip({
   visual,
   inventario,
@@ -43,34 +69,62 @@ export function CartaoVip({
   const acao = useAcaoDiaria();
   const [janela, confirmar] = useConfirmar();
   const locale = idioma === 'pt' ? 'pt-BR' : 'en-US';
-  const preco = formatarCreditos(tudo ? 0 : PRECO_DO_VIP, locale);
-  const tem = (inventario.vip ?? 0) > 0;
-  const equipado = visual.titulo === 'vip' || visual.borda === 'vip';
+  const vip = inventario.vip ?? 0;
+  const proximo = PRECOS_DO_VIP[vip];
+  const custo = tudo ? 0 : (proximo ?? 0);
+  const preco = formatarCreditos(custo, locale);
+  const equipado = visual.titulo.startsWith('vip') || visual.borda.startsWith('vip');
 
   async function comprar() {
     const sim = await confirmar({
-      titulo: t.pergunta,
+      titulo: t.pergunta(vip + 1),
       texto: <p>{t.gasta(preco)}</p>,
-      confirmar: t.comprar(preco),
+      confirmar: t.comprar(vip + 1, preco),
     });
     if (sim) acao.mutate({ acao: 'vip' });
   }
 
   function alternar() {
-    // Ao tirar, voltam o título e a borda do nível.
+    // Ao tirar, voltam o título e a borda do nível do piloto.
     const novo = equipado
       ? visualDoPerfil({ ...inventario, visual: undefined }, nivel)
-      : { titulo: 'vip' as const, borda: 'vip' as const };
+      : visualDoVip(vip);
     acao.mutate({ acao: 'visual', visual: novo });
   }
 
   return (
     <div className={styles.vip}>
       <p>
-        <b>VIP</b>
+        <b>VIP {vip > 0 && `· ${t.nivel(vip)}`}</b>
         <small>{t.inclui}</small>
       </p>
-      {tem ? (
+      <ol className={styles.niveis}>
+        {t.premios.slice(0, NIVEL_MAXIMO_DO_VIP).map((premio, i) => (
+          <li key={premio} data-tem={i < vip || undefined}>
+            <b>
+              {i < vip && '✓ '}
+              {t.nivel(i + 1)}
+            </b>
+            <small>
+              {premio} · {t.bonus(Math.round((i + 1) * BONUS_DE_CREDITOS_POR_NIVEL_VIP * 100))}
+            </small>
+            <small>{formatarCreditos(PRECOS_DO_VIP[i] ?? 0, locale)}</small>
+          </li>
+        ))}
+      </ol>
+      {proximo !== undefined && (
+        <button
+          type="button"
+          className={botao.primario}
+          disabled={acao.isPending || creditos < custo}
+          onClick={() => void comprar()}
+        >
+          {creditos < custo
+            ? t.falta(formatarCreditos(custo - creditos, locale))
+            : t.comprar(vip + 1, preco)}
+        </button>
+      )}
+      {vip > 0 && (
         <button
           type="button"
           className={botao.secundario}
@@ -78,17 +132,6 @@ export function CartaoVip({
           onClick={alternar}
         >
           {equipado ? t.tirar : t.equipar}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={botao.primario}
-          disabled={acao.isPending || (!tudo && creditos < PRECO_DO_VIP)}
-          onClick={() => void comprar()}
-        >
-          {!tudo && creditos < PRECO_DO_VIP
-            ? t.falta(formatarCreditos(PRECO_DO_VIP - creditos, locale))
-            : t.comprar(preco)}
         </button>
       )}
       {acao.error && <p role="alert">{mensagem(acao.error)}</p>}

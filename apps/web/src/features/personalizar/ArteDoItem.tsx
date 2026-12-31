@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { enderecoDaArte } from '../garagem/arte-dos-decalques';
 import { CORES_DO_TRAJE } from '../garagem/piloto/traje';
 
@@ -22,6 +22,11 @@ export function ArteDoItem({
     return <DesenhoDoTraje peca={classe} nome={nome} className={classeDoAdesivo} />;
   }
 
+  // Os brilhos do VIP não têm foto: uma amostra desenhada.
+  if (classe === 'acabamento' && nome in BRILHOS_DO_VIP) {
+    return <AmostraDoBrilho cores={BRILHOS_DO_VIP[nome] as string[]} className={classeDoAdesivo} />;
+  }
+
   return classe === 'decalque' ? (
     <DesenhoDoAdesivo arte={nome} className={classeDoAdesivo} />
   ) : (
@@ -32,6 +37,31 @@ export function ArteDoItem({
       decoding="async"
       className={className}
     />
+  );
+}
+
+const BRILHOS_DO_VIP: Record<string, string[]> = {
+  perolado: ['#fdf6ff', '#c9b6ff', '#ffe9f3'],
+  diamantado: ['#9fe8ff', '#ffffff', '#b58bff'],
+};
+
+function AmostraDoBrilho({
+  cores,
+  className,
+}: {
+  cores: string[];
+  className?: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+        {cores.map((cor, i) => (
+          <stop key={cor} offset={i / (cores.length - 1)} stopColor={cor} />
+        ))}
+      </linearGradient>
+      <circle cx="50" cy="50" r="40" fill={`url(#${id})`} />
+    </svg>
   );
 }
 

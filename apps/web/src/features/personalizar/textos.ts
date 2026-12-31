@@ -11,6 +11,7 @@ export const NOMES_DOS_BRILHOS: Record<Idioma, Record<AcabamentoDaSuaPintura, st
     cromado: 'Cromado',
     iridescente: 'Camaleão',
     perolado: 'Pérola VIP',
+    diamantado: 'Diamante VIP',
   },
   en: {
     padrao: 'Gloss',
@@ -20,6 +21,7 @@ export const NOMES_DOS_BRILHOS: Record<Idioma, Record<AcabamentoDaSuaPintura, st
     cromado: 'Chrome',
     iridescente: 'Chameleon',
     perolado: 'VIP pearl',
+    diamantado: 'VIP diamond',
   },
 };
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { enderecoDoLado } from './arquivos';
-import type { ModeloDoSite } from './modelos';
+import type { CarroNaVitrine } from './fotografo';
 import { nivelDo3d } from './nivel-do-3d';
 import { temWebgl } from './suporte';
 
@@ -15,13 +15,10 @@ export function temVitrine() {
  */
 export function useFotoDeVitrine(
   alvo: RefObject<Element | null>,
-  modelo: ModeloDoSite,
-  tinta: string | null,
-  adesivos: string | null = null,
-  kit: string | null = null,
+  { modelo, tinta, adesivos, kit, cor }: CarroNaVitrine,
 ) {
   const [tirada, setTirada] = useState<{ chave: string; foto: string } | null>(null);
-  const chave = `${modelo}:${tinta ?? ''}:${adesivos ?? ''}:${kit ?? ''}`;
+  const chave = `${modelo}:${tinta ?? ''}:${adesivos ?? ''}:${kit ?? ''}:${cor}`;
 
   useEffect(() => {
     const cartao = alvo.current;
@@ -32,7 +29,7 @@ export function useFotoDeVitrine(
         if (!entradas.some((entrada) => entrada.isIntersecting)) return;
         vigia.disconnect();
         void import('./fotografo')
-          .then(({ fotoDeVitrine }) => fotoDeVitrine(modelo, tinta, adesivos, kit))
+          .then(({ fotoDeVitrine }) => fotoDeVitrine({ modelo, tinta, adesivos, kit, cor }))
           .then((foto) => {
             if (!cancelado && foto) setTirada({ chave, foto });
           });
@@ -44,7 +41,7 @@ export function useFotoDeVitrine(
       cancelado = true;
       vigia.disconnect();
     };
-  }, [alvo, modelo, tinta, adesivos, kit, chave]);
+  }, [alvo, modelo, tinta, adesivos, kit, cor, chave]);
 
   const pronta = tirada?.chave === chave;
   return { foto: pronta ? tirada.foto : enderecoDoLado(modelo), pronta };

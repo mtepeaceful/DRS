@@ -13,7 +13,9 @@ import { Aviso } from '../../shared/ui/Aviso';
 import { AvisoDeEspera } from '../../shared/ui/AvisoDeEspera';
 import botao from '../../shared/ui/botao.module.css';
 import chip from '../../shared/ui/chip.module.css';
+import { FotoDeEstudio } from '../garagem/FotoDeEstudio';
 import { useFotoDoLado } from '../garagem/useFotoDoLado';
+import { temVitrine } from '../garagem/useFotoDeVitrine';
 import { EQUIPES, equipePorId } from '../montagem/catalogo';
 import { montagemDoCarro } from '../montagem/meus-carros';
 import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
@@ -247,6 +249,33 @@ interface PropsDoCartao {
   lugar: number | null;
 }
 
+function FotoDeLado({
+  modelo,
+  tinta,
+  adesivos,
+  kit,
+  alt,
+}: {
+  modelo: Parameters<typeof useFotoDoLado>[0];
+  tinta: string | null;
+  adesivos: string | null;
+  kit: string | null;
+  alt: string;
+}) {
+  const foto = useFotoDoLado(modelo, tinta, adesivos, kit);
+  return (
+    <img
+      className={styles.foto}
+      src={foto}
+      width={1200}
+      height={360}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+    />
+  );
+}
+
 /** Um carro da vitrine, com a pintura que a pessoa escolheu. */
 function CartaoDoCarro({ apelido, carro, lido, nota, curtidas, lugar }: PropsDoCartao) {
   const t = useTextos(TEXTOS);
@@ -260,24 +289,28 @@ function CartaoDoCarro({ apelido, carro, lido, nota, curtidas, lugar }: PropsDoC
     lido.decalques,
     carro.carro,
   );
-  const foto = useFotoDoLado(
-    modelo,
-    lido.tinta,
-    decalquesParaTexto(lido.decalques),
-    carro.kit ?? null,
-  );
+  const [noEstudio] = useState(temVitrine);
 
   return (
     <li className={styles.cartao} style={{ borderTopColor: lido.equipe.cor }}>
-      <img
-        className={styles.foto}
-        src={foto}
-        width={1200}
-        height={360}
-        alt={t.foto(carro.nome, lido.equipe.nome)}
-        loading="lazy"
-        decoding="async"
-      />
+      {noEstudio ? (
+        <FotoDeEstudio
+          modelo={modelo}
+          tinta={lido.tinta}
+          adesivos={decalquesParaTexto(lido.decalques)}
+          kit={carro.kit ?? null}
+          cor={lido.equipe.cor}
+          alt={t.foto(carro.nome, lido.equipe.nome)}
+        />
+      ) : (
+        <FotoDeLado
+          modelo={modelo}
+          tinta={lido.tinta}
+          adesivos={decalquesParaTexto(lido.decalques)}
+          kit={carro.kit ?? null}
+          alt={t.foto(carro.nome, lido.equipe.nome)}
+        />
+      )}
       <div className={styles.legenda}>
         <span>
           <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>

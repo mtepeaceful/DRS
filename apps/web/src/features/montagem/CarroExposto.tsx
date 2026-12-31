@@ -75,7 +75,6 @@ export function CarroExposto({ carro, lido, acoes, children, inventario = null }
             pintura={pintura}
             // Parado: quem gira é a pessoa, arrastando.
             girando={false}
-            pilotoAoLado
             descricao={carro.carro ? carro.nome : t.descricao(carro.nome, equipe.nome)}
           />
         ) : (

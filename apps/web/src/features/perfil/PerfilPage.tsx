@@ -17,7 +17,7 @@ import { apelidoDoEndereco, perfilPublico } from './api';
 import { caminhoDoPerfil } from './caminho';
 import { Compartilhar } from './Compartilhar';
 import { useMeuVisual } from './useMeuVisual';
-import { EscolherVisual, MolduraDoPerfil, TituloDoPerfil } from './VisualDoPerfil';
+import { MolduraDoPerfil, TituloDoPerfil } from './VisualDoPerfil';
 
 const mesEAno = porIdioma(
   (locale) => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }),
@@ -33,6 +33,7 @@ const TEXTOS = {
     naoEncontradoTexto: 'Confira o endereço. Perfis só aparecem depois que o email é confirmado.',
     erro: 'Não deu para abrir o perfil',
     garagens: 'Ver as garagens da galera',
+    tituloEBorda: 'Título e borda ficam em Meu piloto',
     semCarro: (apelido: string) => `@${apelido} ainda não expôs um carro`,
     semCarroTexto: 'Quando expuser, ele aparece aqui.',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
@@ -56,6 +57,7 @@ const TEXTOS = {
     naoEncontradoTexto: 'Check the address. Profiles only show up after the email is confirmed.',
     erro: 'Could not open the profile',
     garagens: "See everyone's garages",
+    tituloEBorda: 'Title and border live in My driver',
     semCarro: (apelido: string) => `@${apelido} has not put a car on show yet`,
     semCarroTexto: 'When they do, it shows up here.',
     base: (ano: number, equipe: string) => `${ano} · ${equipe}`,
@@ -152,7 +154,13 @@ function Perfil({ apelido }: { apelido: string }) {
         {visual && <TituloDoPerfil visual={visual} />}
         <p className={montagem.resumo}>{t.desde(mesEAno().format(new Date(desde)))}</p>
       </header>
-      {meuVisual && <EscolherVisual {...meuVisual} />}
+      {meu && (
+        <p>
+          <Link to="/meu-piloto" className={montagem.saibaMais}>
+            {t.tituloEBorda} →
+          </Link>
+        </p>
+      )}
       {carro && lido ? (
         <>
           <h2 className={montagem.legenda}>

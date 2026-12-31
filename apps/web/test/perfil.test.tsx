@@ -1,3 +1,4 @@
+import { painelDiario } from '@drs/contracts';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -90,12 +91,16 @@ describe('perfil aberto', () => {
       ),
       http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: false, ligado: false })),
       http.get('*/api/conta/carteira', () => HttpResponse.json(carteira())),
+      http.get('*/api/conta/diario', () => new HttpResponse(null, { status: 503 })),
       http.get('*/api/conta/progresso', () => HttpResponse.json({ nivel: 6 })),
       http.post('*/api/conta/diario/visual', async ({ request }) => {
         const visual = (await request.json()) as object;
         pedidos.push(visual);
         inventario = { ...inventario, visual };
-        return HttpResponse.json({ carteira: carteira(), diario: null });
+        return HttpResponse.json({
+          carteira: carteira(),
+          diario: painelDiario(inventario, {}, { usuario: 'u1', agora: Date.now() }),
+        });
       }),
     );
     const { usuario } = renderizar('/perfil/@mello');
@@ -107,6 +112,9 @@ describe('perfil aberto', () => {
     );
     expect(screen.getByRole('link', { name: 'Trocar carro' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Montar um igual' })).toBeNull();
+    // Título e borda se trocam em Meu piloto, não na tela do carro.
+    expect(screen.queryByText('Trocar título e borda')).toBeNull();
+    await usuario.click(screen.getByRole('link', { name: /Título e borda/ }));
     await usuario.click(await screen.findByText('Trocar título e borda'));
     const titulos = screen.getByRole('group', { name: 'Título' });
     expect(within(titulos).getByRole('button', { name: 'Promessa' })).toHaveAttribute(

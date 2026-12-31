@@ -70,18 +70,14 @@ describe('slots de token', () => {
     emUso: 'novato',
   };
 
-  it('abrem nos níveis 1, 5 e 12, e o mesmo token não ocupa dois', () => {
-    expect(equiparToken(dono, 1, 'senna', 1)).toBeNull();
+  it('só um token corre por vez, e de quem tinha vários fica o do 1º slot', () => {
+    expect(equiparToken(dono, 20, 'senna', 1)).toBeNull();
     expect(equiparToken(dono, 1, 'hamilton')).toBeNull();
-    const dois = equiparToken(dono, 5, 'senna') as EstadoDoPilotoDTO;
-    expect(slotsDoPiloto(dois)).toEqual(['novato', 'senna', null]);
-    // Pôr o Senna no 1º troca os dois de lugar.
-    expect(slotsDoPiloto(equiparToken(dois, 5, 'senna', 0) ?? undefined)).toEqual([
-      'senna',
-      'novato',
-      null,
-    ]);
-    expect(slotsDoPiloto(tirarToken(dois, 1))).toEqual(['novato', null, null]);
+    const senna = equiparToken(dono, 5, 'senna') as EstadoDoPilotoDTO;
+    expect(slotsDoPiloto(senna)).toEqual(['senna']);
+    expect(slotsDoPiloto({ ...dono, slots: ['alonso', 'senna', 'novato'] })).toEqual(['alonso']);
+    expect(slotsDoPiloto({ ...dono, slots: [null, 'senna', null] })).toEqual(['senna']);
+    expect(slotsDoPiloto(tirarToken(senna, 0))).toEqual([null]);
   });
 
   it('o piloto pronto leva atributos e habilidades num objeto só', () => {

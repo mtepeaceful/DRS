@@ -17,7 +17,6 @@ const TEXTOS = {
     chegada: 'Resultado da corrida',
     limpas: (n: number) => (n === 1 ? '1 volta sem erro' : `${n} voltas sem erro`),
     pontos: (n: number) => `+${n} pontos de piloto`,
-    slot: 'Novo slot de token aberto!',
     trofeus: (n: number) => (n === 1 ? '+1 troféu para a roleta' : `+${n} troféus para a roleta`),
     usar: 'Usar agora',
     sequencia: (dias: number) => `${dias} ${dias === 1 ? 'dia seguido' : 'dias seguidos'}!`,
@@ -32,7 +31,6 @@ const TEXTOS = {
     chegada: 'Race result',
     limpas: (n: number) => (n === 1 ? '1 clean lap' : `${n} clean laps`),
     pontos: (n: number) => `+${n} driver points`,
-    slot: 'New token slot open!',
     trofeus: (n: number) => (n === 1 ? '+1 trophy for the wheel' : `+${n} trophies for the wheel`),
     usar: 'Use now',
     sequencia: (dias: number) => `${dias}-day streak!`,
@@ -112,11 +110,10 @@ export function Recompensas({ recompensas }: { recompensas: RecompensasDaCorrida
           {progresso.noNivel}/{progresso.paraOProximo} XP
         </span>
       </div>
-      {piloto && (piloto.pontos > 0 || piloto.slots > 0 || piloto.trofeus > 0) && (
+      {piloto && (piloto.pontos > 0 || piloto.trofeus > 0) && (
         <div className={styles.doPiloto}>
           <ul>
             {piloto.pontos > 0 && <li>{t.pontos(piloto.pontos)}</li>}
-            {piloto.slots > 0 && <li>{t.slot}</li>}
             {piloto.trofeus > 0 && <li>{t.trofeus(piloto.trofeus)}</li>}
           </ul>
           <Link to="/meu-piloto">{t.usar} →</Link>

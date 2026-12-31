@@ -743,7 +743,7 @@ describe('god mode', () => {
         cookie,
       );
       expect(evoluida.json().inventario.pecas['motor:evolucao']).toBe(2);
-      const doSenna = (await postar('/diario/token', { token: 'senna', slot: 2 }, cookie)).json();
+      const doSenna = (await postar('/diario/token', { token: 'senna', slot: 0 }, cookie)).json();
       expect(JSON.stringify(doSenna.carteira.inventario.piloto)).toContain('senna');
       const borda = await postar('/diario/visual', { titulo: 'promessa', borda: 'bronze' }, cookie);
       expect(borda.statusCode).toBe(200);
@@ -2589,9 +2589,10 @@ describe('corridas ao vivo', () => {
       emUso: 'alonso',
       pontos: { pace: 5 },
     };
-    expect(
-      (await postar('/diario/token', { token: 'senna', slot: 1 }, cookie)).json(),
-    ).toMatchObject({ codigo: 'SLOT_FECHADO' });
+    // Só um token corre por vez: não há segundo slot.
+    expect((await postar('/diario/token', { token: 'senna', slot: 1 }, cookie)).statusCode).toBe(
+      400,
+    );
 
     const { inicio, fim } = await correr(cookie, { ...largada, dificuldade: 'lenda' });
     const [meu, rival] = inicio.carros;

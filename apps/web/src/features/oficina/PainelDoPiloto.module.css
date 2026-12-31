@@ -145,7 +145,7 @@
 
 .slots {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -167,15 +167,6 @@
 .slots li[data-escolhido] {
   border-color: #fff;
   border-left-color: var(--r);
-}
-
-.slots .fechado {
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  padding: 12px;
-  border-style: dashed;
-  color: #a2a2aa;
 }
 
 .slot {

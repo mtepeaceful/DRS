@@ -2,14 +2,12 @@ import {
   ATRIBUTOS_DO_PILOTO,
   type CarteiraDTO,
   custoDoPonto,
-  NIVEL_DE_CADA_SLOT,
   nivelQueLibera,
   pilotoDe,
   pilotoDoJogador,
   pontosGastos,
   pontosLivres,
   type ProgressoDTO,
-  slotsDoNivel,
   slotsDoPiloto,
   STATUS_MAXIMO,
   statsDoJogador,
@@ -36,11 +34,10 @@ const TEXTOS = {
     devolver: 'Redistribuir os pontos',
     porVez: 'Cada toque sobe',
     tudo: 'Máx',
-    slots: 'Tokens na corrida',
-    slot: (n: number) => `Slot ${n}`,
+    slots: 'Token na corrida',
+    emUso: 'Na corrida',
     vazio: 'Vazio',
     escolha: 'Escolha um token embaixo',
-    abre: (n: number) => `Abre no nível ${n}`,
     tirar: 'Tirar',
   },
   en: {
@@ -53,11 +50,10 @@ const TEXTOS = {
     devolver: 'Reassign the points',
     porVez: 'Each tap adds',
     tudo: 'Max',
-    slots: 'Tokens in the race',
-    slot: (n: number) => `Slot ${n}`,
+    slots: 'Token in the race',
+    emUso: 'Racing',
     vazio: 'Empty',
     escolha: 'Pick a token below',
-    abre: (n: number) => `Opens at level ${n}`,
     tirar: 'Remove',
   },
 };
@@ -167,72 +163,46 @@ export function AtributosDoPiloto({ carteira, progresso, ocupado, aoAgir }: Prop
   );
 }
 
-/** Os slots de token: o escolhido recebe o próximo "Usar". */
-export function SlotsDoPiloto({
-  carteira,
-  progresso,
-  ocupado,
-  aoAgir,
-  escolhido,
-  aoEscolher,
-}: Props & { escolhido: number; aoEscolher: (slot: number) => void }) {
+/** O token que corre (um por vez). */
+export function SlotsDoPiloto({ carteira, ocupado, aoAgir }: Omit<Props, 'progresso'>) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const piloto = pilotoDe(carteira.inventario);
-  const abertos = slotsDoNivel(nivelQueLibera(carteira.godMode, progresso?.nivel ?? 1));
-  const slots = slotsDoPiloto(piloto);
+  const [emUso] = slotsDoPiloto(piloto);
+  const token = tokenPorId(emUso ?? undefined);
 
   return (
     <ul className={styles.slots} aria-label={t.slots}>
-      {NIVEL_DE_CADA_SLOT.map((nivel, indice) => {
-        const token = tokenPorId(slots[indice] ?? undefined);
-        if (indice >= abertos) {
-          return (
-            <li key={nivel} className={styles.fechado}>
-              <small>{t.slot(indice + 1)}</small>
-              <strong>{t.abre(nivel)}</strong>
-            </li>
-          );
-        }
-        return (
-          <li
-            key={nivel}
-            data-escolhido={escolhido === indice || undefined}
-            style={token ? ({ '--r': CORES_DAS_RARIDADES[token.raridade] } as CSSProperties) : {}}
+      <li
+        data-escolhido
+        style={token ? ({ '--r': CORES_DAS_RARIDADES[token.raridade] } as CSSProperties) : {}}
+      >
+        <div className={styles.slot}>
+          <small>{t.emUso}</small>
+          <strong>{token?.nome ?? t.vazio}</strong>
+          <span>
+            {token ? efeitoDoToken(token, piloto.tokens[token.id] ?? 1, idioma) : t.escolha}
+          </span>
+          {token?.habilidade && (
+            <em>
+              <IconeDaHabilidade id={token.habilidade} />
+              {HABILIDADES_NA_TELA[token.habilidade].faz[idioma]}
+            </em>
+          )}
+          {token && <i aria-hidden="true">{NUMEROS_DOS_PILOTOS[token.id]}</i>}
+        </div>
+        {token && (
+          <button
+            type="button"
+            className={`${oficina.discreto} ${styles.tirar}`}
+            aria-label={`${t.tirar}: ${token.nome}`}
+            disabled={ocupado}
+            onClick={() => aoAgir({ acao: 'token', token: null, slot: 0 })}
           >
-            <button
-              type="button"
-              className={styles.slot}
-              aria-pressed={escolhido === indice}
-              onClick={() => aoEscolher(indice)}
-            >
-              <small>{t.slot(indice + 1)}</small>
-              <strong>{token?.nome ?? t.vazio}</strong>
-              <span>
-                {token ? efeitoDoToken(token, piloto.tokens[token.id] ?? 1, idioma) : t.escolha}
-              </span>
-              {token?.habilidade && (
-                <em>
-                  <IconeDaHabilidade id={token.habilidade} />
-                  {HABILIDADES_NA_TELA[token.habilidade].faz[idioma]}
-                </em>
-              )}
-              {token && <i aria-hidden="true">{NUMEROS_DOS_PILOTOS[token.id]}</i>}
-            </button>
-            {token && (
-              <button
-                type="button"
-                className={`${oficina.discreto} ${styles.tirar}`}
-                aria-label={`${t.tirar}: ${token.nome}`}
-                disabled={ocupado}
-                onClick={() => aoAgir({ acao: 'token', token: null, slot: indice })}
-              >
-                ✕
-              </button>
-            )}
-          </li>
-        );
-      })}
+            ✕
+          </button>
+        )}
+      </li>
     </ul>
   );
 }

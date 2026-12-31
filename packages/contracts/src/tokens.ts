@@ -14,7 +14,7 @@ import { type Raridade } from './raridade.js';
  * Os tokens de piloto: cada um dá ao carro um pouco do que aquele piloto faz
  * de melhor. Saem de uma roleta girada com troféus, a moeda que só serve para
  * isso (corridas, níveis, evento da semana e baú diamante). Todo mundo começa
- * com o Novato, que é fraco. Cada token ocupa um slot, e o repetido sobe o
+ * com o Novato, que é fraco. Só um token corre por vez, e o repetido sobe o
  * nível dele. Os especiais têm uma habilidade (habilidades-do-piloto.ts). A
  * sorte vem de fora (do servidor) e a chance é a mesma em todo giro.
  */
@@ -186,8 +186,10 @@ export const TOKENS: readonly TokenDePiloto[] = [
 ];
 
 export const NIVEL_MAXIMO_DO_TOKEN = 3;
-/** O nível do jogador que abre cada slot (o 1º já vem aberto). */
-export const NIVEL_DE_CADA_SLOT = [1, 5, 12] as const;
+/** O nível do jogador que abre cada slot: só um token corre por vez. */
+export const NIVEL_DE_CADA_SLOT = [1] as const;
+/** Quem jogou antes guardou até 3 slots: a leitura ainda aceita. */
+const SLOTS_GUARDADOS = 3;
 /** O token de quem chega. */
 export const TOKEN_INICIAL = 'novato';
 /** Quem chega gira uma vez de graça. */
@@ -231,7 +233,7 @@ export const estadoDoPilotoSchema = z.object({
   /** O primeiro token que corre, que também dá o capacete (sem ele: nenhum). */
   emUso: z.string().max(40).optional(),
   /** Os tokens de cada slot (sem ele, só o `emUso`, no 1º). */
-  slots: z.array(z.string().max(40).nullable()).max(NIVEL_DE_CADA_SLOT.length).optional(),
+  slots: z.array(z.string().max(40).nullable()).max(SLOTS_GUARDADOS).optional(),
   /** Os pontos de nível já postos em cada atributo do piloto. */
   pontos: pontosDistribuidosSchema.optional(),
   /** Dos saves de quando a roleta tinha garantia. Não vale mais nada. */
@@ -264,13 +266,13 @@ export function slotsDoNivel(nivel: number) {
   return NIVEL_DE_CADA_SLOT.filter((minimo) => nivel >= minimo).length;
 }
 
-/** O que está em cada slot, só com tokens que a pessoa tem (null: vazio). */
+/**
+ * O que está no slot, só com tokens que a pessoa tem (null: vazio). De quem tinha
+ * vários, fica o do 1º slot ocupado; os outros seguem guardados em `tokens`.
+ */
 export function slotsDoPiloto(piloto: EstadoDoPilotoDTO | undefined): (string | null)[] {
   const guardados = piloto?.slots ?? [piloto?.emUso ?? null];
-  return NIVEL_DE_CADA_SLOT.map((_, indice) => {
-    const id = guardados[indice] ?? null;
-    return id !== null && piloto?.tokens[id] && guardados.indexOf(id) === indice ? id : null;
-  });
+  return [guardados.find((id) => id !== null && piloto?.tokens[id]) ?? null];
 }
 
 function comSlots(piloto: EstadoDoPilotoDTO, slots: (string | null)[]): EstadoDoPilotoDTO {
@@ -280,26 +282,15 @@ function comSlots(piloto: EstadoDoPilotoDTO, slots: (string | null)[]): EstadoDo
   return primeiro ? { ...novo, emUso: primeiro } : novo;
 }
 
-/**
- * Põe o token no slot (sem slot: no primeiro vazio ou, com tudo cheio, no 1º).
- * Se ele já corre em outro slot, muda de lugar. Null se o slot está fechado ou
- * a pessoa não tem o token.
- */
+/** Põe o token para correr. Null se o slot não existe ou a pessoa não tem o token. */
 export function equiparToken(
   piloto: EstadoDoPilotoDTO,
   nivel: number,
   token: string,
   slot?: number,
 ): EstadoDoPilotoDTO | null {
-  const abertos = slotsDoNivel(nivel);
-  if (!piloto.tokens[token] || (slot !== undefined && slot >= abertos)) return null;
-  const slots = slotsDoPiloto(piloto);
-  const vazio = slots.slice(0, abertos).indexOf(null);
-  const alvo = slot ?? Math.max(0, vazio);
-  const antes = slots.indexOf(token);
-  if (antes !== -1) slots[antes] = slot === undefined ? token : (slots[alvo] ?? null);
-  if (antes === -1 || slot !== undefined) slots[alvo] = token;
-  return comSlots(piloto, slots);
+  if (!piloto.tokens[token] || (slot !== undefined && slot >= slotsDoNivel(nivel))) return null;
+  return comSlots(piloto, [token]);
 }
 
 /** Tira o token do slot (sem slot: tira todos). */
@@ -398,7 +389,7 @@ export function bonusDoToken(
   return bonus;
 }
 
-/** Pôr um token num slot, ou tirar (token null). Sem slot, vale o primeiro vazio. */
+/** Pôr um token para correr, ou tirar (token null). */
 export const pedidoDoTokenSchema = z.object({
   token: z.string().max(40).nullable(),
   slot: z

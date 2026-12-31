@@ -498,7 +498,9 @@ function arvores3d(lugares: THREE.Matrix4[], cores: THREE.Color[]) {
     const x = 128 + Math.cos(a) * r * 100;
     const y = 110 + Math.sin(a) * r * 95;
     const luz = 0.55 + (128 - y) / 380 + (x - 128) / 600 + sorte() * 0.25;
-    g.fillStyle = `rgb(${30 * luz},${70 * luz},${28 * luz})`;
+    // Sem as árvores 3D (leve), todas são placas: no tom escuro viravam bolas pretas.
+    const claro = QUALIDADE.arvores3d ? 1 : 1.8;
+    g.fillStyle = `rgb(${30 * claro * luz},${70 * claro * luz},${28 * claro * luz})`;
     g.beginPath();
     g.arc(x, y, 6 + sorte() * 10, 0, Math.PI * 2);
     g.fill();

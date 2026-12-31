@@ -94,7 +94,7 @@ describe('perfil aberto', () => {
       http.get('*/api/conta/diario', () => new HttpResponse(null, { status: 503 })),
       http.get('*/api/conta/progresso', () => HttpResponse.json({ nivel: 6 })),
       http.post('*/api/conta/diario/visual', async ({ request }) => {
-        const visual = (await request.json()) as object;
+        const visual = (await request.json()) as { titulo: string; borda: string };
         pedidos.push(visual);
         inventario = { ...inventario, visual };
         return HttpResponse.json({

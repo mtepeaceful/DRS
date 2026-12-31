@@ -110,6 +110,9 @@ export function PainelDaPintura({
                 despachar({ tipo: 'nomear', nome: evento.target.value || null })
               }
             />
+            <small aria-hidden="true">
+              {(nome ?? '').length}/{LETRAS_DO_NOME_DA_PINTURA}
+            </small>
           </label>
         )}
         <Cores

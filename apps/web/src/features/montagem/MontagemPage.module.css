@@ -1589,3 +1589,32 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.filtrosDaGaragem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin: 0 0 12px;
+}
+
+.filtrosDaGaragem .chip[aria-pressed='true'] {
+  border-color: var(--cor-corrida);
+  background: var(--cor-corrida-fundo);
+  color: #fff;
+}
+
+.filtrosDaGaragem select {
+  min-height: 34px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio-pequeno);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font: inherit;
+}
+
+.contagem {
+  justify-self: end;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+}

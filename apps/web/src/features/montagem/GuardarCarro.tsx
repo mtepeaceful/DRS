@@ -250,6 +250,9 @@ export function GuardarCarro(props: Props) {
               aria-describedby={erro === 'nome' ? `${id}-erro-nome` : undefined}
               onChange={(evento) => setNome(evento.target.value)}
             />
+            <small className={styles.contagem} aria-hidden="true">
+              {nome.length}/30
+            </small>
             {erro === 'nome' && (
               <p id={`${id}-erro-nome`} className={styles.motivo} role="alert">
                 {t.nomeVazio}

@@ -1,5 +1,6 @@
 import {
   carroDoMontado,
+  type Categoria,
   type CarroMontadoDTO,
   decalquesParaTexto,
   carroEscalado,
@@ -48,6 +49,10 @@ const TEXTOS = {
     montar: 'Montar um carro',
     dosBaus: 'Ganhar carros nos baús',
     nota: (nota: number) => `nota ${nota}`,
+    mostrar: 'Mostrar',
+    todos: 'Todos',
+    ordem: 'Ordem',
+    ordens: { vaga: 'Vaga', nota: 'Maior nota', nome: 'Nome' },
     exposto: 'No perfil',
     expor: 'Mostrar no perfil',
     excluir: 'Excluir',
@@ -85,6 +90,10 @@ const TEXTOS = {
     montar: 'Build a car',
     dosBaus: 'Win cars from crates',
     nota: (nota: number) => `rating ${nota}`,
+    mostrar: 'Show',
+    todos: 'All',
+    ordem: 'Order',
+    ordens: { vaga: 'Slot', nota: 'Highest rating', nome: 'Name' },
     exposto: 'On profile',
     expor: 'Show on profile',
     excluir: 'Delete',
@@ -103,6 +112,8 @@ const TEXTOS = {
     correr: 'Take it to the track',
   },
 };
+
+type Ordem = 'vaga' | 'nota' | 'nome';
 
 interface Props {
   meus: ReturnType<typeof useMeusCarros>;
@@ -161,12 +172,39 @@ export function MinhaGaragem({ meus }: Props) {
   const [aviso, setAviso] = useState('');
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
   const [renomeando, setRenomeando] = useState<number | null>(null);
+  const [filtro, setFiltro] = useState<Categoria | null>(null);
+  const [ordem, setOrdem] = useState<Ordem>('vaga');
   const { vagas, exposto, escalados, naConta, carregando, erro, expor, tirar, restaurar } = meus;
   // Quem corre pela pessoa na liga dela: só faz diferença na conta, onde há corrida valendo.
   const liga = carteira ? rankDosPontos(carteira.pontos) : null;
   const nomeDaLiga = liga && nomeDaCategoria(liga, idioma);
   const escalado = liga && carroEscalado({ vagas, exposto, escalados }, liga);
   const livres = vagas.filter((carro) => carro === null).length;
+  // Cada carro leva a vaga dele junto: filtrar e ordenar não muda onde ele está.
+  const carros = vagas.flatMap((carro, indice) =>
+    carro
+      ? [
+          {
+            carro,
+            indice,
+            ficha: fichaComInventario(carro, inventario),
+            categoria: carroDoMontado(carro)?.categoria ?? 'F1',
+          },
+        ]
+      : [],
+  );
+  const categorias = [...new Set(carros.map((item) => item.categoria))];
+  // Se o último carro da categoria escolhida saiu, voltam todos.
+  const escolhida = filtro && categorias.includes(filtro) ? filtro : null;
+  const naTela = carros
+    .filter((item) => !escolhida || item.categoria === escolhida)
+    .sort((a, b) =>
+      ordem === 'nota'
+        ? (b.ficha?.nota ?? 0) - (a.ficha?.nota ?? 0)
+        : ordem === 'nome'
+          ? a.carro.nome.localeCompare(b.carro.nome)
+          : 0,
+    );
   const mensagem = useMensagemDaConta();
   const [janela, confirmar] = useConfirmar();
 
@@ -237,10 +275,37 @@ export function MinhaGaragem({ meus }: Props) {
           {mensagem(erro)}
         </p>
       )}
+      {carros.length > 1 && (
+        <div className={styles.filtrosDaGaragem}>
+          {categorias.length > 1 && (
+            <div role="group" aria-label={t.mostrar} className={styles.chips}>
+              {[null, ...categorias].map((item) => (
+                <button
+                  key={item ?? 'todos'}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={escolhida === item}
+                  onClick={() => setFiltro(item)}
+                >
+                  {item ? nomeDaCategoria(item, idioma) : t.todos}
+                </button>
+              ))}
+            </div>
+          )}
+          <label>
+            {t.ordem}{' '}
+            <select value={ordem} onChange={(evento) => setOrdem(evento.target.value as Ordem)}>
+              {(['vaga', 'nota', 'nome'] as const).map((item) => (
+                <option key={item} value={item}>
+                  {t.ordens[item]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <ul className={styles.cartoes}>
-        {vagas.map((carro, indice) => {
-          if (!carro) return null;
-          const ficha = fichaComInventario(carro, inventario);
+        {naTela.map(({ carro, indice, ficha }) => {
           const doJogo = carroDoMontado(carro);
           const podeCorrer =
             liga !== null &&

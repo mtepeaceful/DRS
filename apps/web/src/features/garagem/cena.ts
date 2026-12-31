@@ -3,7 +3,6 @@ import {
   Box3,
   Raycaster,
   Vector2,
-  CanvasTexture,
   CircleGeometry,
   Color,
   DirectionalLight,
@@ -35,7 +34,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { Efeitos } from './efeitos';
-import { estudioDeFoto, liberarEstudio } from './estudio';
+import { estudioDeFoto, liberarEstudio, texturaDaSombraDeContato } from './estudio';
 import { trocarPor4k } from './texturas-4k';
 import { conexaoBoa } from './arquivos';
 import { preferePoucoMovimento } from './suporte';
@@ -404,26 +403,6 @@ function chao(reflexos: Texture, comEspelho: boolean) {
   conjunto.add(base, contato, borda);
 
   return conjunto;
-}
-
-function texturaDaSombraDeContato() {
-  const tela = document.createElement('canvas');
-  tela.width = 256;
-  tela.height = 128;
-  const contexto = tela.getContext('2d');
-
-  if (contexto) {
-    contexto.translate(128, 64);
-    contexto.scale(2, 1);
-    const sombra = contexto.createRadialGradient(0, 0, 0, 0, 0, 64);
-    sombra.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
-    sombra.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
-    sombra.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    contexto.fillStyle = sombra;
-    contexto.fillRect(-64, -64, 128, 128);
-  }
-
-  return new CanvasTexture(tela);
 }
 
 function liberar(raiz: Object3D) {

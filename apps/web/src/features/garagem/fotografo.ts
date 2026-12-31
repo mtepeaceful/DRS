@@ -1,6 +1,12 @@
 import { decalquesDeTexto } from '@drs/contracts';
 import {
   Box3,
+  Vector2,
+  PlaneGeometry,
+  PerspectiveCamera,
+  MeshBasicMaterial,
+  Mesh,
+  Box2,
   Color,
   DirectionalLight,
   HemisphereLight,
@@ -14,7 +20,9 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { criarAdesivos } from './decalques';
+import { estudioDeFoto, liberarEstudio, texturaDaSombraDeContato } from './estudio';
 import { carregarModelo } from './modelo';
+import type { Detalhe } from './arquivos';
 import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
 import { paletaDaPintura } from './paleta';
@@ -71,21 +79,27 @@ function oEstudio(): Estudio {
   return estudio;
 }
 
-/**
- * Uma cópia do carro com a pintura, os adesivos e as peças da garagem, para uma foto.
- * null quando não há nada para mudar no carro da equipe.
- */
+/** Há o que mudar no carro da equipe? Sem isso, a foto pronta já serve. */
+function temMudanca(
+  modelo: ModeloDoSite,
+  tinta: string | null,
+  texto: string | null,
+  kit: string | null,
+) {
+  return Boolean(tintaDoCarro(tinta, modelo) || decalquesDeTexto(texto) || kit);
+}
+
+/** Uma cópia do carro com a pintura, os adesivos e as peças da garagem, para uma foto. */
 async function carroPintado(
   modelo: ModeloDoSite,
   idDaTinta: string | null,
   texto: string | null,
   kit: string | null,
+  detalhe: Detalhe = 'leve',
 ) {
   const tinta = tintaDoCarro(idDaTinta, modelo);
   const decalques = decalquesDeTexto(texto);
-  if (!tinta && !decalques && !kit) return null;
-
-  const baixado = await carregarModelo(modelo, 'leve');
+  const baixado = await carregarModelo(modelo, detalhe);
   const adesivos = decalques && criarAdesivos();
   // A foto é uma só: espera todos os desenhos chegarem.
   if (decalques) await adesivos?.atualizar(decalques);
@@ -101,10 +115,9 @@ async function fotografar(
   texto: string | null,
   kit: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
-  if (!pintado) return null;
+  if (!temMudanca(modelo, idDaTinta, texto, kit)) return null;
 
-  const { carro, liberar } = pintado;
+  const { carro, liberar } = await carroPintado(modelo, idDaTinta, texto, kit);
   const { renderizador, cena, camera } = oEstudio();
   cena.add(carro);
 
@@ -169,9 +182,8 @@ async function fotografarDeCima(
   texto: string | null,
   kit: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
-  if (!pintado) return null;
-  const { carro, liberar } = pintado;
+  if (!temMudanca(modelo, idDaTinta, texto, kit)) return null;
+  const { carro, liberar } = await carroPintado(modelo, idDaTinta, texto, kit);
   const { renderizador, cena } = oEstudio();
   cena.add(carro);
   carro.updateMatrixWorld(true);
@@ -221,6 +233,135 @@ export function fotoDeCimaComTinta(
   let foto = fotos.get(chave);
   if (!foto) {
     foto = fila.then(() => fotografarDeCima(modelo, tinta, adesivos, kit)).catch(() => null);
+    fila = foto;
+    fotos.set(chave, foto);
+  }
+  return foto;
+}
+
+/** A foto dos cartões da garagem: 5 por 3. */
+const VITRINE_LARGURA = 960;
+const VITRINE_ALTURA = 576;
+/** De onde a câmera olha: três quartos de frente (o bico é +x), pouco acima do carro. */
+const DE_ONDE = new Vector3(0.68, 0.27, 0.68).normalize();
+
+let vitrine: { cena: Scene; camera: PerspectiveCamera; sombra: Mesh } | null = null;
+
+/** O mesmo estúdio e as mesmas luzes do palco 3D da garagem (cena.ts). */
+function aVitrine(renderizador: WebGLRenderer) {
+  if (vitrine) return vitrine;
+
+  const cena = new Scene();
+  const gerador = new PMREMGenerator(renderizador);
+  const sala = estudioDeFoto();
+  cena.environment = gerador.fromScene(sala, 0.02, 0.1, 100, { size: 512 }).texture;
+  liberarEstudio(sala);
+  gerador.dispose();
+  cena.add(new HemisphereLight(new Color('#ffffff'), new Color('#20202a'), 0.15));
+  const sol = new DirectionalLight('#ffffff', 1.3);
+  sol.position.set(3, 9, 4);
+  cena.add(sol);
+  const contraluz = new DirectionalLight('#cfe0ff', 0.5);
+  contraluz.position.set(-6, 4, -5);
+  cena.add(contraluz);
+  const sombra = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({
+      map: texturaDaSombraDeContato(),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  sombra.rotation.x = -Math.PI / 2;
+  cena.add(sombra);
+
+  vitrine = { cena, camera: new PerspectiveCamera(22, 1, 0.1, 100), sombra };
+  return vitrine;
+}
+
+/** Recorta o quadro em volta do carro, com uma folga, sem mudar a perspectiva. */
+function enquadrar(camera: PerspectiveCamera, caixa: Box3) {
+  const centro = caixa.getCenter(new Vector3());
+  camera.clearViewOffset();
+  camera.aspect = VITRINE_LARGURA / VITRINE_ALTURA;
+  camera.position.copy(centro).addScaledVector(DE_ONDE, 16);
+  camera.lookAt(centro);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+
+  const quadro = new Box2();
+  for (const x of [caixa.min.x, caixa.max.x])
+    for (const y of [caixa.min.y, caixa.max.y])
+      for (const z of [caixa.min.z, caixa.max.z]) {
+        const canto = new Vector3(x, y, z).project(camera);
+        quadro.expandByPoint(
+          new Vector2(((canto.x + 1) / 2) * VITRINE_LARGURA, ((1 - canto.y) / 2) * VITRINE_ALTURA),
+        );
+      }
+  const meio = quadro.getCenter(new Vector2());
+  const tamanho = quadro.getSize(new Vector2());
+  const largura = Math.max(tamanho.x, tamanho.y * camera.aspect) * 1.02;
+  const altura = largura / camera.aspect;
+  camera.setViewOffset(
+    VITRINE_LARGURA,
+    VITRINE_ALTURA,
+    meio.x - largura / 2,
+    meio.y - altura / 2,
+    largura,
+    altura,
+  );
+}
+
+async function fotografarNaVitrine(
+  modelo: ModeloDoSite,
+  idDaTinta: string | null,
+  texto: string | null,
+  kit: string | null,
+): Promise<string> {
+  // O modelo completo, como no palco: o leve não tem os logos da carenagem.
+  const { carro, liberar } = await carroPintado(modelo, idDaTinta, texto, kit, 'completo');
+  const { renderizador } = oEstudio();
+  const { cena, camera, sombra } = aVitrine(renderizador);
+  cena.add(carro);
+  carro.updateMatrixWorld(true);
+
+  const caixa = new Box3().setFromObject(carro);
+  const centro = caixa.getCenter(new Vector3());
+  const tamanho = caixa.getSize(new Vector3());
+  sombra.position.set(centro.x, caixa.min.y + 0.003, centro.z);
+  sombra.scale.set(tamanho.x * 1.35, tamanho.z * 1.5, 1);
+  enquadrar(camera, caixa);
+
+  renderizador.setSize(VITRINE_LARGURA, VITRINE_ALTURA, false);
+  renderizador.render(cena, camera);
+  const foto = renderizador.domElement.toDataURL('image/webp', 0.9);
+  renderizador.setSize(LARGURA, ALTURA, false);
+  cena.remove(carro);
+  liberar();
+  return foto;
+}
+
+/**
+ * A foto do carro como no palco 3D, para os cartões da garagem. Uma de cada vez,
+ * com uma pausa entre elas para a página continuar respondendo.
+ */
+export function fotoDeVitrine(
+  modelo: ModeloDoSite,
+  tinta: string | null,
+  adesivos: string | null = null,
+  kit: string | null = null,
+): Promise<string | null> {
+  const chave = `vitrine:${modelo}:${tinta}:${adesivos}:${kit}`;
+  let foto = fotos.get(chave);
+  if (!foto) {
+    foto = fila
+      .then(() => new Promise((seguir) => setTimeout(seguir, 30)))
+      .then(() => fotografarNaVitrine(modelo, tinta, adesivos, kit))
+      .catch(() => {
+        // Falhou (rede ou placa): a próxima visita ao cartão tenta de novo.
+        fotos.delete(chave);
+        return null;
+      });
     fila = foto;
     fotos.set(chave, foto);
   }

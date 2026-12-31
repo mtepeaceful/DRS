@@ -1,3 +1,4 @@
+import { painelDiario } from '@drs/contracts';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -9,11 +10,17 @@ function carro(equipe: string, nome: string, pecas: Record<string, string> = {})
 }
 
 const VITRINE = [
-  { apelido: 'Gabi', carro: carro('audi', 'Prata'), atualizadoEm: '2026-12-08T12:00:00.000Z' },
+  {
+    apelido: 'Gabi',
+    carro: carro('audi', 'Prata'),
+    atualizadoEm: '2026-12-08T12:00:00.000Z',
+    curtidas: 0,
+  },
   {
     apelido: 'Mello',
     carro: carro('ferrari', 'Rossa', { pneus: 'macio' }),
     atualizadoEm: '2026-12-08T11:00:00.000Z',
+    curtidas: 3,
   },
 ];
 
@@ -78,7 +85,7 @@ describe('perfil aberto', () => {
 
   it('no próprio perfil, troca o título que já ganhou e vê como ganhar os outros', async () => {
     localStorage.setItem('drs:conectado', '1');
-    let inventario: Record<string, unknown> = { pecas: {}, bases: [] };
+    let inventario = { pecas: {}, bases: [] } as Parameters<typeof painelDiario>[0];
     const pedidos: unknown[] = [];
     const carteira = () => ({ creditos: 0, pontos: 0, godMode: false, inventario });
     servidor.use(
@@ -90,12 +97,16 @@ describe('perfil aberto', () => {
       ),
       http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: false, ligado: false })),
       http.get('*/api/conta/carteira', () => HttpResponse.json(carteira())),
+      http.get('*/api/conta/diario', () => new HttpResponse(null, { status: 503 })),
       http.get('*/api/conta/progresso', () => HttpResponse.json({ nivel: 6 })),
       http.post('*/api/conta/diario/visual', async ({ request }) => {
-        const visual = (await request.json()) as object;
+        const visual = (await request.json()) as { titulo: string; borda: string };
         pedidos.push(visual);
         inventario = { ...inventario, visual };
-        return HttpResponse.json({ carteira: carteira(), diario: null });
+        return HttpResponse.json({
+          carteira: carteira(),
+          diario: painelDiario(inventario, {}, { usuario: 'u1', agora: Date.now() }),
+        });
       }),
     );
     const { usuario } = renderizar('/perfil/@mello');
@@ -107,6 +118,9 @@ describe('perfil aberto', () => {
     );
     expect(screen.getByRole('link', { name: 'Trocar carro' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Montar um igual' })).toBeNull();
+    // Título e borda se trocam em Meu piloto, não na tela do carro.
+    expect(screen.queryByText('Trocar título e borda')).toBeNull();
+    await usuario.click(screen.getByRole('link', { name: /Título e borda/ }));
     await usuario.click(await screen.findByText('Trocar título e borda'));
     const titulos = screen.getByRole('group', { name: 'Título' });
     expect(within(titulos).getByRole('button', { name: 'Promessa' })).toHaveAttribute(
@@ -271,5 +285,38 @@ describe('meu carro com a conta', () => {
     expect(
       await screen.findByRole('link', { name: /Entre para expor o carro para todo mundo/ }),
     ).toHaveAttribute('href', '/entrar?voltar=/garagem');
+  });
+});
+
+describe('curtidas', () => {
+  it('curte um carro na vitrine e abre o top do dia', async () => {
+    localStorage.setItem('drs:conectado', '1');
+    const pedidos: unknown[] = [];
+    let curtidos: string[] = [];
+    servidor.use(
+      http.get('*/api/conta/get-session', () =>
+        HttpResponse.json({
+          user: { id: 'u9', username: 'ana', emailVerified: true },
+          session: {},
+        }),
+      ),
+      http.get('*/api/conta/god-mode', () => HttpResponse.json({ pode: false, ligado: false })),
+      http.get('*/api/conta/curtidas', () => HttpResponse.json({ apelidos: curtidos })),
+      http.post('*/api/conta/curtidas', async ({ request }) => {
+        pedidos.push(await request.json());
+        curtidos = ['mello'];
+        return HttpResponse.json({ curtidas: 4 });
+      }),
+    );
+    const { usuario } = renderizar('/garagens');
+
+    const nome = 'Curtir a garagem de Mello (3)';
+    await usuario.click(await screen.findByRole('button', { name: nome, pressed: false }));
+
+    expect(await screen.findByRole('button', { name: nome, pressed: true })).toBeVisible();
+    expect(pedidos).toEqual([{ apelido: 'mello', curtir: true }]);
+    await usuario.click(screen.getByRole('button', { name: 'Top do dia' }));
+    expect(await screen.findByRole('link', { name: /^1º/ })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Ordem' })).toBeNull();
   });
 });

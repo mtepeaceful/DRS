@@ -1,11 +1,11 @@
 import { completarVagas, type GaragemDoUsuarioDTO, garagemDoUsuarioSchema } from '@drs/contracts';
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 import type {
   FiltroDaVitrine,
   GaragemRepository,
 } from '../../application/ports/garagem-repository.js';
 import type { Database } from './client.js';
-import { garagens, usuarios } from './schema.js';
+import { curtidas, garagens, usuarios } from './schema.js';
 
 /** Uma garagem gravada num formato antigo volta vazia em vez de quebrar a página. */
 function lerGaragem(linha: unknown) {
@@ -49,6 +49,7 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
       .select({
         apelido: usuarios.displayUsername,
         nome: usuarios.username,
+        id: usuarios.id,
         desde: usuarios.createdAt,
         vagas: garagens.vagas,
         exposto: garagens.exposto,
@@ -65,10 +66,59 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
       apelido: linha.apelido ?? linha.nome ?? apelido,
       desde: linha.desde.toISOString(),
       carro: carroExposto(lerGaragem(linha)),
+      curtidas: await this.total(linha.id),
     };
   }
 
-  async vitrine({ equipe, limite }: FiltroDaVitrine) {
+  private async total(donoId: string) {
+    const [linha] = await this.db
+      .select({ total: count() })
+      .from(curtidas)
+      .where(eq(curtidas.donoId, donoId));
+
+    return linha?.total ?? 0;
+  }
+
+  async curtir(quemId: string, apelido: string, curtir: boolean) {
+    const [dono] = await this.db
+      .select({ id: usuarios.id, vagas: garagens.vagas, exposto: garagens.exposto })
+      .from(garagens)
+      .innerJoin(usuarios, eq(garagens.usuarioId, usuarios.id))
+      .where(and(eq(usuarios.username, apelido.toLowerCase()), eq(usuarios.emailVerified, true)));
+
+    if (!dono) return null;
+    if (dono.id === quemId) return 'propria';
+
+    if (curtir) {
+      if (!carroExposto(lerGaragem(dono))) return null;
+      await this.db.insert(curtidas).values({ quemId, donoId: dono.id }).onConflictDoNothing();
+    } else {
+      await this.db
+        .delete(curtidas)
+        .where(and(eq(curtidas.quemId, quemId), eq(curtidas.donoId, dono.id)));
+    }
+
+    return this.total(dono.id);
+  }
+
+  async curtidasDe(quemId: string) {
+    const linhas = await this.db
+      .select({ nome: usuarios.username })
+      .from(curtidas)
+      .innerJoin(usuarios, eq(curtidas.donoId, usuarios.id))
+      .where(eq(curtidas.quemId, quemId));
+
+    return linhas.flatMap((linha) => (linha.nome ? [linha.nome] : []));
+  }
+
+  async vitrine({ equipe, curtidasDesde, limite }: FiltroDaVitrine) {
+    const contadas = this.db
+      .select({ donoId: curtidas.donoId, total: count().as('total') })
+      .from(curtidas)
+      .where(curtidasDesde ? gte(curtidas.criadaEm, curtidasDesde) : undefined)
+      .groupBy(curtidas.donoId)
+      .as('contadas');
+
     const linhas = await this.db
       .select({
         apelido: usuarios.displayUsername,
@@ -76,19 +126,22 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
         vagas: garagens.vagas,
         exposto: garagens.exposto,
         atualizadaEm: garagens.atualizadaEm,
+        curtidas: contadas.total,
       })
       .from(garagens)
       .innerJoin(usuarios, eq(garagens.usuarioId, usuarios.id))
+      .leftJoin(contadas, eq(contadas.donoId, garagens.usuarioId))
       .where(
         and(
           eq(usuarios.emailVerified, true),
+          curtidasDesde ? isNotNull(contadas.total) : undefined,
           isNotNull(garagens.exposto),
           equipe
             ? sql`${garagens.vagas} -> ${garagens.exposto}::int -> 'base' ->> 'equipe' = ${equipe}`
             : undefined,
         ),
       )
-      .orderBy(desc(garagens.atualizadaEm))
+      .orderBy(...(curtidasDesde ? [desc(contadas.total)] : []), desc(garagens.atualizadaEm))
       .limit(limite);
 
     return linhas.flatMap((linha) => {
@@ -96,7 +149,14 @@ export class GaragemRepositoryDrizzle implements GaragemRepository {
       const apelido = linha.apelido ?? linha.nome;
 
       return carro && apelido
-        ? [{ apelido, carro, atualizadoEm: linha.atualizadaEm.toISOString() }]
+        ? [
+            {
+              apelido,
+              carro,
+              atualizadoEm: linha.atualizadaEm.toISOString(),
+              curtidas: linha.curtidas ?? 0,
+            },
+          ]
         : [];
     });
   }

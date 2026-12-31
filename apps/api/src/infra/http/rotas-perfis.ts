@@ -1,7 +1,9 @@
 import {
   APELIDO,
+  diaDaCorrida,
   erroSchema,
   nivelDoXp,
+  PERIODOS_DO_RANKING,
   perfilPublicoSchema,
   TAMANHO_DA_VITRINE,
   type VisualDoPerfilDTO,
@@ -46,7 +48,8 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (
           .send({ codigo: 'PERFIL_NAO_ENCONTRADO', mensagem: 'Ninguém usa esse apelido.' });
       }
 
-      reply.header('cache-control', 'public, max-age=30');
+      // Sem guardar por tempo: a curtida tem que aparecer na hora.
+      reply.header('cache-control', 'public, no-cache');
 
       const [deCorrida, rival, xp, doVisual] = await Promise.all([
         corridas?.perfil(request.params.apelido, CORRIDAS_NO_PERFIL),
@@ -74,18 +77,27 @@ export const rotasPerfis: FastifyPluginAsyncZod<Opcoes> = async (
             .string()
             .regex(/^[a-z0-9-]{1,40}$/)
             .optional(),
+          ranking: z.enum(PERIODOS_DO_RANKING).optional(),
         }),
         response: { 200: vitrineSchema },
       },
     },
     async (request, reply) => {
-      const { equipe } = request.query;
+      const { equipe, ranking } = request.query;
+      // O dia vira à meia-noite de Brasília, como no resto do jogo.
+      const curtidasDesde =
+        ranking === 'dia'
+          ? new Date(`${diaDaCorrida(new Date())}T03:00:00Z`)
+          : ranking === 'semana'
+            ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+            : undefined;
       const carros = await garagens.vitrine({
         ...(equipe ? { equipe } : {}),
+        ...(curtidasDesde ? { curtidasDesde } : {}),
         limite: TAMANHO_DA_VITRINE,
       });
 
-      reply.header('cache-control', 'public, max-age=30');
+      reply.header('cache-control', 'public, no-cache');
 
       return { carros };
     },

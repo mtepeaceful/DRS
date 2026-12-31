@@ -118,3 +118,25 @@
 .escolher small {
   font-weight: 500;
 }
+
+.vip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 12px;
+  padding: 14px 16px;
+  border: 1px solid #c58bff;
+  border-radius: var(--raio-pequeno);
+  background: rgb(197 139 255 / 8%);
+}
+
+.vip p {
+  margin: 0;
+}
+
+.vip small {
+  display: block;
+  color: var(--cor-texto-suave);
+}

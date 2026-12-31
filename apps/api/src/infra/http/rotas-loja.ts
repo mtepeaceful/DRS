@@ -71,7 +71,6 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
       if (!usuario) return reply;
 
       reply.header('cache-control', 'no-store');
-      await progressao.concederVip(usuario.id);
 
       return { ...(await loja.saldo(usuario.id)), godMode: godModeDe(usuario).ligado };
     },
@@ -264,6 +263,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   acaoDiaria('atributo', pedidoDoAtributoSchema, (id, { atributo, quantos }) =>
     progressao.subirAtributo(id, atributo, quantos),
   );
+  acaoDiaria('vip', semCorpo, (id, _corpo, godMode) => progressao.comprarVip(id, { godMode }));
   acaoDiaria('visual', visualDoPerfilSchema, (id, visual) => progressao.usarVisual(id, visual));
 
   app.post(

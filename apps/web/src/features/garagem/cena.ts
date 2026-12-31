@@ -58,11 +58,7 @@ import {
 import { type Adesivos, criarAdesivos } from './decalques';
 import { paletaDaPintura } from './paleta';
 import { lugarDaCabeca } from './piloto/lugar';
-import { pilotoEmPe } from './piloto/corpo';
 import { porPiloto, porVolante, type Sentado } from './piloto/no-carro';
-import { capaceteNoCarro } from './piloto/quem-pilota';
-import { roupaNoCarro } from './piloto/roupa';
-import { coresDoTraje } from './piloto/traje';
 import { pintarVeiculo } from './pintura-do-veiculo';
 import { liberarAdesivos, recebeAdesivo, revelado } from './tinta';
 import type { CompostoDoPneu } from './pneu';
@@ -132,8 +128,6 @@ export interface Garagem {
   pintar: (pintura: Pintura) => void;
   abrirAsa: (aberta: boolean) => void;
   girar: (girando: boolean) => void;
-  /** Põe o piloto em pé ao lado do carro (perfil). */
-  pilotoAoLado: (ligado: boolean) => void;
   focar: (ponto: Ponto | null) => void;
   /** Leva a câmera para perto do volante, no cockpit (ou de volta ao carro inteiro). */
   aproximarDoVolante: (perto: boolean) => void;
@@ -1087,7 +1081,6 @@ export function montarGaragem(
   function trocar(nova: Pintura) {
     pinturaAtual = nova;
     enquadrar(nova.modelo);
-    if (aoLado) arrumarEmPe();
     const angulo = atual.dobradica.rotation.z;
     cena.remove(atual.conjunto);
     paraLiberar.push(atual.conjunto);
@@ -1541,34 +1534,6 @@ export function montarGaragem(
     pedido = true;
   }
 
-  let aoLado = false;
-  let emPe: Group | null = null;
-  /** De pé atrás da roda traseira, do lado da câmera, sem tapar o carro. */
-  function arrumarEmPe() {
-    if (emPe) cena.remove(emPe);
-    emPe = null;
-    if (aoLado) {
-      const { modelo } = pinturaAtual;
-      const { comprimento, largura } = veiculoDoModelo(modelo).dimensoes;
-      emPe = pilotoEmPe({
-        capacete: capaceteNoCarro(pinturaAtual),
-        roupa: roupaNoCarro(pinturaAtual),
-        corDaLuva: coresDoTraje(pinturaAtual.traje).luva?.[0],
-        simples: nivelDo3d() === 'leve',
-      });
-      emPe.position.set(-comprimento * 0.3, 0, largura / 2 + 0.55);
-      emPe.rotation.y = -Math.PI / 4;
-      cena.add(emPe);
-    }
-    refazerSombra();
-    pedido = true;
-  }
-
-  function pilotoAoLado(ligado: boolean) {
-    aoLado = ligado;
-    arrumarEmPe();
-  }
-
   function fundo(qual: Fundo) {
     fundoAtual = qual;
     const comPiso = qual === 'estudio';
@@ -1611,7 +1576,6 @@ export function montarGaragem(
       void recipiente.requestFullscreen?.().catch(() => undefined);
     },
     vista,
-    pilotoAoLado,
     aproximar,
     tocar,
     prenderCamera: (presa) => {

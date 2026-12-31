@@ -191,7 +191,7 @@ describe('evento da semana', () => {
 describe('títulos e bordas', () => {
   it('sem escolha, mostra o melhor do nível', () => {
     expect(visualDoPerfil(inventarioVazio(), 1)).toEqual({ titulo: 'novato', borda: 'simples' });
-    expect(visualDoPerfil(inventarioVazio(), 17)).toEqual({ titulo: 'vip', borda: 'vip' });
+    expect(visualDoPerfil(inventarioVazio(), 17)).toEqual({ titulo: 'estrela', borda: 'ouro' });
   });
 
   it('só libera o que o nível ou o feito já deu', () => {

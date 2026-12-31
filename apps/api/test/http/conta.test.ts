@@ -581,6 +581,49 @@ describe('perfil público e vitrine', () => {
     expect(perfil.json()).toMatchObject({ apelido: 'Mello', carro: null });
   });
 
+  it('cada pessoa curte a garagem dos outros uma vez, e o ranking ordena por curtidas', async () => {
+    await criarApp();
+    const mello = cookieDe(await cadastrar());
+    await confirmar();
+    await guardar(mello, { vagas: [ferrari], exposto: 0 });
+    const gabi = cookieDe(
+      await cadastrar({ email: 'gabi@exemplo.com', username: 'Gabi', newsletter: false }),
+    );
+    await confirmar();
+    await guardar(gabi, { vagas: [audi], exposto: 0 });
+    const curtir = (cookie: string, apelido: string, sim = true) =>
+      app.inject({
+        method: 'POST',
+        url: '/conta/curtidas',
+        payload: { apelido, curtir: sim },
+        headers: { origin: SITE, cookie },
+      });
+    const nomes = async (url: string) =>
+      (await app.inject({ method: 'GET', url }))
+        .json()
+        .carros.map((item: { apelido: string }) => item.apelido);
+
+    expect((await curtir(mello, 'mello')).json()).toMatchObject({ codigo: 'PROPRIA_GARAGEM' });
+    expect((await curtir(mello, 'ninguem')).statusCode).toBe(404);
+    expect(await nomes('/garagens?ranking=dia')).toEqual([]);
+
+    await curtir(gabi, 'MELLO');
+    expect((await curtir(gabi, 'mello')).json()).toEqual({ curtidas: 1 });
+    expect(await nomes('/garagens?ranking=semana')).toEqual(['Mello']);
+    expect(await nomes('/garagens')).toEqual(['Gabi', 'Mello']);
+    const minhas = await app.inject({
+      method: 'GET',
+      url: '/conta/curtidas',
+      headers: { cookie: gabi },
+    });
+    expect(minhas.json()).toEqual({ apelidos: ['mello'] });
+    const perfil = await app.inject({ method: 'GET', url: '/perfis/mello' });
+    expect(perfil.json()).toMatchObject({ curtidas: 1 });
+
+    expect((await curtir(gabi, 'mello', false)).json()).toEqual({ curtidas: 0 });
+    expect(await nomes('/garagens?ranking=dia')).toEqual([]);
+  });
+
   it('a vitrine lista os carros expostos de quem confirmou, filtrando por equipe', async () => {
     await criarApp();
     const mello = cookieDe(await cadastrar());
@@ -604,7 +647,7 @@ describe('perfil público e vitrine', () => {
       'Mello',
     ]);
     expect(daAudi.json().carros).toEqual([
-      { apelido: 'Gabi', carro: audi, atualizadoEm: expect.any(String) },
+      { apelido: 'Gabi', carro: audi, atualizadoEm: expect.any(String), curtidas: 0 },
     ]);
   });
 });
@@ -1178,6 +1221,28 @@ describe('garagem viciante', () => {
       carteira: { creditos: 100, inventario: { piloto: { trofeus: 2 } } },
     });
     expect(aberto.abertura.cartas.length).toBeGreaterThanOrEqual(15);
+  });
+
+  it('o VIP se compra uma vez, com créditos, e já sai equipado', async () => {
+    const cookie = await entrar();
+    const comprar = () => postar('/diario/vip', {}, cookie);
+    const usar = () => postar('/diario/visual', { titulo: 'vip', borda: 'vip' }, cookie);
+
+    expect((await usar()).json()).toMatchObject({ codigo: 'VISUAL_NAO_GANHO' });
+    expect((await comprar()).json()).toMatchObject({ codigo: 'CREDITOS_INSUFICIENTES' });
+    daConta().creditos = 20_100;
+    expect((await comprar()).json()).toMatchObject({
+      carteira: {
+        creditos: 100,
+        inventario: {
+          vip: 1,
+          visual: { titulo: 'vip', borda: 'vip' },
+          colecao: { 'acabamento:perolado': 1 },
+        },
+      },
+    });
+    expect((await comprar()).json()).toMatchObject({ codigo: 'JA_E_VIP' });
+    expect((await usar()).statusCode).toBe(200);
   });
 
   it('a roleta gasta o troféu de boas-vindas e o token já fica em uso', async () => {

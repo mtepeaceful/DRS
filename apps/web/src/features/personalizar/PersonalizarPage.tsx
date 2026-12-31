@@ -14,7 +14,6 @@ import {
   suaPinturaDeTexto,
   suaPinturaParaTexto,
   type VehicleSpec,
-  NIVEL_VIP,
 } from '@drs/contracts';
 import { type CSSProperties, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -549,7 +548,9 @@ function Editor({
               {faltam.length > 1 && t.maisItens(faltam.length - 1)}
             </small>
             {faltam.every((id) => cosmeticoPorId(id)?.vip) ? (
-              <span className={styles.soEmBau}>🔒 {t.trancadoVip(NIVEL_VIP)}</span>
+              <Link to="/meu-piloto" className={styles.soEmBau}>
+                🔒 {t.trancadoVip}
+              </Link>
             ) : (
               <Link to={usuario.data ? '/baus' : '/entrar?voltar=/baus'} className={styles.soEmBau}>
                 🔒 {t.soEmBau}

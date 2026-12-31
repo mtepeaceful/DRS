@@ -28,12 +28,12 @@ export interface Cosmetico {
   raridade: Raridade;
   /** Já é de todo mundo: não sai em baú. */
   gratis?: true;
-  /** Só do VIP: chega com o nível, nunca sai em baú. */
+  /** Só do VIP: vem com a compra, nunca sai em baú. */
   vip?: true;
 }
 
-/** O nível de piloto em que a pessoa vira VIP. Só aparência: nada muda na pista. */
-export const NIVEL_VIP = 15;
+/** O preço do VIP, em créditos (que só se ganham jogando). Só aparência: nada muda na pista. */
+export const PRECO_DO_VIP = 20_000;
 
 /** Os cosméticos que a pessoa ganhou: id → quantidade. */
 export type Colecao = Readonly<Record<string, number>>;
@@ -163,11 +163,11 @@ export function sortearCosmetico(
   return cosmetico ? { cosmetico, repetida: novos.length === 0 } : null;
 }
 
-/** O que o VIP ganha e a coleção ainda não tem (nada antes do nível). */
-export function premiosVipQueFaltam(colecao: Colecao | null | undefined, nivel: number) {
-  if (nivel < NIVEL_VIP) return [];
-  return COSMETICOS.filter((item) => item.vip && !temCosmetico(colecao, item.id)).map(
-    ({ id }) => id,
+/** A coleção com o que vem no VIP (sem repetir o que já está nela). */
+export function comOsItensDoVip(colecao: Colecao | null | undefined): Colecao {
+  return COSMETICOS.filter((item) => item.vip && !temCosmetico(colecao, item.id)).reduce<Colecao>(
+    (atual, { id }) => ganharCosmetico(atual, id),
+    { ...colecao },
   );
 }
 

@@ -217,6 +217,44 @@ export class GaragemRepositoryEmMemoria implements GaragemRepository {
   /** @param usuarios os usuários da conta, para perfil e vitrine (lista viva do banco em memória). */
   constructor(private readonly usuarios: () => UsuarioEmMemoria[] = () => []) {}
 
+  /** `quem:dono` e quando. */
+  private readonly curtidas = new Map<string, { quemId: string; donoId: string; em: Date }>();
+
+  private contar(donoId: string, desde?: Date) {
+    return [...this.curtidas.values()].filter(
+      (curtida) => curtida.donoId === donoId && (!desde || curtida.em >= desde),
+    ).length;
+  }
+
+  async curtir(quemId: string, apelido: string, curtir: boolean) {
+    const dono = this.usuarios().find(
+      (item) => item.emailVerified && item.username === apelido.toLowerCase(),
+    );
+
+    if (!dono) return null;
+    if (dono.id === quemId) return 'propria';
+
+    const chave = `${quemId}:${dono.id}`;
+    if (!curtir) {
+      this.curtidas.delete(chave);
+    } else {
+      if (!this.exposto(dono.id)) return null;
+      if (!this.curtidas.has(chave)) {
+        this.curtidas.set(chave, { quemId, donoId: dono.id, em: new Date() });
+      }
+    }
+
+    return this.contar(dono.id);
+  }
+
+  async curtidasDe(quemId: string) {
+    const donos = new Set(
+      [...this.curtidas.values()].filter((c) => c.quemId === quemId).map((c) => c.donoId),
+    );
+
+    return this.usuarios().flatMap((u) => (donos.has(u.id) && u.username ? [u.username] : []));
+  }
+
   async buscar(usuarioId: string) {
     const garagem = this.garagens.get(usuarioId)?.garagem;
 
@@ -246,32 +284,49 @@ export class GaragemRepositoryEmMemoria implements GaragemRepository {
       apelido: usuario.displayUsername ?? usuario.username ?? apelido,
       desde: new Date(usuario.createdAt).toISOString(),
       carro: structuredClone(this.exposto(usuario.id)),
+      curtidas: this.contar(usuario.id),
     };
   }
 
-  async vitrine({ equipe, limite }: FiltroDaVitrine) {
+  async vitrine({ equipe, curtidasDesde, limite }: FiltroDaVitrine) {
     const verificados = new Map(
       this.usuarios()
         .filter((usuario) => usuario.emailVerified)
         .map((usuario) => [usuario.id, usuario]),
     );
 
-    return [...this.garagens.entries()]
-      .sort(([, a], [, b]) => b.atualizadaEm.getTime() - a.atualizadaEm.getTime())
-      .flatMap(([usuarioId, { atualizadaEm }]) => {
-        const usuario = verificados.get(usuarioId);
-        const carro = this.exposto(usuarioId);
-        const apelido = usuario?.displayUsername ?? usuario?.username;
+    return (
+      [...this.garagens.entries()]
+        .sort(([, a], [, b]) => b.atualizadaEm.getTime() - a.atualizadaEm.getTime())
+        .flatMap(([usuarioId, { atualizadaEm }]) => {
+          const usuario = verificados.get(usuarioId);
+          const carro = this.exposto(usuarioId);
+          const apelido = usuario?.displayUsername ?? usuario?.username;
 
-        if (!carro || !apelido || (equipe && carro.base.equipe !== equipe)) {
-          return [];
-        }
+          const curtidas = this.contar(usuarioId, curtidasDesde);
 
-        return [
-          { apelido, carro: structuredClone(carro), atualizadoEm: atualizadaEm.toISOString() },
-        ];
-      })
-      .slice(0, limite);
+          if (
+            !carro ||
+            !apelido ||
+            (equipe && carro.base.equipe !== equipe) ||
+            (curtidasDesde && curtidas === 0)
+          ) {
+            return [];
+          }
+
+          return [
+            {
+              apelido,
+              carro: structuredClone(carro),
+              atualizadoEm: atualizadaEm.toISOString(),
+              curtidas,
+            },
+          ];
+        })
+        // A ordenação é estável: no empate continua valendo o mais recente.
+        .sort((a, b) => (curtidasDesde ? b.curtidas - a.curtidas : 0))
+        .slice(0, limite)
+    );
   }
 }
 

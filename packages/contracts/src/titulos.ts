@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { COSMETICO_DO_SENNA, cosmeticoPorId, NIVEL_VIP } from './cosmeticos.js';
+import { COSMETICO_DO_SENNA, cosmeticoPorId } from './cosmeticos.js';
 import { type InventarioDTO, NIVEL_MAXIMO_DA_PECA } from './economia.js';
 import { pilotoDe } from './tokens.js';
 
@@ -13,7 +13,7 @@ export const TITULOS = [
   { id: 'promessa', nivel: 5 },
   { id: 'titular', nivel: 10 },
   { id: 'estrela', nivel: 15 },
-  { id: 'vip', nivel: NIVEL_VIP },
+  { id: 'vip', feito: 'vip' },
   { id: 'campeao', nivel: 20 },
   { id: 'lenda', nivel: 30 },
   { id: 'colecionador', feito: 'dez-visuais' },
@@ -26,7 +26,7 @@ export const BORDAS = [
   { id: 'bronze', nivel: 5 },
   { id: 'prata', nivel: 10 },
   { id: 'ouro', nivel: 15 },
-  { id: 'vip', nivel: NIVEL_VIP },
+  { id: 'vip', feito: 'vip' },
   { id: 'diamante', nivel: 25 },
   { id: 'senna', feito: 'pintura-do-senna' },
 ] as const;
@@ -63,6 +63,8 @@ function cumpriu(feito: Feito, inventario: InventarioDTO) {
       return 'senna' in pilotoDe(inventario).tokens;
     case 'pintura-do-senna':
       return (colecao[COSMETICO_DO_SENNA] ?? 0) > 0;
+    case 'vip':
+      return (inventario.vip ?? 0) > 0;
   }
 }
 

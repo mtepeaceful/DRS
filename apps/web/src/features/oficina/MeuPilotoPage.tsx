@@ -4,6 +4,9 @@ import { useTextos } from '../../shared/i18n/idioma';
 import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { useCarteira } from '../montagem/loja';
+import { CartaoVip } from '../perfil/CartaoVip';
+import { useMeuVisual } from '../perfil/useMeuVisual';
+import { EscolherVisual, TituloDoPerfil } from '../perfil/VisualDoPerfil';
 import { type AcaoDiaria, useAcaoDiaria } from './api';
 import { AreasDoJogo } from './AreasDoJogo';
 import { ConviteDosBaus } from './AtalhoDosBaus';
@@ -13,8 +16,8 @@ import styles from './Oficina.module.css';
 import { GiroDaRoleta, Pilotos } from './Pilotos';
 
 const TEXTOS = {
-  pt: { titulo: 'Meu piloto', subtitulo: 'Atributos, tokens e a roleta.' },
-  en: { titulo: 'My driver', subtitulo: 'Skills, tokens and the wheel.' },
+  pt: { titulo: 'Meu piloto', subtitulo: 'Atributos, tokens, roleta, título e borda.' },
+  en: { titulo: 'My driver', subtitulo: 'Skills, tokens, wheel, title and border.' },
 };
 
 /** O piloto da pessoa numa tela só dele: atributos, tokens e a roleta. */
@@ -24,6 +27,7 @@ export function MeuPilotoPage() {
   const usuario = useUsuario();
   const carteira = useCarteira();
   const acaoDiaria = useAcaoDiaria();
+  const meuVisual = useMeuVisual(Boolean(usuario.data));
   const [erro, setErro] = useState<unknown>(null);
   /** O giro da roleta na tela (null dentro dele: o servidor ainda sorteia). */
   const [roleta, setRoleta] = useState<{ id: number; giro: GiroDTO | null } | null>(null);
@@ -61,6 +65,13 @@ export function MeuPilotoPage() {
           </p>
         )}
         {!usuario.data && !usuario.isPending && <ConviteDosBaus voltar="/meu-piloto" />}
+        {meuVisual && (
+          <section>
+            <TituloDoPerfil visual={meuVisual.visual} />
+            <CartaoVip {...meuVisual} creditos={carteira?.creditos ?? 0} />
+            <EscolherVisual {...meuVisual} />
+          </section>
+        )}
         {carteira && (
           <Pilotos
             carteira={carteira}

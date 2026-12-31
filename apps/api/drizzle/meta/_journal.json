@@ -176,6 +176,13 @@
       "when": 1798465134036,
       "tag": "0024_guarda_as_trocas",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798728062657,
+      "tag": "0025_guarda_as_curtidas",
+      "breakpoints": true
     }
   ]
 }

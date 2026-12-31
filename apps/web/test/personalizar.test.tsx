@@ -214,9 +214,9 @@ describe('Pintura e adesivos', () => {
     const gravados = entrar({ 'pintura:tributo-senna': 1, 'decalque:oracle': 2 });
     const { usuario } = renderizar('/personalizar');
 
-    await usuario.click(await screen.findByRole('tab', { name: /Coleção\s*2 de 74/ }));
+    await usuario.click(await screen.findByRole('tab', { name: /Coleção\s*2 de 75/ }));
     const cartas = within(screen.getByRole('list', { name: 'Coleção' })).getAllByRole('button');
-    expect(cartas).toHaveLength(74);
+    expect(cartas).toHaveLength(75);
     expect(cartas[2]).toHaveTextContent('Só em baú');
 
     await usuario.click(screen.getByRole('button', { name: /É seu! Usar agora/ }));

@@ -28,7 +28,12 @@ export interface Cosmetico {
   raridade: Raridade;
   /** Já é de todo mundo: não sai em baú. */
   gratis?: true;
+  /** Só do VIP: chega com o nível, nunca sai em baú. */
+  vip?: true;
 }
+
+/** O nível de piloto em que a pessoa vira VIP. Só aparência: nada muda na pista. */
+export const NIVEL_VIP = 15;
 
 /** Os cosméticos que a pessoa ganhou: id → quantidade. */
 export type Colecao = Readonly<Record<string, number>>;
@@ -36,7 +41,7 @@ export type Colecao = Readonly<Record<string, number>>;
 /** O prêmio máximo dos baús. */
 export const COSMETICO_DO_SENNA = 'pintura:tributo-senna';
 
-type Lista = Partial<Record<Raridade | 'gratis', readonly string[]>>;
+type Lista = Partial<Record<Raridade | 'gratis' | 'vip', readonly string[]>>;
 
 const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
   acabamento: {
@@ -44,6 +49,7 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
     rara: ['metalico'],
     epica: ['cromado'],
     lendaria: ['iridescente'],
+    vip: ['perolado'],
   },
   decalque: {
     gratis: ['listras', 'drs', 'estrela'],
@@ -108,12 +114,13 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
 };
 
 export const COSMETICOS: readonly Cosmetico[] = CLASSES_DE_COSMETICO.flatMap((classe) =>
-  (['gratis', ...RARIDADES] as const).flatMap((grupo) =>
+  (['gratis', ...RARIDADES, 'vip'] as const).flatMap((grupo) =>
     (POR_CLASSE[classe]?.[grupo] ?? []).map((nome): Cosmetico => ({
       id: `${classe}:${nome}`,
       classe,
-      raridade: grupo === 'gratis' ? 'comum' : grupo,
+      raridade: grupo === 'gratis' ? 'comum' : grupo === 'vip' ? 'lendaria' : grupo,
       ...(grupo === 'gratis' ? { gratis: true } : {}),
+      ...(grupo === 'vip' ? { vip: true } : {}),
     })),
   ),
 );
@@ -146,12 +153,22 @@ export function sortearCosmetico(
   raridade: Raridade,
   valor: number,
 ): { cosmetico: Cosmetico; repetida: boolean } | null {
-  const daRaridade = COSMETICOS.filter((item) => !item.gratis && item.raridade === raridade);
+  const daRaridade = COSMETICOS.filter(
+    (item) => !item.gratis && !item.vip && item.raridade === raridade,
+  );
   const novos = daRaridade.filter((item) => !temCosmetico(colecao, item.id));
   const lista = novos.length > 0 ? novos : daRaridade;
   const cosmetico = lista[Math.min(lista.length - 1, Math.floor(valor * lista.length))];
 
   return cosmetico ? { cosmetico, repetida: novos.length === 0 } : null;
+}
+
+/** O que o VIP ganha e a coleção ainda não tem (nada antes do nível). */
+export function premiosVipQueFaltam(colecao: Colecao | null | undefined, nivel: number) {
+  if (nivel < NIVEL_VIP) return [];
+  return COSMETICOS.filter((item) => item.vip && !temCosmetico(colecao, item.id)).map(
+    ({ id }) => id,
+  );
 }
 
 /** A coleção com mais uma unidade do item (sem mudar a original). */

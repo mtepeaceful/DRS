@@ -71,6 +71,7 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
       if (!usuario) return reply;
 
       reply.header('cache-control', 'no-store');
+      await progressao.concederVip(usuario.id);
 
       return { ...(await loja.saldo(usuario.id)), godMode: godModeDe(usuario).ligado };
     },

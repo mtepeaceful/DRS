@@ -9,6 +9,7 @@ export const NOMES_DOS_TITULOS: Record<Idioma, Record<IdDoTitulo, string>> = {
     estrela: 'Estrela',
     campeao: 'Campeão',
     lenda: 'Lenda',
+    vip: 'VIP',
     colecionador: 'Colecionador',
     mecanico: 'Mestre das peças',
     'rei-da-chuva': 'Rei da chuva',
@@ -20,6 +21,7 @@ export const NOMES_DOS_TITULOS: Record<Idioma, Record<IdDoTitulo, string>> = {
     estrela: 'Star',
     campeao: 'Champion',
     lenda: 'Legend',
+    vip: 'VIP',
     colecionador: 'Collector',
     mecanico: 'Parts master',
     'rei-da-chuva': 'Rain king',
@@ -33,6 +35,7 @@ export const NOMES_DAS_BORDAS: Record<Idioma, Record<IdDaBorda, string>> = {
     prata: 'Prata',
     ouro: 'Ouro',
     diamante: 'Diamante',
+    vip: 'VIP',
     senna: 'Senna',
   },
   en: {
@@ -41,6 +44,7 @@ export const NOMES_DAS_BORDAS: Record<Idioma, Record<IdDaBorda, string>> = {
     prata: 'Silver',
     ouro: 'Gold',
     diamante: 'Diamond',
+    vip: 'VIP',
     senna: 'Senna',
   },
 };

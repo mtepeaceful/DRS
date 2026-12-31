@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   smallint,
   text,
@@ -180,6 +181,25 @@ export const garagens = pgTable(
   },
   (tabela) => [
     check('garagens_exposto_valido', sql`${tabela.exposto} is null or ${tabela.exposto} >= 0`),
+  ],
+);
+
+/** Quem curtiu a garagem de quem. A chave garante uma curtida por pessoa. */
+export const curtidas = pgTable(
+  'curtidas',
+  {
+    quemId: text('quem_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    donoId: text('dono_id')
+      .notNull()
+      .references(() => usuarios.id, { onDelete: 'cascade' }),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabela) => [
+    primaryKey({ columns: [tabela.quemId, tabela.donoId] }),
+    index('curtidas_dono').on(tabela.donoId),
+    check('curtidas_de_outra_pessoa', sql`${tabela.quemId} <> ${tabela.donoId}`),
   ],
 );
 

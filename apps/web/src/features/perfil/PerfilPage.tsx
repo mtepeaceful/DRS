@@ -15,6 +15,7 @@ import { BlocoDoRival } from './BlocoDoRival';
 import { CorridasDoPerfil } from './CorridasDoPerfil';
 import { apelidoDoEndereco, perfilPublico } from './api';
 import { caminhoDoPerfil } from './caminho';
+import { BotaoCurtir } from './BotaoCurtir';
 import { Compartilhar } from './Compartilhar';
 import { useMeuVisual } from './useMeuVisual';
 import { MolduraDoPerfil, TituloDoPerfil } from './VisualDoPerfil';
@@ -212,6 +213,7 @@ function Perfil({ apelido }: { apelido: string }) {
                       </Link>
                     </>
                   )}
+                  <BotaoCurtir apelido={nome} total={perfil.data.curtidas ?? 0} />
                   <Compartilhar
                     caminho={caminhoDoPerfil(nome)}
                     titulo={`${t.titulo(nome)} · DRS`}

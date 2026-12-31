@@ -1,4 +1,9 @@
-import { type CarroMontadoDTO, decalquesParaTexto, fichaDoCarro } from '@drs/contracts';
+import {
+  type CarroMontadoDTO,
+  decalquesParaTexto,
+  fichaDoCarro,
+  PERIODOS_DO_RANKING,
+} from '@drs/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -14,6 +19,7 @@ import { montagemDoCarro } from '../montagem/meus-carros';
 import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
 import montagem from '../montagem/MontagemPage.module.css';
 import { vitrine } from './api';
+import { BotaoCurtir } from './BotaoCurtir';
 import { caminhoDoPerfil } from './caminho';
 import styles from './Perfil.module.css';
 
@@ -25,6 +31,11 @@ const TEXTOS = {
     titulo: 'Garagens',
     resumo:
       'Os carros que a galera montou e expõe no perfil. Abra um para ver os números e montar um igual.',
+    lista: 'Lista',
+    listas: { todas: 'Vitrine', dia: 'Top do dia', semana: 'Top da semana' },
+    semCurtidas: 'Ninguém foi curtido ainda',
+    semCurtidasTexto: 'Curta um carro e ele aparece aqui.',
+    verTodas: 'Ver todas',
     equipe: 'Equipe',
     todas: 'Todas',
     nota: 'Nota mínima',
@@ -45,6 +56,11 @@ const TEXTOS = {
     titulo: 'Garages',
     resumo:
       'The cars people built and show on their profile. Open one to see the numbers and build one like it.',
+    lista: 'List',
+    listas: { todas: 'Showroom', dia: 'Top today', semana: 'Top this week' },
+    semCurtidas: 'No likes yet',
+    semCurtidasTexto: 'Like a car and it shows up here.',
+    verTodas: 'See all',
     equipe: 'Team',
     todas: 'All',
     nota: 'Minimum rating',
@@ -69,7 +85,8 @@ export function GaragensPage() {
   const equipe = equipePorId(parametros.get('equipe'))?.id ?? null;
   const [notaMinima, setNotaMinima] = useState(0);
   const [ordem, setOrdem] = useState<'recentes' | 'nota'>('recentes');
-  const lista = useQuery(vitrine(equipe));
+  const ranking = PERIODOS_DO_RANKING.find((item) => item === parametros.get('ranking')) ?? null;
+  const lista = useQuery(vitrine(equipe, ranking));
 
   const carros = (lista.data?.carros ?? [])
     .flatMap((item) => {
@@ -77,11 +94,20 @@ export function GaragensPage() {
       return lido ? [{ ...item, lido, nota: fichaDoCarro(item.carro)?.nota ?? 0 }] : [];
     })
     .filter((item) => item.nota >= notaMinima)
-    .sort((a, b) => (ordem === 'nota' ? b.nota - a.nota : 0));
+    // No ranking a ordem é a do servidor: quem tem mais curtidas.
+    .sort((a, b) => (ordem === 'nota' && !ranking ? b.nota - a.nota : 0));
 
-  function escolherEquipe(id: string | null) {
-    setParametros(id ? { equipe: id } : {}, { replace: true });
+  function filtrar(nova: { equipe: string | null; ranking: string | null }) {
+    setParametros(
+      {
+        ...(nova.equipe ? { equipe: nova.equipe } : {}),
+        ...(nova.ranking ? { ranking: nova.ranking } : {}),
+      },
+      { replace: true },
+    );
   }
+
+  const escolherEquipe = (id: string | null) => filtrar({ equipe: id, ranking });
 
   return (
     <>
@@ -91,6 +117,20 @@ export function GaragensPage() {
         <h1 className={montagem.titulo}>{t.titulo}</h1>
         <p className={montagem.resumo}>{t.resumo}</p>
       </header>
+
+      <div role="group" aria-label={t.lista} className={`${styles.chips} ${styles.listas}`}>
+        {([null, ...PERIODOS_DO_RANKING] as const).map((item) => (
+          <button
+            key={item ?? 'todas'}
+            type="button"
+            className={ranking === item ? chip.chipAtivo : chip.chip}
+            aria-pressed={ranking === item}
+            onClick={() => filtrar({ equipe, ranking: item })}
+          >
+            {t.listas[item ?? 'todas']}
+          </button>
+        ))}
+      </div>
 
       <div className={styles.filtros}>
         <div role="group" aria-label={t.equipe} className={styles.chips}>
@@ -132,16 +172,18 @@ export function GaragensPage() {
             ))}
           </select>
         </label>
-        <label className={styles.escolha}>
-          {t.ordem}
-          <select
-            value={ordem}
-            onChange={(evento) => setOrdem(evento.target.value === 'nota' ? 'nota' : 'recentes')}
-          >
-            <option value="recentes">{t.recentes}</option>
-            <option value="nota">{t.maiorNota}</option>
-          </select>
-        </label>
+        {!ranking && (
+          <label className={styles.escolha}>
+            {t.ordem}
+            <select
+              value={ordem}
+              onChange={(evento) => setOrdem(evento.target.value === 'nota' ? 'nota' : 'recentes')}
+            >
+              <option value="recentes">{t.recentes}</option>
+              <option value="nota">{t.maiorNota}</option>
+            </select>
+          </label>
+        )}
       </div>
 
       {lista.isPending ? (
@@ -149,6 +191,21 @@ export function GaragensPage() {
       ) : lista.isError ? (
         <Aviso tipo="erro" titulo={t.erro}>
           {mensagemDoErro(lista.error)}
+        </Aviso>
+      ) : ranking && carros.length === 0 ? (
+        <Aviso
+          titulo={t.semCurtidas}
+          acao={
+            <button
+              type="button"
+              className={botao.primario}
+              onClick={() => filtrar({ equipe, ranking: null })}
+            >
+              {t.verTodas}
+            </button>
+          }
+        >
+          {t.semCurtidasTexto}
         </Aviso>
       ) : carros.length === 0 ? (
         <Aviso
@@ -163,8 +220,16 @@ export function GaragensPage() {
         </Aviso>
       ) : (
         <ul className={styles.vitrine}>
-          {carros.map(({ apelido, carro, lido, nota }) => (
-            <CartaoDoCarro key={apelido} apelido={apelido} carro={carro} lido={lido} nota={nota} />
+          {carros.map(({ apelido, carro, lido, nota, curtidas }, lugar) => (
+            <CartaoDoCarro
+              key={apelido}
+              apelido={apelido}
+              carro={carro}
+              lido={lido}
+              nota={nota}
+              curtidas={curtidas}
+              lugar={ranking ? lugar + 1 : null}
+            />
           ))}
         </ul>
       )}
@@ -177,10 +242,13 @@ interface PropsDoCartao {
   carro: CarroMontadoDTO;
   lido: NonNullable<ReturnType<typeof montagemDoCarro>>;
   nota: number;
+  curtidas: number;
+  /** A posição no ranking; null fora dele. */
+  lugar: number | null;
 }
 
 /** Um carro da vitrine, com a pintura que a pessoa escolheu. */
-function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
+function CartaoDoCarro({ apelido, carro, lido, nota, curtidas, lugar }: PropsDoCartao) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const pintura = nomeDaPintura(lido.tinta, idioma, lido.nomeDaPintura);
@@ -213,6 +281,7 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
       <div className={styles.legenda}>
         <span>
           <Link to={caminhoDoPerfil(apelido)} className={styles.nome}>
+            {lugar && `${lugar}º · `}
             {carro.nome}
           </Link>
         </span>
@@ -223,6 +292,7 @@ function CartaoDoCarro({ apelido, carro, lido, nota }: PropsDoCartao) {
         </span>
       </div>
       <span className={styles.nota}>{t.notaDoCarro(nota)}</span>
+      <BotaoCurtir apelido={apelido} total={curtidas} />
     </li>
   );
 }

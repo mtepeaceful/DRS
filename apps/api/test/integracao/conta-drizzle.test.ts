@@ -33,7 +33,7 @@ function pedir(caminho: string, corpo?: object, cookie?: string) {
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, inventarios_com_defeito, trocas_de_cartas, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
+    sql`truncate table usuarios, sessoes, acessos, verificacoes, garagens, carteiras, inventarios_com_defeito, trocas_de_cartas, curtidas, corridas, desafios, tentativas_da_semana, semanas_premiadas, carreiras, corridas_em_andamento, progresso_dos_jogadores, jornada_do_piloto`,
   );
 });
 
@@ -233,6 +233,51 @@ describe('GaragemRepositoryDrizzle', () => {
     expect((await garagens.vitrine({ equipe: 'audi', limite: 10 })).map((i) => i.apelido)).toEqual([
       'Gabi',
     ]);
+  });
+
+  it('conta uma curtida por pessoa, ordena o ranking e apaga junto com a conta', async () => {
+    const cadastrar = async (username: string) => {
+      const resposta = await pedir('/sign-up/email', {
+        name: username,
+        username,
+        email: `${username}@exemplo.com`,
+        password: 'uma-senha-bem-comprida',
+      });
+      await db.execute(sql`update usuarios set "email_confirmado" = true`);
+      return ((await resposta.json()) as { user: { id: string } }).user.id;
+    };
+    const garagens = new GaragemRepositoryDrizzle(db);
+    const carro = {
+      versao: 1 as const,
+      nome: 'Rossa',
+      base: { ano: 2026 as const, equipe: 'ferrari' },
+      pecas: {},
+      pintura: null,
+      volante: null,
+    };
+    const ana = await cadastrar('ana');
+    const bia = await cadastrar('bia');
+    const caio = await cadastrar('caio');
+    await garagens.guardar(ana, { vagas: [carro], exposto: 0 });
+    await garagens.guardar(bia, { vagas: [carro], exposto: 0 });
+
+    expect(await garagens.curtir(ana, 'ana', true)).toBe('propria');
+    expect(await garagens.curtir(bia, 'ana', true)).toBe(1);
+    expect(await garagens.curtir(bia, 'ana', true)).toBe(1);
+    expect(await garagens.curtir(caio, 'ana', true)).toBe(2);
+    expect(await garagens.curtir(caio, 'bia', true)).toBe(1);
+    expect(await garagens.curtidasDe(caio)).toHaveLength(2);
+    const ranking = await garagens.vitrine({ curtidasDesde: new Date(0), limite: 10 });
+    expect(ranking.map((item) => [item.apelido, item.curtidas])).toEqual([
+      ['ana', 2],
+      ['bia', 1],
+    ]);
+    expect(
+      await garagens.vitrine({ curtidasDesde: new Date(Date.now() + 60_000), limite: 10 }),
+    ).toEqual([]);
+
+    await db.execute(sql`delete from usuarios where id = ${caio}`);
+    expect((await garagens.perfil('ana'))?.curtidas).toBe(1);
   });
 });
 

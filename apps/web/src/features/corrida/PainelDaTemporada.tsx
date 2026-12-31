@@ -74,6 +74,8 @@ const TEXTOS = {
     nova: 'Começar uma carreira nova',
     recomecar: 'Recomeçar a carreira',
     confirmar: 'Confirmar: apagar esta carreira e começar outra',
+    avisoDeRecomeco: 'Escolha a divisão e o carro. A carreira atual só some ao confirmar.',
+    manter: 'Voltar para a carreira atual',
     campeoes: 'Campeões das carreiras',
     vitorias: (n: number) => `${n} ${n === 1 ? 'vitória' : 'vitórias'}`,
   },
@@ -126,6 +128,9 @@ const TEXTOS = {
     nova: 'Start a new career',
     recomecar: 'Start the career over',
     confirmar: 'Confirm: delete this career and start another',
+    avisoDeRecomeco:
+      'Pick the division and the car. The current career is only deleted on confirm.',
+    manter: 'Back to the current career',
     campeoes: 'Career champions',
     vitorias: (n: number) => `${n} ${n === 1 ? 'win' : 'wins'}`,
   },
@@ -245,6 +250,9 @@ interface PropsDaCarreira {
   todasAbertas?: boolean;
   /** Com que carro a temporada começa, para quem tem mais de um. */
   escolhaDoCarro?: ReactNode;
+  /** Na tela do começo por cima de uma carreira em andamento. */
+  recomecando: boolean;
+  aoRecomecar: (recomecando: boolean) => void;
   aoComecar: (recomecar: boolean, divisao: DivisaoDaCarreira) => void;
 }
 
@@ -299,14 +307,16 @@ export function PainelDaCarreira({
   liberada,
   todasAbertas = false,
   escolhaDoCarro = null,
+  recomecando,
+  aoRecomecar,
   aoComecar,
 }: PropsDaCarreira) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const [confirmando, setConfirmando] = useState(false);
   const [escolhida, setEscolhida] = useState<DivisaoDaCarreira | null>(null);
-  const ativa = carreira && !carreira.terminada ? carreira : null;
-  const divisao = escolhida ?? liberada ?? 'kart';
+  const emAndamento = carreira && !carreira.terminada ? carreira : null;
+  const ativa = recomecando ? null : emAndamento;
+  const divisao = escolhida ?? emAndamento?.divisao ?? liberada ?? 'kart';
 
   const listaDeCampeoes = campeoes.length > 0 && (
     <>
@@ -349,7 +359,7 @@ export function PainelDaCarreira({
         {carreira?.terminada && carreira.promocao === 'falhou' && (
           <p className={styles.detalhe}>{t.falhou}</p>
         )}
-        <p className={styles.detalhe}>{t.semCarreira}</p>
+        <p className={styles.detalhe}>{recomecando ? t.avisoDeRecomeco : t.semCarreira}</p>
         {liberada && (
           <EscolhaDaDivisao
             liberada={liberada}
@@ -364,10 +374,15 @@ export function PainelDaCarreira({
             type="button"
             className={botao.primario}
             disabled={!podeComecar || comecando || !liberada}
-            onClick={() => aoComecar(false, divisao)}
+            onClick={() => aoComecar(recomecando, divisao)}
           >
-            {comecando ? t.comecando : carreira ? t.nova : t.comecar}
+            {comecando ? t.comecando : recomecando ? t.confirmar : carreira ? t.nova : t.comecar}
           </button>
+          {recomecando && (
+            <button type="button" className={styles.botaoLink} onClick={() => aoRecomecar(false)}>
+              {t.manter}
+            </button>
+          )}
         </div>
         {listaDeCampeoes}
       </div>
@@ -472,23 +487,9 @@ export function PainelDaCarreira({
       )}
 
       <div className={styles.acoes}>
-        {confirmando ? (
-          <button
-            type="button"
-            className={botao.secundario}
-            disabled={comecando || !podeComecar}
-            onClick={() => {
-              setConfirmando(false);
-              aoComecar(true, ativa.divisao);
-            }}
-          >
-            {t.confirmar}
-          </button>
-        ) : (
-          <button type="button" className={styles.botaoLink} onClick={() => setConfirmando(true)}>
-            {t.recomecar}
-          </button>
-        )}
+        <button type="button" className={styles.botaoLink} onClick={() => aoRecomecar(true)}>
+          {t.recomecar}
+        </button>
       </div>
       {listaDeCampeoes}
     </div>

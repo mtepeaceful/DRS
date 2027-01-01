@@ -47,7 +47,7 @@ function comPecas(quantas: number): InventarioDTO {
 }
 
 describe('os 6 componentes', () => {
-  it('uma aba por categoria, e toda categoria com peça paga aparece', () => {
+  it('toda categoria com peça paga está numa classe, uma vez só', () => {
     const pagas = [...new Set(CARTAS_DO_BAU.map((carta) => carta.categoria))];
     expect([...CATEGORIAS_DAS_PECAS].sort()).toEqual(pagas.sort());
   });

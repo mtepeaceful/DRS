@@ -1,6 +1,8 @@
 import {
   ATRIBUTOS_DA_PROGRESSAO,
   type CategoriaDasPecas,
+  classeDaCategoria,
+  CLASSES_DAS_PECAS,
   espacoDoInventario,
   type ItemDaVendaDTO,
   pecasNosCarros,
@@ -29,6 +31,7 @@ import {
   nomeDaCategoria,
   nomeDaPeca,
   nomeDoAtributo,
+  NOMES_DAS_CLASSES,
 } from './cartas';
 import { Inventario } from './Inventario';
 import { LojaDoDia } from './LojaDoDia';
@@ -45,7 +48,8 @@ const TEXTOS = {
     exemplo: 'Carro de teste',
     nota: 'Nota do carro',
     descricao: (carro: string) => `${carro} em 3D na garagem.`,
-    partes: 'Categorias de peça',
+    partes: 'Classes de peça',
+    subpartes: 'Subclasses',
     serie: 'De série',
     inventario: 'Inventário',
     trocas: 'Trocas',
@@ -63,7 +67,8 @@ const TEXTOS = {
     exemplo: 'Test car',
     nota: 'Car rating',
     descricao: (carro: string) => `${carro} in 3D in the garage.`,
-    partes: 'Part categories',
+    partes: 'Part classes',
+    subpartes: 'Subclasses',
     serie: 'Stock',
     inventario: 'Inventory',
     trocas: 'Trades',
@@ -151,6 +156,11 @@ function Pecas() {
   const [festa, comemorar] = useFesta();
   const { trocas } = useTrocas();
   const painel = useRef<HTMLDivElement>(null);
+  const classe = ehDoJogo(aba) ? null : classeDaCategoria(aba);
+  const daClasse = CLASSES_DAS_PECAS.find(({ id }) => id === classe)?.categorias ?? [];
+  const daCategoria = (id: CategoriaDasPecas) =>
+    categorias.find((categoria) => categoria.id === id)?.pecas ?? [];
+  const melhora = (id: CategoriaDasPecas) => daCategoria(id).some((item) => item.podeMelhorar);
 
   const { equipe, montagem, tinta, volante, decalques } = garagem.lido;
   const pintura = pinturaDe(
@@ -279,51 +289,81 @@ function Pecas() {
           <AtalhoDosBaus />
         </div>
 
-        <div className={styles.abas} role="tablist" aria-label={t.partes} onKeyDown={setasNasAbas}>
-          {categorias.map(({ id, pecas: daCategoria }) => {
-            const equipada = daCategoria.find((item) => item.noCarro);
-            return (
+        <div className={styles.abas}>
+          <div
+            className={styles.classes}
+            role="tablist"
+            aria-label={t.partes}
+            onKeyDown={setasNasAbas}
+          >
+            {CLASSES_DAS_PECAS.map(({ id, categorias: dela }) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
-                id={`aba-${id}`}
-                className={styles.vaga}
-                style={
-                  equipada && ({ '--r': CORES_DAS_RARIDADES[equipada.raridade] } as CSSProperties)
-                }
-                aria-selected={aba === id}
+                id={`classe-${id}`}
+                aria-selected={classe === id}
                 aria-controls="painel-das-pecas"
-                tabIndex={aba === id ? 0 : -1}
-                onClick={() => setAba(id)}
+                tabIndex={classe === id || (classe === null && id === 'aerodinamica') ? 0 : -1}
+                onClick={() => classe !== id && setAba(dela.find(melhora) ?? dela[0])}
               >
-                <span>{nomeDaCategoria(id, idioma)}</span>{' '}
-                <small data-equipada={equipada ? '' : undefined}>
-                  {equipada ? nomeDaPeca(id, equipada.peca.id, idioma) : t.serie}
-                </small>
-                {daCategoria.some((item) => item.podeMelhorar) && (
-                  <i role="img" aria-label={t.dica} />
-                )}
-              </button>
-            );
-          })}
-          {diario &&
-            ABAS_DO_JOGO.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`aba-${id}`}
-                className={styles.abaDoJogo}
-                aria-selected={aba === id}
-                aria-controls="painel-das-pecas"
-                tabIndex={aba === id ? 0 : -1}
-                onClick={() => setAba(id)}
-              >
-                {t[id]}
-                {chamam[id] && <i role="img" aria-label={t.pronto} />}
+                {NOMES_DAS_CLASSES[idioma][id]}
+                {dela.some(melhora) && <i role="img" aria-label={t.dica} />}
               </button>
             ))}
+            {diario &&
+              ABAS_DO_JOGO.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`aba-${id}`}
+                  className={styles.abaDoJogo}
+                  aria-selected={aba === id}
+                  aria-controls="painel-das-pecas"
+                  tabIndex={aba === id ? 0 : -1}
+                  onClick={() => setAba(id)}
+                >
+                  {t[id]}
+                  {chamam[id] && <i role="img" aria-label={t.pronto} />}
+                </button>
+              ))}
+          </div>
+          {classe && (
+            <div
+              className={styles.vagas}
+              role="tablist"
+              aria-label={t.subpartes}
+              onKeyDown={setasNasAbas}
+            >
+              {daClasse.map((id) => {
+                const equipada = daCategoria(id).find((item) => item.noCarro);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`aba-${id}`}
+                    className={styles.vaga}
+                    style={
+                      equipada &&
+                      ({ '--r': CORES_DAS_RARIDADES[equipada.raridade] } as CSSProperties)
+                    }
+                    aria-selected={aba === id}
+                    aria-controls="painel-das-pecas"
+                    tabIndex={aba === id ? 0 : -1}
+                    onClick={() => setAba(id)}
+                  >
+                    <span>{nomeDaCategoria(id, idioma)}</span>{' '}
+                    <small data-equipada={equipada ? '' : undefined}>
+                      {equipada ? nomeDaPeca(id, equipada.peca.id, idioma) : t.serie}
+                    </small>
+                    {melhora(id) && <i role="img" aria-label={t.dica} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div

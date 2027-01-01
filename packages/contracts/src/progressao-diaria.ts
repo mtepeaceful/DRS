@@ -75,25 +75,32 @@ function ontemDe(agora: number) {
 /* ------------------------------ Peças na tela ------------------------------- */
 
 /**
- * As categorias de peça da tela, na ordem em que aparecem. Cada uma aceita uma
- * peça só: uma aba por categoria, para não haver duas equipadas no mesmo lugar.
+ * As classes de peça da tela e as subclasses de cada uma, na ordem em que
+ * aparecem. Cada subclasse aceita uma peça só.
  */
-export const CATEGORIAS_DAS_PECAS = [
-  'asa-dianteira',
-  'asa-traseira',
-  'assoalho',
-  'laterais',
-  'suspensao-dianteira',
-  'suspensao-traseira',
-  'motor',
-  'bateria',
-  'ecu',
-  'cambio',
-  'freios',
-  'rodas',
-] as const satisfies readonly IdDaCategoria[];
+export const CLASSES_DAS_PECAS = [
+  { id: 'aerodinamica', categorias: ['asa-dianteira', 'asa-traseira', 'assoalho', 'laterais'] },
+  { id: 'motor', categorias: ['motor', 'bateria', 'ecu'] },
+  { id: 'suspensao', categorias: ['suspensao-dianteira', 'suspensao-traseira'] },
+  { id: 'cambio', categorias: ['cambio'] },
+  { id: 'freios', categorias: ['freios'] },
+  { id: 'rodas', categorias: ['rodas'] },
+] as const satisfies readonly { id: string; categorias: readonly IdDaCategoria[] }[];
 
-export type CategoriaDasPecas = (typeof CATEGORIAS_DAS_PECAS)[number];
+export type ClasseDasPecas = (typeof CLASSES_DAS_PECAS)[number]['id'];
+export type CategoriaDasPecas = (typeof CLASSES_DAS_PECAS)[number]['categorias'][number];
+
+export const CATEGORIAS_DAS_PECAS: readonly CategoriaDasPecas[] = CLASSES_DAS_PECAS.flatMap(
+  ({ categorias }): readonly CategoriaDasPecas[] => categorias,
+);
+
+export function classeDaCategoria(categoria: string): ClasseDasPecas | null {
+  return (
+    CLASSES_DAS_PECAS.find(({ categorias }) =>
+      (categorias as readonly string[]).includes(categoria),
+    )?.id ?? null
+  );
+}
 
 /** Os 4 atributos da tela: velocidade, aceleração, downforce e frenagem. */
 export const ATRIBUTOS_DA_PROGRESSAO = [

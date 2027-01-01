@@ -1,6 +1,7 @@
 import type {
   Atributo,
   Bau,
+  ClasseDasPecas,
   IdDaCategoria,
   NivelDeGiro,
   OrigemDaAbertura,
@@ -50,6 +51,25 @@ const NOMES_DOS_ATRIBUTOS: Record<Idioma, Record<Atributo, string>> = {
 export function nomeDoAtributo(atributo: Atributo, idioma: Idioma) {
   return NOMES_DOS_ATRIBUTOS[idioma][atributo];
 }
+
+export const NOMES_DAS_CLASSES: Record<Idioma, Record<ClasseDasPecas, string>> = {
+  pt: {
+    aerodinamica: 'Aerodinâmica',
+    motor: 'Motor',
+    suspensao: 'Suspensão',
+    cambio: 'Câmbio',
+    freios: 'Freios',
+    rodas: 'Rodas',
+  },
+  en: {
+    aerodinamica: 'Aero',
+    motor: 'Engine',
+    suspensao: 'Suspension',
+    cambio: 'Gearbox',
+    freios: 'Brakes',
+    rodas: 'Wheels',
+  },
+};
 
 export const NOMES_DOS_BAUS: Record<Idioma, Record<OrigemDaAbertura, string>> = {
   pt: {

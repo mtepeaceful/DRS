@@ -292,26 +292,34 @@ describe('peças e baús', () => {
   });
 
   it('sem conta, mostra as peças e chama para entrar', async () => {
-    renderizar('/oficina');
+    const { usuario } = renderizar('/oficina');
 
     expect(await screen.findByText('Ganhe 3 baús agora')).toBeVisible();
-    // Uma aba por categoria, cada uma com o que está equipado.
-    expect(screen.getAllByRole('tab').map((aba) => aba.textContent)).toEqual(
-      [
-        'Asa dianteira',
-        'Asa traseira',
-        'Assoalho',
-        'Laterais',
-        'Suspensão dianteira',
-        'Suspensão traseira',
-        'Motor',
-        'Bateria',
-        'Eletrônica',
-        'Câmbio',
-        'Freios',
-        'Rodas',
-      ].map((categoria) => `${categoria} De série`),
-    );
+    // As classes em cima; embaixo, as subclasses com o que está equipado.
+    const nomes = (lista: string) =>
+      within(screen.getByRole('tablist', { name: lista }))
+        .getAllByRole('tab')
+        .map((aba) => aba.textContent);
+    expect(nomes('Classes de peça')).toEqual([
+      'Aerodinâmica',
+      'Motor',
+      'Suspensão',
+      'Câmbio',
+      'Freios',
+      'Rodas',
+    ]);
+    expect(nomes('Subclasses')).toEqual([
+      'Asa dianteira De série',
+      'Asa traseira De série',
+      'Assoalho De série',
+      'Laterais De série',
+    ]);
+    await usuario.click(screen.getByRole('tab', { name: 'Motor' }));
+    expect(nomes('Subclasses')).toEqual([
+      'Motor De série',
+      'Bateria De série',
+      'Eletrônica De série',
+    ]);
     expect(screen.getByRole('link', { name: 'Entrar para jogar' })).toBeVisible();
   });
 
@@ -627,13 +635,14 @@ describe('peças e baús', () => {
     entrar();
     const { usuario } = renderizar('/oficina');
 
-    const primeira = await screen.findByRole('tab', { selected: true });
+    const classes = await screen.findByRole('tablist', { name: 'Classes de peça' });
+    const primeira = within(classes).getByRole('tab', { selected: true });
     await screen.findByRole('tab', { name: 'Loja do dia' });
     primeira.focus();
     await usuario.keyboard('{End}');
     expect(screen.getByRole('tab', { name: 'Loja do dia', selected: true })).toHaveFocus();
     await usuario.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { selected: true })).toBe(primeira);
+    expect(within(classes).getByRole('tab', { selected: true })).toBe(primeira);
   });
 
   it('o último prêmio do evento da semana dá troféus para a roleta', async () => {

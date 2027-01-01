@@ -51,7 +51,7 @@
 .palco {
   position: absolute;
   z-index: 0;
-  inset: 0 calc(50% - 50vw) 340px;
+  inset: 0 calc(50% - 50vw) 315px;
   /* Um painel comprido (as trocas) não empurra o carro para cima das abas. */
   max-height: max(620px, calc(100svh - var(--altura-do-cabecalho) - 160px));
   background:
@@ -686,12 +686,19 @@
 
 /* ---------------------------------- Peças ---------------------------------- */
 
-/* Uma vaga por categoria, com a peça equipada à vista; em cima, o resto do jogo. */
+/* Em cima a classe (Motor...); embaixo as subclasses, com a peça equipada à vista. */
 .abas {
   grid-area: abas;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
+}
+
+.classes {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 2px solid rgb(255 255 255 / 0.12);
+  scrollbar-width: none;
 }
 
 .abas button {
@@ -734,21 +741,24 @@
   box-shadow: 0 0 10px var(--verde);
 }
 
+.abas button:not(.abaDoJogo) + .abaDoJogo {
+  margin-left: auto;
+}
+
 .abas .abaDoJogo {
-  grid-row: 1;
-  justify-self: stretch;
+  color: var(--dourado);
 }
 
-.abas .abaDoJogo:nth-last-child(3) {
-  grid-column: 4;
+.abas .abaDoJogo[aria-selected='true'] {
+  border-color: var(--dourado);
+  background: linear-gradient(transparent, rgb(255 192 77 / 0.26));
+  color: #ffe2ab;
 }
 
-.abas .abaDoJogo:nth-last-child(2) {
-  grid-column: 5;
-}
-
-.abas .abaDoJogo:last-child {
-  grid-column: 6;
+.vagas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .abas .vaga {
@@ -757,13 +767,15 @@
   gap: 1px;
   min-width: 0;
   min-height: 56px;
-  padding: 6px 16px 6px 10px;
+  padding: 6px 22px 6px 12px;
   border: 1.5px solid rgb(255 255 255 / 0.14);
   border-bottom: 4px solid var(--r, rgb(255 255 255 / 0.14));
   border-radius: 10px;
   background: rgb(19 19 21 / 0.95);
   font-size: 0.95rem;
+  font-style: normal;
   text-align: left;
+  text-transform: none;
 }
 
 /* O nome inteiro sempre à vista: quebra a linha em vez de cortar. */
@@ -773,27 +785,10 @@
   line-height: 1.2;
 }
 
-.abas .vaga {
-  text-transform: none;
-  font-style: normal;
-}
-
-/* Em cima, o resto do jogo; embaixo, seis vagas por linha. */
-.abas .vaga:nth-child(-n + 6) {
-  grid-row: 2;
-}
-
-.abas .vaga:nth-child(n + 7) {
-  grid-row: 3;
-}
-
 .vaga small {
   color: #85858d;
-  font-family: var(--fonte-texto, inherit);
   font-size: 0.8rem;
-  font-style: normal;
   font-weight: 700;
-  text-transform: none;
 }
 
 .vaga small[data-equipada] {
@@ -816,16 +811,6 @@
   font-size: 0.82rem;
   font-weight: 700;
   text-transform: uppercase;
-}
-
-.abas .abaDoJogo {
-  color: var(--dourado);
-}
-
-.abas .abaDoJogo[aria-selected='true'] {
-  border-color: var(--dourado);
-  background: linear-gradient(transparent, rgb(255 192 77 / 0.26));
-  color: #ffe2ab;
 }
 
 .painel {
@@ -1504,11 +1489,6 @@
     font-size: 1rem;
   }
 
-  .abas .vaga {
-    padding: 6px 12px 6px 8px;
-    font-size: 0.86rem;
-  }
-
   .ofertas {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1606,8 +1586,12 @@
 
   /* Todas à vista, sem rolar: três por linha. */
   .abas {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 0 -8px;
+  }
+
+  .classes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .abas button {
@@ -1615,34 +1599,25 @@
     font-size: 0.96rem;
   }
 
+  .abas .abaDoJogo {
+    order: -1;
+  }
+
+  .abas button:not(.abaDoJogo) + .abaDoJogo {
+    margin: 0;
+  }
+
+  .classes button {
+    font-size: 0.86rem;
+  }
+
+  .vagas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .abas .vaga {
-    padding: 5px 8px;
-    font-size: 0.82rem;
-  }
-
-  /* Três por linha. */
-  .abas .vaga:nth-child(n + 4) {
-    grid-row: 3;
-  }
-
-  .abas .vaga:nth-child(n + 7) {
-    grid-row: 4;
-  }
-
-  .abas .vaga:nth-child(n + 10) {
-    grid-row: 5;
-  }
-
-  .abas .abaDoJogo:nth-last-child(3) {
-    grid-column: 1;
-  }
-
-  .abas .abaDoJogo:nth-last-child(2) {
-    grid-column: 2;
-  }
-
-  .abas .abaDoJogo:last-child {
-    grid-column: 3;
+    padding: 5px 18px 5px 9px;
+    font-size: 0.86rem;
   }
 
   .painel {

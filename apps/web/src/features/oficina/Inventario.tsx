@@ -4,6 +4,9 @@ import {
   cartasDaPeca,
   type CarteiraDTO,
   type CategoriaDasPecas,
+  classeDaCategoria,
+  type ClasseDasPecas,
+  CLASSES_DAS_PECAS,
   espacoDoInventario,
   indiceDaRaridade,
   type ItemDaVendaDTO,
@@ -21,6 +24,7 @@ import {
   fotoDaPeca,
   nomeDaCategoria,
   nomeDaPeca,
+  NOMES_DAS_CLASSES,
   NOMES_DAS_RARIDADES,
 } from './cartas';
 import styles from './Inventario.module.css';
@@ -128,7 +132,7 @@ export function Inventario({
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
-  const [filtro, setFiltro] = useState<CategoriaDasPecas | null>(null);
+  const [filtro, setFiltro] = useState<ClasseDasPecas | null>(null);
   const [ordem, setOrdem] = useState<Ordem>('raras');
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   /** Quantas repetidas sair, quando só uma peça está escolhida (null: todas). */
@@ -150,7 +154,7 @@ export function Inventario({
       })),
   );
   const visiveis = itens
-    .filter(({ categoria }) => filtro === null || categoria === filtro)
+    .filter(({ categoria }) => filtro === null || classeDaCategoria(categoria) === filtro)
     .sort(COMPARAR[ordem]);
   const escolhidas = itens.filter(({ chave }) => marcadas.has(chave));
   const [unica] = escolhidas.length === 1 ? escolhidas : [];
@@ -220,14 +224,14 @@ export function Inventario({
             <button type="button" aria-pressed={filtro === null} onClick={() => setFiltro(null)}>
               {t.tudo}
             </button>
-            {categorias.map(({ id }) => (
+            {CLASSES_DAS_PECAS.map(({ id }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={filtro === id}
                 onClick={() => setFiltro(id)}
               >
-                {nomeDaCategoria(id, idioma)}
+                {NOMES_DAS_CLASSES[idioma][id]}
               </button>
             ))}
           </div>

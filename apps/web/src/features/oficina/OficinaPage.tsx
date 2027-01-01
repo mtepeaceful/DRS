@@ -1,7 +1,7 @@
 import {
   ATRIBUTOS_DA_PROGRESSAO,
+  type CategoriaDasPecas,
   espacoDoInventario,
-  type IdDoComponente,
   type ItemDaVendaDTO,
   pecasNosCarros,
   precoDaPeca,
@@ -23,7 +23,13 @@ import { AreasDoJogo } from './AreasDoJogo';
 import { AtalhoDosBaus } from './AtalhoDosBaus';
 import { BonusDeEquipe } from './BonusDeEquipe';
 import { comparar, mudancas, type NumerosDoCarro, type PecaNaTela } from './carro-da-garagem';
-import { FUNDO_DA_GARAGEM, nomeDoAtributo, NOMES_DOS_COMPONENTES } from './cartas';
+import {
+  CORES_DAS_RARIDADES,
+  FUNDO_DA_GARAGEM,
+  nomeDaCategoria,
+  nomeDaPeca,
+  nomeDoAtributo,
+} from './cartas';
 import { Inventario } from './Inventario';
 import { LojaDoDia } from './LojaDoDia';
 import styles from './Oficina.module.css';
@@ -39,7 +45,8 @@ const TEXTOS = {
     exemplo: 'Carro de teste',
     nota: 'Nota do carro',
     descricao: (carro: string) => `${carro} em 3D na garagem.`,
-    partes: 'Partes do carro',
+    partes: 'Categorias de peça',
+    serie: 'De série',
     inventario: 'Inventário',
     trocas: 'Trocas',
     pronto: 'tem algo para você',
@@ -56,7 +63,8 @@ const TEXTOS = {
     exemplo: 'Test car',
     nota: 'Car rating',
     descricao: (carro: string) => `${carro} in 3D in the garage.`,
-    partes: 'Car parts',
+    partes: 'Part categories',
+    serie: 'Stock',
     inventario: 'Inventory',
     trocas: 'Trades',
     pronto: 'something for you',
@@ -69,14 +77,20 @@ const TEXTOS = {
   },
 };
 
-/** De onde a câmera olha para mostrar cada parte. */
-const VISTAS: Record<IdDoComponente, { angulo: Angulo; distancia: number }> = {
+/** De onde a câmera olha para mostrar cada categoria. */
+const VISTAS: Record<CategoriaDasPecas, { angulo: Angulo; distancia: number }> = {
   'asa-dianteira': { angulo: 'tres-quartos', distancia: 6.9 },
+  'asa-traseira': { angulo: 'traseira', distancia: 6.6 },
+  assoalho: { angulo: 'lado', distancia: 6.4 },
+  laterais: { angulo: 'lado', distancia: 6.4 },
+  'suspensao-dianteira': { angulo: 'frente', distancia: 5.8 },
+  'suspensao-traseira': { angulo: 'traseira', distancia: 6 },
   motor: { angulo: 'lado', distancia: 6.8 },
+  bateria: { angulo: 'lado', distancia: 6.8 },
+  ecu: { angulo: 'lado', distancia: 6.8 },
   cambio: { angulo: 'traseira', distancia: 6.6 },
-  suspensao: { angulo: 'frente', distancia: 5.8 },
   freios: { angulo: 'tres-quartos', distancia: 6.4 },
-  pneus: { angulo: 'lado', distancia: 6.4 },
+  rodas: { angulo: 'lado', distancia: 6.4 },
 };
 /** Onde sobra pouco espaço livre (celular, tela média) a câmera se afasta para o carro caber. */
 const PROPORCAO_LARGA = 1.45;
@@ -88,7 +102,7 @@ const LARGURA_DOS_PAINEIS = 560;
 const ABAS_DO_JOGO = ['inventario', 'trocas', 'loja'] as const;
 
 type AbaDoJogo = (typeof ABAS_DO_JOGO)[number];
-type Aba = IdDoComponente | AbaDoJogo;
+type Aba = CategoriaDasPecas | AbaDoJogo;
 
 function ehDoJogo(aba: Aba): aba is AbaDoJogo {
   return (ABAS_DO_JOGO as readonly string[]).includes(aba);
@@ -102,7 +116,7 @@ function areaDoEndereco(aba: string | null, ancora: string) {
   return null;
 }
 
-/** Peças: o carro no meio, as peças de cada parte, o inventário, as trocas e a loja do dia. */
+/** Peças: o carro no meio, as peças de cada categoria, o inventário, as trocas e a loja do dia. */
 export function OficinaPage() {
   const [parametros] = useSearchParams();
   const { hash } = useLocation();
@@ -116,7 +130,7 @@ function Pecas() {
   const idioma = useIdioma();
   const mensagem = useMensagemDaConta();
   const diario = useDiario();
-  const { carteira, meus, garagem, componentes, modelo, porNoCarro } = useGaragemDePecas();
+  const { carteira, meus, garagem, categorias, modelo, porNoCarro } = useGaragemDePecas();
   const { peca: loja } = useLoja();
   const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
@@ -148,7 +162,7 @@ function Pecas() {
     garagem.carro.carro,
     garagem.carro.kit,
   );
-  const pecas = componentes.find(({ id }) => id === aba)?.pecas ?? [];
+  const pecas = categorias.find(({ id }) => id === aba)?.pecas ?? [];
   const escolhida =
     pecas.find((item) => item.chave === chave) ??
     pecas.find((item) => item.podeMelhorar) ??
@@ -266,23 +280,33 @@ function Pecas() {
         </div>
 
         <div className={styles.abas} role="tablist" aria-label={t.partes} onKeyDown={setasNasAbas}>
-          {componentes.map(({ id, pecas: doComponente }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`aba-${id}`}
-              aria-selected={aba === id}
-              aria-controls="painel-das-pecas"
-              tabIndex={aba === id ? 0 : -1}
-              onClick={() => setAba(id)}
-            >
-              {NOMES_DOS_COMPONENTES[idioma][id]}
-              {doComponente.some((item) => item.podeMelhorar) && (
-                <i role="img" aria-label={t.dica} />
-              )}
-            </button>
-          ))}
+          {categorias.map(({ id, pecas: daCategoria }) => {
+            const equipada = daCategoria.find((item) => item.noCarro);
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`aba-${id}`}
+                className={styles.vaga}
+                style={
+                  equipada && ({ '--r': CORES_DAS_RARIDADES[equipada.raridade] } as CSSProperties)
+                }
+                aria-selected={aba === id}
+                aria-controls="painel-das-pecas"
+                tabIndex={aba === id ? 0 : -1}
+                onClick={() => setAba(id)}
+              >
+                <span>{nomeDaCategoria(id, idioma)}</span>{' '}
+                <small data-equipada={equipada ? '' : undefined}>
+                  {equipada ? nomeDaPeca(id, equipada.peca.id, idioma) : t.serie}
+                </small>
+                {daCategoria.some((item) => item.podeMelhorar) && (
+                  <i role="img" aria-label={t.dica} />
+                )}
+              </button>
+            );
+          })}
           {diario &&
             ABAS_DO_JOGO.map((id) => (
               <button
@@ -326,7 +350,7 @@ function Pecas() {
           ) : aba === 'inventario' && carteira ? (
             <Inventario
               carteira={carteira}
-              componentes={componentes}
+              categorias={categorias}
               nosCarros={nosCarros}
               modelo={modelo}
               ocupado={ocupado}
@@ -369,7 +393,7 @@ function Pecas() {
   );
 }
 
-/** O carro da pessoa em 3D, ocupando a tela, com a câmera na parte escolhida. */
+/** O carro da pessoa em 3D, ocupando a tela, com a câmera na categoria escolhida. */
 function Palco({
   pintura,
   descricao,
@@ -377,7 +401,7 @@ function Palco({
 }: {
   pintura: ReturnType<typeof pinturaDe>;
   descricao: string;
-  vista: (typeof VISTAS)[IdDoComponente];
+  vista: (typeof VISTAS)[CategoriaDasPecas];
 }) {
   const [em3d] = useState(temWebgl);
   const palco = useRef<HTMLDivElement>(null);

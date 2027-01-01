@@ -102,7 +102,7 @@ export function BausPage() {
   const usuario = useUsuario();
   const queryClient = useQueryClient();
   const diario = useDiario();
-  const { carteira, meus, componentes, modelo, pecaDaCarta, porNoCarro } = useGaragemDePecas();
+  const { carteira, meus, categorias, modelo, pecaDaCarta, porNoCarro } = useGaragemDePecas();
   const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
   const [janela, podeGastar] = useConfirmarGasto(carteira);
@@ -137,7 +137,7 @@ export function BausPage() {
     naTela !== null;
   const aviso = erro && { onde: erro.onde, texto: mensagem(erro.falha) };
   const repetidas = carteira
-    ? componentes.flatMap(({ pecas }) =>
+    ? categorias.flatMap(({ pecas }) =>
         pecas
           .filter(({ nivel, chave }) => nivel !== undefined && !nosCarros.has(chave))
           .map(({ chave }): ItemDaVendaDTO => {

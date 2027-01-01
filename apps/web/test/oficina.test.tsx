@@ -295,14 +295,23 @@ describe('peças e baús', () => {
     renderizar('/oficina');
 
     expect(await screen.findByText('Ganhe 3 baús agora')).toBeVisible();
-    expect(screen.getAllByRole('tab').map((aba) => aba.textContent)).toEqual([
-      'Asas',
-      'Motor',
-      'Câmbio',
-      'Suspensão',
-      'Freios',
-      'Pneus',
-    ]);
+    // Uma aba por categoria, cada uma com o que está equipado.
+    expect(screen.getAllByRole('tab').map((aba) => aba.textContent)).toEqual(
+      [
+        'Asa dianteira',
+        'Asa traseira',
+        'Assoalho',
+        'Laterais',
+        'Suspensão dianteira',
+        'Suspensão traseira',
+        'Motor',
+        'Bateria',
+        'Eletrônica',
+        'Câmbio',
+        'Freios',
+        'Rodas',
+      ].map((categoria) => `${categoria} De série`),
+    );
     expect(screen.getByRole('link', { name: 'Entrar para jogar' })).toBeVisible();
   });
 

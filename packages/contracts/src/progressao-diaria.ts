@@ -72,26 +72,28 @@ function ontemDe(agora: number) {
   return hojeDe(agora - DIA);
 }
 
-/* -------------------------------- Componentes ------------------------------- */
+/* ------------------------------ Peças na tela ------------------------------- */
 
-/** Os 6 componentes da tela e as categorias da garagem que entram em cada um. */
-export const COMPONENTES = [
-  { id: 'asa-dianteira', categorias: ['asa-dianteira', 'asa-traseira', 'assoalho', 'laterais'] },
-  { id: 'motor', categorias: ['motor', 'bateria', 'ecu'] },
-  { id: 'cambio', categorias: ['cambio'] },
-  { id: 'suspensao', categorias: ['suspensao-dianteira', 'suspensao-traseira'] },
-  { id: 'freios', categorias: ['freios'] },
-  { id: 'pneus', categorias: ['rodas'] },
-] as const satisfies readonly { id: string; categorias: readonly IdDaCategoria[] }[];
+/**
+ * As categorias de peça da tela, na ordem em que aparecem. Cada uma aceita uma
+ * peça só: uma aba por categoria, para não haver duas equipadas no mesmo lugar.
+ */
+export const CATEGORIAS_DAS_PECAS = [
+  'asa-dianteira',
+  'asa-traseira',
+  'assoalho',
+  'laterais',
+  'suspensao-dianteira',
+  'suspensao-traseira',
+  'motor',
+  'bateria',
+  'ecu',
+  'cambio',
+  'freios',
+  'rodas',
+] as const satisfies readonly IdDaCategoria[];
 
-export type IdDoComponente = (typeof COMPONENTES)[number]['id'];
-
-export function componenteDaCategoria(categoria: string): IdDoComponente | null {
-  return (
-    COMPONENTES.find(({ categorias }) => (categorias as readonly string[]).includes(categoria))
-      ?.id ?? null
-  );
-}
+export type CategoriaDasPecas = (typeof CATEGORIAS_DAS_PECAS)[number];
 
 /** Os 4 atributos da tela: velocidade, aceleração, downforce e frenagem. */
 export const ATRIBUTOS_DA_PROGRESSAO = [

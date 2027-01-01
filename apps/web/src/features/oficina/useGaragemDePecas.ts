@@ -1,23 +1,23 @@
-import { COMPONENTES } from '@drs/contracts';
+import { CATEGORIAS_DAS_PECAS } from '@drs/contracts';
 import { useIdioma } from '../../shared/i18n/idioma';
 import { carroDaEquipe } from '../garagem/modelos';
 import { useCarteira } from '../montagem/loja';
 import { useMeusCarros } from '../montagem/meus-carros';
-import { carroDaGaragem, comAPeca, type PecaNaTela, pecasDoComponente } from './carro-da-garagem';
+import { carroDaGaragem, comAPeca, type PecaNaTela, pecasDaCategoria } from './carro-da-garagem';
 
-/** O carro da pessoa, as peças de cada parte dele e como pôr uma no lugar. */
+/** O carro da pessoa, as peças de cada categoria e como pôr uma no lugar. */
 export function useGaragemDePecas() {
   const idioma = useIdioma();
   const carteira = useCarteira();
   const meus = useMeusCarros();
   const garagem = carroDaGaragem(meus);
-  const componentes = COMPONENTES.map(({ id }) => ({
+  const categorias = CATEGORIAS_DAS_PECAS.map((id) => ({
     id,
-    pecas: pecasDoComponente(id, garagem, carteira, idioma),
+    pecas: pecasDaCategoria(id, garagem, carteira, idioma),
   }));
 
   function pecaDaCarta({ categoria, peca }: { categoria: string; peca: string }) {
-    for (const { pecas } of componentes) {
+    for (const { pecas } of categorias) {
       const item = pecas.find((uma) => uma.categoria === categoria && uma.peca.id === peca);
       if (item) return item;
     }
@@ -38,7 +38,7 @@ export function useGaragemDePecas() {
     carteira,
     meus,
     garagem,
-    componentes,
+    categorias,
     // As peças são sempre do carro da equipe.
     modelo: carroDaEquipe(garagem.lido.equipe.id),
     pecaDaCarta,

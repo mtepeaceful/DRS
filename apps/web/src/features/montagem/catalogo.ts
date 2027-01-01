@@ -299,7 +299,7 @@ const TEXTOS_DAS_CATEGORIAS: Record<
     },
   },
   motor: {
-    nome: 'Motor a combustão',
+    nome: 'Motor',
     pecas: {
       padrao: { nome: 'Especificação base', descricao: 'O motor homologado no começo do ano.' },
       durabilidade: {
@@ -313,7 +313,7 @@ const TEXTOS_DAS_CATEGORIAS: Record<
     },
   },
   bateria: {
-    nome: 'Bateria e ERS',
+    nome: 'Bateria',
     pecas: {
       padrao: { nome: 'Bateria homologada', descricao: 'A metade elétrica da potência de 2026.' },
       recarga: {
@@ -327,7 +327,7 @@ const TEXTOS_DAS_CATEGORIAS: Record<
     },
   },
   ecu: {
-    nome: 'Módulo ECU',
+    nome: 'Eletrônica',
     pecas: {
       padrao: { nome: 'Mapa equilibrado', descricao: 'O software do motor no meio-termo.' },
       economico: {

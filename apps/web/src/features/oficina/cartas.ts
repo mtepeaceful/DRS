@@ -2,7 +2,6 @@ import type {
   Atributo,
   Bau,
   IdDaCategoria,
-  IdDoComponente,
   NivelDeGiro,
   OrigemDaAbertura,
   Raridade,
@@ -51,26 +50,6 @@ const NOMES_DOS_ATRIBUTOS: Record<Idioma, Record<Atributo, string>> = {
 export function nomeDoAtributo(atributo: Atributo, idioma: Idioma) {
   return NOMES_DOS_ATRIBUTOS[idioma][atributo];
 }
-
-/** As 6 partes do carro (as abas da garagem de peças). */
-export const NOMES_DOS_COMPONENTES: Record<Idioma, Record<IdDoComponente, string>> = {
-  pt: {
-    'asa-dianteira': 'Asas',
-    motor: 'Motor',
-    cambio: 'Câmbio',
-    suspensao: 'Suspensão',
-    freios: 'Freios',
-    pneus: 'Pneus',
-  },
-  en: {
-    'asa-dianteira': 'Wings',
-    motor: 'Engine',
-    cambio: 'Gearbox',
-    suspensao: 'Suspension',
-    freios: 'Brakes',
-    pneus: 'Tyres',
-  },
-};
 
 export const NOMES_DOS_BAUS: Record<Idioma, Record<OrigemDaAbertura, string>> = {
   pt: {

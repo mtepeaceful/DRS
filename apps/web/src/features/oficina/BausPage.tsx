@@ -357,7 +357,7 @@ export function BausPage() {
           aoAbrirOutro={abrirOutro}
           aoFechar={() => setNaTela(null)}
           aoConferir={conferirAConta}
-          aoVerCarro={(id) => void navegar(`/colecao?aba=historicos#${id}`)}
+          aoVerCarro={(id) => void navegar(`/garagem#${id}`)}
           noCarro={noCarro}
           aoEquipar={equipar}
           {...(giroNaTela && {

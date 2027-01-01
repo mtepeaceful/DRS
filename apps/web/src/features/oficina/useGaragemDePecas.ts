@@ -6,11 +6,11 @@ import { useMeusCarros } from '../montagem/meus-carros';
 import { carroDaGaragem, comAPeca, type PecaNaTela, pecasDaCategoria } from './carro-da-garagem';
 
 /** O carro da pessoa, as peças de cada categoria e como pôr uma no lugar. */
-export function useGaragemDePecas() {
+export function useGaragemDePecas(escolhida: number | null = null) {
   const idioma = useIdioma();
   const carteira = useCarteira();
   const meus = useMeusCarros();
-  const garagem = carroDaGaragem(meus);
+  const garagem = carroDaGaragem(meus, escolhida);
   const categorias = CATEGORIAS_DAS_PECAS.map((id) => ({
     id,
     pecas: pecasDaCategoria(id, garagem, carteira, idioma),

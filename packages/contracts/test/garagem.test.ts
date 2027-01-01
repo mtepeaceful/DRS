@@ -127,7 +127,7 @@ describe('Regras da garagem', () => {
 describe('Carro montado', () => {
   it('aceita um carro no formato da versão 1', () => {
     expect(carroMontadoSchema.parse(carroValido)).toEqual(carroValido);
-    expect(LIMITE_DE_CARROS).toBe(36);
+    expect(LIMITE_DE_CARROS).toBe(72);
   });
 
   it('recusa versão, ano ou nome fora do formato', () => {
@@ -213,12 +213,12 @@ describe('carroDentroDaRegra e garagemDoUsuarioSchema', () => {
     });
   });
 
-  it('a garagem guardada quando o limite era 12 abre com 36 vagas, sem perder carro', () => {
+  it('a garagem guardada quando o limite era 12 abre com 72 vagas, sem perder carro', () => {
     const doze = Array.from({ length: 12 }, (_, vaga) => ({ ...carro, nome: `Carro ${vaga + 1}` }));
     const antiga = garagemDoUsuarioSchema.parse({ vagas: doze, exposto: 11 });
 
     expect(completarVagas(antiga)).toEqual({
-      vagas: [...doze, ...Array(24).fill(null)],
+      vagas: [...doze, ...Array(LIMITE_DE_CARROS - 12).fill(null)],
       exposto: 11,
     });
   });

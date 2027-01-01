@@ -173,7 +173,7 @@ export function GaragemPage() {
             {t.pecas}
           </Link>
           {' · '}
-          <Link to="/garagem?montar=1" className={styles.saibaMais}>
+          <Link to="/garagem" className={styles.saibaMais}>
             {t.montar}
           </Link>
         </p>

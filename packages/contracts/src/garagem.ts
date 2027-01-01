@@ -85,7 +85,7 @@ export const ANO_PADRAO: AnoDeBase = 2026;
 export const BASE_POR_NIVEL: Record<Nivel, number> = { 1: 68, 2: 70, 3: 73 };
 
 /** Quantos carros cada pessoa pode guardar na garagem dela. */
-export const LIMITE_DE_CARROS = 36;
+export const LIMITE_DE_CARROS = 72;
 
 export const REGRAS_DAS_EQUIPES: readonly RegraDaEquipe[] = [
   { id: 'mclaren', tecnologia: 3, motor: { proprio: false, fabricante: 'Mercedes' } },
@@ -661,11 +661,28 @@ export const carroMontadoSchema = z.object({
   traje: textoDoTrajeSchema.optional(),
   /** Montado no god mode: qualquer peça, sem olhar o nível. Só o dono do god mode grava. */
   godMode: z.literal(true).optional(),
+  /** Repetido do mesmo carro, guardado em "Carros antigos" (veja garagem-unica.ts). */
+  antigo: z.literal(true).optional(),
   /** O acerto para a corrida (asa, altura e suspensão), feito na aba Acerto da garagem. */
   acerto: acertoDoCarroSchema.optional(),
 });
 
 export type CarroMontadoDTO = z.infer<typeof carroMontadoSchema>;
+
+/**
+ * Os carros que só saem de baú (os do Senna e os de outras temporadas):
+ * aceitam qualquer peça da pessoa, sem o bloqueio da equipe que empresta as regras.
+ */
+export function ehCarroDeBau(carro: string | null | undefined) {
+  return /^carro:(senna|historico)-/.test(carro ?? '');
+}
+
+/** As peças do carro guardado que valem nele. */
+export function montagemDoGuardado(equipe: RegraDaEquipe, carro: CarroMontadoDTO) {
+  return carro.godMode || ehCarroDeBau(carro.carro)
+    ? montagemLivre(carro.pecas)
+    : montagemValida(equipe, carro.pecas);
+}
 
 /**
  * Confere um carro montado com as regras: equipe que existe, só peças que ela
@@ -679,7 +696,7 @@ export function fichaDoCarro(carro: CarroMontadoDTO) {
     return null;
   }
 
-  const montagem = carro.godMode ? montagemLivre(carro.pecas) : montagemValida(equipe, carro.pecas);
+  const montagem = montagemDoGuardado(equipe, carro);
   const livre = carro.godMode === true;
   const atributos = atributosDoCarro(equipe, montagem, livre, livre ? ajustesDe(carro.pecas) : {});
 

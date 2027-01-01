@@ -47,6 +47,7 @@ export * from './ficha-da-peca.js';
 export * from './teste-na-pista.js';
 export * from './equipe.js';
 export * from './garagem.js';
+export * from './garagem-unica.js';
 export * from './sua-pintura.js';
 export * from './cosmeticos.js';
 export * from './decalques.js';

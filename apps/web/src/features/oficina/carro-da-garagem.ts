@@ -6,6 +6,7 @@ import {
   type CarroMontadoDTO,
   type CarteiraDTO,
   chaveDaPeca,
+  ehCarroDeBau,
   type IdDaCategoria,
   type InventarioDTO,
   notaGeral,
@@ -38,12 +39,15 @@ export interface CarroDaGaragem {
   guardado: boolean;
 }
 
-/** O carro que está na garagem de peças: o exposto no perfil, ou o inicial. */
-export function carroDaGaragem({
-  vagas,
-  exposto,
-}: Pick<ReturnType<typeof useMeusCarros>, 'vagas' | 'exposto'>): CarroDaGaragem {
-  const vaga = exposto ?? Math.max(0, vagas.findIndex(Boolean));
+/** O carro que está em Peças: o escolhido, ou o exposto no perfil, ou o inicial. */
+export function carroDaGaragem(
+  { vagas, exposto }: Pick<ReturnType<typeof useMeusCarros>, 'vagas' | 'exposto'>,
+  escolhida: number | null = null,
+): CarroDaGaragem {
+  const vaga =
+    escolhida !== null && vagas[escolhida]
+      ? escolhida
+      : (exposto ?? Math.max(0, vagas.findIndex(Boolean)));
   const carro = vagas[vaga];
   const lido = carro && montagemDoCarro(carro);
 
@@ -109,7 +113,7 @@ export function pecasDaCategoria(
       const chave = chaveDaPeca(idDaCategoria, peca.id);
       const pedido = inventario ? pedidoDaMaestria(inventario, chave) : null;
       const livre =
-        carro.godMode || carteira?.godMode
+        carro.godMode || carteira?.godMode || ehCarroDeBau(carro.carro)
           ? ({ liberada: true } as const)
           : disponibilidade(lido.equipe, peca, idioma);
       return {

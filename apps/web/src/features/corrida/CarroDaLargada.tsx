@@ -5,7 +5,7 @@ import { useTextos } from '../../shared/i18n/idioma';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
 import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
 import { equipePorId } from '../montagem/catalogo';
-import { montagemDoCarro, parametrosDoCarro } from '../montagem/meus-carros';
+import { montagemDoCarro } from '../montagem/meus-carros';
 import { useCarteira } from '../montagem/loja';
 import { Montagem3D } from '../montagem/Montagem3D';
 import { pinturaDe } from '../montagem/pintura-do-carro';
@@ -105,8 +105,8 @@ export function CarroDaLargada({
               <>
                 {' · '}
                 <Link
-                  to={daColecao ? '/colecao' : `/garagem?${parametrosDoCarro(carro).toString()}`}
-                  state={{ vaga, aba: 'acerto' }}
+                  to={`/personalizar?vaga=${vaga + 1}`}
+                  state={{ aba: 'acerto' }}
                   className={styles.link}
                 >
                   {t.mudar} →

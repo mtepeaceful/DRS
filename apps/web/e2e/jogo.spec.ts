@@ -74,8 +74,8 @@ test.describe.serial('com conta', () => {
   });
 
   test('o carro ganho sai do cartão, é pintado e continua pintado', async ({ page }) => {
-    await page.goto('/colecao?aba=carros');
-    await page.getByRole('button', { name: 'Personalizar: Kart da escola' }).click();
+    await page.goto('/garagem');
+    await page.getByRole('link', { name: 'Editar: Kart da escola' }).click();
     await expect(page).toHaveURL(/\/personalizar/);
 
     const azul = page.getByRole('button', { name: '#1d3fb0' });

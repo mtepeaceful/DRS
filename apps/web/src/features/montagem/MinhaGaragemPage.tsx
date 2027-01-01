@@ -1,5 +1,4 @@
-import { lazy, Suspense } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
@@ -9,11 +8,6 @@ import { useMeusCarros } from './meus-carros';
 import { MinhaGaragem } from './MinhaGaragem';
 import styles from './MontagemPage.module.css';
 import { SaldoDaGaragem } from './SaldoDaGaragem';
-
-// A bancada (e o 3D dela) só desce quando a pessoa vai montar um carro.
-const MontagemPage = lazy(() =>
-  import('./MontagemPage').then((m) => ({ default: m.MontagemPage })),
-);
 
 const TEXTOS = {
   pt: {
@@ -32,16 +26,16 @@ const TEXTOS = {
   },
 };
 
-/** /garagem: os carros da pessoa. Com algo no endereço, a bancada de montar. */
+/**
+ * /garagem: os carros da pessoa. Um link antigo com o carro no endereço abre o
+ * editor com ele; o antigo "montar um carro" é a própria lista.
+ */
 export function MinhaGaragemPage() {
   const [parametros] = useSearchParams();
+  const { state } = useLocation();
 
-  if (parametros.size > 0) {
-    return (
-      <Suspense fallback={null}>
-        <MontagemPage />
-      </Suspense>
-    );
+  if (parametros.size > 0 && !parametros.has('montar')) {
+    return <Navigate to={`/personalizar?${parametros.toString()}`} state={state} replace />;
   }
 
   return <MeusCarrosPage />;

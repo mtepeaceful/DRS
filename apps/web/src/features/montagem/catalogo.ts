@@ -30,7 +30,7 @@ import {
 import type { Composto, VariacaoDeAsa, VariacaoDeAssoalho } from '../garagem/cena';
 import type { Idioma } from '../../shared/i18n/idioma';
 import { PINTURAS } from '../garagem/pinturas';
-import { FABRICANTES_EN } from './catalogo.en';
+import { FABRICANTES_EN, PECAS_EN } from './catalogo.en';
 import { APELIDOS_DO_TRIBUTO, TINTA_TRIBUTO, tintaPorId } from '../garagem/tintas';
 
 export {
@@ -562,7 +562,12 @@ export function paraParametros(
 }
 
 /** @param livre god mode: qualquer peça entra, sem olhar o nível. */
-export function deParametros(parametros: URLSearchParams, livre = false) {
+export function deParametros(
+  parametros: URLSearchParams,
+  livre = false,
+  /** Carro de baú: qualquer peça entra, sem o bloqueio da equipe. */
+  semBloqueio = false,
+) {
   // O carro do Senna (?pintura=senna) vem com o carro dela, a McLaren.
   const pedidaDoTributo = APELIDOS_DO_TRIBUTO.has(parametros.get('pintura') ?? '');
   const equipe = equipePorId(pedidaDoTributo ? TINTA_TRIBUTO.equipe : parametros.get('equipe'));
@@ -586,7 +591,7 @@ export function deParametros(parametros: URLSearchParams, livre = false) {
 
   return {
     equipe,
-    montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida), livre),
+    montagem: montagemValida(equipe, pecasDeLinksAntigos(pedida), livre || semBloqueio),
     tinta: tintaQueExiste(tinta) ? tinta : null,
     /** O nome que a pessoa deu para a "sua pintura" (null: ainda sem nome). */
     nomeDaPintura: ehSuaPintura(tinta)
@@ -624,4 +629,11 @@ export function volanteDaEquipe(equipe: EquipeDaGaragem, volante: string | null)
 /** A pintura existe: especial ou "sua pintura". As duas servem em qualquer carro. */
 function tintaQueExiste(tinta: string | null) {
   return ehSuaPintura(tinta) ? suaPinturaDeTexto(tinta) !== null : Boolean(tintaPorId(tinta));
+}
+
+/** O nome e a descrição da peça no idioma da tela. */
+export function textoDaPeca(categoria: IdDaCategoria, peca: Peca, idioma: 'pt' | 'en') {
+  const traduzida = idioma === 'en' ? PECAS_EN[`${categoria}:${peca.id}`] : undefined;
+
+  return traduzida ?? { nome: peca.nome, descricao: peca.descricao };
 }

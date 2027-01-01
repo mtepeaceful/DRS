@@ -3,6 +3,7 @@ import {
   type Dispatch,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -68,6 +69,11 @@ interface Props {
   olhar?: Olhar | undefined;
   nomeDe: (arte: string) => string;
   despachar: Dispatch<AcaoNoVisual>;
+  /** Entrega o palco 3D para as ferramentas (foto, peças soltas, comparar). */
+  aoPalco?: (garagem: Garagem | null) => void;
+  pertoDoVolante?: boolean;
+  telaCheia?: 'estudio' | 'claro' | 'transparente' | null;
+  children?: ReactNode;
 }
 
 /** A proporção (largura ÷ altura) de cada desenho em uso, conforme chegam. */
@@ -102,6 +108,10 @@ export function PalcoDosAdesivos({
   olhar,
   nomeDe,
   despachar,
+  aoPalco,
+  pertoDoVolante = false,
+  telaCheia = null,
+  children,
 }: Props) {
   const t = useTextos(TEXTOS);
   const [em3d] = useState(temWebgl);
@@ -117,10 +127,14 @@ export function PalcoDosAdesivos({
   const proporcaoDe = useProporcoes(camadas);
   const camada = escolhida === null ? undefined : camadas[escolhida];
 
-  const montar = useCallback((pronta: Garagem | null) => {
-    pronta?.fundo('transparente');
-    setGaragem(pronta);
-  }, []);
+  const montar = useCallback(
+    (pronta: Garagem | null) => {
+      pronta?.fundo('transparente');
+      setGaragem(pronta);
+      aoPalco?.(pronta);
+    },
+    [aoPalco],
+  );
 
   const enquadrar = useCallback(() => {
     const { clientWidth = 1, clientHeight = 1 } = palco.current ?? {};
@@ -367,7 +381,11 @@ export function PalcoDosAdesivos({
           descricao={descricao}
           className={styles.cena}
           aoMontar={montar}
-        />
+          pertoDoVolante={pertoDoVolante}
+          telaCheia={telaCheia}
+        >
+          {children}
+        </Montagem3D>
       ) : (
         <FotoDoCarro modelo={pintura.modelo} />
       )}

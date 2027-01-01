@@ -5,6 +5,9 @@ import {
   PECAS_DO_TRAJE,
   type PecaDoTraje,
   cosmeticosQueFaltam,
+  type IdDaCategoria,
+  organizarGaragem,
+  problemaNoInventario,
   trajeDeTexto,
   trajeParaTexto,
   kitConferido,
@@ -25,10 +28,18 @@ import { modeloDoCarro } from '../garagem/modelos';
 import { capaceteNoCarro } from '../garagem/piloto/quem-pilota';
 import { suaPinturaInicial } from '../garagem/sua-pintura';
 import { veiculoDoModelo } from '../garagem/veiculos-do-site';
+import { CompararPinturas } from '../montagem/CompararPinturas';
 import type { EquipeDaGaragem } from '../montagem/catalogo';
+import { EscolhaDoVolante } from '../montagem/EscolhaDoVolante';
+import { AcertoParaCorrida } from '../montagem/AcertoParaCorrida';
+import { EQUIPES } from '../montagem/catalogo';
+import { ModoFoto } from '../montagem/ModoFoto';
+import { RenomearCarro } from '../montagem/RenomearCarro';
+import { EtiquetasDasPecas, ListaDasPecas } from '../montagem/VistaExplodida';
+import type { Fundo, Garagem } from '../garagem/cena';
 import { useCarteira } from '../montagem/loja';
-import { parametrosDoCarro, useMeusCarros } from '../montagem/meus-carros';
-import { pinturaDe } from '../montagem/pintura-do-carro';
+import { montagemDoCarro, useMeusCarros } from '../montagem/meus-carros';
+import { nomeDaPintura, pinturaDe } from '../montagem/pintura-do-carro';
 import { FUNDO_DA_GARAGEM } from '../oficina/cartas';
 import { cosmeticoNaTela } from '../oficina/cosmeticos';
 import oficina from '../oficina/Oficina.module.css';
@@ -48,6 +59,8 @@ import { Carta, CartaDoItem, FilaDeItens } from './FilaDeItens';
 import { type ItemNaTela, itensDaTela, lugarLivre } from './itens';
 import { NoCarro } from './NoCarro';
 import { PainelDaPintura } from './PainelDaPintura';
+import { PainelDePecasF1 } from './PainelDePecasF1';
+import { PainelMais } from './PainelMais';
 import { PainelDasPecas } from './PainelDasPecas';
 import { PainelDosAdesivos } from './PainelDosAdesivos';
 import { PalcoDosAdesivos } from './PalcoDosAdesivos';
@@ -56,9 +69,8 @@ import { PremioMaximo } from './PremioMaximo';
 import { TEXTOS } from './textos';
 import { OLHAR_DA_PECA, OLHAR_DO_CAPACETE, TEXTOS_DO_KIT } from './textos-do-kit';
 
-const ABAS = ['pintura', 'adesivos', 'capacete', 'colecao'] as const;
-/** As peças só aparecem no carro que tem o que trocar. */
-type Aba = (typeof ABAS)[number] | 'pecas';
+const ABAS = ['pecas', 'pintura', 'adesivos', 'capacete', 'acerto', 'colecao', 'mais'] as const;
+type Aba = (typeof ABAS)[number];
 
 /** O que muda no carro ao usar um item: a pintura, o brilho, o capacete ou mais um adesivo. */
 function acaoDoItem(
@@ -107,7 +119,7 @@ function abaDoItem(id: string | undefined): Aba {
   return id?.startsWith('capacete:') ? 'capacete' : 'pintura';
 }
 
-/** Pintura e adesivos: o carro no meio, e cada toque muda ele na hora. */
+/** O editor do carro: ele no meio, e cada toque muda ele na hora. */
 export function PersonalizarPage() {
   const t = useTextos(TEXTOS);
   const meus = useMeusCarros();
@@ -146,7 +158,7 @@ function Editor({
   const mensagem = useMensagemDaConta();
   const usuario = useUsuario();
   const carteira = useCarteira();
-  const { equipe, montagem, volante } = lido;
+  const { equipe } = lido;
   const usar = (local.state as EstadoDaTela | null)?.usar;
   const veiculo = veiculoDoCarro(carro);
   const pecas = kitDoVeiculo(veiculo);
@@ -157,6 +169,10 @@ function Editor({
   const [edicao, despachar] = useReducer(editarVisual, null, () => {
     const comeco = comecarEdicao(
       lerRascunho(carro) ?? {
+        nome: carro.nome,
+        pecas: carro.pecas,
+        volante: carro.volante,
+        acerto: carro.acerto ?? null,
         pintura: lido.tinta,
         nomeDaPintura: carro.nomeDaPintura,
         decalques: lido.decalques,
@@ -168,7 +184,29 @@ function Editor({
     const acao = usar ? acaoDoItem(usar, comeco.agora, equipe, spec) : null;
     return acao ? editarVisual(comeco, acao) : comeco;
   });
-  const [aba, setAba] = useState<Aba>(() => (!usar && pecas.length ? 'pecas' : abaDoItem(usar)));
+  /** Carros de F1 trocam peças de desempenho; o kart troca as dele. */
+  const deF1 = spec.categoria === 'F1';
+  const abas = ABAS.filter((id) => id !== 'pecas' || deF1 || pecas.length > 0);
+  const [aba, setAba] = useState<Aba>(() => {
+    if (usar) return abaDoItem(usar);
+    const pedida = (local.state as { aba?: unknown } | null)?.aba;
+    if (pedida === 'acerto') return 'acerto';
+    const pedidos = new URLSearchParams(local.search);
+    if (pedidos.has('volante')) return 'acerto';
+    if (pedidos.has('pintura')) return 'pintura';
+    if (pedidos.has('adesivos')) return 'adesivos';
+    return abas.includes('pecas') ? 'pecas' : 'pintura';
+  });
+  const [categoriaDaVez, setCategoriaDaVez] = useState<IdDaCategoria>('asa-dianteira');
+  const [palco, setPalco] = useState<Garagem | null>(null);
+  const [foto, setFoto] = useState<Fundo | null>(null);
+  const [comparando, setComparando] = useState(false);
+  const [explodida, setExplodida] = useState(false);
+  const [pertoDoVolante, setPertoDoVolante] = useState(false);
+  const [renomeando, setRenomeando] = useState(false);
+  useEffect(() => {
+    palco?.explodir(explodida);
+  }, [palco, explodida]);
   const [pecaDaVez, setPecaDaVez] = useState(pecas[0]?.id ?? '');
   /** O que a aba do piloto está mostrando. */
   const [doTraje, setDoTraje] = useState<'capacete' | PecaDoTraje>(() => {
@@ -181,6 +219,10 @@ function Editor({
   const contador = useRef(0);
 
   const { agora, escolhida } = edicao;
+  const novo = comOVisual(carro, agora, godMode);
+  // Peças, volante e acerto já conferidos com o que o carro aceita.
+  const atual = montagemDoCarro(novo) ?? lido;
+  const { montagem, volante, ajustes } = atual;
   const { camadas } = agora.decalques;
   const colecao = carteira?.inventario.colecao ?? null;
   const itens = useMemo(() => itensDaTela(colecao, godMode, idioma), [colecao, godMode, idioma]);
@@ -192,31 +234,29 @@ function Editor({
     modelo: modeloDoCarro({ equipe: equipe.id, veiculo }),
     capacete: capaceteDoCarro({ carro: carro.carro }, carteira?.inventario),
   });
-  const pintura = useMemo(
-    () => ({
-      ...pinturaDe(
-        equipe,
-        montagem,
-        agora.pintura,
-        volante,
-        agora.decalques,
-        carro.carro,
-        agora.kit,
-        noPiloto,
-      ),
-      traje: agora.traje,
-    }),
-    [equipe, montagem, agora, volante, carro.carro, noPiloto],
-  );
+  const pintura = {
+    ...pinturaDe(
+      equipe,
+      montagem,
+      agora.pintura,
+      volante,
+      agora.decalques,
+      carro.carro,
+      agora.kit,
+      noPiloto,
+    ),
+    traje: agora.traje,
+  };
   const nomeDe = (arte: string) => cosmeticoNaTela(`decalque:${arte}`, idioma).nome;
 
-  const novo = comOVisual(carro, agora, godMode);
   const salvo = vaga !== null && igualAoGuardado(novo, meus.vagas[vaga]);
   /** Carro novo em que ninguém mexeu ainda: não há mudança para perder. */
   const intocado = vaga === null && !comecouMexido && edicao.passado.length === 0;
   const noPerfil = vaga !== null && meus.exposto === vaga;
   const faltam = godMode || carro.godMode ? [] : cosmeticosQueFaltam(agora, colecao);
   const livre = meus.vagas.indexOf(null);
+  const problema = carteira && !godMode ? problemaNoInventario(novo, carteira.inventario) : null;
+  const meusCartoes = [...organizarGaragem(meus).doCartao.values()].sort((a, b) => a - b);
   const semVaga = vaga === null && livre === -1;
 
   // O item do baú já entrou no carro: recarregar a página não põe outro.
@@ -281,7 +321,7 @@ function Editor({
     setErro(null);
     setSalvando(true);
     const destino = vaga ?? livre;
-    const expor = vaga === null || meus.exposto === null;
+    const expor = meus.exposto === null;
     try {
       await meus.guardar(destino, novo, expor);
       comemorar(expor || noPerfil ? t.salvoNoPerfil : t.salvo);
@@ -303,12 +343,12 @@ function Editor({
     <div className={styles.tela} data-aba={aba}>
       <PalcoDosAdesivos
         pintura={pintura}
-        descricao={t.descricao(carro.nome)}
+        descricao={t.descricao(agora.nome)}
         camadas={camadas}
         escolhida={escolhida}
         editando={aba === 'adesivos'}
         olhar={
-          aba === 'pecas'
+          aba === 'pecas' && !deF1
             ? OLHAR_DA_PECA[pecaDaVez]
             : aba === 'capacete'
               ? OLHAR_DO_CAPACETE
@@ -316,7 +356,57 @@ function Editor({
         }
         nomeDe={nomeDe}
         despachar={despachar}
-      />
+        aoPalco={setPalco}
+        pertoDoVolante={pertoDoVolante}
+        telaCheia={foto}
+      >
+        {explodida && !foto && (
+          <EtiquetasDasPecas
+            garagem={palco}
+            aoEscolher={(grupo) => {
+              setAba(grupo === 'pintura' ? 'pintura' : 'pecas');
+              setCategoriaDaVez(grupo === 'mecanica' ? 'rodas' : 'asa-dianteira');
+            }}
+          />
+        )}
+      </PalcoDosAdesivos>
+      {explodida && !foto && (
+        <div className={styles.soltas}>
+          <ListaDasPecas
+            aoEscolher={(grupo) => {
+              setAba(grupo === 'pintura' ? 'pintura' : 'pecas');
+              setCategoriaDaVez(grupo === 'mecanica' ? 'rodas' : 'asa-dianteira');
+            }}
+          />
+        </div>
+      )}
+      {comparando && (
+        <CompararPinturas
+          equipe={equipe}
+          tinta={agora.pintura}
+          garagem={palco}
+          aoFechar={() => setComparando(false)}
+        />
+      )}
+      {foto && (
+        <ModoFoto
+          garagem={palco}
+          legenda={`DRS · ${agora.nome} · ${nomeDaPintura(agora.pintura, idioma, agora.nomeDaPintura) ?? t.oficial}`}
+          fundo={foto}
+          aoMudarFundo={setFoto}
+          aoSair={() => {
+            setFoto(null);
+            palco?.fundo('transparente');
+          }}
+        />
+      )}
+      {renomeando && (
+        <RenomearCarro
+          nome={agora.nome}
+          aoFechar={() => setRenomeando(false)}
+          aoRenomear={async (nome) => despachar({ tipo: 'nomear-carro', nome })}
+        />
+      )}
       {festa && (
         <p key={festa.id} className={oficina.festa} role="status">
           {festa.texto}
@@ -325,7 +415,7 @@ function Editor({
 
       <header className={styles.topo}>
         <h1 className={oficina.escondido}>{t.titulo}</h1>
-        {meus.vagas.filter(Boolean).length > 1 && vaga !== null ? (
+        {meusCartoes.length > 1 && vaga !== null && meusCartoes.includes(vaga) ? (
           <select
             aria-label={t.qualCarro}
             value={vaga}
@@ -335,21 +425,24 @@ function Editor({
               })
             }
           >
-            {meus.vagas.map(
-              (item, indice) =>
-                item && (
-                  <option key={indice} value={indice}>
-                    {item.nome}
-                  </option>
-                ),
-            )}
+            {meusCartoes.map((indice) => (
+              <option key={indice} value={indice}>
+                {indice === vaga ? agora.nome : meus.vagas[indice]?.nome}
+              </option>
+            ))}
           </select>
         ) : (
-          <h2>{carro.nome}</h2>
+          <h2>{agora.nome}</h2>
         )}
         <p data-salvo={salvo || intocado || undefined}>
-          {intocado ? t.novo : !salvo ? t.naoSalvo : noPerfil ? t.noPerfil : t.naVaga(vaga + 1)}
+          {intocado ? t.novo : !salvo ? t.naoSalvo : noPerfil ? t.noPerfil : t.guardado}
         </p>
+        <Link to="/garagem" className={styles.chip}>
+          ← {t.irParaGaragem}
+        </Link>
+        <button type="button" className={styles.chip} onClick={() => setRenomeando(true)}>
+          {t.renomear}
+        </button>
         {salvo && !noPerfil && (
           <button type="button" className={styles.chip} onClick={() => meus.expor(vaga)}>
             {t.porNoPerfil}
@@ -380,7 +473,7 @@ function Editor({
 
       <div className={styles.barra}>
         <div className={oficina.abas} role="tablist" aria-label={t.partes} onKeyDown={setasNasAbas}>
-          {(pecas.length ? (['pecas', ...ABAS] as const) : ABAS).map((id) => (
+          {abas.map((id) => (
             <button
               key={id}
               type="button"
@@ -391,7 +484,7 @@ function Editor({
               tabIndex={aba === id ? 0 : -1}
               onClick={() => setAba(id)}
             >
-              {id === 'pecas' ? nomesDoKit.pecas : t[id]}
+              {id === 'pecas' && !deF1 ? nomesDoKit.pecas : t[id]}
               {id === 'colecao' && <small>{t.contagem(itens.ganhos, itens.colecao.length)}</small>}
             </button>
           ))}
@@ -404,7 +497,73 @@ function Editor({
         role="tabpanel"
         aria-labelledby={`aba-${aba}`}
       >
-        {aba === 'pecas' && (
+        {aba === 'pecas' && deF1 && (
+          <PainelDePecasF1
+            carro={novo}
+            equipe={equipe}
+            montagem={montagem}
+            godMode={godMode}
+            ajustes={ajustes}
+            daVez={categoriaDaVez}
+            aoEscolher={setCategoriaDaVez}
+            despachar={despachar}
+          />
+        )}
+        {aba === 'acerto' && (
+          <div className={styles.caixa}>
+            {deF1 && (
+              <EscolhaDoVolante
+                equipe={equipe}
+                volante={volante}
+                equipes={EQUIPES}
+                aoEscolher={(escolha) => {
+                  setPertoDoVolante(true);
+                  despachar({ tipo: 'volante', volante: escolha });
+                }}
+              />
+            )}
+            <AcertoParaCorrida
+              acerto={agora.acerto}
+              aoMudar={(acerto) => despachar({ tipo: 'acerto', acerto })}
+            />
+          </div>
+        )}
+        {aba === 'mais' && (
+          <PainelMais
+            carro={novo}
+            equipe={equipe}
+            montagem={montagem}
+            ajustes={ajustes}
+            vaga={salvo ? vaga : null}
+            godMode={godMode}
+            palco={palco}
+            pertoDoVolante={pertoDoVolante}
+            explodida={explodida}
+            comparando={comparando}
+            aoAlternarVolante={() => setPertoDoVolante((antes) => !antes)}
+            aoExplodir={() => {
+              setPertoDoVolante(false);
+              if (!explodida) palco?.vista('tres-quartos');
+              setExplodida((antes) => !antes);
+            }}
+            aoComparar={() => {
+              setPertoDoVolante(false);
+              setComparando((antes) => !antes);
+            }}
+            aoFotografar={() => {
+              setPertoDoVolante(false);
+              setFoto('estudio');
+            }}
+            aoVoltarAoPadrao={() => {
+              despachar({ tipo: 'equipar', pecas: {} });
+              despachar({ tipo: 'volante', volante: null });
+              despachar({ tipo: 'pintar', pintura: null });
+              despachar({ tipo: 'acerto', acerto: null });
+            }}
+            despachar={despachar}
+          />
+        )}
+        {aba === 'pecas' && !deF1 && (
           <PainelDasPecas
             veiculo={veiculo}
             kit={agora.kit}
@@ -558,16 +717,33 @@ function Editor({
               </Link>
             )}
           </>
+        ) : problema?.tipo === 'base' ? (
+          <>
+            <small>{t.naoESeu}</small>
+            <Link
+              to={`/garagem#${carro.carro ?? `carro:f1-2026-${equipe.id}`}`}
+              className={styles.soEmBau}
+            >
+              {t.verComoPegar}
+            </Link>
+          </>
+        ) : problema?.tipo === 'peca' ? (
+          <>
+            <small>{t.faltamPecas}</small>
+            <Link to="/oficina" className={styles.soEmBau}>
+              {t.irParaPecas}
+            </Link>
+          </>
         ) : semVaga ? (
           <>
             <small>{t.vagasCheias}</small>
-            <Link to={`/garagem?${parametrosDoCarro(novo).toString()}`} className={styles.salvar}>
+            <Link to="/garagem" className={styles.salvar}>
               {t.irParaGaragem}
             </Link>
           </>
         ) : (
           <>
-            <small data-dica>{noPerfil || vaga === null ? t.naHora : t.vaiPara(vaga + 1)}</small>
+            <small data-dica>{noPerfil || meus.exposto === null ? t.naHora : t.vaiPara}</small>
             <button
               type="button"
               className={styles.salvar}

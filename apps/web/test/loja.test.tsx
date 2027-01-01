@@ -64,22 +64,19 @@ describe('loja da garagem', () => {
   it('sem conta, mostra o preço e pede para entrar', async () => {
     const { usuario } = renderizar('/garagem?equipe=ferrari');
 
-    await usuario.click(await screen.findByRole('tab', { name: /Aerodinâmica/ }));
-    const asa = screen.getByRole('group', { name: 'Asa dianteira' });
+    await usuario.click(await screen.findByRole('button', { name: /^Alta carga/ }));
 
-    expect(within(asa).getByText('Preço: 500 CR')).toBeVisible();
-    expect(within(asa).getAllByRole('link', { name: 'Entre para comprar' })[0]).toBeVisible();
+    expect(screen.getByText('Preço: 500 CR')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Entre para comprar' })).toBeVisible();
   });
 
   it('mostra o saldo, compra a peça e passa a pedir cartas para melhorar', async () => {
     entrar();
     const { usuario } = renderizar('/garagem?equipe=ferrari');
 
-    expect(await screen.findByText('1.500 CR')).toBeVisible();
-    await usuario.click(screen.getByRole('tab', { name: /Aerodinâmica/ }));
-    const asa = () => screen.getByRole('group', { name: 'Asa dianteira' });
+    await usuario.click(await screen.findByRole('button', { name: /^Alta carga/ }));
     await usuario.click(
-      within(asa()).getByRole('button', { name: /Comprar · 500 CR: Alta carga/ }),
+      await screen.findByRole('button', { name: /Comprar · 500 CR: Alta carga/ }),
     );
     const janela = await screen.findByRole('dialog', { name: 'Comprar Alta carga?' });
     expect(janela).toHaveTextContent('Você gasta 500 CR e fica com 1.000 CR.');
@@ -88,8 +85,7 @@ describe('loja da garagem', () => {
     await expect
       .poll(() => pedidos)
       .toEqual([{ acao: 'comprar', corpo: { categoria: 'asa-dianteira', peca: 'carga' } }]);
-    expect(await screen.findByText('1.000 CR')).toBeVisible();
-    expect(within(asa()).getByText('Sua · nível 1 de 5')).toBeVisible();
-    expect(within(asa()).getByText('Faltam 5 cartas para melhorar')).toBeVisible();
+    expect(await screen.findByText('Sua · nível 1 de 5')).toBeVisible();
+    expect(screen.getByText('Faltam 5 cartas para melhorar')).toBeVisible();
   });
 });

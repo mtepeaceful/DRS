@@ -118,22 +118,26 @@ describe('Pintura e adesivos', () => {
   it('carro novo só avisa de mudança não salva depois da primeira mudança', async () => {
     const { usuario } = renderizar('/personalizar?equipe=ferrari');
 
-    expect(await screen.findByText('Pronto para pintar')).toBeVisible();
+    expect(await screen.findByText('De fábrica')).toBeVisible();
     expect(screen.queryByText('Mudanças não salvas')).toBeNull();
+    await usuario.click(await screen.findByRole('tab', { name: 'Pintura' }));
     await usuario.click(screen.getByRole('button', { name: '#c4121c' }));
     expect(screen.getByText('Mudanças não salvas')).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Desfazer' }));
-    expect(screen.getByText('Pronto para pintar')).toBeVisible();
+    expect(screen.getByText('De fábrica')).toBeVisible();
   });
 
-  it('o F1 não tem a aba das peças', async () => {
+  it('o F1 abre nas peças de desempenho: um toque põe e salva no carro', async () => {
     guardarNoNavegador(CARRO);
-    renderizar('/personalizar');
-    expect(await screen.findByRole('tab', { name: 'Pintura' })).toHaveAttribute(
+    const { usuario } = renderizar('/personalizar');
+    expect(await screen.findByRole('tab', { name: 'Peças' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.queryByRole('tab', { name: 'Peças' })).toBeNull();
+    await usuario.click(screen.getByRole('button', { name: /^Alta carga/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
+    await waitFor(() => expect(guardado().pecas).not.toEqual({}));
+    expect(guardado().nome).toBe('Foguete');
   });
 
   it('muda a cor e o brilho, desfaz e salva no carro do perfil', async () => {
@@ -145,6 +149,7 @@ describe('Pintura e adesivos', () => {
     const salvar = screen.getByRole('button', { name: 'Salvar carro' });
     expect(salvar).toBeDisabled();
 
+    await usuario.click(await screen.findByRole('tab', { name: 'Pintura' }));
     await usuario.click(screen.getByRole('button', { name: '#1d3fb0' }));
     await usuario.click(screen.getByRole('button', { name: /^Fosco/ }));
     await usuario.click(screen.getByRole('button', { name: /^Acetinado/ }));
@@ -197,6 +202,7 @@ describe('Pintura e adesivos', () => {
     guardarNoNavegador(CARRO);
     const { usuario } = renderizar('/personalizar');
 
+    await usuario.click(await screen.findByRole('tab', { name: 'Pintura' }));
     await usuario.click(await screen.findByRole('button', { name: /Cromado/ }));
     expect(screen.queryByRole('button', { name: 'Salvar carro' })).not.toBeInTheDocument();
     expect(screen.getByText('Você está provando: Cromado')).toBeVisible();
@@ -267,6 +273,7 @@ describe('Pintura e adesivos', () => {
   it('sem nenhum carro, salva o primeiro e a tela continua como está', async () => {
     const { usuario } = renderizar('/personalizar');
 
+    await usuario.click(await screen.findByRole('tab', { name: 'Pintura' }));
     await usuario.click(await screen.findByRole('button', { name: '#c4121c' }));
     await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
     expect(await screen.findByText('Já está no seu perfil!')).toBeInTheDocument();

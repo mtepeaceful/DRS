@@ -1,15 +1,20 @@
 import {
+  ANO_PADRAO,
+  carroPorId,
   type CarroMontadoDTO,
   decalquesDeTexto,
   type DecalquesDTO,
   decalquesParaTexto,
   ehSuaPintura,
   kitConferido,
+  montarDaColecao,
   nomeDaPinturaLimpo,
+  nomeDoCarro,
+  organizarGaragem,
 } from '@drs/contracts';
 import { useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
-import { deParametros } from '../montagem/catalogo';
+import { deParametros, equipePorId } from '../montagem/catalogo';
 import {
   carroDaMontagem,
   montagemDoCarro,
@@ -59,13 +64,48 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
   const [parametros] = useSearchParams();
   const estado = useLocation().state as EstadoDaTela | null;
   const texto = parametros.toString();
-  const { vagas, exposto } = meus;
+  const { vagas, exposto, escalados } = meus;
 
   return useMemo(() => {
     const pedidos = new URLSearchParams(texto);
-    const doEndereco = deParametros(pedidos, godMode);
+    const { doCartao } = organizarGaragem({ vagas, exposto, escalados });
+    let doEndereco = deParametros(pedidos, godMode);
+
+    // `?carro=senna-mp4-4`: o cartão da garagem de um carro ainda de fábrica.
+    const pedidoNaColecao = carroPorId(`carro:${pedidos.get('carro') ?? ''}`);
+    if (pedidoNaColecao) {
+      const guardado = doCartao.get(pedidoNaColecao.id);
+      const daVaga = guardado === undefined ? null : vagas[guardado];
+      const lidoDaVaga = daVaga && montagemDoCarro(daVaga);
+      if (guardado !== undefined && daVaga && lidoDaVaga) {
+        return { chave: `vaga:${guardado}`, vaga: guardado, carro: daVaga, lido: lidoDaVaga };
+      }
+      const equipe = equipePorId(pedidoNaColecao.equipe ?? null);
+      const carro: CarroMontadoDTO = equipe
+        ? {
+            versao: 1,
+            nome: `F1 2026 ${equipe.nome}`,
+            base: { ano: ANO_PADRAO, equipe: equipe.id },
+            pecas: {},
+            pintura: null,
+            volante: null,
+          }
+        : { ...montarDaColecao(pedidoNaColecao), nome: nomeDoCarro(pedidoNaColecao).slice(0, 30) };
+      const lido = montagemDoCarro(carro);
+      if (lido) return { chave: `carro:${pedidoNaColecao.id}`, vaga: null, carro, lido };
+    }
 
     if (doEndereco) {
+      // Um link que só troca a pintura ou o volante não desfaz as peças do cartão.
+      const doMesmo = doCartao.get(`carro:f1-2026-${doEndereco.equipe.id}`);
+      const base = doMesmo === undefined ? null : vagas[doMesmo];
+      if (base && !base.carro) {
+        const juntos = parametrosDoCarro(base);
+        if (pedidos.has('pintura')) juntos.delete('nome-da-pintura');
+        for (const [chave, valor] of pedidos) juntos.set(chave, valor);
+        doEndereco = deParametros(juntos, godMode) ?? doEndereco;
+      }
+
       const {
         equipe,
         montagem,
@@ -95,8 +135,15 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
       const igual = vagas.findIndex((carro) => carro && textoDo(carro) === textoDo(montar('')));
       // O endereço só descreve F1 de 2026: nunca toma a vaga de um carro da coleção.
       const daVaga = pedida === null ? null : vagas[pedida];
-      const vaga = daVaga && !daVaga.carro ? pedida : igual === -1 ? null : igual;
-      const carro = montar((vaga !== null && vagas[vaga]?.nome) || equipe.nome);
+      const vaga =
+        daVaga && !daVaga.carro
+          ? pedida
+          : igual !== -1
+            ? igual
+            : base && !base.carro
+              ? (doMesmo ?? null)
+              : null;
+      const carro = montar((vaga !== null && vagas[vaga]?.nome) || `F1 2026 ${equipe.nome}`);
       return { chave: `endereco:${texto}`, vaga, carro, lido: doEndereco };
     }
 
@@ -106,25 +153,53 @@ export function useCarroDaVez(meus: MeusCarros, godMode: boolean): CarroDaVez {
     if (escolhido && lido) return { chave: `vaga:${numero}`, vaga: numero, carro: escolhido, lido };
 
     const garagem = carroDaGaragem({ vagas, exposto });
+    // `?volante=ferrari` (da página do volante) entra no carro do perfil.
+    const volante = pedidos.get('volante');
+    if (volante) {
+      const carro = { ...garagem.carro, volante };
+      const lido = montagemDoCarro(carro);
+      if (lido) {
+        return {
+          chave: `volante:${volante}`,
+          vaga: garagem.guardado ? garagem.vaga : null,
+          carro,
+          lido,
+        };
+      }
+    }
     return {
       chave: 'garagem',
       vaga: garagem.guardado ? garagem.vaga : null,
       carro: garagem.carro,
       lido: garagem.lido,
     };
-  }, [texto, estado?.vaga, vagas, exposto, godMode]);
+  }, [texto, estado?.vaga, vagas, exposto, escalados, godMode]);
 }
 
 /** O carro com a aparência que está na tela, pronto para guardar. */
 export function comOVisual(
   carro: CarroMontadoDTO,
-  { pintura, nomeDaPintura, decalques, kit, capacete, traje }: Visual,
+  {
+    nome: nomeNovo,
+    pecas,
+    volante,
+    acerto,
+    pintura,
+    nomeDaPintura,
+    decalques,
+    kit,
+    capacete,
+    traje,
+  }: Visual,
   godMode: boolean,
 ): CarroMontadoDTO {
   // Pelo texto do link: o carro guardado fica com os mesmos números do endereço.
   const adesivos = decalquesDeTexto(decalquesParaTexto(decalques));
   const novo: CarroMontadoDTO = {
     ...carro,
+    nome: nomeNovo.trim().slice(0, 30) || carro.nome,
+    pecas,
+    volante,
     pintura,
     ...(godMode ? { godMode: true as const } : {}),
   };
@@ -140,6 +215,8 @@ export function comOVisual(
   else delete novo.capacete;
   if (traje) novo.traje = traje;
   else delete novo.traje;
+  if (acerto) novo.acerto = acerto;
+  else delete novo.acerto;
   return novo;
 }
 
@@ -148,7 +225,11 @@ export function igualAoGuardado(
   carro: CarroMontadoDTO,
   guardado: CarroMontadoDTO | null | undefined,
 ) {
-  return Boolean(guardado) && textoDo(carro) === textoDo(guardado as CarroMontadoDTO);
+  return (
+    Boolean(guardado) &&
+    carro.nome === guardado?.nome &&
+    textoDo(carro) === textoDo(guardado as CarroMontadoDTO)
+  );
 }
 
 const CHAVE_DO_RASCUNHO = 'drs:rascunho-do-visual';
@@ -156,6 +237,10 @@ const CHAVE_DO_RASCUNHO = 'drs:rascunho-do-visual';
 interface Rascunho {
   /** O carro como estava guardado: se ele mudou, o rascunho não vale mais. */
   de: string;
+  nome?: string;
+  pecas?: Record<string, string>;
+  volante?: string | null;
+  acerto?: Visual['acerto'];
   pintura: string | null;
   nomeDaPintura?: string | null;
   adesivos: string | null;
@@ -177,6 +262,10 @@ export function lerRascunho(carro: CarroMontadoDTO): Visual | null {
       camadas: [],
     };
     return {
+      nome: lido.nome ?? carro.nome,
+      pecas: lido.pecas ?? carro.pecas,
+      volante: lido.volante === undefined ? carro.volante : lido.volante,
+      acerto: lido.acerto === undefined ? (carro.acerto ?? null) : lido.acerto,
       pintura,
       nomeDaPintura: lido.nomeDaPintura ?? null,
       decalques,
@@ -197,6 +286,10 @@ export function guardarRascunho(carro: CarroMontadoDTO, visual: Visual | null) {
     }
     const rascunho: Rascunho = {
       de: textoDo(carro),
+      nome: visual.nome,
+      pecas: visual.pecas,
+      volante: visual.volante,
+      acerto: visual.acerto,
       pintura: visual.pintura,
       nomeDaPintura: visual.nomeDaPintura,
       adesivos: decalquesParaTexto(visual.decalques),

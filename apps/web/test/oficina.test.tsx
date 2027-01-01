@@ -562,7 +562,7 @@ describe('peças e baús', () => {
   it.each([
     ['/oficina?aba=pilotos', 'Meu piloto'],
     ['/oficina#baus', 'Baús'],
-    ['/oficina#carros-da-colecao', 'Coleção'],
+    ['/oficina#carros-da-colecao', 'Minha garagem'],
   ])('o endereço antigo %s abre a área nova', async (endereco, titulo) => {
     entrar();
     renderizar(endereco);

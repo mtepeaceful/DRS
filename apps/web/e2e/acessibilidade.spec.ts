@@ -46,10 +46,10 @@ test.describe('acessibilidade da garagem', () => {
     expect(await violacoes(page)).toEqual([]);
   });
 
-  test('a janela de guardar prende o foco e não tem violações', async ({ page }) => {
-    await page.goto('/garagem?equipe=ferrari');
-    await page.getByRole('button', { name: 'Guardar carro' }).click();
-    const janela = page.getByRole('dialog', { name: 'Guardar este carro' });
+  test('a janela de renomear prende o foco e não tem violações', async ({ page }) => {
+    await page.goto('/personalizar?equipe=ferrari');
+    await page.getByRole('button', { name: 'Renomear' }).click();
+    const janela = page.getByRole('dialog', { name: 'Renomear o carro' });
     await expect(janela).toBeVisible();
     await expect(janela.getByLabel('Nome do carro')).toBeFocused();
 
@@ -57,7 +57,7 @@ test.describe('acessibilidade da garagem', () => {
 
     await page.keyboard.press('Escape');
     await expect(janela).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Guardar carro' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Renomear' })).toBeFocused();
   });
 
   test('a vitrine de garagens não tem violações do WCAG AA', async ({ page }) => {
@@ -69,7 +69,14 @@ test.describe('acessibilidade da garagem', () => {
 });
 
 test.describe('acessibilidade da pintura e dos adesivos', () => {
-  for (const aba of ['Pintura', 'Adesivos', 'Coleção']) {
+  for (const aba of [
+    'Peças',
+    'Pintura',
+    'Adesivos',
+    'Coleção',
+    'Volante e acerto',
+    'Foto e mais',
+  ]) {
     test(`a aba ${aba} não tem violações do WCAG AA`, async ({ page }) => {
       await page.goto('/personalizar?equipe=ferrari');
       await page.getByRole('tab', { name: aba }).click();
@@ -100,9 +107,13 @@ test.describe('acessibilidade das telas do jogo', () => {
       await expect(page.getByText(/ CR$/).first()).toBeVisible();
       expect(await violacoes(page)).toEqual([]);
     }
-    await page.goto('/colecao?aba=carros');
-    const personalizar = page.getByRole('button', { name: 'Personalizar: Kart da escola' });
-    await expect(personalizar).toBeEnabled();
+    await page.goto('/colecao');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await violacoes(page)).toEqual([]);
+
+    await page.goto('/garagem');
+    const personalizar = page.getByRole('link', { name: 'Editar: Kart da escola' });
+    await expect(personalizar).toBeVisible();
     expect(await violacoes(page)).toEqual([]);
 
     await personalizar.click();

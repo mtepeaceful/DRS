@@ -2,6 +2,7 @@ import { type DadosDaTemporada, equipeDaJolpica } from '@drs/contracts';
 import { z } from 'zod';
 import type { FonteDoGrid } from '../../application/ports/fonte-do-grid.js';
 import { buscarJson } from '../http-externo.js';
+import { temporadaComCorridas } from './temporada-jolpica.js';
 
 const RAIZ = 'https://api.jolpi.ca/ergast/f1';
 const POR_PAGINA = 100;
@@ -87,20 +88,16 @@ export function segundos(duracao: string) {
 
 /** Os resultados da temporada na Jolpica: corridas, classificações, box e construtores. */
 export class FonteGridJolpica implements FonteDoGrid {
-  private readonly base: string;
+  constructor(private readonly temporada = 'current') {}
 
-  constructor(temporada = 'current') {
-    this.base = `${RAIZ}/${temporada}`;
-  }
-
-  private async todas(recurso: 'results' | 'qualifying') {
+  private async todas(base: string, recurso: 'results' | 'qualifying') {
     const corridas = new Map<number, Corrida>();
     let total = Number.POSITIVE_INFINITY;
     let temporada: number | undefined;
 
     for (let offset = 0; offset < total; offset += POR_PAGINA) {
       const resposta = await buscarJson(
-        `${this.base}/${recurso}.json?limit=${POR_PAGINA}&offset=${offset}`,
+        `${base}/${recurso}.json?limit=${POR_PAGINA}&offset=${offset}`,
         pagina,
       );
       total = resposta.MRData.total;
@@ -121,14 +118,14 @@ export class FonteGridJolpica implements FonteDoGrid {
     return { corridas, temporada };
   }
 
-  private async paradasDe(rodadas: number[]) {
+  private async paradasDe(base: string, rodadas: number[]) {
     const porRodada = new Map<number, { piloto: string; duracao: number }[]>();
 
     for (let i = 0; i < rodadas.length; i += PARADAS_POR_VEZ) {
       const lote = rodadas.slice(i, i + PARADAS_POR_VEZ);
       const respostas = await Promise.all(
         lote.map((rodada) =>
-          buscarJson(`${this.base}/${rodada}/pitstops.json?limit=${POR_PAGINA}`, paradas).catch(
+          buscarJson(`${base}/${rodada}/pitstops.json?limit=${POR_PAGINA}`, paradas).catch(
             () => null,
           ),
         ),
@@ -148,14 +145,12 @@ export class FonteGridJolpica implements FonteDoGrid {
   }
 
   async buscarDadosDaTemporada(): Promise<DadosDaTemporada> {
-    const resultados = await this.todas('results');
-    const qualificacoes = await this.todas('qualifying');
-    const tabela = await buscarJson(
-      `${this.base}/constructorStandings.json?limit=30`,
-      construtores,
-    );
+    const base = `${RAIZ}/${await temporadaComCorridas(RAIZ, this.temporada)}`;
+    const resultados = await this.todas(base, 'results');
+    const qualificacoes = await this.todas(base, 'qualifying');
+    const tabela = await buscarJson(`${base}/constructorStandings.json?limit=30`, construtores);
     const rodadas = [...resultados.corridas.keys()].sort((a, b) => a - b);
-    const box = await this.paradasDe(rodadas);
+    const box = await this.paradasDe(base, rodadas);
 
     return {
       temporada: resultados.temporada ?? tabela.MRData.StandingsTable.season ?? 0,

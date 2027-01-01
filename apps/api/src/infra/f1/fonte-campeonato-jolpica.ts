@@ -11,6 +11,7 @@ import type {
   Sessao,
 } from '../../application/ports/fonte-do-campeonato.js';
 import { buscarJson } from '../http-externo.js';
+import { temporadaComCorridas } from './temporada-jolpica.js';
 
 const RAIZ = 'https://api.jolpi.ca/ergast/f1';
 
@@ -297,15 +298,15 @@ function encerrada(corridas: Corrida[], agora: Date) {
 }
 
 export class FonteCampeonatoJolpica implements FonteDoCampeonato {
-  private readonly jolpica: string;
-
   /**
    * `temporada` é `current` (a da Jolpica) ou um ano fixo. Com `current`,
    * quando a temporada acaba e a Jolpica já publicou a seguinte, o calendário
    * e a próxima corrida passam para ela.
    */
-  constructor(private readonly temporada = 'current') {
-    this.jolpica = `${RAIZ}/${temporada}`;
+  constructor(private readonly temporada = 'current') {}
+
+  private async base(agora?: Date) {
+    return `${RAIZ}/${await temporadaComCorridas(RAIZ, this.temporada, agora)}`;
   }
 
   /** As corridas da temporada seguinte, ou nada se a Jolpica ainda não as tem. */
@@ -321,9 +322,10 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
   }
 
   async buscarCalendario(agora: Date = new Date()): Promise<Etapa[]> {
+    const base = await this.base(agora);
     const [agenda, vencedores] = await Promise.all([
-      buscarJson(`${this.jolpica}.json`, calendario),
-      buscarJson(`${this.jolpica}/results/1.json?limit=100`, resultadosDaTemporada),
+      buscarJson(`${base}.json`, calendario),
+      buscarJson(`${base}/results/1.json?limit=100`, resultadosDaTemporada),
     ]);
     const vencedorPorRodada = new Map(
       vencedores.MRData.RaceTable.Races.map((corrida) => [corrida.round, corrida.Results[0]]),
@@ -351,7 +353,8 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
   }
 
   async buscarResultado(rodada: number): Promise<ResultadoDaEtapa | null> {
-    const agenda = await buscarJson(`${this.jolpica}.json`, calendario);
+    const base = await this.base();
+    const agenda = await buscarJson(`${base}.json`, calendario);
     const corrida = agenda.MRData.RaceTable.Races.find((etapa) => etapa.round === rodada);
 
     if (!corrida) {
@@ -359,9 +362,9 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
     }
 
     const [resultado, sprint, qualificacao] = await Promise.all([
-      buscarJson(`${this.jolpica}/${rodada}/results.json?limit=40`, resultadosDaTemporada),
-      buscarJson(`${this.jolpica}/${rodada}/sprint.json?limit=40`, sprintDaEtapa),
-      buscarJson(`${this.jolpica}/${rodada}/qualifying.json?limit=40`, qualificacaoDaEtapa),
+      buscarJson(`${base}/${rodada}/results.json?limit=40`, resultadosDaTemporada),
+      buscarJson(`${base}/${rodada}/sprint.json?limit=40`, sprintDaEtapa),
+      buscarJson(`${base}/${rodada}/qualifying.json?limit=40`, qualificacaoDaEtapa),
     ]);
 
     return {
@@ -383,18 +386,20 @@ export class FonteCampeonatoJolpica implements FonteDoCampeonato {
   }
 
   async buscarParticipacoes(): Promise<Participacao[]> {
-    const corridas = await todasAsPaginas(this.jolpica, 'results');
-    const sprints = await todasAsPaginas(this.jolpica, 'sprint');
+    const base = await this.base();
+    const corridas = await todasAsPaginas(base, 'results');
+    const sprints = await todasAsPaginas(base, 'sprint');
 
     return [...corridas, ...sprints];
   }
 
   async buscarCampeonato(agora: Date): Promise<Campeonato> {
+    const base = await this.base(agora);
     const [agenda, pilotos, construtores, ultima] = await Promise.all([
-      buscarJson(`${this.jolpica}.json`, calendario),
-      buscarJson(`${this.jolpica}/driverStandings.json?limit=30`, classificacaoDePilotos),
-      buscarJson(`${this.jolpica}/constructorStandings.json?limit=30`, classificacaoDeConstrutores),
-      buscarJson(`${this.jolpica}/last/results.json?limit=30`, ultimoResultado),
+      buscarJson(`${base}.json`, calendario),
+      buscarJson(`${base}/driverStandings.json?limit=30`, classificacaoDePilotos),
+      buscarJson(`${base}/constructorStandings.json?limit=30`, classificacaoDeConstrutores),
+      buscarJson(`${base}/last/results.json?limit=30`, ultimoResultado),
     ]);
     const corridas = agenda.MRData.RaceTable.Races.map(paraCorrida);
     const tabelaDePilotos = pilotos.MRData.StandingsTable.StandingsLists[0];

@@ -29,7 +29,7 @@ const TEXTOS = {
     nivel: (n: number) => `Nível ${n}`,
     maximo: 'Nível máximo',
     naoTem: 'Não tem',
-    noCarro: 'No carro',
+    noCarro: '✓ Equipada',
     cartas: (tem: number, precisa: number) => `${tem}/${precisa} cartas`,
     melhorar: (preco: string) => `Melhorar · ${preco}`,
     completar: 'Melhorar já',
@@ -48,7 +48,7 @@ const TEXTOS = {
     nivel: (n: number) => `Level ${n}`,
     maximo: 'Top level',
     naoTem: 'Not yours yet',
-    noCarro: 'On the car',
+    noCarro: '✓ Equipped',
     cartas: (tem: number, precisa: number) => `${tem}/${precisa} cards`,
     melhorar: (preco: string) => `Upgrade · ${preco}`,
     completar: 'Upgrade now',
@@ -90,23 +90,24 @@ interface PropsDaFila {
   aoEscolher: (chave: string) => void;
 }
 
-/** As peças do componente, lado a lado, com a foto delas no carro da pessoa. */
+/** As peças da categoria, lado a lado (a equipada primeiro), com a foto delas no carro da pessoa. */
 export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFila) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const fila = useRef<HTMLUListElement>(null);
-  const variasCategorias = new Set(pecas.map((item) => item.categoria)).size > 1;
+  const emOrdem = [...pecas].sort((a, b) => Number(b.noCarro) - Number(a.noCarro));
+  const equipada = emOrdem[0]?.noCarro ? emOrdem[0].chave : undefined;
 
   // A escolhida fica à vista quando a aba muda.
   useEffect(() => {
     const lista = fila.current;
     const carta = lista?.querySelector<HTMLElement>('[aria-pressed="true"]')?.parentElement;
     if (lista && carta) lista.scrollLeft = carta.offsetLeft - lista.offsetLeft - 40;
-  }, [escolhida?.categoria]);
+  }, [escolhida?.categoria, equipada]);
 
   return (
     <ul ref={fila} className={styles.fila} aria-label={t.pecas}>
-      {pecas.map((item) => {
+      {emOrdem.map((item) => {
         const { chave, categoria, peca, nivel, noCarro, raridade, podeMelhorar } = item;
         const forca = forcaDaPeca(item);
         return (
@@ -116,6 +117,7 @@ export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFil
               className={styles.peca}
               style={corDa(raridade)}
               aria-pressed={chave === escolhida?.chave}
+              data-equipada={noCarro || undefined}
               data-trancada={nivel === undefined || undefined}
               onClick={() => aoEscolher(chave)}
             >
@@ -125,7 +127,7 @@ export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFil
                 <i className={styles.sinal} role="img" aria-label={t.pronta} title={t.pronta} />
               )}
               <span className={styles.textoDaPeca}>
-                {variasCategorias && <small>{nomeDaCategoria(categoria, idioma)}</small>}
+                <small>{nomeDaCategoria(categoria, idioma)}</small>
                 <strong>{nomeDaPeca(categoria, peca.id, idioma)}</strong>
                 <span>
                   <em>{NOMES_DAS_RARIDADES[idioma][nivel === undefined ? 'comum' : raridade]}</em>
@@ -252,6 +254,7 @@ export function AcaoDaPeca({
   return (
     <section className={styles.acao} aria-label={nomeDaPeca(categoria, peca.id, idioma)}>
       <div>
+        <small className={styles.onde}>{nomeDaCategoria(categoria, idioma)}</small>
         <h3>{nomeDaPeca(categoria, peca.id, idioma)}</h3>
         <p className={styles.ganhos}>
           {nivel !== undefined && (

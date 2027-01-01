@@ -1,7 +1,9 @@
 import {
   ATRIBUTOS_DA_PROGRESSAO,
+  type CategoriaDasPecas,
+  classeDaCategoria,
+  CLASSES_DAS_PECAS,
   espacoDoInventario,
-  type IdDoComponente,
   type ItemDaVendaDTO,
   pecasNosCarros,
   precoDaPeca,
@@ -23,7 +25,14 @@ import { AreasDoJogo } from './AreasDoJogo';
 import { AtalhoDosBaus } from './AtalhoDosBaus';
 import { BonusDeEquipe } from './BonusDeEquipe';
 import { comparar, mudancas, type NumerosDoCarro, type PecaNaTela } from './carro-da-garagem';
-import { FUNDO_DA_GARAGEM, nomeDoAtributo, NOMES_DOS_COMPONENTES } from './cartas';
+import {
+  CORES_DAS_RARIDADES,
+  FUNDO_DA_GARAGEM,
+  nomeDaCategoria,
+  nomeDaPeca,
+  nomeDoAtributo,
+  NOMES_DAS_CLASSES,
+} from './cartas';
 import { Inventario } from './Inventario';
 import { LojaDoDia } from './LojaDoDia';
 import styles from './Oficina.module.css';
@@ -39,7 +48,9 @@ const TEXTOS = {
     exemplo: 'Carro de teste',
     nota: 'Nota do carro',
     descricao: (carro: string) => `${carro} em 3D na garagem.`,
-    partes: 'Partes do carro',
+    partes: 'Classes de peça',
+    subpartes: 'Subclasses',
+    serie: 'De série',
     inventario: 'Inventário',
     trocas: 'Trocas',
     pronto: 'tem algo para você',
@@ -56,7 +67,9 @@ const TEXTOS = {
     exemplo: 'Test car',
     nota: 'Car rating',
     descricao: (carro: string) => `${carro} in 3D in the garage.`,
-    partes: 'Car parts',
+    partes: 'Part classes',
+    subpartes: 'Subclasses',
+    serie: 'Stock',
     inventario: 'Inventory',
     trocas: 'Trades',
     pronto: 'something for you',
@@ -69,14 +82,20 @@ const TEXTOS = {
   },
 };
 
-/** De onde a câmera olha para mostrar cada parte. */
-const VISTAS: Record<IdDoComponente, { angulo: Angulo; distancia: number }> = {
+/** De onde a câmera olha para mostrar cada categoria. */
+const VISTAS: Record<CategoriaDasPecas, { angulo: Angulo; distancia: number }> = {
   'asa-dianteira': { angulo: 'tres-quartos', distancia: 6.9 },
+  'asa-traseira': { angulo: 'traseira', distancia: 6.6 },
+  assoalho: { angulo: 'lado', distancia: 6.4 },
+  laterais: { angulo: 'lado', distancia: 6.4 },
+  'suspensao-dianteira': { angulo: 'frente', distancia: 5.8 },
+  'suspensao-traseira': { angulo: 'traseira', distancia: 6 },
   motor: { angulo: 'lado', distancia: 6.8 },
+  bateria: { angulo: 'lado', distancia: 6.8 },
+  ecu: { angulo: 'lado', distancia: 6.8 },
   cambio: { angulo: 'traseira', distancia: 6.6 },
-  suspensao: { angulo: 'frente', distancia: 5.8 },
   freios: { angulo: 'tres-quartos', distancia: 6.4 },
-  pneus: { angulo: 'lado', distancia: 6.4 },
+  rodas: { angulo: 'lado', distancia: 6.4 },
 };
 /** Onde sobra pouco espaço livre (celular, tela média) a câmera se afasta para o carro caber. */
 const PROPORCAO_LARGA = 1.45;
@@ -88,7 +107,7 @@ const LARGURA_DOS_PAINEIS = 560;
 const ABAS_DO_JOGO = ['inventario', 'trocas', 'loja'] as const;
 
 type AbaDoJogo = (typeof ABAS_DO_JOGO)[number];
-type Aba = IdDoComponente | AbaDoJogo;
+type Aba = CategoriaDasPecas | AbaDoJogo;
 
 function ehDoJogo(aba: Aba): aba is AbaDoJogo {
   return (ABAS_DO_JOGO as readonly string[]).includes(aba);
@@ -102,7 +121,7 @@ function areaDoEndereco(aba: string | null, ancora: string) {
   return null;
 }
 
-/** Peças: o carro no meio, as peças de cada parte, o inventário, as trocas e a loja do dia. */
+/** Peças: o carro no meio, as peças de cada categoria, o inventário, as trocas e a loja do dia. */
 export function OficinaPage() {
   const [parametros] = useSearchParams();
   const { hash } = useLocation();
@@ -116,7 +135,7 @@ function Pecas() {
   const idioma = useIdioma();
   const mensagem = useMensagemDaConta();
   const diario = useDiario();
-  const { carteira, meus, garagem, componentes, modelo, porNoCarro } = useGaragemDePecas();
+  const { carteira, meus, garagem, categorias, modelo, porNoCarro } = useGaragemDePecas();
   const { peca: loja } = useLoja();
   const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
@@ -137,6 +156,11 @@ function Pecas() {
   const [festa, comemorar] = useFesta();
   const { trocas } = useTrocas();
   const painel = useRef<HTMLDivElement>(null);
+  const classe = ehDoJogo(aba) ? null : classeDaCategoria(aba);
+  const daClasse = CLASSES_DAS_PECAS.find(({ id }) => id === classe)?.categorias ?? [];
+  const daCategoria = (id: CategoriaDasPecas) =>
+    categorias.find((categoria) => categoria.id === id)?.pecas ?? [];
+  const melhora = (id: CategoriaDasPecas) => daCategoria(id).some((item) => item.podeMelhorar);
 
   const { equipe, montagem, tinta, volante, decalques } = garagem.lido;
   const pintura = pinturaDe(
@@ -148,7 +172,7 @@ function Pecas() {
     garagem.carro.carro,
     garagem.carro.kit,
   );
-  const pecas = componentes.find(({ id }) => id === aba)?.pecas ?? [];
+  const pecas = categorias.find(({ id }) => id === aba)?.pecas ?? [];
   const escolhida =
     pecas.find((item) => item.chave === chave) ??
     pecas.find((item) => item.podeMelhorar) ??
@@ -265,41 +289,81 @@ function Pecas() {
           <AtalhoDosBaus />
         </div>
 
-        <div className={styles.abas} role="tablist" aria-label={t.partes} onKeyDown={setasNasAbas}>
-          {componentes.map(({ id, pecas: doComponente }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`aba-${id}`}
-              aria-selected={aba === id}
-              aria-controls="painel-das-pecas"
-              tabIndex={aba === id ? 0 : -1}
-              onClick={() => setAba(id)}
-            >
-              {NOMES_DOS_COMPONENTES[idioma][id]}
-              {doComponente.some((item) => item.podeMelhorar) && (
-                <i role="img" aria-label={t.dica} />
-              )}
-            </button>
-          ))}
-          {diario &&
-            ABAS_DO_JOGO.map((id) => (
+        <div className={styles.abas}>
+          <div
+            className={styles.classes}
+            role="tablist"
+            aria-label={t.partes}
+            onKeyDown={setasNasAbas}
+          >
+            {CLASSES_DAS_PECAS.map(({ id, categorias: dela }) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
-                id={`aba-${id}`}
-                className={styles.abaDoJogo}
-                aria-selected={aba === id}
+                id={`classe-${id}`}
+                aria-selected={classe === id}
                 aria-controls="painel-das-pecas"
-                tabIndex={aba === id ? 0 : -1}
-                onClick={() => setAba(id)}
+                tabIndex={classe === id || (classe === null && id === 'aerodinamica') ? 0 : -1}
+                onClick={() => classe !== id && setAba(dela.find(melhora) ?? dela[0])}
               >
-                {t[id]}
-                {chamam[id] && <i role="img" aria-label={t.pronto} />}
+                {NOMES_DAS_CLASSES[idioma][id]}
+                {dela.some(melhora) && <i role="img" aria-label={t.dica} />}
               </button>
             ))}
+            {diario &&
+              ABAS_DO_JOGO.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`aba-${id}`}
+                  className={styles.abaDoJogo}
+                  aria-selected={aba === id}
+                  aria-controls="painel-das-pecas"
+                  tabIndex={aba === id ? 0 : -1}
+                  onClick={() => setAba(id)}
+                >
+                  {t[id]}
+                  {chamam[id] && <i role="img" aria-label={t.pronto} />}
+                </button>
+              ))}
+          </div>
+          {classe && (
+            <div
+              className={styles.vagas}
+              role="tablist"
+              aria-label={t.subpartes}
+              onKeyDown={setasNasAbas}
+            >
+              {daClasse.map((id) => {
+                const equipada = daCategoria(id).find((item) => item.noCarro);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`aba-${id}`}
+                    className={styles.vaga}
+                    style={
+                      equipada &&
+                      ({ '--r': CORES_DAS_RARIDADES[equipada.raridade] } as CSSProperties)
+                    }
+                    aria-selected={aba === id}
+                    aria-controls="painel-das-pecas"
+                    tabIndex={aba === id ? 0 : -1}
+                    onClick={() => setAba(id)}
+                  >
+                    <span>{nomeDaCategoria(id, idioma)}</span>{' '}
+                    <small data-equipada={equipada ? '' : undefined}>
+                      {equipada ? nomeDaPeca(id, equipada.peca.id, idioma) : t.serie}
+                    </small>
+                    {melhora(id) && <i role="img" aria-label={t.dica} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div
@@ -326,7 +390,7 @@ function Pecas() {
           ) : aba === 'inventario' && carteira ? (
             <Inventario
               carteira={carteira}
-              componentes={componentes}
+              categorias={categorias}
               nosCarros={nosCarros}
               modelo={modelo}
               ocupado={ocupado}
@@ -369,7 +433,7 @@ function Pecas() {
   );
 }
 
-/** O carro da pessoa em 3D, ocupando a tela, com a câmera na parte escolhida. */
+/** O carro da pessoa em 3D, ocupando a tela, com a câmera na categoria escolhida. */
 function Palco({
   pintura,
   descricao,
@@ -377,7 +441,7 @@ function Palco({
 }: {
   pintura: ReturnType<typeof pinturaDe>;
   descricao: string;
-  vista: (typeof VISTAS)[IdDoComponente];
+  vista: (typeof VISTAS)[CategoriaDasPecas];
 }) {
   const [em3d] = useState(temWebgl);
   const palco = useRef<HTMLDivElement>(null);

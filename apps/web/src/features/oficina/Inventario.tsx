@@ -3,6 +3,10 @@ import {
   autovendaDe,
   cartasDaPeca,
   type CarteiraDTO,
+  type CategoriaDasPecas,
+  classeDaCategoria,
+  type ClasseDasPecas,
+  CLASSES_DAS_PECAS,
   espacoDoInventario,
   indiceDaRaridade,
   type ItemDaVendaDTO,
@@ -20,8 +24,8 @@ import {
   fotoDaPeca,
   nomeDaCategoria,
   nomeDaPeca,
+  NOMES_DAS_CLASSES,
   NOMES_DAS_RARIDADES,
-  NOMES_DOS_COMPONENTES,
 } from './cartas';
 import styles from './Inventario.module.css';
 import oficina from './Oficina.module.css';
@@ -90,14 +94,13 @@ const ORDENS = ['raras', 'piores', 'repetidas'] as const;
 type Ordem = (typeof ORDENS)[number];
 
 interface Item extends PecaNaTela {
-  componente: keyof (typeof NOMES_DOS_COMPONENTES)['pt'];
   repetidas: number;
   emUso: boolean;
 }
 
 interface Props {
   carteira: CarteiraDTO;
-  componentes: readonly { id: Item['componente']; pecas: readonly PecaNaTela[] }[];
+  categorias: readonly { id: CategoriaDasPecas; pecas: readonly PecaNaTela[] }[];
   nosCarros: ReadonlySet<string>;
   modelo: ModeloDaEquipe;
   ocupado: boolean;
@@ -119,7 +122,7 @@ const COMPARAR: Record<Ordem, (a: Item, b: Item) => number> = {
 /** Tudo o que a pessoa tem num lugar só: o espaço, as peças, a venda e a venda automática. */
 export function Inventario({
   carteira,
-  componentes,
+  categorias,
   nosCarros,
   modelo,
   ocupado,
@@ -129,7 +132,7 @@ export function Inventario({
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
-  const [filtro, setFiltro] = useState<Item['componente'] | null>(null);
+  const [filtro, setFiltro] = useState<ClasseDasPecas | null>(null);
   const [ordem, setOrdem] = useState<Ordem>('raras');
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   /** Quantas repetidas sair, quando só uma peça está escolhida (null: todas). */
@@ -141,18 +144,17 @@ export function Inventario({
   const semLimite = carteira.godMode;
   const cheio = lotado && !semLimite;
   const estado = oficinaDe(inventario);
-  const itens: Item[] = componentes.flatMap(({ id, pecas }) =>
+  const itens: Item[] = categorias.flatMap(({ pecas }) =>
     pecas
       .filter(({ nivel }) => nivel !== undefined)
       .map((peca) => ({
         ...peca,
-        componente: id,
         repetidas: cartasDaPeca(estado, peca.chave),
         emUso: nosCarros.has(peca.chave),
       })),
   );
   const visiveis = itens
-    .filter(({ componente }) => filtro === null || componente === filtro)
+    .filter(({ categoria }) => filtro === null || classeDaCategoria(categoria) === filtro)
     .sort(COMPARAR[ordem]);
   const escolhidas = itens.filter(({ chave }) => marcadas.has(chave));
   const [unica] = escolhidas.length === 1 ? escolhidas : [];
@@ -222,14 +224,14 @@ export function Inventario({
             <button type="button" aria-pressed={filtro === null} onClick={() => setFiltro(null)}>
               {t.tudo}
             </button>
-            {componentes.map(({ id }) => (
+            {CLASSES_DAS_PECAS.map(({ id }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={filtro === id}
                 onClick={() => setFiltro(id)}
               >
-                {NOMES_DOS_COMPONENTES[idioma][id]}
+                {NOMES_DAS_CLASSES[idioma][id]}
               </button>
             ))}
           </div>

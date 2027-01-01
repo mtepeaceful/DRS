@@ -51,7 +51,7 @@
 .palco {
   position: absolute;
   z-index: 0;
-  inset: 0 calc(50% - 50vw) 250px;
+  inset: 0 calc(50% - 50vw) 315px;
   /* Um painel comprido (as trocas) não empurra o carro para cima das abas. */
   max-height: max(620px, calc(100svh - var(--altura-do-cabecalho) - 160px));
   background:
@@ -686,8 +686,14 @@
 
 /* ---------------------------------- Peças ---------------------------------- */
 
+/* Em cima a classe (Motor...); embaixo as subclasses, com a peça equipada à vista. */
 .abas {
   grid-area: abas;
+  display: grid;
+  gap: 8px;
+}
+
+.classes {
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -747,6 +753,64 @@
   border-color: var(--dourado);
   background: linear-gradient(transparent, rgb(255 192 77 / 0.26));
   color: #ffe2ab;
+}
+
+.vagas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.abas .vaga {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 22px 6px 12px;
+  border: 1.5px solid rgb(255 255 255 / 0.14);
+  border-bottom: 4px solid var(--r, rgb(255 255 255 / 0.14));
+  border-radius: 10px;
+  background: rgb(19 19 21 / 0.95);
+  font-size: 0.95rem;
+  font-style: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+/* O nome inteiro sempre à vista: quebra a linha em vez de cortar. */
+.vaga span,
+.vaga small {
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.vaga small {
+  color: #85858d;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.vaga small[data-equipada] {
+  color: var(--verde);
+}
+
+.abas .vaga[aria-selected='true'] {
+  border-color: #fff;
+  border-bottom-color: var(--r, #fff);
+  background: linear-gradient(rgb(255 42 20 / 0.16), rgb(255 42 20 / 0.42));
+}
+
+.peca[data-equipada] {
+  border-color: var(--verde);
+}
+
+.onde {
+  display: block;
+  color: #b9b9c0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .painel {
@@ -1522,9 +1586,12 @@
 
   /* Todas à vista, sem rolar: três por linha. */
   .abas {
+    margin: 0 -8px;
+  }
+
+  .classes {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin: 0 -8px;
   }
 
   .abas button {
@@ -1538,6 +1605,19 @@
 
   .abas button:not(.abaDoJogo) + .abaDoJogo {
     margin: 0;
+  }
+
+  .classes button {
+    font-size: 0.86rem;
+  }
+
+  .vagas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .abas .vaga {
+    padding: 5px 18px 5px 9px;
+    font-size: 0.86rem;
   }
 
   .painel {

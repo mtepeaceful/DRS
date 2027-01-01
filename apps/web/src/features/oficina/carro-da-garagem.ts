@@ -6,9 +6,7 @@ import {
   type CarroMontadoDTO,
   type CarteiraDTO,
   chaveDaPeca,
-  COMPONENTES,
   type IdDaCategoria,
-  type IdDoComponente,
   type InventarioDTO,
   notaGeral,
   oficinaDe,
@@ -95,44 +93,40 @@ export interface PecaNaTela {
   motivo: string | null;
 }
 
-/** As peças de um componente, prontas para virar cartas. */
-export function pecasDoComponente(
-  id: IdDoComponente,
+/** As peças de uma categoria, prontas para virar cartas. */
+export function pecasDaCategoria(
+  idDaCategoria: IdDaCategoria,
   { carro, lido }: CarroDaGaragem,
   carteira: CarteiraDTO | null,
   idioma: Idioma,
 ): PecaNaTela[] {
-  const categorias: readonly IdDaCategoria[] =
-    COMPONENTES.find((componente) => componente.id === id)?.categorias ?? [];
   const inventario = carteira?.inventario ?? null;
   const oficina = oficinaDe(inventario);
 
-  return categorias.flatMap((idDaCategoria) =>
-    categoria(idDaCategoria)
-      .pecas.filter((peca) => !pecaGratis(peca))
-      .map((peca) => {
-        const chave = chaveDaPeca(idDaCategoria, peca.id);
-        const pedido = inventario ? pedidoDaMaestria(inventario, chave) : null;
-        const livre =
-          carro.godMode || carteira?.godMode
-            ? ({ liberada: true } as const)
-            : disponibilidade(lido.equipe, peca, idioma);
-        return {
-          chave,
-          categoria: idDaCategoria,
-          peca,
-          nivel: inventario?.pecas[chave],
-          noCarro: lido.montagem[idDaCategoria] === peca.id,
-          raridade: raridadeDaPeca(oficina, chave),
-          pedido,
-          podeMelhorar:
-            pedido !== null &&
-            (carteira?.godMode === true ||
-              (pedido.faltam === 0 && (carteira?.creditos ?? 0) >= pedido.creditos)),
-          motivo: livre.liberada ? null : livre.motivo,
-        };
-      }),
-  );
+  return categoria(idDaCategoria)
+    .pecas.filter((peca) => !pecaGratis(peca))
+    .map((peca) => {
+      const chave = chaveDaPeca(idDaCategoria, peca.id);
+      const pedido = inventario ? pedidoDaMaestria(inventario, chave) : null;
+      const livre =
+        carro.godMode || carteira?.godMode
+          ? ({ liberada: true } as const)
+          : disponibilidade(lido.equipe, peca, idioma);
+      return {
+        chave,
+        categoria: idDaCategoria,
+        peca,
+        nivel: inventario?.pecas[chave],
+        noCarro: lido.montagem[idDaCategoria] === peca.id,
+        raridade: raridadeDaPeca(oficina, chave),
+        pedido,
+        podeMelhorar:
+          pedido !== null &&
+          (carteira?.godMode === true ||
+            (pedido.faltam === 0 && (carteira?.creditos ?? 0) >= pedido.creditos)),
+        motivo: livre.liberada ? null : livre.motivo,
+      };
+    });
 }
 
 /** Os números de hoje e os de depois da peça escolhida (no carro, ou um nível acima). */

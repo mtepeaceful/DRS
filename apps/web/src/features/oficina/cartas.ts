@@ -1,8 +1,8 @@
 import type {
   Atributo,
   Bau,
+  ClasseDasPecas,
   IdDaCategoria,
-  IdDoComponente,
   NivelDeGiro,
   OrigemDaAbertura,
   Raridade,
@@ -52,23 +52,22 @@ export function nomeDoAtributo(atributo: Atributo, idioma: Idioma) {
   return NOMES_DOS_ATRIBUTOS[idioma][atributo];
 }
 
-/** As 6 partes do carro (as abas da garagem de peças). */
-export const NOMES_DOS_COMPONENTES: Record<Idioma, Record<IdDoComponente, string>> = {
+export const NOMES_DAS_CLASSES: Record<Idioma, Record<ClasseDasPecas, string>> = {
   pt: {
-    'asa-dianteira': 'Asas',
+    aerodinamica: 'Aerodinâmica',
     motor: 'Motor',
-    cambio: 'Câmbio',
     suspensao: 'Suspensão',
+    cambio: 'Câmbio',
     freios: 'Freios',
-    pneus: 'Pneus',
+    rodas: 'Rodas',
   },
   en: {
-    'asa-dianteira': 'Wings',
+    aerodinamica: 'Aero',
     motor: 'Engine',
-    cambio: 'Gearbox',
     suspensao: 'Suspension',
+    cambio: 'Gearbox',
     freios: 'Brakes',
-    pneus: 'Tyres',
+    rodas: 'Wheels',
   },
 };
 

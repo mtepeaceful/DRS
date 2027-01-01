@@ -72,24 +72,33 @@ function ontemDe(agora: number) {
   return hojeDe(agora - DIA);
 }
 
-/* -------------------------------- Componentes ------------------------------- */
+/* ------------------------------ Peças na tela ------------------------------- */
 
-/** Os 6 componentes da tela e as categorias da garagem que entram em cada um. */
-export const COMPONENTES = [
-  { id: 'asa-dianteira', categorias: ['asa-dianteira', 'asa-traseira', 'assoalho', 'laterais'] },
+/**
+ * As classes de peça da tela e as subclasses de cada uma, na ordem em que
+ * aparecem. Cada subclasse aceita uma peça só.
+ */
+export const CLASSES_DAS_PECAS = [
+  { id: 'aerodinamica', categorias: ['asa-dianteira', 'asa-traseira', 'assoalho', 'laterais'] },
   { id: 'motor', categorias: ['motor', 'bateria', 'ecu'] },
-  { id: 'cambio', categorias: ['cambio'] },
   { id: 'suspensao', categorias: ['suspensao-dianteira', 'suspensao-traseira'] },
+  { id: 'cambio', categorias: ['cambio'] },
   { id: 'freios', categorias: ['freios'] },
-  { id: 'pneus', categorias: ['rodas'] },
+  { id: 'rodas', categorias: ['rodas'] },
 ] as const satisfies readonly { id: string; categorias: readonly IdDaCategoria[] }[];
 
-export type IdDoComponente = (typeof COMPONENTES)[number]['id'];
+export type ClasseDasPecas = (typeof CLASSES_DAS_PECAS)[number]['id'];
+export type CategoriaDasPecas = (typeof CLASSES_DAS_PECAS)[number]['categorias'][number];
 
-export function componenteDaCategoria(categoria: string): IdDoComponente | null {
+export const CATEGORIAS_DAS_PECAS: readonly CategoriaDasPecas[] = CLASSES_DAS_PECAS.flatMap(
+  ({ categorias }): readonly CategoriaDasPecas[] => categorias,
+);
+
+export function classeDaCategoria(categoria: string): ClasseDasPecas | null {
   return (
-    COMPONENTES.find(({ categorias }) => (categorias as readonly string[]).includes(categoria))
-      ?.id ?? null
+    CLASSES_DAS_PECAS.find(({ categorias }) =>
+      (categorias as readonly string[]).includes(categoria),
+    )?.id ?? null
   );
 }
 

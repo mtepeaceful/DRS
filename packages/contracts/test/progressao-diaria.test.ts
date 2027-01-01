@@ -12,8 +12,7 @@ import { CARTAS_DO_BAU } from '../src/oficina.js';
 import {
   atualizarTimers,
   bauDaCorrida,
-  COMPONENTES,
-  componenteDaCategoria,
+  CATEGORIAS_DAS_PECAS,
   contarMelhoria,
   contratosDoDia,
   bausDaCorrida,
@@ -48,13 +47,9 @@ function comPecas(quantas: number): InventarioDTO {
 }
 
 describe('os 6 componentes', () => {
-  it('cada categoria entra em um só, e a de composto fica de fora', () => {
-    const todas = COMPONENTES.flatMap(({ categorias }) => [...categorias]);
-    expect(COMPONENTES).toHaveLength(6);
-    expect(new Set(todas).size).toBe(todas.length);
-    expect(componenteDaCategoria('ecu')).toBe('motor');
-    expect(componenteDaCategoria('rodas')).toBe('pneus');
-    expect(componenteDaCategoria('altura')).toBeNull();
+  it('toda categoria com peça paga está numa classe, uma vez só', () => {
+    const pagas = [...new Set(CARTAS_DO_BAU.map((carta) => carta.categoria))];
+    expect([...CATEGORIAS_DAS_PECAS].sort()).toEqual(pagas.sort());
   });
 });
 

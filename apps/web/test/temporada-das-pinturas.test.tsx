@@ -44,11 +44,11 @@ describe('Temporada das pinturas', () => {
     expect(screen.queryByText('Sem pintura especial')).not.toBeInTheDocument();
   });
 
-  it('a aba Pintura da garagem leva à temporada', async () => {
+  it('o editor do carro leva à temporada', async () => {
     const { usuario } = renderizar('/garagem?equipe=audi');
 
-    await usuario.click(await screen.findByRole('tab', { name: /Pintura/ }));
-    expect(screen.getByRole('link', { name: /temporada das pinturas/ })).toHaveAttribute(
+    await usuario.click(await screen.findByRole('tab', { name: 'Foto e mais' }));
+    expect(screen.getByRole('link', { name: /Temporada das pinturas/ })).toHaveAttribute(
       'href',
       '/pinturas',
     );

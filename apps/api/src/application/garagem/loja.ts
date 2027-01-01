@@ -136,7 +136,10 @@ export function receberAbertura(
 }
 
 function mesmoCarro(a: CarroMontadoDTO | null, b: CarroMontadoDTO | null) {
-  return JSON.stringify(a) === JSON.stringify(b);
+  // Ir para "Carros antigos" (ou voltar) não muda o carro: não se confere de novo.
+  const sem = (carro: CarroMontadoDTO | null) =>
+    JSON.stringify(carro && { ...carro, antigo: undefined });
+  return sem(a) === sem(b);
 }
 
 /**

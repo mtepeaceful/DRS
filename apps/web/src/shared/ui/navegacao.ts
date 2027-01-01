@@ -153,13 +153,13 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         {
           para: '/garagem',
           nome: 'Minha garagem',
-          descricao: 'Seus carros: renomear, pintar e trocar peças',
+          descricao: 'Todos os carros, os seus e os que faltam ganhar',
           icone: 'garagem',
         },
         {
           para: '/personalizar',
-          nome: 'Pintura e adesivos',
-          descricao: 'Cores, brilhos e adesivos direto no carro, em 3D',
+          nome: 'Editar o carro',
+          descricao: 'Peças, pintura e adesivos, direto no carro em 3D',
           icone: 'pintura',
         },
         {
@@ -183,7 +183,7 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         {
           para: '/colecao',
           nome: 'Coleção',
-          descricao: 'Carros históricos, pinturas e adesivos ganhos',
+          descricao: 'Pinturas, capacetes e adesivos ganhos',
           icone: 'evolucao',
         },
         {
@@ -339,13 +339,13 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         {
           para: '/garagem',
           nome: 'My garage',
-          descricao: 'Your cars: rename, paint and swap parts',
+          descricao: 'Every car, yours and the ones left to win',
           icone: 'garagem',
         },
         {
           para: '/personalizar',
-          nome: 'Paint and stickers',
-          descricao: 'Colours, finishes and stickers right on the car, in 3D',
+          nome: 'Edit the car',
+          descricao: 'Parts, paint and stickers, right on the car in 3D',
           icone: 'pintura',
         },
         {
@@ -369,7 +369,7 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         {
           para: '/colecao',
           nome: 'Collection',
-          descricao: 'Historic cars, liveries and stickers you won',
+          descricao: 'Liveries, helmets and stickers you won',
           icone: 'evolucao',
         },
         {

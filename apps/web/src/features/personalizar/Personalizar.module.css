@@ -192,6 +192,18 @@
   color: var(--verde);
 }
 
+.acoesDoTopo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+a.chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .noCarro {
   display: grid;
   grid-area: camadas;
@@ -390,8 +402,12 @@
 }
 
 .barra > [role='tablist'] {
+  display: flex;
   flex: 1;
+  gap: 4px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .barra small {
@@ -867,7 +883,7 @@
   }
 }
 
-/* No celular, as quatro abas cabem numa linha só. */
+/* No celular, as abas ficam numa linha só, que rola de lado. */
 @media (max-width: 480px) {
   .barra {
     gap: 6px;
@@ -876,10 +892,14 @@
   .barra > [role='tablist'] {
     display: flex;
     gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .barra > [role='tablist'] > [role='tab'] {
-    padding: 0 3px;
+    flex: none;
+    padding: 0 8px;
+    white-space: nowrap;
     font-size: 0.78rem;
   }
 }
@@ -927,4 +947,60 @@
 .nomeDaPintura small {
   color: var(--cor-texto-suave);
   font-weight: 400;
+}
+
+/* ------------------------------ Peças e ajustes ----------------------------- */
+
+.notaDoCarro {
+  align-self: center;
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+.notaDoCarro b {
+  font-family: var(--fonte-display);
+  font-size: 1.6rem;
+}
+
+.daPeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-right: 292px;
+  font-size: 0.86rem;
+}
+
+.daPeca > span[data-ganho] {
+  color: var(--cor-sucesso);
+  font-weight: 800;
+}
+
+/* Volante, acerto e ferramentas: uma caixa que rola, sem empurrar o carro. */
+.caixa {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-content: start;
+  gap: 12px;
+  max-height: 260px;
+  margin-right: 292px;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio);
+  background: rgb(0 0 0 / 0.72);
+}
+
+@media (max-width: 999px) {
+  .daPeca,
+  .caixa {
+    margin-right: 0;
+  }
+}
+
+/* A lista das peças soltas, por cima do palco. */
+.soltas {
+  grid-area: camadas;
+  align-self: start;
 }

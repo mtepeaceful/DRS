@@ -206,7 +206,7 @@ export function TemporadaDasPinturasPage() {
 
       <p className={styles.nota}>
         {t.nota}{' '}
-        <Link to="/garagem?montar=1" className={styles.linkDaGaragem}>
+        <Link to="/garagem" className={styles.linkDaGaragem}>
           {t.garagem}
         </Link>
       </p>

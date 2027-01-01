@@ -1672,3 +1672,18 @@
   font-size: 0.85rem;
   font-weight: 700;
 }
+
+/* Em Peças, a pessoa escolhe em qual carro mexer. */
+.qualCarro {
+  pointer-events: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 10px;
+  background: #16171d;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+}

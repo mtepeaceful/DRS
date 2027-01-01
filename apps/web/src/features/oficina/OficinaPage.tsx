@@ -7,6 +7,7 @@ import {
   type ItemDaVendaDTO,
   pecasNosCarros,
   precoDaPeca,
+  organizarGaragem,
 } from '@drs/contracts';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router';
@@ -46,6 +47,7 @@ const TEXTOS = {
     titulo: 'Peças',
     seuCarro: 'Seu carro',
     exemplo: 'Carro de teste',
+    qualCarro: 'Escolher o carro',
     nota: 'Nota do carro',
     descricao: (carro: string) => `${carro} em 3D na garagem.`,
     partes: 'Classes de peça',
@@ -65,6 +67,7 @@ const TEXTOS = {
     titulo: 'Parts',
     seuCarro: 'Your car',
     exemplo: 'Test car',
+    qualCarro: 'Choose the car',
     nota: 'Car rating',
     descricao: (carro: string) => `${carro} in 3D in the garage.`,
     partes: 'Part classes',
@@ -117,7 +120,7 @@ function ehDoJogo(aba: Aba): aba is AbaDoJogo {
 function areaDoEndereco(aba: string | null, ancora: string) {
   if (aba === 'pilotos') return '/meu-piloto';
   if (ancora === '#baus') return '/baus#da-corrida';
-  if (ancora === '#carros-da-colecao') return '/colecao?aba=historicos';
+  if (ancora === '#carros-da-colecao') return '/garagem';
   return null;
 }
 
@@ -135,7 +138,11 @@ function Pecas() {
   const idioma = useIdioma();
   const mensagem = useMensagemDaConta();
   const diario = useDiario();
-  const { carteira, meus, garagem, categorias, modelo, porNoCarro } = useGaragemDePecas();
+  const [vagaDoCarro, setVagaDoCarro] = useState<number | null>(null);
+  const { carteira, meus, garagem, categorias, modelo, porNoCarro } =
+    useGaragemDePecas(vagaDoCarro);
+  // Um carro por cartão: os repetidos antigos não entram na escolha.
+  const meusCartoes = [...organizarGaragem(meus).doCartao.values()].sort((a, b) => a - b);
   const { peca: loja } = useLoja();
   const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
@@ -281,7 +288,22 @@ function Pecas() {
 
         <div className={styles.carro}>
           <h1 className={styles.escondido}>{t.titulo}</h1>
-          <h2>{garagem.carro.nome}</h2>
+          {meusCartoes.length > 1 && garagem.guardado ? (
+            <select
+              className={styles.qualCarro}
+              aria-label={t.qualCarro}
+              value={garagem.vaga}
+              onChange={(evento) => setVagaDoCarro(Number(evento.target.value))}
+            >
+              {meusCartoes.map((vaga) => (
+                <option key={vaga} value={vaga}>
+                  {meus.vagas[vaga]?.nome}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h2>{garagem.carro.nome}</h2>
+          )}
           <p>{garagem.guardado ? t.seuCarro : t.exemplo}</p>
         </div>
         <Numeros atuais={atuais} depois={ehDoJogo(aba) ? atuais : depois} />

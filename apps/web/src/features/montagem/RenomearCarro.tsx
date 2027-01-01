@@ -40,9 +40,15 @@ export function RenomearCarro({ nome: atual, aoRenomear, aoFechar }: Props) {
   useEffect(() => {
     const elemento = dialogo.current;
     if (!elemento) return;
+    // Quem abriu a janela recebe o foco de volta quando ela sai da tela.
+    const antes = document.activeElement as HTMLElement | null;
     if (typeof elemento.showModal === 'function') elemento.showModal();
     else elemento.setAttribute('open', '');
     elemento.querySelector<HTMLInputElement>('input')?.select();
+    return () => {
+      elemento.close?.();
+      if (antes?.isConnected) antes.focus();
+    };
   }, []);
 
   async function enviar(evento: FormEvent) {

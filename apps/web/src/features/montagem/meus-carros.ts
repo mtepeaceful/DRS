@@ -10,9 +10,13 @@ import {
   decalquesDeTexto,
   type DecalquesDTO,
   decalquesParaTexto,
+  ehCarroDeBau,
   ehSuaPintura,
+  idDoCartao,
+  organizarGaragem,
   LIMITE_DE_CARROS,
   soComOQueTem,
+  usarAntigo,
 } from '@drs/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -147,7 +151,7 @@ export function parametrosDoCarro(carro: CarroMontadoDTO) {
 
 /** Equipe, peças, pintura e volante de um carro guardado, já conferidos. */
 export function montagemDoCarro(carro: CarroMontadoDTO) {
-  return deParametros(parametrosDoCarro(carro), carro.godMode === true);
+  return deParametros(parametrosDoCarro(carro), carro.godMode === true, ehCarroDeBau(carro.carro));
 }
 
 /**
@@ -181,12 +185,10 @@ function semCarro(atual: MeusCarros, vaga: number): MeusCarros {
 
 /** Põe o carro na primeira vaga livre e no perfil. Sem vaga, nada muda. */
 function comNovoExposto(atual: MeusCarros, carro: CarroMontadoDTO): MeusCarros {
-  const ja = atual.vagas.findIndex(
-    (item) => item?.carro !== undefined && item.carro === carro.carro,
-  );
-  const vaga = ja === -1 ? atual.vagas.indexOf(null) : ja;
+  const ja = organizarGaragem(atual).doCartao.get(idDoCartao(carro));
+  const vaga = ja ?? atual.vagas.indexOf(null);
   if (vaga === -1) return atual;
-  return ja === -1 ? comCarro(atual, vaga, carro, true) : comExposto(atual, vaga);
+  return ja === undefined ? comCarro(atual, vaga, carro, true) : comExposto(atual, vaga);
 }
 
 /** Os carros deste navegador entram nas vagas livres da conta. */
@@ -320,7 +322,12 @@ export function useMeusCarros() {
         })).catch(() => undefined),
       [mudar],
     ),
-    /** Um carro da coleção vai para uma vaga livre e para o perfil, num toque. */
+    /** Um repetido de "Carros antigos" passa a ser o do cartão. */
+    usarEsteAntigo: useCallback(
+      (vaga: number) => void mudar((atual) => usarAntigo(atual, vaga)).catch(() => undefined),
+      [mudar],
+    ),
+    /** O carro ganho vai para o perfil, num toque. */
     exporDaColecao: useCallback(
       (carro: CarroMontadoDTO) => mudar((atual) => comNovoExposto(atual, carro)),
       [mudar],
@@ -332,8 +339,9 @@ export function useMeusCarros() {
     guardarDaColecao: useCallback(
       async (carro: CarroMontadoDTO) => {
         const { vagas } = queryClient.getQueryData<MeusCarros>(CHAVE_DA_GARAGEM) ?? carros;
-        const ja = vagas.findIndex((item) => item?.carro === carro.carro);
-        if (ja !== -1) return ja;
+        const atual = { ...carros, vagas };
+        const ja = organizarGaragem(atual).doCartao.get(idDoCartao(carro));
+        if (ja !== undefined) return ja;
         const livre = vagas.indexOf(null);
         if (livre !== -1) await mudar((atual) => comCarro(atual, livre, carro));
         return livre;
@@ -348,10 +356,10 @@ export function useMeusCarros() {
       async (carro: CarroMontadoDTO, liga: Categoria) => {
         let vaga = -1;
         await mudar((atual) => {
-          const ja = atual.vagas.findIndex((item) => item?.carro === carro.carro);
-          vaga = ja === -1 ? atual.vagas.indexOf(null) : ja;
+          const ja = organizarGaragem(atual).doCartao.get(idDoCartao(carro));
+          vaga = ja ?? atual.vagas.indexOf(null);
           if (vaga === -1) return atual;
-          const nova = ja === -1 ? comCarro(atual, vaga, carro) : atual;
+          const nova = ja === undefined ? comCarro(atual, vaga, carro) : atual;
           return { ...nova, escalados: { ...nova.escalados, [liga]: vaga } };
         });
         return vaga;

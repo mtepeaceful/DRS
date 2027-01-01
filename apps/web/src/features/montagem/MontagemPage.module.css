@@ -1669,3 +1669,45 @@
     translate: none;
   }
 }
+
+/* Os avisos de chance de carro, na garagem. */
+.sorteio {
+  display: grid;
+  gap: 10px;
+}
+
+.sorteio p {
+  margin: 0;
+  color: var(--cor-texto-suave);
+}
+
+.sorteio ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sorteio li {
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--r) 60%, transparent);
+  border-radius: var(--raio);
+  background: color-mix(in srgb, var(--r) 16%, #131315);
+  font-weight: 700;
+}
+
+.sorteio p[data-sorte] {
+  color: var(--cor-sucesso);
+  font-weight: 700;
+}
+
+/* Carro que ainda não é da pessoa: a foto fica apagada. */
+.cartaoDaVaga[data-trancado] .fotoDaVaga > * {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.cartaoDaVaga[data-trancado] .raridadeDaVaga {
+  filter: none;
+}

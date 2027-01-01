@@ -171,7 +171,7 @@ export function Preparacao({
         ) : (
           <p className={styles.semCarro}>
             {t.semCarro}{' '}
-            <Link to="/garagem?montar=1" className={styles.link}>
+            <Link to="/garagem" className={styles.link}>
               {t.montar} →
             </Link>
           </p>

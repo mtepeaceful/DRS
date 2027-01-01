@@ -55,7 +55,7 @@ const TEXTOS = {
     comecando: 'Começando…',
     proximoGp: (gp: number, total: number, pista: string) => `GP ${gp} de ${total}: ${pista}`,
     rival: (nome: string, equipe: string) => `Seu rival: ${nome} (${equipe}).`,
-    carroDaCarreira: (carro: string, vaga: number) => `Com ${carro} (vaga ${vaga}).`,
+    carroDaCarreira: (carro: string) => `Com ${carro}.`,
     calendario: 'Calendário',
     gp: 'GP',
     resultado: 'Você',
@@ -109,7 +109,7 @@ const TEXTOS = {
     comecando: 'Starting…',
     proximoGp: (gp: number, total: number, pista: string) => `GP ${gp} of ${total}: ${pista}`,
     rival: (nome: string, equipe: string) => `Your rival: ${nome} (${equipe}).`,
-    carroDaCarreira: (carro: string, vaga: number) => `With ${carro} (slot ${vaga}).`,
+    carroDaCarreira: (carro: string) => `With ${carro}.`,
     calendario: 'Calendar',
     gp: 'GP',
     resultado: 'You',
@@ -409,7 +409,7 @@ export function PainelDaCarreira({
         </p>
       )}
       <p className={styles.detalhe}>
-        {t.carroDaCarreira(ativa.carro, ativa.vaga + 1)} {t.rival(ativa.rival.nome, equipeDoRival)}
+        {t.carroDaCarreira(ativa.carro)} {t.rival(ativa.rival.nome, equipeDoRival)}
       </p>
       {ativa.carroTravado && <p className={styles.detalhe}>🔒 {t.travado}</p>}
 

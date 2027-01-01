@@ -1,4 +1,5 @@
 import {
+  type AcertoDoCarro,
   type DecalqueDTO,
   type DecalquesDTO,
   MAXIMO_DE_DECALQUES,
@@ -13,8 +14,15 @@ import {
  * (`gesto`) contam como uma só, e o desfazer volta para antes dele.
  */
 
-/** A aparência do carro: a pintura (null é a oficial), os adesivos, as peças e o capacete. */
+/** Tudo o que a pessoa muda no carro: visual, peças, volante, acerto e nome. */
 export interface Visual {
+  nome: string;
+  /** As peças de desempenho (e, no god mode, os números postos à mão). */
+  pecas: Record<string, string>;
+  /** O volante de outra equipe (null: o da própria). */
+  volante: string | null;
+  /** O acerto para a corrida (null: os engenheiros acertam). */
+  acerto: AcertoDoCarro | null;
   pintura: string | null;
   /** O nome que a pessoa deu para a pintura dela (null: ainda sem nome). */
   nomeDaPintura: string | null;
@@ -52,6 +60,10 @@ export type AcaoNoVisual =
   | { tipo: 'montar'; kit: string | null }
   | { tipo: 'capacete'; capacete: string | null }
   | { tipo: 'traje'; traje: string | null }
+  | { tipo: 'nomear-carro'; nome: string }
+  | { tipo: 'equipar'; pecas: Record<string, string> }
+  | { tipo: 'volante'; volante: string | null }
+  | { tipo: 'acerto'; acerto: AcertoDoCarro | null }
   | { tipo: 'desfazer' }
   | { tipo: 'refazer' };
 
@@ -73,6 +85,10 @@ export const MEIO_DO_CARRO = 0.12;
 
 export function comecarEdicao(
   visual: {
+    nome?: string | undefined;
+    pecas?: Record<string, string> | undefined;
+    volante?: string | null | undefined;
+    acerto?: AcertoDoCarro | null | undefined;
     pintura?: string | null;
     nomeDaPintura?: string | null | undefined;
     decalques?: DecalquesDTO | null | undefined;
@@ -83,6 +99,10 @@ export function comecarEdicao(
 ): EdicaoDoVisual {
   return {
     agora: {
+      nome: visual.nome ?? '',
+      pecas: visual.pecas ?? {},
+      volante: visual.volante ?? null,
+      acerto: visual.acerto ?? null,
       pintura: visual.pintura ?? null,
       nomeDaPintura: visual.nomeDaPintura ?? null,
       decalques: visual.decalques ?? semDecalques(),
@@ -167,6 +187,17 @@ export function editarVisual(edicao: EdicaoDoVisual, acao: AcaoNoVisual): Edicao
       return guardar(colar(camadas.filter((_, i) => i !== escolhida)), null);
     case 'carro-limpo':
       return guardar({ decalques: { ...decalques, semOriginais: acao.ligado } }, escolhida);
+    case 'nomear-carro':
+      return acao.nome === agora.nome ? edicao : guardar({ nome: acao.nome }, escolhida);
+    case 'equipar':
+      return guardar({ pecas: acao.pecas }, escolhida);
+    case 'volante':
+      return acao.volante === agora.volante
+        ? edicao
+        : guardar({ volante: acao.volante }, escolhida);
+    case 'acerto':
+      // Arrastar a barra do acerto manda várias mudanças: contam como uma.
+      return guardar({ acerto: acao.acerto }, escolhida, 'acerto');
     case 'montar':
       return acao.kit === agora.kit ? edicao : guardar({ kit: acao.kit }, escolhida);
     case 'capacete':

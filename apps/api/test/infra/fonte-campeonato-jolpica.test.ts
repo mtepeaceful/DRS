@@ -103,6 +103,32 @@ const respostas: Record<string, unknown> = {
 afterEach(() => vi.restoreAllMocks());
 
 describe('FonteCampeonatoJolpica', () => {
+  it('na virada do ano, mostra a temporada anterior enquanto a nova não larga', async () => {
+    const vazio = { MRData: { RaceTable: { season: '2027', Races: [] } } };
+    const pedidos: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
+      const endereco = String(entrada).split('?')[0] ?? '';
+      pedidos.push(endereco);
+      if (endereco.endsWith('/current.json') || endereco.endsWith('/2027.json')) {
+        return Response.json(vazio);
+      }
+      // O ano anterior responde com os mesmos dados do teste de cima.
+      const chave = endereco.endsWith('/2026.json')
+        ? 'current.json'
+        : Object.keys(respostas).find((nome) => endereco.endsWith(nome));
+
+      return Response.json(chave ? respostas[chave] : {});
+    });
+
+    const campeonato = await new FonteCampeonatoJolpica().buscarCampeonato(
+      new Date('2027-01-01T12:00:00Z'),
+    );
+
+    expect(campeonato).toMatchObject({ ano: 2026, proximaCorrida: null });
+    expect(campeonato.pilotos.length).toBeGreaterThan(0);
+    expect(pedidos.some((endereco) => endereco.includes('/current/'))).toBe(false);
+  });
+
   it('monta próxima corrida, classificações e último pódio', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
       const chave = Object.keys(respostas).find((nome) =>

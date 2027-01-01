@@ -152,8 +152,8 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/garagem',
-          nome: 'Garagem com peças',
-          descricao: 'Troque as peças e a pintura do carro',
+          nome: 'Minha garagem',
+          descricao: 'Seus carros: renomear, pintar e trocar peças',
           icone: 'garagem',
         },
         {
@@ -164,15 +164,27 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/oficina',
-          nome: 'Peças e baús',
-          descricao: 'Pegue os prêmios do dia, abra baús e melhore o carro',
+          nome: 'Peças',
+          descricao: 'Troque e melhore as peças, venda e negocie',
+          icone: 'pecas',
+        },
+        {
+          para: '/baus',
+          nome: 'Baús',
+          descricao: 'Gire, abra baús e pegue os prêmios do dia',
           icone: 'oficina',
         },
         {
-          para: '/meu-carro',
-          nome: 'Meu carro',
-          descricao: 'O carro que você montou e expõe no perfil',
-          icone: 'garagem',
+          para: '/meu-piloto',
+          nome: 'Meu piloto',
+          descricao: 'Atributos, tokens e a roleta',
+          icone: 'pilotos',
+        },
+        {
+          para: '/colecao',
+          nome: 'Coleção',
+          descricao: 'Carros históricos, pinturas e adesivos ganhos',
+          icone: 'evolucao',
         },
         {
           para: '/garagens',
@@ -326,8 +338,8 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/garagem',
-          nome: 'Garage with parts',
-          descricao: "Swap the car's parts and livery",
+          nome: 'My garage',
+          descricao: 'Your cars: rename, paint and swap parts',
           icone: 'garagem',
         },
         {
@@ -338,15 +350,27 @@ const GRUPOS: Record<'pt' | 'en', GrupoDoMenu[]> = {
         },
         {
           para: '/oficina',
-          nome: 'Parts and crates',
-          descricao: 'Claim daily prizes, open crates and upgrade your car',
+          nome: 'Parts',
+          descricao: 'Swap, upgrade, sell and trade parts',
+          icone: 'pecas',
+        },
+        {
+          para: '/baus',
+          nome: 'Crates',
+          descricao: 'Spin, open crates and claim daily prizes',
           icone: 'oficina',
         },
         {
-          para: '/meu-carro',
-          nome: 'My car',
-          descricao: 'The car you built and show on your profile',
-          icone: 'garagem',
+          para: '/meu-piloto',
+          nome: 'My driver',
+          descricao: 'Skills, tokens and the wheel',
+          icone: 'pilotos',
+        },
+        {
+          para: '/colecao',
+          nome: 'Collection',
+          descricao: 'Historic cars, liveries and stickers you won',
+          icone: 'evolucao',
         },
         {
           para: '/garagens',

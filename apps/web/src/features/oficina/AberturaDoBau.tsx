@@ -1,6 +1,5 @@
 import {
   type AberturaDTO,
-  type Bau as TipoDoBau,
   carroPorId,
   type CartaAbertaDTO,
   type CartaDePecaDTO,
@@ -8,27 +7,32 @@ import {
   type IdDaCategoria,
   indiceDaRaridade,
   nomeDoCarro,
+  type OrigemDaAbertura,
+  RARIDADES,
 } from '@drs/contracts';
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
-import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
+import { tocarRevelacao, tocarTremor, vibrar } from '../../shared/lib/som';
 import { useDemorou } from '../../shared/lib/useDemorou';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { modeloDoCarro, type ModeloDaEquipe } from '../garagem/modelos';
 import { preferePoucoMovimento } from '../garagem/suporte';
+import { ArteDoItem } from '../personalizar/ArteDoItem';
+import { BotaoDoSom } from '../premios/BotaoDoSom';
 import styles from './AberturaDoBau.module.css';
 import { Bau } from './Bau';
 import {
   CORES_DAS_RARIDADES,
   CORES_DOS_BAUS,
+  desenhoDaOrigem,
   fotoDaPeca,
   nomeDaCategoria,
   nomeDaPeca,
   NOMES_DAS_RARIDADES,
   NOMES_DOS_BAUS,
 } from './cartas';
-import { ArteDoItem } from '../personalizar/ArteDoItem';
 import { cosmeticoNaTela } from './cosmeticos';
 import { RevelacaoDoSenna } from './RevelacaoDoSenna';
 
@@ -38,19 +42,22 @@ const TEXTOS = {
     subiu: 'FICOU MAIS FORTE!',
     cartas: (n: number) => (n === 1 ? '+1 carta' : `+${n} cartas`),
     vendida: (n: number) => `Vendida · +${n} CR`,
+    vendidas: (valor: string) => `Venda automática: +${valor} CR`,
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NOVO ITEM!',
     carro: 'CARRO NOVO!',
     naGaragem: 'Já está na sua coleção',
     usar: 'Usar agora',
-    garantida: 'Garantida',
-    guardada: (carro: string) =>
-      `Não coube no teto do carro "${carro}". Ela está guardada: troque quando quiser.`,
     continuar: 'Continuar',
     outro: (n: number) => `Abrir outro (${n})`,
     mostrar: 'Mostrar tudo',
+    toque: 'Toque para o próximo',
     verCarro: 'Ver meu carro',
     equipar: 'Equipar',
+    equipada: '✓ No carro',
+    auto: 'Automático',
+    parar: 'Parar',
+    especial: 'Saiu algo especial! O automático parou para você ver.',
     demorou: 'Está demorando mais que o normal.',
     demorouDica: 'Se o baú sair da lista, ele abriu: os prêmios já são seus.',
     fechar: 'Fechar',
@@ -61,19 +68,22 @@ const TEXTOS = {
     subiu: 'IT GOT STRONGER!',
     cartas: (n: number) => (n === 1 ? '+1 card' : `+${n} cards`),
     vendida: (n: number) => `Sold · +${n} CR`,
+    vendidas: (valor: string) => `Auto-sell: +${valor} CR`,
     fragmentos: (n: number) => `+${n} ◆`,
     naColecao: 'NEW ITEM!',
     carro: 'NEW CAR!',
     naGaragem: 'Already in your collection',
     usar: 'Use it now',
-    garantida: 'Guaranteed',
-    guardada: (carro: string) =>
-      `It did not fit the cost cap of "${carro}". It is stored: swap it whenever you like.`,
     continuar: 'Continue',
     outro: (n: number) => `Open another (${n})`,
     mostrar: 'Show all',
+    toque: 'Tap for the next one',
     verCarro: 'See my car',
     equipar: 'Equip',
+    equipada: '✓ On the car',
+    auto: 'Auto',
+    parar: 'Stop',
+    especial: 'Something special dropped! Auto stopped so you can see it.',
     demorou: 'This is taking longer than usual.',
     demorouDica: 'If the crate leaves the list, it opened: the prizes are already yours.',
     fechar: 'Close',
@@ -81,12 +91,65 @@ const TEXTOS = {
   },
 };
 
-/** O baú treme por este tempo e as cartas saem com este intervalo (ms). */
-const TEMPO_DO_TREMOR = 900;
-const ENTRE_AS_CARTAS = 380;
+/** O baú treme por este tempo (ms); no automático, a leva seguinte já vem embalada. */
+const TEMPO_DO_TREMOR = 850;
+const TREMOR_DO_AUTOMATICO = 300;
+/** Quanto cada item fica na tela, do comum ao mítico (ms). */
+const TEMPO_NA_TELA = [520, 720, 1300, 2000, 2400] as const;
+/** De épica para cima, o baú carrega na cor da raridade antes de mostrar (ms). */
+const TEMPO_DA_CARGA = 600;
+const RARO = indiceDaRaridade('epica');
+const PARA_O_AUTOMATICO = indiceDaRaridade('lendaria');
+/** O resumo fica este tempo antes de o automático girar de novo (ms). */
+const ENTRE_AS_LEVAS = 1800;
+
+function ehOSenna(carta: CartaAbertaDTO | undefined) {
+  return carta?.tipo === 'cosmetico' && carta.id === COSMETICO_DO_SENNA && !carta.repetida;
+}
+
+function especial(carta: CartaAbertaDTO) {
+  return carta.tipo === 'carro' || indiceDaRaridade(carta.raridade) >= PARA_O_AUTOMATICO;
+}
+
+/** Os iguais numa carta só, do mais raro ao mais comum. */
+function agrupar(cartas: readonly CartaAbertaDTO[]) {
+  const grupos = new Map<string, { carta: CartaAbertaDTO; vezes: number }>();
+
+  for (const carta of cartas) {
+    const qual = carta.tipo === 'peca' ? `${carta.categoria}:${carta.peca}` : carta.id;
+    const chave = `${qual}:${carta.raridade}`;
+    const grupo = grupos.get(chave);
+    if (!grupo) {
+      grupos.set(chave, { carta, vezes: 1 });
+      continue;
+    }
+    grupo.vezes += 1;
+    if (grupo.carta.tipo === 'peca' && carta.tipo === 'peca') {
+      const vendida = (grupo.carta.vendida ?? 0) + (carta.vendida ?? 0);
+      const primeira = { ...grupo.carta };
+      delete primeira.vendida;
+      grupo.carta = {
+        ...primeira,
+        cartas: primeira.cartas + (carta.vendida === undefined ? carta.cartas : 0),
+        fragmentos: primeira.fragmentos + carta.fragmentos,
+        // Só aparece como vendida se nenhuma ficou com a pessoa.
+        ...(grupo.carta.vendida !== undefined && carta.vendida !== undefined ? { vendida } : {}),
+      };
+    } else if (grupo.carta.tipo === 'cosmetico' && carta.tipo === 'cosmetico') {
+      const fragmentos = grupo.carta.fragmentos + carta.fragmentos;
+      grupo.carta = { ...grupo.carta, fragmentos };
+    }
+  }
+
+  return [...grupos.values()].sort(
+    (a, b) =>
+      Number(b.carta.tipo === 'carro') - Number(a.carta.tipo === 'carro') ||
+      indiceDaRaridade(b.carta.raridade) - indiceDaRaridade(a.carta.raridade),
+  );
+}
 
 interface Props {
-  bau: TipoDoBau;
+  bau: OrigemDaAbertura;
   /** null enquanto o servidor sorteia. */
   abertura: AberturaDTO | null;
   modelo: ModeloDaEquipe;
@@ -98,11 +161,24 @@ interface Props {
   aoConferir?: () => void;
   /** Mostra o carro que saiu, na coleção (o id do cartão dele). */
   aoVerCarro?: (id: string) => void;
-  podeEquipar?: (carta: CartaDePecaDTO) => boolean;
+  /** A peça que saiu cabe no carro ('pode'), já está nele ou nada disso. */
+  noCarro?: (carta: CartaDePecaDTO) => 'pode' | 'sim' | null;
   aoEquipar?: (carta: CartaDePecaDTO) => void;
+  /** Os giros: repetir a mesma leva, à mão ou sozinho. */
+  giros?: {
+    /** O botão de repetir (null: não dá, e o `aviso` diz por quê). */
+    repetir: string | null;
+    automatico: boolean;
+    aoMudarAutomatico: (ligado: boolean) => void;
+  };
+  /** Um recado no resumo, com o que fazer (inventário cheio, sem créditos). */
+  aviso?: ReactNode;
 }
 
-/** O momento do baú: ele treme, abre e solta as cartas uma a uma, a melhor por último. */
+/**
+ * O momento da abertura: o baú treme, solta um item de cada vez, do tamanho da
+ * tela, e termina com o resumo de tudo. Um toque passa para o próximo.
+ */
 export function AberturaDoBau({
   bau,
   abertura,
@@ -112,31 +188,52 @@ export function AberturaDoBau({
   aoFechar,
   aoConferir,
   aoVerCarro,
-  podeEquipar,
+  noCarro,
   aoEquipar,
+  giros,
+  aviso,
 }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
+  const locale = useLocale();
   const janela = useRef<HTMLDialogElement>(null);
   const [calmo] = useState(preferePoucoMovimento);
+  const automatico = giros?.automatico === true;
+  const [tremor] = useState(automatico ? TREMOR_DO_AUTOMATICO : TEMPO_DO_TREMOR);
   const [tremeu, setTremeu] = useState(calmo);
-  const [viradas, setViradas] = useState(0);
+  const [vez, setVez] = useState(0);
+  /** O item raro que já terminou de carregar. */
+  const [carregado, setCarregado] = useState(-1);
   const [sennaVisto, setSennaVisto] = useState(false);
-  const cartas = useMemo(
-    () =>
-      [...(abertura?.cartas ?? [])].sort(
-        (a, b) => indiceDaRaridade(a.raridade) - indiceDaRaridade(b.raridade),
-      ),
-    [abertura],
-  );
+  const deGiro = giros !== undefined;
+  const cartas = useMemo(() => {
+    const todas = [...(abertura?.cartas ?? [])];
+    // No baú, o melhor fica por último; no giro, a ordem é a do sorteio.
+    return deGiro
+      ? todas
+      : todas.sort((a, b) => indiceDaRaridade(a.raridade) - indiceDaRaridade(b.raridade));
+  }, [abertura, deGiro]);
   const demorou = useDemorou(abertura === null);
   const aberto = tremeu && abertura !== null;
-  const visiveis = !aberto ? 0 : calmo ? cartas.length : viradas;
-  const acabou = aberto && visiveis >= cartas.length;
-  const saiuOSenna = cartas.some(
-    (carta) => carta.tipo === 'cosmetico' && carta.id === COSMETICO_DO_SENNA && !carta.repetida,
+  const acabou = aberto && (calmo || vez >= cartas.length);
+  const atual = aberto && !acabou ? cartas[vez] : undefined;
+  const raridade = atual ? indiceDaRaridade(atual.raridade) : 0;
+  const carregando = atual !== undefined && raridade >= RARO && carregado !== vez;
+  const naTela = atual && !carregando ? atual : undefined;
+  const saiuOSenna = cartas.some(ehOSenna);
+  const mostraOSenna = saiuOSenna && !sennaVisto && (acabou || ehOSenna(naTela));
+  const grupos = useMemo(() => (acabou ? agrupar(cartas) : []), [acabou, cartas]);
+  const melhor = grupos[0]?.carta.raridade ?? 'comum';
+  const teveEspecial = cartas.some(especial);
+  const vendidas = cartas.reduce(
+    (soma, carta) => soma + (carta.tipo === 'peca' ? (carta.vendida ?? 0) : 0),
+    0,
   );
-  const melhor = cartas.at(-1)?.raridade ?? 'comum';
+  const cor = acabou
+    ? CORES_DAS_RARIDADES[melhor]
+    : atual
+      ? CORES_DAS_RARIDADES[atual.raridade]
+      : CORES_DOS_BAUS[bau];
 
   useEffect(() => {
     const elemento = janela.current;
@@ -148,45 +245,89 @@ export function AberturaDoBau({
 
   useEffect(() => {
     if (tremeu) return;
-    const relogio = window.setTimeout(() => setTremeu(true), TEMPO_DO_TREMOR);
+    tocarTremor(tremor / 1000);
+    const relogio = window.setTimeout(() => setTremeu(true), tremor);
     return () => window.clearTimeout(relogio);
-  }, [tremeu]);
+  }, [tremeu, tremor]);
 
   useEffect(() => {
-    if (!aberto || visiveis >= cartas.length) return;
-    const relogio = window.setTimeout(() => setViradas((quantas) => quantas + 1), ENTRE_AS_CARTAS);
+    if (!carregando) return;
+    tocarTremor(TEMPO_DA_CARGA / 1000);
+    const relogio = window.setTimeout(() => setCarregado(vez), TEMPO_DA_CARGA);
     return () => window.clearTimeout(relogio);
-  }, [aberto, visiveis, cartas.length]);
+  }, [carregando, vez]);
+
+  const mostrando = naTela !== undefined;
+  useEffect(() => {
+    if (!mostrando) return;
+    tocarRevelacao(raridade);
+    if (raridade >= RARO) vibrar([30, 40, 60 + raridade * 20]);
+  }, [mostrando, vez, raridade]);
+
+  useEffect(() => {
+    if (!mostrando || mostraOSenna) return;
+    const relogio = window.setTimeout(() => setVez(vez + 1), TEMPO_NA_TELA[raridade]);
+    return () => window.clearTimeout(relogio);
+  }, [mostrando, mostraOSenna, vez, raridade]);
+
+  // O automático gira de novo sozinho; o que é especial espera a pessoa ver.
+  const seguir = acabou && automatico && !teveEspecial && giros.repetir !== null;
+  const repetir = useRef(aoAbrirOutro);
+  useEffect(() => {
+    repetir.current = aoAbrirOutro;
+  });
+  useEffect(() => {
+    if (!seguir) return;
+    const relogio = window.setTimeout(() => repetir.current(), ENTRE_AS_LEVAS);
+    return () => window.clearTimeout(relogio);
+  }, [seguir]);
 
   useEffect(() => {
     if (acabou) janela.current?.querySelector<HTMLElement>('[data-seguir]')?.focus();
   }, [acabou, sennaVisto]);
+
+  function proximo() {
+    if (!atual || mostraOSenna) return;
+    if (carregando) setCarregado(vez);
+    else setVez(vez + 1);
+  }
 
   return createPortal(
     <dialog
       ref={janela}
       className={styles.janela}
       aria-label={NOMES_DOS_BAUS[idioma][bau]}
-      style={
-        { '--cor': acabou ? CORES_DAS_RARIDADES[melhor] : CORES_DOS_BAUS[bau] } as CSSProperties
-      }
+      style={{ '--cor': cor } as CSSProperties}
       onCancel={(evento) => {
         evento.preventDefault();
         if (acabou || demorou) aoFechar();
+        else if (aberto) setVez(cartas.length);
       }}
-      onClick={() => {
-        // Tocar em qualquer lugar mostra o resto das cartas na hora.
-        if (aberto && !acabou) setViradas(cartas.length);
-      }}
+      onClick={proximo}
     >
-      <div className={styles.raios} data-aceso={aberto || undefined} aria-hidden="true" />
-      {acabou && saiuOSenna && !sennaVisto && (
-        <RevelacaoDoSenna aoFechar={() => setSennaVisto(true)} />
-      )}
+      <div
+        className={styles.raios}
+        data-aceso={(aberto && !carregando) || undefined}
+        aria-hidden="true"
+      />
+      {mostraOSenna && <RevelacaoDoSenna aoFechar={() => setSennaVisto(true)} />}
+      <div className={styles.som}>
+        <BotaoDoSom />
+      </div>
       <div className={styles.conteudo}>
-        <div className={aberto ? styles.bauPequeno : styles.bauTremendo}>
-          <Bau tipo={bau} aberto={aberto} />
-        </div>
+        {!acabou && (
+          <div
+            className={styles.baseDoBau}
+            data-fase={!aberto ? 'tremendo' : carregando ? 'carregando' : 'aberto'}
+          >
+            <Bau tipo={desenhoDaOrigem(bau)} aberto={aberto && !carregando} />
+          </div>
+        )}
+        {naTela && (
+          <ul className={styles.palcoDoItem} key={vez} data-raridade={raridade}>
+            <CartaQueSaiu carta={naTela} modelo={modelo} />
+          </ul>
+        )}
         <h2 className={styles.titulo}>{NOMES_DOS_BAUS[idioma][bau]}</h2>
         {demorou && (
           <div className={styles.espera} role="alert">
@@ -205,42 +346,139 @@ export function AberturaDoBau({
             </div>
           </div>
         )}
-        {aberto && (
-          <ul className={styles.cartas} data-quantas={cartas.length > 6 ? 'muitas' : undefined}>
-            {cartas.slice(0, visiveis).map((carta, indice) => (
-              <CartaQueSaiu
-                key={indice}
-                carta={carta}
-                modelo={modelo}
-                aoVerCarro={acabou ? aoVerCarro : undefined}
-                aoEquipar={
-                  acabou &&
-                  carta.tipo === 'peca' &&
-                  carta.vendida === undefined &&
-                  podeEquipar?.(carta)
-                    ? () => aoEquipar?.(carta)
-                    : undefined
-                }
-              />
-            ))}
-          </ul>
-        )}
-        {aberto && !acabou && (
-          <button type="button" className={styles.pular} onClick={() => setViradas(cartas.length)}>
-            {t.mostrar}
-          </button>
+        {atual && (
+          <>
+            {cartas.length > 1 && (
+              <>
+                <ol className={styles.trilha} aria-hidden="true">
+                  {cartas.map((carta, indice) => (
+                    <li
+                      key={indice}
+                      data-visto={indice < vez || (indice === vez && !carregando) || undefined}
+                      style={
+                        indice <= vez
+                          ? ({ '--r': CORES_DAS_RARIDADES[carta.raridade] } as CSSProperties)
+                          : undefined
+                      }
+                    />
+                  ))}
+                </ol>
+                <p className={styles.conta}>
+                  <b>
+                    {vez + 1}/{cartas.length}
+                  </b>{' '}
+                  {t.toque}
+                </p>
+              </>
+            )}
+            <button
+              type="button"
+              className={styles.pular}
+              onClick={(evento) => {
+                evento.stopPropagation();
+                setVez(cartas.length);
+              }}
+            >
+              {t.mostrar}
+            </button>
+          </>
         )}
         {acabou && (
-          <div className={styles.botoes}>
-            {restantes > 0 && (
-              <button type="button" data-seguir className={styles.outro} onClick={aoAbrirOutro}>
-                {t.outro(restantes)}
-              </button>
+          <>
+            <p className={styles.placar}>
+              {RARIDADES.toReversed().map((id) => {
+                const quantas = cartas.filter((carta) => carta.raridade === id).length;
+                return (
+                  quantas > 0 && (
+                    <span key={id} style={{ '--r': CORES_DAS_RARIDADES[id] } as CSSProperties}>
+                      <b>{quantas}</b> {NOMES_DAS_RARIDADES[idioma][id]}
+                    </span>
+                  )
+                );
+              })}
+            </p>
+            {vendidas > 0 && (
+              <p className={styles.vendidas}>{t.vendidas(vendidas.toLocaleString(locale))}</p>
             )}
-            <button type="button" data-seguir className={styles.continuar} onClick={aoFechar}>
-              {t.continuar}
-            </button>
-          </div>
+            <ul className={styles.cartas} data-quantas={grupos.length > 6 ? 'muitas' : undefined}>
+              {grupos.map(({ carta, vezes }, indice) => {
+                const doCarro =
+                  carta.tipo === 'peca' && carta.vendida === undefined ? noCarro?.(carta) : null;
+                return (
+                  <CartaQueSaiu
+                    key={indice}
+                    carta={carta}
+                    vezes={vezes}
+                    modelo={modelo}
+                    aoVerCarro={aoVerCarro}
+                    equipada={doCarro === 'sim' && carta.tipo === 'peca'}
+                    aoEquipar={
+                      doCarro === 'pode' && carta.tipo === 'peca'
+                        ? () => aoEquipar?.(carta)
+                        : undefined
+                    }
+                  />
+                );
+              })}
+            </ul>
+            {automatico && teveEspecial && giros.repetir !== null && (
+              <p className={styles.aviso} role="status">
+                {t.especial}
+              </p>
+            )}
+            {aviso}
+            <div className={styles.botoes}>
+              {giros ? (
+                <>
+                  {seguir ? (
+                    <button
+                      type="button"
+                      data-seguir
+                      className={styles.outro}
+                      onClick={() => giros.aoMudarAutomatico(false)}
+                    >
+                      {t.parar}
+                      <i
+                        className={styles.tempoDoAuto}
+                        style={{ animationDuration: `${ENTRE_AS_LEVAS}ms` }}
+                      />
+                    </button>
+                  ) : (
+                    giros.repetir !== null && (
+                      <button
+                        type="button"
+                        data-seguir
+                        className={styles.outro}
+                        onClick={aoAbrirOutro}
+                      >
+                        {giros.repetir}
+                      </button>
+                    )
+                  )}
+                  {!seguir && giros.repetir !== null && (
+                    <label className={styles.auto}>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        checked={automatico}
+                        onChange={(evento) => giros.aoMudarAutomatico(evento.target.checked)}
+                      />
+                      {t.auto}
+                    </label>
+                  )}
+                </>
+              ) : (
+                restantes > 0 && (
+                  <button type="button" data-seguir className={styles.outro} onClick={aoAbrirOutro}>
+                    {t.outro(restantes)}
+                  </button>
+                )
+              )}
+              <button type="button" data-seguir className={styles.continuar} onClick={aoFechar}>
+                {t.continuar}
+              </button>
+            </div>
+          </>
         )}
       </div>
     </dialog>,
@@ -248,29 +486,36 @@ export function AberturaDoBau({
   );
 }
 
-/** Uma carta virada: a peça no carro da pessoa (ou o cosmético) e o que ela rendeu. */
+/** Uma carta: a peça no carro da pessoa (ou o visual, ou o carro) e o que ela rendeu. */
 function CartaQueSaiu({
   carta,
   modelo,
+  vezes = 1,
+  equipada = false,
   aoVerCarro,
   aoEquipar,
 }: {
   carta: CartaAbertaDTO;
   modelo: ModeloDaEquipe;
-  /** As ações só aparecem quando todas as cartas saíram. */
-  aoVerCarro: ((id: string) => void) | undefined;
-  aoEquipar: (() => void) | undefined;
+  /** Quantas iguais saíram. */
+  vezes?: number;
+  equipada?: boolean;
+  /** As ações só aparecem no resumo. */
+  aoVerCarro?: ((id: string) => void) | undefined;
+  aoEquipar?: (() => void) | undefined;
 }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const estilo = { '--r': CORES_DAS_RARIDADES[carta.raridade] } as CSSProperties;
-  const especial = indiceDaRaridade(carta.raridade) >= indiceDaRaridade('epica');
+  const rara = indiceDaRaridade(carta.raridade) >= RARO;
   const raridade = NOMES_DAS_RARIDADES[idioma][carta.raridade];
+  const conta = vezes > 1 && <b className={styles.vezes}>×{vezes}</b>;
 
   if (carta.tipo === 'cosmetico') {
     const { nome, classe } = cosmeticoNaTela(carta.id, idioma);
     return (
-      <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
+      <li className={styles.carta} data-especial={rara || undefined} style={estilo}>
+        {conta}
         <ArteDoItem id={carta.id} classeDoAdesivo={styles.adesivo} />
         <small className={styles.raridade}>{raridade}</small>
         <strong>{nome}</strong>
@@ -290,7 +535,7 @@ function CartaQueSaiu({
   if (carta.tipo === 'carro') {
     const carro = carroPorId(carta.id);
     return (
-      <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
+      <li className={styles.carta} data-especial={rara || undefined} style={estilo}>
         {carro && (
           <img
             className={styles.carro}
@@ -315,7 +560,8 @@ function CartaQueSaiu({
 
   const categoria = carta.categoria as IdDaCategoria;
   return (
-    <li className={styles.carta} data-especial={especial || undefined} style={estilo}>
+    <li className={styles.carta} data-especial={rara || undefined} style={estilo}>
+      {conta}
       <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
       <small className={styles.raridade}>{raridade}</small>
       <strong>{nomeDaPeca(categoria, carta.peca, idioma)}</strong>
@@ -331,7 +577,7 @@ function CartaQueSaiu({
                 ? t.cartas(carta.cartas)
                 : t.fragmentos(carta.fragmentos)}
       </em>
-      {carta.guardada && <span className={styles.aviso}>{t.guardada(carta.guardada)}</span>}
+      {equipada && <span className={styles.equipada}>{t.equipada}</span>}
       {aoEquipar && (
         <button type="button" className={styles.usar} onClick={aoEquipar}>
           {t.equipar}

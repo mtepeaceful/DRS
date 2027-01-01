@@ -1,9 +1,14 @@
-import type { PremioDoCheckIn } from '@drs/contracts';
+import {
+  diaDaCorrida,
+  idDoPremioDaMissao,
+  PREMIO_DA_MISSAO,
+  type PremioDoCheckIn,
+} from '@drs/contracts';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
-import { useGodMode } from '../conta/api';
-import { useMensagemDaConta } from '../conta/mensagens';
 import { NOMES_DAS_MISSOES } from '../corrida/textosDasRecompensas';
-import { type AcaoDiaria, type AvisoNoCartao, type DiarioNaTela, useOficina } from './api';
+import { ParaReceber } from '../premios/ParaReceber';
+import { useReceber } from '../premios/receber';
+import type { AcaoDiaria, AvisoNoCartao, DiarioNaTela } from './api';
 import { Bau } from './Bau';
 import { NOMES_DOS_BAUS } from './cartas';
 import { ErroNoCartao } from './ErroNoCartao';
@@ -15,11 +20,12 @@ const TEXTOS = {
   pt: {
     titulo: 'Prêmios de hoje',
     pegar: 'Pegar',
+    receber: 'Receber',
+    recebido: 'Resgatado',
+    receberMissao: (nome: string) => `Receber: ${nome}`,
     abrir: 'Abrir',
     pronto: 'Pronto agora!',
     volta: 'Volta em',
-    guardados: (n: number) => (n === 1 ? '1 baú guardado' : `${n} baús guardados`),
-    guardadosDica: 'Abrem na hora',
     dia: (dia: number) => `Dia ${dia} de 7`,
     hoje: (premio: string) => `Hoje: ${premio}`,
     amanha: (premio: string) => `Amanhã: ${premio}`,
@@ -32,20 +38,16 @@ const TEXTOS = {
     faltam: (n: number) => (n === 1 ? 'Falta 1 para o baú' : `Faltam ${n} para o baú`),
     patrocinador: 'Baú do Patrocinador',
     feito: 'Baú aberto. Amanhã tem mais!',
-    godMode: 'God mode',
-    ligar: 'Ligar',
-    desligado: 'Libera tudo',
-    pedir: '+10 baús',
-    tudo: 'Tudo liberado',
   },
   en: {
     titulo: 'Today’s prizes',
     pegar: 'Claim',
+    receber: 'Claim',
+    recebido: 'Claimed',
+    receberMissao: (nome: string) => `Claim: ${nome}`,
     abrir: 'Open',
     pronto: 'Ready now!',
     volta: 'Back in',
-    guardados: (n: number) => (n === 1 ? '1 stored crate' : `${n} stored crates`),
-    guardadosDica: 'They open right away',
     dia: (dia: number) => `Day ${dia} of 7`,
     hoje: (premio: string) => `Today: ${premio}`,
     amanha: (premio: string) => `Tomorrow: ${premio}`,
@@ -58,25 +60,18 @@ const TEXTOS = {
     faltam: (n: number) => `${n} to go for the crate`,
     patrocinador: 'Sponsor crate',
     feito: 'Crate opened. More tomorrow!',
-    godMode: 'God mode',
-    ligar: 'Turn on',
-    desligado: 'Unlocks everything',
-    pedir: '+10 crates',
-    tudo: 'All unlocked',
   },
 };
 
 interface Props {
   diario: DiarioNaTela;
-  /** Baús que abrem na hora (os de boas-vindas, por exemplo). */
-  guardados: number;
   erro: AvisoNoCartao | null;
   ocupado: boolean;
   aoAgir: (acao: AcaoDiaria) => void;
 }
 
 /** O que a pessoa pega todo dia: o baú grátis, o prêmio do calendário e os contratos. */
-export function PremiosDoDia({ diario, guardados, erro, ocupado, aoAgir }: Props) {
+export function PremiosDoDia({ diario, erro, ocupado, aoAgir }: Props) {
   const t = useTextos(TEXTOS);
   const agora = useAgora(diario);
   useVirarODia(diario, agora);
@@ -85,25 +80,7 @@ export function PremiosDoDia({ diario, guardados, erro, ocupado, aoAgir }: Props
 
   return (
     <section className={styles.premios} aria-label={t.titulo}>
-      <BausDeTeste ocupado={ocupado} />
-      {guardados > 0 && (
-        <article className={styles.premio} data-pronto="">
-          <Bau tipo="guardado" />
-          <div>
-            <h3>{t.guardados(guardados)}</h3>
-            <p>{t.guardadosDica}</p>
-          </div>
-          <button
-            type="button"
-            className={styles.dourado}
-            disabled={ocupado}
-            onClick={() => aoAgir({ acao: 'bau', pedido: { tipo: 'guardado' } })}
-          >
-            {t.abrir}
-          </button>
-          <ErroNoCartao erro={erro} onde="guardado" />
-        </article>
-      )}
+      <ParaReceber mostra="fora-das-missoes" />
       <article className={styles.premio} data-pronto={pronto ? '' : undefined}>
         <Bau tipo="diario" />
         <div>
@@ -130,48 +107,17 @@ export function PremiosDoDia({ diario, guardados, erro, ocupado, aoAgir }: Props
           </button>
         )}
         <ErroNoCartao erro={erro} onde="diario" />
-        {guardados === 0 && <ErroNoCartao erro={erro} onde="guardado" />}
       </article>
       <CheckIn checkIn={diario.checkIn} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
-      <Contratos contratos={diario.contratos} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+      <Contratos
+        contratos={diario.contratos}
+        dia={diaDaCorrida(new Date(diario.agora))}
+        erro={erro}
+        ocupado={ocupado}
+        aoAgir={aoAgir}
+      />
       <EventoDaSemana diario={diario} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
     </section>
-  );
-}
-
-/** No celular os prêmios rolam de lado, e o cartão que chega depois ficaria escondido à esquerda. */
-function irParaOComeco(cartao: HTMLElement | null) {
-  const fila = cartao?.parentElement;
-  if (fila) fila.scrollLeft = 0;
-}
-
-/** Só para quem pode ligar o god mode: a chave e os baús de teste, no topo da tela. */
-function BausDeTeste({ ocupado }: Pick<Props, 'ocupado'>) {
-  const t = useTextos(TEXTOS);
-  const mensagem = useMensagemDaConta();
-  const { pode, ligado, trocar } = useGodMode();
-  const { bausDeTeste } = useOficina();
-  const erro = trocar.error ?? bausDeTeste.error;
-  if (!pode) return null;
-
-  return (
-    <article ref={irParaOComeco} className={styles.premio}>
-      <Bau tipo="guardado" />
-      <div>
-        <h3>{t.godMode}</h3>
-        <p role={erro ? 'alert' : undefined}>
-          {erro ? mensagem(erro) : ligado ? t.tudo : t.desligado}
-        </p>
-      </div>
-      <button
-        type="button"
-        className={styles.discreto}
-        disabled={ocupado || trocar.isPending || bausDeTeste.isPending}
-        onClick={() => (ligado ? bausDeTeste.mutate() : trocar.mutate(true))}
-      >
-        {ligado ? t.pedir : t.ligar}
-      </button>
-    </article>
   );
 }
 
@@ -262,12 +208,18 @@ function CheckIn({
 /** Os 3 contratos dos patrocinadores e o baú de quem cumpre todos. */
 function Contratos({
   contratos: { lista, pronto, resgatado },
+  dia,
   erro,
   ocupado,
   aoAgir,
-}: Pick<Props, 'erro' | 'ocupado' | 'aoAgir'> & { contratos: DiarioNaTela['contratos'] }) {
+}: Pick<Props, 'erro' | 'ocupado' | 'aoAgir'> & {
+  contratos: DiarioNaTela['contratos'];
+  /** O dia das missões. */
+  dia: string;
+}) {
   const t = useTextos(TEXTOS);
   const nomes = useTextos(NOMES_DAS_MISSOES);
+  const { receber, ocupado: recebendo, erro: erroAoReceber, festa } = useReceber();
   const feitos = lista.filter((contrato) => contrato.cumprida).length;
 
   return (
@@ -276,14 +228,43 @@ function Contratos({
         {t.contratos} <em>{t.de(feitos)}</em>
       </h3>
       <ul>
-        {lista.map(({ id, meta, feito, cumprida }) => (
-          <li key={id} data-feito={cumprida || undefined}>
-            <span>{nomes[id](meta)}</span>
-            <progress max={meta} value={feito} aria-label={nomes[id](meta)} />
-            <b>{cumprida ? '✓' : `${feito}/${meta}`}</b>
+        {lista.map(({ id, meta, feito, premio }) => (
+          <li key={id} data-premio={premio}>
+            <span>
+              {nomes[id](meta)}
+              <small>
+                +{PREMIO_DA_MISSAO.creditos} CR · +{PREMIO_DA_MISSAO.xp} XP
+              </small>
+            </span>
+            {premio === 'receber' ? (
+              <button
+                type="button"
+                className={styles.dourado}
+                disabled={recebendo}
+                aria-label={t.receberMissao(nomes[id](meta))}
+                onClick={() => receber(idDoPremioDaMissao(dia, id))}
+              >
+                {t.receber}
+              </button>
+            ) : premio === 'recebido' ? (
+              <b>✓ {t.recebido}</b>
+            ) : (
+              <>
+                <progress max={meta} value={feito} aria-label={nomes[id](meta)} />
+                <b>
+                  {feito}/{meta}
+                </b>
+              </>
+            )}
           </li>
         ))}
       </ul>
+      {erroAoReceber && (
+        <p className={styles.erro} role="alert">
+          {erroAoReceber}
+        </p>
+      )}
+      {festa}
       <div className={styles.patrocinador}>
         <Bau tipo="patrocinador" aberto={resgatado} />
         <p>{resgatado ? t.feito : pronto ? t.patrocinador : t.faltam(lista.length - feitos)}</p>

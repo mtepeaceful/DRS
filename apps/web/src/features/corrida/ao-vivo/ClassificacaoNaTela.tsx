@@ -11,6 +11,7 @@ import {
   circuitoDaCorrida,
   VEICULO_PADRAO,
   VEICULOS,
+  semEletrico,
 } from '@drs/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { escolhaDeQualidade, nivelDo3d } from '../../garagem/nivel-do-3d';
@@ -119,6 +120,8 @@ const TEXTOS = {
     semTempoAinda: 'Você ainda não tem tempo nesta sessão',
     suaVolta: 'É a sua volta: solte a bateria na maior reta e freie no verde.',
     suaVoltaAutomatica: 'É a sua volta. A equipe cuida da bateria e da freada.',
+    suaVoltaDeKart: 'É a sua volta: freie no verde.',
+    suaVoltaAutomaticaDeKart: 'É a sua volta. A equipe cuida da freada.',
     outros: 'Os outros estão na pista.',
     // Narração
     inicio: [
@@ -196,6 +199,8 @@ const TEXTOS = {
     semTempoAinda: 'You have no time in this session yet',
     suaVolta: 'This is your lap: battery on the longest straight, brake on green.',
     suaVoltaAutomatica: 'This is your lap. The team handles the battery and the braking.',
+    suaVoltaDeKart: 'This is your lap: brake on green.',
+    suaVoltaAutomaticaDeKart: 'This is your lap. The team handles the braking.',
     outros: 'The others are on track.',
     inicio: [
       (cortados: number) => `Q1: two runs to set a time. The ${cortados} slowest are out.`,
@@ -305,6 +310,7 @@ export function ClassificacaoNaTela({
   const meuNome = apelido ? `@${apelido}` : t.voce;
   const locale = useLocale();
   const voce = corrida.voce ?? 0;
+  const kart = semEletrico(corrida.carros[voce]?.veiculo);
   // Na escala real, como a corrida (o mini-mapa usa o traçado cru).
   const pistaBase = pistaDoCircuito(corrida.circuito);
   const pista = pistaBase ? pistaEmEscalaReal(pistaBase) : null;
@@ -596,7 +602,7 @@ export function ClassificacaoNaTela({
           olhandoOsOutros.current = false;
           jogada.current =
             minhaVolta && !automaticaAgora.current
-              ? new VoltaJogada(corrida.circuito, minhaVolta)
+              ? new VoltaJogada(corrida.circuito, minhaVolta, kart)
               : null;
           const inicio = relogio.current;
           animacao.current = { inicio, sessao: naPista, ritmo: ritmoNaSala(naPista) };
@@ -1373,8 +1379,12 @@ export function ClassificacaoNaTela({
                   : fase === 'correndo'
                     ? minhaVez
                       ? automatica
-                        ? t.suaVoltaAutomatica
-                        : t.suaVolta
+                        ? kart
+                          ? t.suaVoltaAutomaticaDeKart
+                          : t.suaVoltaAutomatica
+                        : kart
+                          ? t.suaVoltaDeKart
+                          : t.suaVolta
                       : t.outros
                     : segundaChance
                       ? t.segundaChance(nomeDaSessao)

@@ -1,7 +1,7 @@
 import { RARIDADES, type Raridade } from './raridade.js';
 
 /**
- * O que muda só a aparência do carro: pinturas, acabamentos, adesivos e capacetes. É uma
+ * O que muda só a aparência: pinturas, acabamentos, adesivos, capacetes e o traje. É uma
  * lista só, para os baús, a garagem e o servidor falarem do mesmo item. A
  * posse fica no inventário (`colecao`: id → quantidade); aqui não há economia.
  *
@@ -15,6 +15,9 @@ export const CLASSES_DE_COSMETICO = [
   'decalque',
   'skin',
   'capacete',
+  'macacao',
+  'luva',
+  'cinto',
 ] as const;
 
 export type ClasseDeCosmetico = (typeof CLASSES_DE_COSMETICO)[number];
@@ -25,7 +28,16 @@ export interface Cosmetico {
   raridade: Raridade;
   /** Já é de todo mundo: não sai em baú. */
   gratis?: true;
+  /** Só do VIP: vem com a compra, nunca sai em baú. */
+  vip?: true;
 }
+
+/** O nível do VIP que traz cada item dele. */
+const NIVEL_DO_ITEM_VIP: Record<string, number> = {
+  'acabamento:perolado': 2,
+  'macacao:vip': 4,
+  'acabamento:diamantado': 5,
+};
 
 /** Os cosméticos que a pessoa ganhou: id → quantidade. */
 export type Colecao = Readonly<Record<string, number>>;
@@ -33,7 +45,7 @@ export type Colecao = Readonly<Record<string, number>>;
 /** O prêmio máximo dos baús. */
 export const COSMETICO_DO_SENNA = 'pintura:tributo-senna';
 
-type Lista = Partial<Record<Raridade | 'gratis', readonly string[]>>;
+type Lista = Partial<Record<Raridade | 'gratis' | 'vip', readonly string[]>>;
 
 const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
   acabamento: {
@@ -41,6 +53,7 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
     rara: ['metalico'],
     epica: ['cromado'],
     lendaria: ['iridescente'],
+    vip: ['perolado', 'diamantado'],
   },
   decalque: {
     gratis: ['listras', 'drs', 'estrela'],
@@ -87,15 +100,32 @@ const POR_CLASSE: Partial<Record<ClasseDeCosmetico, Lista>> = {
     epica: ['chamas', 'tubarao', 'circuito', 'caveira', 'dragao'],
     lendaria: ['galaxia', 'cromado', 'ouro', 'senna'],
   },
+  macacao: {
+    rara: ['vermelho', 'noturno', 'artico'],
+    epica: ['por-do-sol', 'carbono'],
+    lendaria: ['ouro'],
+    vip: ['vip'],
+  },
+  luva: {
+    rara: ['vermelha', 'azul', 'neon'],
+    epica: ['branca'],
+    lendaria: ['ouro'],
+  },
+  cinto: {
+    rara: ['vermelho', 'azul'],
+    epica: ['amarelo'],
+    lendaria: ['ouro'],
+  },
 };
 
 export const COSMETICOS: readonly Cosmetico[] = CLASSES_DE_COSMETICO.flatMap((classe) =>
-  (['gratis', ...RARIDADES] as const).flatMap((grupo) =>
+  (['gratis', ...RARIDADES, 'vip'] as const).flatMap((grupo) =>
     (POR_CLASSE[classe]?.[grupo] ?? []).map((nome): Cosmetico => ({
       id: `${classe}:${nome}`,
       classe,
-      raridade: grupo === 'gratis' ? 'comum' : grupo,
+      raridade: grupo === 'gratis' ? 'comum' : grupo === 'vip' ? 'lendaria' : grupo,
       ...(grupo === 'gratis' ? { gratis: true } : {}),
+      ...(grupo === 'vip' ? { vip: true } : {}),
     })),
   ),
 );
@@ -128,12 +158,22 @@ export function sortearCosmetico(
   raridade: Raridade,
   valor: number,
 ): { cosmetico: Cosmetico; repetida: boolean } | null {
-  const daRaridade = COSMETICOS.filter((item) => !item.gratis && item.raridade === raridade);
+  const daRaridade = COSMETICOS.filter(
+    (item) => !item.gratis && !item.vip && item.raridade === raridade,
+  );
   const novos = daRaridade.filter((item) => !temCosmetico(colecao, item.id));
   const lista = novos.length > 0 ? novos : daRaridade;
   const cosmetico = lista[Math.min(lista.length - 1, Math.floor(valor * lista.length))];
 
   return cosmetico ? { cosmetico, repetida: novos.length === 0 } : null;
+}
+
+/** A coleção com o que o VIP traz até esse nível (sem repetir o que já está nela). */
+export function comOsItensDoVip(colecao: Colecao | null | undefined, nivel: number): Colecao {
+  return COSMETICOS.filter(
+    (item) =>
+      item.vip && (NIVEL_DO_ITEM_VIP[item.id] ?? 1) <= nivel && !temCosmetico(colecao, item.id),
+  ).reduce<Colecao>((atual, { id }) => ganharCosmetico(atual, id), { ...colecao });
 }
 
 /** A coleção com mais uma unidade do item (sem mudar a original). */

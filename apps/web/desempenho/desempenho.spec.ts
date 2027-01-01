@@ -60,7 +60,7 @@ test('o carro 3D aparece rápido, sem violar a CSP e sem congelar na troca de eq
   page,
 }) => {
   const violacoes = await vigiarPagina(page);
-  await page.goto('/garagem');
+  await page.goto('/garagem?montar=1');
 
   const palco = page.locator('main [role=group][data-foto-do-carro]');
 

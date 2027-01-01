@@ -17,7 +17,7 @@ describe('Menu do celular', () => {
       expect(painel.getByRole('heading', { name: new RegExp(grupo) })).toBeInTheDocument();
     }
     expect(painel.getByRole('link', { name: /^Início/ })).toHaveAttribute('href', '/');
-    expect(painel.getByRole('link', { name: /^Garagem com peças/ })).toHaveAttribute(
+    expect(painel.getByRole('link', { name: /^Minha garagem/ })).toHaveAttribute(
       'href',
       '/garagem',
     );

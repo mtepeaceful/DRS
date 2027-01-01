@@ -105,9 +105,9 @@ describe('carros da coleção', () => {
   it('o carro do Senna vai para o perfil num toque e diz quando dá para pilotar', async () => {
     desfazer = comModelo('senna-lotus-98t', 'senna-fw16');
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
-    const carros = await screen.findByRole('region', { name: 'Carros' });
+    const carros = await screen.findByRole('region', { name: 'Carros históricos' });
     const lotus = within(carros).getByText('Lotus 98T do Senna').closest('li') as HTMLElement;
     expect(lotus).toHaveTextContent('Exponha no perfil agora — alcance o Rank F1 para pilotar!');
     const williams = within(carros).getByText('Williams FW16 do Senna').closest('li');
@@ -119,11 +119,39 @@ describe('carros da coleção', () => {
     expect(garagem.vagas[0]).toMatchObject({ carro: LOTUS });
   });
 
+  it('com outro carro no perfil, pergunta antes de trocar e mostra a vaga de quem está guardado', async () => {
+    desfazer = comModelo('senna-lotus-98t');
+    garagem = { vagas: [montado(KART), null], exposto: 0 };
+    entrar();
+    const { usuario } = renderizar('/colecao');
+
+    const carros = await screen.findByRole('region', { name: 'Carros históricos' });
+    const lotus = within(carros).getByText('Lotus 98T do Senna').closest('li') as HTMLElement;
+    await usuario.click(within(lotus).getByRole('button', { name: /Expor no perfil/ }));
+    const janela = await screen.findByRole('dialog', {
+      name: 'Mostrar Lotus 98T do Senna no seu perfil?',
+    });
+    await usuario.click(within(janela).getByRole('button', { name: 'Cancelar' }));
+    expect(garagem.exposto).toBe(0);
+    expect(garagem.vagas[1]).toBeNull();
+
+    await usuario.click(within(lotus).getByRole('button', { name: /Expor no perfil/ }));
+    await usuario.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Mostrar no perfil' }),
+    );
+    expect(await within(lotus).findByText('✓ No seu perfil')).toBeVisible();
+    expect(garagem.exposto).toBe(1);
+    expect(within(lotus).getByRole('link', { name: /Na garagem · Vaga 2/ })).toHaveAttribute(
+      'href',
+      '/garagem#vaga-2',
+    );
+  });
+
   it('personalizar guarda o carro numa vaga e abre o editor, sem mexer no perfil', async () => {
     desfazer = comModelo('senna-lotus-98t');
     garagem = { vagas: [montado(KART), null], exposto: 0 };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
     await usuario.click(
       await screen.findByRole('button', { name: 'Personalizar: Lotus 98T do Senna' }),
@@ -143,7 +171,7 @@ describe('carros da coleção', () => {
       exposto: 0,
     };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
     await usuario.click(
       await screen.findByRole('button', { name: 'Personalizar: Lotus 98T do Senna' }),
@@ -173,7 +201,7 @@ describe('carros da coleção', () => {
     desfazer = comModelo('senna-mp4-5', 'senna-fw16', 'historico-rb19');
     carteira.inventario.colecao = { 'projeto:senna-lotus-98t': 4 };
     entrar();
-    renderizar('/oficina');
+    renderizar('/colecao');
 
     const chances = await screen.findByRole('list', { name: 'Chance de carro por tentativa' });
     expect(within(chances).getByText('3%')).toBeVisible();
@@ -187,9 +215,9 @@ describe('carros da coleção', () => {
   it('sem modelo pronto, o carro não aparece', async () => {
     desfazer = trocarModelos(['senna-lotus-98t'], false);
     entrar();
-    renderizar('/oficina');
+    renderizar('/colecao');
 
-    expect(await screen.findByRole('heading', { name: 'Prêmios garantidos' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Coleção' })).toBeVisible();
     expect(screen.queryByText(/Lotus 98T/)).toBeNull();
   });
 
@@ -202,7 +230,7 @@ describe('carros da coleção', () => {
     entrar();
     const { usuario } = renderizar('/garagem');
 
-    const minha = await screen.findByRole('region', { name: 'Minha garagem' });
+    const minha = await screen.findByRole('region', { name: 'Seus carros' });
     const segundo = (await within(minha).findByText(/Kart 2/)).closest('li') as HTMLElement;
     expect(within(minha).getAllByText(/Corre por você · Kart/)).toHaveLength(1);
     expect(within(minha).getByText('33 vagas livres')).toBeVisible();
@@ -219,7 +247,7 @@ describe('carros da coleção', () => {
     carteira = { ...carteira, pontos: 1500 };
     garagem = { vagas: [montado(KART), null], exposto: 0 };
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/colecao');
 
     await usuario.click(
       await screen.findByRole('button', { name: 'Correr com ele: Lotus 98T do Senna' }),

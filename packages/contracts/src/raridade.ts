@@ -3,8 +3,7 @@ import { z } from 'zod';
 /**
  * A raridade das peças e as tabelas dos baús. Cada peça paga da garagem é uma
  * carta, e a carta tem raridade. Raridade maior aumenta o lado bom da peça
- * (o lado ruim fica igual) e custa mais no teto de gastos: um carro todo
- * mítico não cabe, então escolher onde pôr a mítica é o jogo.
+ * (o lado ruim fica igual).
  */
 
 export const RARIDADES = ['comum', 'rara', 'epica', 'lendaria', 'mitica'] as const;
@@ -14,8 +13,6 @@ export type Raridade = (typeof RARIDADES)[number];
 export interface DadosDaRaridade {
   /** Multiplica o lado bom da peça (os números positivos). */
   efeito: number;
-  /** Quanto a carta soma no teto de gastos (US$ mi). */
-  teto: number;
   /** Cartas que a repetida desta raridade soma na peça (a maestria pede cartas). */
   copias: number;
   /** Fragmentos que a repetida vira quando a peça já está no nível máximo (e na venda). */
@@ -23,11 +20,11 @@ export interface DadosDaRaridade {
 }
 
 export const DADOS_DA_RARIDADE: Record<Raridade, DadosDaRaridade> = {
-  comum: { efeito: 1, teto: 0, copias: 1, repetida: 10 },
-  rara: { efeito: 1.15, teto: 0.5, copias: 2, repetida: 25 },
-  epica: { efeito: 1.3, teto: 1, copias: 5, repetida: 60 },
-  lendaria: { efeito: 1.45, teto: 1.5, copias: 12, repetida: 150 },
-  mitica: { efeito: 1.6, teto: 2, copias: 30, repetida: 400 },
+  comum: { efeito: 1, copias: 1, repetida: 10 },
+  rara: { efeito: 1.15, copias: 2, repetida: 25 },
+  epica: { efeito: 1.3, copias: 5, repetida: 60 },
+  lendaria: { efeito: 1.45, copias: 12, repetida: 150 },
+  mitica: { efeito: 1.6, copias: 30, repetida: 400 },
 };
 
 export function indiceDaRaridade(raridade: Raridade) {
@@ -68,8 +65,23 @@ export interface RegraDoBau {
   primeira?: Record<Raridade, number>;
 }
 
-const CHANCES_COMUNS = { comum: 0.8, rara: 0.18, epica: 0.02, lendaria: 0, mitica: 0 };
-const CHANCES_DE_OURO = { comum: 0.5, rara: 0.4, epica: 0.09, lendaria: 0.01, mitica: 0 };
+/** As caixas giratórias: um giro traz um item na hora. As regras ficam em giros.ts. */
+export const NIVEIS_DE_GIRO = ['normal', 'ouro', 'diamante'] as const;
+
+export type NivelDeGiro = (typeof NIVEIS_DE_GIRO)[number];
+
+/** De onde veio o que está abrindo: um baú ou uma leva de giros. */
+export const ORIGENS_DA_ABERTURA = [
+  ...BAUS,
+  'giro-normal',
+  'giro-ouro',
+  'giro-diamante',
+] as const satisfies readonly (Bau | `giro-${NivelDeGiro}`)[];
+
+export type OrigemDaAbertura = (typeof ORIGENS_DA_ABERTURA)[number];
+
+export const CHANCES_COMUNS = { comum: 0.8, rara: 0.18, epica: 0.02, lendaria: 0, mitica: 0 };
+export const CHANCES_DE_OURO = { comum: 0.5, rara: 0.4, epica: 0.09, lendaria: 0.01, mitica: 0 };
 
 export const REGRAS_DOS_BAUS: Record<Bau, RegraDoBau> = {
   diario: { cartas: 3, chances: CHANCES_COMUNS },
@@ -122,7 +134,7 @@ export type BauDTO = z.infer<typeof bauSchema>;
 export const oficinaSchema = z.object({
   /** A maior raridade de cada peça que a pessoa tem (sem a chave: comum). */
   raridades: z.record(chave, z.enum(RARIDADES)),
-  /** A raridade escolhida para correr, quando é menor que a maior (para caber no teto). */
+  /** De quando havia teto de gastos e dava para correr com uma raridade menor. Não vale mais. */
   emUso: z.record(chave, z.enum(RARIDADES)),
   /** Cartas juntas de cada peça para o próximo nível de maestria (sem a chave: nenhuma). */
   cartas: z.record(chave, z.number().int().min(0)).optional(),
@@ -141,6 +153,19 @@ export const oficinaSchema = z.object({
     projeto: z.number().int().min(0).optional(),
   }),
   abertos: z.number().int().min(0),
+  /** Os giros (sem isto: nunca girou). */
+  giros: z
+    .object({
+      /** Giros desde a última garantia de cada nível. */
+      normal: z.number().int().min(0),
+      ouro: z.number().int().min(0),
+      diamante: z.number().int().min(0),
+      /** Giros de diamante a caminho do próximo troféu. */
+      paraOTrofeu: z.number().int().min(0),
+      /** Créditos em giros que ainda não completaram um passo da garantia mítica. */
+      gasto: z.number().int().min(0),
+    })
+    .optional(),
   /** As cartas que já passaram pela mão: `categoria:peça:raridade`. */
   album: z.array(z.string().max(80)).max(400),
 });
@@ -160,9 +185,9 @@ export function oficinaVazia(dia = ''): OficinaDTO {
   };
 }
 
-/** A raridade que corre com a peça (a escolhida, ou a maior). */
-export function raridadeEmUso(oficina: OficinaDTO | undefined | null, chaveDaPeca: string) {
-  return oficina?.emUso[chaveDaPeca] ?? oficina?.raridades[chaveDaPeca] ?? 'comum';
+/** A raridade da peça: corre sempre a maior que a pessoa tem. */
+export function raridadeDaPeca(oficina: OficinaDTO | undefined | null, chaveDaPeca: string) {
+  return oficina?.raridades[chaveDaPeca] ?? 'comum';
 }
 
 /**

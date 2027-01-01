@@ -284,7 +284,9 @@ export function CorridaPage() {
   const campeoes = useQuery({ ...campeoesDaCarreira, enabled: modo === 'carreira' }).data;
   const criarCarreira = useCriarCarreira();
   const atualizarTemporada = useAtualizarTemporada();
-  const carreiraAtiva = carreira && !carreira.terminada ? carreira : null;
+  /** Recomeçar volta à tela do começo: dá para trocar o carro e a divisão. */
+  const [recomecando, setRecomecando] = useState(false);
+  const carreiraAtiva = carreira && !carreira.terminada && !recomecando ? carreira : null;
   // Na semana e na carreira, a pista (e o clima da semana) vêm prontos.
   const pistaDoModo =
     modo === 'semana'
@@ -484,8 +486,13 @@ export function CorridaPage() {
             </div>
           )
         }
+        recomecando={recomecando}
+        aoRecomecar={setRecomecando}
         aoComecar={(recomecar, divisao) =>
-          criarCarreira.mutate({ vaga: vagaEscolhida, recomecar, divisao })
+          criarCarreira.mutate(
+            { vaga: vagaEscolhida, recomecar, divisao },
+            { onSuccess: () => setRecomecando(false) },
+          )
         }
       />
       {criarCarreira.isError && (
@@ -916,7 +923,7 @@ export function CorridaPage() {
                     </button>
                   )}
                   {conectado && (
-                    <Link to="/garagem" className={botao.secundario}>
+                    <Link to="/garagem?montar=1" className={botao.secundario}>
                       {t.garagem}
                     </Link>
                   )}

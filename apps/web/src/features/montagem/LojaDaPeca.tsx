@@ -7,7 +7,7 @@ import {
   oficinaDe,
   pecaGratis,
   pedidoDaMaestria,
-  raridadeEmUso,
+  raridadeDaPeca,
   precoDaPeca,
   type RegraDaPeca,
   valorDoItem,
@@ -43,7 +43,7 @@ const TEXTOS = {
     simVender: (valor: string) => `Vender por ${valor}`,
     faltamCartas: (n: number) =>
       n === 1 ? 'Falta 1 carta para melhorar' : `Faltam ${n} cartas para melhorar`,
-    oficina: 'Ver em Peças e baús',
+    oficina: 'Ver em Peças',
   },
   en: {
     preco: (valor: string) => `Price: ${valor}`,
@@ -65,7 +65,7 @@ const TEXTOS = {
     simEvoluir: (valor: string) => `Upgrade for ${valor}`,
     simVender: (valor: string) => `Sell for ${valor}`,
     faltamCartas: (n: number) => (n === 1 ? '1 card to upgrade' : `${n} cards to upgrade`),
-    oficina: 'See in Parts and crates',
+    oficina: 'See in Parts',
   },
 };
 
@@ -106,7 +106,7 @@ export function LojaDaPeca({ categoria, peca, nome, carteira }: Props) {
   const chave = chaveDaPeca(categoria, peca.id);
   const nivel = carteira.inventario.pecas[chave];
   const oficina = oficinaDe(carteira.inventario);
-  const raridade = raridadeEmUso(oficina, chave);
+  const raridade = raridadeDaPeca(oficina, chave);
   // Melhorar pede cartas da peça, que saem nos baús e na loja do dia.
   const faltam = carteira.godMode ? 0 : (pedidoDaMaestria(carteira.inventario, chave)?.faltam ?? 0);
   const venda = valorDoItem(carteira.inventario, { chave, repetidas: 0, inteira: true });

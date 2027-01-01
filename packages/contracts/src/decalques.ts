@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Colecao, cosmeticoPorId, temCosmetico } from './cosmeticos.js';
+import { trajeDeTexto, trajeParaTexto } from './traje.js';
 import {
   type AcabamentoDaSuaPintura,
   ACABAMENTOS_DA_SUA_PINTURA,
@@ -67,6 +68,7 @@ export function cosmeticosDoCarro(carro: {
   pintura: string | null;
   decalques?: DecalquesDTO | undefined;
   capacete?: string | null | undefined;
+  traje?: string | null | undefined;
 }) {
   const sua = suaPinturaDeTexto(carro.pintura);
   const usados = [
@@ -76,6 +78,7 @@ export function cosmeticosDoCarro(carro: {
       acabamento && `acabamento:${acabamento}`,
     ]),
     carro.capacete && `capacete:${carro.capacete}`,
+    ...Object.entries(trajeDeTexto(carro.traje)).map(([peca, nome]) => `${peca}:${nome}`),
   ];
 
   return [...new Set(usados.filter((id): id is string => Boolean(id)))];
@@ -99,6 +102,7 @@ export function soComOQueTem<
     pintura: string | null;
     decalques?: DecalquesDTO | undefined;
     capacete?: string | undefined;
+    traje?: string | undefined;
   },
 >(carro: T, colecao: Colecao | null | undefined): T {
   if (cosmeticosQueFaltam(carro, colecao).length === 0) return carro;
@@ -122,12 +126,20 @@ export function soComOQueTem<
       ),
   };
 
-  const { capacete, ...resto } = carro;
+  const { capacete, traje, ...resto } = carro;
+  const meuTraje = trajeParaTexto(
+    Object.fromEntries(
+      Object.entries(trajeDeTexto(traje)).filter(([peca, nome]) =>
+        temCosmetico(colecao, `${peca}:${nome}`),
+      ),
+    ),
+  );
   return {
     ...(resto as T),
     pintura,
     ...(decalques ? { decalques } : {}),
     ...(capacete && temCosmetico(colecao, `capacete:${capacete}`) ? { capacete } : {}),
+    ...(meuTraje ? { traje: meuTraje } : {}),
   };
 }
 

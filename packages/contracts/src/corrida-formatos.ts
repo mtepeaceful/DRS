@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { textoDoCapaceteSchema } from './capacete.js';
+import { textoDoTrajeSchema } from './traje.js';
 import { CLIMAS, type EscolhaDeClima, ESCOLHAS_DE_CLIMA } from './corrida-clima.js';
 import {
   BANDEIRAS_DA_CORRIDA,
@@ -92,6 +93,7 @@ export interface CarroNaLargada {
   kit?: string | undefined;
   /** O capacete do piloto (veja capacete.ts), também só para a tela. */
   capacete?: string | undefined;
+  traje?: string | undefined;
   /** O veículo especial (kart, carro histórico). Sem ele: o F1 de 2026 da equipe. Só para a tela. */
   veiculo?: VeiculoId | undefined;
   /**
@@ -116,6 +118,7 @@ export const carroNaLargadaSchema = z.object({
   adesivos: textoDosDecalquesSchema.optional(),
   kit: textoDoKitSchema.optional(),
   capacete: textoDoCapaceteSchema.optional(),
+  traje: textoDoTrajeSchema.optional(),
   modificadores: modificadoresSchema.optional(),
 });
 
@@ -128,6 +131,11 @@ export const estadoDoCarroSchema = z.object({
   desgaste: z.number().int(),
   /** Bateria, em %. */
   bateria: z.number().int(),
+  /**
+   * O que resta no tanque, em % (versões 34 e 35). Quem tem este campo e corre de
+   * kart não tem bateria: ela fica em 100.
+   */
+  combustivel: z.number().int().min(0).max(100).optional(),
   boosts: z.number().int(),
   /** Quanto o boost já recarregou, em % (100 = pronto). Só nas corridas com recarga. */
   recargaDoBoost: z.number().int().min(0).max(100).optional(),
@@ -171,6 +179,7 @@ export const TIPOS_DE_EVENTO_AO_VIVO = [
   'ultrapassagem',
   'parada',
   'bateria',
+  'combustivel',
   'quebra',
   'chuva',
   'chuva-vem',
@@ -291,6 +300,7 @@ export const carroNaTelaSchema = z.object({
   /** As peças trocadas do veículo (texto de kitParaTexto). */
   kit: textoDoKitSchema.optional(),
   capacete: textoDoCapaceteSchema.optional(),
+  traje: textoDoTrajeSchema.optional(),
   /** O veículo especial (sem: o F1 de 2026 da equipe). */
   veiculo: z.enum(VEICULOS_IDS).optional(),
   /** A nota dos mecânicos (o ritmo do Pit Pop). */
@@ -374,6 +384,7 @@ export function carroNaTela(carro: CarroNaLargada, dono: string | null): CarroNa
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
     ...(carro.kit ? { kit: carro.kit } : {}),
     ...(carro.capacete ? { capacete: carro.capacete } : {}),
+    ...(carro.traje ? { traje: carro.traje } : {}),
     ...(carro.veiculo ? { veiculo: carro.veiculo } : {}),
     ...(carro.mecanicos === undefined ? {} : { mecanicos: Math.round(carro.mecanicos) }),
     ficha: {
@@ -490,6 +501,12 @@ export interface PedidoDaCorridaAoVivo {
    * trocavam o pneu furado na mesma volta).
    */
   pitCompleto?: boolean | undefined;
+  /**
+   * Tanque único, sem reabastecer (com o pit lane completo): o modo do motor gasta
+   * mais ou menos combustível, e quem fica sem perde ritmo. O kart não tem bateria nem
+   * Overtake: só o tanque (padrão: sim; as versões até 33 não têm combustível).
+   */
+  combustivel?: boolean | undefined;
   /**
    * Os carros de quem joga, pelo índice: sem ordens por algumas voltas, eles
    * caem para o fundo (sem isto, como nas versões até 27, ninguém cai).

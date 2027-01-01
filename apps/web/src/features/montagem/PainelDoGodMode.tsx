@@ -11,7 +11,6 @@ import {
   montagemAleatoria,
   montagemMaxima,
   notaGeral,
-  orcamento,
 } from './catalogo';
 import { ATRIBUTOS_EN } from './catalogo.en';
 import styles from './MontagemPage.module.css';
@@ -27,8 +26,6 @@ const TEXTOS = {
     peloCarro: 'pelas peças',
     valor: (nome: string, valor: number) => `${nome}, ${valor} de 100`,
     nota: 'Nota sem limite',
-    gasto: (gasto: number, teto: number) => `US$ ${gasto} mi de ${teto} mi`,
-    teto: 'Gasto',
     nivel: (nivel: number) =>
       `Tecnologia da base: nível ${nivel} (ignorado). Qualquer peça entra, e cada número pode ir de 0 a 100 à mão.`,
   },
@@ -42,8 +39,6 @@ const TEXTOS = {
     peloCarro: 'from parts',
     valor: (nome: string, valor: number) => `${nome}, ${valor} of 100`,
     nota: 'Uncapped rating',
-    gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
-    teto: 'Spend',
     nivel: (nivel: number) =>
       `Base technology: level ${nivel} (ignored). Any part fits, and every number can be set from 0 to 100 by hand.`,
   },
@@ -64,7 +59,6 @@ export function PainelDoGodMode({ equipe, montagem, ajustes, aoAplicar }: Props)
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const crus = atributosCrus(equipe, montagem, true, ajustes);
-  const { gasto, teto } = orcamento(montagem);
   const temAjuste = Object.keys(ajustes).length > 0;
 
   return (
@@ -133,10 +127,6 @@ export function PainelDoGodMode({ equipe, montagem, ajustes, aoAplicar }: Props)
         <div>
           <dt>{t.nota}</dt>
           <dd>{notaGeral(crus)}</dd>
-        </div>
-        <div>
-          <dt>{t.teto}</dt>
-          <dd>{t.gasto(gasto, teto)}</dd>
         </div>
       </dl>
       <p className={styles.dica}>{t.nivel(equipe.tecnologia)}</p>

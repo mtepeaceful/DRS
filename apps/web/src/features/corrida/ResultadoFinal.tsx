@@ -3,11 +3,12 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
-import { nomeDaDivisao, textoDoContrato } from '../jornada/textos';
+import { nomeDaDivisao } from '../jornada/textos';
 import { formatarCreditos } from '../montagem/loja';
 import { BauDaCorrida, RodagemNoFim } from '../oficina/OficinaNoFim';
 import { useChegada } from './ao-vivo/chegada';
 import { ContarAte } from './ContarAte';
+import { ParaReceber } from '../premios/ParaReceber';
 import { Recompensas } from './Recompensas';
 import { SubiuDeLiga } from './SubiuDeLiga';
 import styles from './Corrida.module.css';
@@ -56,7 +57,6 @@ const TEXTOS = {
     promocaoGanha: 'Meta batida: o próximo GP é a corrida de promoção!',
     promovido: (divisao: string) => `Promovido para a ${divisao}!`,
     naoSubiu: 'Faltou o pódio (ou a meta de pontos) para subir de divisão.',
-    contrato: (texto: string) => `Contrato cumprido: ${texto}.`,
     duelo: (venceu: boolean, nome: string, v: number, d: number) =>
       `${venceu ? 'Você venceu' : 'Você perdeu'} o duelo com ${nome}: ${v} × ${d} no mês.`,
     premioDoRival: 'Mês do rival fechado na frente!',
@@ -104,7 +104,6 @@ const TEXTOS = {
     promocaoGanha: 'Target hit: the next GP is the promotion race!',
     promovido: (divisao: string) => `Promoted to ${divisao}!`,
     naoSubiu: 'You missed the podium (or the points target) to move up.',
-    contrato: (texto: string) => `Contract done: ${texto}.`,
     duelo: (venceu: boolean, nome: string, v: number, d: number) =>
       `${venceu ? 'You won' : 'You lost'} the duel with ${nome}: ${v} × ${d} this month.`,
     premioDoRival: 'Rival month closed ahead!',
@@ -162,12 +161,9 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
     ganhou > 0 && manchete !== t.ganhouPosicoes(ganhou) ? t.ganhouPosicoes(ganhou) : null,
     bateu && manchete !== t.naFrenteDe(bateu) ? t.naFrenteDe(bateu) : null,
   ].filter(Boolean);
-  // Um total só, com tudo o que a corrida pagou.
+  // Um total só, com tudo o que a corrida pagou (missões e contratos ficam para receber).
   const creditos =
-    fim.creditosGanhos +
-    (fim.recompensas?.creditos ?? 0) +
-    (fim.jornada?.contratos.reduce((soma, contrato) => soma + contrato.creditos, 0) ?? 0) +
-    (fim.jornada?.premioDoRival ?? 0);
+    fim.creditosGanhos + (fim.recompensas?.creditos ?? 0) + (fim.jornada?.premioDoRival ?? 0);
   const bom = !abandonou && (venceu || fim.posicao <= 10 || ganhou > 0);
 
   return (
@@ -254,13 +250,9 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           {fim.carreira.promocao === 'falhou' && <p>{t.naoSubiu}</p>}
         </div>
       )}
-      {comPremio && fim.jornada && (
+      {comPremio && <ParaReceber rival={fim.jornada?.rival?.nome ?? null} />}
+      {comPremio && (fim.jornada?.rival || fim.jornada?.premioDoRival) && (
         <div className={styles.placar}>
-          {fim.jornada.contratos.map((contrato) => (
-            <p key={contrato.id}>
-              ✅ {t.contrato(textoDoContrato(contrato, idioma, fim.jornada?.rival?.nome ?? null))}
-            </p>
-          ))}
           {fim.jornada.rival && (
             <p>
               {t.duelo(

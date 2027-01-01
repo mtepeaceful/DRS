@@ -17,7 +17,7 @@ export function PilotoDaLargada({ carteira }: { carteira: CarteiraDTO }) {
   return (
     <p className={styles.detalhe}>
       {t.piloto} <strong>{nomes.join(' + ') || t.nenhum}</strong>{' '}
-      <Link to="/oficina?aba=pilotos" className={styles.link}>
+      <Link to="/meu-piloto" className={styles.link}>
         {t.trocar} →
       </Link>
     </p>

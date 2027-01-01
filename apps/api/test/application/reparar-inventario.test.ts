@@ -45,7 +45,7 @@ describe('lerInventario', () => {
     expect(lerInventario(estragado('pecas.motor:a', null)).inventario).toEqual(com(1));
   });
 
-  it('um baú estragado sai sozinho, e a vaga estragada fica livre', () => {
+  it('um baú estragado sai sozinho, na oficina e na corrida', () => {
     const baus = [
       { tipo: 'dia', dia: '1' },
       { tipo: 'sumiu', dia: '2' },
@@ -64,7 +64,6 @@ describe('lerInventario', () => {
       vaga,
       null,
       null,
-      null,
     ]);
   });
 
@@ -80,7 +79,7 @@ describe('lerInventario', () => {
     ['oficina.baus', Array.from({ length: 90 }, () => ({ tipo: 'dia', dia: '' }))],
     ['oficina.album', { 0: 'a' }],
     ['diario', []],
-    ['diario.vagas', []],
+    ['diario.vagas', 'x'],
     ['diario.loja', { dia: '1', ofertas: [{ id: 'a' }] }],
     ['diario.checkIn.dia', 40],
     ['colecao', 'x'],

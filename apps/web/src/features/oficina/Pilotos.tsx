@@ -4,9 +4,7 @@ import {
   type GiroDTO,
   type IdDaHabilidade,
   NIVEL_MAXIMO_DO_TOKEN,
-  nivelQueLibera,
   pilotoDe,
-  slotsDoNivel,
   slotsDoPiloto,
   TOKENS,
   type TokenDePiloto,
@@ -31,7 +29,7 @@ const TEXTOS = {
     trofeus: (n: number) => (n === 1 ? '1 troféu' : `${n} troféus`),
     girar: 'Girar',
     custo: '1 troféu',
-    onde: 'Troféus só servem para a roleta. Ganhe em corridas, a cada nível, no evento da semana e no baú diamante.',
+    onde: 'Troféus só servem para a roleta. Ganhe em corridas, a cada nível, no evento da semana e a cada 10 giros diamante.',
     chances: 'Chances',
     pilotos: 'Pilotos',
     nivel: (n: number) => `Nível ${n}`,
@@ -51,7 +49,7 @@ const TEXTOS = {
     trofeus: (n: number) => (n === 1 ? '1 trophy' : `${n} trophies`),
     girar: 'Spin',
     custo: '1 trophy',
-    onde: 'Trophies are only for the wheel. Earn them in races, on every level up, in the weekly event and in the diamond crate.',
+    onde: 'Trophies are only for the wheel. Earn them in races, on every level up, in the weekly event and with every 10 diamond spins.',
     chances: 'Odds',
     pilotos: 'Drivers',
     nivel: (n: number) => `Level ${n}`,
@@ -108,11 +106,7 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
   const locale = useLocale();
   const piloto = pilotoDe(carteira.inventario);
   const progresso = useProgresso(true).data;
-  const abertos = slotsDoNivel(nivelQueLibera(carteira.godMode, progresso?.nivel ?? 1));
   const slots = slotsDoPiloto(piloto);
-  /** O slot que recebe o próximo token: o tocado ou, sem toque, o primeiro vazio. */
-  const [tocado, setTocado] = useState<number | null>(null);
-  const alvo = tocado ?? Math.max(0, slots.slice(0, abertos).indexOf(null));
   /** Primeiro os que a pessoa tem; em cada grupo, do mais raro ao mais comum. */
   const naOrdem = TOKENS.toReversed().sort(
     (a, b) => Number(b.id in piloto.tokens) - Number(a.id in piloto.tokens),
@@ -128,19 +122,11 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
         aoAgir={aoAgir}
       />
       <div className={styles.meio}>
-        <SlotsDoPiloto
-          carteira={carteira}
-          progresso={progresso}
-          ocupado={ocupado}
-          aoAgir={aoAgir}
-          escolhido={alvo}
-          aoEscolher={setTocado}
-        />
+        <SlotsDoPiloto carteira={carteira} ocupado={ocupado} aoAgir={aoAgir} />
         <ul className={styles.tokens} aria-label={t.pilotos}>
           {naOrdem.map((token) => {
             const nivel = piloto.tokens[token.id];
-            const slot = slots.indexOf(token.id);
-            const usando = slot !== -1;
+            const usando = slots.includes(token.id);
             return (
               <li
                 key={token.id}
@@ -169,14 +155,9 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
                     aria-pressed={usando}
                     aria-label={`${usando ? t.usando : t.usar}: ${token.nome}`}
                     disabled={ocupado}
-                    onClick={() => {
-                      setTocado(null);
-                      aoAgir(
-                        usando
-                          ? { acao: 'token', token: null, slot }
-                          : { acao: 'token', token: token.id, slot: alvo },
-                      );
-                    }}
+                    onClick={() =>
+                      aoAgir({ acao: 'token', token: usando ? null : token.id, slot: 0 })
+                    }
                   >
                     {usando ? t.usando : t.usar}
                   </button>

@@ -7,7 +7,6 @@ import {
   indiceDaRaridade,
   type ItemDaVendaDTO,
   oficinaDe,
-  RARIDADES_DA_AUTOVENDA,
   valorDoItem,
 } from '@drs/contracts';
 import { type CSSProperties, useState } from 'react';
@@ -26,6 +25,7 @@ import {
 } from './cartas';
 import styles from './Inventario.module.css';
 import oficina from './Oficina.module.css';
+import { VendaAutomatica } from './VendaAutomatica';
 
 const TEXTOS = {
   pt: {
@@ -55,9 +55,6 @@ const TEXTOS = {
     pergunta: (n: number) => (n === 1 ? 'Vender esta peça?' : `Vender ${n} peças?`),
     perde: (valor: string) => `Você recebe ${valor}. O nível e as repetidas vão junto.`,
     sim: (valor: string) => `Vender por ${valor}`,
-    auto: 'Venda automática',
-    autoDica: 'O que você marcar é vendido assim que sai do baú. Peça inédita sempre fica.',
-    guardar: 'Guardar as repetidas das peças dos meus carros',
   },
   en: {
     titulo: 'Inventory',
@@ -86,10 +83,6 @@ const TEXTOS = {
     pergunta: (n: number) => (n === 1 ? 'Sell this part?' : `Sell ${n} parts?`),
     perde: (valor: string) => `You get ${valor}. Its level and spares go too.`,
     sim: (valor: string) => `Sell for ${valor}`,
-    auto: 'Auto-sell',
-    autoDica:
-      'What you tick is sold as soon as it leaves the crate. A first-time part always stays.',
-    guardar: 'Keep spares of the parts on my cars',
   },
 };
 
@@ -113,8 +106,8 @@ interface Props {
 }
 
 /** Quanto mais alto, melhor: a raridade manda e o nível desempata. */
-function forca({ maior, nivel = 0 }: Item) {
-  return indiceDaRaridade(maior) * 10 + nivel;
+function forca({ raridade, nivel = 0 }: Item) {
+  return indiceDaRaridade(raridade) * 10 + nivel;
 }
 
 const COMPARAR: Record<Ordem, (a: Item, b: Item) => number> = {
@@ -255,12 +248,12 @@ export function Inventario({
           <p className={oficina.vazio}>{t.vazio}</p>
         ) : (
           <ul className={styles.itens}>
-            {visiveis.map(({ chave, categoria, peca, nivel, maior, repetidas, emUso }) => (
+            {visiveis.map(({ chave, categoria, peca, nivel, raridade, repetidas, emUso }) => (
               <li key={chave}>
                 <button
                   type="button"
                   className={styles.item}
-                  style={{ '--r': CORES_DAS_RARIDADES[maior] } as CSSProperties}
+                  style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
                   aria-pressed={marcadas.has(chave)}
                   onClick={() => alternar(chave)}
                 >
@@ -276,7 +269,7 @@ export function Inventario({
                     <small>{nomeDaCategoria(categoria, idioma)}</small>
                     <strong>{nomeDaPeca(categoria, peca.id, idioma)}</strong>
                     <span>
-                      <em>{NOMES_DAS_RARIDADES[idioma][maior]}</em> · {t.nivel(nivel ?? 1)}
+                      <em>{NOMES_DAS_RARIDADES[idioma][raridade]}</em> · {t.nivel(nivel ?? 1)}
                     </span>
                   </span>
                 </button>
@@ -358,7 +351,7 @@ export function Inventario({
           </div>
         )}
 
-        <Autovenda
+        <VendaAutomatica
           autovenda={autovendaDe(inventario)}
           ocupado={ocupado}
           aoMudar={aoMudarAutovenda}
@@ -366,60 +359,5 @@ export function Inventario({
       </aside>
       {janela}
     </>
-  );
-}
-
-/** As raridades que se vendem sozinhas ao sair do baú. Desligada até a pessoa marcar alguma. */
-function Autovenda({
-  autovenda,
-  ocupado,
-  aoMudar,
-}: {
-  autovenda: AutovendaDTO;
-  ocupado: boolean;
-  aoMudar: (autovenda: AutovendaDTO) => void;
-}) {
-  const t = useTextos(TEXTOS);
-  const idioma = useIdioma();
-  const { raridades, guardarDosCarros } = autovenda;
-
-  return (
-    <fieldset className={styles.auto} data-ligada={raridades.length > 0 || undefined}>
-      <legend>{t.auto}</legend>
-      <div>
-        {RARIDADES_DA_AUTOVENDA.map((raridade) => {
-          const ligada = raridades.includes(raridade);
-          return (
-            <button
-              key={raridade}
-              type="button"
-              style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
-              aria-pressed={ligada}
-              disabled={ocupado}
-              onClick={() =>
-                aoMudar({
-                  guardarDosCarros,
-                  raridades: ligada
-                    ? raridades.filter((outra) => outra !== raridade)
-                    : [...raridades, raridade],
-                })
-              }
-            >
-              {NOMES_DAS_RARIDADES[idioma][raridade]}
-            </button>
-          );
-        })}
-      </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={guardarDosCarros}
-          disabled={ocupado}
-          onChange={(evento) => aoMudar({ raridades, guardarDosCarros: evento.target.checked })}
-        />
-        {t.guardar}
-      </label>
-      <small>{t.autoDica}</small>
-    </fieldset>
   );
 }

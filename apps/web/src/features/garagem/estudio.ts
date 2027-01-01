@@ -114,3 +114,24 @@ export function liberarEstudio(sala: Scene) {
     }
   });
 }
+
+/** A mancha escura sob o carro, que assenta ele no chão. */
+export function texturaDaSombraDeContato() {
+  const tela = document.createElement('canvas');
+  tela.width = 256;
+  tela.height = 128;
+  const contexto = tela.getContext('2d');
+
+  if (contexto) {
+    contexto.translate(128, 64);
+    contexto.scale(2, 1);
+    const sombra = contexto.createRadialGradient(0, 0, 0, 0, 0, 64);
+    sombra.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+    sombra.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
+    sombra.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    contexto.fillStyle = sombra;
+    contexto.fillRect(-64, -64, 128, 128);
+  }
+
+  return new CanvasTexture(tela);
+}

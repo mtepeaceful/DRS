@@ -74,9 +74,9 @@ const progresso: Contratos.ProgressoDTO = {
   paraOProximo: 200,
   sequencia: 3,
   missoes: [
-    { id: 'ultrapassagens', meta: 5, feito: 2, cumprida: false },
-    { id: 'top-10', meta: 1, feito: 1, cumprida: true },
-    { id: 'corridas', meta: 2, feito: 1, cumprida: false },
+    { id: 'ultrapassagens', meta: 5, feito: 2, cumprida: false, premio: 'falta' },
+    { id: 'top-10', meta: 1, feito: 1, cumprida: true, premio: 'recebido' },
+    { id: 'corridas', meta: 2, feito: 1, cumprida: false, premio: 'falta' },
   ],
   creditosDeHoje: 20,
 };
@@ -130,9 +130,11 @@ describe('corrida de treino', () => {
       await screen.findByRole('img', { name: new RegExp(`Mapa de ${pista}`) }, { timeout: 8000 }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: /Box: macio/ })).toBeVisible();
-    // Regras de 2026: sem DRS (a asa ativa é sozinha); para passar, o Overtake Mode.
+    // No kart não há DRS, Overtake nem bateria: só o combustível.
     expect(screen.queryByRole('button', { name: /DRS/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /Ligar Overtake/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Ligar Overtake/ })).toBeNull();
+    expect(screen.getAllByText('Combustível').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Bateria')).toBeNull();
     await waitFor(() =>
       expect(
         within(screen.getByRole('list', { name: 'Posições' })).getAllByRole('listitem'),
@@ -272,7 +274,6 @@ describe('corrida de treino', () => {
     );
     const resultado = manchete.closest('section') as HTMLElement;
     expect(within(resultado).getByText('Subiu para o nível 3!')).toBeVisible();
-    expect(within(resultado).getByText(/Missão do dia: Faça 5 ultrapassagens/)).toBeVisible();
     expect(within(resultado).getByText(/4 dias seguidos!/)).toBeVisible();
     expect(within(resultado).getByText('Combo máximo ×3')).toBeVisible();
   }, 20_000);

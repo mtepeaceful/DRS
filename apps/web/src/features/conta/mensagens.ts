@@ -20,8 +20,7 @@ const TEXTOS = {
     INVALID_USER:
       'Esse link é de outra conta. Saia desta conta e abra o link de novo, ou peça um link para esta.',
     USER_NOT_FOUND: 'A conta desse link não existe mais.',
-    CARRO_FORA_DA_REGRA:
-      'Esse carro usa peças que a equipe não pode usar ou passa do teto de gastos.',
+    CARRO_FORA_DA_REGRA: 'Esse carro usa peças que a equipe não pode usar.',
     NAO_AUTENTICADO: 'Entre de novo na sua conta para continuar.',
     GOD_MODE_DESLIGADO:
       'Esse carro foi montado no god mode, que está desligado. Ligue a chave para guardar.',
@@ -44,13 +43,11 @@ const TEXTOS = {
     VISUAL_NAO_GANHO:
       'Esse carro usa uma pintura ou um adesivo que você ainda não ganhou. Eles saem nos baús.',
     BASE_NAO_LIBERADA: 'Esse carro usa uma equipe de base que você ainda não liberou (aba Base).',
-    PASSA_DO_TETO: 'Com as evoluções das peças, esse carro passa do teto de gastos.',
-    EVOLUCAO_PASSA_DO_TETO:
-      'Com essa evolução, um carro guardado passa do teto de gastos. Troque uma peça nele antes de evoluir.',
     SEM_GOD_MODE: 'Esta conta não tem god mode.',
-    INVENTARIO_CHEIO: 'Inventário cheio. Venda peças em Peças e baús para abrir espaço.',
+    INVENTARIO_CHEIO: 'Inventário cheio. Venda peças no Inventário para abrir espaço.',
     SEM_BAU: 'Você não tem baú fechado. Corra para ganhar mais.',
     FALTAM_CARTAS: 'Faltam cartas dessa peça. Elas saem nos baús e na loja do dia.',
+    JA_RECEBEU: 'Esse prêmio já é seu.',
     JA_RESGATOU_HOJE: 'O prêmio de hoje já é seu. Volte amanhã!',
     BAU_AINDA_NAO: 'Esse baú ainda não está pronto.',
     FALTA_CONTRATO: 'Cumpra as 3 missões de hoje para abrir este baú.',
@@ -58,8 +55,6 @@ const TEXTOS = {
     OFERTA_EXPIRADA: 'A loja do dia mudou. Veja as ofertas novas.',
     OFERTA_ESGOTADA: 'Essa oferta acabou.',
     RARIDADE_QUE_NAO_TEM: 'Você ainda não tem essa raridade da peça.',
-    RARIDADE_PASSA_DO_TETO:
-      'Com essa raridade, um carro guardado passa do teto de gastos. Troque uma peça nele antes.',
     SO_NO_GOD_MODE: 'Baús de teste só com o god mode ligado.',
     TROCA_NO_GOD_MODE: 'Desligue o god mode para trocar cartas com amigos.',
     RANK_BAIXO:
@@ -98,7 +93,7 @@ const TEXTOS = {
     INVALID_USER:
       'This link belongs to another account. Sign out and open the link again, or ask for a link for this account.',
     USER_NOT_FOUND: 'The account of this link no longer exists.',
-    CARRO_FORA_DA_REGRA: 'This car uses parts the team cannot use or goes over the cost cap.',
+    CARRO_FORA_DA_REGRA: 'This car uses parts the team cannot use.',
     NAO_AUTENTICADO: 'Sign in to your account again to continue.',
     GOD_MODE_DESLIGADO: 'This car was built in god mode, which is off. Turn it on to keep it.',
     SEM_TROFEU: 'You have no trophies. They come from the weekly event.',
@@ -119,12 +114,10 @@ const TEXTOS = {
     VISUAL_NAO_GANHO:
       'This car uses a livery or a sticker you have not won yet. They come out of crates.',
     BASE_NAO_LIBERADA: 'This car uses a base team you have not unlocked yet (Base tab).',
-    PASSA_DO_TETO: 'With the part upgrades, this car goes over the cost cap.',
-    EVOLUCAO_PASSA_DO_TETO:
-      'With this upgrade, a kept car goes over the cost cap. Swap a part on it before upgrading.',
-    INVENTARIO_CHEIO: 'Inventory full. Sell parts in Parts and crates to make room.',
+    INVENTARIO_CHEIO: 'Inventory full. Sell parts in the Inventory to make room.',
     SEM_BAU: 'You have no closed crate. Race to earn more.',
     FALTAM_CARTAS: 'You need more cards of this part. Crates and the daily shop have them.',
+    JA_RECEBEU: 'This prize is already yours.',
     JA_RESGATOU_HOJE: 'Today’s prize is already yours. Come back tomorrow!',
     BAU_AINDA_NAO: 'This crate is not ready yet.',
     FALTA_CONTRATO: 'Complete today’s 3 missions to open this crate.',
@@ -132,8 +125,6 @@ const TEXTOS = {
     OFERTA_EXPIRADA: 'The daily shop has changed. See the new offers.',
     OFERTA_ESGOTADA: 'This offer is sold out.',
     RARIDADE_QUE_NAO_TEM: 'You do not own this rarity of the part yet.',
-    RARIDADE_PASSA_DO_TETO:
-      'With this rarity, a kept car goes over the cost cap. Swap a part on it first.',
     SO_NO_GOD_MODE: 'Test crates only with god mode on.',
     TROCA_NO_GOD_MODE: 'Turn god mode off to trade cards with friends.',
     SEM_TENTATIVAS: 'You have used your 3 tries this week. Come back on Monday.',

@@ -302,6 +302,15 @@ export function useMeusCarros() {
       (vaga: number) => void mudar((atual) => semCarro(atual, vaga)).catch(() => undefined),
       [mudar],
     ),
+    /** O nome novo do carro desta vaga. Peças, pintura e coleção não mudam. */
+    renomear: useCallback(
+      (vaga: number, nome: string) =>
+        mudar((atual) => {
+          const carro = atual.vagas[vaga];
+          return carro ? comCarro(atual, vaga, { ...carro, nome }) : atual;
+        }),
+      [mudar],
+    ),
     /** O carro desta vaga passa a correr por você na liga. */
     escalar: useCallback(
       (vaga: number, liga: Categoria) =>

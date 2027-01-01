@@ -344,6 +344,10 @@ export function PalcoDosAdesivos({
     mexer({ id: `teclado-${escolhida}`, inicio: atual, agora: atual }, mudanca);
   }
 
+  /** Perto de um adesivo escolhido, a câmera mira nele. */
+  const aproximar = (fator: number) =>
+    garagem?.aproximar(fator, fator < 1 && editando ? camada?.ponto : undefined);
+
   return (
     <div
       ref={palco}
@@ -366,6 +370,16 @@ export function PalcoDosAdesivos({
         />
       ) : (
         <FotoDoCarro modelo={pintura.modelo} />
+      )}
+      {garagem && (
+        <div className={styles.zoom}>
+          <button type="button" aria-label={t.aproximar} onClick={() => aproximar(0.65)}>
+            +
+          </button>
+          <button type="button" aria-label={t.afastar} onClick={() => aproximar(1 / 0.65)}>
+            −
+          </button>
+        </div>
       )}
       {editando && camada && garagem && (
         <>

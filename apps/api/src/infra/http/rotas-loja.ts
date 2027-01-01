@@ -5,9 +5,10 @@ import {
   diaDaCorrida,
   erroSchema,
   pedidoDeBauSchema,
+  pedidoDeGiroSchema,
   pedidoDeEvolucaoSchema,
   painelDiarioSchema,
-  pedidoDaRaridadeSchema,
+  pedidoDeReceberSchema,
   pedidoDoAtributoSchema,
   pedidoDoTokenSchema,
   pedidoDeVendaSchema,
@@ -215,17 +216,20 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
         const { ligado } = godModeDe(usuario);
 
         try {
-          const { carteira, abertura, premio, giro } = await executar(
-            usuario.id,
-            request.body as z.output<Corpo>,
-            ligado,
-          );
+          const {
+            carteira,
+            abertura,
+            premio,
+            giro,
+            recebido = null,
+          } = await executar(usuario.id, request.body as z.output<Corpo>, ligado);
           return {
             carteira: paraTela(carteira, ligado),
             diario: await progressao.painel(usuario.id),
             abertura,
             premio,
             giro,
+            recebido,
           };
         } catch (erro) {
           return responderErroDaGaragem(reply, erro);
@@ -241,41 +245,26 @@ export const rotasLoja: FastifyPluginAsyncZod<Opcoes> = async (
   acaoDiaria('bau', pedidoDeBauSchema, (id, pedido, godMode) =>
     progressao.abrirBau(id, pedido, { godMode }),
   );
-  acaoDiaria('iniciar', z.object({ id: z.string().max(40) }), (id, pedido) =>
-    progressao.iniciarAbertura(id, pedido.id),
+  acaoDiaria('giro', pedidoDeGiroSchema, (id, pedido, godMode) =>
+    progressao.girarCaixa(id, pedido, { godMode }),
   );
   acaoDiaria('oferta', z.object({ id: z.string().max(100) }), (id, pedido, godMode) =>
     progressao.comprarOfertaDiaria(id, pedido.id, { godMode }),
   );
 
+  acaoDiaria('receber', pedidoDeReceberSchema, (id, pedido, godMode) =>
+    progressao.receberPremios(id, pedido.id, { godMode }),
+  );
   acaoDiaria('evento', semCorpo, (id, _corpo, godMode) => progressao.pegarEvento(id, godMode));
   acaoDiaria('girar', semCorpo, (id, _, godMode) => progressao.girar(id, { godMode }));
   acaoDiaria('token', pedidoDoTokenSchema, (id, { token, slot }) =>
     progressao.usarToken(id, token, slot),
   );
-  acaoDiaria('atributo', pedidoDoAtributoSchema, (id, { atributo }) =>
-    progressao.subirAtributo(id, atributo),
+  acaoDiaria('atributo', pedidoDoAtributoSchema, (id, { atributo, quantos }) =>
+    progressao.subirAtributo(id, atributo, quantos),
   );
+  acaoDiaria('vip', semCorpo, (id, _corpo, godMode) => progressao.comprarVip(id, { godMode }));
   acaoDiaria('visual', visualDoPerfilSchema, (id, visual) => progressao.usarVisual(id, visual));
-
-  app.post(
-    '/conta/oficina/usar',
-    { ...pedidosDaOficina, schema: { body: pedidoDaRaridadeSchema, response: respostas } },
-    async (request, reply) => {
-      if (!(await exigirOrigem(request, reply))) return reply;
-
-      const usuario = await exigirUsuario(request, reply);
-      if (!usuario) return reply;
-
-      try {
-        const { categoria, peca, raridade } = request.body;
-        const carteira = await loja.usarRaridade(usuario.id, categoria, peca, raridade);
-        return paraTela(carteira, godModeDe(usuario).ligado);
-      } catch (erro) {
-        return responderErroDaGaragem(reply, erro);
-      }
-    },
-  );
 
   app.post(
     '/conta/oficina/baus-de-teste',

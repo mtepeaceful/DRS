@@ -79,6 +79,7 @@ export function paraLargada(
     ...(carro.adesivos ? { adesivos: carro.adesivos } : {}),
     ...(carro.kit ? { kit: carro.kit } : {}),
     ...(carro.capacete ? { capacete: carro.capacete } : {}),
+    ...(carro.traje ? { traje: carro.traje } : {}),
     ...(carro.modificadores ? { modificadores: carro.modificadores } : {}),
   };
 }

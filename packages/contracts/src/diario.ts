@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { premioAReceberSchema } from './premios.js';
 
 /**
  * O que a progressão diária guarda de cada pessoa (dentro do inventário, na
@@ -11,29 +12,22 @@ export const HORA = 60 * 60 * 1000;
 /** O baú grátis volta depois de tanto tempo do último resgate. */
 export const ESPERA_DO_BAU_GRATIS = 24 * HORA;
 
-export const VAGAS_DE_BAU = 4;
+/** O máximo de baús de corrida guardados. Todos abrem na hora. */
+export const MAXIMO_DE_BAUS_DE_CORRIDA = 60;
 
-/** Os baús que se ganham correndo e quanto cada um demora para abrir. */
+/** Os baús que se ganham correndo. */
 export const BAUS_DE_CORRIDA = ['comum', 'ouro', 'lendario'] as const;
 
 export type BauDeCorrida = (typeof BAUS_DE_CORRIDA)[number];
 
-export const TEMPO_DO_BAU: Record<BauDeCorrida, number> = {
-  comum: 3 * HORA,
-  ouro: 8 * HORA,
-  lendario: 12 * HORA,
-};
-
-/** Créditos por hora (começada) que falta, para abrir um baú sem esperar. */
-export const PRECO_DA_HORA = 30;
-
 const instante = z.number().int().min(0);
 
-/** Um baú numa das 4 vagas. `abreEm` é null enquanto a abertura não começou. */
+/** Um baú ganho na pista, à espera do toque. */
 export const bauNaVagaSchema = z.object({
   id: z.string().max(40),
   tipo: z.enum(BAUS_DE_CORRIDA),
   ganhoEm: instante,
+  /** De quando o baú demorava para abrir. Não vale mais. */
   abreEm: instante.nullable(),
   /** A liga em que o baú foi ganho: ela decide a chance da carta bônus. */
   liga: z.enum(['KART', 'F4', 'F3', 'F2', 'F1']).optional(),
@@ -94,15 +88,18 @@ export const diarioSchema = z.object({
     dia: z.string().max(10),
     /** Peças melhoradas (ou reforçadas com cartas da loja) hoje. */
     melhorias: z.number().int().min(0),
-    /** O contrato de garagem de hoje já pagou. */
+    /** O prêmio do contrato de garagem de hoje já foi ganho. */
     pago: z.boolean(),
     /** O Baú do Patrocinador de hoje já foi aberto. */
     patrocinador: z.boolean(),
   }),
   loja: lojaDiariaSchema.nullable(),
-  vagas: z.array(bauNaVagaSchema.nullable()).length(VAGAS_DE_BAU),
+  /** Os baús da corrida. O null é um lugar vazio, de quando eram 4 vagas. */
+  vagas: z.array(bauNaVagaSchema.nullable()).max(MAXIMO_DE_BAUS_DE_CORRIDA),
   /** O evento da semana (sem ele: nada feito ainda). */
   evento: eventoGuardadoSchema.optional(),
+  /** Prêmios de missões e contratos (contas antigas não têm: já receberam na hora). */
+  premios: z.array(premioAReceberSchema).optional(),
 });
 
 export type DiarioDTO = z.infer<typeof diarioSchema>;
@@ -113,6 +110,6 @@ export function diarioVazio(): DiarioDTO {
     checkIn: { dia: 0, ultimo: null, sequencia: 0 },
     contratos: { dia: '', melhorias: 0, pago: false, patrocinador: false },
     loja: null,
-    vagas: Array.from({ length: VAGAS_DE_BAU }, () => null),
+    vagas: [],
   };
 }

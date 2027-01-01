@@ -7,7 +7,7 @@ const TEXTOS = {
   pt: {
     titulo: 'God mode',
     ligado:
-      'Ligado: tudo liberado para testar (carros, peças, visuais, tokens e baús), sem teto nem espera. O que você ganha ou gasta aqui fica só no god mode. Os carros que você guardar valem no perfil e nas corridas.',
+      'Ligado: tudo liberado para testar (carros, peças, visuais, tokens e baús), sem espera. O que você ganha ou gasta aqui fica só no god mode. Os carros que você guardar valem no perfil e nas corridas.',
     desligado: 'Desligado: você monta como qualquer usuário.',
   },
   en: {

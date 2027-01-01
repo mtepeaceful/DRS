@@ -1,3 +1,4 @@
+import { redirect } from 'react-router';
 import type { RouteObject } from 'react-router';
 import { HomePage } from '../features/home/HomePage';
 import { CarregandoPagina } from '../shared/ui/CarregandoPagina';
@@ -93,14 +94,31 @@ export const rotas: RouteObject[] = [
           {
             path: 'garagem',
             lazy: () =>
-              import('../features/montagem/MontagemPage').then((m) => ({
-                Component: m.MontagemPage,
+              import('../features/montagem/MinhaGaragemPage').then((m) => ({
+                Component: m.MinhaGaragemPage,
               })),
           },
           {
             path: 'oficina',
             lazy: () =>
               import('../features/oficina/OficinaPage').then((m) => ({ Component: m.OficinaPage })),
+          },
+          {
+            path: 'baus',
+            lazy: () =>
+              import('../features/oficina/BausPage').then((m) => ({ Component: m.BausPage })),
+          },
+          {
+            path: 'meu-piloto',
+            lazy: () =>
+              import('../features/oficina/MeuPilotoPage').then((m) => ({
+                Component: m.MeuPilotoPage,
+              })),
+          },
+          {
+            path: 'colecao',
+            lazy: () =>
+              import('../features/oficina/ColecaoPage').then((m) => ({ Component: m.ColecaoPage })),
           },
           {
             path: 'personalizar',
@@ -117,11 +135,9 @@ export const rotas: RouteObject[] = [
               })),
           },
           {
+            // Virou a garagem; o endereço antigo continua abrindo.
             path: 'meu-carro',
-            lazy: () =>
-              import('../features/montagem/MeuCarroPage').then((m) => ({
-                Component: m.MeuCarroPage,
-              })),
+            loader: () => redirect('/garagem'),
           },
           {
             path: 'garagens',

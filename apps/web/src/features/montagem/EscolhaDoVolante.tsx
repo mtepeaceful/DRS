@@ -29,7 +29,7 @@ interface Props {
 
 /**
  * O volante do carro: o original ou o de outra equipe. É só visual e não
- * conta no teto de gastos; escolher um leva a câmera para o cockpit.
+ * muda o desempenho; escolher um leva a câmera para o cockpit.
  */
 export function EscolhaDoVolante({ equipe, volante, equipes, aoEscolher }: Props) {
   const t = useTextos(TEXTOS);

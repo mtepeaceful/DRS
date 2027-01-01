@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
+  comBonusDoVip,
   abrirBauDaLiga,
   cosmeticosQueFaltam,
   type AberturaDTO,
@@ -18,6 +19,8 @@ import {
   tirarBauGuardado,
   veiculoPronto,
   type BauDeCorrida,
+  BAUS_DE_CORRIDA,
+  bausDaCorrida,
   contarMelhoria,
   contarNoEvento,
   type CarroMontadoDTO,
@@ -25,12 +28,10 @@ import {
   ganharBaus,
   ganharMaestria,
   type InventarioDTO,
-  guardarNaVaga,
+  guardarBau,
   oficinaDe,
   type PesosDaMaestria,
-  type Raridade,
   type TipoDeBau,
-  usarRaridade,
   autovender,
   type AutovendaDTO,
   ESPACO_DO_INVENTARIO,
@@ -41,18 +42,18 @@ import {
   chaveDaPeca,
   BASES_GRATIS,
   CREDITOS_INICIAIS,
-  fichaDoCarro,
   type GaragemDoUsuarioDTO,
   inventarioDosCarros,
   pecaGratis,
   PRECO_DE_OUTRA_BASE,
   precoDaPeca,
-  PREMIO_DA_MISSAO,
   tentarSubirMaestria,
   problemaNoInventario,
   regraDaEquipe,
   regraDaPecaPorId,
   type DiarioDTO,
+  guardarPremios,
+  type PremioAReceberDTO,
   pilotoDe,
 } from '@drs/contracts';
 import type { Carteira, CarteiraRepository } from '../ports/carteira-repository.js';
@@ -80,62 +81,11 @@ const MENSAGENS_DA_OFICINA: Record<ErroDaOficina, [409, string]> = {
   NIVEL_MAXIMO: [409, 'A peça já está no nível máximo.'],
   FALTAM_CARTAS: [409, 'Faltam cartas dessa peça. Abra baús ou compre na loja do dia.'],
   CREDITOS_INSUFICIENTES: [409, 'Créditos insuficientes.'],
-  RARIDADE_QUE_NAO_TEM: [409, 'Você ainda não tem essa raridade da peça.'],
 };
 
 function erroDaOficina(erro: ErroDaOficina) {
   const [status, mensagem] = MENSAGENS_DA_OFICINA[erro];
   return new ErroDaGaragem(status, erro, mensagem);
-}
-
-/** O primeiro carro guardado que cabia no teto com `antes` e passa dele com `depois`. */
-function carroQueEstoura(
-  vagas: readonly (CarroMontadoDTO | null)[],
-  antes: InventarioDTO,
-  depois: InventarioDTO,
-) {
-  return vagas.find(
-    (carro): carro is CarroMontadoDTO =>
-      carro !== null &&
-      !carro.godMode &&
-      !problemaNoInventario(carro, antes) &&
-      problemaNoInventario(carro, depois)?.tipo === 'teto',
-  );
-}
-
-/**
- * Um carro guardado não pode passar do teto só porque a pessoa abriu um baú: a
- * raridade nova que não couber fica guardada e a anterior continua correndo (a
- * pessoa troca quando quiser).
- */
-export function segurarNoTeto(
-  vagas: readonly (CarroMontadoDTO | null)[],
-  antes: InventarioDTO,
-  depois: InventarioDTO,
-  abertura: AberturaDTO,
-) {
-  const oficinaDeAntes = oficinaDe(antes);
-  let inventario = depois;
-  const cartas = [...abertura.cartas];
-
-  for (const [indice, carta] of cartas.entries()) {
-    const estoura = carroQueEstoura(vagas, antes, inventario);
-    if (!estoura) break;
-    if (carta.tipo !== 'peca' || carta.resultado !== 'subiu') continue;
-    const montagem = fichaDoCarro(estoura)?.montagem as Record<string, string> | undefined;
-    if (montagem?.[carta.categoria] !== carta.peca) continue;
-
-    const chave = `${carta.categoria}:${carta.peca}`;
-    const oficina = oficinaDe(inventario);
-    const anterior = oficinaDeAntes.emUso[chave] ?? oficinaDeAntes.raridades[chave] ?? 'comum';
-    inventario = {
-      ...inventario,
-      oficina: { ...oficina, emUso: { ...oficina.emUso, [chave]: anterior } },
-    };
-    cartas[indice] = { ...carta, guardada: estoura.nome };
-  }
-
-  return { inventario, abertura: { ...abertura, cartas } };
 }
 
 /** O god mode ganha 10 baús de teste de uma vez. */
@@ -146,12 +96,20 @@ export function semCreditos() {
 }
 
 /** Cheio, nada novo entra no inventário: nem baú aberto, nem compra. No god mode não há limite. */
+export function temEspaco(
+  inventario: InventarioDTO,
+  vagas: readonly (CarroMontadoDTO | null)[],
+  godMode: boolean,
+) {
+  return godMode || !espacoDoInventario(inventario, pecasNosCarros(vagas)).cheio;
+}
+
 export function conferirEspaco(
   inventario: InventarioDTO,
   vagas: readonly (CarroMontadoDTO | null)[],
   godMode = false,
 ) {
-  if (!godMode && espacoDoInventario(inventario, pecasNosCarros(vagas)).cheio) {
+  if (!temEspaco(inventario, vagas, godMode)) {
     throw new ErroDaGaragem(
       409,
       'INVENTARIO_CHEIO',
@@ -160,17 +118,15 @@ export function conferirEspaco(
   }
 }
 
-/** O baú que acabou de abrir: segura as raridades no teto e faz a venda automática. */
+/** O baú que acabou de abrir, já com a venda automática. */
 export function receberAbertura(
   vagas: readonly (CarroMontadoDTO | null)[],
-  antes: InventarioDTO,
   carteira: Carteira,
   aberta: AberturaDTO,
 ) {
-  const seguro = segurarNoTeto(vagas, antes, carteira.inventario, aberta);
   const { inventario, abertura, creditos } = autovender(
-    seguro.inventario,
-    seguro.abertura,
+    carteira.inventario,
+    aberta,
     pecasNosCarros(vagas),
   );
   return {
@@ -212,8 +168,6 @@ export type CarteiraNaHora = Carteira & { inventario: InventarioDTO & { diario: 
 
 interface OpcoesDaLoja {
   agora?: () => Date;
-  /** O contrato de melhorar peça se cumpriu: hora de somar o XP dele. */
-  aoCumprirContrato?: (usuarioId: string) => Promise<void>;
   /** Se a conta está com o god mode ligado (sem isto, nenhuma está). */
   emGodMode?: (usuarioId: string) => Promise<boolean>;
   /** Quais veículos já têm modelo 3D (fixo nos testes). */
@@ -361,45 +315,59 @@ export class Loja {
     );
   }
 
-  /** Conta a melhoria no contrato do dia; quando ele se cumpre, paga os créditos. */
-  contarMelhoria(carteira: Carteira) {
-    if (!carteira.inventario.diario) return { carteira, pagou: false };
-    const { diario, pagou } = contarMelhoria(carteira.inventario.diario);
+  /** Conta a melhoria no contrato do dia; quando ele se cumpre, o prêmio fica para receber. */
+  contarMelhoria(carteira: Carteira): Carteira {
+    const { inventario } = carteira;
+    if (!inventario.diario) return carteira;
+    const diario = contarMelhoria(inventario.diario, this.agora());
 
-    return {
-      pagou,
-      carteira: {
-        ...carteira,
-        creditos: carteira.creditos + (pagou ? PREMIO_DA_MISSAO.creditos : 0),
-        inventario: { ...carteira.inventario, diario },
-      },
-    };
+    return { ...carteira, inventario: { ...inventario, diario } };
   }
 
-  /** Soma uma corrida no evento da semana e paga os créditos dela. */
+  /** Guarda prêmios de missões e contratos para a pessoa receber. */
+  async guardarPremios(usuarioId: string, premios: readonly PremioAReceberDTO[]) {
+    if (premios.length === 0) return;
+    await this.alterar(usuarioId, (atual) => {
+      const diario = guardarPremios(atual.inventario.diario, premios);
+      return {
+        carteira: { ...atual, inventario: { ...atual.inventario, diario } },
+        resultado: null,
+      };
+    });
+  }
+
+  /** Soma uma corrida no evento da semana e paga os créditos dela (devolve quanto entrou). */
   async somarCorrida(
     usuarioId: string,
     {
       creditos,
       contagem,
       trofeus = 0,
-    }: { creditos: number; contagem: Readonly<Record<string, number>>; trofeus?: number },
+      premios = [],
+    }: {
+      creditos: number;
+      contagem: Readonly<Record<string, number>>;
+      trofeus?: number;
+      /** Os prêmios das missões que se cumpriram nela. */
+      premios?: readonly PremioAReceberDTO[];
+    },
   ) {
-    await this.alterar(usuarioId, (atual) => ({
-      carteira: {
+    return this.alterar(usuarioId, (atual) => {
+      const pagos = comBonusDoVip(creditos, atual.inventario.vip);
+      const carteira = {
         ...atual,
-        creditos: atual.creditos + creditos,
+        creditos: atual.creditos + pagos,
         inventario: {
           ...(trofeus > 0 ? comTrofeus(atual.inventario, trofeus) : atual.inventario),
-          diario: contarNoEvento(atual.inventario.diario, contagem, this.agora()),
+          diario: guardarPremios(
+            contarNoEvento(atual.inventario.diario, contagem, this.agora()),
+            premios,
+          ),
         },
-      },
-      resultado: null,
-    }));
-  }
+      };
 
-  async cumpriuContrato(usuarioId: string) {
-    await this.opcoes.aoCumprirContrato?.(usuarioId);
+      return { carteira, resultado: pagos };
+    });
   }
 
   private peca(categoria: string, peca: string) {
@@ -451,9 +419,8 @@ export class Loja {
   ) {
     const achada = this.peca(categoria, peca);
     const chave = chaveDaPeca(achada.categoria, achada.peca.id);
-    const vagas = await this.vagas(usuarioId);
 
-    const { carteira, pagou } = await this.alterar(
+    return this.alterar(
       usuarioId,
       (atual) => {
         const subiu = tentarSubirMaestria(atual.inventario, atual.creditos, chave, {
@@ -462,30 +429,16 @@ export class Loja {
         });
         if ('erro' in subiu) throw erroDaOficina(subiu.erro);
 
-        // A evolução soma no teto: um carro guardado com a peça não pode passar dele
-        // (senão ele para de correr sem aviso).
-        const estoura = !godMode && carroQueEstoura(vagas, atual.inventario, subiu.inventario);
-        if (estoura) {
-          throw new ErroDaGaragem(
-            409,
-            'EVOLUCAO_PASSA_DO_TETO',
-            `Com essa evolução, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes de evoluir.`,
-          );
-        }
-
-        const contada = this.contarMelhoria({
+        const carteira = this.contarMelhoria({
           ...atual,
           creditos: subiu.creditos,
           inventario: subiu.inventario,
         });
 
-        return { carteira: contada.carteira, resultado: contada };
+        return { carteira, resultado: carteira };
       },
       { comTudo: true },
     );
-    if (pagou) await this.cumpriuContrato(usuarioId);
-
-    return carteira;
   }
 
   /** Vende uma peça inteira, com as repetidas dela. */
@@ -559,7 +512,6 @@ export class Loja {
       });
       const resultado = receberAbertura(
         vagas,
-        atual.inventario,
         { ...atual, inventario: aberto.inventario },
         aberto.abertura,
       );
@@ -567,48 +519,29 @@ export class Loja {
     });
   }
 
-  /** Escolhe a raridade que corre com a peça. Não deixa um carro guardado passar do teto. */
-  async usarRaridade(usuarioId: string, categoria: string, peca: string, raridade: Raridade) {
-    const achada = this.peca(categoria, peca);
-    const [garagem, godMode] = await Promise.all([
-      this.garagens.buscar(usuarioId),
-      this.emGodMode(usuarioId),
-    ]);
-
-    return this.alterar(
-      usuarioId,
-      (atual) => {
-        const usada = usarRaridade(atual.inventario, achada.categoria, achada.peca.id, raridade);
-        if ('erro' in usada) throw erroDaOficina(usada.erro);
-
-        const estoura =
-          !godMode && carroQueEstoura(garagem?.vagas ?? [], atual.inventario, usada.inventario);
-        if (estoura) {
-          throw new ErroDaGaragem(
-            409,
-            'RARIDADE_PASSA_DO_TETO',
-            `Com essa raridade, o carro "${estoura.nome}" passa do teto de gastos. Troque uma peça nele antes.`,
-          );
-        }
-
-        const carteira = { ...atual, inventario: usada.inventario };
-        return { carteira, resultado: carteira };
-      },
-      { comTudo: true },
-    );
-  }
-
-  /** God mode: 10 baús de teste, para ver a Oficina sem correr. */
+  /** God mode: um baú de corrida de cada tipo e 10 guardados, para testar sem correr. */
   bausDeTeste(usuarioId: string, dia: string) {
     return this.alterar(usuarioId, (atual) => {
       const tipos = Array.from({ length: BAUS_DE_TESTE }, (): TipoDeBau => 'teste');
-      const carteira = { ...atual, inventario: ganharBaus(atual.inventario, tipos, dia) };
+      const { diario } = atual.inventario;
+      const vagas = BAUS_DE_CORRIDA.reduce<DiarioDTO['vagas']>(
+        (guardados, tipo) =>
+          guardarBau(guardados, {
+            id: randomUUID(),
+            tipo,
+            ganhoEm: this.agora(),
+            abreEm: null,
+          }) ?? guardados,
+        diario.vagas,
+      );
+      const inventario = { ...atual.inventario, diario: { ...diario, vagas } };
+      const carteira = { ...atual, inventario: ganharBaus(inventario, tipos, dia) };
       return { carteira, resultado: carteira };
     });
   }
 
   /**
-   * O fim da corrida na garagem: o baú ganho vai para uma vaga livre e as
+   * O fim da corrida na garagem: o baú ganho fica guardado para abrir e as
    * peças do carro ganham rodagem (em dobro na pista que combina).
    */
   registrarCorrida(
@@ -629,7 +562,7 @@ export class Loja {
       const { diario } = atual.inventario;
       const guardado =
         bau &&
-        guardarNaVaga(diario.vagas, {
+        guardarBau(diario.vagas, {
           id: randomUUID(),
           tipo: bau,
           liga: rankDosPontos(atual.pontos),
@@ -648,7 +581,7 @@ export class Loja {
           bau: guardado ? bau : null,
           semVaga: bau !== null && !guardado,
           maestria: ganhos,
-          vagas: vagas.filter(Boolean).length,
+          vagas: bausDaCorrida({ ...diario, vagas }).length,
         },
       };
     });
@@ -679,7 +612,6 @@ export class Loja {
       // A festa é uma vez só por liga: o baú dela abre mesmo com o inventário cheio.
       const { carteira, abertura } = receberAbertura(
         vagas,
-        atual.inventario,
         { ...atual, inventario: aberto.inventario },
         aberto.abertura,
       );
@@ -722,8 +654,7 @@ export class Loja {
 
   /**
    * Antes de guardar a garagem: cada carro novo precisa das peças compradas,
-   * da base liberada, da pintura e dos adesivos ganhos e, com as evoluções,
-   * caber no teto. Os carros que já
+   * da base liberada, da pintura e dos adesivos ganhos. Os carros que já
    * estavam guardados ficam como estão. As bases grátis ficam liberadas no uso.
    */
   async conferirGaragem(usuarioId: string, nova: GaragemDoUsuarioDTO) {
@@ -776,13 +707,6 @@ export class Loja {
             422,
             'PECA_NAO_COMPRADA',
             `O carro "${carro.nome}" usa uma peça que você ainda não comprou.`,
-          );
-        }
-        if (problema?.tipo === 'teto') {
-          throw new ErroDaGaragem(
-            422,
-            'PASSA_DO_TETO',
-            `Com as evoluções, o carro "${carro.nome}" passa do teto de gastos.`,
           );
         }
         if (cosmeticosQueFaltam(carro, inventario.colecao).length > 0) {

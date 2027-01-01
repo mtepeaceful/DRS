@@ -110,6 +110,7 @@ function horaDoEvento(
       return comeco + (carro?.box ?? 0);
     case 'peca':
     case 'bateria':
+    case 'combustivel':
       return incidente(k) ?? fim;
     case 'volta-mais-rapida':
     case 'punicao':

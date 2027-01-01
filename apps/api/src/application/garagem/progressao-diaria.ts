@@ -8,7 +8,13 @@ import {
   contratosDoDia,
   diaDaCorrida,
   diaDoSenna,
-  estadoDaVaga,
+  diarioVazio,
+  bausDaCorrida,
+  type BauNaVagaDTO,
+  girarCaixa,
+  type PedidoDeGiroDTO,
+  REGRAS_DOS_GIROS,
+  tirarBauGuardado,
   type AtributoDoPiloto,
   equiparToken,
   subirAtributo,
@@ -20,6 +26,9 @@ import {
   NIVEL_MAXIMO_DA_PECA,
   MISSOES_CUMPRIDAS,
   nivelDoXp,
+  comOsItensDoVip,
+  comBonusDoVip,
+  visualDoVip,
   nivelQueLibera,
   oficinaDe,
   painelDiario,
@@ -28,18 +37,21 @@ import {
   pegarPremioDoEvento,
   pilotoDe,
   PRECO_DO_DIAMANTE,
-  precoParaAbrir,
+  PRECOS_DO_VIP,
   type PremioDoCheckIn,
+  type RecebidoDTO,
+  receberPremios,
+  TROFEUS_POR_NIVEL,
   type PremioDoEvento,
   podeUsarVisual,
   proximoBauGratis,
   rankDosPontos,
   reivindicarRecompensaDiaria,
-  TEMPO_DO_BAU,
   TROFEUS_DO_DIAMANTE,
   type VisualDoPerfilDTO,
   visualDoPerfil,
 } from '@drs/contracts';
+import { somarXp } from '../corrida/progresso.js';
 import type { Carteira } from '../ports/carteira-repository.js';
 import type { CorridaRepository } from '../ports/corrida-repository.js';
 import { ErroDaGaragem } from './erro-da-garagem.js';
@@ -47,6 +59,7 @@ import {
   comTrofeus,
   type CarteiraNaHora,
   conferirEspaco,
+  temEspaco,
   type Loja,
   receberAbertura,
   semCreditos,
@@ -59,6 +72,7 @@ export interface Resultado {
   abertura: AberturaDTO | null;
   premio: PremioDoCheckIn | PremioDoEvento | null;
   giro: GiroDTO | null;
+  recebido?: RecebidoDTO;
 }
 
 type Mudanca = (
@@ -67,6 +81,9 @@ type Mudanca = (
   /** Para tudo se o inventário está cheio. */
   precisaDeEspaco: () => void,
 ) => Partial<Resultado> & { carteira: Carteira };
+
+/** Quantos baús abrem num toque em Abrir todos. */
+const BAUS_POR_VEZ = 10;
 
 interface Opcoes {
   godMode: boolean;
@@ -139,7 +156,7 @@ export class ProgressaoDiaria {
         if (!abertura) return { carteira, resultado: { carteira, abertura, premio, giro } };
 
         precisaDeEspaco();
-        const recebida = receberAbertura(vagas, atual.inventario, carteira, abertura);
+        const recebida = receberAbertura(vagas, carteira, abertura);
         return { carteira: recebida.carteira, resultado: { ...recebida, premio, giro } };
       },
       opcoes,
@@ -191,9 +208,10 @@ export class ProgressaoDiaria {
     });
   }
 
-  /** Abre um baú: o grátis, o do patrocinador, um guardado ou o de uma vaga. */
+  /** Abre um baú: o grátis, o do patrocinador, um guardado, um da corrida ou todos. */
   async abrirBau(usuarioId: string, pedido: PedidoDeBauDTO, opcoes: Opcoes): Promise<Resultado> {
     if (pedido.tipo === 'vaga') return this.abrirVaga(usuarioId, pedido, opcoes);
+    if (pedido.tipo === 'todos') return this.abrirTodos(usuarioId, opcoes);
     if (pedido.tipo === 'guardado') {
       return {
         ...(await this.loja.abrirBau(usuarioId, this.sortear, opcoes.godMode)),
@@ -263,6 +281,58 @@ export class ProgressaoDiaria {
         abertura,
       };
     });
+  }
+
+  /**
+   * Recebe um prêmio de missão ou contrato (sem `id`, todos): os créditos
+   * entram com a carteira travada e só depois vem o XP. No god mode o XP não
+   * entra, porque os prêmios de teste voltam sempre.
+   */
+  async receberPremios(
+    usuarioId: string,
+    id: string | undefined,
+    { godMode }: Opcoes,
+  ): Promise<Resultado> {
+    const { resultado, ganho } = await this.loja.alterar(usuarioId, (atual) => {
+      const pego = receberPremios(atual.inventario.diario, this.loja.agora(), id);
+      if (!pego) throw erro('JA_RECEBEU', 'Esse prêmio já é seu.');
+
+      const creditos = comBonusDoVip(pego.creditos, atual.inventario.vip);
+
+      const carteira: Carteira = {
+        ...atual,
+        creditos: atual.creditos + creditos,
+        inventario: { ...atual.inventario, diario: pego.diario },
+      };
+      const resultado: Resultado = { carteira, abertura: null, premio: null, giro: null };
+      return { carteira, resultado: { resultado, ganho: { ...pego, creditos } } };
+    });
+
+    const xp = this.corridas
+      ? await somarXp(this.corridas, usuarioId, godMode ? 0 : ganho.xp)
+      : { antes: 0, agora: 0 };
+    const nivelAntes = nivelDoXp(xp.antes).nivel;
+    const nivel = nivelDoXp(xp.agora);
+    const trofeus = (nivel.nivel - nivelAntes) * TROFEUS_POR_NIVEL;
+    const { carteira } =
+      trofeus > 0
+        ? await this.agir(usuarioId, (atual) => ({
+            carteira: { ...atual, inventario: comTrofeus(atual.inventario, trofeus) },
+          }))
+        : resultado;
+
+    return {
+      ...resultado,
+      carteira,
+      recebido: {
+        quantos: ganho.quantos,
+        creditos: ganho.creditos,
+        xp: ganho.xp,
+        nivelAntes,
+        ...nivel,
+        trofeus,
+      },
+    };
   }
 
   /** Pega o próximo prêmio do evento da semana. */
@@ -346,15 +416,40 @@ export class ProgressaoDiaria {
   }
 
   /** Gasta pontos para subir 1 num atributo do piloto (null: devolve todos os pontos). */
-  async subirAtributo(usuarioId: string, atributo: AtributoDoPiloto | null) {
+  async subirAtributo(usuarioId: string, atributo: AtributoDoPiloto | null, quantos = 1) {
     const nivel = await this.nivel(usuarioId);
 
     return this.agir(usuarioId, (atual) => {
       const antes = pilotoDe(atual.inventario);
-      const pontos = atributo === null ? {} : subirAtributo(nivel, antes.pontos ?? {}, atributo);
+      const pontos =
+        atributo === null ? {} : subirAtributo(nivel, antes.pontos ?? {}, atributo, quantos);
       if (!pontos) throw erro('FALTAM_PONTOS', 'Faltam pontos. Suba de nível para ganhar mais.');
       const piloto = { ...antes, pontos };
       return { carteira: { ...atual, inventario: { ...atual.inventario, piloto } } };
+    });
+  }
+
+  /** Sobe um nível do VIP com créditos; o visual do nível já sai equipado. */
+  comprarVip(usuarioId: string, { godMode }: Opcoes) {
+    return this.agir(usuarioId, (atual) => {
+      const nivel = atual.inventario.vip ?? 0;
+      const valor = PRECOS_DO_VIP[nivel];
+      if (valor === undefined) throw erro('VIP_NO_MAXIMO', 'Seu VIP já está no nível máximo.');
+      const preco = godMode ? 0 : valor;
+      if (atual.creditos < preco) throw semCreditos();
+
+      return {
+        carteira: {
+          ...atual,
+          creditos: atual.creditos - preco,
+          inventario: {
+            ...atual.inventario,
+            vip: nivel + 1,
+            colecao: comOsItensDoVip(atual.inventario.colecao, nivel + 1),
+            visual: visualDoVip(nivel + 1),
+          },
+        },
+      };
     });
   }
 
@@ -383,61 +478,83 @@ export class ProgressaoDiaria {
     return visualDoPerfil(inventario, nivelDoXp(progresso?.xp ?? 0).nivel);
   }
 
-  private abrirVaga(usuarioId: string, { id, pagar = false }: PedidoDeBauDTO, { godMode }: Opcoes) {
-    return this.receber(usuarioId, godMode, (atual, agora) => {
-      const { diario } = atual.inventario;
-      const vaga = diario.vagas.find((item) => item?.id === id);
+  private abrirVaga(usuarioId: string, { id }: PedidoDeBauDTO, { godMode }: Opcoes) {
+    return this.receber(usuarioId, godMode, (atual) => {
+      const vaga = bausDaCorrida(atual.inventario.diario).find((bau) => bau.id === id);
       if (!vaga) throw erro('SEM_BAU', 'Esse baú já foi aberto.');
 
-      const pronto = estadoDaVaga(vaga, agora) === 'pronto';
-      if (!pronto && !pagar) throw erro('BAU_AINDA_NAO', 'Esse baú ainda não está pronto.');
-      const preco = pronto || godMode ? 0 : precoParaAbrir(vaga, agora);
+      const aberto = this.abrirDaCorrida(atual, vaga);
+      return { carteira: { ...atual, inventario: aberto.inventario }, abertura: aberto.abertura };
+    });
+  }
+
+  private abrirDaCorrida(carteira: Carteira, { id, tipo, liga }: BauNaVagaDTO) {
+    const { inventario } = carteira;
+    const diario = inventario.diario ?? diarioVazio();
+    const vagas = diario.vagas.filter((bau) => bau?.id !== id);
+    return this.abrir(carteira, { ...inventario, diario: { ...diario, vagas } }, tipo, { liga });
+  }
+
+  /**
+   * Abre de uma vez os baús da corrida e os guardados, até o inventário encher
+   * ou chegar a `BAUS_POR_VEZ`. Os que sobram ficam para o próximo toque.
+   */
+  private async abrirTodos(usuarioId: string, { godMode }: Opcoes): Promise<Resultado> {
+    const vagas = await this.loja.vagas(usuarioId);
+
+    return this.loja.alterar<Resultado>(usuarioId, (atual) => {
+      let carteira: Carteira = atual;
+      const abertos: AberturaDTO[] = [];
+
+      for (let vez = 0; vez < BAUS_POR_VEZ; vez += 1) {
+        const [daCorrida] = bausDaCorrida(carteira.inventario.diario);
+        const semOGuardado = daCorrida ? null : tirarBauGuardado(carteira.inventario);
+        if (!daCorrida && !semOGuardado) break;
+        if (vez === 0) conferirEspaco(carteira.inventario, vagas, godMode);
+        else if (!temEspaco(carteira.inventario, vagas, godMode)) break;
+
+        const aberto = semOGuardado
+          ? this.abrir(carteira, semOGuardado, 'guardado')
+          : this.abrirDaCorrida(carteira, daCorrida as BauNaVagaDTO);
+        const recebida = receberAbertura(
+          vagas,
+          { ...carteira, inventario: aberto.inventario },
+          aberto.abertura,
+        );
+        carteira = recebida.carteira;
+        abertos.push(recebida.abertura);
+      }
+
+      const [primeiro] = abertos;
+      if (!primeiro) throw erro('SEM_BAU', 'Você não tem baú fechado. Corra para ganhar mais.');
+      const abertura = { ...primeiro, cartas: abertos.flatMap(({ cartas }) => cartas) };
+      return { carteira, resultado: { carteira, abertura, premio: null, giro: null } };
+    });
+  }
+
+  /** Gira 1, 10 ou 50 vezes: um item por giro, na hora. No god mode é grátis. */
+  girarCaixa(usuarioId: string, pedido: PedidoDeGiroDTO, { godMode }: Opcoes) {
+    return this.receber(usuarioId, godMode, (atual) => {
+      const preco = godMode ? 0 : REGRAS_DOS_GIROS[pedido.nivel].levas[pedido.quantos];
       if (atual.creditos < preco) throw semCreditos();
 
-      const vagas = diario.vagas.map((item) => (item?.id === id ? null : item));
-      const aberto = this.abrir(
-        atual,
-        { ...atual.inventario, diario: { ...diario, vagas } },
-        vaga.tipo,
-        { liga: vaga.liga },
-      );
-
+      const { inventario, abertura, trofeus } = girarCaixa(atual.inventario, pedido, this.sortear, {
+        pronto: this.loja.pronto,
+      });
       return {
         carteira: {
           ...atual,
           creditos: atual.creditos - preco,
-          inventario: aberto.inventario,
+          inventario: trofeus > 0 ? comTrofeus(inventario, trofeus) : inventario,
         },
-        abertura: aberto.abertura,
-      };
-    });
-  }
-
-  /** Começa a contar o tempo de um baú da corrida (um por vez). */
-  iniciarAbertura(usuarioId: string, id: string) {
-    return this.agir(usuarioId, (atual, agora) => {
-      const { diario } = atual.inventario;
-      const vaga = diario.vagas.find((item) => item?.id === id);
-      if (!vaga) throw erro('SEM_BAU', 'Esse baú já foi aberto.');
-      if (vaga.abreEm !== null) return { carteira: atual };
-      if (diario.vagas.some((item) => estadoDaVaga(item, agora) === 'abrindo')) {
-        throw erro('JA_TEM_BAU_ABRINDO', 'Já tem um baú abrindo. Espere ele ficar pronto.');
-      }
-
-      const vagas = diario.vagas.map((item) =>
-        item?.id === id ? { ...item, abreEm: agora + TEMPO_DO_BAU[item.tipo] } : item,
-      );
-      return {
-        carteira: { ...atual, inventario: { ...atual.inventario, diario: { ...diario, vagas } } },
+        abertura,
       };
     });
   }
 
   /** Compra uma oferta da loja do dia: uma carta avulsa, ou a peça nova com desconto. */
   async comprarOfertaDiaria(usuarioId: string, ofertaId: string, { godMode }: Opcoes) {
-    let cumpriuContrato = false;
-
-    const resultado = await this.receber(usuarioId, godMode, (atual, _agora, precisaDeEspaco) => {
+    return this.receber(usuarioId, godMode, (atual, _agora, precisaDeEspaco) => {
       const { diario, pecas } = atual.inventario;
       const oferta = diario.loja?.ofertas.find(({ id }) => id === ofertaId);
       if (!diario.loja || !oferta) {
@@ -482,13 +599,8 @@ export class ProgressaoDiaria {
               }),
         },
       };
-      const contada = this.loja.contarMelhoria(comprada);
-      cumpriuContrato = contada.pagou;
 
-      return { carteira: contada.carteira };
+      return { carteira: this.loja.contarMelhoria(comprada) };
     });
-    if (cumpriuContrato) await this.loja.cumpriuContrato(usuarioId);
-
-    return resultado;
   }
 }

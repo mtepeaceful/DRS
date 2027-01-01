@@ -25,7 +25,9 @@ renderer.shadowMap.enabled = true;
 // O three aposentou a PCFSoft: no primeiro quadro ele trocava para esta e compilava todos os
 // materiais de novo.
 renderer.shadowMap.type = THREE.PCFShadowMap;
-document.body.appendChild(renderer.domElement);
+// Primeiro filho: com o filtro das "Cores vivas" o canvas pinta como camada própria, e no
+// fim do corpo cobriria o painel e os botões.
+document.body.prepend(renderer.domElement);
 
 export const cena = new THREE.Scene();
 export let semente = 11;

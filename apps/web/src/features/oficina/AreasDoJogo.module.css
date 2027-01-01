@@ -1,0 +1,90 @@
+.faixa {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  max-width: 1720px;
+  margin: 0 auto;
+  padding: 10px clamp(16px, 2.4vw, 40px);
+}
+
+.faixa nav {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.5);
+}
+
+.faixa a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  color: #c9c9ce;
+  font-family: var(--fonte-display);
+  font-size: 1.05rem;
+  font-style: italic;
+  font-weight: 800;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.faixa a:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+
+.faixa a[aria-current='page'] {
+  background: var(--cor-corrida-fundo);
+  color: #fff;
+}
+
+.faixa a b {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--cor-sucesso);
+  color: #06170d;
+  font-size: 0.85rem;
+  font-style: normal;
+  line-height: 22px;
+  text-align: center;
+}
+
+.faixa ul {
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.faixa .som {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 700px) {
+  .faixa {
+    padding: 8px 12px;
+  }
+
+  .faixa nav {
+    width: 100%;
+    gap: 2px;
+  }
+
+  .faixa a {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 6px;
+    font-size: 0.9rem;
+    gap: 4px;
+  }
+}

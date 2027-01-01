@@ -43,6 +43,9 @@ export interface QuemSenta {
   categoria: VehicleSpec['categoria'];
   capacete: { chave: string; desenho: Capacete };
   roupa: Roupa;
+  /** Luvas (e botas) e cintos dos baús. */
+  corDaLuva?: string | undefined;
+  corDoCinto?: string | undefined;
   /** O centro do volante: no kart, os joelhos ficam dos dois lados dele. */
   volante: Ponto3;
   /** Carro de antes do apoio do pescoço (HANS): só a gola e os cintos. */
@@ -82,6 +85,20 @@ const METAL = new MeshStandardMaterial({
   metalness: 0.9,
 });
 
+/** O mesmo material, na cor do traje: um por cor, para todos os carros. */
+const tingidos = new Map<string, MeshStandardMaterial>();
+function tingido(base: MeshStandardMaterial, cor: string | undefined) {
+  if (!cor) return base;
+  const chave = `${base.name}${cor}`;
+  let material = tingidos.get(chave);
+  if (!material) {
+    material = base.clone();
+    material.color.set(cor);
+    tingidos.set(chave, material);
+  }
+  return material;
+}
+
 function juntar(partes: BufferGeometry[]) {
   const inteira = mergeGeometries(partes.map((g) => (g.index ? g.toNonIndexed() : g)));
   for (const parte of partes) parte.dispose();
@@ -89,8 +106,13 @@ function juntar(partes: BufferGeometry[]) {
 }
 
 /** O ombro, a partir do centro da cabeça. A manga entra por aqui (bracos.ts). */
-const OMBRO: Tres = [-0.05, -0.245, 0.165];
+const OMBRO: Tres = [-0.05, -0.245, 0.178];
 const ALTO_DO_TRONCO = -0.166;
+/** A gola estica do pé até entrar por baixo do capacete: sem vão no queixo. */
+const ALTURA_DA_GOLA = 1.35;
+const PE_DA_GOLA = -0.196;
+/** O capacete na medida dos ombros. */
+const TAMANHO_DO_CAPACETE = 0.95;
 /** As primeiras voltas fecham o buraco do pescoço, por dentro da gola. */
 const VOLTAS_DO_PESCOCO = 3;
 
@@ -119,11 +141,11 @@ function osso(quadril: Tres, noX: (k: number) => number, noY: (k: number) => num
     bolha([quadril[0], quadril[1] + 0.03, 0], [0.13, 0.14, 0.172]),
     ...dosLados((z) => bolha(em(0.27, 0.05, 0, 0.075 * z), [0.058, 0.075, 0.08])),
     // A ombreira cobre a ponta da manga, e o começo do braço já aponta para o volante.
-    ...dosLados((z) => bolha([OMBRO[0], OMBRO[1] + 0.004, 0.156 * z], [0.07, 0.068, 0.07])),
+    ...dosLados((z) => bolha([OMBRO[0], OMBRO[1] + 0.006, 0.17 * z], [0.074, 0.072, 0.074])),
     ...dosLados((z) =>
-      capsula([-0.045, -0.255, 0.165 * z], [-0.012, -0.29, 0.176 * z], 0.068, 0.06),
+      capsula([-0.045, -0.255, 0.178 * z], [-0.012, -0.29, 0.188 * z], 0.068, 0.06),
     ),
-    ...dosLados((z) => capsula([-0.055, -0.185, 0.03 * z], [-0.055, -0.232, 0.13 * z], 0.045)),
+    ...dosLados((z) => capsula([-0.055, -0.175, 0.03 * z], [-0.055, -0.228, 0.145 * z], 0.052)),
   );
 }
 
@@ -230,7 +252,7 @@ function fazerGola(simples: boolean) {
         const solto = 1 + 0.05 * (prega(a * 2.2, y * 20, 1.5) - 0.4);
         return [
           -0.03 + Math.cos(a) * r * solto * 1.04,
-          y - 0.014 * frente,
+          PE_DA_GOLA + (y - PE_DA_GOLA) * ALTURA_DA_GOLA - 0.014 * frente,
           Math.sin(a) * r * solto,
         ];
       },
@@ -453,6 +475,8 @@ export function sentarPiloto({
   categoria,
   capacete,
   roupa,
+  corDaLuva,
+  corDoCinto,
   volante,
   antigo = false,
   largura = 1,
@@ -474,6 +498,7 @@ export function sentarPiloto({
     prontas.set(chave, formas);
   }
 
+  const luva = tingido(LUVA, corDaLuva);
   const corpo = new Group();
   corpo.name = 'corpo';
   corpo.position.set(x, y, z);
@@ -488,14 +513,15 @@ export function sentarPiloto({
   vestir('tronco', formas.tronco, tecidoDoTronco(roupa, postura, formas.lugar, simples));
   vestir('gola', formas.gola, tecido(roupa.detalhe));
   vestir('pescoco', formas.pescoco, ESCURO);
-  vestir('cintos', formas.cintos, CINTO);
+  vestir('cintos', formas.cintos, tingido(CINTO, corDoCinto));
   vestir('apoio', formas.carbono, CARBONO);
   vestir('fivelas', formas.metal, METAL);
   vestir('pernas', formas.pernas, macacao);
-  vestir('botas', formas.botas, LUVA);
+  vestir('botas', formas.botas, luva);
   const cabeca = montarCapacete(capacete.chave, capacete.desenho, simples);
   cabeca.name = 'cabeca';
   cabeca.position.set(x, y, z);
+  cabeca.scale.setScalar(TAMANHO_DO_CAPACETE);
   grupo.add(corpo, cabeca);
   // Formas e materiais são os mesmos em todos os carros: não são liberados com um deles.
   grupo.traverse((objeto) => {
@@ -510,6 +536,6 @@ export function sentarPiloto({
       new Vector3(x + paraTras, y + abaixo, z + aoLado * largura),
     ],
     macacao,
-    luva: LUVA,
+    luva,
   };
 }

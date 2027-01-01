@@ -1,9 +1,9 @@
-import { prontosParaPegar } from '@drs/contracts';
 import { Link } from 'react-router';
 import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useDiario } from '../oficina/api';
 import { Bau } from '../oficina/Bau';
+import { useProntos } from '../oficina/useProntos';
 import styles from './BlocoDoJogo.module.css';
 
 const TEXTOS = {
@@ -30,7 +30,7 @@ const TEXTOS = {
 export function PremiosDeHoje() {
   const t = useTextos(TEXTOS);
   const diario = useDiario();
-  const prontos = diario ? prontosParaPegar(diario) : 0;
+  const prontos = useProntos();
 
   return (
     <>
@@ -53,7 +53,7 @@ export function PremiosDeHoje() {
           {t.correr}
         </Link>
         {prontos > 0 && (
-          <Link to="/oficina" className={`${botao.dourado} ${styles.grande}`}>
+          <Link to="/baus" className={`${botao.dourado} ${styles.grande}`}>
             {t.baus}
           </Link>
         )}

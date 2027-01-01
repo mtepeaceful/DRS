@@ -9,6 +9,8 @@ export interface NoCarro {
   modelo: string;
   /** O nome de um capacete dos baús ou de um piloto (o que o jogador usa). */
   capacete?: string | null | undefined;
+  /** O traje dos baús (texto de trajeParaTexto). */
+  traje?: string | null | undefined;
   /** O piloto de verdade, nos carros oficiais da corrida. */
   piloto?: string | null | undefined;
   /** A pintura da garagem: o macacão acompanha as cores dela. */

@@ -52,16 +52,198 @@
   padding: 28px 20px;
 }
 
-.bauTremendo {
-  width: min(280px, 60vw);
+.som {
+  position: fixed;
+  z-index: 3;
+  top: 14px;
+  right: 14px;
+}
+
+.baseDoBau {
+  width: min(230px, 48vw);
+  transition:
+    width var(--mov-medio) var(--curva-sai),
+    opacity var(--mov-medio);
+}
+
+.baseDoBau > svg {
+  width: 100%;
+  filter: drop-shadow(0 0 26px color-mix(in srgb, var(--cor) 60%, transparent));
+}
+
+.baseDoBau[data-fase='tremendo'] {
   animation: tremer 180ms linear infinite;
 }
 
-.bauPequeno {
+/* Vem coisa boa: o baú incha e treme na cor do que vai sair. */
+.baseDoBau[data-fase='carregando'] > svg {
+  animation:
+    tremer 90ms linear infinite,
+    inchar 600ms ease-in both;
+}
+
+.baseDoBau[data-fase='aberto'] {
+  position: absolute;
+  top: 34%;
+  opacity: 0;
+  transition: opacity 160ms;
+}
+
+/* Um item de cada vez, grande, com o estouro na cor da raridade. */
+.palcoDoItem {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 120px;
-  animation: pular 420ms var(--curva-sai);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palcoDoItem::before {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, var(--cor) 38%, transparent 68%);
+  content: '';
+  opacity: 0;
+  animation: estourar 520ms ease-out;
+  pointer-events: none;
+}
+
+.palcoDoItem[data-raridade='3']::before,
+.palcoDoItem[data-raridade='4']::before {
+  width: 720px;
+  height: 720px;
+  animation-duration: 900ms;
+}
+
+.palcoDoItem .carta {
+  width: min(300px, 78vw);
+  padding: 0 18px 18px;
+  border-width: 3px;
+  animation: saltar 340ms var(--curva-sai) both;
+}
+
+.palcoDoItem .carta img {
+  width: calc(100% + 36px);
+  height: 190px;
+  margin: 0 -18px 10px;
+}
+
+.palcoDoItem .carta .adesivo {
+  height: 170px;
+}
+
+.palcoDoItem .carta .carro {
+  width: 100%;
+  height: auto;
+  margin: 40px 0;
+}
+
+.palcoDoItem .carta strong {
+  font-size: 1.6rem;
+}
+
+.palcoDoItem .carta em {
+  font-size: 1.5rem;
+}
+
+.palcoDoItem .usar {
+  display: none;
+}
+
+.trilha {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-width: 460px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trilha li {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.trilha li[data-visto] {
+  background: var(--r);
+  box-shadow: 0 0 8px var(--r);
+}
+
+.conta {
+  color: #c9c9ce;
+  font-size: 0.92rem;
+}
+
+.conta b {
+  color: #fff;
+  font-family: var(--fonte-display);
+  font-size: 1.15rem;
+}
+
+.placar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.placar span {
+  padding: 4px 14px;
+  border: 1.5px solid var(--r);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--r) 24%, #101013);
+  font-weight: 700;
+}
+
+.placar b {
+  font-family: var(--fonte-display);
+  font-size: 1.15rem;
+}
+
+.vendidas {
+  color: #ffd36b;
+  font-weight: 700;
+}
+
+.vezes {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  padding: 1px 9px;
+  border-radius: 7px;
+  background: #fff;
+  color: #111;
+  font-family: var(--fonte-display);
+  font-weight: 900;
+}
+
+.equipada {
+  margin-top: 8px;
+  color: var(--cor-sucesso);
+  font-weight: 800;
+}
+
+.auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.auto input {
+  width: 22px;
+  height: 22px;
+  accent-color: #ffc04d;
 }
 
 .titulo {
@@ -219,8 +401,19 @@
 }
 
 .outro {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(#ffd36b, #e09a16);
   color: #1a1200;
+}
+
+.tempoDoAuto {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: #1a1200;
+  transform-origin: left;
+  animation: encher linear both;
 }
 
 .espera {
@@ -315,9 +508,42 @@
   }
 }
 
-@keyframes pular {
-  40% {
-    transform: scale(1.25);
+@keyframes inchar {
+  to {
+    width: 118%;
+    margin: -9%;
+  }
+}
+
+@keyframes estourar {
+  15% {
+    opacity: 0.95;
+  }
+
+  from {
+    transform: scale(0.2);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes saltar {
+  from {
+    opacity: 0;
+    transform: translateY(120px) scale(0.3) rotate(-6deg);
+  }
+
+  70% {
+    transform: translateY(-8px) scale(1.05);
+  }
+}
+
+@keyframes encher {
+  from {
+    transform: scaleX(0);
   }
 }
 
@@ -370,8 +596,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bauTremendo,
-  .bauPequeno,
+  .baseDoBau,
+  .baseDoBau > svg,
+  .palcoDoItem::before,
+  .palcoDoItem .carta,
   .carta,
   .carta[data-especial]::after,
   .senna,

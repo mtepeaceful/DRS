@@ -3,6 +3,7 @@ import { coresDoUniforme } from '../../corrida/primeira-pessoa/pit/uniforme';
 import { paletaDaPintura } from '../paleta';
 import { veiculoDoModelo } from '../veiculos-do-site';
 import type { Roupa } from './macacao';
+import { coresDoTraje } from './traje';
 import { daEquipe, type NoCarro } from './quem-pilota';
 
 /** O macacão (e o detalhe dos cintos) de quem corria com cada carro de coleção. */
@@ -31,7 +32,9 @@ const DA_COLECAO: Partial<Record<VeiculoId, readonly [string, string]>> = {
 };
 
 /** O macacão: as cores da pintura do jogador, as da época do carro ou as da equipe. */
-export function roupaNoCarro({ modelo, pintura }: NoCarro): Roupa {
+export function roupaNoCarro({ modelo, pintura, traje }: NoCarro): Roupa {
+  const { macacao } = coresDoTraje(traje);
+  if (macacao) return { macacao: macacao[0], detalhe: macacao[1] };
   const paleta = paletaDaPintura(pintura);
   const daEpoca = DA_COLECAO[veiculoDoModelo(modelo).id];
   if (!paleta && daEpoca) return { macacao: daEpoca[0], detalhe: daEpoca[1] };

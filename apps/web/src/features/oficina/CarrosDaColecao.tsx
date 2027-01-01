@@ -18,12 +18,12 @@ import {
   situacaoDoCarro,
   SORTE_EXTRA,
   temCosmetico,
-  tentativasDoBau,
 } from '@drs/contracts';
 import { type CSSProperties, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
+import { useConfirmar } from '../../shared/ui/Confirmar';
 import { enderecoDoLado } from '../garagem/arquivos';
 import { modeloDoCarro } from '../garagem/modelos';
 import type { useMeusCarros } from '../montagem/meus-carros';
@@ -32,9 +32,10 @@ import styles from './Oficina.module.css';
 
 const TEXTOS = {
   pt: {
-    titulo: 'Carros',
+    liga: 'Carros da carreira',
+    historicos: 'Carros históricos',
     tentativa: 'Cada baú é uma tentativa. Acertou, o carro é seu!',
-    diamante: (n: number) => `O baú diamante vale ${n}.`,
+    giros: 'Os giros também: quanto mais caro o giro, maior a chance.',
     chances: 'Chance de carro por tentativa',
     sorte: (n: number, vezes: number) =>
       n === 1
@@ -45,14 +46,20 @@ const TEXTOS = {
     expor: 'Expor no perfil',
     exposto: '✓ No seu perfil',
     personalizar: 'Personalizar',
+    naGaragem: (vaga: number) => `Na garagem · Vaga ${vaga}`,
+    pergunta: (nome: string) => `Mostrar ${nome} no seu perfil?`,
+    texto: (novo: string, antigo: string) =>
+      `O seu perfil passa a mostrar ${novo} no lugar de ${antigo}. ${antigo} continua na garagem.`,
+    sim: 'Mostrar no perfil',
     daLiga: (liga: string) => `Alcance o Rank ${liga} e ele é seu!`,
     cheia: 'Sua garagem está cheia.',
     liberar: 'Liberar uma vaga',
   },
   en: {
-    titulo: 'Cars',
+    liga: 'Career cars',
+    historicos: 'Historic cars',
     tentativa: 'Every crate is a try. Hit it and the car is yours!',
-    diamante: (n: number) => `The diamond crate counts as ${n}.`,
+    giros: 'So are spins: the pricier the spin, the better the odds.',
     chances: 'Car chance per try',
     sorte: (n: number, vezes: number) =>
       n === 1
@@ -64,6 +71,11 @@ const TEXTOS = {
     expor: 'Show on profile',
     exposto: '✓ On your profile',
     personalizar: 'Customize',
+    naGaragem: (vaga: number) => `In the garage · Slot ${vaga}`,
+    pergunta: (nome: string) => `Show ${nome} on your profile?`,
+    texto: (novo: string, antigo: string) =>
+      `Your profile will show ${novo} instead of ${antigo}. ${antigo} stays in the garage.`,
+    sim: 'Show on profile',
     daLiga: (liga: string) => `Reach ${liga} Rank and it is yours!`,
     cheia: 'Your garage is full.',
     liberar: 'Free a slot',
@@ -71,12 +83,14 @@ const TEXTOS = {
 };
 
 interface Props {
+  /** liga: os que vêm ao subir de liga; historicos: os do Senna e de outras temporadas. */
+  grupo: 'liga' | 'historicos';
   carteira: CarteiraDTO;
   meus: ReturnType<typeof useMeusCarros>;
 }
 
-/** Os carros da liga, do Senna e de outras temporadas: o que já é seu vai para o perfil num toque. */
-export function CarrosDaColecao({ carteira, meus }: Props) {
+/** Um grupo de carros da coleção: o que já é seu vai para o perfil, a pista ou o editor num toque. */
+export function CarrosDaColecao({ grupo, carteira, meus }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
@@ -85,6 +99,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   /** O motivo aparece no cartão do carro tocado: a lista é maior que a tela. */
   const [erro, setErro] = useState<{ carro: string; texto: string; cheia: boolean } | null>(null);
   const [indo, setIndo] = useState<string | null>(null);
+  const [janela, confirmar] = useConfirmar();
   const { inventario, pontos, godMode } = carteira;
   const rank = godMode ? 'F1' : rankDosPontos(pontos);
   const comSorte = bausComSorteExtra(inventario.colecao);
@@ -95,7 +110,8 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
   const ateOMitico =
     faltaParaAGarantia(oficinaDe(inventario)).mitica +
     (temCosmetico(inventario.colecao, COSMETICO_DO_SENNA) ? 0 : GARANTIA_DOS_BAUS.mitica);
-  const carros = carrosDaColecao();
+  const historicos = grupo === 'historicos';
+  const carros = carrosDaColecao().filter(({ origem }) => (origem === 'bau') === historicos);
   if (carros.length === 0) return null;
 
   async function usar(carro: CarroDoJogo, fazer: () => Promise<unknown>) {
@@ -115,8 +131,20 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
     }
   }
 
-  const expor = (carro: CarroDoJogo) =>
-    usar(carro, () => meus.exporDaColecao(montarDaColecao(carro)));
+  // Quem já mostra um carro no perfil decide antes de trocar, como na garagem.
+  async function expor(carro: CarroDoJogo) {
+    const atual = meus.exposto === null ? null : meus.vagas[meus.exposto];
+    if (atual) {
+      const nome = nomeDoCarro(carro, idioma);
+      const sim = await confirmar({
+        titulo: t.pergunta(nome),
+        texto: <p>{t.texto(nome, atual.nome)}</p>,
+        confirmar: t.sim,
+      });
+      if (!sim) return;
+    }
+    await usar(carro, () => meus.exporDaColecao(montarDaColecao(carro)));
+  }
 
   const correr = (carro: CarroDoJogo) =>
     usar(carro, async () => {
@@ -132,11 +160,11 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
 
   return (
     <section aria-labelledby="carros-da-colecao">
-      <h2 id="carros-da-colecao">{t.titulo}</h2>
-      {naRoda.length > 0 && (
+      <h2 id="carros-da-colecao">{t[grupo]}</h2>
+      {historicos && naRoda.length > 0 && (
         <div className={styles.sorteio}>
           <p>
-            <b>{t.tentativa}</b> {t.diamante(tentativasDoBau('diamante'))}
+            <b>{t.tentativa}</b> {t.giros}
           </p>
           <ul aria-label={t.chances}>
             {naRoda.map((raridade) => (
@@ -159,6 +187,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
           const situacao = situacaoDoCarro(carro, { posse: inventario, rank }, 'treino');
           const tem = situacao.podeCorrer || situacao.motivo !== 'nao-tem';
           const exposto = meus.exposto !== null && meus.vagas[meus.exposto]?.carro === carro.id;
+          const vaga = meus.vagas.findIndex((item) => item?.carro === carro.id);
           const nome = nomeDoCarro(carro, idioma);
           return (
             <li
@@ -183,6 +212,11 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
               {tem ? (
                 <>
                   <p>{avisoDoCarro(situacao, idioma)}</p>
+                  {vaga !== -1 && (
+                    <Link to={`/garagem#vaga-${vaga + 1}`} className={styles.naGaragem}>
+                      {t.naGaragem(vaga + 1)}
+                    </Link>
+                  )}
                   {situacao.podeCorrer && (
                     <button
                       type="button"
@@ -236,6 +270,7 @@ export function CarrosDaColecao({ carteira, meus }: Props) {
           );
         })}
       </ul>
+      {janela}
     </section>
   );
 }

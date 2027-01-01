@@ -12,6 +12,7 @@ import { useMensagemDaConta } from '../conta/mensagens';
 import { useEscolherRival, useTrocarContrato } from '../corrida/api';
 import { equipePorId } from '../montagem/catalogo';
 import { nomeDaPeca } from '../oficina/cartas';
+import { ParaReceber } from '../premios/ParaReceber';
 import styles from './Jornada.module.css';
 import { textoDoContrato } from './textos';
 
@@ -39,7 +40,7 @@ const TEXTOS = {
     trocar: 'Trocar este',
     semTroca: 'Troca de hoje já usada',
     explicaContratos:
-      'Valem em qualquer corrida sozinho. Cumpriu, os créditos caem na hora e entra outro contrato.',
+      'Valem em qualquer corrida sozinho. Cumpriu, é só receber aqui: outro contrato já entra no lugar.',
     rival: 'Rival do mês',
     placar: 'Você × rival',
     semRival: 'Corra uma vez para conhecer o seu rival do mês.',
@@ -71,7 +72,7 @@ const TEXTOS = {
     trocar: 'Swap this one',
     semTroca: 'Today’s swap already used',
     explicaContratos:
-      'They count in any solo race. Complete one and the credits land at once, then a new contract comes in.',
+      'They count in any solo race. Complete one and claim it here: a new contract takes its place.',
     rival: 'Rival of the month',
     placar: 'You × rival',
     semRival: 'Race once to meet your rival of the month.',
@@ -121,6 +122,7 @@ export function PainelDaJornada({ jornada }: { jornada: JornadaDTO }) {
           {t.contratos}
           <small>{t.cumpridos(contratos.cumpridos)}</small>
         </h3>
+        <ParaReceber mostra="contratos" rival={rival?.nome ?? null} />
         <ul className={styles.contratos}>
           {contratos.ativos.map((contrato) => (
             <li key={contrato.id} className={styles.contrato}>

@@ -1,0 +1,447 @@
+/* ------------------------------ Para receber ------------------------------ */
+
+.paraReceber {
+  align-content: start;
+  container-type: inline-size;
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: var(--raio);
+  background: rgb(19 19 21 / 0.92);
+  text-align: left;
+}
+
+.paraReceber[data-esperando] {
+  border-color: rgb(255 192 77 / 0.75);
+  background: linear-gradient(120deg, rgb(72 47 6 / 0.94), rgb(19 19 21 / 0.92));
+}
+
+.paraReceber h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.paraReceber ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.paraReceber li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.paraReceber li small {
+  display: block;
+  color: var(--cor-texto-suave);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paraReceber li[data-recebido] > :is(span, b) {
+  opacity: 0.55;
+}
+
+.paraReceber em {
+  color: var(--cor-sucesso);
+  font-size: 0.82rem;
+  font-style: normal;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.valor {
+  display: grid;
+  justify-items: end;
+  color: #ffd36b;
+  font-family: var(--fonte-display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.valor [data-xp] {
+  color: #9fd0ff;
+  font-size: 0.85em;
+}
+
+.receber,
+.tudo {
+  position: relative;
+  min-height: 40px;
+  padding: 0 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(#ffd96f, #e39a12);
+  color: #1a1200;
+  font-family: var(--fonte-display);
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+  animation: chamar 1.7s ease-in-out infinite;
+  transition: transform 90ms ease;
+}
+
+/* O brilho que passa pelo botão chama o toque. */
+.receber::after,
+.tudo::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    rgb(255 255 255 / 0.75) 50%,
+    transparent 65%
+  );
+  content: '';
+  transform: translateX(-100%);
+  animation: brilho 2.4s ease-in-out infinite;
+}
+
+.receber:active,
+.tudo:active {
+  transform: scale(0.93);
+}
+
+.receber:disabled,
+.tudo:disabled {
+  opacity: 0.6;
+  cursor: default;
+  animation: none;
+}
+
+.tudo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 48px;
+  background: linear-gradient(#5fe39a, #189c58);
+  color: #04160b;
+  font-size: 1.08rem;
+}
+
+.tudo .valor,
+.tudo .valor [data-xp] {
+  color: inherit;
+}
+
+.tudo .valor {
+  display: flex;
+  gap: 8px;
+}
+
+.erro {
+  margin: 0;
+  color: var(--cor-perigo);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.som {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.som svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+/* ---------------------------------- Festa ---------------------------------- */
+
+/* Não segura o toque: dá para receber o próximo enquanto a festa roda. */
+.festa {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: fundo 2.1s ease both;
+}
+
+.festa[data-subiu] {
+  animation-duration: 3.6s;
+}
+
+.festa::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.45) 55%, transparent 80%);
+  content: '';
+}
+
+.festa > * {
+  grid-area: 1 / 1;
+}
+
+.raios {
+  position: absolute;
+  top: calc(50% - 65vmax);
+  left: calc(50% - 65vmax);
+  width: 130vmax;
+  height: 130vmax;
+  background: repeating-conic-gradient(rgb(255 200 80 / 0.2) 0 9deg, transparent 9deg 24deg);
+  mask: radial-gradient(circle, #000 8%, transparent 46%);
+  animation: girar 9s linear infinite;
+}
+
+.moedas {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.moedas i {
+  position: absolute;
+  width: clamp(13px, 2.6vmin, 24px);
+  aspect-ratio: 1;
+  border: 2px solid #b87708;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff1bd, #ffc63d 45%, #d18a0c);
+  animation: voar 1.25s cubic-bezier(0.12, 0.8, 0.3, 1) var(--espera) both;
+}
+
+.moedas i[data-xp] {
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #d6efff, #3d8bff);
+}
+
+.placa {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-family: var(--fonte-display);
+  font-weight: 900;
+  text-align: center;
+  animation: bater 520ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.placa p {
+  margin: 0;
+}
+
+.chamada {
+  color: #fff;
+  font-size: clamp(1.1rem, 3.4vmin, 1.7rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.creditos {
+  color: #ffd36b;
+  font-size: clamp(3.2rem, 14vmin, 7.4rem);
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow:
+    0 0 42px rgb(255 180 40 / 0.75),
+    0 5px 0 #6d4300;
+}
+
+.xp {
+  color: #a9d8ff;
+  font-size: clamp(1.7rem, 6.5vmin, 3.3rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-shadow: 0 0 24px rgb(61 139 255 / 0.8);
+}
+
+.nivel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  color: #fff;
+}
+
+.nivel > span {
+  width: min(52vw, 260px);
+  height: 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.nivel i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3d8bff, #a9d8ff);
+  transform: scaleX(var(--cheio));
+  transform-origin: left;
+  animation: encher 800ms 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.subiu {
+  color: #6dffab;
+  font-size: clamp(2rem, 9vmin, 4.6rem);
+  font-style: italic;
+  line-height: 1.05;
+  text-shadow: 0 0 34px rgb(60 255 140 / 0.7);
+  animation: bater 620ms 750ms cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+
+.subiu small {
+  display: block;
+  color: #ffd36b;
+  font-size: 0.42em;
+}
+
+.combo {
+  padding: 3px 14px;
+  border-radius: 99px;
+  background: var(--cor-corrida-fundo);
+  color: #fff;
+  font-size: 1.1rem;
+  transform: rotate(-4deg);
+}
+
+@keyframes chamar {
+  50% {
+    box-shadow: 0 0 26px rgb(255 195 70 / 0.75);
+  }
+}
+
+@keyframes brilho {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes fundo {
+  0% {
+    opacity: 0;
+  }
+
+  7%,
+  82% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes voar {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  55% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--volta))
+      scale(1.1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x) * 1.12), calc(-50% + var(--y) + 34vmin))
+      rotate(calc(var(--volta) * 1.5)) scale(0.8);
+  }
+}
+
+@keyframes bater {
+  0% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes encher {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@container (width <= 420px) {
+  .paraReceber li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .paraReceber li > .valor {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    gap: 8px;
+  }
+
+  .paraReceber li > :is(button, em) {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  .tudo {
+    flex-direction: column;
+    gap: 0;
+    padding-block: 6px;
+  }
+
+  .tudo .valor {
+    font-size: 0.9rem;
+  }
+}
+
+/* Menos movimento: os valores aparecem parados, sem moedas nem brilho. */
+@media (prefers-reduced-motion: reduce) {
+  .raios,
+  .moedas,
+  .receber::after,
+  .tudo::after {
+    display: none;
+  }
+
+  .placa,
+  .subiu,
+  .nivel i,
+  .receber,
+  .tudo {
+    animation: none;
+  }
+}

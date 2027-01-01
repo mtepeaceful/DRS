@@ -7,6 +7,7 @@ import { criarOrbita } from './orbita';
 import { DA_TELA, INGLES, q } from './contexto';
 import { MEU_MODELO } from './corrida3d';
 import { renderer } from './cena';
+import { coresVivasLigadas, usarCoresVivas } from './cores-vivas';
 import {
   escolhaDaCorrida,
   escolherNivelDaCorrida,
@@ -98,8 +99,11 @@ export const orbita = criarOrbita(
   DA_FICHA.livre,
 );
 setTimeout(() => (document.body.dataset.mexeu = 'sim'), 12_000);
+/** Quantas vezes o drone foi pedido: cada pedido decola de um ponto diferente da volta. */
+export const pedidosDoDrone = { vez: -1 };
 export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
   CAMERA = nova;
+  if (nova === 'drone') pedidosDoDrone.vez += 1;
   for (const botao of document.querySelectorAll<HTMLButtonElement>('#cams [data-cam]'))
     botao.setAttribute('aria-pressed', String(botao.dataset.cam === nova));
 }
@@ -115,6 +119,22 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
       botao.addEventListener('click', () => {
         escolhaDeCamera.avisar();
         trocarCamera(nome);
+      });
+      barra.insertBefore(botao, document.getElementById('foco-antes'));
+    }
+    // Aproximar e afastar sem roda nem pinça: vale para a câmera livre.
+    for (const [sinal, fator, rotulo] of [
+      ['+', 0.8, INGLES ? 'Zoom in' : 'Aproximar'],
+      ['−', 1.25, INGLES ? 'Zoom out' : 'Afastar'],
+    ] as const) {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = sinal;
+      botao.setAttribute('aria-label', rotulo);
+      botao.addEventListener('click', () => {
+        escolhaDeCamera.avisar();
+        if (CAMERA !== 'livre') trocarCamera('livre');
+        orbita.aproximar(fator);
       });
       barra.insertBefore(botao, document.getElementById('foco-antes'));
     }
@@ -156,6 +176,16 @@ export function trocarCamera(nova: (typeof ORDEM_DAS_CAMERAS)[number]) {
       location.replace(url);
     });
     barra.append(graficos);
+    const vivas = document.createElement('button');
+    vivas.type = 'button';
+    vivas.id = 'cores-vivas';
+    vivas.textContent = INGLES ? 'Vivid colors' : 'Cores vivas';
+    vivas.setAttribute('aria-pressed', String(coresVivasLigadas()));
+    vivas.addEventListener('click', () => {
+      usarCoresVivas(!coresVivasLigadas());
+      vivas.setAttribute('aria-pressed', String(coresVivasLigadas()));
+    });
+    barra.append(vivas);
     trocarCamera(CAMERA === 'cima' ? 'livre' : CAMERA);
     if (q.get('camera') === 'cima') CAMERA = 'cima';
   }

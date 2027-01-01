@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  comBonusDoVip,
   type CarroMontadoDTO,
   type CarroNaCorrida,
   type CarroNaLargada,
@@ -116,7 +117,8 @@ import {
   MISSOES,
   missoesDoDia,
   nivelDoXp,
-  PREMIO_DA_MISSAO,
+  premioDaMissao,
+  premioDoContrato,
   type ProgressoDTO,
   type RecompensasDaCorridaDTO,
   TETO_DE_CREDITOS_DAS_CONQUISTAS,
@@ -166,6 +168,7 @@ import {
   trocasRestantes,
   virarMesDoRival,
 } from './jornada.js';
+import { SEM_PROGRESSO } from './progresso.js';
 
 export interface Relogio {
   agora: () => Date;
@@ -196,7 +199,7 @@ export function comOPiloto<C extends Pick<CarroNaCorrida, 'atributos'>>(
   };
 }
 
-/** Confere o carro antes da largada: peças compradas, base liberada e teto. */
+/** Confere o carro antes da largada: peças compradas e base liberada. */
 export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: InventarioDTO) {
   const problema = problemaNoInventario(carro, inventario);
 
@@ -204,13 +207,12 @@ export function conferirCarroParaCorrer(carro: CarroMontadoDTO, inventario: Inve
     const codigos = {
       base: 'BASE_NAO_LIBERADA',
       peca: 'PECA_NAO_COMPRADA',
-      teto: 'PASSA_DO_TETO',
     } as const;
 
     throw new ErroDaGaragem(
       422,
       codigos[problema.tipo],
-      `O carro "${carro.nome}" não pode correr assim: confira peças, base e teto na garagem.`,
+      `O carro "${carro.nome}" não pode correr assim: confira as peças e a base na garagem.`,
     );
   }
 }
@@ -235,12 +237,12 @@ function largadaDoReplay(largada: LargadaGuardada | null | undefined) {
 
 /** Uma corrida acontecendo: fica na memória do servidor, com a semente em segredo. */
 /** O motor das corridas novas, sozinho (ver NovaCorrida.versao). */
-const VERSAO_SOZINHO = 32;
+const VERSAO_SOZINHO = 34;
 
 interface Sessao {
   id: string;
   /** O motor com que largou: a corrida pausada antes de uma atualização continua no dela. */
-  versao: 28 | 30 | typeof VERSAO_SOZINHO;
+  versao: 28 | 30 | 32 | typeof VERSAO_SOZINHO;
   usuarioId: string;
   tipo: TipoDeCorrida;
   circuito: CircuitoDaCorrida;
@@ -345,24 +347,6 @@ export interface CorridaDaSalaParaFechar {
   largada: LargadaGuardada;
 }
 
-const SEM_PROGRESSO: ProgressoGuardado = {
-  xp: 0,
-  sequencia: 0,
-  ultimoDia: null,
-  missoes: {},
-  creditosDoDia: 0,
-};
-
-/** O XP do contrato que se cumpre na garagem (os da pista somam no fim da corrida). */
-export async function somarXpDoContrato(guardadas: CorridaRepository | null, usuarioId: string) {
-  if (!guardadas) return;
-  const progresso = (await guardadas.progresso(usuarioId)) ?? SEM_PROGRESSO;
-  await guardadas.guardarProgresso(usuarioId, {
-    ...progresso,
-    xp: progresso.xp + PREMIO_DA_MISSAO.xp,
-  });
-}
-
 /** As corridas da garagem: ao vivo, volta a volta, contra o grid oficial e outros usuários. */
 export class Corridas {
   private readonly sessoes = new Map<string, Sessao>();
@@ -393,6 +377,7 @@ export class Corridas {
       jogadores: [0],
       chuvaQuePara: sessao.versao >= 30,
       pitCompleto: sessao.versao >= 32,
+      combustivel: sessao.versao >= 34,
     };
   }
 
@@ -453,7 +438,7 @@ export class Corridas {
       throw new ErroDaGaragem(409, 'RANK_BAIXO', avisoDoCarro(escolha.situacao));
     }
     const { carro } = escolha;
-    // No god mode o carro corre como está, sem olhar teto nem nível.
+    // No god mode o carro corre como está, sem olhar o nível.
     if (!livre) conferirCarroParaCorrer(carro, inventario);
 
     return { carro, inventario };
@@ -1316,7 +1301,7 @@ export class Corridas {
       const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
       const daCorrida = premiada ? premioDaCorrida(tipo, posicao, total, corridasHoje, parte) : 0;
       const doRival = this.venceuORivalDoDia(sessao) ? (sessao.largada.bonusDoRival ?? 0) : 0;
-      const ganho = daCorrida + doRival + extra;
+      const ganho = comBonusDoVip(daCorrida + doRival + extra, atual.inventario.vip);
       const pontosGanhos =
         tipo === 'ranking'
           ? // Contra um piloto do computador, a corrida vale metade.
@@ -1346,7 +1331,9 @@ export class Corridas {
       await this.loja.alterar(rivalId, (atual) => ({
         carteira: {
           ...atual,
-          creditos: atual.creditos + premioDaCorrida('desafio', 1, 1, 0, parte),
+          creditos:
+            atual.creditos +
+            comBonusDoVip(premioDaCorrida('desafio', 1, 1, 0, parte), atual.inventario.vip),
         },
         resultado: null,
       }));
@@ -1400,11 +1387,7 @@ export class Corridas {
       ...(semana ? { semana } : {}),
       ...(gp ? { carreira: gp.fim } : {}),
       creditosGanhos: premio.ganho,
-      creditos:
-        premio.creditos +
-        (recompensas?.creditos ?? 0) +
-        (jornada?.creditosDosContratos ?? 0) +
-        (jornada?.premioDoRival ?? 0),
+      creditos: premio.creditos + (recompensas?.creditos ?? 0) + (jornada?.premioDoRival ?? 0),
       ...(jornada ? { jornada } : {}),
       pontosGanhos: premio.pontosGanhos,
       adversario: sessao.rivalApelido,
@@ -1535,11 +1518,8 @@ export class Corridas {
     );
     const semErro = voltasLimpas(historico, carro);
     const limpas = { voltas: semErro, xp: Math.round(xpDasVoltasLimpas(semErro) * parte) };
-    const xp = valor.xp + resultado + limpas.xp + cumpridasAgora.length * PREMIO_DA_MISSAO.xp;
-    const creditos =
-      creditosDasConquistas +
-      cumpridasAgora.length * PREMIO_DA_MISSAO.creditos +
-      (bonusDaSequencia?.creditos ?? 0);
+    const xp = valor.xp + resultado + limpas.xp;
+    const creditos = creditosDasConquistas + (bonusDaSequencia?.creditos ?? 0);
     const novo: ProgressoGuardado = {
       xp: guardado.xp + xp,
       sequencia,
@@ -1554,7 +1534,13 @@ export class Corridas {
     const trofeus =
       (premiada && parte === 1 ? trofeusDaCorrida(posicao, abandonou) : 0) +
       (agora - antes) * TROFEUS_POR_NIVEL;
-    await this.loja.somarCorrida(usuarioId, { creditos, contagem, trofeus });
+    const instante = this.relogio.agora().getTime();
+    const pagos = await this.loja.somarCorrida(usuarioId, {
+      creditos,
+      contagem,
+      trofeus,
+      premios: cumpridasAgora.map((missao) => premioDaMissao(hoje, missao, instante)),
+    });
 
     const porTipo = new Map<TipoDeConquista, { quantas: number; xp: number; creditos: number }>();
     for (const conquista of conquistas) {
@@ -1571,7 +1557,7 @@ export class Corridas {
       conquistas: [...porTipo.entries()].map(([tipo, valores]) => ({ tipo, ...valores })),
       combo: Math.max(1, ...conquistas.map((conquista) => conquista.combo)),
       xp,
-      creditos,
+      creditos: pagos,
       resultado: { xp: resultado },
       limpas,
       piloto: {
@@ -2008,7 +1994,7 @@ export class Corridas {
 
   /**
    * A jornada no fim de uma corrida sozinho: o duelo contra o rival do mês
-   * (se ele correu) e os contratos (os cumpridos pagam e são trocados).
+   * (se ele correu) e os contratos (os cumpridos ficam para receber e são trocados).
    */
   private async fecharJornada(sessao: Sessao): Promise<JornadaNaCorridaDTO | null> {
     if (!this.guardadas) return null;
@@ -2054,15 +2040,13 @@ export class Corridas {
     );
     const conferidos = conferirContratos(jornada, resultado, `${usuarioId}:${sessao.id}`);
     await this.repositorio().guardarJornada(usuarioId, conferidos.jornada);
-    if (conferidos.creditos > 0) {
-      await this.loja.alterar(usuarioId, (atual) => ({
-        carteira: { ...atual, creditos: atual.creditos + conferidos.creditos },
-        resultado: null,
-      }));
-    }
+    const instante = this.relogio.agora().getTime();
+    await this.loja.guardarPremios(
+      usuarioId,
+      conferidos.cumpridos.map((contrato) => premioDoContrato(contrato, instante)),
+    );
     return {
       contratos: conferidos.cumpridos,
-      creditosDosContratos: conferidos.creditos,
       ...(emDia.premio > 0 ? { premioDoRival: emDia.premio } : {}),
       rival: duelo,
     };
@@ -2272,7 +2256,8 @@ export class Corridas {
       guardada.versao === 27 ||
       guardada.versao === 29 ||
       guardada.versao === 31 ||
-      guardada.versao === 33
+      guardada.versao === 33 ||
+      guardada.versao === 35
     ) {
       return this.refazerDaSala(guardada, circuito);
     }
@@ -2298,7 +2283,8 @@ export class Corridas {
       guardada.versao === 26 ||
       guardada.versao === 28 ||
       guardada.versao === 30 ||
-      guardada.versao === 32
+      guardada.versao === 32 ||
+      guardada.versao === 34
     ) {
       const carros = guardada.carros as CarroNaLargada[];
       const pedido = { semente: guardada.semente, circuito, voltas: guardada.voltas ?? 12, carros };
@@ -2331,6 +2317,7 @@ export class Corridas {
                 defesaAutomatica: guardada.versao >= 28,
                 chuvaQuePara: guardada.versao >= 30,
                 pitCompleto: guardada.versao >= 32,
+                combustivel: guardada.versao >= 34,
                 overtakeDaquiParaFrente: guardada.versao >= 28,
                 ...(guardada.versao >= 28 ? { jogadores: [0] } : {}),
                 ...largadaDoReplay(guardada.largada),
@@ -2479,7 +2466,7 @@ export class Corridas {
           const [piloto, adversario] = a.indice < b.indice ? [a, b] : [b, a];
           const { id } = await this.guardadas.guardar({
             tipo: 'desafio',
-            versao: 33,
+            versao: 35,
             clima: sala.clima,
             circuito: sala.circuito,
             semente: sala.semente,
@@ -2510,7 +2497,10 @@ export class Corridas {
         const corridasHoje = atual.dia === hoje ? atual.corridasHoje : 0;
         const parte = parteDoTamanho(sala.voltas, voltasDaCorrida(sala.circuito, 'normal'));
         const ganho = premiada
-          ? premioDaCorrida('desafio', posicao, total, corridasHoje, parte)
+          ? comBonusDoVip(
+              premioDaCorrida('desafio', posicao, total, corridasHoje, parte),
+              atual.inventario.vip,
+            )
           : 0;
         const carteira = {
           ...atual,
@@ -2588,6 +2578,7 @@ export class Corridas {
         defesaAutomatica: guardada.versao >= 29,
         chuvaQuePara: guardada.versao >= 31,
         pitCompleto: guardada.versao >= 33,
+        combustivel: guardada.versao >= 35,
         overtakeDaquiParaFrente: guardada.versao >= 29,
         ...(guardada.versao >= 29 ? { jogadores } : {}),
         ...largadaDoReplay(guardada.largada),

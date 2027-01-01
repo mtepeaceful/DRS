@@ -3,10 +3,8 @@ import {
   bonusDaEvolucao,
   bonusDaRaridade,
   type CarteiraDTO,
-  indiceDaRaridade,
   NIVEL_MAXIMO_DA_PECA,
   precoDaPeca,
-  RARIDADES,
   type Raridade,
 } from '@drs/contracts';
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
@@ -109,7 +107,7 @@ export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFil
   return (
     <ul ref={fila} className={styles.fila} aria-label={t.pecas}>
       {pecas.map((item) => {
-        const { chave, categoria, peca, nivel, noCarro, maior, raridade, podeMelhorar } = item;
+        const { chave, categoria, peca, nivel, noCarro, raridade, podeMelhorar } = item;
         const forca = forcaDaPeca(item);
         return (
           <li key={chave}>
@@ -130,7 +128,7 @@ export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFil
                 {variasCategorias && <small>{nomeDaCategoria(categoria, idioma)}</small>}
                 <strong>{nomeDaPeca(categoria, peca.id, idioma)}</strong>
                 <span>
-                  <em>{NOMES_DAS_RARIDADES[idioma][nivel === undefined ? 'comum' : maior]}</em>
+                  <em>{NOMES_DAS_RARIDADES[idioma][nivel === undefined ? 'comum' : raridade]}</em>
                   {' · '}
                   {nivel === undefined ? t.naoTem : t.nivel(nivel)}
                 </span>
@@ -154,7 +152,6 @@ interface PropsDaAcao {
   aoComprar: () => void;
   aoMelhorar: (comFragmentos: boolean) => void;
   aoUsar: (noCarro: boolean) => void;
-  aoTrocarRaridade: (raridade: Raridade) => void;
 }
 
 /** O próximo passo da peça escolhida, num botão só: comprar, pôr no carro ou melhorar. */
@@ -167,12 +164,11 @@ export function AcaoDaPeca({
   aoComprar,
   aoMelhorar,
   aoUsar,
-  aoTrocarRaridade,
 }: PropsDaAcao) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const locale = useLocale();
-  const { categoria, peca, nivel, noCarro, maior, raridade, pedido, motivo } = escolhida;
+  const { categoria, peca, nivel, noCarro, pedido, motivo } = escolhida;
   const gratis = carteira?.godMode === true;
   const cr = (valor: number) => formatarCreditos(gratis ? 0 : valor, locale);
   const saldo = carteira?.creditos ?? 0;
@@ -292,22 +288,6 @@ export function AcaoDaPeca({
         >
           <i style={{ width: `${Math.min(100, (pedido.cartas / pedido.precisa) * 100)}%` }} />
           <span>{t.cartas(pedido.cartas, pedido.precisa)}</span>
-        </div>
-      )}
-      {maior !== 'comum' && nivel !== undefined && (
-        <div className={styles.raridades} role="group" aria-label={t.correrCom}>
-          {RARIDADES.slice(0, indiceDaRaridade(maior) + 1).map((opcao) => (
-            <button
-              key={opcao}
-              type="button"
-              style={corDa(opcao)}
-              aria-pressed={opcao === raridade}
-              disabled={ocupado}
-              onClick={() => aoTrocarRaridade(opcao)}
-            >
-              {NOMES_DAS_RARIDADES[idioma][opcao]}
-            </button>
-          ))}
         </div>
       )}
       {aviso && <p className={styles.aviso}>{aviso}</p>}

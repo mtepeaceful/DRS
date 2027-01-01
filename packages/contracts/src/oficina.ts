@@ -25,7 +25,6 @@ import {
 } from './garagem.js';
 import {
   type Bau,
-  BAUS,
   type BauDTO,
   DADOS_DA_RARIDADE,
   GARANTIA_DOS_BAUS,
@@ -33,6 +32,7 @@ import {
   MAXIMO_DE_BAUS,
   type OficinaDTO,
   oficinaVazia,
+  ORIGENS_DA_ABERTURA,
   RARIDADES,
   type Raridade,
   REGRAS_DOS_BAUS,
@@ -43,8 +43,7 @@ import {
 
 /**
  * A oficina: abrir baús (com garantia visível, sem compra com dinheiro), subir
- * a maestria das peças com cartas e créditos, escolher a raridade que corre e
- * somar rodagem correndo. Tudo aqui é conta pura; a sorte vem de fora.
+ * a maestria das peças com cartas e créditos e somar rodagem correndo. Tudo aqui é conta pura; a sorte vem de fora.
  */
 
 /** O objeto sem uma chave (sem apagar a chave do original). */
@@ -154,8 +153,6 @@ const cartaDePecaSchema = z.object({
   fragmentos: z.number().int(),
   /** A carta é nova no álbum. */
   albumNovo: z.boolean(),
-  /** A raridade subiu, mas não cabe no teto deste carro guardado: fica a anterior correndo. */
-  guardada: z.string().nullable(),
   /** Créditos que ela rendeu na venda automática (sem isto: ficou no inventário). */
   vendida: z.number().int().optional(),
 });
@@ -189,7 +186,7 @@ export const cartaAbertaSchema = z.discriminatedUnion('tipo', [
 export type CartaAbertaDTO = z.infer<typeof cartaAbertaSchema>;
 
 export const aberturaSchema = z.object({
-  bau: z.enum(BAUS),
+  bau: z.enum(ORIGENS_DA_ABERTURA),
   cartas: z.array(cartaAbertaSchema),
   /** A raridade que saiu pela garantia (null se saiu tudo por sorte). */
   garantida: z.enum(RARIDADES).nullable(),
@@ -251,7 +248,6 @@ function receberCarta(
       cartas,
       fragmentos,
       albumNovo,
-      guardada: null,
     },
   };
 }
@@ -295,7 +291,7 @@ function receberCosmetico(
  * o `carroMitico` (o prêmio máximo, quando o modelo dele existe); as outras são peças, com uma parte de cosméticos. `soPeca`: a carta que o baú promete
  * como peça.
  */
-function receberSorteada(
+export function receberSorteada(
   inventario: InventarioDTO,
   raridade: Raridade,
   valor: number,
@@ -381,11 +377,7 @@ export function ganharBaus(inventario: InventarioDTO, tipos: readonly TipoDeBau[
 }
 
 export type ErroDaOficina =
-  | 'NAO_TEM_A_PECA'
-  | 'NIVEL_MAXIMO'
-  | 'FALTAM_CARTAS'
-  | 'CREDITOS_INSUFICIENTES'
-  | 'RARIDADE_QUE_NAO_TEM';
+  'NAO_TEM_A_PECA' | 'NIVEL_MAXIMO' | 'FALTAM_CARTAS' | 'CREDITOS_INSUFICIENTES';
 
 /** O que o próximo nível de maestria da peça pede (null sem a peça ou no nível máximo). */
 export function pedidoDaMaestria(inventario: InventarioDTO, chave: string) {
@@ -450,26 +442,6 @@ export function tentarSubirMaestria(
       },
     },
   };
-}
-
-/** Escolhe a raridade que corre com a peça (até a maior que a pessoa tem). */
-export function usarRaridade(
-  inventario: InventarioDTO,
-  categoria: IdDaCategoria,
-  peca: string,
-  raridade: Raridade,
-): { inventario: InventarioDTO } | { erro: ErroDaOficina } {
-  const chave = chaveDaPeca(categoria, peca);
-  if (!(chave in inventario.pecas)) return { erro: 'NAO_TEM_A_PECA' };
-
-  const oficina = oficinaDe(inventario);
-  const maior = oficina.raridades[chave] ?? 'comum';
-  if (indiceDaRaridade(raridade) > indiceDaRaridade(maior)) return { erro: 'RARIDADE_QUE_NAO_TEM' };
-
-  const emUso =
-    raridade === maior ? semAChave(oficina.emUso, chave) : { ...oficina.emUso, [chave]: raridade };
-
-  return { inventario: { ...inventario, oficina: { ...oficina, emUso } } };
 }
 
 /** A peça saiu de um baú (a venda dela não devolve o preço de compra). */
@@ -565,19 +537,13 @@ export function ganharMaestria(
 
 /** O que a corrida rendeu na oficina, para a tela do fim. */
 export const oficinaDaCorridaSchema = z.object({
-  /** O baú que foi para uma vaga (null: abandonou ou não havia vaga livre). */
+  /** O baú que foi guardado para abrir (null: abandonou ou já tinha baú demais). */
   bau: z.enum(BAUS_DE_CORRIDA).nullable(),
-  /** Ganhou um baú, mas as 4 vagas estavam cheias. */
+  /** Ganhou um baú, mas já tinha o máximo guardado. */
   semVaga: z.boolean(),
   maestria: z.array(ganhoDeMaestriaSchema),
-  /** Vagas de baú ocupadas depois desta corrida. */
+  /** Baús de corrida para abrir depois desta corrida. */
   vagas: z.number().int(),
 });
 
 export type OficinaDaCorridaDTO = z.infer<typeof oficinaDaCorridaSchema>;
-
-export const pedidoDaRaridadeSchema = z.object({
-  categoria: z.string().max(40),
-  peca: z.string().max(40),
-  raridade: z.enum(RARIDADES),
-});

@@ -4,6 +4,7 @@ import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { Cores } from './Cores';
 import type { AcaoNoVisual } from './edicao';
 import { CartaDoItem, FilaDeItens } from './FilaDeItens';
+import { limitarGiro } from './gestos';
 import type { ItemNaTela } from './itens';
 import styles from './Personalizar.module.css';
 import { NOMES_DOS_BRILHOS, TEXTOS } from './textos';
@@ -31,6 +32,7 @@ export function PainelDosAdesivos({ camada, adesivos, brilhos, aoColar, despacha
     raridade: 'comum',
     gratis: true,
     tem: true,
+    vip: false,
   };
 
   function mexer(mudanca: Partial<DecalqueDTO>, gesto?: string) {
@@ -107,6 +109,39 @@ export function PainelDosAdesivos({ camada, adesivos, brilhos, aoColar, despacha
                     </button>
                   );
                 })}
+            </div>
+            <i className={styles.risco} />
+            <div className={styles.cores} role="group" aria-label={t.girar}>
+              <b>{t.girar}</b>
+              <button
+                type="button"
+                className={styles.chip}
+                aria-label={t.girarMenos}
+                onClick={() => mexer({ giro: limitarGiro(camada.giro + 15) })}
+              >
+                ↺
+              </button>
+              <input
+                type="range"
+                className={styles.giro}
+                min={-180}
+                max={180}
+                step={1}
+                value={camada.giro}
+                aria-label={t.girarPara(camada.giro)}
+                onChange={(evento) => mexer({ giro: Number(evento.target.value) }, 'giro')}
+              />
+              <button
+                type="button"
+                className={styles.chip}
+                aria-label={t.girarMais}
+                onClick={() => mexer({ giro: limitarGiro(camada.giro - 15) })}
+              >
+                ↻
+              </button>
+              <button type="button" className={styles.chip} onClick={() => mexer({ giro: 0 })}>
+                {camada.giro}°
+              </button>
             </div>
             <i className={styles.risco} />
             <button

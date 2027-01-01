@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { q } from './contexto';
+import { NIVEL, q } from './contexto';
 import { POS, cena, leve, renderer } from './cena';
 import { solDir } from './ceu';
 import { SOL } from './luz';
@@ -15,6 +15,7 @@ import { FPS_ALVO, QUALIDADE } from './qualidade';
 import { criarEscalaAutomatica } from './escala-automatica';
 import { CLIMA } from './clima';
 import { camera } from './cameras';
+import { aoTrocarCoresVivas, coresVivasLigadas } from './cores-vivas';
 import { MIRAGEM } from './ambientacao';
 import { AMBIENTE, type QuadroVisual } from './ambiente';
 import type { Acerto } from './perfil';
@@ -264,16 +265,38 @@ const misturar = (v: THREE.IUniform, a: Canal, b: Canal, t: number) => {
     a[2] + (b[2] - a[2]) * t,
   );
 };
+/**
+ * No médio e no leve faltam céu de foto e sombras longas, e a imagem fica lavada: o
+ * "Cores vivas" reforça cor e contraste (o acerto de cor já roda). No Leve não há
+ * passes de lente: quem reforça é um filtro do navegador, na própria tela do 3D.
+ */
+const REFORCO = { saturacao: 1.2, contraste: 1.08 };
+const SEM_REFORCO = { saturacao: 1, contraste: 1 };
+let acertoNaTela: Parameters<typeof porAcerto> | null = null;
+/** No Leve não há passes: o reforço é um filtro na própria tela do 3D. */
+function filtrarATela() {
+  renderer.domElement.style.filter =
+    coresVivasLigadas() && NIVEL === 'leve'
+      ? `saturate(${REFORCO.saturacao}) contrast(${REFORCO.contraste})`
+      : '';
+}
+filtrarATela();
+aoTrocarCoresVivas(() => {
+  filtrarATela();
+  if (acertoNaTela) porAcerto(...acertoNaTela);
+});
 /** Põe o acerto de cor `de`, já `t` (0 a 1) do caminho até o `para`. */
 function porAcerto(de: Acerto, para: Acerto = de, t = 0) {
+  acertoNaTela = [de, para, t];
+  const vivo = coresVivasLigadas() && NIVEL !== 'leve' ? REFORCO : SEM_REFORCO;
   const a = ACERTOS[de];
   const b = ACERTOS[para];
   const u = cor.uniforms as Record<
     'saturacao' | 'contraste' | 'sombra' | 'luz' | 'grao',
     THREE.IUniform
   >;
-  u.saturacao.value = a.saturacao + (b.saturacao - a.saturacao) * t;
-  u.contraste.value = a.contraste + (b.contraste - a.contraste) * t;
+  u.saturacao.value = (a.saturacao + (b.saturacao - a.saturacao) * t) * vivo.saturacao;
+  u.contraste.value = (a.contraste + (b.contraste - a.contraste) * t) * vivo.contraste;
   misturar(u.sombra, a.sombra, b.sombra, t);
   misturar(u.luz, a.luz, b.luz, t);
   u.grao.value = a.grao + (b.grao - a.grao) * t;

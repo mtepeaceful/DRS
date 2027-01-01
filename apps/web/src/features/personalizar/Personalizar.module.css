@@ -883,3 +883,48 @@
     font-size: 0.78rem;
   }
 }
+
+/* ------------------------------ Piloto e zoom ------------------------------- */
+
+.doPiloto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.giro {
+  width: 130px;
+  accent-color: var(--cor-texto);
+}
+
+.zoom {
+  position: absolute;
+  right: max(16px, calc(50vw - 50%));
+  bottom: 64px;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+}
+
+.zoom button {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--cor-linha-forte);
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.6);
+  color: var(--cor-texto);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.deSempre {
+  display: grid;
+  place-items: center;
+  font-size: 2.4rem;
+}
+
+.nomeDaPintura small {
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+}

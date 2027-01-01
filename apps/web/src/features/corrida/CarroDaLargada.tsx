@@ -105,7 +105,7 @@ export function CarroDaLargada({
               <>
                 {' · '}
                 <Link
-                  to={daColecao ? '/oficina' : `/garagem?${parametrosDoCarro(carro).toString()}`}
+                  to={daColecao ? '/colecao' : `/garagem?${parametrosDoCarro(carro).toString()}`}
                   state={{ vaga, aba: 'acerto' }}
                   className={styles.link}
                 >

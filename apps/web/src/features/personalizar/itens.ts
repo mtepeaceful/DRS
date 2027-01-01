@@ -25,6 +25,8 @@ export interface ItemNaTela {
   raridade: Raridade;
   gratis: boolean;
   tem: boolean;
+  /** Não sai em baú: chega com o nível do VIP. */
+  vip: boolean;
 }
 
 function itemNaTela(
@@ -41,6 +43,7 @@ function itemNaTela(
     raridade: item?.raridade ?? 'comum',
     gratis: item?.gratis === true,
     tem: tudo || temCosmetico(colecao, id),
+    vip: item?.vip === true,
   };
 }
 
@@ -64,6 +67,11 @@ export function itensDaTela(colecao: Colecao | null, tudo: boolean, idioma: Idio
     pinturas: da('pintura').sort(porPosse),
     adesivos: da('decalque').sort(porPosse),
     capacetes: da('capacete').sort(porPosse),
+    traje: {
+      macacao: da('macacao').sort(porPosse),
+      luva: da('luva').sort(porPosse),
+      cinto: da('cinto').sort(porPosse),
+    },
     colecao: [...deBau].sort(porPosse),
     ganhos: deBau.filter(({ tem }) => tem).length,
   };

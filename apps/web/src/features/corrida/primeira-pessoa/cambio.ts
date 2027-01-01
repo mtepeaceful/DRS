@@ -11,3 +11,6 @@ export const marchaCerta = (kmh: number) => {
   const m = CORTE.findIndex((_, k) => k > 0 && rpmDe(kmh, k) <= RPM_SOBE);
   return m < 1 ? 8 : m;
 };
+
+/** O giro do kart sobe direto com a velocidade, sem trocas (150 km/h é o corte). */
+export const rpmDoKart = (kmh: number) => Math.min(RPM_MAX, Math.max(4200, (kmh / 150) * RPM_MAX));

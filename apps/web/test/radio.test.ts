@@ -26,6 +26,8 @@ const textos: TextosDoRadio = {
   boostLiberado: (distancia) => `boost ${distancia}`,
   dano: 'dano',
   semBateria: 'sem bateria',
+  semCombustivel: 'sem combustível',
+  combustivelCurto: 'combustível curto',
   chuva: 'chuva',
   chuvaForte: 'chuva forte',
   toque: (quem) => `toque ${quem}`,

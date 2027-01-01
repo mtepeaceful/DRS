@@ -51,7 +51,9 @@ export function escolherNivelDaCorrida(escolha: EscolhaDaCorrida) {
 /** O nível que o aparelho aguenta (o mesmo cuidado da garagem: queda, placa, memória). */
 export function nivelAutomaticoDaCorrida(): NivelDaCorrida {
   const base = nivelDo3d();
-  if (base === 'leve') return 'leve';
+  // Pouca memória (4 GB ou menos): o médio engasga mesmo com placa integrada boa.
+  const memoria = (navigator as { deviceMemory?: number }).deviceMemory;
+  if (base === 'leve' || (memoria !== undefined && memoria <= 4)) return 'leve';
   const toque = window.matchMedia?.('(pointer: coarse)').matches ?? false;
   if (base === 'medio' || toque) return 'medio';
   const placa = nomeDaPlaca();

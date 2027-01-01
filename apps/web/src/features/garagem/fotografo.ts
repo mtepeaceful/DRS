@@ -1,6 +1,12 @@
 import { decalquesDeTexto } from '@drs/contracts';
 import {
   Box3,
+  Vector2,
+  PlaneGeometry,
+  PerspectiveCamera,
+  MeshBasicMaterial,
+  Mesh,
+  Box2,
   Color,
   DirectionalLight,
   HemisphereLight,
@@ -14,7 +20,9 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { criarAdesivos } from './decalques';
+import { estudioDeFoto, liberarEstudio, texturaDaSombraDeContato } from './estudio';
 import { carregarModelo } from './modelo';
+import { type Detalhe, enderecoDoModelo } from './arquivos';
 import { montarKit } from './kit';
 import type { ModeloDoSite } from './modelos';
 import { paletaDaPintura } from './paleta';
@@ -71,21 +79,27 @@ function oEstudio(): Estudio {
   return estudio;
 }
 
-/**
- * Uma cópia do carro com a pintura, os adesivos e as peças da garagem, para uma foto.
- * null quando não há nada para mudar no carro da equipe.
- */
+/** Há o que mudar no carro da equipe? Sem isso, a foto pronta já serve. */
+function temMudanca(
+  modelo: ModeloDoSite,
+  tinta: string | null,
+  texto: string | null,
+  kit: string | null,
+) {
+  return Boolean(tintaDoCarro(tinta, modelo) || decalquesDeTexto(texto) || kit);
+}
+
+/** Uma cópia do carro com a pintura, os adesivos e as peças da garagem, para uma foto. */
 async function carroPintado(
   modelo: ModeloDoSite,
   idDaTinta: string | null,
   texto: string | null,
   kit: string | null,
+  detalhe: Detalhe = 'leve',
 ) {
   const tinta = tintaDoCarro(idDaTinta, modelo);
   const decalques = decalquesDeTexto(texto);
-  if (!tinta && !decalques && !kit) return null;
-
-  const baixado = await carregarModelo(modelo, 'leve');
+  const baixado = await carregarModelo(modelo, detalhe);
   const adesivos = decalques && criarAdesivos();
   // A foto é uma só: espera todos os desenhos chegarem.
   if (decalques) await adesivos?.atualizar(decalques);
@@ -101,11 +115,11 @@ async function fotografar(
   texto: string | null,
   kit: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
-  if (!pintado) return null;
+  if (!temMudanca(modelo, idDaTinta, texto, kit)) return null;
 
-  const { carro, liberar } = pintado;
+  const { carro, liberar } = await carroPintado(modelo, idDaTinta, texto, kit);
   const { renderizador, cena, camera } = oEstudio();
+  medir(renderizador, LARGURA, ALTURA);
   cena.add(carro);
 
   // De lado, com o bico para a direita: a câmera fica no +z olhando o carro,
@@ -169,9 +183,8 @@ async function fotografarDeCima(
   texto: string | null,
   kit: string | null,
 ): Promise<string | null> {
-  const pintado = await carroPintado(modelo, idDaTinta, texto, kit);
-  if (!pintado) return null;
-  const { carro, liberar } = pintado;
+  if (!temMudanca(modelo, idDaTinta, texto, kit)) return null;
+  const { carro, liberar } = await carroPintado(modelo, idDaTinta, texto, kit);
   const { renderizador, cena } = oEstudio();
   cena.add(carro);
   carro.updateMatrixWorld(true);
@@ -197,10 +210,9 @@ async function fotografarDeCima(
   camera.lookAt(centro);
   camera.updateProjectionMatrix();
   const altura = Math.round((CIMA * tamanho.z) / tamanho.x);
-  renderizador.setSize(CIMA, altura, false);
+  medir(renderizador, CIMA, altura);
   renderizador.render(cena, camera);
   const foto = renderizador.domElement.toDataURL('image/webp', 0.86);
-  renderizador.setSize(LARGURA, ALTURA, false);
   cena.remove(carro);
   liberar();
   return foto;
@@ -225,4 +237,283 @@ export function fotoDeCimaComTinta(
     fotos.set(chave, foto);
   }
   return foto;
+}
+
+/** A foto dos cartões da garagem: 8 por 5. */
+const VITRINE_LARGURA = 960;
+const VITRINE_ALTURA = 600;
+/** O ângulo da foto parada: três quartos de frente (o bico é +x). */
+export const ANGULO_DA_FOTO = Math.PI / 4;
+/** Quanto a câmera olha de cima. */
+const ELEVACAO = 0.27;
+/** Muda quando o desenho muda: as fotos guardadas do jeito antigo deixam de valer. */
+const VERSAO_DA_VITRINE = 1;
+
+export interface CarroNaVitrine {
+  modelo: ModeloDoSite;
+  tinta: string | null;
+  adesivos: string | null;
+  kit: string | null;
+  /** A cor da equipe, na luz que contorna o carro. */
+  cor: string;
+}
+
+interface Vitrine {
+  cena: Scene;
+  camera: PerspectiveCamera;
+  sombra: Mesh;
+  contraluz: DirectionalLight;
+  tela: HTMLCanvasElement;
+}
+
+let vitrine: Vitrine | null = null;
+
+/** O mesmo estúdio do palco 3D da garagem (cena.ts). */
+function aVitrine(renderizador: WebGLRenderer): Vitrine {
+  if (vitrine) return vitrine;
+
+  const cena = new Scene();
+  const gerador = new PMREMGenerator(renderizador);
+  const sala = estudioDeFoto();
+  cena.environment = gerador.fromScene(sala, 0.02, 0.1, 100, { size: 512 }).texture;
+  liberarEstudio(sala);
+  gerador.dispose();
+  cena.add(new HemisphereLight(new Color('#ffffff'), new Color('#20202a'), 0.25));
+  const sol = new DirectionalLight('#ffffff', 1.6);
+  sol.position.set(3, 9, 4);
+  cena.add(sol);
+  const contraluz = new DirectionalLight('#ffffff', 2.2);
+  cena.add(contraluz);
+  const sombra = new Mesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({
+      map: texturaDaSombraDeContato(),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  sombra.rotation.x = -Math.PI / 2;
+  cena.add(sombra);
+
+  const tela = document.createElement('canvas');
+  vitrine = { cena, camera: new PerspectiveCamera(22, 1, 0.1, 100), sombra, contraluz, tela };
+  return vitrine;
+}
+
+function olhar(camera: PerspectiveCamera, centro: Vector3, angulo: number) {
+  camera.clearViewOffset();
+  camera.aspect = VITRINE_LARGURA / VITRINE_ALTURA;
+  camera.position
+    .set(Math.cos(angulo), ELEVACAO, Math.sin(angulo))
+    .normalize()
+    .multiplyScalar(16)
+    .add(centro);
+  camera.lookAt(centro);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+
+/** O retângulo da tela que o carro ocupa, visto de cada um dos ângulos. */
+function quadroDoCarro(camera: PerspectiveCamera, caixa: Box3, angulos: number[]) {
+  const centro = caixa.getCenter(new Vector3());
+  const quadro = new Box2();
+  for (const angulo of angulos) {
+    olhar(camera, centro, angulo);
+    for (const x of [caixa.min.x, caixa.max.x])
+      for (const y of [caixa.min.y, caixa.max.y])
+        for (const z of [caixa.min.z, caixa.max.z]) {
+          const canto = new Vector3(x, y, z).project(camera);
+          quadro.expandByPoint(
+            new Vector2(
+              ((canto.x + 1) / 2) * VITRINE_LARGURA,
+              ((1 - canto.y) / 2) * VITRINE_ALTURA,
+            ),
+          );
+        }
+  }
+  return quadro;
+}
+
+/** Recorta o quadro em volta do carro, com o chão do reflexo embaixo, sem mudar a perspectiva. */
+function recortar(camera: PerspectiveCamera, quadro: Box2) {
+  const meio = quadro.getCenter(new Vector2());
+  const tamanho = quadro.getSize(new Vector2());
+  const proporcao = VITRINE_LARGURA / VITRINE_ALTURA;
+  const largura = Math.max(tamanho.x, tamanho.y * 1.2 * proporcao) * 1.02;
+  const altura = largura / proporcao;
+  camera.setViewOffset(
+    VITRINE_LARGURA,
+    VITRINE_ALTURA,
+    meio.x - largura / 2,
+    meio.y - altura * 0.45,
+    largura,
+    altura,
+  );
+}
+
+/** Mudar o tamanho refaz o buffer: só quando precisa. */
+function medir(renderizador: WebGLRenderer, largura: number, altura: number) {
+  const tela = renderizador.domElement;
+  if (tela.width !== largura || tela.height !== altura) {
+    renderizador.setSize(largura, altura, false);
+  }
+}
+
+/** O carro pronto para o estúdio: `desenhar` pinta um quadro dele em `destino`. */
+async function montarNaVitrine({ modelo, tinta, adesivos, kit, cor }: CarroNaVitrine) {
+  // O modelo completo, como no palco: o leve não tem os logos da carenagem.
+  const { carro, liberar } = await carroPintado(modelo, tinta, adesivos, kit, 'completo');
+  carro.updateMatrixWorld(true);
+  const caixa = new Box3().setFromObject(carro);
+  const centro = caixa.getCenter(new Vector3());
+  const tamanho = caixa.getSize(new Vector3());
+  // O reflexo: o mesmo carro de cabeça para baixo, encostado no chão.
+  const reflexo = carro.clone(true);
+  reflexo.scale.y *= -1;
+  reflexo.position.y = 2 * caixa.min.y - carro.position.y;
+
+  function desenhar(destino: HTMLCanvasElement, angulo: number, angulos: number[]) {
+    const { renderizador } = oEstudio();
+    const { cena, camera, sombra, contraluz } = aVitrine(renderizador);
+    const pincel = destino.getContext('2d');
+    if (!pincel) return;
+    if (destino.width !== VITRINE_LARGURA || destino.height !== VITRINE_ALTURA) {
+      destino.width = VITRINE_LARGURA;
+      destino.height = VITRINE_ALTURA;
+    }
+    medir(renderizador, VITRINE_LARGURA, VITRINE_ALTURA);
+    const quadro = quadroDoCarro(camera, caixa, angulos);
+    olhar(camera, centro, angulo);
+    recortar(camera, quadro);
+    // A luz colorida vem de trás do carro, vista da câmera.
+    contraluz.color.set(cor);
+    contraluz.position.set(-Math.cos(angulo - 0.6), 0.5, -Math.sin(angulo - 0.6)).multiplyScalar(8);
+
+    pincel.clearRect(0, 0, VITRINE_LARGURA, VITRINE_ALTURA);
+    cena.add(reflexo);
+    sombra.visible = false;
+    renderizador.render(cena, camera);
+    cena.remove(reflexo);
+    pincel.globalAlpha = 0.3;
+    pincel.drawImage(renderizador.domElement, 0, 0);
+    pincel.globalAlpha = 1;
+    // O reflexo some aos poucos para baixo.
+    const some = pincel.createLinearGradient(0, VITRINE_ALTURA * 0.55, 0, VITRINE_ALTURA);
+    some.addColorStop(0, '#000');
+    some.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    pincel.globalCompositeOperation = 'destination-in';
+    pincel.fillStyle = some;
+    pincel.fillRect(0, 0, VITRINE_LARGURA, VITRINE_ALTURA);
+    pincel.globalCompositeOperation = 'source-over';
+
+    cena.add(carro);
+    sombra.visible = true;
+    sombra.position.set(centro.x, caixa.min.y + 0.003, centro.z);
+    sombra.scale.set(tamanho.x * 1.35, tamanho.z * 1.5, 1);
+    renderizador.render(cena, camera);
+    cena.remove(carro);
+    pincel.drawImage(renderizador.domElement, 0, 0);
+  }
+
+  return { desenhar, liberar };
+}
+
+const chaveDaVitrine = ({ modelo, tinta, adesivos, kit, cor }: CarroNaVitrine) =>
+  `${VERSAO_DA_VITRINE}|${enderecoDoModelo(modelo, 'completo')}|${tinta}|${adesivos}|${kit}|${cor}`;
+
+/** As fotos ficam guardadas no navegador: na próxima visita abrem na hora. */
+const GAVETA = 'drs-fotos-da-garagem';
+const enderecoNaGaveta = (chave: string) => `/foto-guardada/${encodeURIComponent(chave)}`;
+
+async function lerGuardada(chave: string) {
+  try {
+    const guardada = await (await caches.open(GAVETA)).match(enderecoNaGaveta(chave));
+    return guardada ? await guardada.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function guardar(chave: string, foto: string) {
+  try {
+    await (await caches.open(GAVETA)).put(enderecoNaGaveta(chave), new Response(foto));
+  } catch {
+    // Sem espaço ou sem cache: a foto é tirada de novo na próxima visita.
+  }
+}
+
+async function tirarNaVitrine(carro: CarroNaVitrine) {
+  const montado = await montarNaVitrine(carro);
+  const { tela } = aVitrine(oEstudio().renderizador);
+  montado.desenhar(tela, ANGULO_DA_FOTO, [ANGULO_DA_FOTO]);
+  // data: e não blob: — a CSP do site no ar só aceita imagens de data:.
+  const foto = tela.toDataURL('image/webp', 0.9);
+  montado.liberar();
+  return foto;
+}
+
+/**
+ * A foto do carro como no palco 3D, para os cartões da garagem. Uma de cada vez,
+ * com uma pausa entre elas para a página continuar respondendo.
+ */
+export function fotoDeVitrine(carro: CarroNaVitrine): Promise<string | null> {
+  const chave = chaveDaVitrine(carro);
+  let foto = fotos.get(chave);
+  if (!foto) {
+    foto = lerGuardada(chave).then((guardada) => {
+      if (guardada) return guardada;
+      const tirada = fila
+        .then(() => new Promise((seguir) => setTimeout(seguir, 30)))
+        .then(() => tirarNaVitrine(carro))
+        .then((nova) => {
+          void guardar(chave, nova);
+          return nova;
+        })
+        .catch(() => {
+          // Falhou (rede ou placa): a próxima visita ao cartão tenta de novo.
+          fotos.delete(chave);
+          return null;
+        });
+      fila = tirada;
+      return tirada;
+    });
+    fotos.set(chave, foto);
+  }
+  return foto;
+}
+
+/** Os ângulos que definem o quadro do giro: o carro não muda de tamanho enquanto roda. */
+const VOLTA_INTEIRA = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
+const RADIANOS_POR_SEGUNDO = 0.7;
+
+/**
+ * O carro girando em 3D dentro do cartão. `virar` é o arrasto da pessoa; `parar`
+ * encerra. Com `sozinho` falso, só gira quando arrastam.
+ */
+export async function girarNaVitrine(
+  carro: CarroNaVitrine,
+  destino: HTMLCanvasElement,
+  sozinho: boolean,
+) {
+  const montado = await montarNaVitrine(carro);
+  let angulo = ANGULO_DA_FOTO;
+  let antes = performance.now();
+  let pedido = 0;
+  const quadro = (agora: number) => {
+    if (sozinho) angulo += (Math.max(0, agora - antes) / 1000) * RADIANOS_POR_SEGUNDO;
+    antes = agora;
+    montado.desenhar(destino, angulo, VOLTA_INTEIRA);
+    pedido = requestAnimationFrame(quadro);
+  };
+  montado.desenhar(destino, angulo, VOLTA_INTEIRA);
+  pedido = requestAnimationFrame(quadro);
+  return {
+    virar(radianos: number) {
+      angulo += radianos;
+    },
+    parar() {
+      cancelAnimationFrame(pedido);
+      montado.liberar();
+    },
+  };
 }

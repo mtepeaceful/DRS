@@ -4,11 +4,10 @@ import type {
   CartasDoAmigoDTO,
   CarteiraDTO,
   PainelDiarioDTO,
-  PedidoDaLojaDTO,
   PedidoDeBauDTO,
+  PedidoDeGiroDTO,
   PedidoDeTrocaDTO,
   PedidoDeVendaDTO,
-  Raridade,
   RespostaDiariaDTO,
   TrocasDTO,
   VisualDoPerfilDTO,
@@ -26,7 +25,7 @@ function naTela(diario: PainelDiarioDTO): DiarioNaTela {
   return { ...diario, chegouEm: performance.now() };
 }
 
-/** Baú grátis, check-in, contratos, vagas e loja do dia de quem entrou. Sem conta, `null`. */
+/** Baú grátis, check-in, contratos, baús e loja do dia de quem entrou. Sem conta, `null`. */
 export function useDiario() {
   const conectado = Boolean(useUsuario().data);
   const diario = useQuery({
@@ -51,12 +50,14 @@ export interface AvisoNoCartao {
 export type AcaoDiaria =
   | { acao: 'check-in' }
   | { acao: 'bau'; pedido: PedidoDeBauDTO }
-  | { acao: 'iniciar'; id: string }
+  | { acao: 'giro'; pedido: PedidoDeGiroDTO }
   | { acao: 'oferta'; id: string }
+  | { acao: 'receber'; id?: string }
   | { acao: 'evento' }
   | { acao: 'girar' }
   | { acao: 'token'; token: string | null; slot?: number }
-  | { acao: 'atributo'; atributo: AtributoDoPiloto | null }
+  | { acao: 'atributo'; atributo: AtributoDoPiloto | null; quantos?: number }
+  | { acao: 'vip' }
   | { acao: 'visual'; visual: VisualDoPerfilDTO };
 
 function pedirAcao(acao: AcaoDiaria) {
@@ -65,17 +66,23 @@ function pedirAcao(acao: AcaoDiaria) {
       return pedir<RespostaDiariaDTO>('/diario/check-in', {});
     case 'bau':
       return pedir<RespostaDiariaDTO>('/diario/bau', acao.pedido);
-    case 'iniciar':
-      return pedir<RespostaDiariaDTO>('/diario/iniciar', { id: acao.id });
+    case 'giro':
+      return pedir<RespostaDiariaDTO>('/diario/giro', acao.pedido);
     case 'oferta':
       return pedir<RespostaDiariaDTO>('/diario/oferta', { id: acao.id });
+    case 'receber':
+      return pedir<RespostaDiariaDTO>('/diario/receber', { id: acao.id });
     case 'evento':
     case 'girar':
+    case 'vip':
       return pedir<RespostaDiariaDTO>(`/diario/${acao.acao}`, {});
     case 'token':
       return pedir<RespostaDiariaDTO>('/diario/token', { token: acao.token, slot: acao.slot });
     case 'atributo':
-      return pedir<RespostaDiariaDTO>('/diario/atributo', { atributo: acao.atributo });
+      return pedir<RespostaDiariaDTO>('/diario/atributo', {
+        atributo: acao.atributo,
+        quantos: acao.quantos,
+      });
     case 'visual':
       return pedir<RespostaDiariaDTO>('/diario/visual', acao.visual);
   }
@@ -86,7 +93,7 @@ function guardarResposta(queryClient: QueryClient, { carteira, diario }: Respost
   queryClient.setQueryData(CHAVE_DO_DIARIO, naTela(diario));
 }
 
-/** Resgatar, abrir, começar a abrir e comprar: a resposta já traz a carteira e o painel novos. */
+/** Resgatar, abrir, girar e comprar: a resposta já traz a carteira e o painel novos. */
 export function useAcaoDiaria() {
   const queryClient = useQueryClient();
 
@@ -98,19 +105,18 @@ export function useAcaoDiaria() {
   });
 }
 
-/** Escolher a raridade que corre, vender do inventário e (god mode) ganhar baús de teste. */
+/** Vender do inventário e (god mode) ganhar baús de teste. */
 export function useOficina() {
   const queryClient = useQueryClient();
   const aoMudar = (carteira: CarteiraDTO) => queryClient.setQueryData(CHAVE_DA_CARTEIRA, carteira);
 
-  const usar = useMutation({
-    mutationFn: (pedido: PedidoDaLojaDTO & { raridade: Raridade }) =>
-      pedir<CarteiraDTO>('/oficina/usar', pedido),
-    onSuccess: aoMudar,
-  });
   const bausDeTeste = useMutation({
     mutationFn: () => pedir<CarteiraDTO>('/oficina/baus-de-teste', {}),
-    onSuccess: aoMudar,
+    onSuccess: (carteira) => {
+      aoMudar(carteira);
+      // Vêm também baús da corrida, que ficam no painel do dia.
+      return queryClient.invalidateQueries({ queryKey: CHAVE_DO_DIARIO });
+    },
   });
 
   const vender = useMutation({
@@ -122,7 +128,7 @@ export function useOficina() {
     onSuccess: aoMudar,
   });
 
-  return { usar, bausDeTeste, vender, autovenda };
+  return { bausDeTeste, vender, autovenda };
 }
 
 const CHAVE_DAS_TROCAS = ['conta', 'trocas'] as const;

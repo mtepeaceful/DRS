@@ -43,10 +43,22 @@ export function Montagem3D({
   const { soFoto, versao, aoPerderAPlaca } = protecao;
   const recipiente = useRef<HTMLDivElement>(null);
   const garagem = useRef<Garagem | null>(null);
-  const atual = useRef({ pintura, girando, pertoDoVolante, aoFicarParado, aoMontar });
+  const atual = useRef({
+    pintura,
+    girando,
+    pertoDoVolante,
+    aoFicarParado,
+    aoMontar,
+  });
 
   useEffect(() => {
-    atual.current = { pintura, girando, pertoDoVolante, aoFicarParado, aoMontar };
+    atual.current = {
+      pintura,
+      girando,
+      pertoDoVolante,
+      aoFicarParado,
+      aoMontar,
+    };
   });
 
   useEffect(() => {

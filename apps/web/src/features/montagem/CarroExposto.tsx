@@ -1,8 +1,13 @@
-import type { CarroMontadoDTO } from '@drs/contracts';
+import {
+  atributosComEvolucoes,
+  capaceteDoCarro,
+  type CarroMontadoDTO,
+  type InventarioDTO,
+} from '@drs/contracts';
 import { type ReactNode, useState } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { FotoDoCarro } from '../garagem/FotoDoCarro';
-import { preferePoucoMovimento, temWebgl } from '../garagem/suporte';
+import { temWebgl } from '../garagem/suporte';
 import { ATRIBUTOS, atributos, notaGeral } from './catalogo';
 import { ATRIBUTOS_EN } from './catalogo.en';
 import { Montagem3D } from './Montagem3D';
@@ -32,17 +37,35 @@ interface Props {
   acoes?: ReactNode;
   /** O que vem depois dos números, no painel ao lado. */
   children?: ReactNode;
+  /** Só para o dono: as evoluções das peças entram na nota, como na garagem. */
+  inventario?: InventarioDTO | null;
 }
 
 /** O carro em 3D (ou a foto, sem 3D) com a nota e os seis números ao lado. */
-export function CarroExposto({ carro, lido, acoes, children }: Props) {
+export function CarroExposto({ carro, lido, acoes, children, inventario = null }: Props) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const [modo] = useState(() => (temWebgl() ? ('3d' as const) : ('sem-3d' as const)));
-  const [girando, setGirando] = useState(() => !preferePoucoMovimento());
   const { equipe, montagem, tinta, volante, ajustes, decalques } = lido;
-  const valores = atributos(equipe, montagem, carro.godMode === true, ajustes);
-  const pintura = pinturaDe(equipe, montagem, tinta, volante, decalques, carro.carro, carro.kit);
+  const valores = atributosComEvolucoes(
+    atributos(equipe, montagem, carro.godMode === true, ajustes),
+    montagem,
+    inventario,
+  );
+  // O capacete e o traje são os do piloto de quem montou o carro.
+  const pintura = {
+    ...pinturaDe(
+      equipe,
+      montagem,
+      tinta,
+      volante,
+      decalques,
+      carro.carro,
+      carro.kit,
+      capaceteDoCarro(carro, inventario),
+    ),
+    traje: carro.traje,
+  };
 
   return (
     <div className={styles.perfil}>
@@ -50,9 +73,9 @@ export function CarroExposto({ carro, lido, acoes, children }: Props) {
         {modo === '3d' ? (
           <Montagem3D
             pintura={pintura}
-            girando={girando}
+            // Parado: quem gira é a pessoa, arrastando.
+            girando={false}
             descricao={carro.carro ? carro.nome : t.descricao(carro.nome, equipe.nome)}
-            aoFicarParado={() => setGirando(false)}
           />
         ) : (
           <FotoDoCarro modelo={pintura.modelo} />

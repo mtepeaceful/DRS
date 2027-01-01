@@ -1,5 +1,5 @@
 import { LIMITE_DE_CARROS } from '@drs/contracts';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -12,9 +12,7 @@ import {
   GRUPOS,
   montagemPadrao,
   montagemValida,
-  orcamento,
   paraParametros,
-  TETO_DE_GASTOS,
 } from '../src/features/montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../src/features/montagem/catalogo.en';
 import { renderizar } from './renderizar';
@@ -24,7 +22,9 @@ type Usuario = ReturnType<typeof renderizar>['usuario'];
 
 /** Abre "Guardar carro", escolhe nome e vaga e confirma. */
 async function guardarCarro(usuario: Usuario, vaga: number, nome?: string) {
-  await usuario.click(await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ }));
+  const abrir = await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ });
+  await waitFor(() => expect(abrir).toBeEnabled());
+  await usuario.click(abrir);
   const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
   if (nome !== undefined) {
     const campo = within(janela).getByLabelText('Nome do carro');
@@ -35,6 +35,12 @@ async function guardarCarro(usuario: Usuario, vaga: number, nome?: string) {
   const confirmar = within(janela).getAllByRole('button').at(-1) as HTMLElement;
   await usuario.click(confirmar);
   return confirmar;
+}
+
+/** Da bancada de volta para a lista dos carros. */
+async function verMeusCarros(usuario: Usuario) {
+  await usuario.click(screen.getByRole('link', { name: /← Minha garagem/ }));
+  await screen.findByRole('region', { name: 'Seus carros' });
 }
 
 /** Responde a janela de confirmação com o botão de nome `botao`. */
@@ -63,25 +69,17 @@ describe('Catálogo da garagem', () => {
     }
   });
 
-  it('a montagem padrão cabe no teto de qualquer equipe', () => {
-    expect(orcamento(montagemPadrao())).toEqual({
-      teto: TETO_DE_GASTOS,
-      gasto: 0,
-      sobra: TETO_DE_GASTOS,
-    });
-  });
-
   it('bloqueia peça acima da tecnologia da equipe', () => {
     const asa = CATEGORIAS[0]?.pecas.find((peca) => peca.id === 'evolucao');
 
     expect(asa).toBeDefined();
     if (!asa) return;
 
-    expect(disponibilidade(equipe('cadillac'), montagemPadrao(), 'asa-dianteira', asa)).toEqual({
+    expect(disponibilidade(equipe('cadillac'), asa)).toEqual({
       liberada: false,
       motivo: 'Fora da tecnologia da Cadillac (pede nível 3).',
     });
-    expect(disponibilidade(equipe('ferrari'), montagemPadrao(), 'asa-dianteira', asa)).toEqual({
+    expect(disponibilidade(equipe('ferrari'), asa)).toEqual({
       liberada: true,
     });
   });
@@ -93,34 +91,11 @@ describe('Catálogo da garagem', () => {
 
     if (!motor) throw new Error('motor');
 
-    expect(disponibilidade(equipe('mclaren'), montagemPadrao(), 'motor', motor)).toEqual({
+    expect(disponibilidade(equipe('mclaren'), motor)).toEqual({
       liberada: false,
       motivo: 'Só para quem fabrica o motor. A McLaren usa motor Mercedes.',
     });
-    expect(disponibilidade(equipe('mercedes'), montagemPadrao(), 'motor', motor).liberada).toBe(
-      true,
-    );
-  });
-
-  it('não deixa estourar o teto', () => {
-    const ferrari = equipe('ferrari');
-    const cheia = {
-      ...montagemPadrao(),
-      'asa-dianteira': 'evolucao',
-      'asa-traseira': 'evolucao',
-      assoalho: 'borda',
-    };
-    const freios = CATEGORIAS.find((item) => item.id === 'freios')?.pecas.find(
-      (peca) => peca.id === 'pincas',
-    );
-
-    if (!freios) throw new Error('freios');
-
-    expect(orcamento(cheia).sobra).toBe(0);
-    expect(disponibilidade(ferrari, cheia, 'freios', freios)).toEqual({
-      liberada: false,
-      motivo: 'Estoura o teto de gastos em US$ 3 mi.',
-    });
+    expect(disponibilidade(equipe('mercedes'), motor).liberada).toBe(true);
   });
 
   it('links antigos da suspensão e do mapa de energia continuam valendo', () => {
@@ -197,7 +172,7 @@ describe('Catálogo da garagem', () => {
     ).toBeNull();
   });
 
-  it('uma montagem acima do teto vinda do link perde as peças que não cabem', () => {
+  it('não há teto de gastos: o link com as melhores peças vem inteiro', () => {
     const montagem = montagemValida(equipe('ferrari'), {
       'asa-dianteira': 'evolucao',
       'asa-traseira': 'evolucao',
@@ -205,8 +180,7 @@ describe('Catálogo da garagem', () => {
       freios: 'pincas',
     });
 
-    expect(orcamento(montagem).sobra).toBeGreaterThanOrEqual(0);
-    expect(montagem.freios).toBe('padrao');
+    expect(montagem).toMatchObject({ assoalho: 'borda', freios: 'pincas' });
   });
 });
 
@@ -294,7 +268,9 @@ describe('Garagem com peças', () => {
   it('não guarda o carro com uma pintura que só sai em baú', async () => {
     const { usuario } = renderizar('/garagem?equipe=audi&pintura=audi-sao-paulo-2026');
 
-    await usuario.click(await screen.findByRole('button', { name: 'Guardar carro' }));
+    const abrir = await screen.findByRole('button', { name: 'Guardar carro' });
+    await waitFor(() => expect(abrir).toBeEnabled());
+    await usuario.click(abrir);
     const janela = screen.getByRole('dialog', { name: 'Guardar este carro' });
     expect(within(janela).getByRole('alert')).toHaveTextContent('Só em baú: Piso Paulista.');
     expect(within(janela).getByRole('button', { name: /Guardar na vaga 1/ })).toBeDisabled();
@@ -324,7 +300,7 @@ describe('Garagem com peças', () => {
 
   it('abre a última montagem salva quando o endereço não traz uma', async () => {
     localStorage.setItem('drs:montagem', 'equipe=williams&pneus=macio');
-    const { usuario } = renderizar('/garagem');
+    const { usuario } = renderizar('/garagem?montar=1');
 
     const equipes = await screen.findByRole('group', { name: 'Equipe' });
     expect(within(equipes).getByRole('radio', { name: /Williams/ })).toBeChecked();
@@ -357,7 +333,6 @@ describe('Garagem com peças em inglês', () => {
     await usuario.click(within(asa).getByRole('button', { name: /^See \d locked parts?$/ }));
     const evolucao = within(asa).getByRole('radio', { name: /Three-element upgrade/ });
     expect(evolucao).toHaveAccessibleDescription('Beyond Cadillac’s technology (needs level 3).');
-    expect(screen.getByText('Cost cap')).toBeVisible();
     expect(screen.getByText('Ferrari engine, bought from a supplier.')).toBeVisible();
   });
 });
@@ -375,7 +350,6 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
     expect(
       await screen.findByText('Rossa veloz guardado na vaga 1 e mostrado no seu perfil.'),
     ).toBeVisible();
-    expect(screen.getByText('No perfil')).toBeVisible();
     expect(screen.getByText('Guardado na vaga 1')).toBeVisible();
 
     const salvos = JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
@@ -390,14 +364,24 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
     });
     expect(salvos.vagas).toHaveLength(LIMITE_DE_CARROS);
 
-    await usuario.click(screen.getByRole('link', { name: /Ver meu carro exposto/ }));
-    expect(await screen.findByRole('heading', { name: 'Rossa veloz' })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/meu-carro');
-    expect(screen.getByText('2026 · Ferrari')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Editar na garagem' })).toHaveAttribute(
+    await verMeusCarros(usuario);
+    expect(router.state.location.search).toBe('');
+    expect(screen.getByText('No perfil')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Trocar peças: Rossa veloz' })).toHaveAttribute(
       'href',
       '/garagem?equipe=ferrari&pneus=macio',
     );
+    await usuario.click(screen.getByRole('button', { name: 'Renomear: Rossa veloz' }));
+    const janela = await screen.findByRole('dialog', { name: 'Renomear o carro' });
+    const campo = within(janela).getByLabelText('Nome do carro');
+    await usuario.clear(campo);
+    await usuario.type(campo, 'Rossa 2');
+    await usuario.click(within(janela).getByRole('button', { name: 'Salvar nome' }));
+    expect(await screen.findByText('Agora o carro se chama Rossa 2.')).toBeVisible();
+    expect(JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}').vagas[0]).toMatchObject({
+      nome: 'Rossa 2',
+      pecas: { pneus: 'macio' },
+    });
   });
 
   it('troca o carro exposto e tira um carro da vaga', async () => {
@@ -405,6 +389,7 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
 
     await guardarCarro(usuario, 1, 'Prata');
     await guardarCarro(usuario, 2, 'Dourado');
+    await verMeusCarros(usuario);
     const ler = () => JSON.parse(localStorage.getItem('drs:meus-carros') ?? '{}');
 
     // Trocar o carro do perfil pergunta antes; cancelar não muda nada.
@@ -432,24 +417,19 @@ describe('Minha garagem e meu carro', { timeout: 20_000 }, () => {
     expect(screen.getByText('Dourado voltou para a vaga 2.')).toBeVisible();
   });
 
-  it('sem carro guardado, o perfil leva à garagem', async () => {
-    renderizar('/meu-carro');
+  it.each([
+    ['sem carro guardado', null],
+    ['com um carro salvo em formato inválido', { vagas: [{ versao: 9, nome: 'x' }], exposto: 0 }],
+  ])('%s, o endereço antigo abre a garagem vazia', async (_caso, salvo) => {
+    if (salvo) localStorage.setItem('drs:meus-carros', JSON.stringify(salvo));
+    const { router } = renderizar('/meu-carro');
 
-    expect(await screen.findByText('Você ainda não guardou nenhum carro')).toBeVisible();
+    expect(await screen.findByText(`${LIMITE_DE_CARROS} vagas livres`)).toBeVisible();
+    expect(router.state.location.pathname).toBe('/garagem');
     expect(screen.getByRole('link', { name: 'Montar um carro' })).toHaveAttribute(
       'href',
-      '/garagem',
+      '/garagem?montar=1',
     );
-  });
-
-  it('ignora um carro salvo com formato inválido', async () => {
-    localStorage.setItem(
-      'drs:meus-carros',
-      JSON.stringify({ vagas: [{ versao: 9, nome: 'x' }, null], exposto: 0 }),
-    );
-    renderizar('/meu-carro');
-
-    expect(await screen.findByText('Você ainda não guardou nenhum carro')).toBeVisible();
   });
 });
 
@@ -497,16 +477,17 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
   it('mostra os carros da conta e guarda o novo no servidor', async () => {
     const { usuario } = renderizar('/garagem?equipe=ferrari');
 
-    expect(await screen.findByText('Prata')).toBeVisible();
-    expect(screen.getByText(/Eles ficam salvos na sua conta\./)).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Entre para guardar na conta/ })).toBeNull();
-
     await guardarCarro(usuario, 2);
 
     await expect.poll(() => gravacoes.length).toBe(1);
     expect(gravacoes[0]?.vagas[1]).toMatchObject({ base: { equipe: 'ferrari' } });
     expect(gravacoes[0]?.exposto).toBe(0);
     expect(localStorage.getItem('drs:meus-carros')).toBeNull();
+
+    await verMeusCarros(usuario);
+    expect(await screen.findByText('Prata')).toBeVisible();
+    expect(screen.getByText(/Eles ficam salvos na sua conta\./)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Entre para guardar na conta/ })).toBeNull();
   });
 
   it('ao entrar, sobe os carros do navegador para as vagas livres da conta', async () => {
@@ -514,7 +495,7 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
       'drs:meus-carros',
       JSON.stringify({ vagas: [{ ...carroDaAudi, nome: 'Do navegador' }, null], exposto: 0 }),
     );
-    renderizar('/garagem?equipe=audi');
+    renderizar('/garagem');
 
     await expect.poll(() => gravacoes.length).toBe(1);
     expect(gravacoes[0]?.vagas.map((carro) => (carro as { nome: string } | null)?.nome)).toEqual([
@@ -536,7 +517,6 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     );
     const { usuario } = renderizar('/garagem?equipe=ferrari');
 
-    await screen.findByText('Prata');
     const confirmar = await guardarCarro(usuario, 1);
     expect(confirmar).toHaveTextContent('Trocar e guardar na vaga 1');
 
@@ -546,7 +526,7 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
       /Esse carro usa peças que a equipe não pode usar/,
     );
     expect(screen.queryByText(/guardado na vaga 1/)).toBeNull();
-    expect(screen.getByText('Prata')).toBeVisible();
+    expect(gravacoes).toEqual([]);
   });
 
   it('avisa as peças que faltam comprar antes de guardar', async () => {
@@ -561,8 +541,9 @@ describe('Minha garagem na conta', { timeout: 20_000 }, () => {
     );
     const { usuario } = renderizar('/garagem?equipe=ferrari&asa-dianteira=carga');
 
-    await screen.findByText('Prata');
-    await usuario.click(await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ }));
+    const abrir = await screen.findByRole('button', { name: /^Guardar (carro|mudanças)$/ });
+    await waitFor(() => expect(abrir).toBeEnabled());
+    await usuario.click(abrir);
     const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
     expect(await within(janela).findByRole('alert')).toHaveTextContent(
       /compre antes: .*asa dianteira/i,
@@ -618,7 +599,9 @@ describe('Base travada ao guardar', { timeout: 60_000 }, () => {
     );
     const { usuario } = renderizar(`/garagem?equipe=${id}`);
 
-    await usuario.click(await screen.findByRole('button', { name: 'Guardar carro' }));
+    const abrir = await screen.findByRole('button', { name: 'Guardar carro' });
+    await waitFor(() => expect(abrir).toBeEnabled());
+    await usuario.click(abrir);
     const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
     expect(await within(janela).findByRole('alert')).toHaveTextContent(/libere antes a base/);
     expect(within(janela).getByRole('button', { name: /Guardar na vaga 1/ })).toBeDisabled();
@@ -646,7 +629,9 @@ describe('Base travada ao guardar', { timeout: 60_000 }, () => {
     );
     const { usuario } = renderizar('/garagem?equipe=cadillac');
 
-    await usuario.click(await screen.findByRole('button', { name: 'Guardar carro' }));
+    const abrir = await screen.findByRole('button', { name: 'Guardar carro' });
+    await waitFor(() => expect(abrir).toBeEnabled());
+    await usuario.click(abrir);
     const janela = await screen.findByRole('dialog', { name: 'Guardar este carro' });
     await usuario.click(within(janela).getByRole('button', { name: /Guardar na vaga 1/ }));
 
@@ -711,13 +696,12 @@ describe('Guardar carro', { timeout: 20_000 }, () => {
     expect(router.state.location.search).toContain('pneus=macio');
   });
 
-  it('o acerto pronto troca as peças dentro do teto', async () => {
+  it('o acerto pronto troca as peças de uma vez', async () => {
     const { usuario, router } = renderizar('/garagem?equipe=mercedes');
 
     await usuario.click(await screen.findByRole('button', { name: 'Melhor nota' }));
-    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 80.')).toBeVisible();
+    expect(screen.getByText('Acerto "Melhor nota" aplicado: nota 83.')).toBeVisible();
     expect(router.state.location.search).not.toBe('?equipe=mercedes');
-    expect(screen.getByText(/^Sobram US\$ \d+ mi/)).toBeVisible();
   });
 
   it('sair com o carro sem guardar pergunta antes', async () => {
@@ -749,7 +733,7 @@ describe('Minha garagem sem conta', () => {
   beforeEach(() => localStorage.clear());
 
   it('convida para entrar e guardar na conta', async () => {
-    renderizar('/garagem?equipe=ferrari');
+    renderizar('/garagem');
 
     expect(
       await screen.findByRole('link', { name: /Entre para guardar na conta/ }),

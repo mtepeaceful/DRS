@@ -12,7 +12,6 @@ import {
   ANOS_DE_BASE,
   atributosComEvolucoes,
   baseLiberada,
-  orcamentoComEvolucoes,
   PRECO_DE_OUTRA_BASE,
   BASES_GRATIS,
   type CarteiraDTO,
@@ -58,7 +57,6 @@ import {
 import { ATRIBUTOS_EN, CATEGORIAS_EN, FABRICANTES_EN, PECAS_EN } from './catalogo.en';
 import { CartaoDaPintura } from './CartaoDaPintura';
 import { EscolhaDoVolante } from './EscolhaDoVolante';
-import { MinhaGaragem } from './MinhaGaragem';
 import { AcertoParaCorrida } from './AcertoParaCorrida';
 import { cosmeticoNaTela } from '../oficina/cosmeticos';
 import { GuardarCarro } from './GuardarCarro';
@@ -88,9 +86,10 @@ const CATEGORIAS_PADRAO = montagemPadrao();
 const TEXTOS = {
   pt: {
     garagem: 'Garagem com peças',
+    minhaGaragem: 'Minha garagem',
     titulo: 'Monte o carro da equipe',
     resumo:
-      'Escolha a base do carro e troque pintura, volante, aerodinâmica, mecânica, potência e acerto. Cada equipe só usa o que a tecnologia dela permite, e tudo cabe num teto de gastos. Peças, preços e níveis são fictícios.',
+      'Escolha a base do carro e troque pintura, volante, aerodinâmica, mecânica, potência e acerto. Cada equipe só usa o que a tecnologia dela permite. Peças, preços e níveis são fictícios.',
     equipe: 'Equipe',
     nivel: (nivel: number, proprio: boolean) =>
       `Nível ${nivel} · ${proprio ? 'motor próprio' : 'motor cliente'}`,
@@ -105,17 +104,8 @@ const TEXTOS = {
     motor: (fabricante: string, proprio: boolean) =>
       `Motor ${fabricante}${proprio ? ', feito pela própria equipe.' : ', comprado de fornecedor.'}`,
     desempenho: 'Desempenho',
-    teto: 'Teto de gastos',
-    gasto: (gasto: number, teto: number) => `US$ ${gasto} de ${teto} mi`,
-    sobram: (sobra: number) =>
-      sobra < 0
-        ? `Passa do teto em US$ ${-sobra} mi (god mode). Veja `
-        : `Sobram US$ ${sobra} mi. Veja `,
-    oQueETeto: 'o que é o teto de gastos',
-    e: ' e ',
-    cadaPeca: 'o que cada peça faz',
+    cadaPeca: 'Veja o que cada peça faz',
     nota: 'Nota geral',
-    custo: (custo: number) => `US$ ${custo} mi`,
     comPintura: (nome: string, corrida: string) => `Pintura especial ${nome}, do ${corrida}.`,
     comVolante: (equipe: string) => `Volante da ${equipe}.`,
     verVolante: (perto: boolean): string => (perto ? 'Ver o carro inteiro' : 'Ver o volante'),
@@ -159,7 +149,7 @@ const TEXTOS = {
       `As peças trocadas, a pintura, o volante e os ajustes voltam aos de fábrica da ${equipe}. Os carros guardados nas vagas não mudam.`,
     simPadrao: 'Voltar ao padrão',
     atalhos: 'Acerto pronto',
-    dicaDosAtalhos: 'Troca as peças de uma vez, dentro do teto. Dá para desfazer.',
+    dicaDosAtalhos: 'Troca as peças de uma vez. Dá para desfazer.',
     estilos: {
       nota: 'Melhor nota',
       equilibrado: 'Equilibrado',
@@ -187,9 +177,10 @@ const TEXTOS = {
   },
   en: {
     garagem: 'Garage with parts',
+    minhaGaragem: 'My garage',
     titulo: 'Build the team’s car',
     resumo:
-      'Pick the car’s base and swap the livery, steering wheel, aero, mechanical parts, power and setup. Each team can only use what its technology allows, and everything has to fit under a cost cap. Parts, prices and levels are fictional.',
+      'Pick the car’s base and swap the livery, steering wheel, aero, mechanical parts, power and setup. Each team can only use what its technology allows. Parts, prices and levels are fictional.',
     equipe: 'Team',
     nivel: (nivel: number, proprio: boolean) =>
       `Level ${nivel} · ${proprio ? 'works engine' : 'customer engine'}`,
@@ -204,15 +195,8 @@ const TEXTOS = {
     motor: (fabricante: string, proprio: boolean) =>
       `${fabricante} engine${proprio ? ', built by the team itself.' : ', bought from a supplier.'}`,
     desempenho: 'Performance',
-    teto: 'Cost cap',
-    gasto: (gasto: number, teto: number) => `US$ ${gasto}M of ${teto}M`,
-    sobram: (sobra: number) =>
-      sobra < 0 ? `US$ ${-sobra}M over the cap (god mode). See ` : `US$ ${sobra}M left. See `,
-    oQueETeto: 'what the cost cap is',
-    e: ' and ',
-    cadaPeca: 'what each part does',
+    cadaPeca: 'See what each part does',
     nota: 'Overall rating',
-    custo: (custo: number) => `US$ ${custo}M`,
     comPintura: (nome: string, corrida: string) => `Special ${nome} livery from the ${corrida}.`,
     comVolante: (equipe: string) => `${equipe} steering wheel.`,
     verVolante: (perto: boolean): string => (perto ? 'See the whole car' : 'See the wheel'),
@@ -256,7 +240,7 @@ const TEXTOS = {
       `The swapped parts, livery, steering wheel and tweaks go back to the ${equipe} factory ones. Cars kept in your slots don’t change.`,
     simPadrao: 'Reset to standard',
     atalhos: 'Ready-made setup',
-    dicaDosAtalhos: 'Swaps the parts in one go, under the cap. You can undo it.',
+    dicaDosAtalhos: 'Swaps the parts in one go. You can undo it.',
     estilos: {
       nota: 'Best rating',
       equilibrado: 'Balanced',
@@ -358,7 +342,7 @@ export function MontagemPage() {
   const idioma = useIdioma();
   const locale = useLocale();
   const t = useTextos(TEXTOS);
-  // God mode ligado: qualquer peça, sem teto nem nível.
+  // God mode ligado: qualquer peça, sem olhar o nível.
   const livre = useGodMode().ligado;
   const location = useLocation();
   const meus = useMeusCarros();
@@ -523,7 +507,8 @@ export function MontagemPage() {
     ({ currentLocation, nextLocation }) =>
       guardadoNa === null &&
       mudado &&
-      currentLocation.pathname !== nextLocation.pathname &&
+      // Voltar para a lista (/garagem sem nada) também é sair da bancada.
+      (currentLocation.pathname !== nextLocation.pathname || nextLocation.search === '') &&
       // A tela de pintura e adesivos recebe o carro como está.
       nextLocation.pathname !== '/personalizar',
   );
@@ -537,7 +522,6 @@ export function MontagemPage() {
     }).then((sim) => (sim ? bloqueio.proceed() : bloqueio.reset()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bloqueio.state]);
-  const { teto, gasto, sobra } = orcamentoComEvolucoes(montagem, inventario);
   const padrao = montagemPadrao();
 
   function trocasNoGrupo(grupo: IdDoGrupo) {
@@ -677,6 +661,9 @@ export function MontagemPage() {
       <title>{`${t.garagem} · DRS`}</title>
 
       <header className={styles.topo}>
+        <Link to="/garagem" className={styles.saibaMais}>
+          ← {t.minhaGaragem}
+        </Link>
         <p className={styles.sobretitulo}>{t.garagem}</p>
         <h1 className={styles.titulo}>{t.titulo}</h1>
         <p className={styles.resumo}>{t.resumo}</p>
@@ -716,7 +703,6 @@ export function MontagemPage() {
               )}
             </p>
             <p className={styles.estadoDoCarro}>
-              <span>{t.gasto(gasto, teto)}</span>
               <span className={guardadoNa === null ? styles.naoGuardado : styles.guardado}>
                 {guardadoNa === null ? t.naoGuardado : t.guardadoNa(guardadoNa + 1)}
               </span>
@@ -856,6 +842,9 @@ export function MontagemPage() {
             </button>
           </div>
           <p className={styles.dica} role="status">
+            {avisoDeGuardar?.texto}
+          </p>
+          <p className={styles.dica} role="status">
             {copiado === 'sim' && t.copiado}
             {copiado === 'erro' && t.naoCopiado}
           </p>
@@ -902,29 +891,11 @@ export function MontagemPage() {
                 </div>
               );
             })}
-            <div className={styles.atributo}>
-              <dt>{t.teto}</dt>
-              <dd>
-                <span className={styles.barra} aria-hidden="true">
-                  <span
-                    className={styles.gasto}
-                    style={{ width: `${Math.min(100, (gasto / teto) * 100)}%` }}
-                  />
-                </span>
-                <span className={styles.valor}>{t.gasto(gasto, teto)}</span>
-              </dd>
-            </div>
           </dl>
           <p className={styles.dica}>
-            {t.sobram(sobra)}
-            <Link to="/glossario#teto-de-gastos" className={styles.saibaMais}>
-              {t.oQueETeto}
-            </Link>
-            {t.e}
             <Link to="/carro" className={styles.saibaMais}>
               {t.cadaPeca}
             </Link>
-            .
           </p>
           <TestarNaPista
             equipe={equipe}
@@ -1128,7 +1099,6 @@ export function MontagemPage() {
         </div>
       </div>
 
-      <MinhaGaragem meus={meus} vagaAberta={vagaDoCarro} aviso={avisoDeGuardar} />
       {janela}
     </>
   );
@@ -1168,7 +1138,7 @@ function Categoria({
   const situacoes = pecas.map((peca) =>
     montagem[id] === peca.id || livre
       ? ({ liberada: true } as const)
-      : disponibilidade(equipe, montagem, id, peca, idioma),
+      : disponibilidade(equipe, peca, idioma),
   );
   const bloqueadas = situacoes.filter((situacao) => !situacao.liberada).length;
 
@@ -1184,7 +1154,6 @@ function Categoria({
         const texto = textoDaPeca(id, peca, idioma);
         const idDoMotivo = `motivo-${id}-${peca.id}`;
         const idDoEfeito = `efeito-${id}-${peca.id}`;
-        const preco = peca.custo > 0 ? t.custo(peca.custo) : null;
         const efeitos = Object.entries(peca.efeito) as [Atributo, number][];
         const naNota = escolhida ? 0 : notaCom(peca.id) - nota;
 
@@ -1216,7 +1185,6 @@ function Categoria({
                 <span className={styles.nomeDaPeca}>
                   {!situacao.liberada && <span aria-hidden="true">🔒 </span>}
                   {texto.nome}
-                  {preco && <span className={styles.preco}> · {preco}</span>}
                   {!escolhida && situacao.liberada && (
                     <span
                       id={idDoEfeito}

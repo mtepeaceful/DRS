@@ -36,11 +36,10 @@ describe('jornada', () => {
     expect(trocada && trocasRestantes(trocada, '2026-12-19')).toBe(1);
   });
 
-  it('os contratos cumpridos pagam e dão lugar a outros', () => {
+  it('os contratos cumpridos dão lugar a outros', () => {
     const jornada = jornadaNova('u1', '2026-12-18');
-    const { jornada: depois, cumpridos, creditos } = conferirContratos(jornada, resultado, 'c');
+    const { jornada: depois, cumpridos } = conferirContratos(jornada, resultado, 'c');
     expect(cumpridos.length).toBeGreaterThan(0);
-    expect(creditos).toBe(cumpridos.reduce((soma, c) => soma + c.creditos, 0));
     expect(depois.contratos.ativos).toHaveLength(3);
     expect(depois.contratos.cumpridos).toBe(cumpridos.length);
   });

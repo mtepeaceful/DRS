@@ -1,6 +1,9 @@
 import {
   carroDentroDaRegra,
+  curtidaSchema,
   erroSchema,
+  minhasCurtidasSchema,
+  pedidoDeCurtidaSchema,
   completarVagas,
   garagemDoUsuarioSchema,
   garagemVazia,
@@ -99,7 +102,7 @@ export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
       if (foraDaRegra) {
         return reply.status(422).send({
           codigo: 'CARRO_FORA_DA_REGRA',
-          mensagem: `O carro "${foraDaRegra.nome}" usa peças que a equipe não pode usar ou passa do teto de gastos.`,
+          mensagem: `O carro "${foraDaRegra.nome}" usa peças que a equipe não pode usar.`,
         });
       }
 
@@ -118,6 +121,63 @@ export const rotasGaragemDaConta: FastifyPluginAsyncZod<Opcoes> = async (
       await garagens.guardar(usuario.id, garagem);
 
       return garagem;
+    },
+  );
+
+  app.get(
+    '/conta/curtidas',
+    { schema: { response: { 200: minhasCurtidasSchema, 401: erroSchema } } },
+    async (request, reply) => {
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      reply.header('cache-control', 'no-store');
+
+      return { apelidos: await garagens.curtidasDe(usuario.id) };
+    },
+  );
+
+  app.post(
+    '/conta/curtidas',
+    {
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+      schema: {
+        body: pedidoDeCurtidaSchema,
+        response: {
+          200: curtidaSchema,
+          401: erroSchema,
+          403: erroSchema,
+          404: erroSchema,
+          422: erroSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!(await exigirOrigem(request, reply))) return reply;
+
+      const usuario = await exigirUsuario(request, reply);
+      if (!usuario) return reply;
+
+      // Só conta curtida de quem confirmou o email: segura conta descartável.
+      if (!usuario.emailVerified) {
+        return reply
+          .status(403)
+          .send({ codigo: 'EMAIL_NAO_CONFIRMADO', mensagem: 'Confirme seu email para curtir.' });
+      }
+
+      const curtidas = await garagens.curtir(usuario.id, request.body.apelido, request.body.curtir);
+      if (curtidas === 'propria') {
+        return reply
+          .status(422)
+          .send({ codigo: 'PROPRIA_GARAGEM', mensagem: 'Não dá para curtir a própria garagem.' });
+      }
+      if (curtidas === null) {
+        return reply
+          .status(404)
+          .send({ codigo: 'SEM_CARRO_EXPOSTO', mensagem: 'Essa garagem não tem carro exposto.' });
+      }
+
+      return { curtidas };
     },
   );
 

@@ -8,13 +8,22 @@ import {
   type InventarioDTO,
   oficinaVazia,
   painelDiario,
+  premioDaMissao,
+  premioDoContrato,
+  receberPremios,
+  guardarPremios,
+  missoesDoDia,
+  type PremioAReceberDTO,
   type RespostaDiariaDTO,
 } from '@drs/contracts';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderizar } from './renderizar';
 import { servidor } from './servidor';
+
+/** O baú treme e mostra um item por vez antes do resumo. */
+const ESPERA = { timeout: 5000 };
 
 /** A hora do servidor nos testes: longe da do navegador de propósito. */
 const AGORA = Date.UTC(2030, 5, 10, 18);
@@ -40,7 +49,6 @@ const SO_UMA_PECA: AberturaDTO = {
       cartas: 0,
       fragmentos: 0,
       albumNovo: true,
-      guardada: null,
     },
   ],
 };
@@ -93,9 +101,20 @@ function entrar() {
         const checkIn = { dia: 1, ultimo: '2030-06-10', sequencia: 1 };
         mudar({ diario: { ...diario, checkIn } });
         resposta.premio = { tipo: 'creditos', quantos: 60 };
+      } else if (acao === 'giro') {
+        resposta.abertura = abertura;
       } else if (acao === 'bau') {
         mudar({ diario: { ...diario, bauGratis: AGORA } });
         resposta.abertura = abertura;
+      } else if (acao === 'receber') {
+        const { id } = pedidos.at(-1)?.corpo as { id?: string };
+        const pego = receberPremios(diario, AGORA, id);
+        if (!pego) return new HttpResponse(null, { status: 409 });
+        carteira = { ...carteira, creditos: carteira.creditos + pego.creditos };
+        mudar({ diario: pego.diario });
+        const { quantos, creditos, xp } = pego;
+        const nivel = { nivelAntes: 1, nivel: 2, noNivel: 0, paraOProximo: 200, trofeus: 2 };
+        resposta.recebido = { quantos, creditos, xp, ...nivel };
       } else if (acao === 'evento') {
         const evento = { semana: '2030-06-10', feito: 10, pegos: 3 };
         mudar({ diario: { ...diario, evento } });
@@ -153,6 +172,43 @@ beforeEach(() => {
   } as CarteiraDTO;
 });
 
+describe('receber prêmios', () => {
+  const [missao = 'corridas', segunda = 'podio'] = missoesDoDia('2030-06-10');
+
+  function comPremios(...premios: PremioAReceberDTO[]) {
+    entrar();
+    const { diario } = atualizarTimers(carteira.inventario, { usuario: 'u1', agora: AGORA });
+    mudar({ diario: guardarPremios(diario, premios) });
+    return renderizar('/baus');
+  }
+
+  it('a missão cumprida tem Receber; depois do toque, a festa e o estado resgatado', async () => {
+    const { usuario } = comPremios(premioDaMissao('2030-06-10', missao, AGORA));
+
+    await usuario.click(await screen.findByRole('button', { name: /^Receber: / }));
+
+    const festa = (await screen.findByText('Recebido!')).closest('[role="status"]') as HTMLElement;
+    expect(within(festa).getByText('+50 CR', { selector: '.apenas-leitor' })).toBeInTheDocument();
+    expect(within(festa).getByText('Subiu de nível!')).toBeInTheDocument();
+    expect(await screen.findByText('✓ Resgatado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Receber: / })).toBeNull();
+    expect(pedidos).toEqual([{ caminho: 'receber', corpo: { id: `missao:2030-06-10:${missao}` } }]);
+  });
+
+  it('com mais de um esperando, Resgatar tudo recebe de uma vez', async () => {
+    const { usuario } = comPremios(
+      premioDaMissao('2030-06-10', segunda, AGORA),
+      premioDoContrato({ id: 'c1', tipo: 'top', alvo: 5, creditos: 110 }, AGORA),
+    );
+
+    await usuario.click(await screen.findByRole('button', { name: /^Resgatar tudo \(2\)/ }));
+
+    expect(await screen.findByText('2 prêmios recebidos!')).toBeInTheDocument();
+    expect(pedidos).toEqual([{ caminho: 'receber', corpo: {} }]);
+    expect(screen.queryByRole('button', { name: /^Resgatar tudo/ })).toBeNull();
+  });
+});
+
 describe('peças e baús', () => {
   describe('inventário', () => {
     async function comCinquenta() {
@@ -166,13 +222,27 @@ describe('peças e baús', () => {
       return tela;
     }
 
-    it('cheio, tocar num baú leva para a venda em vez de abrir', async () => {
-      const { usuario } = await comCinquenta();
+    it('cheio, tocar num baú não abre: a tela vende as repetidas num toque', async () => {
+      entrar();
+      mudar({
+        pecas: { [CHAVE]: 1, 'freios:ventilados': 1 },
+        oficina: { ...oficinaVazia(), cartas: { [CHAVE]: 48 } },
+      });
+      const { usuario } = renderizar('/baus');
+      expect(await screen.findByText('Cheio! Venda peças para abrir mais.')).toBeVisible();
       const [doBau] = await screen.findAllByRole('button', { name: 'Pegar' });
       await usuario.click(doBau as HTMLElement);
-
-      expect(await screen.findByText(/Cheio! Venda peças/)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(pedidos).toEqual([]);
+
+      await usuario.click(screen.getByRole('button', { name: /^Vender 48 repetidas/ }));
+      expect(await screen.findByText('2 de 50')).toBeVisible();
+      expect(pedidos).toEqual([
+        {
+          caminho: 'vender',
+          corpo: { itens: [{ chave: CHAVE, repetidas: 48, inteira: false }] },
+        },
+      ]);
     });
 
     it('escolhe as repetidas e vende todas de uma vez', async () => {
@@ -236,7 +306,7 @@ describe('peças e baús', () => {
     expect(screen.getByRole('link', { name: 'Entrar para jogar' })).toBeVisible();
   });
 
-  it('god mode: liga e pede os baús de teste no topo dos prêmios', async () => {
+  it('god mode: liga e pede os baús de teste no alto da tela dos baús', async () => {
     entrar();
     let ligado = false;
     let comBaus = false;
@@ -260,26 +330,31 @@ describe('peças e baús', () => {
         return HttpResponse.json(daConta());
       }),
     );
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
-    const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
-    await usuario.click(await within(premios).findByRole('button', { name: 'Ligar' }));
-    await usuario.click(await within(premios).findByRole('button', { name: '+10 baús' }));
+    await usuario.click(await screen.findByRole('button', { name: 'Ligar' }));
+    await usuario.click(await screen.findByRole('button', { name: '+13 baús' }));
     await expect.poll(() => comBaus).toBe(true);
-    expect(await within(premios).findByText('10 baús guardados')).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: /^Baú guardado\s*Abrir\s*×10\s*$/ }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Abrir todos' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /^50x\s*Grátis(\s*-\d+%)?\s*Giro diamante$/ }),
+    ).toBeEnabled();
   });
 
   it('sem poder ligar o god mode, o cartão não aparece', async () => {
     entrar();
-    renderizar('/oficina');
+    renderizar('/baus');
 
-    const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
-    expect(within(premios).queryByText('God mode')).toBeNull();
+    await screen.findByRole('region', { name: 'Prêmios de hoje' });
+    expect(screen.queryByText('God mode')).toBeNull();
   });
 
   it('resgata o prêmio do dia e mostra o de amanhã', async () => {
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
     const premios = await screen.findByRole('region', { name: 'Prêmios de hoje' });
     const calendario = within(premios).getByText('Dia 1 de 7').closest('article') as HTMLElement;
@@ -294,7 +369,7 @@ describe('peças e baús', () => {
 
   it('abre o baú grátis, mostra as cartas e conta o tempo pela hora do servidor', async () => {
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
     const cartao = (await screen.findByRole('heading', { name: 'Baú grátis' })).closest(
       'article',
@@ -332,7 +407,7 @@ describe('peças e baús', () => {
         },
       ],
     };
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
     const cartao = (await screen.findByRole('heading', { name: 'Baú grátis' })).closest(
       'article',
@@ -352,7 +427,7 @@ describe('peças e baús', () => {
 
     const janela = screen.getByRole('dialog', { name: 'Baú grátis' });
     expect(within(janela).queryByRole('region', { name: 'Pintura do Senna' })).toBeNull();
-    expect(within(janela).getByText('Raio')).toBeVisible();
+    expect(await within(janela).findByText('Raio', {}, ESPERA)).toBeVisible();
     expect(within(janela).getAllByRole('link', { name: /^Usar agora/ })).toHaveLength(2);
   });
 
@@ -385,27 +460,97 @@ describe('peças e baús', () => {
     ]);
   });
 
-  it('as vagas mostram o baú pronto, o que abre e a vaga livre', async () => {
+  it('os baús da corrida abrem na hora, um a um ou todos', async () => {
     entrar();
     const { diario } = atualizarTimers(carteira.inventario, { usuario: 'u1', agora: AGORA });
     mudar({
       diario: {
         ...diario,
         vagas: [
-          { id: 'a', tipo: 'ouro', ganhoEm: 0, abreEm: AGORA - 1 },
+          { id: 'a', tipo: 'ouro', ganhoEm: 0, abreEm: null },
+          // Um save de quando havia espera: também já abre.
           { id: 'b', tipo: 'comum', ganhoEm: 0, abreEm: AGORA + 2 * HORA },
           null,
-          null,
+          { id: 'c', tipo: 'comum', ganhoEm: 0, abreEm: null },
         ],
       },
     });
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
-    expect(await screen.findByText(/^(02:00:00|01:59:\d\d)$/)).toBeVisible();
-    expect(screen.getByRole('button', { name: /Abrir já · 60 CR/ })).toBeEnabled();
-    expect(screen.getAllByText('Vaga livre')).toHaveLength(2);
-    await usuario.click(screen.getByRole('button', { name: /Abrir!.*Baú de ouro/ }));
-    expect(pedidos).toEqual([{ caminho: 'bau', corpo: { tipo: 'vaga', id: 'a' } }]);
+    expect(
+      await screen.findByRole('button', { name: /^Baú comum\s*Abrir\s*×2\s*$/ }),
+    ).toBeEnabled();
+    await usuario.click(screen.getByRole('button', { name: /^Baú de ouro\s*Abrir\s*\s*$/ }));
+    await usuario.click(await screen.findByRole('button', { name: 'Continuar' }, ESPERA));
+    await usuario.click(screen.getByRole('button', { name: 'Abrir todos' }));
+    expect(pedidos).toEqual([
+      { caminho: 'bau', corpo: { tipo: 'vaga', id: 'a' } },
+      { caminho: 'bau', corpo: { tipo: 'todos' } },
+    ]);
+  });
+
+  describe('giros', () => {
+    /** O botão só libera quando a carteira chega. */
+    async function pronto(nome: RegExp) {
+      const botao = await screen.findByRole('button', { name: nome });
+      await waitFor(() => expect(botao).toBeEnabled());
+      return botao;
+    }
+
+    const GIRO: AberturaDTO = { ...SO_UMA_PECA, bau: 'giro-normal' };
+
+    it('mostra preço, chances e garantia, e trava o que não dá para pagar', async () => {
+      entrar();
+      renderizar('/baus');
+
+      const girar = (nome: RegExp) => screen.findByRole('button', { name: nome });
+      expect(await pronto(/^50x\s*800 CR(\s*-\d+%)?\s*Giro normal$/)).toBeEnabled();
+      expect(await girar(/^10x\s*600 CR(\s*-\d+%)?\s*Giro de ouro$/)).toBeEnabled();
+      expect(await girar(/^50x\s*2\.500 CR(\s*-\d+%)?\s*Giro de ouro$/)).toBeDisabled();
+      expect(screen.getByText('Lendária garantida em até 20 giros')).toBeVisible();
+      expect(
+        within(screen.getByRole('list', { name: 'Chances do Giro diamante' })).getByText('5%'),
+      ).toBeVisible();
+    });
+
+    it('gira na hora e repete a mesma leva pelo resumo', async () => {
+      entrar();
+      abertura = GIRO;
+      const { usuario } = renderizar('/baus');
+
+      await usuario.click(await pronto(/^10x\s*200 CR(\s*-\d+%)?\s*Giro normal$/));
+      const janela = await screen.findByRole('dialog', { name: 'Giro normal' });
+      await usuario.click(
+        await within(janela).findByRole('button', { name: /^Girar 10x · 200/ }, ESPERA),
+      );
+      await expect.poll(() => pedidos.length).toBe(2);
+      expect(pedidos[1]).toEqual({ caminho: 'giro', corpo: { nivel: 'normal', quantos: 10 } });
+    });
+
+    it('no automático gira de novo sozinho, até a pessoa parar', async () => {
+      entrar();
+      abertura = GIRO;
+      const { usuario } = renderizar('/baus');
+
+      await usuario.click(await screen.findByRole('switch', { name: 'Automático' }));
+      await usuario.click(await pronto(/^1x\s*20 CR(\s*-\d+%)?\s*Giro normal$/));
+      await expect.poll(() => pedidos.length, { timeout: 5000 }).toBe(2);
+      await usuario.click(await screen.findByRole('button', { name: 'Parar' }, ESPERA));
+      expect(await screen.findByRole('button', { name: /^Girar 1x/ })).toBeVisible();
+      await new Promise((pronto) => setTimeout(pronto, 2000));
+      expect(pedidos).toHaveLength(2);
+    }, 12_000);
+  });
+
+  it.each([
+    ['/oficina?aba=pilotos', 'Meu piloto'],
+    ['/oficina#baus', 'Baús'],
+    ['/oficina#carros-da-colecao', 'Coleção'],
+  ])('o endereço antigo %s abre a área nova', async (endereco, titulo) => {
+    entrar();
+    renderizar(endereco);
+
+    expect(await screen.findByRole('heading', { level: 1, name: titulo })).toBeVisible();
   });
 
   it('a loja do dia vende pelo id da oferta', async () => {
@@ -446,21 +591,21 @@ describe('peças e baús', () => {
         });
       }),
     );
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
     const [pegar] = await screen.findAllByRole('button', { name: 'Pegar' });
     await usuario.click(pegar as HTMLElement);
     await usuario.click(await screen.findByRole('button', { name: 'Equipar' }, { timeout: 4000 }));
 
-    expect(await screen.findByText('No carro!')).toBeInTheDocument();
+    // A pessoa continua no resumo, com a peça já no carro.
+    expect(await screen.findByText('✓ No carro')).toBeVisible();
     expect(vagas[0]).toMatchObject({ pecas: { freios: 'ventilados' } });
-    expect(screen.getByRole('tab', { name: 'Freios', selected: true })).toBeVisible();
   });
 
   it('o erro do baú aparece no cartão dele', async () => {
     entrar();
     servidor.use(http.post('*/api/conta/diario/bau', () => HttpResponse.error()));
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
     const [pegar] = await screen.findAllByRole('button', { name: 'Pegar' });
     await usuario.click(pegar as HTMLElement);
@@ -486,7 +631,7 @@ describe('peças e baús', () => {
     entrar();
     const { diario } = atualizarTimers(carteira.inventario, { usuario: 'u1', agora: AGORA });
     mudar({ diario: { ...diario, evento: { semana: '2030-06-10', feito: 999, pegos: 2 } } });
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/baus');
 
     const evento = await screen.findByRole('article', { name: 'Evento da semana' });
     await usuario.click(within(evento).getByRole('button', { name: 'Pegar' }));
@@ -498,10 +643,9 @@ describe('peças e baús', () => {
 
   it('gira a roleta, ganha o piloto e ele já fica no carro', async () => {
     entrar();
-    const { usuario } = renderizar('/oficina');
+    const { usuario } = renderizar('/meu-piloto');
 
-    await usuario.click(await screen.findByRole('tab', { name: /^Pilotos/ }));
-    await usuario.click(screen.getByRole('button', { name: /^Girar/ }));
+    await usuario.click(await screen.findByRole('button', { name: /^Girar/ }));
 
     const janela = await screen.findByRole('dialog', { name: 'Roleta dos pilotos' });
     expect(await within(janela).findByText('PILOTO NOVO!', {}, { timeout: 4000 })).toBeVisible();
@@ -513,7 +657,7 @@ describe('peças e baús', () => {
     expect(screen.getByRole('button', { name: /^Girar/ })).toBeDisabled();
   });
 
-  it('no nível 5, distribui um ponto e põe o segundo token no slot novo', async () => {
+  it('no nível 5, distribui um ponto e troca o token que corre', async () => {
     entrar();
     servidor.use(
       http.get('*/api/conta/progresso', () =>
@@ -533,18 +677,13 @@ describe('peças e baús', () => {
 
     expect(await screen.findByText('12 pontos para usar')).toBeVisible();
     await usuario.click(screen.getByRole('button', { name: 'Subir Ritmo (1 ponto)' }));
-    const slots = screen.getByRole('list', { name: 'Tokens na corrida' });
-    expect(within(slots).getByText('Abre no nível 12')).toBeVisible();
-    // O segundo slot está vazio: é ele que recebe o próximo.
-    expect(within(slots).getByRole('button', { name: /Slot 2/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const emUso = screen.getByRole('list', { name: 'Token na corrida' });
+    expect(within(emUso).getAllByRole('listitem')).toHaveLength(1);
     await usuario.click(await screen.findByRole('button', { name: 'Usar: Ayrton Senna' }));
 
     expect(pedidos).toEqual([
       { caminho: 'atributo', corpo: { atributo: 'pace' } },
-      { caminho: 'token', corpo: { token: 'senna', slot: 1 } },
+      { caminho: 'token', corpo: { token: 'senna', slot: 0 } },
     ]);
     const chances = screen.getByText('Chances');
     await usuario.click(chances);
@@ -573,14 +712,5 @@ describe('peças e baús', () => {
       { caminho: 'trocas', corpo: { apelido: 'Ana', da: CHAVE, quer: 'freios:ventilados' } },
       { caminho: 'c1/aceitar', corpo: {} },
     ]);
-  });
-
-  it('a loja vende o baú diamante só para quem tem créditos', async () => {
-    entrar();
-    const { usuario } = renderizar('/oficina');
-
-    await usuario.click(await screen.findByRole('tab', { name: 'Loja do dia' }));
-    expect(screen.getByText('15 cartas, 1 lendária e 1 troféu')).toBeVisible();
-    expect(screen.getByRole('button', { name: /CR: Baú diamante/ })).toBeDisabled();
   });
 });

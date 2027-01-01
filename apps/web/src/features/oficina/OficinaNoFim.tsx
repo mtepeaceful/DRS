@@ -9,7 +9,7 @@ import styles from './OficinaNoFim.module.css';
 const TEXTOS = {
   pt: {
     ganhou: 'Você ganhou!',
-    semVaga: 'Suas 4 vagas estão cheias. Abra um baú para caber outro!',
+    semVaga: 'Você já tem baús demais guardados. Abra alguns para ganhar mais!',
     abrir: 'Abrir baú',
     rodagem: 'Rodagem das peças',
     combinou: '×2 pista certa',
@@ -19,7 +19,7 @@ const TEXTOS = {
   },
   en: {
     ganhou: 'You won it!',
-    semVaga: 'Your 4 slots are full. Open a crate to fit another!',
+    semVaga: 'You have too many crates stored. Open some to win more!',
     abrir: 'Open crate',
     rodagem: 'Part mileage',
     combinou: '×2 right track',
@@ -48,7 +48,7 @@ export function BauDaCorrida({ oficina }: { oficina: OficinaDaCorridaDTO }) {
           t.semVaga
         )}
       </p>
-      <Link to="/oficina#baus" className={botao.dourado}>
+      <Link to="/baus#da-corrida" className={botao.dourado}>
         {t.abrir}
       </Link>
     </div>

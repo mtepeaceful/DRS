@@ -22,6 +22,10 @@
   --borda: #ffe14d;
 }
 
+[data-borda='vip'] {
+  --borda: #c58bff;
+}
+
 .titulo {
   justify-self: start;
   padding: 3px 14px;
@@ -39,6 +43,11 @@
 
 .moldura[data-borda='simples'] {
   --brilho: none;
+}
+
+/* A do VIP: aro duplo roxo e dourado. */
+.moldura[data-borda='vip'] {
+  --brilho: 0 0 0 3px #c58bff, 0 0 0 6px #ffc04d, 0 0 30px rgb(197 139 255 / 0.55);
 }
 
 /* A do Senna leva as três cores do capacete. */
@@ -108,4 +117,98 @@
 
 .escolher small {
   font-weight: 500;
+}
+
+.vip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 12px;
+  padding: 14px 16px;
+  border: 1px solid #c58bff;
+  border-radius: var(--raio-pequeno);
+  background: rgb(197 139 255 / 8%);
+}
+
+.vip p {
+  margin: 0;
+}
+
+.vip small {
+  display: block;
+  color: var(--cor-texto-suave);
+}
+
+[data-borda='vip-animada'],
+[data-borda='vip-lenda'] {
+  --borda: #c58bff;
+}
+
+[data-borda='vip-lenda'] {
+  --borda: #ffd76a;
+}
+
+.moldura[data-borda='vip-animada'],
+.moldura[data-borda='vip-lenda'] {
+  animation: brilho-vip 3s ease-in-out infinite;
+}
+
+.moldura[data-borda='vip-lenda'] {
+  animation-name: brilho-lenda;
+}
+
+@keyframes brilho-vip {
+  0%,
+  100% {
+    box-shadow: 0 0 10px #c58bff;
+  }
+
+  50% {
+    box-shadow: 0 0 26px #6fd8ff;
+  }
+}
+
+@keyframes brilho-lenda {
+  0%,
+  100% {
+    box-shadow:
+      0 0 14px #ffd76a,
+      0 0 30px #c58bff;
+  }
+
+  50% {
+    box-shadow:
+      0 0 28px #ff7ad9,
+      0 0 48px #ffd76a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moldura[data-borda='vip-animada'],
+  .moldura[data-borda='vip-lenda'] {
+    animation: none;
+  }
+}
+
+.niveis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.niveis li {
+  padding: 8px 10px;
+  border: 1px solid var(--cor-linha);
+  border-radius: var(--raio-pequeno);
+  font-size: 0.85rem;
+}
+
+.niveis li[data-tem] {
+  border-color: #c58bff;
 }

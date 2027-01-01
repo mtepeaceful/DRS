@@ -23,6 +23,8 @@ export const TEXTOS_DO_RADIO = {
     dano: 'Asa danificada! Box nesta volta.',
     semBateria:
       'Sem bateria: o motor elétrico está cortando (clipping). Econômico para recarregar nas frenagens.',
+    semCombustivel: 'Acabou o combustível! Leve o carro até o fim.',
+    combustivelCurto: 'Do jeito que vai, o combustível não chega. Use o econômico.',
     chuva: 'Começa a chover. O intermediário é o pneu certo.',
     chuvaForte: 'Chuva forte! Hora do pneu de chuva.',
     toque: (quem: string) => `Toque com ${quem}! Confira o carro.`,
@@ -69,6 +71,8 @@ export const TEXTOS_DO_RADIO = {
     dano: 'Wing damage! Box this lap.',
     semBateria:
       'Out of battery: the electric motor is cutting out (clipping). Economy mode to recharge under braking.',
+    semCombustivel: 'Out of fuel! Nurse the car home.',
+    combustivelCurto: 'At this rate the fuel will not last. Switch to economy mode.',
     chuva: 'It is starting to rain. Intermediates are the right tyre.',
     chuvaForte: 'Heavy rain! Time for wet tyres.',
     toque: (quem: string) => `Contact with ${quem}! Check the car.`,
@@ -113,6 +117,8 @@ export function useTextosDoRadio(): TextosDoRadio {
     boostLiberado: t.boostLiberado,
     dano: t.dano,
     semBateria: t.semBateria,
+    semCombustivel: t.semCombustivel,
+    combustivelCurto: t.combustivelCurto,
     chuva: t.chuva,
     chuvaForte: t.chuvaForte,
     toque: t.toque,

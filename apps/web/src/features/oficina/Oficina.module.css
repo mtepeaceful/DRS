@@ -35,7 +35,6 @@
     'numeros .  premios' 1fr
     'abas  abas    abas' auto
     'painel painel painel' auto
-    'vagas vagas  vagas' auto
     / 260px 1fr 300px;
   gap: 12px 20px;
   max-width: 1720px;
@@ -471,8 +470,23 @@
   text-align: right;
 }
 
-.contratos li[data-feito] {
+.contratos li small {
+  display: block;
+  color: #ffd36b;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.contratos li[data-premio='recebido'] {
   color: var(--verde);
+}
+
+.contratos li:not([data-premio='falta']) {
+  grid-template-columns: 1fr auto;
+}
+
+.contratos li button {
+  box-shadow: 0 0 16px rgb(255 195 70 / 0.5);
 }
 
 .pagina progress {
@@ -616,34 +630,6 @@
 
 .equipe b {
   color: var(--verde);
-}
-
-.diamante {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: center;
-  align-items: center;
-  gap: 4px 14px;
-  padding: 12px;
-  border: 1.5px solid var(--bau);
-  border-radius: 13px;
-  background: linear-gradient(120deg, #123442, #111113 72%);
-}
-
-.diamante .bau {
-  grid-row: span 3;
-  width: 84px;
-}
-
-.diamante h4 {
-  margin: 0;
-  font-family: var(--fonte-display);
-  font-size: 1.15rem;
-}
-
-.diamante p {
-  color: #c9c9ce;
-  font-size: 0.88rem;
 }
 
 .patrocinador {
@@ -1109,86 +1095,15 @@
   text-align: center;
 }
 
-/* ------------------------------- Vagas de baú ------------------------------- */
-
-.vagas {
-  grid-area: vagas;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.vaga,
-.vagaLivre {
-  display: flex;
-  align-items: center;
-  gap: 4px 12px;
-  min-height: 72px;
-  padding: 8px 14px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: var(--raio);
-  background: rgb(19 19 21 / 0.92);
-}
-
-.vaga b,
-.vagaLivre b {
-  line-height: 1.2;
-}
-
-.vaga > button {
-  margin-left: auto;
-}
-
-.vaga small {
-  color: #b9b9c0;
-  white-space: nowrap;
-}
-
-.vaga[data-estado='pronto'] {
-  border: 2px solid #ffb01f;
-  background: linear-gradient(120deg, #45300a, #131315);
-  box-shadow: 0 0 24px rgb(255 176 31 / 0.35);
-}
-
-.vaga[data-estado='pronto'] .bau {
-  animation: chamar 1.8s ease-in-out infinite;
-}
-
-/* O erro e o que falta ficam embaixo do botão tocado, ocupando a linha. */
-:is(.premio, .vaga):has(> :is(.erro, .falta)) {
+/* O erro fica embaixo do botão tocado, ocupando a linha. */
+.premio:has(> .erro) {
   flex-wrap: wrap;
 }
 
-:is(.premio, .vaga, .calendario, .contratos, .evento) > .erro,
-.vagas > .erro {
+:is(.premio, .calendario, .contratos, .evento) > .erro {
   flex-basis: 100%;
   margin-top: 8px;
   color: var(--cor-texto);
-  font-size: 0.86rem;
-}
-
-.vaga > .falta {
-  flex-basis: 100%;
-  color: var(--dourado);
-  text-align: right;
-}
-
-.vagaLivre {
-  border-style: dashed;
-}
-
-.vagaLivre > span {
-  width: 40px;
-  color: #77777d;
-  font-size: 1.8rem;
-  text-align: center;
-}
-
-.vagaLivre a {
-  color: #c9c9ce;
   font-size: 0.86rem;
 }
 
@@ -1504,48 +1419,10 @@
 
 /* ------------------------------ Telas menores ------------------------------- */
 
-@media (min-width: 1000px) {
-  .vaga,
-  .vagaLivre {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
-  }
-
-  .vaga .bau,
-  .vagaLivre > span {
-    grid-row: span 3;
-  }
-
-  .vagaLivre {
-    row-gap: 0;
-  }
-}
-
-@media (min-width: 1361px) {
-  .vaga {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .vaga > button {
-    grid-area: 1 / 3 / span 3;
-  }
-
-  .vaga[data-estado='pronto'] b {
-    grid-row: span 3;
-    align-self: center;
-  }
-}
-
 @media (min-width: 1000px) and (max-width: 1360px) {
   .abas button {
     padding: 0 13px;
     font-size: 1rem;
-  }
-
-  .vaga > button {
-    justify-self: start;
-    margin: 0;
   }
 
   .ofertas {
@@ -1562,7 +1439,6 @@
       'premios' auto
       'abas' auto
       'painel' auto
-      'vagas' auto
       / minmax(0, 1fr);
     gap: 14px;
     min-height: 0;
@@ -1596,15 +1472,6 @@
 
   .carro h2 {
     font-size: 1.7rem;
-  }
-
-  .saldo {
-    position: absolute;
-    top: 18px;
-    right: 16px;
-    flex-direction: column;
-    align-items: flex-end;
-    margin: 0;
   }
 
   .numeros {
@@ -1684,23 +1551,8 @@
     scrollbar-width: none;
   }
 
-  .ofertas,
-  .vagas {
+  .ofertas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .vaga,
-  .vagaLivre {
-    flex-direction: column;
-    justify-content: center;
-    padding: 12px 8px;
-    text-align: center;
-  }
-
-  .vaga > button {
-    margin: 0;
-    padding: 0 10px;
-    font-size: 0.92rem;
   }
 }
 
@@ -1712,8 +1564,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .premio .bau,
-  .vaga .bau {
+  .premio .bau {
     animation: none !important;
   }
 
@@ -1731,4 +1582,13 @@
   85% {
     opacity: 1;
   }
+}
+
+.naGaragem {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cor-texto);
+  font-size: 0.85rem;
+  font-weight: 700;
 }

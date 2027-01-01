@@ -14,6 +14,8 @@ import {
   type FimDaCorridaDTO,
   type MudancaDaVoltaDTO,
   JANELA_DO_BOOST,
+  semEletrico,
+  sobraDeCombustivel,
   circuitoDaProva,
   MODOS_DO_MOTOR,
   multiplicadorDeRisco,
@@ -274,6 +276,10 @@ const TEXTOS = {
     pneu: 'Pneu',
     desgaste: (valor: number) => `${valor}% gasto`,
     bateria: 'Bateria',
+    combustivel: 'Combustível',
+    daAteOFim: 'Dá até o fim',
+    faltaNoTanque: (voltas: number) =>
+      voltas === 1 ? 'Falta para 1 volta: poupe' : `Falta para ${voltas} voltas: poupe`,
     boost: 'Boost de ultrapassagem',
     usarBoost: 'Usar boost',
     boostAgora: 'Boost ligado nesta volta',
@@ -344,6 +350,8 @@ const TEXTOS = {
     esperandoSala: 'Esperando os outros jogadores…',
     sairDaSala: 'Sair da corrida',
     primeiraPessoa: 'Visão 3D',
+    telaCheia: 'Tela cheia',
+    sairDaTelaCheia: 'Sair da tela cheia',
     primeiraPessoaDica:
       'Mostra esta corrida em 3D, no mesmo tempo: câmera livre 360° em volta do carro ou de dentro dele (beta).',
     voltarAo2d: 'Visão 2D',
@@ -432,6 +440,10 @@ const TEXTOS = {
     pneu: 'Tyre',
     desgaste: (valor: number) => `${valor}% worn`,
     bateria: 'Battery',
+    combustivel: 'Fuel',
+    daAteOFim: 'Enough to finish',
+    faltaNoTanque: (voltas: number) =>
+      voltas === 1 ? '1 lap short: save fuel' : `${voltas} laps short: save fuel`,
     boost: 'Overtaking boost',
     usarBoost: 'Use boost',
     boostAgora: 'Boost on for this lap',
@@ -498,6 +510,8 @@ const TEXTOS = {
     esperandoSala: 'Waiting for the other players…',
     sairDaSala: 'Leave the race',
     primeiraPessoa: '3D view',
+    telaCheia: 'Full screen',
+    sairDaTelaCheia: 'Exit full screen',
     primeiraPessoaDica:
       'Shows this race in 3D, at the same time: free 360° camera around the car or from inside it (beta).',
     voltarAo2d: '2D view',
@@ -924,6 +938,8 @@ export function CorridaAoVivoTela({
   const telaDoPitPop = useRef<HTMLCanvasElement | null>(null);
   // A 1ª pessoa (3D) aparece no lugar da pista, no mesmo relógio do 2D.
   const [primeiraPessoa, setPrimeiraPessoa] = useState(false);
+  /** O 3D ocupando a tela inteira. */
+  const [ampliado, setAmpliado] = useState(false);
   const emPrimeiraPessoa = useRef(false);
   // O 3D fica montado (escondido) depois de carregar uma vez: a troca não recarrega tudo.
   const [montar3d, setMontar3d] = useState(false);
@@ -1915,6 +1931,9 @@ export function CorridaAoVivoTela({
       ? undefined
       : (foraNaTela ? ultima : conhecidas.findLast((volta) => volta.carros[voce]?.tempo !== null))
           ?.carros[voce];
+  // Kart nas corridas com combustível: sem bateria e sem Overtake.
+  const kart =
+    meu?.combustivel !== undefined && voce !== null && semEletrico(corrida.carros[voce]?.veiculo);
   const pneu = voce !== null ? pneuNaTela(conhecidas, voce, quadro.posicoes[voce]) : null;
   const indiceDoPainel = carroDoPainel ?? voce ?? lider;
   const estadoDoPainel = estadoNaTela(
@@ -1933,6 +1952,19 @@ export function CorridaAoVivoTela({
     voce !== null
       ? Math.min(total, Math.max(1, Math.floor(quadro.posicoes[voce]?.progresso ?? 0) + 1))
       : 1;
+  const sobraNoTanque =
+    meu?.combustivel === undefined
+      ? 0
+      : sobraDeCombustivel(
+          { combustivel: meu.combustivel, motor: decisao.motor },
+          // `meu` é como o carro está depois da última volta calculada, que pode estar à
+          // frente da que aparece na tela.
+          {
+            voltas: total,
+            faltam: total - conhecidas.findLastIndex((volta) => volta.carros[voce ?? -1] === meu),
+            kart,
+          },
+        );
   const boostNaVolta = Boolean(conhecidas[voltaDoMeu]?.carros[voce ?? -1]?.boost);
   const boostPendente = voltaDoMeu > andadas && decisao.boost;
   const overtake11 = temOvertakeNaHora(conhecidas);
@@ -1950,6 +1982,7 @@ export function CorridaAoVivoTela({
   const distanciaNaVolta =
     voce !== null ? distanciaAteAFrente(conhecidas.slice(0, voltaDoMeu), voce) : null;
   const podeBoost = Boolean(
+    !kart &&
     fonte &&
     antes &&
     antes.tempo !== null &&
@@ -2027,6 +2060,7 @@ export function CorridaAoVivoTela({
     ? bandeiraSemOvertake(conhecidas, voltaDoMeu)
     : (conhecidas[voltaDoMeu - 1]?.bandeira ?? 'verde') !== 'verde';
   const podeOvertake = Boolean(
+    !kart &&
     !usadoNaVoltaDoOvertake &&
     !(overtake11 && noBoxNaVolta) &&
     realista &&
@@ -2238,6 +2272,22 @@ export function CorridaAoVivoTela({
   useEffect(() => {
     emPrimeiraPessoa.current = primeiraPessoa;
   }, [primeiraPessoa]);
+
+  // Quem sai da tela cheia pelo aparelho (Esc, gesto de voltar) também sai do modo ampliado.
+  useEffect(() => {
+    const aoMudar = () => {
+      if (!document.fullscreenElement) setAmpliado(false);
+    };
+    document.addEventListener('fullscreenchange', aoMudar);
+    return () => document.removeEventListener('fullscreenchange', aoMudar);
+  }, []);
+
+  function ampliar(ligado: boolean) {
+    setAmpliado(ligado);
+    // No iPhone não há tela cheia de elemento: o CSS cobre a janela do mesmo jeito.
+    if (ligado) void caixa.current?.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }
   // Fora do PC leve, o 3D já começa a carregar escondido logo depois que a corrida abre.
   useEffect(() => {
     if (voce === null || !pista || nivelDo3d() === 'leve') return;
@@ -2417,6 +2467,7 @@ export function CorridaAoVivoTela({
       rival: carreira?.rival,
       progresso: fonte && voce !== null ? quadro.posicoes[voce]?.progresso : undefined,
       narracao: true,
+      tanque: meu?.combustivel !== undefined ? { voltas: total, kart } : undefined,
       relogio: { t: quadro.relogio, tempoDaVolta: corrida.tempoDaVolta, mapa },
     },
   );
@@ -2835,6 +2886,7 @@ export function CorridaAoVivoTela({
               aria-pressed={primeiraPessoa}
               onClick={() => {
                 setMontar3d(true);
+                ampliar(false);
                 setPrimeiraPessoa((valor) => !valor);
               }}
             >
@@ -2861,7 +2913,12 @@ export function CorridaAoVivoTela({
         />
       )}
 
-      <div ref={caixa} className={st.mapa} data-replay={trechoNaTela ? 'sim' : 'nao'}>
+      <div
+        ref={caixa}
+        className={st.mapa}
+        data-replay={trechoNaTela ? 'sim' : 'nao'}
+        data-ampliado={ampliado || undefined}
+      >
         <canvas ref={canvas} className={st.canvas} role="img" aria-label={t.mapa(nomeDaPista)} />
         <div className={st.vinheta} aria-hidden="true" />
         {/* Nas luzes e no resultado, o painel do carro sai da frente (nada embaixo de nada). */}
@@ -2892,6 +2949,11 @@ export function CorridaAoVivoTela({
             src={`/primeira-pessoa.html?de=tela&nivel=${nivelDaCorrida()}${locale.startsWith('en') ? '&lang=en' : ''}`}
             title={t.primeiraPessoaRotulo}
           />
+        )}
+        {primeiraPessoa && pronto3d && (
+          <button type="button" className={st.telaCheia} onClick={() => ampliar(!ampliado)}>
+            {ampliado ? t.sairDaTelaCheia : t.telaCheia}
+          </button>
         )}
         {primeiraPessoa && !pronto3d && (
           <p className={st.carregando3d} role="status">
@@ -3193,11 +3255,13 @@ export function CorridaAoVivoTela({
               <>
                 <strong>{t.primeiraCorrida}</strong>
                 <ul>
-                  {(['1 2 3', 'O', 'P'] as const).map((tecla, indice) => (
-                    <li key={tecla}>
-                      <kbd>{tecla}</kbd> {t.primeiraDica[indice]}
-                    </li>
-                  ))}
+                  {(['1 2 3', 'O', 'P'] as const).map((tecla, indice) =>
+                    kart && tecla === 'O' ? null : (
+                      <li key={tecla}>
+                        <kbd>{tecla}</kbd> {t.primeiraDica[indice]}
+                      </li>
+                    ),
+                  )}
                 </ul>
               </>
             ) : (
@@ -3331,17 +3395,38 @@ export function CorridaAoVivoTela({
           </div>
 
           <div className={st.cartaoDoDock}>
-            <span className={st.rotulo}>{t.bateria}</span>
-            <span className={st.valorDoDock}>{meu.bateria}%</span>
-            <span className={st.barraDoDock}>
-              <span
-                style={{
-                  width: `${meu.bateria}%`,
-                  background: meu.bateria < 20 ? 'var(--cor-corrida)' : 'var(--cor-sucesso)',
-                }}
-              />
-            </span>
-            {meu.clipping && <p className={st.detalheDoDock}>{t.clipping}</p>}
+            {!kart && (
+              <>
+                <span className={st.rotulo}>{t.bateria}</span>
+                <span className={st.valorDoDock}>{meu.bateria}%</span>
+                <span className={st.barraDoDock}>
+                  <span
+                    style={{
+                      width: `${meu.bateria}%`,
+                      background: meu.bateria < 20 ? 'var(--cor-corrida)' : 'var(--cor-sucesso)',
+                    }}
+                  />
+                </span>
+                {meu.clipping && <p className={st.detalheDoDock}>{t.clipping}</p>}
+              </>
+            )}
+            {meu.combustivel !== undefined && (
+              <>
+                <span className={st.rotulo}>{t.combustivel}</span>
+                <span className={st.valorDoDock}>{meu.combustivel}%</span>
+                <span className={st.barraDoDock}>
+                  <span
+                    style={{
+                      width: `${meu.combustivel}%`,
+                      background: sobraNoTanque < 0 ? 'var(--cor-corrida)' : 'var(--cor-sucesso)',
+                    }}
+                  />
+                </span>
+                <p className={st.detalheDoDock}>
+                  {sobraNoTanque >= 0 ? t.daAteOFim : t.faltaNoTanque(Math.ceil(-sobraNoTanque))}
+                </p>
+              </>
+            )}
           </div>
 
           <fieldset className={`${st.cartaoDoDock} ${st.cartaoDoMotor}`}>
@@ -3509,7 +3594,7 @@ export function CorridaAoVivoTela({
                   ? t.defenda(nome(atacante))
                   : textoDoDrs}
               </p>
-              {realista && (
+              {realista && !kart && (
                 <>
                   <span className={st.rotulo} title={t.overtakeDica}>
                     {t.overtake}
@@ -3529,7 +3614,7 @@ export function CorridaAoVivoTela({
                 </>
               )}
             </div>
-          ) : asaAtiva ? (
+          ) : kart ? null : asaAtiva ? (
             <div className={`${st.cartaoDoBoost} ${st.cartaoDoOvertake}`}>
               <span className={st.rotulo} title={overtake11 ? t.overtake11Dica : t.overtakeDica}>
                 {t.overtake}
@@ -3608,8 +3693,9 @@ export function CorridaAoVivoTela({
             >
               <strong>{t.motor}</strong>
               <small>
-                {tc.motor[decisao.motor].nome} · <span className="apenas-leitor">{t.bateria} </span>
-                {meu.bateria}%
+                {tc.motor[decisao.motor].nome} ·{' '}
+                <span className="apenas-leitor">{kart ? t.combustivel : t.bateria} </span>
+                {kart ? meu.combustivel : meu.bateria}%
               </small>
             </button>
             <button
@@ -3624,7 +3710,7 @@ export function CorridaAoVivoTela({
                   : `${tc.pneus[pneu.composto].nome} · ${t.desgaste(Math.min(100, pneu.desgaste))}`}
               </small>
             </button>
-            {asaAtiva && (
+            {asaAtiva && !kart && (
               <button
                 type="button"
                 className={st.ultrapassar}

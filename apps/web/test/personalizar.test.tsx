@@ -202,7 +202,7 @@ describe('Pintura e adesivos', () => {
     expect(screen.getByText('Você está provando: Cromado')).toBeVisible();
     expect(screen.getByRole('link', { name: /Só em baú/ })).toHaveAttribute(
       'href',
-      '/entrar?voltar=/oficina',
+      '/entrar?voltar=/baus',
     );
     expect(guardado().pintura).toBeNull();
 
@@ -214,9 +214,9 @@ describe('Pintura e adesivos', () => {
     const gravados = entrar({ 'pintura:tributo-senna': 1, 'decalque:oracle': 2 });
     const { usuario } = renderizar('/personalizar');
 
-    await usuario.click(await screen.findByRole('tab', { name: /Coleção\s*2 de 59/ }));
+    await usuario.click(await screen.findByRole('tab', { name: /Coleção\s*2 de 77/ }));
     const cartas = within(screen.getByRole('list', { name: 'Coleção' })).getAllByRole('button');
-    expect(cartas).toHaveLength(59);
+    expect(cartas).toHaveLength(77);
     expect(cartas[2]).toHaveTextContent('Só em baú');
 
     await usuario.click(screen.getByRole('button', { name: /É seu! Usar agora/ }));
@@ -229,7 +229,7 @@ describe('Pintura e adesivos', () => {
     const gravados = entrar({ 'capacete:galaxia': 1 });
     const { usuario } = renderizar('/personalizar');
 
-    await usuario.click(await screen.findByRole('tab', { name: 'Capacete' }));
+    await usuario.click(await screen.findByRole('tab', { name: 'Piloto' }));
     const lista = within(screen.getByRole('list', { name: 'Capacete' }));
     const doPiloto = lista.getByRole('button', { name: /^Do piloto/ });
     expect(doPiloto).toHaveAttribute('aria-pressed', 'true');
@@ -244,6 +244,24 @@ describe('Pintura e adesivos', () => {
     await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
     await waitFor(() => expect(gravados).toHaveLength(1));
     expect(gravados[0]?.vagas[0]?.capacete).toBe('galaxia');
+  });
+
+  it('o macacão e as luvas dos baús entram no carro e ficam salvos', async () => {
+    const gravados = entrar({ 'macacao:noturno': 1, 'luva:neon': 1 });
+    const { usuario } = renderizar('/personalizar');
+
+    await usuario.click(await screen.findByRole('tab', { name: 'Piloto' }));
+    for (const [parte, item] of [
+      ['Macacão', /Noturno/],
+      ['Luvas', /Neon/],
+    ] as const) {
+      await usuario.click(screen.getByRole('button', { name: parte }));
+      const lista = within(screen.getByRole('list', { name: parte }));
+      await usuario.click(lista.getByRole('button', { name: item }));
+    }
+    await usuario.click(screen.getByRole('button', { name: 'Salvar carro' }));
+    await waitFor(() => expect(gravados).toHaveLength(1));
+    expect(gravados[0]?.vagas[0]?.traje).toBe('noturno,neon,');
   });
 
   it('sem nenhum carro, salva o primeiro e a tela continua como está', async () => {

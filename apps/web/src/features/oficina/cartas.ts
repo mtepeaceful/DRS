@@ -1,4 +1,12 @@
-import type { Atributo, Bau, IdDaCategoria, IdDoComponente, Raridade } from '@drs/contracts';
+import type {
+  Atributo,
+  Bau,
+  IdDaCategoria,
+  IdDoComponente,
+  NivelDeGiro,
+  OrigemDaAbertura,
+  Raridade,
+} from '@drs/contracts';
 import type { Idioma } from '../../shared/i18n/idioma';
 import { categoria } from '../montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../montagem/catalogo.en';
@@ -64,7 +72,7 @@ export const NOMES_DOS_COMPONENTES: Record<Idioma, Record<IdDoComponente, string
   },
 };
 
-export const NOMES_DOS_BAUS: Record<Idioma, Record<Bau, string>> = {
+export const NOMES_DOS_BAUS: Record<Idioma, Record<OrigemDaAbertura, string>> = {
   pt: {
     diario: 'Baú grátis',
     comum: 'Baú comum',
@@ -73,6 +81,9 @@ export const NOMES_DOS_BAUS: Record<Idioma, Record<Bau, string>> = {
     diamante: 'Baú diamante',
     patrocinador: 'Baú do Patrocinador',
     guardado: 'Baú guardado',
+    'giro-normal': 'Giro normal',
+    'giro-ouro': 'Giro de ouro',
+    'giro-diamante': 'Giro diamante',
   },
   en: {
     diario: 'Free crate',
@@ -82,10 +93,13 @@ export const NOMES_DOS_BAUS: Record<Idioma, Record<Bau, string>> = {
     diamante: 'Diamond crate',
     patrocinador: 'Sponsor crate',
     guardado: 'Stored crate',
+    'giro-normal': 'Normal spin',
+    'giro-ouro': 'Gold spin',
+    'giro-diamante': 'Diamond spin',
   },
 };
 
-export const CORES_DOS_BAUS: Record<Bau, string> = {
+export const CORES_DOS_BAUS: Record<OrigemDaAbertura, string> = {
   diario: '#ff2a14',
   comum: '#9aa5b1',
   ouro: '#ffb01f',
@@ -93,7 +107,23 @@ export const CORES_DOS_BAUS: Record<Bau, string> = {
   diamante: '#6fe3ff',
   patrocinador: '#c5a35a',
   guardado: '#3d8bff',
+  'giro-normal': '#8fb4d9',
+  'giro-ouro': '#ffb01f',
+  'giro-diamante': '#6fe3ff',
 };
+
+/** O desenho do baú de cada giro. */
+export const BAU_DO_GIRO: Record<NivelDeGiro, Bau> = {
+  normal: 'guardado',
+  ouro: 'ouro',
+  diamante: 'diamante',
+};
+
+export function desenhoDaOrigem(origem: OrigemDaAbertura): Bau {
+  return origem.startsWith('giro-')
+    ? BAU_DO_GIRO[origem.slice('giro-'.length) as NivelDeGiro]
+    : (origem as Bau);
+}
 
 export function nomeDaCategoria(id: IdDaCategoria, idioma: Idioma) {
   return idioma === 'en' ? CATEGORIAS_EN[id] : categoria(id).nome;

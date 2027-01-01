@@ -20,6 +20,8 @@ export interface ProvaDaSimulacao {
   vagas: readonly number[];
   /** O espaço que o carro ocupa (m). */
   porte: { comprimento: number; largura: number };
+  /** Corrida de kart: sem caixa de marchas. */
+  marchaUnica?: boolean | undefined;
   /** O piloto de cada carro, já resolvido (atributos, pontos e tokens); null = sem piloto. */
   pilotos?: readonly (ModificadoresDoPiloto | null)[];
 }

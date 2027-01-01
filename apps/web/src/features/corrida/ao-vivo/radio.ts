@@ -2,6 +2,7 @@ import {
   type EventoAoVivo,
   GASTO_DO_BOOST,
   JANELA_DO_BOOST,
+  sobraDeCombustivel,
   type VoltaDaCorrida,
 } from '@drs/contracts';
 import { acontecimentosDaVolta } from './acontecimentos';
@@ -34,6 +35,8 @@ export interface TextosDoRadio {
   /** Integridade das peças: o aviso da peça do seu carro (crítica, quebrada ou defeito). */
   peca?: (evento: EventoAoVivo) => string;
   semBateria: string;
+  semCombustivel: string;
+  combustivelCurto: string;
   chuva: string;
   chuvaForte: string;
   toque: (quem: string) => string;
@@ -96,6 +99,8 @@ export function mensagensDoRadio(
      * outros carros (até 2 por volta, só no top 10), em tempo real.
      */
     narracao?: boolean | undefined;
+    /** Nas corridas com combustível: o total de voltas e se o seu carro é um kart. */
+    tanque?: { voltas: number; kart: boolean } | undefined;
     /**
      * O relógio da tela: cada mensagem espera a hora do que ela conta. Sem ele, sai tudo no
      * começo da volta.
@@ -270,6 +275,16 @@ export function mensagensDoRadio(
         case 'bateria':
           if (meu) mensagens.push({ id, quem: 'equipe', volta: numero, texto: t.semBateria });
           break;
+        case 'combustivel':
+          if (meu)
+            mensagens.push({
+              id,
+              quem: 'equipe',
+              volta: numero,
+              texto: t.semCombustivel,
+              urgente: true,
+            });
+          break;
         case 'peca':
           if (meu && t.peca) {
             mensagens.push({
@@ -371,6 +386,24 @@ export function mensagensDoRadio(
         });
       }
     }
+    const { tanque } = extras;
+    if (tanque) {
+      // Com uma volta de folga para cima e para baixo, a equipe não fica repetindo o aviso.
+      const sobra = (estado: typeof agora, volta: number) =>
+        sobraDeCombustivel(
+          { combustivel: estado.combustivel ?? 100, motor: estado.motor },
+          { ...tanque, faltam: tanque.voltas - volta },
+        );
+      if (sobra(agora, numero) < -0.5 && sobra(antes, numero - 1) >= -0.5) {
+        mensagens.push({
+          id: `${numero}-combustivel`,
+          quem: 'equipe',
+          volta: numero,
+          texto: t.combustivelCurto,
+          urgente: true,
+        });
+      }
+    }
     if (agora.bateria < 20 && antes.bateria >= 20) {
       mensagens.push({
         id: `${numero}-bateria`,
@@ -379,7 +412,7 @@ export function mensagensDoRadio(
         texto: t.bateriaBaixa(agora.bateria),
       });
     }
-    if (numero < voltas.length - 1 || numero < ate) {
+    if (!extras.tanque?.kart && (numero < voltas.length - 1 || numero < ate)) {
       const temCarga = (estado: typeof agora) =>
         estado.boosts > 0 &&
         estado.bateria >= GASTO_DO_BOOST &&

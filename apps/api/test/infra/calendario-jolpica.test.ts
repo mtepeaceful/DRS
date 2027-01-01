@@ -209,7 +209,8 @@ describe('FonteCampeonatoJolpica · etapa inexistente', () => {
     const resultado = await new FonteCampeonatoJolpica().buscarResultado(30);
 
     expect(resultado).toBeNull();
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    // Só o calendário: um pedido para saber a temporada e outro para achar a etapa.
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -218,6 +219,9 @@ describe('FonteCampeonatoJolpica · participações', () => {
     const pedidos: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
       const url = new URL(String(entrada));
+      if (url.pathname.endsWith('/current.json')) {
+        return Response.json(respostas['/current.json']);
+      }
       pedidos.push(`${url.pathname.split('/').pop()}?${url.searchParams.get('offset')}`);
       const sprint = url.pathname.endsWith('/sprint.json');
       const offset = Number(url.searchParams.get('offset'));

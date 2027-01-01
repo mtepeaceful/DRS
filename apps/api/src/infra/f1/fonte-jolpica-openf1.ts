@@ -55,11 +55,21 @@ function capitalizar(nomeCompleto: string) {
     );
 }
 
+/** Na virada do ano a lista de `current` vem vazia: vale a do ano anterior. */
+async function pilotosDaTemporada() {
+  const atual = await buscarJson(`${JOLPICA}/current/drivers.json?limit=100`, pilotosJolpica);
+  const { season, Drivers } = atual.MRData.DriverTable;
+
+  return Drivers.length > 0
+    ? atual
+    : buscarJson(`${JOLPICA}/${Number(season) - 1}/drivers.json?limit=100`, pilotosJolpica);
+}
+
 export class FonteJolpicaOpenF1 implements FonteDeDadosDaF1 {
   async buscarTemporadaAtual(): Promise<Temporada> {
     const [grid, jolpica] = await Promise.all([
       buscarJson(`${OPENF1}/drivers?session_key=latest`, pilotosOpenF1),
-      buscarJson(`${JOLPICA}/current/drivers.json?limit=100`, pilotosJolpica),
+      pilotosDaTemporada(),
     ]);
     const { season: ano, Drivers } = jolpica.MRData.DriverTable;
     const porSigla = new Map(Drivers.filter((p) => p.code).map((p) => [p.code, p]));

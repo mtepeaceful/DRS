@@ -437,17 +437,19 @@ function Editor({
         <p data-salvo={salvo || intocado || undefined}>
           {intocado ? t.novo : !salvo ? t.naoSalvo : noPerfil ? t.noPerfil : t.guardado}
         </p>
-        <Link to="/garagem" className={styles.chip}>
-          ← {t.irParaGaragem}
-        </Link>
-        <button type="button" className={styles.chip} onClick={() => setRenomeando(true)}>
-          {t.renomear}
-        </button>
-        {salvo && !noPerfil && (
-          <button type="button" className={styles.chip} onClick={() => meus.expor(vaga)}>
-            {t.porNoPerfil}
+        <div className={styles.acoesDoTopo}>
+          <Link to="/garagem" className={styles.chip}>
+            ← {t.irParaGaragem}
+          </Link>
+          <button type="button" className={styles.chip} onClick={() => setRenomeando(true)}>
+            {t.renomear}
           </button>
-        )}
+          {salvo && !noPerfil && (
+            <button type="button" className={styles.chip} onClick={() => meus.expor(vaga)}>
+              {t.porNoPerfil}
+            </button>
+          )}
+        </div>
       </header>
 
       {(aba === 'adesivos' || camadas.length > 0) && (

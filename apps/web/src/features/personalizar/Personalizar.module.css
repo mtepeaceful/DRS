@@ -192,6 +192,18 @@
   color: var(--verde);
 }
 
+.acoesDoTopo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+a.chip {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .noCarro {
   display: grid;
   grid-area: camadas;
@@ -390,7 +402,9 @@
 }
 
 .barra > [role='tablist'] {
+  display: flex;
   flex: 1;
+  gap: 4px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -965,6 +979,7 @@
 /* Volante, acerto e ferramentas: uma caixa que rola, sem empurrar o carro. */
 .caixa {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   align-content: start;
   gap: 12px;

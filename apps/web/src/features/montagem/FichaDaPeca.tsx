@@ -30,7 +30,7 @@ const TEXTOS = {
     titulo: 'Testar na pista',
     dica: (contra: string) =>
       `8 corridas curtas com o carro montado e ${contra}, mesmas condições. Leva menos de 1 segundo.`,
-    contraGuardado: (vaga: number) => `o guardado na vaga ${vaga}`,
+    contraGuardado: 'o que está salvo',
     contraPadrao: (equipe: string) => `o carro padrão da ${equipe}`,
     pista: 'Pista',
     testar: 'Testar',
@@ -54,7 +54,7 @@ const TEXTOS = {
     titulo: 'Test on track',
     dica: (contra: string) =>
       `8 short races with the car you built and ${contra}, same conditions. Takes under a second.`,
-    contraGuardado: (vaga: number) => `the one saved in slot ${vaga}`,
+    contraGuardado: 'the saved one',
     contraPadrao: (equipe: string) => `the standard ${equipe} car`,
     pista: 'Track',
     testar: 'Test',
@@ -195,7 +195,7 @@ export function TestarNaPista({
     atualAgora.equipe === equipe.id &&
     JSON.stringify(atualAgora.montagem) === JSON.stringify(montagem) &&
     (!atualAgora.atributos || JSON.stringify(atualAgora.atributos) === JSON.stringify(atributos));
-  const contra = guardado ? t.contraGuardado(guardado.vaga + 1) : t.contraPadrao(equipe.nome);
+  const contra = guardado ? t.contraGuardado : t.contraPadrao(equipe.nome);
   const numero = (valor: number) =>
     valor.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 

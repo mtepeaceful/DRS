@@ -33,7 +33,9 @@ import {
   NOMES_DAS_CLASSES,
 } from '../oficina/cartas';
 import { mudancas, type NumerosDoCarro } from '../oficina/carro-da-garagem';
-import { carroDaEquipe } from '../garagem/modelos';
+import { enderecoDoLado } from '../garagem/arquivos';
+import { carroDaEquipe, modeloDoCarro } from '../garagem/modelos';
+import { veiculoDoCarro } from './carro-da-vez';
 import type { AcaoNoVisual } from './edicao';
 import { Carta, FilaDeItens } from './FilaDeItens';
 import styles from './Personalizar.module.css';
@@ -212,7 +214,14 @@ export function PainelDePecasF1({
             >
               <img
                 className={styles.desenho}
-                src={fotoDaPeca(carroDaEquipe(equipe.id), `${daVez}:${peca.id}`)}
+                src={
+                  // O carro de baú mostra ele mesmo, não o carro da equipe de base.
+                  ehCarroDeBau(carro.carro)
+                    ? enderecoDoLado(
+                        modeloDoCarro({ equipe: equipe.id, veiculo: veiculoDoCarro(carro) }),
+                      )
+                    : fotoDaPeca(carroDaEquipe(equipe.id), `${daVez}:${peca.id}`)
+                }
                 alt=""
                 loading="lazy"
               />

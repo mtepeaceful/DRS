@@ -140,7 +140,7 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           ? t.top10
           : ganhou > 0
             ? t.ganhouPosicoes(ganhou)
-            : bateu
+            : bateu && fim.posicao <= fim.total / 2
               ? t.naFrenteDe(bateu)
               : t.completa;
   const duelo = sala
@@ -182,6 +182,7 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
           <span>{chegada.fim.dica}</span>
         </p>
       )}
+      {chegada?.recado && <p className={styles.detalhe}>{chegada.recado}</p>}
       {duelo && <p className={styles.placar}>{duelo}</p>}
       {comPremio && (
         <p className={styles.premio}>

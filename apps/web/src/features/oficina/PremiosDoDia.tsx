@@ -65,13 +65,15 @@ const TEXTOS = {
 
 interface Props {
   diario: DiarioNaTela;
+  /** Conta nova: só o baú grátis. */
+  soGratis?: boolean;
   erro: AvisoNoCartao | null;
   ocupado: boolean;
   aoAgir: (acao: AcaoDiaria) => void;
 }
 
 /** O que a pessoa pega todo dia: o baú grátis, o prêmio do calendário e os contratos. */
-export function PremiosDoDia({ diario, erro, ocupado, aoAgir }: Props) {
+export function PremiosDoDia({ diario, soGratis = false, erro, ocupado, aoAgir }: Props) {
   const t = useTextos(TEXTOS);
   const agora = useAgora(diario);
   useVirarODia(diario, agora);
@@ -80,7 +82,7 @@ export function PremiosDoDia({ diario, erro, ocupado, aoAgir }: Props) {
 
   return (
     <section className={styles.premios} aria-label={t.titulo}>
-      <ParaReceber mostra="fora-das-missoes" />
+      {!soGratis && <ParaReceber mostra="fora-das-missoes" />}
       <article className={styles.premio} data-pronto={pronto ? '' : undefined}>
         <Bau tipo="diario" />
         <div>
@@ -108,15 +110,19 @@ export function PremiosDoDia({ diario, erro, ocupado, aoAgir }: Props) {
         )}
         <ErroNoCartao erro={erro} onde="diario" />
       </article>
-      <CheckIn checkIn={diario.checkIn} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
-      <Contratos
-        contratos={diario.contratos}
-        dia={diaDaCorrida(new Date(diario.agora))}
-        erro={erro}
-        ocupado={ocupado}
-        aoAgir={aoAgir}
-      />
-      <EventoDaSemana diario={diario} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+      {!soGratis && (
+        <>
+          <CheckIn checkIn={diario.checkIn} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+          <Contratos
+            contratos={diario.contratos}
+            dia={diaDaCorrida(new Date(diario.agora))}
+            erro={erro}
+            ocupado={ocupado}
+            aoAgir={aoAgir}
+          />
+          <EventoDaSemana diario={diario} erro={erro} ocupado={ocupado} aoAgir={aoAgir} />
+        </>
+      )}
     </section>
   );
 }

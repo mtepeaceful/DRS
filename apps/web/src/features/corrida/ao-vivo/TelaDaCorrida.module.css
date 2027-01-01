@@ -491,6 +491,13 @@ kbd {
   list-style: none;
 }
 
+.botoesDaDica {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
 /* O piloto está há voltas sem ordens. */
 .semOrdens {
   position: absolute;
@@ -508,6 +515,19 @@ kbd {
   font-weight: 700;
   font-size: 0.92rem;
   text-align: center;
+}
+
+.semOrdens button {
+  display: block;
+  min-height: 44px;
+  margin: 0.45rem auto 0;
+  padding: 0.35rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: #1a1500;
+  color: #ffd60a;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* No 3D, acima do velocímetro. */
@@ -1632,32 +1652,29 @@ kbd {
     color: var(--cor-texto-suave);
   }
 
-  /* No celular a dica é uma linha só no pé da pista: não cobre o carro nem o velocímetro. */
+  /* No celular a dica vai no pé da pista, na largura toda. */
   .dicaDosAtalhos,
   .dicaDosAtalhos[data-visao='3d'] {
     top: auto;
     bottom: 0.5rem;
     left: 0.5rem;
     right: 0.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
     max-width: none;
-    padding: 0.4rem 0.7rem;
-    font-size: 0.78rem;
-  }
-
-  .dicaDosAtalhos ul {
-    flex: 1;
-    margin: 0;
-  }
-
-  .dicaDosAtalhos li:not(:first-child) {
-    display: none;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.85rem;
   }
 
   .dicaDosAtalhos button {
     min-height: 44px;
+  }
+
+  /* No fim, o resultado ocupa a tela inteira, e não só o espaço da pista. */
+  .corrida:has(.resultadoNaTela[data-vendo-momentos='nao']) {
+    grid-template-rows: auto auto minmax(calc(100dvh - 7rem), auto) auto auto;
+  }
+
+  .resultadoNaTela {
+    padding: 0.5rem;
   }
 
   .avisosNaPista li {

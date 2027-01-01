@@ -65,19 +65,19 @@ export function MeuPilotoPage() {
           </p>
         )}
         {!usuario.data && !usuario.isPending && <ConviteDosBaus voltar="/meu-piloto" />}
-        {meuVisual && (
-          <section>
-            <TituloDoPerfil visual={meuVisual.visual} />
-            <CartaoVip {...meuVisual} creditos={carteira?.creditos ?? 0} />
-            <EscolherVisual {...meuVisual} />
-          </section>
-        )}
+        {meuVisual && <TituloDoPerfil visual={meuVisual.visual} />}
         {carteira && (
           <Pilotos
             carteira={carteira}
             ocupado={acaoDiaria.isPending || roleta !== null}
             aoAgir={(acao) => void agir(acao)}
           />
+        )}
+        {meuVisual && (
+          <section>
+            <CartaoVip {...meuVisual} creditos={carteira?.creditos ?? 0} />
+            <EscolherVisual {...meuVisual} />
+          </section>
         )}
       </div>
       {roleta && (

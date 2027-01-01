@@ -40,6 +40,8 @@ const textos: TextosDoRadio = {
   furo: 'furo',
   pneuNoLimite: (desgaste) => `limite ${desgaste}`,
   paradaDeOutro: (quem, composto, parado) => `parou ${quem} ${composto} ${parado}`,
+  boxNaVermelha: (composto) => `vermelha ${composto}`,
+  paradaNaVermelha: (quem, composto) => `vermelha ${quem} ${composto}`,
   chefe: (objetivo) => `chefe ${objetivo}`,
 };
 

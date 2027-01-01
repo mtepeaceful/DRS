@@ -48,6 +48,9 @@ export const TEXTOS_DO_RADIO = {
         : `Pneu em ${desgaste}%. Estamos chegando no limite.`,
     paradaDeOutro: (quem: string, composto: string, parado: string) =>
       `${quem} parou no box: pneu ${composto}, ${parado}.`,
+    boxNaVermelha: (composto: string) => `Pneu ${composto} trocado na bandeira vermelha.`,
+    paradaNaVermelha: (quem: string, composto: string) =>
+      `${quem} trocou para o pneu ${composto} na bandeira vermelha.`,
     chefe: (objetivo: string) => `Chefe de equipe: ${objetivo}`,
     narradorPosicao: (posicao: number) => (posicao === 1 ? 'É a liderança!' : `É P${posicao}.`),
   },
@@ -96,6 +99,9 @@ export const TEXTOS_DO_RADIO = {
         : `Tyres at ${desgaste}%. We are getting close to the limit.`,
     paradaDeOutro: (quem: string, composto: string, parado: string) =>
       `${quem} has pitted: ${composto} tyres, ${parado}.`,
+    boxNaVermelha: (composto: string) => `${composto} tyres fitted under the red flag.`,
+    paradaNaVermelha: (quem: string, composto: string) =>
+      `${quem} switched to ${composto} tyres under the red flag.`,
     chefe: (objetivo: string) => `Team boss: ${objetivo}`,
     narradorPosicao: (posicao: number) =>
       posicao === 1 ? 'He takes the lead!' : `That is P${posicao}.`,
@@ -112,6 +118,8 @@ export function useTextosDoRadio(): TextosDoRadio {
     passou: t.passou,
     foiPassado: t.foiPassado,
     box: t.box,
+    boxNaVermelha: t.boxNaVermelha,
+    paradaNaVermelha: t.paradaNaVermelha,
     pneuGasto: t.pneuGasto,
     bateriaBaixa: t.bateriaBaixa,
     boostLiberado: t.boostLiberado,

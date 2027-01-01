@@ -6,6 +6,8 @@ export interface Chegada {
   bateu: string | null;
   /** Se o seu carro não terminou: o que houve, por quê e a dica para a próxima. */
   fim: { titulo: string; causa: string; dica: string } | null;
+  /** O que fazer na próxima, para quem chegou atrás. */
+  recado: string | null;
 }
 
 export const ChegadaNaPista = createContext<Chegada | null>(null);

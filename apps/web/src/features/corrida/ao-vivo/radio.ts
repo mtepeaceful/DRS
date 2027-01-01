@@ -49,6 +49,9 @@ export interface TextosDoRadio {
   furo: string;
   pneuNoLimite: (desgaste: number) => string;
   paradaDeOutro: (quem: string, composto: string, parado: string) => string;
+  /** Troca na bandeira vermelha: de graça, sem tempo parado. */
+  boxNaVermelha: (composto: string) => string;
+  paradaNaVermelha: (quem: string, composto: string) => string;
   chefe: (objetivo: string) => string;
   /** A posição que o narrador fala depois de uma ultrapassagem ('É P3.'). */
   narradorPosicao?: (posicao: number) => string;
@@ -248,7 +251,9 @@ export function mensagensDoRadio(
               id,
               quem: 'equipe',
               volta: numero,
-              texto: t.box(t.composto(evento.composto ?? 'duro'), t.segundos(evento.parado ?? 0)),
+              texto: evento.parado
+                ? t.box(t.composto(evento.composto ?? 'duro'), t.segundos(evento.parado))
+                : t.boxNaVermelha(t.composto(evento.composto ?? 'duro')),
             });
           } else if (
             evento.carro !== undefined &&
@@ -260,11 +265,13 @@ export function mensagensDoRadio(
               id,
               quem: 'equipe',
               volta: numero,
-              texto: t.paradaDeOutro(
-                nome(evento.carro),
-                t.composto(evento.composto ?? 'duro'),
-                t.segundos(evento.parado ?? 0),
-              ),
+              texto: evento.parado
+                ? t.paradaDeOutro(
+                    nome(evento.carro),
+                    t.composto(evento.composto ?? 'duro'),
+                    t.segundos(evento.parado),
+                  )
+                : t.paradaNaVermelha(nome(evento.carro), t.composto(evento.composto ?? 'duro')),
             });
           }
           break;

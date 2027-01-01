@@ -18,6 +18,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useUsuario } from '../conta/api';
+import { useProgresso } from '../corrida/progresso';
 import { useMensagemDaConta } from '../conta/mensagens';
 import { CHAVE_DA_CARTEIRA, CHAVE_DO_DIARIO, formatarCreditos } from '../montagem/loja';
 import { AberturaDoBau } from './AberturaDoBau';
@@ -52,6 +53,8 @@ const TEXTOS = {
     vivaDosTrofeus: (n: number) => (n === 1 ? '+1 troféu!' : `+${n} troféus!`),
     semCreditos: 'Seus créditos acabaram.',
     correr: 'Corra e ganhe mais',
+    depois: 'Corra a primeira vez para liberar os giros, as missões e os outros prêmios.',
+    primeira: 'Correr agora',
     trofeus: (n: number) =>
       n === 1 ? '+1 troféu para a roleta do piloto' : `+${n} troféus para a roleta do piloto`,
   },
@@ -70,6 +73,8 @@ const TEXTOS = {
     vivaDosTrofeus: (n: number) => (n === 1 ? '+1 trophy!' : `+${n} trophies!`),
     semCreditos: 'You are out of credits.',
     correr: 'Race and earn more',
+    depois: 'Run your first race to unlock spins, missions and the other prizes.',
+    primeira: 'Race now',
     trofeus: (n: number) =>
       n === 1 ? '+1 trophy for the driver wheel' : `+${n} trophies for the driver wheel`,
   },
@@ -102,6 +107,7 @@ export function BausPage() {
   const usuario = useUsuario();
   const queryClient = useQueryClient();
   const diario = useDiario();
+  const progresso = useProgresso(Boolean(usuario.data)).data;
   const { carteira, meus, categorias, modelo, pecaDaCarta, porNoCarro } = useGaragemDePecas();
   const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
@@ -123,6 +129,9 @@ export function BausPage() {
   }, [temDiario, hash]);
 
   const gratis = carteira?.godMode === true;
+  // Conta que ainda não correu vê só o que abrir; o resto chega depois da primeira corrida.
+  const novato = !gratis && progresso?.nivel === 1 && progresso.noNivel === 0;
+  const semConta = !usuario.data && !usuario.isPending;
   const creditos = carteira?.creditos ?? 0;
   const guardados = oficinaDe(carteira?.inventario).baus.length;
   const daCorrida = diario?.vagas ?? [];
@@ -276,24 +285,36 @@ export function BausPage() {
         {festa}
 
         <div className={styles.principal}>
-          {!usuario.data && !usuario.isPending && <ConviteDosBaus voltar="/baus" />}
+          {semConta && <ConviteDosBaus voltar="/baus" />}
           <BausDeTeste ocupado={ocupado} />
-          <BausParaAbrir
-            daCorrida={daCorrida}
-            guardados={guardados}
-            erro={aviso}
-            ocupado={ocupado || !carteira}
-            aoAbrir={(pedido) => void agir({ acao: 'bau', pedido })}
-          />
-          <Giros
-            carteira={carteira}
-            erro={aviso}
-            ocupado={ocupado}
-            automatico={automatico}
-            aoMudarAutomatico={setAutomatico}
-            aoGirar={(pedido) => void girar(pedido)}
-          />
-          {carteira && espaco && (
+          {!semConta && (
+            <BausParaAbrir
+              daCorrida={daCorrida}
+              guardados={guardados}
+              erro={aviso}
+              ocupado={ocupado || !carteira}
+              aoAbrir={(pedido) => void agir({ acao: 'bau', pedido })}
+            />
+          )}
+          {novato && (
+            <p className={styles.primeiroPasso}>
+              {t.depois}{' '}
+              <Link to="/corrida" className={oficina.vermelho}>
+                {t.primeira}
+              </Link>
+            </p>
+          )}
+          {!novato && (
+            <Giros
+              carteira={carteira}
+              erro={aviso}
+              ocupado={ocupado}
+              automatico={automatico}
+              aoMudarAutomatico={setAutomatico}
+              aoGirar={(pedido) => void girar(pedido)}
+            />
+          )}
+          {!novato && carteira && espaco && (
             <section
               id="espaco"
               className={styles.espaco}
@@ -338,6 +359,7 @@ export function BausPage() {
         {diario && (
           <PremiosDoDia
             diario={diario}
+            soGratis={novato}
             erro={aviso}
             ocupado={ocupado}
             aoAgir={(acao) => void agir(acao)}
@@ -345,7 +367,7 @@ export function BausPage() {
         )}
       </div>
 
-      {carteira && <Garantias carteira={carteira} />}
+      {!novato && carteira && <Garantias carteira={carteira} />}
 
       {naTela && (
         <AberturaDoBau

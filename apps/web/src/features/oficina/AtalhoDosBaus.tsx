@@ -13,7 +13,8 @@ const TEXTOS = {
     abrir: 'Abrir',
     convite: 'Ganhe 3 baús agora',
     conviteTexto: 'E mais um baú grátis todo dia.',
-    entrar: 'Entrar',
+    criar: 'Criar conta',
+    entrar: 'Já tenho conta',
   },
   en: {
     baus: 'Crates',
@@ -22,7 +23,8 @@ const TEXTOS = {
     abrir: 'Open',
     convite: 'Get 3 crates now',
     conviteTexto: 'Plus a free crate every day.',
-    entrar: 'Sign in',
+    criar: 'Create account',
+    entrar: 'I have an account',
   },
 };
 
@@ -60,9 +62,14 @@ export function ConviteDosBaus({ voltar }: { voltar: string }) {
         <h3>{t.convite}</h3>
         <p>{t.conviteTexto}</p>
       </div>
-      <Link to={`/entrar?voltar=${voltar}`} className={styles.vermelho}>
-        {t.entrar}
-      </Link>
+      <div>
+        <Link to="/criar-conta" className={styles.vermelho}>
+          {t.criar}
+        </Link>
+        <Link to={`/entrar?voltar=${voltar}`} className={styles.discreto}>
+          {t.entrar}
+        </Link>
+      </div>
     </article>
   );
 }

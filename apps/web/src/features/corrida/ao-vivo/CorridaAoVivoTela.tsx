@@ -159,8 +159,6 @@ import { pontoNaLinhaIdeal } from './linhaIdeal';
 
 /** Na velocidade 1× a volta dura o tempo dela na pista (o tempo real); 2×, 4× e 8× aceleram. */
 const VELOCIDADES = [1, 2, 4, 8] as const;
-/** Quanto a dica da primeira corrida fica na tela (ms). */
-const TEMPO_DA_DICA = 10_000;
 const CHAVE_DOS_ATALHOS = 'drs:atalhos-vistos';
 /** Comprimento de uma pista média (km): nela a câmera fica no zoom padrão. */
 const COMPRIMENTO_MEDIO = 5.3;
@@ -296,12 +294,21 @@ const TEXTOS = {
     ultrapassarPronto: 'Pronto!',
     ultrapassarLigado: 'Ligado!',
     primeiraCorrida: 'Você manda no carro',
-    primeiraDica: [
-      'Mude o motor',
-      'Ligue o Overtake para ultrapassar',
-      'Pare no box para trocar o pneu',
-    ],
+    primeiraDica: {
+      motor: 'Para andar mais rápido, ponha o motor em Ataque.',
+      overtake: 'Chegou perto de alguém? Ligue o Overtake para passar.',
+      box: 'Pneu gasto deixa o carro lento: troque no Box.',
+      pressa: 'Com pressa? Acelere em 8× ou toque em Pular para o fim.',
+    },
+    proximaDica: 'Próxima',
+    pularDicas: 'Pular dicas',
+    reverDicas: 'Rever as dicas',
+    usarAtaque: 'Usar Ataque',
+    recadoSemOrdens: (voltas: number) =>
+      `Seu piloto ficou ${voltas} voltas sem ordens. Na próxima, use o Ataque.`,
+    recadoMelhorar: 'Para andar mais, melhore as peças do carro na garagem.',
     semOrdens: 'Seu piloto espera ordens e perde ritmo. Mude o motor ou ultrapasse!',
+    semOrdensKart: 'Seu piloto está sem ordens e perde ritmo. Ponha o motor em Ataque!',
     overtakeAgora: 'Overtake ligado nesta volta',
     overtakeLonge: `Chegue a ${OVERTAKE_MODE.janela} s do carro da frente, com bateria, para ligar.`,
     overtakeNaoPegou:
@@ -460,8 +467,21 @@ const TEXTOS = {
     ultrapassarPronto: 'Ready!',
     ultrapassarLigado: 'On!',
     primeiraCorrida: 'You run the car',
-    primeiraDica: ['Change the engine', 'Turn on Overtake to pass', 'Pit for new tyres'],
+    primeiraDica: {
+      motor: 'To go faster, set the engine to Attack.',
+      overtake: 'Close to someone? Turn on Overtake to pass.',
+      box: 'Worn tyres are slow: change them in the pits.',
+      pressa: 'In a hurry? Speed up to 8× or tap Skip to the end.',
+    },
+    proximaDica: 'Next',
+    pularDicas: 'Skip tips',
+    reverDicas: 'Show tips again',
+    usarAtaque: 'Use Attack',
+    recadoSemOrdens: (voltas: number) =>
+      `Your driver went ${voltas} laps without orders. Next time, use Attack.`,
+    recadoMelhorar: 'To go faster, upgrade your car parts in the garage.',
     semOrdens: 'Your driver is waiting for orders and losing pace. Change the engine or overtake!',
+    semOrdensKart: 'Your driver has no orders and is losing pace. Set the engine to Attack!',
     overtakeAgora: 'Overtake on for this lap',
     overtakeLonge: `Get within ${OVERTAKE_MODE.janela} s of the car ahead, with battery, to use it.`,
     overtakeNaoPegou:
@@ -1027,6 +1047,9 @@ export function CorridaAoVivoTela({
       return false;
     }
   });
+  const [passoDaDica, setPassoDaDica] = useState(0);
+  /** A dica está na tela e segura o relógio (numa sala a corrida não para). */
+  const dicaSegura = useRef(false);
   const fecharDica = useCallback(() => {
     setDica(false);
     try {
@@ -1240,7 +1263,11 @@ export function CorridaAoVivoTela({
       if (leitor.ativo && tempoReal) leitor.sair();
       if (leitor.ativo) leitor.andar(segundos);
       const parada =
-        pausado || Boolean(erro) || noGrid.current.parado || (leitor.ativo && !sincronizada);
+        pausado ||
+        dicaSegura.current ||
+        Boolean(erro) ||
+        noGrid.current.parado ||
+        (leitor.ativo && !sincronizada);
       if (!parada) {
         let proximo = relogio.current + segundos * ritmoAgora;
         // Acelerada, a corrida não pula a chegada no box: para no começo da cena.
@@ -1921,10 +1948,19 @@ export function CorridaAoVivoTela({
   const foraNaTela = fimDoMeu !== null && (terminou || quadro.relogio >= fimDoMeu.em);
   const meuFim = useFimDeProva(foraNaTela ? fimDoMeu : null, nome);
   const saldoFinal = terminou ? saldoDePosicoes(conhecidas, voce) : null;
+  /** Na metade de trás, o resultado diz o que fazer na próxima. */
+  function recadoDaCorrida() {
+    if (voce === null || !fonte || !terminou || meuFim) return null;
+    const chegada = conhecidas.at(-1)?.ordem.indexOf(voce) ?? -1;
+    if (chegada < corrida.carros.length / 2) return null;
+    const paradas = conhecidas.filter((volta) => volta.carros[voce]?.semOrdens).length;
+    return paradas >= total / 4 ? t.recadoSemOrdens(paradas) : t.recadoMelhorar;
+  }
   const minhaChegada = saldoFinal && {
     ganhou: Math.max(0, saldoFinal.saldo),
     bateu: nome(conhecidas.at(-1)?.ordem[saldoFinal.chegada]) || null,
     fim: meuFim,
+    recado: recadoDaCorrida(),
   };
   const meu =
     voce === null
@@ -2673,10 +2709,25 @@ export function CorridaAoVivoTela({
   // A dica da primeira corrida sai sozinha: quem não toca em "Entendi" não fica com ela na tela.
   const dicaNaTela = dica && !faixa && Boolean(fonte) && !terminou && !largada;
   useEffect(() => {
-    if (!dicaNaTela) return;
-    const espera = window.setTimeout(fecharDica, TEMPO_DA_DICA);
-    return () => window.clearTimeout(espera);
-  }, [dicaNaTela, fecharDica]);
+    dicaSegura.current = dicaNaTela && !sincronizada;
+    return () => {
+      dicaSegura.current = false;
+    };
+  }, [dicaNaTela, sincronizada]);
+
+  const dicas: { tecla: string | null; texto: string }[] = asaAtiva
+    ? [
+        { tecla: '3', texto: t.primeiraDica.motor },
+        ...(kart ? [] : [{ tecla: 'O', texto: t.primeiraDica.overtake }]),
+        { tecla: 'P', texto: t.primeiraDica.box },
+        { tecla: null, texto: t.primeiraDica.pressa },
+      ]
+    : [{ tecla: null, texto: t.atalhos }];
+  const dicaAtual = dicas[Math.min(passoDaDica, dicas.length - 1)];
+  function avancarDica() {
+    if (passoDaDica >= dicas.length - 1) fecharDica();
+    else setPassoDaDica(passoDaDica + 1);
+  }
 
   const posicoes = (
     <ol ref={listaDaTorre} className={st.linhasDaTorre} aria-label={t.posicoes}>
@@ -2857,6 +2908,20 @@ export function CorridaAoVivoTela({
                 </button>
               ))}
             </div>
+          )}
+          {fonte && !terminou && !largada && !dicaNaTela && (
+            <button
+              type="button"
+              className={st.botaoDaBarra}
+              aria-label={t.reverDicas}
+              title={t.reverDicas}
+              onClick={() => {
+                setPassoDaDica(0);
+                setDica(true);
+              }}
+            >
+              ?
+            </button>
           )}
           {podePausar && (
             <button
@@ -3245,41 +3310,39 @@ export function CorridaAoVivoTela({
             ))}
           </ul>
         )}
-        {dicaNaTela && (
+        {dicaNaTela && dicaAtual && (
           <div
             className={st.dicaDosAtalhos}
             data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
             role="note"
           >
-            {asaAtiva ? (
-              <>
-                <strong>{t.primeiraCorrida}</strong>
-                <ul>
-                  {(['1 2 3', 'O', 'P'] as const).map((tecla, indice) =>
-                    kart && tecla === 'O' ? null : (
-                      <li key={tecla}>
-                        <kbd>{tecla}</kbd> {t.primeiraDica[indice]}
-                      </li>
-                    ),
-                  )}
-                </ul>
-              </>
-            ) : (
-              <p>{t.atalhos}</p>
-            )}
-            <button type="button" className={styles.botaoLink} onClick={fecharDica}>
-              {t.entendi}
-            </button>
+            <strong>{t.primeiraCorrida}</strong>
+            <p>
+              {dicaAtual.tecla && <kbd>{dicaAtual.tecla}</kbd>} {dicaAtual.texto}
+            </p>
+            <div className={st.botoesDaDica}>
+              {passoDaDica < dicas.length - 1 && (
+                <button type="button" className={botao.primario} onClick={avancarDica}>
+                  {t.proximaDica} ({passoDaDica + 1}/{dicas.length})
+                </button>
+              )}
+              <button type="button" className={styles.botaoLink} onClick={fecharDica}>
+                {passoDaDica < dicas.length - 1 ? t.pularDicas : t.entendi}
+              </button>
+            </div>
           </div>
         )}
-        {jogando && semOrdens && !pausado && !dicaNaTela && (
-          <p
+        {jogando && semOrdens && decisao.motor !== 'ataque' && !pausado && !dicaNaTela && (
+          <div
             className={st.semOrdens}
             data-visao={primeiraPessoa && pronto3d ? '3d' : '2d'}
             role="status"
           >
-            {t.semOrdens}
-          </p>
+            {kart ? t.semOrdensKart : t.semOrdens}
+            <button type="button" onClick={() => void mudarMotor('ataque')}>
+              {t.usarAtaque}
+            </button>
+          </div>
         )}
         {erro !== null && (
           <p className={st.erro} role="alert">

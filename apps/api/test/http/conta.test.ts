@@ -1725,8 +1725,8 @@ describe('corridas ao vivo', () => {
   }
 
   async function correrNaOficina(sorteio: number) {
-    // Sorteio fixo: a mesma semente sempre, então a corrida é sempre a mesma.
-    await criarApp({ sortear: () => sorteio });
+    // Sorteio e data fixos: os rivais do grid mudam com o dia, e com eles a corrida.
+    await criarApp({ sortear: () => sorteio, agora: () => new Date('2026-12-30T12:00:00Z') });
     const cookie = await piloto('Mello');
     await postar('/loja/comprar', { categoria: 'asa-traseira', peca: 'arrasto' }, cookie);
     await app.inject({

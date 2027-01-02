@@ -54,7 +54,9 @@ cena.environmentIntensity = 2.4;
 const teto = new THREE.SpotLight('#fff0dc', 220, 30, 0.5, 0.8); teto.position.set(1, 9, 3); cena.add(teto);
 
 window.pinturas = [...TINTAS, TINTA_TRIBUTO].map(({ id, equipe }) => ({ id, modelo: carroDaEquipe(equipe) }));
-window.tirar = async ({ modelo, tinta, kit, camera: { pos, alvo, fov }, w, h }) => {
+window.tirar = async ({ modelo, tinta, kit, camera: { pos, alvo, fov, luz = 1 }, w, h }) => {
+  r.toneMappingExposure = 1.45 * luz;
+  cena.environmentIntensity = 2.4 * luz;
   const { conjunto } = carroDoModelo(await carregarModelo(modelo, 'completo'), { asaDianteira: 'padrao', asaTraseira: 'padrao', composto: null, kit }, 0);
   // Os acabamentos aparecem no carro limpo, sem as marcas de fábrica.
   const limpo = tinta.startsWith('sua.') ? criarAdesivos({ semOriginais: true, camadas: [] }) : null;
@@ -157,7 +159,7 @@ async function fotografar(nome, pedido, largura) {
     let foto = sharp(Buffer.from(png.split(',')[1], 'base64'));
     // O carro enche o quadro: sem a sobra transparente e com a mesma margem em todos.
     if (pedido.camera === CARTA) {
-        const justa = await foto.trim().png().toBuffer();
+        const justa = await foto.trim().modulate({ saturation: 1.15 }).png().toBuffer();
         foto = sharp(
             await sharp(justa)
                 .resize({ width: 424, height: 264, fit: 'contain', background: '#0000' })
@@ -174,7 +176,7 @@ async function fotografar(nome, pedido, largura) {
 
 const INTEIRO = { pos: [6.6, 2.7, 7.2], alvo: [0.3, 0.44, 0], fov: 16.6 };
 // Mais de frente e de cima que a foto grande: o carro fica alto o bastante para a carta.
-const CARTA = { pos: [8.6, 4.1, 5.0], alvo: [0.1, 0.4, 0], fov: 18.5 };
+const CARTA = { pos: [8.6, 4.1, 5.0], alvo: [0.1, 0.4, 0], fov: 18.5, luz: 1.6 };
 
 for (const { id, modelo } of await pagina.evaluate(() => window.pinturas)) {
     await fotografar(id, { modelo, tinta: id, camera: CARTA, w: 960, h: 600 }, 440);

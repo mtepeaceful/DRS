@@ -850,10 +850,6 @@
   border-color: #fff;
 }
 
-.peca[data-trancada] img {
-  filter: grayscale(1) brightness(0.45);
-}
-
 .escolher {
   display: flex;
   flex: 1;
@@ -1649,18 +1645,4 @@
   inset: 0;
   z-index: 1;
   content: '';
-}
-
-.visuais small {
-  margin-top: auto;
-  font-size: 0.76rem;
-  font-weight: 800;
-}
-
-.visuais li[data-tem] small {
-  color: var(--cor-sucesso);
-}
-
-.visuais li:not([data-tem]) img {
-  filter: grayscale(0.35) brightness(0.62);
 }

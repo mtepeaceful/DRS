@@ -83,6 +83,7 @@ export function Carta({
         type="button"
         {...daCarta}
         data-trancada={trancada || undefined}
+        data-bloqueada={trancada || undefined}
         aria-pressed={ativa}
         onClick={aoTocar}
       >
@@ -101,7 +102,12 @@ export function Carta({
             <strong className={styles.nome}>{nome}</strong>
           </>
         )}
-        {trancada && <span className={styles.cadeado}>🔒 {cadeado ?? t.trancado}</span>}
+        {trancada &&
+          (cadeado ? (
+            <span className={styles.cadeado}>🔒 {cadeado}</span>
+          ) : (
+            <span className={styles.soOuvir}>{t.trancado}</span>
+          ))}
         {detalhe && <em className={styles.detalhe}>{detalhe}</em>}
       </button>
     </li>

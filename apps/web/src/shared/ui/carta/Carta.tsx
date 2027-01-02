@@ -34,11 +34,13 @@ export function FrenteDaCarta({
   return (
     <>
       <strong className={styles.nome}>{nome}</strong>
+      {/* A raridade se vê pela cor e pelas estrelas; o nome fica para quem ouve a tela. */}
       <span className={styles.faixa}>{raridade}</span>
       <span className={styles.estrelas} aria-hidden="true">
         {estrelas === 0 ? '???' : '★'.repeat(estrelas)}
       </span>
       <span className={styles.arte}>{children}</span>
+      <span className={styles.brilho} aria-hidden="true" />
       {categoria && <span className={styles.categoria}>{categoria}</span>}
       {atributos.length > 0 && (
         <span className={styles.atributos}>

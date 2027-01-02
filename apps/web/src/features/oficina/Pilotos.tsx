@@ -139,7 +139,7 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
                 <strong>{token.nome}</strong>
                 <b>{efeitoDoToken(token, nivel ?? 1, idioma)}</b>
                 {token.habilidade && <Habilidade id={token.habilidade} />}
-                <small>
+                <small className={nivel === undefined ? oficina.escondido : undefined}>
                   {nivel === undefined
                     ? NOMES_DAS_RARIDADES[idioma][seloDe(token.id, token.raridade)]
                     : nivel === NIVEL_MAXIMO_DO_TOKEN

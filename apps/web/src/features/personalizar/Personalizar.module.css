@@ -648,9 +648,28 @@ a.chip {
   font-weight: 800;
 }
 
-/* Escurecido, mas dá para ver o que é: a vontade de ganhar vem daí. */
-.tela .carta[data-trancada] img {
-  filter: grayscale(0.35) brightness(0.62);
+.soOuvir {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Sem raridade (cor de equipe, peça de graça), o mesmo apagado com "?". */
+.tela .carta[data-trancada] .previa > * {
+  filter: grayscale(0.85) brightness(0.32);
+}
+
+.tela .carta[data-trancada] .previa::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.6rem;
+  font-weight: 900;
+  content: '?' / '';
 }
 
 .cadeado {

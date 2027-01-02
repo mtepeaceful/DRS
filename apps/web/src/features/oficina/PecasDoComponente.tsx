@@ -105,6 +105,7 @@ export function FilaDePecas({
             {...moldura(selo, CORES_DAS_RARIDADES[selo], styles.peca)}
             data-equipada={noCarro || undefined}
             data-trancada={nivel === undefined || undefined}
+            data-bloqueada={nivel === undefined || undefined}
           >
             <button
               type="button"
@@ -121,7 +122,7 @@ export function FilaDePecas({
               >
                 <img src={arteDaPeca(modelo, categoria)} alt="" loading="lazy" />
               </FrenteDaCarta>
-              <span className={styles.nivel}>
+              <span className={nivel === undefined ? styles.escondido : styles.nivel}>
                 {nivel === undefined ? t.naoTem : t.nivel(nivel)}
               </span>
             </button>

@@ -1639,7 +1639,6 @@
   border-bottom: 3px solid var(--raridade);
 }
 
-.raridadeDaVaga,
 .notaDaVaga {
   position: absolute;
   top: 10px;
@@ -1651,10 +1650,14 @@
   pointer-events: none;
 }
 
+/* A raridade se vê pela cor; o nome fica para quem ouve a tela. */
 .raridadeDaVaga {
-  left: 10px;
-  background: var(--raridade);
-  color: #0b0d12;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .notaDaVaga {
@@ -1708,6 +1711,17 @@
   filter: grayscale(1) brightness(0.55);
 }
 
-.cartaoDaVaga[data-trancado] .raridadeDaVaga {
-  filter: none;
+.cartaoDaVaga[data-trancado] .fotoDaVaga::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: var(--fonte-display);
+  font-size: 3.2rem;
+  font-weight: 900;
+  text-shadow:
+    0 3px 0 #07070a,
+    0 0 12px var(--raridade);
+  content: '?' / '';
 }

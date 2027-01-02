@@ -65,54 +65,67 @@
   pointer-events: none;
 }
 
-.faixa {
-  order: -3;
-  position: relative;
-  align-self: stretch;
-  margin: 0 2px;
-  padding: 3px 4px 2px;
+.faixa,
+.soOuvir {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  border: 2px solid #07070a;
-  border-radius: 7px;
-  background: linear-gradient(
-    color-mix(in srgb, var(--r) 88%, #fff),
-    color-mix(in srgb, var(--r) 58%, #101014)
-  );
-  font-family: var(--fonte-display);
-  font-size: 0.86rem;
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  line-height: 1.25;
-  text-shadow:
-    0 1px 0 #07070a,
-    0 0 4px #07070a;
-  text-transform: uppercase;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
-/* Os enfeites dos lados da faixa: asas (épica), fogo (mítica), coroa e asas. */
-.moldura[data-selo='epica'] .faixa::before,
-.moldura[data-selo='secreta'] .faixa::before {
-  content: '❮ ';
+/* As mais raras: um reflexo atravessa a carta de tempos em tempos. */
+.brilho {
+  display: none;
 }
 
-.moldura[data-selo='epica'] .faixa::after,
-.moldura[data-selo='secreta'] .faixa::after {
-  content: ' ❯';
+.moldura[data-selo='lendaria'] .brilho,
+.moldura[data-selo='mitica'] .brilho,
+.moldura[data-selo='secreta'] .brilho {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: 11px;
+  pointer-events: none;
 }
 
-.moldura[data-selo='lendaria'] .faixa::before,
-.moldura[data-selo='lendaria'] .faixa::after {
-  content: ' ▲ ';
-  color: #ffb199;
-  font-size: 0.6rem;
+.brilho::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    rgb(255 255 255 / 0.12) 44%,
+    rgb(255 255 255 / 0.55) 50%,
+    rgb(255 255 255 / 0.12) 56%,
+    transparent 64%
+  );
+  content: '';
+  transform: translateX(-110%);
+  animation: reflexo 2.8s ease-in-out infinite;
 }
 
-.moldura[data-selo='mitica'] .faixa::before,
-.moldura[data-selo='mitica'] .faixa::after {
-  content: ' ♛ ';
-  color: #fff3c4;
+/* O que ainda não se ganhou: apagado, com um ponto de interrogação em cima. */
+.moldura[data-bloqueada] .arte > * {
+  filter: grayscale(0.85) brightness(0.32);
+}
+
+.moldura[data-bloqueada] .arte::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: var(--fonte-display);
+  font-size: 3rem;
+  font-weight: 900;
+  text-shadow:
+    0 3px 0 #07070a,
+    0 0 12px var(--r);
+  content: '?' / '';
 }
 
 .estrelas {
@@ -222,6 +235,17 @@
   color: #ff7a7a;
 }
 
+@keyframes reflexo {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  45%,
+  100% {
+    transform: translateX(110%);
+  }
+}
+
 @keyframes aura {
   from {
     opacity: 0.25;
@@ -233,7 +257,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .moldura[data-selo='secreta']::after {
+  .moldura[data-selo='secreta']::after,
+  .brilho::before {
     animation: none;
   }
 }

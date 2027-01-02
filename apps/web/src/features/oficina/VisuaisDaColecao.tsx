@@ -49,6 +49,7 @@ export function VisuaisDaColecao({ carteira }: { carteira: CarteiraDTO }) {
               key={id}
               {...moldura(raridade, CORES_DAS_RARIDADES[raridade])}
               data-tem={tem || undefined}
+              data-bloqueada={!tem || undefined}
             >
               <FrenteDaCarta
                 raridade={nomes[raridade]}
@@ -62,7 +63,7 @@ export function VisuaisDaColecao({ carteira }: { carteira: CarteiraDTO }) {
               >
                 <ArteDoItem id={id} />
               </FrenteDaCarta>
-              <small>{tem ? `✓ ${t.tem}` : t.falta}</small>
+              <span className={styles.escondido}>{tem ? t.tem : t.falta}</span>
             </li>
           );
         })}

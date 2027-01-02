@@ -1,1 +1,14 @@
-[]
+[
+  "asa-dianteira",
+  "asa-traseira",
+  "assoalho",
+  "laterais",
+  "suspensao-dianteira",
+  "suspensao-traseira",
+  "freios",
+  "cambio",
+  "motor",
+  "bateria",
+  "ecu",
+  "rodas"
+]

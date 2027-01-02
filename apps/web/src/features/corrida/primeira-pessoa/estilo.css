@@ -560,3 +560,9 @@ body[data-replay='sim'] #hud > :not(#selo-replay) {
     transparent 96%
   );
 }
+
+/* Na tela da corrida os controles das câmeras ficam fora do 3D, embaixo da pista. */
+body[data-controles-fora='sim'] #cams,
+body[data-controles-fora='sim'] #dica-livre {
+  display: none;
+}

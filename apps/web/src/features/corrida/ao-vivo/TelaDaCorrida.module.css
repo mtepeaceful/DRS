@@ -191,12 +191,13 @@ kbd {
 
 .corrida {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr) 300px;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    'barra barra barra'
-    'radio mapa torre'
-    'dock dock dock';
+    'barra barra'
+    'torre mapa'
+    'torre ferr'
+    'torre dock';
   height: 100%;
   min-height: 0;
   background: var(--cor-fundo);
@@ -1514,11 +1515,11 @@ kbd {
 
   .corrida {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(240px, 46vh) auto auto;
+    grid-template-rows: auto minmax(240px, 46vh) auto auto auto;
     grid-template-areas:
       'barra'
-      'radio'
       'mapa'
+      'ferr'
       'torre'
       'dock';
   }
@@ -1670,7 +1671,7 @@ kbd {
 
   /* No fim, o resultado ocupa a tela inteira, e não só o espaço da pista. */
   .corrida:has(.resultadoNaTela[data-vendo-momentos='nao']) {
-    grid-template-rows: auto auto minmax(calc(100dvh - 7rem), auto) auto auto;
+    grid-template-rows: auto minmax(calc(100dvh - 7rem), auto) auto auto auto;
   }
 
   .resultadoNaTela {
@@ -2367,26 +2368,6 @@ kbd {
 }
 
 /* O grid durante a corrida (tecla G). */
-.botaoDoGridNaCorrida {
-  position: absolute;
-  right: 12px;
-  bottom: 60px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.8rem;
-  border: 1px solid var(--cor-linha-forte);
-  border-radius: 999px;
-  background: rgba(10, 10, 11, 0.85);
-  color: var(--cor-texto);
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.botaoDosMomentos {
-  bottom: 106px;
-}
 
 .soTabela {
   max-width: 720px;
@@ -2562,9 +2543,7 @@ kbd {
   color: var(--cor-texto-suave);
   font-size: 0.9rem;
 }
-
-.controlesDaCamera[hidden],
-.botaoDoGridNaCorrida[hidden] {
+.controlesDaCamera[hidden] {
   display: none;
 }
 
@@ -2861,5 +2840,511 @@ kbd {
 @media (max-width: 40rem) {
   .telaCheia {
     bottom: 120px;
+  }
+}
+
+/* ------------------- A tela da corrida: preto e vermelho ------------------- */
+
+.corrida {
+  --fio: rgb(255 255 255 / 0.12);
+  --estreita: var(--fonte-display);
+  background: #0d0d0f;
+}
+
+.corrida .barra {
+  border-top: 5px solid var(--cor-corrida);
+  border-bottom: 0;
+  background: #0d0d0f;
+}
+
+.corrida .voltaNaBarra,
+.corrida .posicaoNaBarra {
+  padding: 0;
+  background: none;
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.corrida .voltaNaBarra strong {
+  font-size: 2.2rem;
+}
+
+/* No computador a posição está grande, no alto da coluna. */
+.corrida .posicaoNaBarra {
+  display: none;
+}
+
+.corrida .botaoDaBarra {
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.corrida .velocidades {
+  border: 0;
+  border-radius: 0;
+  gap: 0.25rem;
+}
+
+.corrida .velocidade,
+.corrida .velocidadeAtiva {
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: var(--cor-texto-suave);
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.corrida .velocidadeAtiva {
+  border-bottom-color: var(--cor-corrida);
+  color: var(--cor-texto);
+}
+
+/* A coluna da esquerda: posição grande, mapa e os pilotos. */
+.corrida .torre {
+  gap: 0.25rem;
+  padding: 0 0.5rem 0.75rem 0.75rem;
+  border: 0;
+}
+
+.cabecaDaTorre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 112px;
+}
+
+.posicaoGrande {
+  display: flex;
+  gap: 0.15rem;
+  margin: 0;
+  padding-left: 0.6rem;
+  border-left: 6px solid var(--cor-corrida);
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-weight: 800;
+  line-height: 0.9;
+}
+
+.posicaoGrande strong {
+  font-size: 5.75rem;
+}
+
+.posicaoGrande span {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.5rem;
+  font-family: var(--fonte-corpo);
+  font-size: 1.5rem;
+}
+
+.posicaoGrande small {
+  color: var(--cor-texto-suave);
+  font-size: 1.3rem;
+}
+
+.corrida .miniMapa {
+  flex: none;
+  grid-area: auto;
+  align-self: center;
+  width: 84px;
+  margin: 0 0 0 auto;
+}
+
+.corrida .torre > .tituloDaTorre:first-of-type {
+  display: none;
+}
+
+.corrida .linhaDaTorre {
+  gap: 0.3rem;
+  min-height: 34px;
+  padding: 0 0.4rem;
+  border-bottom: 1px solid var(--fio);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.corrida .nomeNaTorre {
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.corrida .posicaoNaTorre {
+  color: inherit;
+  font-weight: 800;
+}
+
+.corrida .linhaRival {
+  background: rgb(0 210 255 / 0.1);
+}
+
+.corrida .linhaNoPainel {
+  box-shadow: inset 3px 0 0 var(--cor-texto);
+}
+
+.corrida .linhaSua {
+  border-radius: 6px;
+  background: var(--cor-corrida-fundo);
+}
+
+.corrida .linhaSua .tempoNaTorre {
+  color: #fff;
+}
+
+.dicaDaTorre {
+  margin: 0.4rem 0 0;
+  color: var(--cor-texto-suave);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* A pista, emoldurada. */
+.corrida .mapa {
+  margin-right: 0.75rem;
+  border: 1px solid var(--fio);
+  border-radius: 14px;
+}
+
+.corrida .mapa[data-ampliado] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* O rádio é um aviso em cima da pista: aparece e some. */
+.corrida > .radio {
+  grid-area: mapa;
+  align-self: start;
+  justify-self: center;
+  z-index: 4;
+  width: min(440px, calc(100% - 2rem));
+  margin-top: 0.75rem;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+.corrida > .radio .radioAoVivo {
+  min-height: 0;
+}
+
+.corrida > .radio .anteriores,
+.corrida > .radio .silencio {
+  display: none;
+}
+
+.corrida > .radio .mensagemPrincipal {
+  background: rgb(13 13 15 / 0.92);
+  animation:
+    entrar var(--mov-medio) var(--curva-sai),
+    radioSome 0.4s ease 8s forwards;
+}
+
+.corrida > .radio .urgente {
+  background: rgb(110 14 2 / 0.94);
+}
+
+@keyframes radioSome {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Embaixo da pista: câmeras no 3D, mapa no 2D. */
+.ferramentas {
+  grid-area: ferr;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 50px;
+  padding: 0.4rem 0.75rem 0.2rem 0;
+}
+
+.ferramentas > .rotulo {
+  margin-right: 0.25rem;
+}
+
+.ferramentas select {
+  max-width: 8.5rem;
+}
+
+.fimDasFerramentas {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.botaoDaFerramenta {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 0.4rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 7px;
+  background: #0d0d0f;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.botaoDaFerramenta:hover {
+  background: var(--cor-superficie-alta);
+}
+
+.botaoDaFerramenta[aria-pressed='true'] {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: #0d0d0f;
+}
+
+.botaoDaFerramenta:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.seletorDeCarro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.seletorDeCarro strong {
+  min-width: 3.5rem;
+  max-width: 7rem;
+  overflow: hidden;
+  font-family: var(--fonte-display);
+  font-stretch: 68%;
+  font-size: 1.2rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* A faixa de comandos. */
+.corrida .dock,
+.corrida .dockDosMomentos {
+  border: 0;
+  background: #0d0d0f;
+}
+
+.corrida .dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.35rem 0.75rem 0.8rem 0;
+}
+
+.corrida .dock > .cartaoDoDock,
+.corrida .dock > .cartaoDoBoost {
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.corrida .dock > .cartaoDoDock {
+  order: 3;
+  width: 112px;
+}
+
+.corrida .dock > .cartaoDoMotor {
+  order: 1;
+  width: 300px;
+}
+
+.corrida .dock > .cartaoDoBoost {
+  order: 2;
+  width: 164px;
+}
+
+.corrida .dock > .cartaoDoBox {
+  position: relative;
+  order: 4;
+  width: 254px;
+}
+
+.corrida .valorDoDock {
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-size: 1.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.corrida .segmentado {
+  gap: 0.4rem;
+  border: 0;
+  overflow: visible;
+}
+
+.corrida .segmentado > button {
+  min-height: 56px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 9px;
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-size: 1.2rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.corrida .segmentado > .segmentoAtivo {
+  border-color: var(--cor-texto);
+  background: var(--cor-texto);
+  color: #0d0d0f;
+}
+
+.corrida .segmentado > .segmentoAtivo[data-modo='ataque'] {
+  border-color: var(--cor-corrida);
+  background: var(--cor-corrida);
+  color: #fff;
+}
+
+.corrida .botaoDoBoost,
+.corrida .botaoDoBoostLigado {
+  min-height: 56px;
+  border-radius: 9px;
+  font-family: var(--estreita);
+  font-stretch: 68%;
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.corrida .botaoDoBoost {
+  border: 2px solid var(--cor-corrida);
+  background: none;
+  color: var(--cor-texto);
+}
+
+.corrida .pneusDoBox {
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+}
+
+.corrida .pneuDoBox,
+.corrida .pneuDoBoxAtivo {
+  width: 46px;
+  height: 46px;
+  background: #1c1c1f;
+}
+
+/* A confirmação do box sobe por cima da pista. */
+.corrida .confirmacao {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 190px);
+  z-index: 7;
+  width: 300px;
+  padding: 0.9rem 1rem;
+  border-top: 4px solid var(--cor-corrida);
+  border-radius: 10px;
+  background: rgb(13 13 15 / 0.96);
+}
+
+.corrida .confirmacao .segmentoAtivo {
+  background: var(--cor-corrida);
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .corrida .posicaoNaBarra {
+    display: block;
+  }
+
+  .corrida > .radio {
+    margin-top: 0.4rem;
+  }
+
+  .corrida .torre {
+    padding: 0.4rem 0.6rem;
+    border-top: 1px solid var(--cor-linha);
+  }
+
+  .cabecaDaTorre,
+  .dicaDaTorre {
+    display: none;
+  }
+
+  .corrida .mapa {
+    margin: 0;
+    border-width: 0;
+    border-radius: 0;
+  }
+
+  /* Uma linha só, que desliza com o dedo. */
+  .ferramentas {
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding: 0.4rem 0.6rem;
+    overflow-x: auto;
+  }
+
+  .ferramentas > * {
+    flex: none;
+  }
+
+  /* As setas de trocar de carro vêm primeiro: não ficam fora da tela. */
+  .ferramentas > .seletorDeCarro {
+    order: -1;
+  }
+
+  .ferramentas > .rotulo {
+    display: none;
+  }
+
+  .corrida .dock {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding: 0.5rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--cor-linha);
+  }
+
+  .corrida .dock > .cartaoDoDock,
+  .corrida .dock > .cartaoDoBoost {
+    display: none;
+    width: auto;
+  }
+
+  .corrida .dock[data-aba='motor'] > .cartaoDoMotor,
+  .corrida .dock[data-aba='box'] > .cartaoDoBox {
+    display: flex;
+  }
+
+  .corrida .confirmacao {
+    position: static;
+    width: auto;
+  }
+}
+
+@media (max-width: 500px) {
+  .corrida .voltaNaBarra,
+  .corrida .posicaoNaBarra {
+    font-size: 1.15rem;
+  }
+
+  .corrida .voltaNaBarra strong {
+    font-size: 1.6rem;
   }
 }

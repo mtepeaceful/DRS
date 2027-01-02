@@ -137,6 +137,7 @@ import {
 } from './relogio';
 import { useApelido } from '../../conta/api';
 import { abrirPonte, ehTeclaDo3D } from '../primeira-pessoa/ponte';
+import { CamerasDaTela } from './CamerasDaTela';
 import { abrirSimulacao, posicaoSimulada } from '../simulacao/cliente/na-tela';
 import type { SimulacaoDaTela } from '../simulacao/cliente/simulacao-da-tela';
 import { nivelDo3d } from '../../garagem/nivel-do-3d';
@@ -220,6 +221,11 @@ const COR_DO_RISCO = { baixo: 'var(--cor-sucesso)', medio: '#f5c400', alto: 'var
 const TEXTOS = {
   pt: {
     sair: 'Sair',
+    mapaRotulo: 'Mapa',
+    cameras: 'Câmeras',
+    carroAnterior: 'Carro anterior',
+    proximoCarro: 'Próximo carro',
+    toqueNoPiloto: 'Toque num piloto para acompanhar',
     voltar: 'Voltar às configurações',
     voltaCurta: 'VOLTA',
     naVolta: (volta: number) => `V${volta}`,
@@ -392,6 +398,11 @@ const TEXTOS = {
   },
   en: {
     sair: 'Leave',
+    mapaRotulo: 'Map',
+    cameras: 'Cameras',
+    carroAnterior: 'Previous car',
+    proximoCarro: 'Next car',
+    toqueNoPiloto: 'Tap a driver to follow them',
     voltar: 'Back to the settings',
     voltaCurta: 'LAP',
     naVolta: (volta: number) => `L${volta}`,
@@ -2729,6 +2740,14 @@ export function CorridaAoVivoTela({
     else setPassoDaDica(passoDaDica + 1);
   }
 
+  // As setas do mapa: o carro logo à frente ou atrás do que a câmera acompanha.
+  const acompanharVizinho = (passo: number) => {
+    const ordem = quadro.ordem;
+    const aqui = ordem.indexOf(indiceDoPainel);
+    const proximo = ordem[(aqui + passo + ordem.length) % ordem.length];
+    if (proximo !== undefined) focar(proximo);
+  };
+
   const posicoes = (
     <ol ref={listaDaTorre} className={st.linhasDaTorre} aria-label={t.posicoes}>
       {quadro.ordem.map((indice, posicao) => {
@@ -2958,6 +2977,11 @@ export function CorridaAoVivoTela({
               {primeiraPessoa ? t.voltarAo2d : t.primeiraPessoa}
             </button>
           )}
+          {!largada && !mostrandoResultado && (
+            <button type="button" className={st.botaoDaBarra} onClick={() => ampliar(true)}>
+              ⛶ {t.telaCheia}
+            </button>
+          )}
           {terminou && !fonte && (
             <button type="button" className={st.botaoDaBarra} onClick={assistirDeNovo}>
               {t.deNovo}
@@ -2967,16 +2991,6 @@ export function CorridaAoVivoTela({
       </header>
 
       <Radio mensagens={mensagensNoRadio} />
-      {/* O mini-mapa fica na coluna do rádio, fora da pista: não cobre carro nenhum. */}
-      {(seguindo || livreNaTela) && (
-        <canvas
-          ref={miniMapa}
-          className={st.miniMapa}
-          width={300}
-          height={300}
-          aria-hidden="true"
-        />
-      )}
 
       <div
         ref={caixa}
@@ -3015,9 +3029,9 @@ export function CorridaAoVivoTela({
             title={t.primeiraPessoaRotulo}
           />
         )}
-        {primeiraPessoa && pronto3d && (
-          <button type="button" className={st.telaCheia} onClick={() => ampliar(!ampliado)}>
-            {ampliado ? t.sairDaTelaCheia : t.telaCheia}
+        {ampliado && (
+          <button type="button" className={st.telaCheia} onClick={() => ampliar(false)}>
+            {t.sairDaTelaCheia}
           </button>
         )}
         {primeiraPessoa && !pronto3d && (
@@ -3058,65 +3072,15 @@ export function CorridaAoVivoTela({
         </div>
         <p className="apenas-leitor">{t.descricaoDoMapa(minhaPosicao, corrida.carros.length)}</p>
         {largada?.painel}
-        {/* Nas luzes e no resultado, os controles da câmera saem da frente. */}
-        <div className={st.controlesDaCamera} hidden={Boolean(largada) || mostrandoResultado}>
-          {dicaDaCamera && !primeiraPessoa && (
-            <span className={st.dicaDaCamera} aria-hidden="true">
-              {t.dicaDaCamera}
-            </span>
-          )}
-          <button
-            type="button"
-            className={st.zoomDaCamera}
-            aria-label={t.aproximar}
-            title={`${t.aproximar} (+)`}
-            onClick={() => darZoom(PASSO_DO_ZOOM)}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className={st.zoomDaCamera}
-            aria-label={t.afastar}
-            title={`${t.afastar} (−)`}
-            onClick={() => darZoom(1 / PASSO_DO_ZOOM)}
-          >
-            −
-          </button>
-          {(voce !== null || livreNaTela || seguindo) && (
-            <button
-              type="button"
-              className={st.botaoDaCamera}
-              aria-pressed={!seguindo || livreNaTela}
-              onClick={trocarVista}
-            >
-              {seguindo && !livreNaTela && carroDoPainel === null
-                ? t.pistaInteira
-                : voce !== null
-                  ? t.seguir
-                  : t.pistaInteira}{' '}
-              {voce !== null && <kbd>Z</kbd>}
-            </button>
-          )}
-        </div>
-        <button
-          type="button"
-          hidden={Boolean(largada) || mostrandoResultado}
-          className={st.botaoDoGridNaCorrida}
-          aria-pressed={verGrid}
-          onClick={() => setVerGrid((valor) => !valor)}
-        >
-          {t.grid} <kbd>G</kbd>
-        </button>
-        <button
-          type="button"
-          hidden={Boolean(largada) || mostrandoResultado}
-          className={`${st.botaoDoGridNaCorrida} ${st.botaoDosMomentos}`}
-          aria-pressed={verMomentos}
-          onClick={() => setVerMomentos((valor) => !valor)}
-        >
-          {tm.momentos}
-        </button>
+        {!largada && !mostrandoResultado && (
+          <div className={st.controlesDaCamera}>
+            {dicaDaCamera && !primeiraPessoa && (
+              <span className={st.dicaDaCamera} aria-hidden="true">
+                {t.dicaDaCamera}
+              </span>
+            )}
+          </div>
+        )}
         {verMomentos && !mostrandoResultado && (
           <div className={sm.painel} role="dialog" aria-label={tm.momentosDaCorrida}>
             <header>
@@ -3395,9 +3359,120 @@ export function CorridaAoVivoTela({
         )}
       </div>
 
+      {!largada && !mostrandoResultado && (
+        <div
+          className={st.ferramentas}
+          role="group"
+          aria-label={primeiraPessoa ? t.cameras : t.mapaRotulo}
+        >
+          {primeiraPessoa ? (
+            <CamerasDaTela
+              quadro={quadro3d}
+              pronto={pronto3d}
+              fora={!ampliado}
+              carro={nome(indiceDoPainel)}
+            />
+          ) : (
+            <>
+              <span className={st.rotulo}>{t.mapaRotulo}</span>
+              <button
+                type="button"
+                className={st.botaoDaFerramenta}
+                aria-label={t.aproximar}
+                title={`${t.aproximar} (+)`}
+                onClick={() => darZoom(PASSO_DO_ZOOM)}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className={st.botaoDaFerramenta}
+                aria-label={t.afastar}
+                title={`${t.afastar} (−)`}
+                onClick={() => darZoom(1 / PASSO_DO_ZOOM)}
+              >
+                −
+              </button>
+              {(voce !== null || livreNaTela || seguindo) && (
+                <button
+                  type="button"
+                  className={st.botaoDaFerramenta}
+                  aria-pressed={!seguindo || livreNaTela}
+                  onClick={trocarVista}
+                >
+                  {seguindo && !livreNaTela && carroDoPainel === null
+                    ? t.pistaInteira
+                    : voce !== null
+                      ? t.seguir
+                      : t.pistaInteira}{' '}
+                  {voce !== null && <kbd>Z</kbd>}
+                </button>
+              )}
+              <span className={st.seletorDeCarro}>
+                <button
+                  type="button"
+                  className={st.botaoDaFerramenta}
+                  aria-label={t.carroAnterior}
+                  onClick={() => acompanharVizinho(-1)}
+                >
+                  ◀
+                </button>
+                <strong>{nome(indiceDoPainel)}</strong>
+                <button
+                  type="button"
+                  className={st.botaoDaFerramenta}
+                  aria-label={t.proximoCarro}
+                  onClick={() => acompanharVizinho(1)}
+                >
+                  ▶
+                </button>
+              </span>
+            </>
+          )}
+          <span className={st.fimDasFerramentas}>
+            <button
+              type="button"
+              className={st.botaoDaFerramenta}
+              aria-pressed={verGrid}
+              onClick={() => setVerGrid((valor) => !valor)}
+            >
+              {t.grid} <kbd>G</kbd>
+            </button>
+            <button
+              type="button"
+              className={st.botaoDaFerramenta}
+              aria-pressed={verMomentos}
+              onClick={() => setVerMomentos((valor) => !valor)}
+            >
+              {tm.momentos}
+            </button>
+          </span>
+        </div>
+      )}
+
       <aside className={st.torre} aria-label={t.posicoes}>
+        <div className={st.cabecaDaTorre}>
+          {fonte && voce !== null && minhaPosicao > 0 && !foraNaTela && (
+            <p className={st.posicaoGrande} aria-hidden="true">
+              <strong>{minhaPosicao}</strong>
+              <span>
+                º<small>/{corrida.carros.length}</small>
+              </span>
+            </p>
+          )}
+          {(seguindo || livreNaTela) && (
+            <canvas
+              ref={miniMapa}
+              className={st.miniMapa}
+              width={300}
+              height={300}
+              aria-hidden="true"
+            />
+          )}
+        </div>
         <h2 className={st.tituloDaTorre}>{t.posicoes}</h2>
         {posicoes}
+        <p className={st.dicaDaTorre}>{t.toqueNoPiloto}</p>
         {terminou && construtores.length > 0 && (
           <>
             <h2 className={st.tituloDaTorre}>{t.construtores}</h2>
@@ -3502,6 +3577,7 @@ export function CorridaAoVivoTela({
                   key={modo}
                   type="button"
                   aria-pressed={decisao.motor === modo}
+                  data-modo={modo}
                   className={decisao.motor === modo ? st.segmentoAtivo : st.segmento}
                   onClick={() => {
                     setAbaDoCelular(null);

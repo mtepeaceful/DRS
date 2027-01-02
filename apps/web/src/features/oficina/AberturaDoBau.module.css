@@ -23,23 +23,64 @@
   background: #0a0a0b;
 }
 
-.raios {
+.palco {
   position: fixed;
-  inset: -40vmax;
-  background: repeating-conic-gradient(
-    from 0deg at 50% 46%,
-    color-mix(in srgb, var(--cor) 26%, transparent) 0 6deg,
-    transparent 6deg 18deg
-  );
-  mask: radial-gradient(circle at 50% 46%, #000 0, transparent 46%);
+  inset: 0;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--mov-momento);
 }
 
-.raios[data-aceso] {
-  opacity: 0.8;
-  animation: girar 40s linear infinite;
+.palco[data-aceso] {
+  opacity: 1;
+}
+
+/* Um facho de cima, como o das garagens, na cor do que saiu. */
+.holofote {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(900px, 130vw);
+  height: 100%;
+  background: linear-gradient(
+    color-mix(in srgb, var(--cor) 48%, transparent),
+    color-mix(in srgb, var(--cor) 14%, transparent) 60%,
+    transparent 92%
+  );
+  clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
+  transform: translateX(-50%);
+  animation: respirar 3.2s ease-in-out infinite alternate;
+}
+
+.anel {
+  position: absolute;
+  bottom: -50px;
+  left: 50%;
+  width: min(760px, 110vw);
+  height: 180px;
+  border: 3px solid var(--cor);
+  border-radius: 50%;
+  box-shadow:
+    0 0 24px var(--cor),
+    inset 0 0 24px var(--cor);
+  opacity: 0;
+  animation: expandir 2.8s ease-out infinite;
+}
+
+.anel + .anel {
+  animation-delay: 1.4s;
+}
+
+.faisca {
+  position: absolute;
+  bottom: -40px;
+  width: 3px;
+  height: 26px;
+  border-radius: 3px;
+  background: linear-gradient(#fff, var(--cor), transparent);
+  opacity: 0;
+  animation: subir 3s linear infinite;
 }
 
 /* O logo discreto no fundo da garagem. */
@@ -82,7 +123,7 @@
     opacity var(--mov-medio);
 }
 
-.baseDoBau > svg {
+.baseDoBau > img {
   width: 100%;
   filter: drop-shadow(0 0 26px color-mix(in srgb, var(--cor) 60%, transparent));
 }
@@ -92,7 +133,7 @@
 }
 
 /* Vem coisa boa: o baú incha e treme na cor do que vai sair. */
-.baseDoBau[data-fase='carregando'] > svg {
+.baseDoBau[data-fase='carregando'] > img {
   animation:
     tremer 90ms linear infinite,
     inchar 600ms ease-in both;
@@ -102,7 +143,8 @@
   position: absolute;
   top: 34%;
   opacity: 0;
-  transition: opacity 160ms;
+  /* A porta aberta aparece um instante antes de dar lugar ao item. */
+  transition: opacity 220ms 420ms;
 }
 
 /* Um item de cada vez, grande, com o estouro na cor da raridade. */
@@ -529,9 +571,32 @@
   }
 }
 
-@keyframes girar {
+@keyframes respirar {
+  from {
+    opacity: 0.65;
+  }
+}
+
+@keyframes expandir {
+  from {
+    opacity: 0.9;
+    transform: translateX(-50%) scale(0.3);
+  }
+
   to {
-    transform: rotate(360deg);
+    opacity: 0;
+    transform: translateX(-50%) scale(1.15);
+  }
+}
+
+@keyframes subir {
+  20% {
+    opacity: 0.9;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-75vh);
   }
 }
 
@@ -565,14 +630,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .baseDoBau,
-  .baseDoBau > svg,
+  .baseDoBau > img,
   .palcoDoItem::before,
   .palcoDoItem .carta,
   .carta,
-  .carta[data-especial]::after,
+  .carta[data-especial]::before,
   .senna,
   .senna img,
-  .raios[data-aceso] {
+  .holofote,
+  .anel,
+  .faisca {
     animation: none;
   }
 }

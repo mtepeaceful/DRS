@@ -655,16 +655,6 @@
   flex: none;
   width: 48px;
   height: auto;
-  overflow: visible;
-}
-
-.tampa {
-  transform-origin: 6px 40px;
-  transition: transform var(--mov-medio) var(--curva-sai);
-}
-
-.bauAberto .tampa {
-  transform: rotate(-24deg);
 }
 
 @keyframes chamar {

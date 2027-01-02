@@ -27,6 +27,7 @@ import { ArteDoItem } from '../personalizar/ArteDoItem';
 import { BotaoDoSom } from '../premios/BotaoDoSom';
 import styles from './AberturaDoBau.module.css';
 import { Bau } from './Bau';
+import { enderecoDoBau } from './endereco-do-bau';
 import {
   CORES_DAS_RARIDADES,
   CORES_DOS_BAUS,
@@ -106,6 +107,20 @@ const TEMPO_DO_TREMOR = 850;
 const TREMOR_DO_AUTOMATICO = 300;
 /** Quanto cada item fica na tela, do comum ao mítico (ms). */
 const TEMPO_NA_TELA = [520, 720, 1300, 2000, 2400] as const;
+/** Onde sobe cada faísca (% da largura), quando começa e quanto leva (s). */
+const FAISCAS = [
+  [8, 0.2, 3.4],
+  [17, 1.6, 2.8],
+  [26, 0.8, 3.9],
+  [35, 2.3, 3.1],
+  [44, 1.1, 2.6],
+  [56, 0.4, 3.6],
+  [65, 1.9, 2.9],
+  [74, 0.9, 3.3],
+  [83, 2.6, 2.7],
+  [92, 1.4, 3.8],
+] as const;
+
 /** De épica para cima, o baú carrega na cor da raridade antes de mostrar (ms). */
 const TEMPO_DA_CARGA = 600;
 const RARO = indiceDaRaridade('epica');
@@ -234,6 +249,10 @@ export function AberturaDoBau({
   const carregando = atual !== undefined && raridade >= RARO && carregado !== vez;
   const naTela = atual && !carregando ? atual : undefined;
   const saiuOSenna = cartas.some(ehOSenna);
+  // A porta aberta já vem carregada, para não piscar na hora de abrir.
+  useEffect(() => {
+    new Image().src = enderecoDoBau(desenhoDaOrigem(bau), true);
+  }, [bau]);
   const mostraOSenna = saiuOSenna && !sennaVisto && (acabou || ehOSenna(naTela));
   const grupos = useMemo(() => (acabou ? agrupar(cartas) : []), [acabou, cartas]);
   const melhor = grupos[0]?.carta.raridade ?? 'comum';
@@ -318,11 +337,27 @@ export function AberturaDoBau({
       }}
       onClick={proximo}
     >
+      {/* O palco da abertura: o holofote, os anéis no chão e as faíscas subindo. */}
       <div
-        className={styles.raios}
+        className={styles.palco}
         data-aceso={(aberto && !carregando) || undefined}
         aria-hidden="true"
-      />
+      >
+        <span className={styles.holofote} />
+        <span className={styles.anel} />
+        <span className={styles.anel} />
+        {FAISCAS.map(([esquerda, atraso, duracao]) => (
+          <i
+            key={esquerda}
+            className={styles.faisca}
+            style={{
+              left: `${esquerda}%`,
+              animationDelay: `${atraso}s`,
+              animationDuration: `${duracao}s`,
+            }}
+          />
+        ))}
+      </div>
       {mostraOSenna && <RevelacaoDoSenna aoFechar={() => setSennaVisto(true)} />}
       <div className={styles.som}>
         <BotaoDoSom />

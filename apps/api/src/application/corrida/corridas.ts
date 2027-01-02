@@ -619,7 +619,8 @@ export class Corridas {
     if (pedido.modo === 'semana') {
       semana = desafioDaSemana(semanaDoDesafio(this.relogio.agora()), this.segredo);
       const feitas = await this.repositorio().tentativas(semana.semana, usuarioId);
-      if (feitas.length >= TENTATIVAS_DA_SEMANA) {
+      // O god mode corre de novo para testar (essas corridas não entram no ranking).
+      if (feitas.length >= TENTATIVAS_DA_SEMANA && !(await this.loja.emGodMode(usuarioId))) {
         throw new ErroDaGaragem(
           409,
           'SEM_TENTATIVAS',
@@ -1584,13 +1585,18 @@ export class Corridas {
     const meu = ultima?.carros[0]?.tempo ?? null;
     const vencedor = ultima?.carros[sessao.corrida.chegada[0] ?? 0]?.tempo ?? 0;
     const diferenca = meu === null ? 999 : Math.round((meu - vencedor) * 1000) / 1000;
-    await repositorio.guardarTentativa({
-      semana,
-      usuarioId: sessao.usuarioId,
-      posicao,
-      diferenca,
-      carro: sessao.carros[0]?.nome ?? '',
-    });
+    // Só as 3 primeiras valem: as do god mode depois disso não mexem no ranking nem nos prêmios.
+    const contou =
+      (await repositorio.tentativas(semana, sessao.usuarioId)).length < TENTATIVAS_DA_SEMANA;
+    if (contou) {
+      await repositorio.guardarTentativa({
+        semana,
+        usuarioId: sessao.usuarioId,
+        posicao,
+        diferenca,
+        carro: sessao.carros[0]?.nome ?? '',
+      });
+    }
     const feitas = await repositorio.tentativas(semana, sessao.usuarioId);
     const melhor = [...feitas].sort(compararTentativas)[0] ?? { posicao, diferenca };
     const ranking = await repositorio.rankingDaSemana(semana, 1000);
@@ -1600,6 +1606,7 @@ export class Corridas {
       restantes: Math.max(0, TENTATIVAS_DA_SEMANA - feitas.length),
       melhor: { posicao: melhor.posicao, diferenca: melhor.diferenca },
       noRanking: Math.max(1, noRanking),
+      ...(contou ? {} : { contou }),
     };
   }
 

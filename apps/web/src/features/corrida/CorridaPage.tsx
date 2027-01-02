@@ -125,6 +125,13 @@ const TEXTOS = {
     semana: 'Desafio da semana',
     semanaResumo: `Toda segunda sai uma pista e um clima iguais para todo mundo. Você tem 3 tentativas; vale a melhor. Créditos pela posição: de ${PREMIOS.semana.primeiro} (1º) a ${PREMIOS.semana.ultimo} (último).`,
     correrSemana: 'Correr a tentativa',
+    correrTeste: 'Correr um teste',
+    semTentativas: (quando: string) =>
+      `Você usou as 3 tentativas desta semana. O próximo desafio abre ${quando}.`,
+    testeDaSemana: 'God mode: pode correr de novo. Esta corrida não entra no ranking.',
+    carregandoSemana: 'Carregando o desafio…',
+    erroDaSemana: 'Não deu para carregar o desafio.',
+    tentarDeNovo: 'Tentar de novo',
     abaCarreira: 'Carreira',
     jornada: 'Sua jornada',
     retomada: 'Continuando de onde parou',
@@ -202,6 +209,13 @@ const TEXTOS = {
     semana: 'Weekly challenge',
     semanaResumo: `Every Monday brings a track and weather that are the same for everyone. You get 3 tries; the best counts. Credits by position: from ${PREMIOS.semana.primeiro} (P1) to ${PREMIOS.semana.ultimo} (last).`,
     correrSemana: 'Race your try',
+    correrTeste: 'Race a test run',
+    semTentativas: (quando: string) =>
+      `You used all 3 tries this week. The next challenge opens ${quando}.`,
+    testeDaSemana: 'God mode: you can race again. This run does not enter the ranking.',
+    carregandoSemana: 'Loading the challenge…',
+    erroDaSemana: 'Could not load the challenge.',
+    tentarDeNovo: 'Try again',
     abaCarreira: 'Career',
     jornada: 'Your journey',
     retomada: 'Picking up where you left off',
@@ -276,11 +290,15 @@ export function CorridaPage() {
       : 'treino';
   const tamanho = tamanhoEscolhido ?? (modo === 'treino' ? 'curta' : 'normal');
   const resumida = modo === 'treino' && !personalizando;
-  const semana = useDesafioDaSemana(conectado && modo === 'semana').data;
+  const consultaDaSemana = useDesafioDaSemana(conectado && modo === 'semana');
+  const semana = consultaDaSemana.data;
   const carreira = useCarreira(conectado && modo === 'carreira').data;
   const progresso = useProgresso(conectado).data;
   const jornada = useJornada(conectado).data;
   const godMode = useGodMode();
+  const semTentativas = semana?.tentativas.restantes === 0;
+  /** No god mode, o desafio da semana não tem limite (o que passa de 3 não conta). */
+  const testeDaSemana = semTentativas && Boolean(carteira?.godMode);
   const campeoes = useQuery({ ...campeoesDaCarreira, enabled: modo === 'carreira' }).data;
   const criarCarreira = useCriarCarreira();
   const atualizarTemporada = useAtualizarTemporada();
@@ -519,7 +537,9 @@ export function CorridaPage() {
             largar: true,
             texto: t.proximaTentativa(resultado.semana.restantes),
           }
-        : { modo: 'semana', largar: false, texto: t.verSemana };
+        : carteira?.godMode
+          ? { modo: 'semana', largar: true, texto: t.correrTeste }
+          : { modo: 'semana', largar: false, texto: t.verSemana };
     }
     if (modoDoFim === 'valendo') return { modo: modoDoFim, largar: true, texto: t.proximaValendo };
     if (modoDoFim === 'amigo' && resultado?.adversario) {
@@ -601,7 +621,7 @@ export function CorridaPage() {
           (modo !== 'treino' && !conectado) ||
           bloqueio !== null ||
           (modo === 'amigo' && !apelidoDoAmigo) ||
-          (modo === 'semana' && (!semana || semana.tentativas.restantes === 0)) ||
+          (modo === 'semana' && (!semana || (semTentativas && !testeDaSemana))) ||
           (modo === 'carreira' && !carreiraAtiva)
         }
         onClick={() => void largar()}
@@ -612,10 +632,50 @@ export function CorridaPage() {
               treino: t.largar,
               valendo: t.acharAdversario,
               amigo: t.desafiar(apelidoDoAmigo),
-              semana: t.correrSemana,
+              semana: testeDaSemana ? t.correrTeste : t.correrSemana,
               carreira: t.correrGp,
             }[modo]}
       </button>
+      {/* Botão apagado no desafio da semana sempre vem com o motivo. */}
+      {modo === 'semana' && conectado && (
+        <>
+          {!semana && consultaDaSemana.isError && (
+            <div role="alert">
+              <p className={styles.erro}>
+                {t.erroDaSemana} {mensagem(consultaDaSemana.error)}
+              </p>
+              <button
+                type="button"
+                className={botao.secundario}
+                disabled={consultaDaSemana.isFetching}
+                onClick={() => void consultaDaSemana.refetch()}
+              >
+                {t.tentarDeNovo}
+              </button>
+            </div>
+          )}
+          {!semana && !consultaDaSemana.isError && (
+            <p className={styles.detalhe} role="status">
+              {t.carregandoSemana}
+            </p>
+          )}
+          {semana && semTentativas && (
+            <p className={styles.detalhe} role="status">
+              {testeDaSemana
+                ? t.testeDaSemana
+                : t.semTentativas(
+                    new Date(semana.terminaEm).toLocaleString(locale, {
+                      weekday: 'long',
+                      day: '2-digit',
+                      month: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  )}
+            </p>
+          )}
+        </>
+      )}
       {modo === 'treino' && (
         <button
           type="button"

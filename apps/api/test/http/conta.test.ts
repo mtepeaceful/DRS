@@ -2416,6 +2416,35 @@ describe('corridas ao vivo', () => {
     expect(depois.tentativas.usadas).toBe(0);
   });
 
+  it('desafio da semana: o god mode passa de 3, sem mexer no ranking', async () => {
+    await criarApp({ emailsDoGodMode: ['mello@exemplo.com'] });
+    const mello = await piloto('Mello');
+    const ligar = await app.inject({
+      method: 'PUT',
+      url: '/conta/god-mode',
+      payload: { ligado: true },
+      headers: { origin: SITE, cookie: mello },
+    });
+    expect(ligar.statusCode).toBe(200);
+    const semana = { ...largada, modo: 'semana' };
+    const correr = async () => {
+      const inicio = (await postar('/corridas', semana, mello)).json();
+      await classificar(inicio.id, mello);
+      return (await postar(`/corridas/${inicio.id}/fim`, {}, mello)).json().fim.semana;
+    };
+    for (let vez = 1; vez <= 3; vez += 1) expect((await correr()).contou).toBeUndefined();
+    const ver = async () =>
+      (
+        await app.inject({ method: 'GET', url: '/conta/semana', headers: { cookie: mello } })
+      ).json();
+    const antes = await ver();
+
+    expect(await correr()).toMatchObject({ contou: false, tentativa: 3, restantes: 0 });
+    const depois = await ver();
+    expect(depois.tentativas).toEqual(antes.tentativas);
+    expect(depois.ranking).toEqual(antes.ranking);
+  });
+
   it(
     'modo carreira: começa no Kart, 6 GPs com rival, pontos e a corrida de promoção',
     { timeout: 20_000 },

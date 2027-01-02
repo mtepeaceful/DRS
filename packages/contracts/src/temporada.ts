@@ -303,4 +303,6 @@ export const fimDaSemanaSchema = z.object({
   melhor: z.object({ posicao: z.number().int(), diferenca: z.number() }),
   /** A posição no ranking da semana com a melhor tentativa. */
   noRanking: z.number().int(),
+  /** false: corrida de teste do god mode, depois das 3 (não entrou no ranking). */
+  contou: z.boolean().optional(),
 });

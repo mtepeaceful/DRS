@@ -44,6 +44,7 @@ const TEXTOS = {
     voce: 'você',
     tentativa: (tentativa: number, restantes: number) =>
       `Tentativa ${tentativa} da semana · ${restantes === 0 ? 'acabaram as tentativas' : `faltam ${restantes}`}.`,
+    testeDaSemana: 'Corrida de teste do god mode: não entrou no ranking.',
     melhorDaSemana: (posicao: number, ranking: number) =>
       `Sua melhor: ${posicao}º na corrida · ${ranking}º no ranking da semana.`,
     gp: (gp: number, pontos: number) => `GP ${gp}: +${pontos} pontos no campeonato.`,
@@ -91,6 +92,7 @@ const TEXTOS = {
     voce: 'you',
     tentativa: (tentativa: number, restantes: number) =>
       `Try ${tentativa} of the week · ${restantes === 0 ? 'no tries left' : `${restantes} left`}.`,
+    testeDaSemana: 'God mode test run: it did not enter the ranking.',
     melhorDaSemana: (posicao: number, ranking: number) =>
       `Your best: P${posicao} in the race · P${ranking} in the weekly ranking.`,
     gp: (gp: number, pontos: number) => `GP ${gp}: +${pontos} championship points.`,
@@ -217,7 +219,9 @@ export function ResultadoFinal({ fim, abandonou = false, comPremio, children }: 
       )}
       {fim.semana && (
         <p className={styles.placar}>
-          {t.tentativa(fim.semana.tentativa, fim.semana.restantes)}{' '}
+          {fim.semana.contou === false
+            ? t.testeDaSemana
+            : t.tentativa(fim.semana.tentativa, fim.semana.restantes)}{' '}
           {t.melhorDaSemana(fim.semana.melhor.posicao, fim.semana.noRanking)}
         </p>
       )}

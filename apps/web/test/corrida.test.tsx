@@ -313,6 +313,42 @@ describe('corrida de treino', () => {
     await waitFor(() => expect(corrida.pedidos.largada).toMatchObject({ modo: 'carreira' }));
   }, 20_000);
 
+  it('no desafio da semana sem tentativas, o botão vem com o motivo', async () => {
+    conectar();
+    servidor.use(
+      ...servidorDeCorrida({ circuito: 'monza' }).rotas,
+      http.get('/api/conta/semana', () =>
+        HttpResponse.json({
+          semana: '2026-12-28',
+          circuito: 'monza',
+          clima: 'seco',
+          voltas: 10,
+          terminaEm: '2027-01-04T03:00:00.000Z',
+          tentativas: { usadas: 3, restantes: 0, melhor: { posicao: 14, diferenca: 14.1 } },
+          ranking: [],
+          premios: [500, 300, 150],
+          anterior: null,
+        }),
+      ),
+    );
+    renderizar('/corrida?modo=semana');
+
+    expect(await screen.findByText(/Você usou as 3 tentativas desta semana/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Correr a tentativa' })).toBeDisabled();
+  });
+
+  it('no desafio da semana que não carrega, mostra o erro', async () => {
+    conectar();
+    servidor.use(
+      ...servidorDeCorrida({ circuito: 'monza' }).rotas,
+      http.get('/api/conta/semana', () => new HttpResponse(null, { status: 500 })),
+    );
+    renderizar('/corrida?modo=semana');
+
+    expect(await screen.findByText(/Não deu para carregar o desafio/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled();
+  });
+
   it('no desafio da semana, o fim mostra a próxima tentativa e, sem tentativas, o ranking', async () => {
     conectar();
     let restantes = 1;

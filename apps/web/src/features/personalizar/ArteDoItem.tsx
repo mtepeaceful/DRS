@@ -36,6 +36,7 @@ export function ArteDoItem({
       loading="lazy"
       decoding="async"
       className={className}
+      data-recorte={nome.startsWith('kart-') || undefined}
     />
   );
 }
@@ -54,7 +55,7 @@ function AmostraDoBrilho({
 }) {
   const id = useId();
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true" data-solto>
       <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
         {cores.map((cor, i) => (
           <stop key={cor} offset={i / (cores.length - 1)} stopColor={cor} />
@@ -113,7 +114,7 @@ function DesenhoDoTraje({
   const [pano, detalhe] = cores ?? ['#3a3d43', '#f1f2f4'];
   const [forma, enfeite] = FORMAS_DO_TRAJE[peca];
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true" data-solto>
       <path d={forma} fill={pano} stroke="rgb(255 255 255 / 0.35)" strokeWidth="1.5" />
       <path d={enfeite} fill={detalhe} fillRule="evenodd" />
     </svg>
@@ -137,6 +138,6 @@ function DesenhoDoAdesivo({ arte, className }: { arte: string; className?: strin
   }, [arte]);
 
   return endereco?.arte === arte ? (
-    <img src={endereco.url} alt="" decoding="async" className={className} />
+    <img src={endereco.url} alt="" decoding="async" className={className} data-solto />
   ) : null;
 }

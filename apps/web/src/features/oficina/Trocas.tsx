@@ -10,7 +10,7 @@ import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import { useMensagemDaConta } from '../conta/mensagens';
 import type { ModeloDaEquipe } from '../garagem/modelos';
 import { useTrocas } from './api';
-import { fotoDaPeca, nomeDaCategoria, nomeDaPeca } from './cartas';
+import { arteDaPeca, nomeDaCategoria, nomeDaPeca } from './cartas';
 import oficina from './Oficina.module.css';
 import styles from './Trocas.module.css';
 
@@ -230,7 +230,7 @@ function PecaDaTroca({
 
   return (
     <span className={styles.peca}>
-      <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
+      <img src={arteDaPeca(modelo, categoria as IdDaCategoria)} alt="" width={420} height={263} />
       <span>
         {rotulo && <em>{rotulo}</em>}
         <strong>{nome}</strong>

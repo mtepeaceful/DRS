@@ -1,9 +1,10 @@
 import { type CarteiraDTO, COSMETICOS } from '@drs/contracts';
-import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
+import { FrenteDaCarta } from '../../shared/ui/carta/Carta';
+import { moldura } from '../../shared/ui/carta/moldura';
 import { ArteDoItem } from '../personalizar/ArteDoItem';
-import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from './cartas';
+import { CORES_DAS_RARIDADES, ESTRELAS_DAS_RARIDADES, NOMES_DAS_RARIDADES } from './cartas';
 import { cosmeticoNaTela } from './cosmeticos';
 import styles from './Oficina.module.css';
 
@@ -39,23 +40,28 @@ export function VisuaisDaColecao({ carteira }: { carteira: CarteiraDTO }) {
       <h2 id="visuais-da-colecao">
         {t.titulo} <em>{t.de(ganhos, ITENS.length)}</em>
       </h2>
-      <ul className={styles.itens}>
+      <ul className={styles.visuais}>
         {ITENS.map(({ id, raridade }) => {
           const { nome, classe } = cosmeticoNaTela(id, idioma);
           const tem = Boolean(colecao[id]);
           return (
             <li
               key={id}
-              style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
+              {...moldura(raridade, CORES_DAS_RARIDADES[raridade])}
               data-tem={tem || undefined}
             >
-              <ArteDoItem id={id} />
-              <Link to="/personalizar" state={{ usar: id }} aria-label={t.ver(nome)}>
-                {nome}
-              </Link>
-              <span>
-                {classe} · {nomes[raridade]}
-              </span>
+              <FrenteDaCarta
+                raridade={nomes[raridade]}
+                estrelas={ESTRELAS_DAS_RARIDADES[raridade]}
+                nome={
+                  <Link to="/personalizar" state={{ usar: id }} aria-label={t.ver(nome)}>
+                    {nome}
+                  </Link>
+                }
+                categoria={classe}
+              >
+                <ArteDoItem id={id} />
+              </FrenteDaCarta>
               <small>{tem ? `✓ ${t.tem}` : t.falta}</small>
             </li>
           );

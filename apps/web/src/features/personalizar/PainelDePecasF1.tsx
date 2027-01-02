@@ -29,14 +29,13 @@ import { useCarteira } from '../montagem/loja';
 import { LojaDaPeca } from '../montagem/LojaDaPeca';
 import {
   atributosDaCarta,
-  fotoDaPeca,
+  arteDaPeca,
   nomeDaCategoria,
   nomeDoAtributo,
   NOMES_DAS_CLASSES,
 } from '../oficina/cartas';
 import { mudancas, type NumerosDoCarro } from '../oficina/carro-da-garagem';
-import { enderecoDoLado } from '../garagem/arquivos';
-import { carroDaEquipe, modeloDoCarro } from '../garagem/modelos';
+import { modeloDoCarro } from '../garagem/modelos';
 import { veiculoDoCarro } from './carro-da-vez';
 import type { AcaoNoVisual } from './edicao';
 import { Carta, FilaDeItens } from './FilaDeItens';
@@ -205,7 +204,7 @@ export function PainelDePecasF1({
                     ? t.equipada
                     : tem(daVez, peca)
                       ? t.usar
-                      : t.naoTem
+                      : ''
               }
               selo={raridadeNaMao(daVez, peca)}
               atributos={atributosDaCarta(peca, idioma, raridadeNaMao(daVez, peca))}
@@ -218,15 +217,10 @@ export function PainelDePecasF1({
               }}
             >
               <img
-                className={styles.desenho}
-                src={
-                  // O carro de baú mostra ele mesmo, não o carro da equipe de base.
-                  ehCarroDeBau(carro.carro)
-                    ? enderecoDoLado(
-                        modeloDoCarro({ equipe: equipe.id, veiculo: veiculoDoCarro(carro) }),
-                      )
-                    : fotoDaPeca(carroDaEquipe(equipe.id), `${daVez}:${peca.id}`)
-                }
+                src={arteDaPeca(
+                  modeloDoCarro({ equipe: equipe.id, veiculo: veiculoDoCarro(carro) }),
+                  daVez,
+                )}
                 alt=""
                 loading="lazy"
               />

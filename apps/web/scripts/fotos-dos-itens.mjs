@@ -154,17 +154,30 @@ async function fotografar(nome, pedido, largura) {
         (p) => (p.capacete ? window.tirarCapacete(p) : window.tirar(p)),
         pedido,
     );
-    await sharp(Buffer.from(png.split(',')[1], 'base64'))
+    let foto = sharp(Buffer.from(png.split(',')[1], 'base64'));
+    // O carro enche o quadro: sem a sobra transparente e com a mesma margem em todos.
+    if (pedido.camera === CARTA) {
+        const justa = await foto.trim().png().toBuffer();
+        foto = sharp(
+            await sharp(justa)
+                .resize({ width: 424, height: 264, fit: 'contain', background: '#0000' })
+                .extend({ top: 8, bottom: 8, left: 8, right: 8, background: '#0000' })
+                .png()
+                .toBuffer(),
+        );
+    }
+    await foto
         .resize({ width: largura })
         .webp({ quality: 74, alphaQuality: 85 })
         .toFile(join(pasta, `${nome}.webp`));
 }
 
 const INTEIRO = { pos: [6.6, 2.7, 7.2], alvo: [0.3, 0.44, 0], fov: 16.6 };
-const DE_PERTO = { pos: [1.6, 1.7, 5.4], alvo: [-0.85, 0.52, 0.3], fov: 19 };
+// Mais de frente e de cima que a foto grande: o carro fica alto o bastante para a carta.
+const CARTA = { pos: [8.6, 4.1, 5.0], alvo: [0.1, 0.4, 0], fov: 18.5 };
 
 for (const { id, modelo } of await pagina.evaluate(() => window.pinturas)) {
-    await fotografar(id, { modelo, tinta: id, camera: INTEIRO, w: 960, h: 480 }, 440);
+    await fotografar(id, { modelo, tinta: id, camera: CARTA, w: 960, h: 600 }, 440);
 }
 await fotografar(
     'tributo-senna-grande',
@@ -182,7 +195,7 @@ for (const [nome, sigla] of [
     const tinta = `sua.c4121c.111114.101014.x.${sigla}.x.ffffff`;
     await fotografar(
         `acabamento-${nome}`,
-        { modelo: 'rb22', tinta, camera: DE_PERTO, w: 960, h: 480 },
+        { modelo: 'rb22', tinta, camera: CARTA, w: 960, h: 600 },
         440,
     );
 }
@@ -201,7 +214,7 @@ for (const [nome, sigla] of [
     const tinta = `sua.c4121c.111114.101014.x.p.${sigla}.ffffff`;
     await fotografar(
         `desenho-${nome}`,
-        { modelo: 'rb22', tinta, camera: DE_PERTO, w: 960, h: 480 },
+        { modelo: 'rb22', tinta, camera: CARTA, w: 960, h: 600 },
         440,
     );
 }

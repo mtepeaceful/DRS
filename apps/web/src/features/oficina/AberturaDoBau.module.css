@@ -183,7 +183,7 @@
 }
 
 .palcoDoItem .carta > span:nth-of-type(3) {
-  height: 180px;
+  max-height: min(220px, 32dvh);
 }
 
 .palcoDoItem .carta strong {
@@ -310,12 +310,12 @@
 }
 
 .carta {
-  width: 178px;
+  width: 190px;
   animation: chegar 420ms var(--curva-sai) both;
 }
 
 .cartas[data-quantas='muitas'] .carta {
-  width: 160px;
+  width: 172px;
 }
 
 .carta[data-especial] {
@@ -336,11 +336,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-/* O adesivo é um desenho solto: aparece inteiro, sem corte. */
-.carta .adesivo {
-  padding: 8px;
 }
 
 .carta progress {

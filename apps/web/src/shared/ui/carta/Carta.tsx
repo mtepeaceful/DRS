@@ -11,7 +11,8 @@ interface PropsDaFrente {
   raridade: string;
   /** Quantas estrelas; 0 mostra ???. */
   estrelas: number;
-  nome: string;
+  /** Texto, ou o link que abre a carta. */
+  nome: ReactNode;
   categoria?: string | undefined;
   atributos?: readonly AtributoNaCarta[];
   /** A arte: uma imagem ou um desenho. */

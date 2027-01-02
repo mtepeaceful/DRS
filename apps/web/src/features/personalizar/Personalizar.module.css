@@ -610,18 +610,30 @@ a.chip {
   position: relative;
   display: block;
   align-self: stretch;
-  height: 88px;
+  flex: 1 0 auto;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
 }
 
-.tela .carta .previa img {
+/* O que se mostra cabe inteiro no quadro: nada de corte. */
+.tela .carta .previa > * {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
-.tela .carta .previa .desenho,
-.tela .carta .previa .pecaDoKit {
-  object-fit: contain;
+.tela .carta .previa > [data-solto] {
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+}
+
+.tela .carta .previa > .pecaDoKit {
+  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
 }
 
 .nome {
@@ -642,15 +654,22 @@ a.chip {
 }
 
 .cadeado {
-  position: absolute;
-  top: 58px;
-  right: 7px;
+  margin-top: auto;
   padding: 2px 8px;
   border-radius: 7px;
-  background: rgb(0 0 0 / 0.78);
+  background: rgb(0 0 0 / 0.6);
   color: #ffd98a;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 800;
+}
+
+/* O que fazer com a carta fica sempre no pé dela. */
+.tela .carta .detalhe {
+  margin-top: auto;
+}
+
+.tela .carta .cadeado + .detalhe {
+  margin-top: 0;
 }
 
 /* ----------------------------------- Ação ----------------------------------- */
@@ -855,17 +874,6 @@ a.chip {
 
   .tela .carta {
     min-height: 122px;
-  }
-
-  .previa {
-    height: 66px;
-  }
-
-  .cadeado {
-    top: 54px;
-    right: 5px;
-    padding: 1px 6px;
-    font-size: 0.7rem;
   }
 
   /* O botão de salvar acompanha o dedo até o fim da tela. */

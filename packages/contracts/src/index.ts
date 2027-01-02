@@ -80,3 +80,4 @@ export * from './carros.js';
 export * from './giros.js';
 export * from './grid-da-liga.js';
 export * from './god-mode.js';
+export * from './secretos.js';

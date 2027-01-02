@@ -131,7 +131,7 @@ export const CARROS: readonly CarroDoJogo[] = [
   })),
   lendario('Lotus 98T do Senna', 'senna-lotus-98t', 'lendaria'),
   lendario('Williams FW16 do Senna', 'senna-fw16', 'lendaria'),
-  lendario('McLaren MP4/4 do Senna', 'senna-mp4-4', 'lendaria'),
+  lendario('McLaren MP4/4 do Senna', 'senna-mp4-4', 'mitica'),
   lendario('McLaren MP4/5 do Senna', 'senna-mp4-5', 'mitica'),
   historico('McLaren MCL39 (2025)', 'historico-mcl39'),
   historico('Red Bull RB19 (2023)', 'historico-rb19'),
@@ -483,8 +483,8 @@ export type RaridadeDoCarro = 'epica' | 'lendaria' | 'mitica';
 
 /**
  * A chance de um carro inteiro em cada tentativa, por raridade: um acerto e ele
- * é da pessoa. A mítica (o MP4/5) é a mesma do token do Senna, 0,001%, e também
- * sai pela garantia mítica dos baús.
+ * é da pessoa. Os do topo (MP4/4 e MP4/5) têm, cada um, a mesma chance do token
+ * do Senna, 0,001%; o MP4/5 também sai pela garantia dos baús.
  */
 export const CHANCES_DOS_CARROS: Readonly<Record<RaridadeDoCarro, number>> = {
   mitica: 0.00001,
@@ -565,6 +565,14 @@ export function carroSorteado(
   for (const raridade of ['mitica', 'lendaria', 'epica'] as const) {
     const faltam = carrosQueFaltam(colecao, raridade, pronto);
     if (faltam.length === 0) continue;
+    // No topo a chance é de cada carro (o prêmio máximo primeiro), não do grupo.
+    if (raridade === 'mitica') {
+      for (const carro of [...faltam].sort((a) => (a.id === CARRO_DO_SENNA ? -1 : 1))) {
+        ate += CHANCES_DOS_CARROS.mitica * tentativas;
+        if (valor < ate) return carro;
+      }
+      continue;
+    }
     const vezes = raridade === 'lendaria' && comSorte ? SORTE_EXTRA : 1;
     ate += CHANCES_DOS_CARROS[raridade] * tentativas * vezes;
     if (valor < ate) return faltam[Math.floor(sortear() * faltam.length)] ?? null;

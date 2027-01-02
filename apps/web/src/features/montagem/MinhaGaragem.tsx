@@ -43,7 +43,7 @@ import { FotoDeEstudio } from '../garagem/FotoDeEstudio';
 import { modeloDoCarro } from '../garagem/modelos';
 import { temVitrine } from '../garagem/useFotoDeVitrine';
 import { useFotoDoLado } from '../garagem/useFotoDoLado';
-import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from '../oficina/cartas';
+import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES, seloDe } from '../oficina/cartas';
 import { equipePorId } from './catalogo';
 import { formatarCreditos, useCarteira, useLoja } from './loja';
 import { montagemDoCarro, type useMeusCarros } from './meus-carros';
@@ -464,7 +464,7 @@ export function MinhaGaragem({ meus }: Props) {
 
   function cartao(item: Cartao) {
     const { doJogo, vaga, carro } = item;
-    const raridade = doJogo.raridade;
+    const selo = seloDe(doJogo.id, doJogo.raridade);
     const guardado = vaga !== null;
     const situacao = situacaoDoCarro(doJogo, { posse, rank }, 'treino');
     const podeCorrer =
@@ -479,7 +479,7 @@ export function MinhaGaragem({ meus }: Props) {
         id={doJogo.id}
         className={styles.cartaoDaVaga}
         data-trancado={item.meu ? undefined : true}
-        style={{ '--raridade': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
+        style={{ '--raridade': CORES_DAS_RARIDADES[selo] } as CSSProperties}
       >
         <div className={styles.fotoDaVaga}>
           {guardado ? (
@@ -494,7 +494,7 @@ export function MinhaGaragem({ meus }: Props) {
               decoding="async"
             />
           )}
-          <span className={styles.raridadeDaVaga}>{NOMES_DAS_RARIDADES[idioma][raridade]}</span>
+          <span className={styles.raridadeDaVaga}>{NOMES_DAS_RARIDADES[idioma][selo]}</span>
           {item.meu && <span className={styles.notaDaVaga}>{t.nota(item.nota)}</span>}
         </div>
         <span className={styles.nomeDaVaga}>{item.meu ? carro.nome : item.original}</span>
@@ -731,9 +731,13 @@ export function MinhaGaragem({ meus }: Props) {
                 {naRoda.map((raridade) => (
                   <li
                     key={raridade}
-                    style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
+                    style={
+                      {
+                        '--r': CORES_DAS_RARIDADES[raridade === 'mitica' ? 'secreta' : raridade],
+                      } as CSSProperties
+                    }
                   >
-                    {NOMES_DAS_RARIDADES[idioma][raridade]}{' '}
+                    {NOMES_DAS_RARIDADES[idioma][raridade === 'mitica' ? 'secreta' : raridade]}{' '}
                     <b>
                       {CHANCES_DOS_CARROS[raridade].toLocaleString(locale, {
                         style: 'percent',

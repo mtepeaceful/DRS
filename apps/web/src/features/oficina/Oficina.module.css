@@ -832,7 +832,7 @@
 
 .fila {
   display: grid;
-  grid-auto-columns: minmax(218px, 1fr);
+  grid-auto-columns: minmax(168px, 1fr);
   grid-auto-flow: column;
   gap: 12px;
   margin: 0 -4px;
@@ -845,104 +845,79 @@
 }
 
 .fila li {
-  max-width: 320px;
+  max-width: 220px;
 }
 
 .peca {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 170px;
-  padding: 0;
-  overflow: hidden;
-  border: 1.5px solid rgb(255 255 255 / 0.16);
-  border-bottom: 4px solid var(--r);
-  border-radius: 13px;
-  background: radial-gradient(
-    circle at 50% 26%,
-    color-mix(in srgb, var(--r) 46%, #101013),
-    #0d0d10 82%
-  );
-  color: var(--cor-texto);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    transform var(--transicao),
-    box-shadow var(--transicao);
+  height: 100%;
 }
 
-.peca:hover {
-  transform: translateY(-3px);
+.peca[data-equipada] {
+  border-color: var(--verde);
 }
 
-.peca[aria-pressed='true'] {
+.peca:has([aria-pressed='true']) {
   border-color: #fff;
-  box-shadow: 0 0 9px color-mix(in srgb, var(--r) 70%, transparent);
-}
-
-.peca img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 106px;
-  object-fit: cover;
 }
 
 .peca[data-trancada] img {
   filter: grayscale(1) brightness(0.45);
 }
 
-.noCarro {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 1px 9px;
-  border-radius: 6px;
-  background: #fff;
-  color: #111;
-  font-size: 0.75rem;
+.escolher {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.nivel {
+  margin-top: auto;
+  font-size: 0.76rem;
   font-weight: 800;
 }
 
-.textoDaPeca {
-  position: absolute;
-  inset: auto 52px 9px 12px;
+.noCarro,
+.equipar {
   display: grid;
-  font-size: 0.8rem;
-  line-height: 1.3;
-}
-
-.textoDaPeca > span,
-.textoDaPeca strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.textoDaPeca small {
-  color: #b9b9c0;
-}
-
-.textoDaPeca strong {
+  place-items: center;
+  align-self: stretch;
+  min-height: 40px;
+  border: 2px solid #07070a;
+  border-radius: 10px;
   font-family: var(--fonte-display);
-  font-size: 1.05rem;
-  font-stretch: 88%;
-}
-
-.textoDaPeca em {
-  color: color-mix(in srgb, var(--r) 78%, #fff);
-  font-style: normal;
-  font-weight: 800;
-}
-
-.peca > b {
-  position: absolute;
-  right: 12px;
-  bottom: 9px;
-  color: var(--verde);
-  font-family: var(--fonte-display);
-  font-size: 1.3rem;
   font-weight: 900;
+}
+
+.noCarro {
+  background: var(--verde);
+  color: #06210f;
+}
+
+.equipar {
+  background: color-mix(in srgb, var(--r) 72%, #101014);
+  color: #fff;
+  cursor: pointer;
+  text-shadow: 0 1px 2px #000;
+}
+
+.sinal {
+  position: absolute;
+  top: 6px;
+  right: 9px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--verde);
+  box-shadow: 0 0 10px var(--verde);
 }
 
 .acao {
@@ -1096,46 +1071,21 @@
   list-style: none;
 }
 
-.oferta {
-  position: relative;
-  display: grid;
-  grid-template: 'foto nome' auto 'foto que' 1fr 'foto preco' auto / 42% minmax(0, 1fr);
-  gap: 5px 12px;
-  padding: 12px 12px 12px 0;
-  overflow: hidden;
-  border: 1.5px solid rgb(255 192 77 / 0.4);
-  border-radius: 13px;
-  background: linear-gradient(120deg, #2c220f, #111113 60%);
-}
-
-.oferta img {
-  grid-area: foto;
-  width: 100%;
-  height: 100%;
-  min-height: 118px;
-  object-fit: cover;
-}
-
-.oferta h4 {
-  margin: 0;
-  font-family: var(--fonte-display);
-  font-size: 1.05rem;
-  line-height: 1.15;
-}
-
-.oferta small {
-  color: #b9b9c0;
-}
-
 .oferta p {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: baseline;
   gap: 0 8px;
+  margin: auto 0 0;
 }
 
 .oferta p b {
   color: var(--verde);
+}
+
+.oferta button {
+  align-self: stretch;
 }
 
 .oferta[data-acabou] {
@@ -1144,7 +1094,7 @@
 
 .desconto {
   position: absolute;
-  top: 10px;
+  top: 60px;
   left: 10px;
   padding: 1px 8px;
   border-radius: 6px;

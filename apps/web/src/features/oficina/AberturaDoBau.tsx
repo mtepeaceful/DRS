@@ -7,10 +7,13 @@ import {
   COSMETICO_DO_SENNA,
   type IdDaCategoria,
   indiceDaRaridade,
+  regraDaCategoria,
   nomeDoCarro,
   type OrigemDaAbertura,
   RARIDADES,
 } from '@drs/contracts';
+import { FrenteDaCarta } from '../../shared/ui/carta/Carta';
+import { moldura } from '../../shared/ui/carta/moldura';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -28,7 +31,10 @@ import {
   CORES_DAS_RARIDADES,
   CORES_DOS_BAUS,
   desenhoDaOrigem,
-  fotoDaPeca,
+  arteDaPeca,
+  atributosDaCarta,
+  ESTRELAS_DAS_RARIDADES,
+  seloDe,
   nomeDoAtributo,
   nomeDaCategoria,
   nomeDaPeca,
@@ -516,20 +522,23 @@ function CartaQueSaiu({
 }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
-  const estilo = { '--r': CORES_DAS_RARIDADES[carta.raridade] } as CSSProperties;
+  const selo = seloDe(carta.tipo === 'carro' ? carta.id : '', carta.raridade);
+  const doSelo = {
+    raridade: NOMES_DAS_RARIDADES[idioma][selo],
+    estrelas: ESTRELAS_DAS_RARIDADES[selo],
+  };
+  const daCarta = moldura(selo, CORES_DAS_RARIDADES[selo], styles.carta);
   const rara = indiceDaRaridade(carta.raridade) >= RARO;
-  const raridade = NOMES_DAS_RARIDADES[idioma][carta.raridade];
   const conta = vezes > 1 && <b className={styles.vezes}>×{vezes}</b>;
 
   if (carta.tipo === 'cosmetico') {
     const { nome, classe } = cosmeticoNaTela(carta.id, idioma);
     return (
-      <li className={styles.carta} data-especial={rara || undefined} style={estilo}>
+      <li {...daCarta} data-especial={rara || undefined}>
         {conta}
-        <ArteDoItem id={carta.id} classeDoAdesivo={styles.adesivo} />
-        <small className={styles.raridade}>{raridade}</small>
-        <strong>{nome}</strong>
-        <span className={styles.onde}>{classe}</span>
+        <FrenteDaCarta {...doSelo} nome={nome} categoria={classe}>
+          <ArteDoItem id={carta.id} classeDoAdesivo={styles.adesivo} />
+        </FrenteDaCarta>
         <em data-novo={!carta.repetida || undefined}>
           {carta.repetida ? t.fragmentos(carta.fragmentos) : t.naColecao}
         </em>
@@ -545,19 +554,22 @@ function CartaQueSaiu({
   if (carta.tipo === 'carro') {
     const carro = carroPorId(carta.id);
     return (
-      <li className={styles.carta} data-especial={rara || undefined} style={estilo}>
-        {carro && (
-          <img
-            className={styles.carro}
-            src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, veiculo: carro.veiculo }))}
-            alt=""
-            width={1200}
-            height={360}
-          />
-        )}
-        <small className={styles.raridade}>{raridade}</small>
-        <strong>{carro && nomeDoCarro(carro, idioma)}</strong>
-        <span className={styles.onde}>{t.naGaragem}</span>
+      <li {...daCarta} data-especial={rara || undefined}>
+        <FrenteDaCarta
+          {...doSelo}
+          nome={carro ? nomeDoCarro(carro, idioma) : ''}
+          categoria={t.naGaragem}
+        >
+          {carro && (
+            <img
+              className={styles.carro}
+              src={enderecoDoLado(modeloDoCarro({ equipe: carro.regra, veiculo: carro.veiculo }))}
+              alt=""
+              width={1200}
+              height={360}
+            />
+          )}
+        </FrenteDaCarta>
         <em data-novo>{t.carro}</em>
         {aoVerCarro && (
           <button type="button" className={styles.usar} onClick={() => aoVerCarro(carta.id)}>
@@ -569,13 +581,18 @@ function CartaQueSaiu({
   }
 
   const categoria = carta.categoria as IdDaCategoria;
+  const regra = regraDaCategoria(categoria).pecas.find((peca) => peca.id === carta.peca);
   return (
-    <li className={styles.carta} data-especial={rara || undefined} style={estilo}>
+    <li {...daCarta} data-especial={rara || undefined}>
       {conta}
-      <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
-      <small className={styles.raridade}>{raridade}</small>
-      <strong>{nomeDaPeca(categoria, carta.peca, idioma)}</strong>
-      <span className={styles.onde}>{nomeDaCategoria(categoria, idioma)}</span>
+      <FrenteDaCarta
+        {...doSelo}
+        nome={nomeDaPeca(categoria, carta.peca, idioma)}
+        categoria={nomeDaCategoria(categoria, idioma)}
+        atributos={regra ? atributosDaCarta(regra, idioma, carta.raridade) : []}
+      >
+        <img src={arteDaPeca(modelo, categoria)} alt="" />
+      </FrenteDaCarta>
       <em data-novo={(carta.resultado !== 'repetida' && carta.vendida === undefined) || undefined}>
         {carta.vendida !== undefined
           ? t.vendida(carta.vendida)

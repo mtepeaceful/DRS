@@ -524,7 +524,7 @@ describe('peças e baús', () => {
       expect(await pronto(/^50x\s*800 CR(\s*-\d+%)?\s*Giro normal$/)).toBeEnabled();
       expect(await girar(/^10x\s*600 CR(\s*-\d+%)?\s*Giro de ouro$/)).toBeEnabled();
       expect(await girar(/^50x\s*2\.500 CR(\s*-\d+%)?\s*Giro de ouro$/)).toBeDisabled();
-      expect(screen.getByText('Lendária garantida em até 20 giros')).toBeVisible();
+      expect(screen.getByText('Mítica garantida em até 20 giros')).toBeVisible();
       expect(
         within(screen.getByRole('list', { name: 'Chances do Giro diamante' })).getByText('5%'),
       ).toBeVisible();

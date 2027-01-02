@@ -29,7 +29,7 @@ const TEXTOS = {
     bau: 'Baú',
     cartas: 'Cartas',
     minimo: '1 épica ou melhor, sempre',
-    nota: 'A carta mítica só vem pela garantia. Baús não são vendidos por dinheiro de verdade.',
+    nota: 'A carta lendária só vem pela garantia. Baús não são vendidos por dinheiro de verdade.',
     bonus: (liga: string, visual: string) =>
       `Carta bônus na sua liga (${liga}): ${visual} de sair um visual. Quanto maior a liga, maior a chance.`,
   },
@@ -41,7 +41,7 @@ const TEXTOS = {
     bau: 'Crate',
     cartas: 'Cards',
     minimo: '1 epic or better, always',
-    nota: 'The mythic card only comes from the guarantee. Crates are never sold for real money.',
+    nota: 'The legendary card only comes from the guarantee. Crates are never sold for real money.',
     bonus: (liga: string, visual: string) =>
       `Bonus card in your league (${liga}): ${visual} chance of a look. The higher the league, the better the odds.`,
   },

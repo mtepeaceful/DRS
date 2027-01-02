@@ -1,31 +1,69 @@
-import type {
-  Atributo,
-  Bau,
-  ClasseDasPecas,
-  IdDaCategoria,
-  NivelDeGiro,
-  OrigemDaAbertura,
-  Raridade,
+import {
+  type Atributo,
+  type Bau,
+  type ClasseDasPecas,
+  type IdDaCategoria,
+  type NivelDeGiro,
+  type OrigemDaAbertura,
+  type Raridade,
+  type RegraDaPeca,
+  atributoPrincipal,
+  bonusDaEvolucao,
+  bonusDaRaridade,
+  ehSecreto,
 } from '@drs/contracts';
 import type { Idioma } from '../../shared/i18n/idioma';
 import { categoria } from '../montagem/catalogo';
 import { CATEGORIAS_EN, PECAS_EN } from '../montagem/catalogo.en';
 import { enderecoDoLado } from '../garagem/arquivos';
 import type { ModeloDoSite } from '../garagem/modelos';
+import ARTES from './artes-das-pecas.json';
 import FOTOS from './fotos-das-pecas.json';
 
-/** Nome e cor de cada raridade (a cor é a moldura da carta). */
-export const NOMES_DAS_RARIDADES: Record<Idioma, Record<Raridade, string>> = {
-  pt: { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária', mitica: 'Mítica' },
-  en: { comum: 'Common', rara: 'Rare', epica: 'Epic', lendaria: 'Legendary', mitica: 'Mythic' },
+/** O selo da carta: a raridade, ou "secreta" nos itens secretos. */
+export type Selo = Raridade | 'secreta';
+
+export function seloDe(id: string, raridade: Raridade): Selo {
+  return ehSecreto(id) ? 'secreta' : raridade;
+}
+
+/** Nome, cor e estrelas de cada selo (a cor é a moldura da carta). */
+export const NOMES_DAS_RARIDADES: Record<Idioma, Record<Selo, string>> = {
+  pt: {
+    comum: 'Comum',
+    rara: 'Rara',
+    epica: 'Épica',
+    lendaria: 'Mítica',
+    mitica: 'Lendária',
+    secreta: 'Secreta',
+  },
+  en: {
+    comum: 'Common',
+    rara: 'Rare',
+    epica: 'Epic',
+    lendaria: 'Mythic',
+    mitica: 'Legendary',
+    secreta: 'Secret',
+  },
 };
 
-export const CORES_DAS_RARIDADES: Record<Raridade, string> = {
+export const CORES_DAS_RARIDADES: Record<Selo, string> = {
   comum: '#9aa5b1',
   rara: '#3d8bff',
   epica: '#b45cff',
-  lendaria: '#ff9f1c',
-  mitica: '#ff2e63',
+  lendaria: '#ff3b3b',
+  mitica: '#ffc22e',
+  secreta: '#5ff2ff',
+};
+
+/** Estrelas de cada selo (0: a secreta mostra ???). */
+export const ESTRELAS_DAS_RARIDADES: Record<Selo, number> = {
+  comum: 1,
+  rara: 3,
+  epica: 4,
+  lendaria: 5,
+  mitica: 5,
+  secreta: 0,
 };
 
 /** O nome curto de cada atributo na tela do jogo. */
@@ -141,3 +179,29 @@ export function fotoDaPeca(modelo: ModeloDoSite, id: string) {
 }
 
 export const FUNDO_DA_GARAGEM = `/pecas/${FOTOS.fundo}`;
+
+/** A ilustração da peça na carta (public/cartas); sem uma, a foto dela no carro. */
+export function arteDaPeca(modelo: ModeloDoSite, id: IdDaCategoria) {
+  return (ARTES as readonly string[]).includes(id) ? `/cartas/${id}.webp` : fotoDaPeca(modelo, id);
+}
+
+/**
+ * Os até três atributos da carta, os que ela soma primeiro. A raridade aumenta o
+ * lado bom e o nível soma no atributo forte.
+ */
+export function atributosDaCarta(
+  peca: RegraDaPeca,
+  idioma: Idioma,
+  raridade: Raridade = 'comum',
+  nivel = 1,
+) {
+  const principal = atributoPrincipal(peca);
+  const bonus = bonusDaRaridade(peca.efeito, raridade);
+  return (Object.entries(peca.efeito) as [Atributo, number][])
+    .map(([id, base]) => ({
+      nome: nomeDoAtributo(id, idioma),
+      valor: Math.round(base + (bonus[id] ?? 0) + (id === principal ? bonusDaEvolucao(nivel) : 0)),
+    }))
+    .sort((a, b) => b.valor - a.valor)
+    .slice(0, 3);
+}

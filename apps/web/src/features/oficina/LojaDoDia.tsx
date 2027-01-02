@@ -1,9 +1,19 @@
-import type { IdDaCategoria } from '@drs/contracts';
+import { type IdDaCategoria, regraDaCategoria } from '@drs/contracts';
+import { FrenteDaCarta } from '../../shared/ui/carta/Carta';
+import { moldura } from '../../shared/ui/carta/moldura';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import type { ModeloDaEquipe } from '../garagem/modelos';
 import { formatarCreditos } from '../montagem/loja';
 import type { DiarioNaTela } from './api';
-import { fotoDaPeca, nomeDaCategoria, nomeDaPeca } from './cartas';
+import {
+  arteDaPeca,
+  atributosDaCarta,
+  CORES_DAS_RARIDADES,
+  ESTRELAS_DAS_RARIDADES,
+  nomeDaCategoria,
+  nomeDaPeca,
+  NOMES_DAS_RARIDADES,
+} from './cartas';
 import styles from './Oficina.module.css';
 import { contagem, useAgora } from './relogio';
 
@@ -61,14 +71,24 @@ export function LojaDoDia({ diario, modelo, creditos, gratis, ocupado, aoComprar
           const valor = gratis ? 0 : preco;
           const oferta = tipo === 'peca' ? t.nova : t.carta;
           const texto = formatarCreditos(valor, locale);
+          const idDaPeca = categoria as IdDaCategoria;
+          const regra = regraDaCategoria(idDaPeca).pecas.find((item) => item.id === peca);
           return (
-            <li key={id} className={styles.oferta} data-acabou={restam === 0 || undefined}>
-              <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
+            <li
+              key={id}
+              {...moldura('comum', CORES_DAS_RARIDADES.comum, styles.oferta)}
+              data-acabou={restam === 0 || undefined}
+            >
+              <FrenteDaCarta
+                raridade={NOMES_DAS_RARIDADES[idioma].comum}
+                estrelas={ESTRELAS_DAS_RARIDADES.comum}
+                nome={nome}
+                categoria={nomeDaCategoria(idDaPeca, idioma)}
+                atributos={regra ? atributosDaCarta(regra, idioma) : []}
+              >
+                <img src={arteDaPeca(modelo, idDaPeca)} alt="" loading="lazy" />
+              </FrenteDaCarta>
               {tipo === 'peca' && <span className={styles.desconto}>{t.desconto}</span>}
-              <div>
-                <h4>{nome}</h4>
-                <small>{nomeDaCategoria(categoria as IdDaCategoria, idioma)}</small>
-              </div>
               <p>
                 <b>{oferta}</b>
                 {restam > 0 && tipo === 'cartas' && <small>{t.restam(restam)}</small>}

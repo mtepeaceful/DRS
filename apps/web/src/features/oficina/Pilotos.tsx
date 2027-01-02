@@ -18,7 +18,7 @@ import type { AcaoDiaria } from './api';
 import { HABILIDADES_NA_TELA } from './habilidades';
 import { IconeDaHabilidade } from './IconeDaHabilidade';
 import { AtributosDoPiloto, SlotsDoPiloto } from './PainelDoPiloto';
-import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES } from './cartas';
+import { CORES_DAS_RARIDADES, NOMES_DAS_RARIDADES, type Selo, seloDe } from './cartas';
 import oficina from './Oficina.module.css';
 import { efeitoDoToken, NUMEROS_DOS_PILOTOS } from './pilotos';
 import styles from './Pilotos.module.css';
@@ -66,8 +66,8 @@ const TEXTOS = {
   },
 };
 
-function corDo({ raridade }: TokenDePiloto) {
-  return { '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties;
+function corDo({ id, raridade }: TokenDePiloto) {
+  return { '--r': CORES_DAS_RARIDADES[seloDe(id, raridade)] } as CSSProperties;
 }
 
 /** O nome da habilidade e o que ela faz; com vários efeitos, um por linha. */
@@ -141,7 +141,7 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
                 {token.habilidade && <Habilidade id={token.habilidade} />}
                 <small>
                   {nivel === undefined
-                    ? NOMES_DAS_RARIDADES[idioma][token.raridade]
+                    ? NOMES_DAS_RARIDADES[idioma][seloDe(token.id, token.raridade)]
                     : nivel === NIVEL_MAXIMO_DO_TOKEN
                       ? t.maximo
                       : t.nivel(nivel)}
@@ -193,11 +193,16 @@ export function Pilotos({ carteira, ocupado, aoAgir }: Props) {
                 key={raridade}
                 style={
                   {
-                    '--r': CORES_DAS_RARIDADES[raridade as keyof typeof CHANCES_DA_ROLETA],
+                    '--r':
+                      CORES_DAS_RARIDADES[raridade === 'mitica' ? 'secreta' : (raridade as Selo)],
                   } as CSSProperties
                 }
               >
-                {NOMES_DAS_RARIDADES[idioma][raridade as keyof typeof CHANCES_DA_ROLETA]}{' '}
+                {
+                  NOMES_DAS_RARIDADES[idioma][
+                    raridade === 'mitica' ? 'secreta' : (raridade as Selo)
+                  ]
+                }{' '}
                 <b>{porcento.format(chance)}</b>
               </li>
             ))}
@@ -280,7 +285,7 @@ export function GiroDaRoleta({ giro, trofeus, aoGirar, aoFechar }: PropsDoGiro) 
         {parou ? (
           <div className={styles.sorteado} role="status">
             <span aria-hidden="true">{NUMEROS_DOS_PILOTOS[sorteado.id]}</span>
-            <small>{NOMES_DAS_RARIDADES[idioma][sorteado.raridade]}</small>
+            <small>{NOMES_DAS_RARIDADES[idioma][seloDe(sorteado.id, sorteado.raridade)]}</small>
             <strong>{sorteado.nome}</strong>
             <b>{efeitoDoToken(sorteado, giro.nivel, idioma)}</b>
             {sorteado.habilidade && <Habilidade id={sorteado.habilidade} />}

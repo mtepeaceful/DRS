@@ -8,6 +8,8 @@ import {
   type IdDaCategoria,
   montagemDoEstilo,
   pecaGratis,
+  oficinaDe,
+  raridadeDaPeca,
   ESTILOS_DE_ACERTO,
   type EstiloDeAcerto,
 } from '@drs/contracts';
@@ -26,7 +28,7 @@ import { ProvaDaPeca } from '../montagem/FichaDaPeca';
 import { useCarteira } from '../montagem/loja';
 import { LojaDaPeca } from '../montagem/LojaDaPeca';
 import {
-  CORES_DAS_RARIDADES,
+  atributosDaCarta,
   fotoDaPeca,
   nomeDaCategoria,
   nomeDoAtributo,
@@ -121,6 +123,8 @@ export function PainelDePecasF1({
   const atuais = numeros(montagem);
   const tem = (id: IdDaCategoria, peca: Parameters<typeof pecaGratis>[0]) =>
     !inventario || pecaGratis(peca) || inventario.pecas[chaveDaPeca(id, peca.id)] !== undefined;
+  const raridadeNaMao = (id: IdDaCategoria, peca: Parameters<typeof pecaGratis>[0]) =>
+    raridadeDaPeca(oficinaDe(inventario), chaveDaPeca(id, peca.id));
   const equipar = (id: IdDaCategoria, peca: string) =>
     despachar({ tipo: 'equipar', pecas: { ...carro.pecas, [id]: peca } });
   // Sem toque ainda, a ficha é a da peça que está no carro.
@@ -203,7 +207,8 @@ export function PainelDePecasF1({
                       ? t.usar
                       : t.naoTem
               }
-              cor={CORES_DAS_RARIDADES.comum}
+              selo={raridadeNaMao(daVez, peca)}
+              atributos={atributosDaCarta(peca, idioma, raridadeNaMao(daVez, peca))}
               trancada={!situacao.liberada || !tem(daVez, peca)}
               cadeado={t.naoTem}
               ativa={noCarro}

@@ -13,15 +13,19 @@ import {
   oficinaDe,
   valorDoItem,
 } from '@drs/contracts';
-import { type CSSProperties, useState } from 'react';
+import { FrenteDaCarta } from '../../shared/ui/carta/Carta';
+import { moldura } from '../../shared/ui/carta/moldura';
+import { useState } from 'react';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import { useConfirmar } from '../../shared/ui/Confirmar';
 import type { ModeloDaEquipe } from '../garagem/modelos';
 import { formatarCreditos } from '../montagem/loja';
 import type { PecaNaTela } from './carro-da-garagem';
 import {
+  arteDaPeca,
+  atributosDaCarta,
   CORES_DAS_RARIDADES,
-  fotoDaPeca,
+  ESTRELAS_DAS_RARIDADES,
   nomeDaCategoria,
   nomeDaPeca,
   NOMES_DAS_CLASSES,
@@ -254,12 +258,20 @@ export function Inventario({
               <li key={chave}>
                 <button
                   type="button"
-                  className={styles.item}
-                  style={{ '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties}
+                  {...moldura(raridade, CORES_DAS_RARIDADES[raridade], styles.item)}
                   aria-pressed={marcadas.has(chave)}
                   onClick={() => alternar(chave)}
                 >
-                  <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
+                  <FrenteDaCarta
+                    raridade={NOMES_DAS_RARIDADES[idioma][raridade]}
+                    estrelas={ESTRELAS_DAS_RARIDADES[raridade]}
+                    nome={nomeDaPeca(categoria, peca.id, idioma)}
+                    categoria={nomeDaCategoria(categoria, idioma)}
+                    atributos={atributosDaCarta(peca, idioma, raridade, nivel)}
+                  >
+                    <img src={arteDaPeca(modelo, categoria)} alt="" loading="lazy" />
+                  </FrenteDaCarta>
+                  <span className={styles.nivel}>{t.nivel(nivel ?? 1)}</span>
                   {emUso && <span className={styles.emUso}>{t.noCarro}</span>}
                   {repetidas > 0 && (
                     <b className={styles.vezes} title={t.vezes(repetidas)}>
@@ -267,13 +279,6 @@ export function Inventario({
                       <span className={oficina.escondido}>{t.vezes(repetidas)}</span>
                     </b>
                   )}
-                  <span className={styles.texto}>
-                    <small>{nomeDaCategoria(categoria, idioma)}</small>
-                    <strong>{nomeDaPeca(categoria, peca.id, idioma)}</strong>
-                    <span>
-                      <em>{NOMES_DAS_RARIDADES[idioma][raridade]}</em> · {t.nivel(nivel ?? 1)}
-                    </span>
-                  </span>
                 </button>
               </li>
             ))}

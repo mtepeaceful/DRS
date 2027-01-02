@@ -16,7 +16,7 @@ import {
 import { type CSSProperties, useState } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import type { AcaoDiaria } from './api';
-import { CORES_DAS_RARIDADES } from './cartas';
+import { CORES_DAS_RARIDADES, seloDe } from './cartas';
 import { ATRIBUTOS_NA_TELA, HABILIDADES_NA_TELA } from './habilidades';
 import { IconeDaHabilidade } from './IconeDaHabilidade';
 import { efeitoDoToken, NUMEROS_DOS_PILOTOS } from './pilotos';
@@ -175,7 +175,11 @@ export function SlotsDoPiloto({ carteira, ocupado, aoAgir }: Omit<Props, 'progre
     <ul className={styles.slots} aria-label={t.slots}>
       <li
         data-escolhido
-        style={token ? ({ '--r': CORES_DAS_RARIDADES[token.raridade] } as CSSProperties) : {}}
+        style={
+          token
+            ? ({ '--r': CORES_DAS_RARIDADES[seloDe(token.id, token.raridade)] } as CSSProperties)
+            : {}
+        }
       >
         <div className={styles.slot}>
           <small>{t.emUso}</small>

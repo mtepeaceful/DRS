@@ -1,21 +1,17 @@
-import {
-  atributoPrincipal,
-  bonusDaEvolucao,
-  bonusDaRaridade,
-  type CarteiraDTO,
-  NIVEL_MAXIMO_DA_PECA,
-  precoDaPeca,
-  type Raridade,
-} from '@drs/contracts';
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CarteiraDTO, NIVEL_MAXIMO_DA_PECA, precoDaPeca } from '@drs/contracts';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { FrenteDaCarta } from '../../shared/ui/carta/Carta';
+import { moldura } from '../../shared/ui/carta/moldura';
 import { useIdioma, useLocale, useTextos } from '../../shared/i18n/idioma';
 import type { ModeloDaEquipe } from '../garagem/modelos';
 import { formatarCreditos } from '../montagem/loja';
 import type { PecaNaTela } from './carro-da-garagem';
 import {
+  arteDaPeca,
+  atributosDaCarta,
   CORES_DAS_RARIDADES,
-  fotoDaPeca,
+  ESTRELAS_DAS_RARIDADES,
   nomeDaCategoria,
   nomeDaPeca,
   nomeDoAtributo,
@@ -30,6 +26,7 @@ const TEXTOS = {
     maximo: 'Nível máximo',
     naoTem: 'Não tem',
     noCarro: '✓ Equipada',
+    equipar: 'Equipar',
     cartas: (tem: number, precisa: number) => `${tem}/${precisa} cartas`,
     melhorar: (preco: string) => `Melhorar · ${preco}`,
     completar: 'Melhorar já',
@@ -49,6 +46,7 @@ const TEXTOS = {
     maximo: 'Top level',
     naoTem: 'Not yours yet',
     noCarro: '✓ Equipped',
+    equipar: 'Equip',
     cartas: (tem: number, precisa: number) => `${tem}/${precisa} cards`,
     melhorar: (preco: string) => `Upgrade · ${preco}`,
     completar: 'Upgrade now',
@@ -64,34 +62,25 @@ const TEXTOS = {
   },
 };
 
-function corDa(raridade: Raridade) {
-  return { '--r': CORES_DAS_RARIDADES[raridade] } as CSSProperties;
-}
-
-/** Quanto a peça soma no atributo forte dela, com a raridade e o nível. */
-function forcaDaPeca({ peca, raridade, nivel }: PecaNaTela) {
-  const atributo = atributoPrincipal(peca);
-  if (!atributo) return null;
-
-  return {
-    atributo,
-    valor: Math.round(
-      (peca.efeito[atributo] ?? 0) +
-        (bonusDaRaridade(peca.efeito, raridade)[atributo] ?? 0) +
-        bonusDaEvolucao(nivel ?? 1),
-    ),
-  };
-}
-
 interface PropsDaFila {
   pecas: readonly PecaNaTela[];
   escolhida: PecaNaTela | undefined;
   modelo: ModeloDaEquipe;
   aoEscolher: (chave: string) => void;
+  /** O botão "Equipar" da própria carta (sem ele, visitante). */
+  aoEquipar?: ((peca: PecaNaTela) => void) | undefined;
+  ocupado?: boolean;
 }
 
-/** As peças da categoria, lado a lado (a equipada primeiro), com a foto delas no carro da pessoa. */
-export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFila) {
+/** As peças da categoria, lado a lado (a equipada primeiro), em cartas. */
+export function FilaDePecas({
+  pecas,
+  escolhida,
+  modelo,
+  aoEscolher,
+  aoEquipar,
+  ocupado = false,
+}: PropsDaFila) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
   const fila = useRef<HTMLUListElement>(null);
@@ -108,35 +97,53 @@ export function FilaDePecas({ pecas, escolhida, modelo, aoEscolher }: PropsDaFil
   return (
     <ul ref={fila} className={styles.fila} aria-label={t.pecas}>
       {emOrdem.map((item) => {
-        const { chave, categoria, peca, nivel, noCarro, raridade, podeMelhorar } = item;
-        const forca = forcaDaPeca(item);
+        const { chave, categoria, peca, nivel, noCarro, raridade, podeMelhorar, motivo } = item;
+        const selo = nivel === undefined ? 'comum' : raridade;
         return (
-          <li key={chave}>
+          <li
+            key={chave}
+            {...moldura(selo, CORES_DAS_RARIDADES[selo], styles.peca)}
+            data-equipada={noCarro || undefined}
+            data-trancada={nivel === undefined || undefined}
+          >
             <button
               type="button"
-              className={styles.peca}
-              style={corDa(raridade)}
+              className={styles.escolher}
               aria-pressed={chave === escolhida?.chave}
-              data-equipada={noCarro || undefined}
-              data-trancada={nivel === undefined || undefined}
               onClick={() => aoEscolher(chave)}
             >
-              <img src={fotoDaPeca(modelo, categoria)} alt="" width={420} height={263} />
-              {noCarro && <span className={styles.noCarro}>{t.noCarro}</span>}
-              {podeMelhorar && (
-                <i className={styles.sinal} role="img" aria-label={t.pronta} title={t.pronta} />
-              )}
-              <span className={styles.textoDaPeca}>
-                <small>{nomeDaCategoria(categoria, idioma)}</small>
-                <strong>{nomeDaPeca(categoria, peca.id, idioma)}</strong>
-                <span>
-                  <em>{NOMES_DAS_RARIDADES[idioma][nivel === undefined ? 'comum' : raridade]}</em>
-                  {' · '}
-                  {nivel === undefined ? t.naoTem : t.nivel(nivel)}
-                </span>
+              <FrenteDaCarta
+                raridade={NOMES_DAS_RARIDADES[idioma][selo]}
+                estrelas={ESTRELAS_DAS_RARIDADES[selo]}
+                nome={nomeDaPeca(categoria, peca.id, idioma)}
+                categoria={nomeDaCategoria(categoria, idioma)}
+                atributos={atributosDaCarta(peca, idioma, selo, nivel)}
+              >
+                <img src={arteDaPeca(modelo, categoria)} alt="" loading="lazy" />
+              </FrenteDaCarta>
+              <span className={styles.nivel}>
+                {nivel === undefined ? t.naoTem : t.nivel(nivel)}
               </span>
-              {forca && <b title={nomeDoAtributo(forca.atributo, idioma)}>+{forca.valor}</b>}
             </button>
+            {podeMelhorar && (
+              <i className={styles.sinal} role="img" aria-label={t.pronta} title={t.pronta} />
+            )}
+            {noCarro ? (
+              <span className={styles.noCarro}>{t.noCarro}</span>
+            ) : (
+              aoEquipar &&
+              nivel !== undefined &&
+              !motivo && (
+                <button
+                  type="button"
+                  className={styles.equipar}
+                  disabled={ocupado}
+                  onClick={() => aoEquipar(item)}
+                >
+                  {t.equipar}
+                </button>
+              )
+            )}
           </li>
         );
       })}

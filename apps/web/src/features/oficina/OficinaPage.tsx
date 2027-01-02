@@ -433,6 +433,15 @@ function Pecas() {
                 escolhida={escolhida}
                 modelo={modelo}
                 aoEscolher={setChave}
+                ocupado={ocupado}
+                aoEquipar={
+                  carteira
+                    ? (peca) => {
+                        setChave(peca.chave);
+                        void usar(peca, true);
+                      }
+                    : undefined
+                }
               />
               {escolhida && (
                 <AcaoDaPeca

@@ -42,6 +42,22 @@
   animation: girar 40s linear infinite;
 }
 
+/* O logo discreto no fundo da garagem. */
+.conteudo::before {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  color: rgb(255 255 255 / 0.06);
+  content: 'DRS';
+  font-family: var(--fonte-display);
+  font-size: clamp(5rem, 20vw, 13rem);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .conteudo {
   position: relative;
   display: grid;
@@ -120,33 +136,20 @@
 
 .palcoDoItem .carta {
   width: min(300px, 78vw);
-  padding: 0 18px 18px;
-  border-width: 3px;
+  padding: 14px 16px 18px;
   animation: saltar 340ms var(--curva-sai) both;
 }
 
-.palcoDoItem .carta img {
-  width: calc(100% + 36px);
-  height: 190px;
-  margin: 0 -18px 10px;
-}
-
-.palcoDoItem .carta .adesivo {
-  height: 170px;
-}
-
-.palcoDoItem .carta .carro {
-  width: 100%;
-  height: auto;
-  margin: 40px 0;
+.palcoDoItem .carta > span:nth-of-type(3) {
+  height: 180px;
 }
 
 .palcoDoItem .carta strong {
-  font-size: 1.6rem;
+  font-size: 1.5rem;
 }
 
 .palcoDoItem .carta em {
-  font-size: 1.5rem;
+  font-size: 1.4rem;
 }
 
 .palcoDoItem .usar {
@@ -265,28 +268,19 @@
 }
 
 .carta {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  width: 172px;
-  padding: 0 12px 12px;
-  overflow: hidden;
-  border: 2px solid var(--r);
-  border-radius: var(--raio);
-  background: linear-gradient(170deg, color-mix(in srgb, var(--r) 55%, #17171a), #131315 62%);
+  width: 178px;
   animation: chegar 420ms var(--curva-sai) both;
 }
 
 .cartas[data-quantas='muitas'] .carta {
-  width: 158px;
+  width: 160px;
 }
 
 .carta[data-especial] {
-  box-shadow: 0 0 44px color-mix(in srgb, var(--r) 65%, transparent);
+  overflow: hidden;
 }
 
-.carta[data-especial]::after {
+.carta[data-especial]::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -297,51 +291,25 @@
 }
 
 .carta img {
-  width: calc(100% + 24px);
-  height: 104px;
-  margin: 0 -12px 8px;
-  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* O adesivo é um desenho solto: aparece inteiro, sem corte. */
 .carta .adesivo {
-  height: 92px;
-  padding: 20px 24px 8px;
-  object-fit: contain;
-}
-
-.raridade {
-  color: color-mix(in srgb, var(--r) 70%, #fff);
-  font-weight: 800;
-}
-
-.carta strong {
-  font-family: var(--fonte-display);
-  font-size: 1.05rem;
-  line-height: 1.15;
-}
-
-.carta .carro {
-  width: 100%;
-  height: auto;
-  margin: 22px 0;
-  object-fit: contain;
+  padding: 8px;
 }
 
 .carta progress {
   width: 100%;
 }
 
-.onde {
-  color: var(--cor-texto-suave);
-  font-size: 0.82rem;
-}
-
 .carta em {
-  margin-top: 6px;
+  margin-top: 4px;
   color: #d9d9de;
   font-family: var(--fonte-display);
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-style: normal;
   font-weight: 900;
 }

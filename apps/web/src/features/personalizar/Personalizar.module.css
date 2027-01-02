@@ -595,27 +595,45 @@ a.chip {
 }
 
 .tela .carta {
-  height: 144px;
+  width: 100%;
+  min-height: 144px;
+  height: 100%;
+  cursor: pointer;
+  font: inherit;
 }
 
-.tela .carta img {
-  height: 98px;
+.tela .carta[aria-pressed='true'] {
+  border-color: #fff;
 }
 
-.tela .carta .desenho {
-  inset: 14px 16px auto;
-  width: calc(100% - 32px);
-  height: 66px;
+.previa {
+  position: relative;
+  display: block;
+  align-self: stretch;
+  height: 88px;
+}
+
+.tela .carta .previa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tela .carta .previa .desenho,
+.tela .carta .previa .pecaDoKit {
   object-fit: contain;
 }
 
-/* A foto da peça aparece inteira, sem corte. */
-.tela .carta .pecaDoKit {
-  object-fit: contain;
+.nome {
+  font-family: var(--fonte-display);
+  font-size: 0.95rem;
+  line-height: 1.15;
 }
 
-.tela .carta > span:last-child {
-  right: 10px;
+.detalhe {
+  font-size: 0.74rem;
+  font-style: normal;
+  font-weight: 800;
 }
 
 /* Escurecido, mas dá para ver o que é: a vontade de ganhar vem daí. */
@@ -625,7 +643,7 @@ a.chip {
 
 .cadeado {
   position: absolute;
-  top: 7px;
+  top: 58px;
   right: 7px;
   padding: 2px 8px;
   border-radius: 7px;
@@ -836,19 +854,15 @@ a.chip {
   }
 
   .tela .carta {
-    height: 122px;
+    min-height: 122px;
   }
 
-  .tela .carta img {
-    height: 76px;
-  }
-
-  .tela .carta .desenho {
-    height: 50px;
+  .previa {
+    height: 66px;
   }
 
   .cadeado {
-    top: 5px;
+    top: 54px;
     right: 5px;
     padding: 1px 6px;
     font-size: 0.7rem;

@@ -6,10 +6,10 @@ import { useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { useUsuario } from '../conta/api';
 import { useMensagemDaConta } from '../conta/mensagens';
-import { carroDaEquipe } from '../garagem/modelos';
 import { useCarteira } from '../montagem/loja';
 import { AberturaDoBau } from '../oficina/AberturaDoBau';
 import { useAcaoDiaria } from '../oficina/api';
+import { useGaragemDePecas } from '../oficina/useGaragemDePecas';
 import { Bau } from '../oficina/Bau';
 import styles from './BoasVindasPage.module.css';
 
@@ -45,6 +45,7 @@ export function BoasVindasPage() {
   const usuario = useUsuario();
   const carteira = useCarteira();
   const acao = useAcaoDiaria();
+  const { modelo, noCarro, ganhoDaCarta, equipar } = useGaragemDePecas();
   const contador = useRef(0);
   const [aberto, setAberto] = useState<{ id: number; abertura: AberturaDTO | null } | null>(null);
   const [erro, setErro] = useState<unknown>(null);
@@ -121,7 +122,10 @@ export function BoasVindasPage() {
           key={aberto.id}
           bau="guardado"
           abertura={aberto.abertura}
-          modelo={carroDaEquipe('mclaren')}
+          modelo={modelo}
+          noCarro={noCarro}
+          ganho={ganhoDaCarta}
+          aoEquipar={(carta) => void equipar(carta).catch(setErro)}
           restantes={guardados}
           aoAbrirOutro={() => void abrir()}
           aoFechar={() => setAberto(null)}

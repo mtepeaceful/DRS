@@ -304,7 +304,7 @@ function Pecas() {
           ) : (
             <h2>{garagem.carro.nome}</h2>
           )}
-          <p>{garagem.guardado ? t.seuCarro : t.exemplo}</p>
+          <p>{garagem.guardado || garagem.daEscola ? t.seuCarro : t.exemplo}</p>
         </div>
         <Numeros atuais={atuais} depois={ehDoJogo(aba) ? atuais : depois} />
         <div className={styles.premios}>

@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { useIdioma, useTextos } from '../../shared/i18n/idioma';
 import botao from '../../shared/ui/botao.module.css';
 import { enderecoDoLado } from '../garagem/arquivos';
-import { carroDaEquipe, modeloDoCarro } from '../garagem/modelos';
+import { modeloDoCarro } from '../garagem/modelos';
 import { AberturaDoBau } from '../oficina/AberturaDoBau';
 import { Bau } from '../oficina/Bau';
+import { useGaragemDePecas } from '../oficina/useGaragemDePecas';
 import styles from './Corrida.module.css';
 
 const TEXTOS = {
@@ -33,6 +34,7 @@ export function SubiuDeLiga({
   const idioma = useIdioma();
   const [bau, setBau] = useState<'fechado' | 'abrindo' | 'aberto'>('fechado');
   const carro = id ? carroPorId(id) : null;
+  const { modelo, noCarro, ganhoDaCarta, equipar } = useGaragemDePecas();
 
   return (
     <div className={styles.subiuDeLiga}>
@@ -62,7 +64,11 @@ export function SubiuDeLiga({
         <AberturaDoBau
           bau="ouro"
           abertura={abertura}
-          modelo={carroDaEquipe('mclaren')}
+          modelo={modelo}
+          noCarro={noCarro}
+          ganho={ganhoDaCarta}
+          // Se não der para salvar, o botão continua ali para tentar de novo.
+          aoEquipar={(carta) => void equipar(carta).catch(() => undefined)}
           restantes={0}
           aoAbrirOutro={() => undefined}
           aoFechar={() => setBau('aberto')}

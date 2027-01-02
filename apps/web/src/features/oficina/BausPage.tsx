@@ -108,7 +108,8 @@ export function BausPage() {
   const queryClient = useQueryClient();
   const diario = useDiario();
   const progresso = useProgresso(Boolean(usuario.data)).data;
-  const { carteira, meus, categorias, modelo, pecaDaCarta, porNoCarro } = useGaragemDePecas();
+  const { carteira, meus, categorias, modelo, noCarro, ganhoDaCarta, equipar } =
+    useGaragemDePecas();
   const { vender, autovenda } = useOficina();
   const acaoDiaria = useAcaoDiaria();
   const [janela, podeGastar] = useConfirmarGasto(carteira);
@@ -244,16 +245,8 @@ export function BausPage() {
     }
   }
 
-  function noCarro(carta: CartaDePecaDTO) {
-    const item = pecaDaCarta(carta);
-    if (!item) return null;
-    if (item.noCarro) return 'sim';
-    return item.motivo ? null : 'pode';
-  }
-
-  function equipar(carta: CartaDePecaDTO) {
-    const item = pecaDaCarta(carta);
-    if (item) porNoCarro(item, true).catch((falha: unknown) => setErro({ falha, onde: 'espaco' }));
+  function usarAgora(carta: CartaDePecaDTO) {
+    equipar(carta).catch((falha: unknown) => setErro({ falha, onde: 'espaco' }));
   }
 
   const venda = quantasRepetidas > 0 && (
@@ -381,7 +374,8 @@ export function BausPage() {
           aoConferir={conferirAConta}
           aoVerCarro={(id) => void navegar(`/garagem#${id}`)}
           noCarro={noCarro}
-          aoEquipar={equipar}
+          ganho={ganhoDaCarta}
+          aoEquipar={usarAgora}
           {...(giroNaTela && {
             giros: {
               repetir:

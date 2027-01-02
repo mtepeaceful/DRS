@@ -106,6 +106,31 @@ describe('primeiros passos no jogo', () => {
     );
   });
 
+  it('a peça do primeiro baú mostra o +X e o "Equipar"', async () => {
+    guardar(1);
+    entrar();
+    const { usuario } = renderizar('/boas-vindas');
+
+    await usuario.click(await screen.findByRole('button', { name: 'Abrir baú' }));
+    const janela = await screen.findByRole('dialog');
+    for (let vez = 0; vez < 3 && !within(janela).queryByRole('list'); vez += 1) {
+      await usuario.click(within(janela).getByRole('button', { name: /./ }));
+    }
+
+    expect(await within(janela).findByRole('button', { name: 'Equipar' })).toBeInTheDocument();
+    expect(within(janela).getByText('+1 Nota')).toBeInTheDocument();
+  });
+
+  it('a tela Peças de quem começa mostra o Kart da escola, não um carro de teste', async () => {
+    guardar(0);
+    entrar();
+    renderizar('/oficina');
+
+    expect(await screen.findByRole('heading', { name: 'Kart da escola' })).toBeInTheDocument();
+    expect(screen.getByText('Seu carro')).toBeInTheDocument();
+    expect(screen.queryByText('Carro de teste')).toBeNull();
+  });
+
   it('sem conta, as boas-vindas mandam para o cadastro', async () => {
     const { router } = renderizar('/boas-vindas');
 

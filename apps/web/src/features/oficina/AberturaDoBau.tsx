@@ -1,5 +1,6 @@
 import {
   type AberturaDTO,
+  type Atributo,
   carroPorId,
   type CartaAbertaDTO,
   type CartaDePecaDTO,
@@ -28,6 +29,7 @@ import {
   CORES_DOS_BAUS,
   desenhoDaOrigem,
   fotoDaPeca,
+  nomeDoAtributo,
   nomeDaCategoria,
   nomeDaPeca,
   NOMES_DAS_RARIDADES,
@@ -39,6 +41,7 @@ import { RevelacaoDoSenna } from './RevelacaoDoSenna';
 const TEXTOS = {
   pt: {
     nova: 'PEÇA NOVA!',
+    nota: 'Nota',
     subiu: 'FICOU MAIS FORTE!',
     cartas: (n: number) => (n === 1 ? '+1 carta' : `+${n} cartas`),
     vendida: (n: number) => `Vendida · +${n} CR`,
@@ -65,6 +68,7 @@ const TEXTOS = {
   },
   en: {
     nova: 'NEW PART!',
+    nota: 'Rating',
     subiu: 'IT GOT STRONGER!',
     cartas: (n: number) => (n === 1 ? '+1 card' : `+${n} cards`),
     vendida: (n: number) => `Sold · +${n} CR`,
@@ -164,6 +168,8 @@ interface Props {
   /** A peça que saiu cabe no carro ('pode'), já está nele ou nada disso. */
   noCarro?: (carta: CartaDePecaDTO) => 'pode' | 'sim' | null;
   aoEquipar?: (carta: CartaDePecaDTO) => void;
+  /** O `+X` que a peça dá no carro. */
+  ganho?: (carta: CartaDePecaDTO) => { id: Atributo | 'nota'; valor: number } | null;
   /** Os giros: repetir a mesma leva, à mão ou sozinho. */
   giros?: {
     /** O botão de repetir (null: não dá, e o `aviso` diz por quê). */
@@ -190,6 +196,7 @@ export function AberturaDoBau({
   aoVerCarro,
   noCarro,
   aoEquipar,
+  ganho,
   giros,
   aviso,
 }: Props) {
@@ -412,6 +419,7 @@ export function AberturaDoBau({
                     modelo={modelo}
                     aoVerCarro={aoVerCarro}
                     equipada={doCarro === 'sim' && carta.tipo === 'peca'}
+                    ganho={doCarro === 'pode' && carta.tipo === 'peca' ? ganho?.(carta) : null}
                     aoEquipar={
                       doCarro === 'pode' && carta.tipo === 'peca'
                         ? () => aoEquipar?.(carta)
@@ -494,6 +502,7 @@ function CartaQueSaiu({
   equipada = false,
   aoVerCarro,
   aoEquipar,
+  ganho,
 }: {
   carta: CartaAbertaDTO;
   modelo: ModeloDaEquipe;
@@ -503,6 +512,7 @@ function CartaQueSaiu({
   /** As ações só aparecem no resumo. */
   aoVerCarro?: ((id: string) => void) | undefined;
   aoEquipar?: (() => void) | undefined;
+  ganho?: { id: Atributo | 'nota'; valor: number } | null | undefined;
 }) {
   const t = useTextos(TEXTOS);
   const idioma = useIdioma();
@@ -577,6 +587,11 @@ function CartaQueSaiu({
                 ? t.cartas(carta.cartas)
                 : t.fragmentos(carta.fragmentos)}
       </em>
+      {ganho && (
+        <span className={styles.equipada}>
+          +{ganho.valor} {ganho.id === 'nota' ? t.nota : nomeDoAtributo(ganho.id, idioma)}
+        </span>
+      )}
       {equipada && <span className={styles.equipada}>{t.equipada}</span>}
       {aoEquipar && (
         <button type="button" className={styles.usar} onClick={aoEquipar}>

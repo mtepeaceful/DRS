@@ -3,6 +3,7 @@ import {
   type Atributo,
   ATRIBUTOS_DA_PROGRESSAO,
   atributosComEvolucoes,
+  carroEscalado,
   type CarroMontadoDTO,
   type CarteiraDTO,
   chaveDaPeca,
@@ -13,6 +14,7 @@ import {
   oficinaDe,
   pecaGratis,
   pedidoDaMaestria,
+  type Rank,
   raridadeDaPeca,
   type Raridade,
 } from '@drs/contracts';
@@ -37,12 +39,18 @@ export interface CarroDaGaragem {
   carro: CarroMontadoDTO;
   lido: CarroLido;
   guardado: boolean;
+  /** Ainda não está numa vaga, mas é o que corre: o carro da liga (o Kart da escola). */
+  daEscola?: boolean;
 }
 
-/** O carro que está em Peças: o escolhido, ou o exposto no perfil, ou o inicial. */
+/**
+ * O carro que está em Peças: o escolhido, o exposto no perfil ou o primeiro.
+ * Sem nenhum, o que corre na liga da pessoa; na F1, o de teste.
+ */
 export function carroDaGaragem(
   { vagas, exposto }: Pick<ReturnType<typeof useMeusCarros>, 'vagas' | 'exposto'>,
   escolhida: number | null = null,
+  rank?: Rank,
 ): CarroDaGaragem {
   const vaga =
     escolhida !== null && vagas[escolhida]
@@ -51,14 +59,17 @@ export function carroDaGaragem(
   const carro = vagas[vaga];
   const lido = carro && montagemDoCarro(carro);
 
-  return carro && lido
-    ? { vaga, carro, lido, guardado: true }
-    : {
-        vaga: Math.max(0, vagas.indexOf(null)),
-        carro: CARRO_INICIAL,
-        lido: montagemDoCarro(CARRO_INICIAL) as CarroLido,
-        guardado: false,
-      };
+  if (carro && lido) return { vaga, carro, lido, guardado: true };
+
+  const daLiga = rank ? carroEscalado({ vagas: [], exposto: null }, rank) : null;
+  const inicial = daLiga ?? CARRO_INICIAL;
+  return {
+    vaga: Math.max(0, vagas.indexOf(null)),
+    carro: inicial,
+    lido: montagemDoCarro(inicial) as CarroLido,
+    guardado: false,
+    daEscola: daLiga !== null,
+  };
 }
 
 export type NumerosDoCarro = Record<Atributo, number> & { nota: number };
